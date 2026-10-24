@@ -1,0 +1,115 @@
+{
+  "common": {
+    "appName": "GUC"
+  },
+  "errors": {
+    "validation-failed": {
+      "title": "Invalid data",
+      "detail": "One or more form fields are invalid or missing. Review the field-by-field errors and correct them before retrying."
+    },
+    "bad-request": {
+      "title": "Malformed request",
+      "detail": "The server could not interpret the request: missing parameters, invalid JSON or unexpected format. Check the structure of your request body."
+    },
+    "unauthorized": {
+      "title": "Authentication required",
+      "detail": "You must be signed in to access this resource. Sign in again or check whether your session has expired."
+    },
+    "forbidden": {
+      "title": "Access denied",
+      "detail": "Your account does not have the required permissions to perform this action. Contact an administrator of your organization if you believe this is a mistake."
+    },
+    "not-found": {
+      "title": "Resource not found",
+      "detail": "The requested resource does not exist, has been deleted, or does not belong to you. Verify the identifier or URL used."
+    },
+    "method-not-allowed": {
+      "title": "HTTP method not allowed",
+      "detail": "The HTTP method used (GET, POST, PATCH, DELETE…) is not supported by this route. Refer to the OpenAPI documentation for the expected method."
+    },
+    "request-timeout": {
+      "title": "Request timeout",
+      "detail": "The request processing exceeded the allotted time. Retry with a smaller batch or contact support if the problem persists."
+    },
+    "conflict": {
+      "title": "Modification conflict",
+      "detail": "The resource was modified in the meantime by another user or process. Reload the data and retry your change."
+    },
+    "payload-too-large": {
+      "title": "Payload too large",
+      "detail": "The request body or uploaded file exceeds the maximum allowed size. Reduce the size (compression, chunking) and try again."
+    },
+    "unsupported-media-type": {
+      "title": "Unsupported media type",
+      "detail": "The Content-Type header is not accepted by this route. Use application/json for structured data or multipart/form-data for files."
+    },
+    "unprocessable-entity": {
+      "title": "Unprocessable data",
+      "detail": "The data is well-formed but violates a business rule or validation constraint. Check the consistency of your input (references, dates, amounts) and correct it before retrying."
+    },
+    "too-many-requests": {
+      "title": "Too many requests",
+      "detail": "The request quota for this period has been reached. Wait a moment before retrying, or contact support to raise your limit."
+    },
+    "internal-error": {
+      "title": "Internal server error",
+      "detail": "An unexpected error occurred on the server. The incident has been logged with a correlation ID. Retry in a moment; if the problem persists, contact support with this ID."
+    },
+    "service-unavailable": {
+      "title": "Service temporarily unavailable",
+      "detail": "The service is momentarily unavailable (maintenance or overload). Please retry in a moment."
+    },
+    "unknown-error": {
+      "title": "Unexpected error",
+      "detail": "An unidentified error occurred. The incident has been logged. Retry, and if the problem persists, contact support with the time of the error."
+    },
+    "database-error": {
+      "title": "Database error",
+      "detail": "An internal technical error occurred while accessing data. The incident has been logged. Retry in a moment; contact support if the problem persists."
+    },
+    "not-null-violation": {
+      "title": "Required field missing",
+      "detail": "A required field is missing from the request. Ensure all fields marked as required in the documentation are provided."
+    },
+    "foreign-key-violation": {
+      "title": "Invalid reference",
+      "detail": "The request references a record that does not exist or has been deleted (category, party, organization identifier…). Verify the identifiers provided."
+    },
+    "unique-violation": {
+      "title": "Duplicate value",
+      "detail": "A record with this value already exists. Check the fields subject to a uniqueness constraint (email, tax ID, invoice number, category code…) and change the value or reuse the existing record."
+    },
+    "check-violation": {
+      "title": "Validation rule violated",
+      "detail": "A value does not respect the database validation rules (format, range, cross-field consistency). Refer to the data dictionary to identify the concerned constraint."
+    },
+    "exclusion-violation": {
+      "title": "Overlap detected",
+      "detail": "A conflicting record already exists for the same period or scope (fiscal year, accounting period, access grant…). Adjust dates or scope to avoid overlap."
+    },
+    "insufficient-privilege": {
+      "title": "Insufficient privileges",
+      "detail": "Your role does not have the required permission for this operation at the database level. Contact an administrator if the access is legitimate."
+    },
+    "object-not-in-prerequisite-state": {
+      "title": "Object state incompatible",
+      "detail": "The operation is not possible in the object's current state (e.g., validating an already validated entry, issuing a cancelled invoice). Reload the object to see its current state."
+    },
+    "business-rule-violation": {
+      "title": "Business rule violated",
+      "detail": "The operation is refused by a business rule (forbidden state transition, business constraint, fiscal rule…). Refer to the detailed error message or functional documentation to understand the concerned rule."
+    },
+    "serialization-failure": {
+      "title": "Concurrency conflict",
+      "detail": "A concurrent transaction modified the same data simultaneously. Reload the data and retry: a new attempt usually succeeds."
+    },
+    "deadlock-detected": {
+      "title": "Lock conflict",
+      "detail": "Two transactions mutually block on locks. Retry: a new attempt usually succeeds immediately."
+    },
+    "statement-timeout": {
+      "title": "Query cancelled (timeout)",
+      "detail": "The query exceeded the maximum execution time allowed on the database. Reduce the volume or contact support if the query must complete."
+    }
+  }
+}

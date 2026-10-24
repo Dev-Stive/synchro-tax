@@ -1,0 +1,155 @@
+erDiagram
+  accounting_entries {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid category_id FK
+    uuid party_id FK
+    uuid created_by FK
+    uuid validated_by FK
+    uuid corrects_entry_id FK
+    uuid cancelled_by FK
+    uuid exchange_rate_id FK
+    uuid financial_account_id FK
+    uuid journal_entry_id FK
+  }
+  advance_applications {
+    uuid id PK
+    uuid organization_id FK
+    uuid advance_id FK
+    uuid invoice_id FK
+    uuid applied_by FK
+  }
+  business_parties {
+    uuid id PK
+    uuid organization_id FK
+    char country_code FK
+    text tax_identifier_scheme FK
+  }
+  catalog_items {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+  }
+  credit_note_applications {
+    uuid id PK
+    uuid organization_id FK
+    uuid credit_note_id FK
+    uuid invoice_id FK
+    uuid applied_by FK
+  }
+  currencies {
+    char code PK
+  }
+  customer_advances {
+    uuid id PK
+    uuid organization_id FK
+    uuid party_id FK
+    char currency FK
+    uuid source_payment_attempt_id FK
+    uuid accounting_entry_id FK
+    uuid created_by FK
+  }
+  exchange_rates {
+    uuid id PK
+    char base_currency FK
+    char quote_currency FK
+    uuid recorded_by FK
+  }
+  invoice_deliveries {
+    uuid id PK
+    uuid organization_id FK
+    uuid invoice_id FK
+    uuid created_by FK
+  }
+  invoice_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid invoice_id FK
+    uuid tax_rule_id FK
+    uuid catalog_item_id FK
+  }
+  invoice_payments {
+    uuid id PK
+    uuid organization_id FK
+    uuid invoice_id FK
+    char currency FK
+    uuid payment_attempt_id FK
+    uuid accounting_entry_id FK
+    uuid created_by FK
+    uuid exchange_rate_id FK
+  }
+  invoices {
+    uuid id PK
+    uuid organization_id FK
+    uuid party_id FK
+    char currency FK
+    uuid credited_invoice_id FK
+    uuid source_quote_id FK
+    uuid created_by FK
+    uuid issued_by FK
+    uuid cancelled_by FK
+    uuid exchange_rate_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  payment_attempts {
+    uuid id PK
+    uuid organization_id FK
+    uuid declaration_case_id FK
+    uuid provider_id FK
+    char currency FK
+    uuid requested_by FK
+  }
+  tax_rules {
+    uuid id PK
+    uuid rule_set_id FK
+    uuid obligation_type_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  customer_advances ||--o{ advance_applications : "advance_id"
+  users ||--o{ advance_applications : "applied_by"
+  invoices ||--o{ advance_applications : "invoice_id"
+  organizations ||--o{ advance_applications : "organization_id"
+  users ||--o{ credit_note_applications : "applied_by"
+  invoices ||--o{ credit_note_applications : "credit_note_id"
+  invoices ||--o{ credit_note_applications : "invoice_id"
+  organizations ||--o{ credit_note_applications : "organization_id"
+  accounting_entries |o--o{ customer_advances : "accounting_entry_id"
+  users ||--o{ customer_advances : "created_by"
+  currencies ||--o{ customer_advances : "currency"
+  organizations ||--o{ customer_advances : "organization_id"
+  business_parties ||--o{ customer_advances : "party_id"
+  payment_attempts |o--o{ customer_advances : "source_payment_attempt_id"
+  users ||--o{ invoice_deliveries : "created_by"
+  invoices ||--o{ invoice_deliveries : "invoice_id"
+  organizations ||--o{ invoice_deliveries : "organization_id"
+  catalog_items |o--o{ invoice_lines : "catalog_item_id"
+  invoices ||--o{ invoice_lines : "invoice_id"
+  tax_rules |o--o{ invoice_lines : "tax_rule_id"
+  accounting_entries |o--o{ invoice_payments : "accounting_entry_id"
+  users ||--o{ invoice_payments : "created_by"
+  currencies ||--o{ invoice_payments : "currency"
+  exchange_rates |o--o{ invoice_payments : "exchange_rate_id"
+  invoices ||--o{ invoice_payments : "invoice_id"
+  organizations ||--o{ invoice_payments : "organization_id"
+  payment_attempts |o--o{ invoice_payments : "payment_attempt_id"
+  users |o--o{ invoices : "cancelled_by"
+  users ||--o{ invoices : "created_by"
+  invoices |o--o{ invoices : "credited_invoice_id"
+  currencies ||--o{ invoices : "currency"
+  exchange_rates |o--o{ invoices : "exchange_rate_id"
+  users |o--o{ invoices : "issued_by"
+  organizations ||--o{ invoices : "organization_id"
+  business_parties ||--o{ invoices : "party_id"
+  invoices |o--o{ invoices : "source_quote_id"

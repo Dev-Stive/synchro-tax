@@ -1,0 +1,23 @@
+I18nService est nécessaire et distinct de deux autres mécanismes :
+Mécanisme	Rôle	Source de vérité	Utilisé par
+I18nService (ce fichier)	Messages système de l'API (erreurs, confirmations, fallback notifications)	apps/api/messages/*.json	ProblemDetailsFilter, notification-dispatcher.worker, use-cases
+message_templates (table)	Notifications métier par (code, channel, locale, version)	DB PostgreSQL	notification-dispatcher.worker
+next-intl (frontend)	Toute la UI (labels, boutons, pages)	apps/web/messages/*.json	Server + Client Components
+
+Pourquoi les 3 ne se chevauchent pas :
+
+    message_templates : éditables en admin, par organisation, versionnés, par canal (SMS, email, push). Pas dans le repo.
+
+    next-intl : côté navigateur, pas exposé à l'API.
+
+    I18nService : messages stables codés par les développeurs (codes d'erreur, fallbacks, confirmations API), livrés avec le binaire.
+
+Où il est utilisé (réellement, pas « planifié ») :
+
+    ProblemDetailsFilter — quand request.context.user est chargé et que problem.code correspond à une clé, traduire detail dans la langue de l'utilisateur.
+
+    notification-dispatcher.worker — quand message_templates n'a pas de ligne pour (type, channel, user.locale), fallback sur le catalogue JSON.
+
+    Use-cases retournant un message à afficher — ex. register.use-case → { message: i18n.translate('auth.registered', locale) }.
+
+Sans I18nService : erreurs API toujours en français, notifications sans template perdues silencieusement, confirmations non traduites.

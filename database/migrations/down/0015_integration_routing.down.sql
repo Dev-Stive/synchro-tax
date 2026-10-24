@@ -1,0 +1,33 @@
+-- Retour arrière de 0015_integration_routing : généré par database/scripts/generate_down.py, ne pas modifier à la main.
+SET LOCAL search_path = public, extensions;
+
+DROP TRIGGER IF EXISTS integration_inbound_events_guard ON integration_inbound_events;
+DROP TRIGGER IF EXISTS integration_routes_guard ON integration_routes;
+DROP TRIGGER IF EXISTS integration_capabilities_guard ON integration_capabilities;
+DROP INDEX IF EXISTS integration_inbound_events_pending_idx;
+DROP INDEX IF EXISTS integration_routes_lookup_idx;
+DROP INDEX IF EXISTS integration_capabilities_code_idx;
+DROP INDEX IF EXISTS integration_connections_provider_idx;
+DROP INDEX IF EXISTS integration_providers_kind_idx;
+ALTER TABLE integration_exchanges DROP COLUMN IF EXISTS fallback_reason CASCADE;
+ALTER TABLE integration_exchanges DROP COLUMN IF EXISTS attempt_no CASCADE;
+ALTER TABLE integration_exchanges DROP COLUMN IF EXISTS route_step CASCADE;
+ALTER TABLE integration_exchanges DROP COLUMN IF EXISTS capability_code CASCADE;
+ALTER TABLE integration_connections DROP COLUMN IF EXISTS secret_expires_at CASCADE;
+ALTER TABLE integration_connections DROP COLUMN IF EXISTS secret_rotated_at CASCADE;
+ALTER TABLE integration_connections DROP COLUMN IF EXISTS country_code CASCADE;
+ALTER TABLE integration_connections DROP COLUMN IF EXISTS provider_id CASCADE;
+DROP TABLE IF EXISTS integration_inbound_events CASCADE;
+DROP TABLE IF EXISTS integration_health CASCADE;
+DROP TABLE IF EXISTS integration_routes CASCADE;
+DROP TABLE IF EXISTS integration_capabilities CASCADE;
+DROP TABLE IF EXISTS integration_providers CASCADE;
+DROP TABLE IF EXISTS integration_capability_types CASCADE;
+DROP TYPE IF EXISTS circuit_state CASCADE;
+DROP TYPE IF EXISTS integration_mode CASCADE;
+DROP TYPE IF EXISTS api_availability CASCADE;
+DROP FUNCTION IF EXISTS integration_inbound_guard() CASCADE;
+DROP FUNCTION IF EXISTS record_integration_result(uuid, boolean, text) CASCADE;
+DROP FUNCTION IF EXISTS resolve_integration_route(uuid, text, boolean) CASCADE;
+DROP FUNCTION IF EXISTS integration_route_guard() CASCADE;
+DROP FUNCTION IF EXISTS integration_capability_guard() CASCADE;

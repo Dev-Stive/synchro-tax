@@ -1,0 +1,78 @@
+erDiagram
+  currencies {
+    char code PK
+  }
+  declaration_cases {
+    uuid id PK
+    uuid organization_id FK
+    uuid obligation_id FK
+    uuid calculation_id FK
+    uuid prepared_by FK
+    uuid reviewed_by FK
+    uuid submitted_by FK
+    uuid created_by FK
+    uuid amends_declaration_id FK
+    uuid tax_authority_id FK
+    uuid fiscal_year_id FK
+  }
+  documents {
+    uuid id PK
+    uuid organization_id FK
+    uuid uploaded_by FK
+    uuid deleted_by FK
+  }
+  integration_connections {
+    uuid id PK
+    uuid provider_id FK
+    char country_code FK
+    uuid organization_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  payment_attempts {
+    uuid id PK
+    uuid organization_id FK
+    uuid declaration_case_id FK
+    uuid provider_id FK
+    char currency FK
+    uuid requested_by FK
+  }
+  payment_events {
+    bigint id PK
+    uuid payment_attempt_id FK
+    uuid provider_id FK
+  }
+  payment_providers {
+    uuid id PK
+    uuid integration_connection_id FK
+  }
+  payment_receipts {
+    uuid id PK
+    uuid organization_id FK
+    uuid payment_attempt_id FK
+    char currency FK
+    uuid document_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  currencies ||--o{ payment_attempts : "currency"
+  declaration_cases |o--o{ payment_attempts : "declaration_case_id"
+  organizations ||--o{ payment_attempts : "organization_id"
+  payment_providers ||--o{ payment_attempts : "provider_id"
+  users ||--o{ payment_attempts : "requested_by"
+  payment_attempts ||--o{ payment_events : "payment_attempt_id"
+  payment_providers ||--o{ payment_events : "provider_id"
+  integration_connections |o--o{ payment_providers : "integration_connection_id"
+  currencies ||--o{ payment_receipts : "currency"
+  documents |o--o{ payment_receipts : "document_id"
+  organizations ||--o{ payment_receipts : "organization_id"
+  payment_attempts ||--o{ payment_receipts : "payment_attempt_id"

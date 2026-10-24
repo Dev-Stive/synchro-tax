@@ -1,0 +1,115 @@
+{
+  "common": {
+    "appName": "GUC"
+  },
+  "errors": {
+    "validation-failed": {
+      "title": "Datos no válidos",
+      "detail": "Uno o varios campos del formulario son inválidos o faltan. Revise los errores indicados campo por campo y corríjalos antes de reintentar."
+    },
+    "bad-request": {
+      "title": "Solicitud mal formada",
+      "detail": "El servidor no pudo interpretar la solicitud: parámetros faltantes, JSON no válido o formato inesperado. Verifique la estructura de su envío."
+    },
+    "unauthorized": {
+      "title": "Autenticación requerida",
+      "detail": "Debe iniciar sesión para acceder a este recurso. Vuelva a iniciar sesión o verifique que su sesión no haya expirado."
+    },
+    "forbidden": {
+      "title": "Acceso denegado",
+      "detail": "Su cuenta no tiene los permisos necesarios para realizar esta acción. Contacte a un administrador de su organización si cree que es un error."
+    },
+    "not-found": {
+      "title": "Recurso no encontrado",
+      "detail": "El recurso solicitado no existe, ha sido eliminado o no le pertenece. Verifique el identificador o la URL utilizada."
+    },
+    "method-not-allowed": {
+      "title": "Método HTTP no permitido",
+      "detail": "El método HTTP utilizado (GET, POST, PATCH, DELETE…) no es compatible con esta ruta. Consulte la documentación OpenAPI para conocer el método esperado."
+    },
+    "request-timeout": {
+      "title": "Tiempo de solicitud agotado",
+      "detail": "El procesamiento de la solicitud superó el tiempo asignado. Reintente con un lote más pequeño o contacte al soporte si el problema persiste."
+    },
+    "conflict": {
+      "title": "Conflicto de modificación",
+      "detail": "El recurso ha sido modificado entretanto por otro usuario u otro proceso. Recargue los datos y vuelva a realizar su modificación."
+    },
+    "payload-too-large": {
+      "title": "Contenido demasiado grande",
+      "detail": "El cuerpo de la solicitud o el archivo enviado supera el tamaño máximo permitido. Reduzca el tamaño (compresión, división en varios envíos) y reintente."
+    },
+    "unsupported-media-type": {
+      "title": "Tipo de contenido no soportado",
+      "detail": "El encabezado Content-Type enviado no es aceptado por esta ruta. Utilice application/json para datos estructurados o multipart/form-data para archivos."
+    },
+    "unprocessable-entity": {
+      "title": "Datos no procesables",
+      "detail": "Los datos están bien formados pero violan una regla de negocio o una restricción de validación. Verifique la coherencia de su entrada (referencias, fechas, importes) y corríjala antes de reintentar."
+    },
+    "too-many-requests": {
+      "title": "Demasiadas solicitudes",
+      "detail": "Se ha alcanzado la cuota de solicitudes permitidas para este período. Espere un momento antes de reintentar o contacte al soporte para aumentar su límite."
+    },
+    "internal-error": {
+      "title": "Error interno del servidor",
+      "detail": "Se produjo un error inesperado en el servidor. El incidente ha sido registrado con un identificador de correlación. Reintente en unos instantes; si el problema persiste, contacte al soporte con este identificador."
+    },
+    "service-unavailable": {
+      "title": "Servicio temporalmente no disponible",
+      "detail": "El servicio está momentáneamente no disponible (mantenimiento o sobrecarga). Reintente en unos instantes."
+    },
+    "unknown-error": {
+      "title": "Error inesperado",
+      "detail": "Se produjo un error no identificado. El incidente ha sido registrado. Reintente, y si el problema persiste, contacte al soporte indicando la hora del error."
+    },
+    "database-error": {
+      "title": "Error de base de datos",
+      "detail": "Se produjo un error técnico interno al acceder a los datos. El incidente ha sido registrado. Reintente en unos instantes; contacte al soporte si el problema persiste."
+    },
+    "not-null-violation": {
+      "title": "Campo obligatorio faltante",
+      "detail": "Falta un campo obligatorio en la solicitud. Verifique que todos los campos marcados como obligatorios en la documentación estén presentes."
+    },
+    "foreign-key-violation": {
+      "title": "Referencia no válida",
+      "detail": "La solicitud hace referencia a un registro que no existe o fue eliminado (identificador de categoría, de tercero, de organización…). Verifique los identificadores proporcionados."
+    },
+    "unique-violation": {
+      "title": "Valor duplicado",
+      "detail": "Ya existe un registro con este valor. Verifique los campos sujetos a una restricción de unicidad (correo, NIU, número de factura, código de categoría…) y modifique el valor o reutilice el registro existente."
+    },
+    "check-violation": {
+      "title": "Regla de validación violada",
+      "detail": "Un valor no respeta las reglas de validación de la base (formato, rango, coherencia entre campos). Consulte el diccionario de datos para identificar la restricción afectada."
+    },
+    "exclusion-violation": {
+      "title": "Solapamiento detectado",
+      "detail": "Ya existe un registro en conflicto sobre el mismo período o ámbito (ejercicio fiscal, período contable, derecho de acceso…). Ajuste las fechas o el ámbito para evitar el solapamiento."
+    },
+    "insufficient-privilege": {
+      "title": "Privilegios insuficientes",
+      "detail": "Su rol no dispone del permiso requerido para esta operación a nivel de base de datos. Contacte a un administrador si el acceso es legítimo."
+    },
+    "object-not-in-prerequisite-state": {
+      "title": "Estado del objeto incompatible",
+      "detail": "La operación no es posible en el estado actual del objeto (por ejemplo: validar un asiento ya validado, emitir una factura anulada). Recargue el objeto para conocer su estado actual."
+    },
+    "business-rule-violation": {
+      "title": "Regla de negocio violada",
+      "detail": "La operación es rechazada por una regla de negocio (transición de estado no autorizada, restricción de negocio, regla fiscal…). Consulte el mensaje de error detallado o la documentación funcional para entender la regla afectada."
+    },
+    "serialization-failure": {
+      "title": "Conflicto de concurrencia",
+      "detail": "Una transacción concurrente modificó los mismos datos simultáneamente. Recargue los datos y reintente: una nueva tentativa suele tener éxito."
+    },
+    "deadlock-detected": {
+      "title": "Conflicto de bloqueo",
+      "detail": "Dos transacciones se bloquean mutuamente sobre bloqueos. Reintente: una nueva tentativa suele tener éxito inmediatamente."
+    },
+    "statement-timeout": {
+      "title": "Consulta cancelada (tiempo agotado)",
+      "detail": "La consulta superó el tiempo máximo de ejecución permitido en la base de datos. Reduzca el volumen tratado o contacte al soporte si la consulta debe completarse."
+    }
+  }
+}

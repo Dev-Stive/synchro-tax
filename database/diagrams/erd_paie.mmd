@@ -1,0 +1,41 @@
+erDiagram
+  currencies {
+    char code PK
+  }
+  employees {
+    uuid id PK
+    uuid organization_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  payroll_lines {
+    uuid id PK
+    uuid organization_id FK
+    uuid payroll_run_id FK
+    uuid employee_id FK
+  }
+  payroll_runs {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid created_by FK
+    uuid finalized_by FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  organizations ||--o{ employees : "organization_id"
+  employees ||--o{ payroll_lines : "employee_id"
+  payroll_runs ||--o{ payroll_lines : "payroll_run_id"
+  users ||--o{ payroll_runs : "created_by"
+  currencies ||--o{ payroll_runs : "currency"
+  users |o--o{ payroll_runs : "finalized_by"
+  organizations ||--o{ payroll_runs : "organization_id"

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="fr" class="h-full">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GUC — Jobs</title>
+    <link rel="icon" href="/favicon.ico" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8"></script>
+
+
+      <style type="text/tailwindcss">
+        /* ════════════════════════════════════════════════════════════════════════════
+   GUC API — Console de monitoring
+   Tokens oklch repris de packages/ui/src/styles/globals.css.
+   Aucune bordure arrondie (rounded-none) — cohérent avec le design Observe.
+   ════════════════════════════════════════════════════════════════════════════ */
+@custom-variant dark (&:is(.dark *));
+
+/* ════════════════════════════════════════════════════════════════════════
+   GUC — Console de monitoring · Thème Slate + Indigo (variante Pro)
+   Base neutre froide (hue 260) + primary indigo (hue 268).
+   Sémantique standard : émeraude / ambre / sky / rouge.
+   ════════════════════════════════════════════════════════════════════════ */
+
+@theme {
+  /* ── Surfaces neutres ──────────────────────────────────────────── */
+  --color-background: oklch(1 0 0);                       /* blanc pur          */
+  --color-foreground: oklch(0.15 0.015 260);              /* encre slate deep   */
+  --color-card: oklch(1 0 0);                             /* carte blanche      */
+  --color-card-foreground: oklch(0.15 0.015 260);
+  --color-muted: oklch(0.965 0.008 260);                  /* gris slate clair   */
+  --color-muted-foreground: oklch(0.52 0.02 260);         /* slate moyen        */
+  --color-accent: oklch(0.965 0.008 260);                 /* survol / hover     */
+  --color-accent-foreground: oklch(0.15 0.015 260);
+
+  /* ── Accent principal : Indigo ──────────────────────────────────── */
+  --color-primary: oklch(0.48 0.16 268);                  /* indigo vivid       */
+  --color-primary-foreground: oklch(0.99 0.005 260);      /* blanc cassé        */
+
+  /* ── Sémantique ──────────────────────────────────────────────────── */
+  --color-destructive: oklch(0.58 0.22 27);               /* rouge vif          */
+  --color-success: oklch(0.62 0.15 155);                  /* émeraude           */
+  --color-warning: oklch(0.75 0.15 75);                   /* ambre chaud        */
+  --color-info: oklch(0.6 0.13 215);                      /* sky (distinct)     */
+
+  /* ── Bordures / focus ───────────────────────────────────────────── */
+  --color-border: oklch(0.91 0.01 260);                   /* slate subtile      */
+  --color-ring: oklch(0.62 0.14 268);                     /* focus indigo       */
+}
+
+.dark {
+  /* ── Surfaces neutres ──────────────────────────────────────────── */
+  --color-background: oklch(0.14 0.015 260);              /* encre profond      */
+  --color-foreground: oklch(0.97 0.005 260);              /* blanc chaud        */
+  --color-card: oklch(0.19 0.02 260);                     /* carte élevée       */
+  --color-card-foreground: oklch(0.97 0.005 260);
+  --color-muted: oklch(0.24 0.02 260);                    /* gris slate         */
+  --color-muted-foreground: oklch(0.72 0.015 260);        /* slate clair        */
+  --color-accent: oklch(0.24 0.02 260);
+  --color-accent-foreground: oklch(0.97 0.005 260);
+
+  /* ── Accent principal : Indigo éclairci pour le fond sombre ──────── */
+  --color-primary: oklch(0.72 0.16 268);                  /* indigo lumineux    */
+  --color-primary-foreground: oklch(0.14 0.015 260);      /* encre              */
+
+  /* ── Sémantique ──────────────────────────────────────────────────── */
+  --color-destructive: oklch(0.65 0.22 27);               /* rouge plus doux    */
+  --color-success: oklch(0.74 0.15 155);                  /* émeraude lumineuse */
+  --color-warning: oklch(0.82 0.14 75);                   /* ambre lumineux     */
+  --color-info: oklch(0.74 0.13 215);                     /* sky lumineux       */
+
+  /* ── Bordures / focus ───────────────────────────────────────────── */
+  --color-border: oklch(1 0 0 / 10%);                     /* blanc translucide  */
+  --color-ring: oklch(0.68 0.15 268);                     /* focus indigo       */
+}
+
+@layer base {
+  * { @apply border-border; }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'ss01', 'cv01', 'cv11';
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) { cursor: pointer; }
+}
+
+/* ── Layout ──────────────────────────────────────────────────────────── */
+.sidebar {
+  @apply fixed inset-y-0 left-0 z-40 w-60 -translate-x-full border-r border-border bg-card transition-transform duration-200 lg:static lg:translate-x-0;
+}
+.sidebar.open { @apply translate-x-0; }
+
+.main-content { @apply flex-1 min-w-0 flex flex-col; }
+
+.topbar {
+  @apply sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur;
+}
+
+/* ── Composants ──────────────────────────────────────────────────────── */
+.card {
+  @apply border border-border bg-card;
+  border-radius: 0; /* rounded-none */
+}
+
+.metric-card {
+  @apply border border-border bg-card p-4 flex flex-col gap-1;
+  border-radius: 0;
+}
+
+.metric-value {
+  @apply text-2xl font-semibold tabular-nums tracking-tight;
+}
+
+.metric-label {
+  @apply text-xs font-medium text-muted-foreground uppercase tracking-wider;
+}
+
+.nav-item {
+  @apply flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground;
+  border-radius: 0;
+}
+.nav-item.active {
+  @apply bg-accent text-accent-foreground font-medium;
+}
+.nav-item svg { @apply h-4 w-4 shrink-0; }
+
+.table {
+  @apply w-full text-sm;
+}
+.table thead th {
+  @apply border-b border-border px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground;
+}
+.table tbody td {
+  @apply border-b border-border px-3 py-2 align-middle;
+}
+.table tbody tr:hover { @apply bg-accent/40; }
+
+.badge {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium;
+  border-radius: 0;
+}
+.badge-success { @apply bg-success/10 text-success; }
+.badge-warning { @apply bg-warning/10 text-warning; }
+.badge-destructive { @apply bg-destructive/10 text-destructive; }
+.badge-info { @apply bg-info/10 text-info; }
+.badge-muted { @apply bg-muted text-muted-foreground; }
+
+.chart-container {
+  @apply border border-border bg-card p-4;
+  border-radius: 0;
+}
+
+.chart-container canvas { @apply w-full; max-height: 280px; }
+
+/* ── Time range selector ────────────────────────────────────────────── */
+.time-range {
+  @apply flex items-center gap-0 border border-border bg-card;
+  border-radius: 0;
+}
+.time-range button {
+  @apply px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground;
+  border-radius: 0;
+}
+.time-range button.active {
+  @apply bg-primary text-primary-foreground;
+}
+
+/* ── Waterfall (traces) ─────────────────────────────────────────────── */
+.waterfall-row {
+  @apply grid items-center gap-2 border-b border-border px-3 py-1.5 text-xs;
+  grid-template-columns: 180px 1fr 80px;
+}
+.waterfall-bar {
+  @apply h-4 bg-primary/70;
+  border-radius: 0;
+}
+.waterfall-bar.error { @apply bg-destructive/70; }
+.waterfall-bar.external { @apply bg-info/70; }
+
+/* ── Responsive ─────────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  .sidebar { @apply shadow-xl; }
+}
+      </style>
+
+      <script>
+  // Attend que Tailwind ait injecté son <style>
+  new MutationObserver((mutations, obs) => {
+    const styleTags = document.querySelectorAll('style[data-tailwind], style');
+    if (styleTags.length > 0) {
+      document.body.classList.add('tw-ready');
+      obs.disconnect();
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+</script>
+
+
+  </head>
+  <body class="min-h-full font-sans">
+    <div class="flex min-h-screen">
+      <aside class="sidebar" id="sidebar">
+        <div class="flex h-14 items-center gap-2 border-b border-border px-4"><img src="/icon.png" alt="GUC" class="h-7 w-7" onerror="this.src='/favicon.ico'" /><span class="text-sm font-semibold">GUC API</span></div>
+        <nav class="p-2 space-y-0.5">
+          <p class="px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Monitoring</p>
+          <a href="/index.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Overview</a>
+          <a href="/requests.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Requests</a>
+          <a href="/services.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Services</a>
+          <a href="/errors.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Errors</a>
+          <a href="/jobs.html" class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Jobs</a>
+          <a href="/traces.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>Traces</a>
+          <a href="/runtime.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>Runtime</a>
+          <p class="px-3 py-2 mt-4 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Configuration</p>
+          <a href="/settings.html" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a>
+        </nav>
+      </aside>
+
+      <div class="main-content">
+        <header class="topbar">
+          <button id="sidebar-toggle" class="lg:hidden p-1.5 hover:bg-accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+          <div class="flex-1"><h1 class="text-sm font-semibold">Jobs</h1><p class="text-xs text-muted-foreground">Consommateurs de queue et tâches cron</p></div>
+          <div class="time-range" id="time-range"><button data-range="15m">15 min</button><button data-range="1h">1 h</button><button data-range="6h" class="active">6 h</button><button data-range="24h">24 h</button><button data-range="7d">7 j</button></div>
+          <button id="theme-toggle" class="p-1.5 hover:bg-accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg></button>
+        </header>
+
+        <main class="flex-1 p-4 space-y-4">
+          <div class="card">
+            <div class="border-b border-border px-4 py-3"><h2 class="text-sm font-semibold">Queues</h2></div>
+            <div class="overflow-x-auto">
+              <table class="table">
+                <thead><tr><th>Queue</th><th>Job</th><th class="text-right">Traités</th><th class="text-right">Échecs</th><th class="text-right">Attente moy.</th><th class="text-right">p95 durée</th></tr></thead>
+                <tbody id="table-jobs"></tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="/js/app.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const jobs = App.mockJobs();
+        document.getElementById('table-jobs').innerHTML = jobs.map((j) => `
+          <tr>
+            <td class="font-mono text-xs">${j.queue}</td>
+            <td class="font-mono text-xs">${j.job}</td>
+            <td class="text-right tabular-nums">${App.formatNumber(j.processed)}</td>
+            <td class="text-right tabular-nums ${j.failed > 10 ? 'text-destructive' : ''}">${j.failed}</td>
+            <td class="text-right tabular-nums">${j.wait} ms</td>
+            <td class="text-right tabular-nums">${j.p95} ms</td>
+          </tr>
+        `).join('');
+      });
+    </script>
+  </body>
+</html>

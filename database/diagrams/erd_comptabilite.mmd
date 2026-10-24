@@ -1,0 +1,172 @@
+erDiagram
+  accounting_categories {
+    uuid id PK
+    uuid organization_id FK
+  }
+  accounting_entries {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid category_id FK
+    uuid party_id FK
+    uuid created_by FK
+    uuid validated_by FK
+    uuid corrects_entry_id FK
+    uuid cancelled_by FK
+    uuid exchange_rate_id FK
+    uuid financial_account_id FK
+    uuid journal_entry_id FK
+  }
+  accounting_periods {
+    uuid id PK
+    uuid organization_id FK
+    uuid closed_by FK
+  }
+  business_parties {
+    uuid id PK
+    uuid organization_id FK
+    char country_code FK
+    text tax_identifier_scheme FK
+  }
+  catalog_items {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+  }
+  countries {
+    char code PK
+    char default_currency FK
+    text default_locale FK
+  }
+  currencies {
+    char code PK
+  }
+  declaration_cases {
+    uuid id PK
+    uuid organization_id FK
+    uuid obligation_id FK
+    uuid calculation_id FK
+    uuid prepared_by FK
+    uuid reviewed_by FK
+    uuid submitted_by FK
+    uuid created_by FK
+    uuid amends_declaration_id FK
+    uuid tax_authority_id FK
+    uuid fiscal_year_id FK
+  }
+  document_links {
+    uuid id PK
+    uuid organization_id FK
+    uuid document_id FK
+    uuid accounting_entry_id FK
+    uuid invoice_id FK
+    uuid declaration_case_id FK
+    uuid payment_attempt_id FK
+    uuid linked_by FK
+  }
+  document_sequences {
+    uuid organization_id PK
+    text sequence_key PK
+    integer sequence_year PK
+  }
+  document_timestamps {
+    uuid id PK
+    uuid organization_id FK
+    uuid document_id FK
+  }
+  documents {
+    uuid id PK
+    uuid organization_id FK
+    uuid uploaded_by FK
+    uuid deleted_by FK
+  }
+  exchange_rates {
+    uuid id PK
+    char base_currency FK
+    char quote_currency FK
+    uuid recorded_by FK
+  }
+  financial_accounts {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid ledger_account_id FK
+  }
+  identifier_schemes {
+    text code PK
+    char country_code FK
+  }
+  invoices {
+    uuid id PK
+    uuid organization_id FK
+    uuid party_id FK
+    char currency FK
+    uuid credited_invoice_id FK
+    uuid source_quote_id FK
+    uuid created_by FK
+    uuid issued_by FK
+    uuid cancelled_by FK
+    uuid exchange_rate_id FK
+  }
+  journal_entries {
+    uuid id PK
+    uuid organization_id FK
+    uuid journal_id FK
+    char currency FK
+    uuid created_by FK
+    uuid posted_by FK
+    uuid reversal_entry_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  payment_attempts {
+    uuid id PK
+    uuid organization_id FK
+    uuid declaration_case_id FK
+    uuid provider_id FK
+    char currency FK
+    uuid requested_by FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  organizations ||--o{ accounting_categories : "organization_id"
+  users |o--o{ accounting_entries : "cancelled_by"
+  accounting_categories ||--o{ accounting_entries : "category_id"
+  accounting_entries |o--o{ accounting_entries : "corrects_entry_id"
+  users ||--o{ accounting_entries : "created_by"
+  currencies ||--o{ accounting_entries : "currency"
+  exchange_rates |o--o{ accounting_entries : "exchange_rate_id"
+  financial_accounts |o--o{ accounting_entries : "financial_account_id"
+  journal_entries |o--o{ accounting_entries : "journal_entry_id"
+  organizations ||--o{ accounting_entries : "organization_id"
+  business_parties |o--o{ accounting_entries : "party_id"
+  users |o--o{ accounting_entries : "validated_by"
+  users |o--o{ accounting_periods : "closed_by"
+  organizations ||--o{ accounting_periods : "organization_id"
+  countries |o--o{ business_parties : "country_code"
+  organizations ||--o{ business_parties : "organization_id"
+  identifier_schemes |o--o{ business_parties : "tax_identifier_scheme"
+  currencies ||--o{ catalog_items : "currency"
+  organizations ||--o{ catalog_items : "organization_id"
+  accounting_entries |o--o{ document_links : "accounting_entry_id"
+  declaration_cases |o--o{ document_links : "declaration_case_id"
+  documents ||--o{ document_links : "document_id"
+  invoices |o--o{ document_links : "invoice_id"
+  users ||--o{ document_links : "linked_by"
+  organizations ||--o{ document_links : "organization_id"
+  payment_attempts |o--o{ document_links : "payment_attempt_id"
+  users |o--o{ documents : "deleted_by"
+  organizations ||--o{ documents : "organization_id"
+  users ||--o{ documents : "uploaded_by"
+  organizations ||--o{ document_sequences : "organization_id"
+  documents ||--o{ document_timestamps : "document_id"
+  organizations ||--o{ document_timestamps : "organization_id"

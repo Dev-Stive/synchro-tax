@@ -1,0 +1,97 @@
+erDiagram
+  accounting_entries {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid category_id FK
+    uuid party_id FK
+    uuid created_by FK
+    uuid validated_by FK
+    uuid corrects_entry_id FK
+    uuid cancelled_by FK
+    uuid exchange_rate_id FK
+    uuid financial_account_id FK
+    uuid journal_entry_id FK
+  }
+  declaration_cases {
+    uuid id PK
+    uuid organization_id FK
+    uuid obligation_id FK
+    uuid calculation_id FK
+    uuid prepared_by FK
+    uuid reviewed_by FK
+    uuid submitted_by FK
+    uuid created_by FK
+    uuid amends_declaration_id FK
+    uuid tax_authority_id FK
+    uuid fiscal_year_id FK
+  }
+  declaration_events {
+    bigint id PK
+    uuid declaration_case_id FK
+    uuid organization_id FK
+    uuid actor_user_id FK
+  }
+  declaration_review_flags {
+    uuid id PK
+    uuid organization_id FK
+    uuid declaration_case_id FK
+    uuid accounting_entry_id FK
+    uuid resolved_by FK
+    uuid resolved_by_declaration_id FK
+  }
+  fiscal_years {
+    uuid id PK
+    uuid organization_id FK
+    uuid closed_by FK
+  }
+  organization_obligations {
+    uuid id PK
+    uuid organization_id FK
+    uuid obligation_type_id FK
+    uuid rule_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  tax_authorities {
+    uuid id PK
+    char country_code FK
+  }
+  tax_calculations {
+    uuid id PK
+    uuid organization_id FK
+    uuid obligation_id FK
+    uuid rule_id FK
+    char currency FK
+    uuid calculated_by FK
+    uuid supersedes_id FK
+    uuid payroll_run_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  declaration_cases |o--o{ declaration_cases : "amends_declaration_id"
+  tax_calculations |o--o{ declaration_cases : "calculation_id"
+  users ||--o{ declaration_cases : "created_by"
+  fiscal_years |o--o{ declaration_cases : "fiscal_year_id"
+  organization_obligations ||--o{ declaration_cases : "obligation_id"
+  organizations ||--o{ declaration_cases : "organization_id"
+  users |o--o{ declaration_cases : "prepared_by"
+  users |o--o{ declaration_cases : "reviewed_by"
+  users |o--o{ declaration_cases : "submitted_by"
+  tax_authorities |o--o{ declaration_cases : "tax_authority_id"
+  users |o--o{ declaration_events : "actor_user_id"
+  declaration_cases ||--o{ declaration_events : "declaration_case_id"
+  accounting_entries ||--o{ declaration_review_flags : "accounting_entry_id"
+  declaration_cases ||--o{ declaration_review_flags : "declaration_case_id"
+  organizations ||--o{ declaration_review_flags : "organization_id"
+  declaration_cases |o--o{ declaration_review_flags : "resolved_by_declaration_id"
+  users |o--o{ declaration_review_flags : "resolved_by"

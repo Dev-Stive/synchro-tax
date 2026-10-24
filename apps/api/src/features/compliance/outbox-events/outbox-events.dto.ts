@@ -1,0 +1,42 @@
+/**
+ * Rôle : Schémas Zod de `outbox_events` : création, modification, liste, filtres. Les CHECK de la base restent la référence — le schéma refuse tôt les entrées invalides. Aligné sur l'OpenAPI généré.
+ *
+ * Dépend de :
+ *   - apps/api/src/features/compliance/outbox-events/outbox-events.repository.ts
+ *
+ * Ressources DB touchées : outbox_events
+ *
+ * À implémenter :
+ *   - export const CreateOutboxEventsSchema: z.ZodObject<...>
+ *   - export const UpdateOutboxEventsSchema = CreateOutboxEventsSchema.partial()
+ *   - export const ListOutboxEventsQuerySchema: z.ZodObject<{ limit?, cursor?, ...filtres }>
+ *   - export type CreateOutboxEventsDto = z.infer<typeof CreateOutboxEventsSchema>
+ *   - export type UpdateOutboxEventsDto = z.infer<typeof UpdateOutboxEventsSchema>
+ *   - export type ListOutboxEventsQuery = z.infer<typeof ListOutboxEventsQuerySchema>
+ *
+ * À respecter :
+ *   - Ne jamais autoriser l'écriture directe de id/organization_id/row_version.
+ *   - Types PostgreSQL → Zod : NUMERIC → z.string().regex(/^-?\d+(\.\d+)?$/), timestamptz → z.string().datetime(), daterange → { from: z.string(), to: z.string() }.
+ *   - Exporter aussi les types Row depuis le Repository pour cohérence.
+ *   - Les champs calculés (created_at, updated_at) sont retirés du Create/Update.
+ *
+ * Migrations d'origine : 0009_platform
+ */
+import { z } from 'zod';
+
+/** Schéma Zod pour la création d'un OutboxEvents. */
+export const CreateOutboxEventsSchema = z.object({
+  // TODO: déclarer les champs obligatoires/optionnels
+});
+
+export const UpdateOutboxEventsSchema = CreateOutboxEventsSchema.partial();
+
+/** Schéma Zod pour la liste paginée. */
+export const ListOutboxEventsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).optional().default(50),
+  cursor: z.string().optional(),
+});
+
+export type CreateOutboxEventsDto = z.infer<typeof CreateOutboxEventsSchema>;
+export type UpdateOutboxEventsDto = z.infer<typeof UpdateOutboxEventsSchema>;
+export type ListOutboxEventsQuery = z.infer<typeof ListOutboxEventsQuerySchema>;

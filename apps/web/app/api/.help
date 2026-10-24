@@ -1,0 +1,142 @@
+# BFF — Backend For Frontend
+
+## 1. C'est quoi
+
+**BFF = Backend For Frontend**. C'est un **pattern d'architecture** : un petit serveur (ici, les route handlers Next.js dans `app/api/`) qui sert d'**intermédiaire** entre le navigateur et le vrai backend NestJS.
+
+**Sans BFF** (le navigateur parle directement à NestJS) :
+
+```
+Navigateur  ──fetch cross-origin──►  NestJS (port 3001)
+   │                                  
+   └─ 2 domaines, 2 CORS, cookie à gérer manuellement
+```
+
+Problèmes :
+- **CORS** à configurer partout
+- **Cookies httpOnly** difficiles à poser proprement (domaine différent)
+- **CSRF** plus complexe
+- **Secrets** (ex: clé API du prestataire) jamais côté client
+- Pas de **middleware serveur** pour attacher le token
+
+**Avec BFF** (le navigateur parle à Next.js qui parle à NestJS) :
+
+```
+Navigateur  ──same-origin──►  Next.js BFF (port 3000)  ──server-to-server──►  NestJS (3001)
+   │                                    │
+   └─ cookies natifs                └─ pose le cookie httpOnly
+```
+
+Avantages :
+- **Same-origin** : cookies natifs, CSRF trivial, CORS inutile
+- **Cookie httpOnly `guc_session`** posé par le serveur Next.js (inaccessible au JS)
+- **Aucun secret** ne transite côté client
+- **Réponses adaptées au frontend** (ex: pas de JWT exposé, juste `user + permissions`)
+
+---
+
+## 2. Pourquoi **seulement certaines routes** sont dans `app/api/`
+
+Ce n'est **pas** le rôle du BFF de relayer **toutes** les routes. Le BFF ne sert **que** pour les cas où un traitement **côté serveur Next.js** est nécessaire :
+
+| Route BFF | Pourquoi elle existe |
+|---|---|
+| `POST /api/auth/login` | Pose le cookie **httpOnly** `guc_session` (le navigateur ne peut pas le faire lui-même) |
+| `POST /api/auth/logout` | Efface ce cookie |
+| `POST /api/auth/refresh` | Rotation silencieuse du token (le client ne doit jamais voir le JWT) |
+| `GET /api/health` | Endpoint simple pour load balancer / monitoring |
+| `POST /api/webhooks/[provider]` | Point d'entrée pour les callbacks externes (seulement si Next.js doit être joignable publiquement) |
+
+**Toutes les autres routes métier** (organisations, comptabilité, factures, déclarations, paiements…) ne passent **pas** par `app/api/`. Elles passent **directement** du client au backend NestJS via le `fetch` du `lib/api/client.ts`, qui :
+
+- Envoie automatiquement le cookie `guc_session` (le navigateur le fait tout seul car même origine)
+- Utilise `NEXT_PUBLIC_API_URL` (redirect/proxy Vercel en prod)
+
+**Exemple concret** — charger la liste des factures :
+
+```
+❌ Ne passe PAS par app/api/invoices/route.ts
+✅ Passe par : apps/web/lib/api/client.ts
+              → fetch(`${NEXT_PUBLIC_API_URL}/v1/organizations/:id/invoices`)
+              → cookie guc_session envoyé automatiquement
+              → NestJS répond directement
+```
+
+---
+
+## 3. Où sont définies les routes métier
+
+**Les routes métier sont définies dans NestJS**, pas dans Next.js. Elles vivent dans :
+
+```
+apps/api/src/features/<feature>/<table>/<table>.controller.ts
+```
+
+Chaque contrôleur déclare ses routes (`@Get()`, `@Post()`, etc.). Le préfixe global est `/v1` (défini dans `main.ts`).
+
+**Tableau de correspondance** :
+
+| Écran Next.js | Route NestJS appelée | Fichier source |
+|---|---|---|
+| `/login` (form) | `POST /v1/auth/login` | `features/auth/use-cases/login.use-case.ts` |
+| `/invoices` (liste) | `GET /v1/organizations/:id/invoices` | `features/invoicing/invoices/invoices.controller.ts` |
+| `/invoices/[id]` (détail) | `GET /v1/organizations/:id/invoices/:id` | idem |
+| `/invoices/new` (form) | `POST /v1/organizations/:id/invoices` | idem |
+| `/declarations` | `GET /v1/organizations/:id/declarations/declaration-cases` | `features/declarations/declaration-cases/...` |
+| `/payments` | `POST /v1/organizations/:id/payments/payment-attempts` | `features/payments/...` |
+
+**Tu trouveras ces routes** dans :
+
+```
+apps/api/src/features/*/*/  ← tous les controllers
+```
+
+Chaque controller généré par le manifeste a cette forme :
+
+```typescript
+@Controller('v1/<feature>/<table>')
+@UseGuards(SessionGuard, PermissionsGuard)
+export class InvoicesController {
+  @Get() list(...)           // GET  /v1/invoicing/invoices
+  @Get(':id') get(...)       // GET  /v1/invoicing/invoices/:id
+  @Post() create(...)        // POST /v1/invoicing/invoices
+  // ...
+}
+```
+
+---
+
+## 4. Est-ce que **d'autres routes BFF viendront** plus tard ?
+
+**Non, et c'est volontaire.** Règle simple :
+
+| Cas | Passer par BFF ? | Pourquoi |
+|---|---|---|
+| Poser/lire/effacer un **cookie httpOnly** | ✅ Oui | Le navigateur ne peut pas |
+| Gérer un **JWT** (refresh, rotation) | ✅ Oui | Le client ne doit jamais le voir |
+| Recevoir un **webhook externe** | ✅ Oui | Next.js est exposé publiquement |
+| Health check simple | ✅ Oui | Pour Vercel/LB |
+| **Lire/écrire des données métier** | ❌ Non | Le cookie `guc_session` est déjà envoyé automatiquement (same-origin) |
+| Appeler un **service externe avec un secret** | ❌ Non | NestJS le fait déjà (mieux isolé) |
+| Calcul métier | ❌ Non | NestJS le fait (source de vérité) |
+
+Ajouter des routes BFF inutiles = dupliquer la logique, casser l'isolation, multiplier les points d'entrée. C'est un anti-pattern.
+
+**Exception possible** dans le futur :
+- Upload de fichiers **très volumineux** (> 4.5 MB, limite Vercel) → on pourrait passer par un BFF avec streaming
+- **Streaming SSR** (Server-Sent Events) côté Next.js si un composant serveur a besoin de consommer un flux NestJS
+- **Transformations massives de payload** (ex: export PDF assemblé côté Next.js)
+
+Ces cas ne sont **pas prévus au MVP** et devront être documentés dans un ADR (`docs/architecture/adr-00XX-bff-extension.md`).
+
+---
+
+## 5. Résumé
+
+| Question | Réponse |
+|---|---|
+| C'est quoi BFF ? | Backend For Frontend : petit serveur Next.js qui sert d'intermédiaire pour les cas où seul le serveur peut agir |
+| Pourquoi seulement 5 routes ? | Ce sont les seules qui **exigent** un traitement côté serveur Next.js (cookie httpOnly, JWT jamais exposé, webhooks, health) |
+| Où sont les autres routes ? | Dans NestJS : `apps/api/src/features/*/*/controller.ts`, préfixe `/v1` |
+| D'autres routes BFF viendront ? | **Non**, sauf ADR explicite pour upload volumineux, streaming, ou transformation massive |
+| Comment le client appelle NestJS ? | Via `apps/web/lib/api/client.ts` — même origine, cookie automatique |

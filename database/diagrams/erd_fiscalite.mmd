@@ -1,0 +1,120 @@
+erDiagram
+  accounting_entries {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid category_id FK
+    uuid party_id FK
+    uuid created_by FK
+    uuid validated_by FK
+    uuid corrects_entry_id FK
+    uuid cancelled_by FK
+    uuid exchange_rate_id FK
+    uuid financial_account_id FK
+    uuid journal_entry_id FK
+  }
+  countries {
+    char code PK
+    char default_currency FK
+    text default_locale FK
+  }
+  currencies {
+    char code PK
+  }
+  organization_obligations {
+    uuid id PK
+    uuid organization_id FK
+    uuid obligation_type_id FK
+    uuid rule_id FK
+  }
+  organization_regime_assignments {
+    uuid id PK
+    uuid organization_id FK
+    uuid regime_id FK
+    uuid assigned_by FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  payroll_runs {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid created_by FK
+    uuid finalized_by FK
+  }
+  tax_authorities {
+    uuid id PK
+    char country_code FK
+  }
+  tax_calculation_entries {
+    uuid calculation_id PK
+    uuid accounting_entry_id PK
+    uuid organization_id FK
+  }
+  tax_calculations {
+    uuid id PK
+    uuid organization_id FK
+    uuid obligation_id FK
+    uuid rule_id FK
+    char currency FK
+    uuid calculated_by FK
+    uuid supersedes_id FK
+    uuid payroll_run_id FK
+  }
+  tax_obligation_types {
+    uuid id PK
+    char country_code FK
+  }
+  tax_regimes {
+    uuid id PK
+  }
+  tax_rule_sets {
+    uuid id PK
+    uuid created_by FK
+    uuid validated_by FK
+    char country_code FK
+    uuid authority_id FK
+  }
+  tax_rule_test_cases {
+    uuid id PK
+    uuid rule_id FK
+  }
+  tax_rules {
+    uuid id PK
+    uuid rule_set_id FK
+    uuid obligation_type_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  tax_obligation_types ||--o{ organization_obligations : "obligation_type_id"
+  organizations ||--o{ organization_obligations : "organization_id"
+  tax_rules ||--o{ organization_obligations : "rule_id"
+  users |o--o{ organization_regime_assignments : "assigned_by"
+  organizations ||--o{ organization_regime_assignments : "organization_id"
+  tax_regimes ||--o{ organization_regime_assignments : "regime_id"
+  accounting_entries ||--o{ tax_calculation_entries : "accounting_entry_id"
+  tax_calculations ||--o{ tax_calculation_entries : "calculation_id"
+  users ||--o{ tax_calculations : "calculated_by"
+  currencies ||--o{ tax_calculations : "currency"
+  organization_obligations ||--o{ tax_calculations : "obligation_id"
+  organizations ||--o{ tax_calculations : "organization_id"
+  payroll_runs |o--o{ tax_calculations : "payroll_run_id"
+  tax_rules ||--o{ tax_calculations : "rule_id"
+  tax_calculations |o--o{ tax_calculations : "supersedes_id"
+  countries |o--o{ tax_obligation_types : "country_code"
+  tax_obligation_types ||--o{ tax_rules : "obligation_type_id"
+  tax_rule_sets ||--o{ tax_rules : "rule_set_id"
+  tax_authorities |o--o{ tax_rule_sets : "authority_id"
+  countries ||--o{ tax_rule_sets : "country_code"
+  users ||--o{ tax_rule_sets : "created_by"
+  users |o--o{ tax_rule_sets : "validated_by"
+  tax_rules ||--o{ tax_rule_test_cases : "rule_id"

@@ -1,0 +1,115 @@
+{
+  "common": {
+    "appName": "GUC"
+  },
+  "errors": {
+    "validation-failed": {
+      "title": "Données invalides",
+      "detail": "Un ou plusieurs champs du formulaire sont invalides ou manquants. Vérifiez les erreurs indiquées champ par champ et corrigez-les avant de réessayer."
+    },
+    "bad-request": {
+      "title": "Requête mal formée",
+      "detail": "Le serveur n'a pas pu interpréter la requête : paramètres manquants, JSON invalide ou format inattendu. Vérifiez la structure de votre envoi."
+    },
+    "unauthorized": {
+      "title": "Authentification requise",
+      "detail": "Vous devez être connecté pour accéder à cette ressource. Reconnectez-vous ou vérifiez que votre session n'a pas expiré."
+    },
+    "forbidden": {
+      "title": "Accès refusé",
+      "detail": "Votre compte ne dispose pas des droits nécessaires pour effectuer cette action. Contactez un administrateur de votre organisation si vous pensez qu'il s'agit d'une erreur."
+    },
+    "not-found": {
+      "title": "Ressource introuvable",
+      "detail": "La ressource demandée n'existe pas, a été supprimée ou ne vous appartient pas. Vérifiez l'identifiant ou l'URL utilisée."
+    },
+    "method-not-allowed": {
+      "title": "Méthode HTTP non autorisée",
+      "detail": "La méthode HTTP utilisée (GET, POST, PATCH, DELETE…) n'est pas supportée par cette route. Consultez la documentation OpenAPI pour connaître la méthode attendue."
+    },
+    "request-timeout": {
+      "title": "Délai de requête dépassé",
+      "detail": "Le traitement de la requête a dépassé le temps imparti. Réessayez avec un lot plus petit ou contactez le support si le problème persiste."
+    },
+    "conflict": {
+      "title": "Conflit de modification",
+      "detail": "La ressource a été modifiée entre-temps par un autre utilisateur ou un autre processus. Rechargez les données et recommencez votre modification."
+    },
+    "payload-too-large": {
+      "title": "Contenu trop volumineux",
+      "detail": "Le corps de la requête ou le fichier envoyé dépasse la taille maximale autorisée. Réduisez la taille (compression, découpage en plusieurs envois) et réessayez."
+    },
+    "unsupported-media-type": {
+      "title": "Type de contenu non supporté",
+      "detail": "L'en-tête Content-Type envoyé n'est pas accepté par cette route. Utilisez application/json pour les données structurées ou multipart/form-data pour les fichiers."
+    },
+    "unprocessable-entity": {
+      "title": "Données non traitables",
+      "detail": "Les données sont bien formées mais violent une règle métier ou une contrainte de validation. Vérifiez la cohérence de votre saisie (références, dates, montants) et corrigez avant de réessayer."
+    },
+    "too-many-requests": {
+      "title": "Trop de requêtes",
+      "detail": "Le quota de requêtes autorisé sur cette période est atteint. Patientez quelques instants avant de réessayer, ou contactez le support pour augmenter votre limite."
+    },
+    "internal-error": {
+      "title": "Erreur interne du serveur",
+      "detail": "Une erreur inattendue s'est produite côté serveur. L'incident a été enregistré avec un identifiant de corrélation. Réessayez dans quelques instants ; si le problème persiste, contactez le support avec cet identifiant."
+    },
+    "service-unavailable": {
+      "title": "Service temporairement indisponible",
+      "detail": "Le service est momentanément indisponible (maintenance ou surcharge). Réessayez dans quelques instants."
+    },
+    "unknown-error": {
+      "title": "Erreur inattendue",
+      "detail": "Une erreur non identifiée s'est produite. L'incident a été enregistré. Réessayez, et si le problème persiste, contactez le support en précisant l'heure de l'erreur."
+    },
+    "database-error": {
+      "title": "Erreur de la base de données",
+      "detail": "Une erreur technique interne est survenue lors de l'accès aux données. L'incident a été enregistré. Réessayez dans quelques instants ; contactez le support si le problème persiste."
+    },
+    "not-null-violation": {
+      "title": "Champ obligatoire manquant",
+      "detail": "Un champ obligatoire est absent de la requête. Vérifiez que tous les champs marqués comme requis dans la documentation sont bien fournis."
+    },
+    "foreign-key-violation": {
+      "title": "Référence invalide",
+      "detail": "La requête fait référence à un enregistrement qui n'existe pas ou a été supprimé (identifiant de catégorie, de tiers, d'organisation…). Vérifiez les identifiants fournis."
+    },
+    "unique-violation": {
+      "title": "Valeur en doublon",
+      "detail": "Un enregistrement avec cette valeur existe déjà. Vérifiez les champs soumis à une contrainte d'unicité (email, NIU, numéro de facture, code de catégorie…) et modifiez la valeur ou utilisez l'enregistrement existant."
+    },
+    "check-violation": {
+      "title": "Règle de validation violée",
+      "detail": "Une valeur ne respecte pas les règles de validation de la base (format, plage, cohérence entre champs). Consultez le dictionnaire de données pour identifier la contrainte concernée."
+    },
+    "exclusion-violation": {
+      "title": "Chevauchement détecté",
+      "detail": "Un enregistrement en conflit existe déjà sur la même période ou le même périmètre (exercice fiscal, période comptable, droit d'accès…). Ajustez les dates ou le périmètre pour éviter le chevauchement."
+    },
+    "insufficient-privilege": {
+      "title": "Privilèges insuffisants",
+      "detail": "Votre rôle ne dispose pas de la permission requise pour cette opération au niveau base de données. Contactez un administrateur si l'accès est légitime."
+    },
+    "object-not-in-prerequisite-state": {
+      "title": "État de l'objet incompatible",
+      "detail": "L'opération n'est pas possible dans l'état actuel de l'objet (par exemple : valider une écriture déjà validée, émettre une facture annulée). Rechargez l'objet pour connaître son état courant."
+    },
+    "business-rule-violation": {
+      "title": "Règle métier violée",
+      "detail": "L'opération est refusée par une règle métier (transition d'état non autorisée, contrainte métier, règle fiscale…). Consultez le message d'erreur détaillé ou la documentation fonctionnelle pour comprendre la règle concernée."
+    },
+    "serialization-failure": {
+      "title": "Conflit de concurrence",
+      "detail": "Une transaction concurrente a modifié les mêmes données simultanément. Rechargez les données et réessayez : le plus souvent, une nouvelle tentative réussit."
+    },
+    "deadlock-detected": {
+      "title": "Conflit de verrouillage",
+      "detail": "Deux transactions se bloquent mutuellement sur des verrous. Réessayez : le plus souvent, une nouvelle tentative réussit immédiatement."
+    },
+    "statement-timeout": {
+      "title": "Requête annulée (délai dépassé)",
+      "detail": "La requête a dépassé le temps d'exécution maximal autorisé sur la base de données. Réduisez le volume traité ou contactez le support si la requête doit absolument aboutir."
+    }
+  }
+}

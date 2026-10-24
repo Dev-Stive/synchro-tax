@@ -1,0 +1,9 @@
+{
+  "apps/web/**/*.{js,jsx,mjs,cjs}": ["eslint --config apps/web/eslint.config.js --fix"],
+  "packages/ui/**/*.{js,jsx,mjs,cjs}": ["eslint --config packages/ui/eslint.config.js --fix"],
+  "apps/api/**/*.{ts,tsx,js,jsx,mjs,cjs}": ["apps/api/node_modules/.bin/oxlint"],
+  "*.{ts,tsx,js,jsx,mjs,cjs}": ["prettier --write"],
+  "*.{json,md,yml,yaml,css,scss}": ["prettier --write"],
+  "apps/services/**/*.py": ["ruff check --fix", "ruff format"],
+  "database/**/*.py": ["ruff format"]
+}

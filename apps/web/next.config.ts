@@ -1,0 +1,38 @@
+/**
+ * Rôle : Configuration Next.js 16 de l'application web GUC.
+ *
+ * Dépend de :
+ *   - `next` (types NextConfig)
+ *   - `next-intl/plugin` (createNextIntlPlugin)
+ *
+ * À respecter :
+ *   - **`turbopack: {}`** est au **top-level** depuis Next.js 16.
+ *     `experimental.turbo` a été déprécié dans Next.js 15 et **supprimé**
+ *     dans Next.js 16 (erreur TS si présent).[reference:0][reference:1]
+ *   - **`createNextIntlPlugin()`** est **obligatoire** pour que
+ *     `getMessages()` / `getTranslations()` trouvent `i18n/request.ts`.
+ *     Sans ce wrapper, l'erreur `Couldn't find next-intl config file`
+ *     est levée au premier rendu d'un Server Component localisé.[reference:2]
+ *   - `transpilePackages: ['@workspace/ui']` permet au monorepo de
+ *     résoudre les composants shadcn non compilés.
+ *   - Le chemin passé au plugin est **relatif à `apps/web/`** :
+ *     `./i18n/request.ts`.
+ */
+
+import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+
+const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
+
+const nextConfig: NextConfig = {
+  transpilePackages: ['@workspace/ui'],
+  turbopack: {},
+  experimental: {
+    globalNotFound: true,
+  },
+  images: {
+    remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com' }],
+  },
+};
+
+export default withNextIntl(nextConfig);

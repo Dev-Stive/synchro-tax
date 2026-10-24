@@ -1,0 +1,5 @@
+3.4 loading.tsx vs 'use client' + isLoading
+
+    ❌ Ne jamais faire un loading avec useState(isLoading) dans un Client Component — cela introduit un flash et un layout shift inutile.
+
+    ✅ Toujours préférer loading.tsx ou <Suspense> — Next.js gère le streaming HTML et le swap côté React.

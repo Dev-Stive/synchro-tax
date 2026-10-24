@@ -1,0 +1,26 @@
+/**
+ * Rôle : Tests du cas d'usage `request-review`. Nominal, refus permission, cas limites (statut incomplet, preuve manquante, conflit de version), erreurs DB traduites (23505, 23503, 55000 si verrou).
+ *
+ * Dépend de :
+ *   - apps/api/src/features/declarations/use-cases/request-review.use-case.ts
+ *
+ * Ressources DB touchées : declaration_cases, declaration_events, declaration_review_flags
+ *
+ * À implémenter :
+ *   - describe('Request-reviewUseCase', () => ...)
+ *   - it('exécute dans une seule transaction')
+ *   - it('refuse sans permission')
+ *   - it('traduit les erreurs de contrainte')
+ *
+ * À respecter :
+ *   - Repository mocké, aucune connexion DB.
+ *   - Vérifier qu'aucune mutation partielle n'est possible en cas d'erreur.
+ *
+ * Migrations d'origine : 0007_tax_declarations, 0016_declarations_advanced
+ */
+import { describe, it } from 'vitest';
+
+/** Tests request-review.use-case.spec. */
+describe('request-review.use-case.spec', () => {
+  it.todo('à implémenter selon le rôle ci-dessus');
+});

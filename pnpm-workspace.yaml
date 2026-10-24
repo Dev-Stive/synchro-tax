@@ -1,0 +1,21 @@
+# ════════════════════════════════════════════════════════════════════════════
+# pnpm-workspace.yaml — Workspaces et politique de build
+# ════════════════════════════════════════════════════════════════════════════
+# Référence : https://pnpm.io/pnpm-workspace_yaml
+# pnpm ≥ 11 utilise `allowBuilds` (map { nom: true|false }) pour autoriser
+# ou interdire l'exécution des scripts postinstall des dépendances.
+# Les anciennes clés `onlyBuiltDependencies`, `ignoredBuiltDependencies`, etc.
+# sont fusionnées dans `allowBuilds` depuis pnpm 10.26 / 11.
+# ════════════════════════════════════════════════════════════════════════════
+
+packages:
+  - 'apps/api'
+  - 'apps/web'
+  - 'packages/*'
+
+# ── Politique de build des dépendances ─────────────────────────────────────
+allowBuilds:
+  # Ne pas exécuter les scripts postinstall de ces paquets :
+  '@parcel/watcher': false
+  '@swc/core': false
+  # Ajouter ici d'autres exceptions si nécessaire.

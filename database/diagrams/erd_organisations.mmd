@@ -1,0 +1,123 @@
+erDiagram
+  access_grants {
+    uuid id PK
+    uuid membership_id FK
+    uuid role_id FK
+    uuid granted_by FK
+    uuid revoked_by FK
+  }
+  account_plans {
+    uuid id PK
+    char country_code FK
+    uuid validated_by FK
+    uuid created_by FK
+  }
+  countries {
+    char code PK
+    char default_currency FK
+    text default_locale FK
+  }
+  currencies {
+    char code PK
+  }
+  fiscal_years {
+    uuid id PK
+    uuid organization_id FK
+    uuid closed_by FK
+  }
+  identifier_schemes {
+    text code PK
+    char country_code FK
+  }
+  invitations {
+    uuid id PK
+    uuid organization_id FK
+    uuid role_id FK
+    uuid invited_by FK
+    uuid accepted_by FK
+  }
+  organization_identifiers {
+    uuid id PK
+    uuid organization_id FK
+    text scheme_code FK
+  }
+  organization_memberships {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    uuid revoked_by FK
+  }
+  organization_verifications {
+    uuid id PK
+    uuid organization_id FK
+    uuid checked_by FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  permissions {
+    text code PK
+  }
+  platform_role_assignments {
+    uuid id PK
+    uuid user_id FK
+    uuid role_id FK
+    uuid granted_by FK
+    uuid revoked_by FK
+  }
+  role_permissions {
+    uuid role_id PK
+    text permission_code PK
+  }
+  roles {
+    uuid id PK
+    uuid organization_id FK
+  }
+  tax_authorities {
+    uuid id PK
+    char country_code FK
+  }
+  tax_centres {
+    uuid id PK
+    uuid authority_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  users ||--o{ access_grants : "granted_by"
+  organization_memberships ||--o{ access_grants : "membership_id"
+  users |o--o{ access_grants : "revoked_by"
+  roles ||--o{ access_grants : "role_id"
+  users |o--o{ fiscal_years : "closed_by"
+  organizations ||--o{ fiscal_years : "organization_id"
+  users |o--o{ invitations : "accepted_by"
+  users ||--o{ invitations : "invited_by"
+  organizations ||--o{ invitations : "organization_id"
+  roles ||--o{ invitations : "role_id"
+  organizations ||--o{ organization_identifiers : "organization_id"
+  identifier_schemes ||--o{ organization_identifiers : "scheme_code"
+  organizations ||--o{ organization_memberships : "organization_id"
+  users |o--o{ organization_memberships : "revoked_by"
+  users ||--o{ organization_memberships : "user_id"
+  account_plans |o--o{ organizations : "account_plan_id"
+  currencies ||--o{ organizations : "base_currency"
+  countries ||--o{ organizations : "country_code"
+  users ||--o{ organizations : "created_by"
+  tax_authorities |o--o{ organizations : "tax_authority_id"
+  tax_centres |o--o{ organizations : "tax_centre_id, tax_authority_id"
+  users |o--o{ organization_verifications : "checked_by"
+  organizations ||--o{ organization_verifications : "organization_id"
+  users ||--o{ platform_role_assignments : "granted_by"
+  users |o--o{ platform_role_assignments : "revoked_by"
+  roles ||--o{ platform_role_assignments : "role_id"
+  users ||--o{ platform_role_assignments : "user_id"
+  permissions ||--o{ role_permissions : "permission_code"
+  roles ||--o{ role_permissions : "role_id"
+  organizations |o--o{ roles : "organization_id"

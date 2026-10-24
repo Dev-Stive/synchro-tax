@@ -1,0 +1,30 @@
+# ════════════════════════════════════════════════════════════════════════════
+# .gitattributes — Normalisation Git GUC
+# ════════════════════════════════════════════════════════════════════════════
+# Référence : https://git-scm.com/docs/gitattributes
+# ════════════════════════════════════════════════════════════════════════════
+
+# ── Normalisation des fins de ligne ────────────────────────────────────────
+* text=auto eol=lf
+
+# ── Fichiers binaires (ne pas toucher, ne pas diff) ────────────────────────
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.pdf   binary
+*.zip   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.eot   binary
+*.otf   binary
+
+# ── Fichiers générés (masqués dans les stats GitHub, réduits dans les diffs) ─
+pnpm-lock.yaml      linguist-generated=true -diff
+**/dist/**         linguist-generated=true
+**/.next/**        linguist-generated=true
+**/.turbo/**       linguist-generated=true
+database/migrations/** linguist-generated=true

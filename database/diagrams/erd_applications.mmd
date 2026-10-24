@@ -1,0 +1,153 @@
+erDiagram
+  api_rate_limit_policies {
+    text code PK
+  }
+  api_scopes {
+    text code PK
+    text permission_code FK
+  }
+  app_access_tokens {
+    uuid id PK
+    uuid installation_id FK
+    uuid organization_id FK
+    uuid user_id FK
+  }
+  app_credentials {
+    uuid id PK
+    uuid app_id FK
+  }
+  app_extensions {
+    uuid id PK
+    uuid app_version_id FK
+    text extension_point FK
+  }
+  app_installation_events {
+    bigint id PK
+    uuid installation_id FK
+    uuid organization_id FK
+    uuid actor_user_id FK
+  }
+  app_installations {
+    uuid id PK
+    uuid organization_id FK
+    uuid app_id FK
+    uuid app_version_id FK
+    text rate_limit_policy FK
+    uuid installed_by FK
+    uuid uninstalled_by FK
+  }
+  app_listings {
+    uuid id PK
+    uuid owner_organization_id FK
+    uuid integration_provider_id FK
+    uuid reviewed_by FK
+    uuid created_by FK
+  }
+  app_plans {
+    uuid id PK
+    uuid app_id FK
+    char currency FK
+  }
+  app_subscriptions {
+    uuid id PK
+    uuid installation_id FK
+    uuid organization_id FK
+    uuid app_id FK
+    uuid plan_id FK
+  }
+  app_versions {
+    uuid id PK
+    uuid app_id FK
+  }
+  currencies {
+    char code PK
+  }
+  extension_points {
+    text code PK
+  }
+  integration_providers {
+    uuid id PK
+  }
+  metafield_definitions {
+    uuid id PK
+    uuid organization_id FK
+    uuid app_id FK
+  }
+  metafield_values {
+    uuid id PK
+    uuid organization_id FK
+    uuid definition_id FK
+  }
+  oauth_authorization_codes {
+    uuid id PK
+    uuid app_id FK
+    uuid organization_id FK
+    uuid user_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  permissions {
+    text code PK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  webhook_deliveries {
+    bigint id PK
+    uuid subscription_id FK
+    uuid organization_id FK
+    text topic FK
+  }
+  webhook_subscriptions {
+    uuid id PK
+    uuid organization_id FK
+    uuid installation_id FK
+    text topic FK
+  }
+  webhook_topics {
+    text code PK
+    text required_scope FK
+  }
+  permissions |o--o{ api_scopes : "permission_code"
+  app_installations ||--o{ app_access_tokens : "installation_id"
+  users |o--o{ app_access_tokens : "user_id"
+  app_listings ||--o{ app_credentials : "app_id"
+  app_versions ||--o{ app_extensions : "app_version_id"
+  extension_points ||--o{ app_extensions : "extension_point"
+  users |o--o{ app_installation_events : "actor_user_id"
+  app_installations ||--o{ app_installation_events : "installation_id"
+  app_versions ||--o{ app_installations : "app_version_id, app_id"
+  users ||--o{ app_installations : "installed_by"
+  organizations ||--o{ app_installations : "organization_id"
+  api_rate_limit_policies |o--o{ app_installations : "rate_limit_policy"
+  users |o--o{ app_installations : "uninstalled_by"
+  users ||--o{ app_listings : "created_by"
+  integration_providers |o--o{ app_listings : "integration_provider_id"
+  organizations |o--o{ app_listings : "owner_organization_id"
+  users |o--o{ app_listings : "reviewed_by"
+  app_listings ||--o{ app_plans : "app_id"
+  currencies ||--o{ app_plans : "currency"
+  app_installations ||--o{ app_subscriptions : "installation_id"
+  app_plans ||--o{ app_subscriptions : "plan_id, app_id"
+  app_listings ||--o{ app_versions : "app_id"
+  app_listings |o--o{ metafield_definitions : "app_id"
+  organizations |o--o{ metafield_definitions : "organization_id"
+  metafield_definitions ||--o{ metafield_values : "definition_id"
+  organizations ||--o{ metafield_values : "organization_id"
+  app_listings ||--o{ oauth_authorization_codes : "app_id"
+  organizations ||--o{ oauth_authorization_codes : "organization_id"
+  users ||--o{ oauth_authorization_codes : "user_id"
+  webhook_subscriptions ||--o{ webhook_deliveries : "subscription_id"
+  webhook_topics ||--o{ webhook_deliveries : "topic"
+  app_installations |o--o{ webhook_subscriptions : "installation_id"
+  organizations ||--o{ webhook_subscriptions : "organization_id"
+  webhook_topics ||--o{ webhook_subscriptions : "topic"
+  api_scopes |o--o{ webhook_topics : "required_scope"

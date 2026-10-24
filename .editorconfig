@@ -1,0 +1,41 @@
+# ════════════════════════════════════════════════════════════════════════════
+# .editorconfig — Conventions d'édition GUC
+# ════════════════════════════════════════════════════════════════════════════
+# Référence : https://editorconfig.org
+# Ce fichier est le plus haut dans la hiérarchie (root = true).
+# ════════════════════════════════════════════════════════════════════════════
+
+root = true
+
+# ── Défauts globaux ─────────────────────────────────────────────────────────
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# ── Fichiers Markdown : trailing whitespace significatif (sauts de ligne) ──
+[*.md]
+trim_trailing_whitespace = false
+
+# ── Python : 4 espaces (PEP 8) ─────────────────────────────────────────────
+[*.py]
+indent_size = 4
+max_line_length = 100
+
+# ── Configuration / Data ────────────────────────────────────────────────────
+[*.{json,jsonc,yml,yaml,toml}]
+indent_size = 2
+
+# ── Shell ───────────────────────────────────────────────────────────────────
+[*.sh]
+indent_size = 2
+
+# ── Makefile : tabulations obligatoires ────────────────────────────────────
+[Makefile]
+indent_style = tab
+
+[*.sql]
+indent_size = 2

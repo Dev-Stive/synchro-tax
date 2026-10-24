@@ -1,0 +1,9 @@
+# Next.js spécifique
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+
+# Env local (la racine ignore déjà .env.local, on l'explicite)
+.env*.local

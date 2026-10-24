@@ -1,0 +1,64 @@
+erDiagram
+  countries {
+    char code PK
+    char default_currency FK
+    text default_locale FK
+  }
+  integration_capabilities {
+    uuid id PK
+    uuid connection_id FK
+    text capability_code FK
+  }
+  integration_capability_types {
+    text code PK
+  }
+  integration_connections {
+    uuid id PK
+    uuid provider_id FK
+    char country_code FK
+    uuid organization_id FK
+  }
+  integration_exchanges {
+    bigint id PK
+    uuid connection_id FK
+    text capability_code FK
+  }
+  integration_health {
+    uuid capability_id PK
+  }
+  integration_inbound_events {
+    bigint id PK
+    uuid connection_id FK
+  }
+  integration_providers {
+    uuid id PK
+  }
+  integration_routes {
+    uuid id PK
+    text capability_code FK
+    char country_code FK
+    uuid organization_id FK
+    uuid capability_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  integration_capability_types ||--o{ integration_capabilities : "capability_code"
+  integration_connections ||--o{ integration_capabilities : "connection_id"
+  countries |o--o{ integration_connections : "country_code"
+  organizations |o--o{ integration_connections : "organization_id"
+  integration_providers |o--o{ integration_connections : "provider_id"
+  integration_capability_types |o--o{ integration_exchanges : "capability_code"
+  integration_connections ||--o{ integration_exchanges : "connection_id"
+  integration_capabilities ||--o{ integration_health : "capability_id"
+  integration_connections ||--o{ integration_inbound_events : "connection_id"
+  integration_capability_types ||--o{ integration_routes : "capability_code"
+  integration_capabilities |o--o{ integration_routes : "capability_id"
+  countries |o--o{ integration_routes : "country_code"
+  organizations |o--o{ integration_routes : "organization_id"

@@ -1,0 +1,44 @@
+{
+  // ════════════════════════════════════════════════════════════════════════════
+  // tsconfig.base.json — Configuration TypeScript partagée du monorepo GUC
+  // ════════════════════════════════════════════════════════════════════════════
+  // Chaque workspace étend ce fichier et surcharge uniquement ce qui diffère
+  // (lib DOM pour le web, types Node pour l'API, JSX pour React, etc.).
+  // ════════════════════════════════════════════════════════════════════════════
+  "compilerOptions": {
+    // ── Cible ECMAScript ────────────────────────────────────────────────────
+    "target": "ES2022",
+    "lib": ["ES2022"],
+
+    // ── Module System ───────────────────────────────────────────────────────
+    // "module": "ESNext" + "moduleResolution": "Bundler" est la combinaison
+    // recommandée pour les projets bundlés (Next.js, Vite, tsup).
+    // Node.js pur utiliserait "NodeNext" / "NodeNext".
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+
+    // ── Strictness maximale ─────────────────────────────────────────────────
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // ── Interopérabilité ────────────────────────────────────────────────────
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+
+    // ── Émission ────────────────────────────────────────────────────────────
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "skipLibCheck": true
+  },
+
+  // ── Exclusions globales ──────────────────────────────────────────────────
+  "exclude": ["node_modules", "dist", "build", ".next", ".turbo", "coverage"]
+}

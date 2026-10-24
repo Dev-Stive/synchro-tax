@@ -1,0 +1,30 @@
+-- Retour arrière de 0009_platform : généré par database/scripts/generate_down.py, ne pas modifier à la main.
+SET LOCAL search_path = public, extensions;
+
+DROP TRIGGER IF EXISTS integration_exchanges_append_only ON integration_exchanges;
+DROP TRIGGER IF EXISTS support_ticket_messages_append_only ON support_ticket_messages;
+DROP TRIGGER IF EXISTS support_tickets_set_updated_at ON support_tickets;
+DROP INDEX IF EXISTS api_idempotency_keys_expiry_idx;
+DROP INDEX IF EXISTS integration_exchanges_object_idx;
+DROP INDEX IF EXISTS integration_exchanges_connection_idx;
+DROP INDEX IF EXISTS outbox_events_pending_idx;
+DROP INDEX IF EXISTS support_ticket_messages_ticket_idx;
+DROP INDEX IF EXISTS support_tickets_assignee_idx;
+DROP INDEX IF EXISTS support_tickets_requester_idx;
+DROP INDEX IF EXISTS support_tickets_queue_idx;
+DROP INDEX IF EXISTS audit_events_time_brin_idx;
+DROP INDEX IF EXISTS audit_events_correlation_idx;
+DROP INDEX IF EXISTS audit_events_object_idx;
+DROP INDEX IF EXISTS audit_events_actor_idx;
+DROP INDEX IF EXISTS audit_events_org_idx;
+DROP INDEX IF EXISTS notification_deliveries_queue_idx;
+DROP INDEX IF EXISTS notifications_user_idx;
+DROP INDEX IF EXISTS notifications_unread_idx;
+DROP TABLE IF EXISTS api_idempotency_keys CASCADE;
+DROP TABLE IF EXISTS integration_exchanges CASCADE;
+DROP TABLE IF EXISTS outbox_events CASCADE;
+DROP TABLE IF EXISTS support_ticket_messages CASCADE;
+DROP TABLE IF EXISTS support_tickets CASCADE;
+DROP TABLE IF EXISTS audit_events CASCADE;
+DROP TABLE IF EXISTS notification_deliveries CASCADE;
+DROP TABLE IF EXISTS notifications CASCADE;

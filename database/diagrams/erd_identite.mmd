@@ -1,0 +1,53 @@
+erDiagram
+  countries {
+    char code PK
+    char default_currency FK
+    text default_locale FK
+  }
+  devices {
+    uuid id PK
+    uuid user_id FK
+  }
+  locales {
+    text code PK
+  }
+  mfa_factors {
+    uuid id PK
+    uuid user_id FK
+  }
+  mfa_recovery_codes {
+    uuid id PK
+    uuid user_id FK
+  }
+  user_consents {
+    uuid id PK
+    uuid user_id FK
+  }
+  user_sessions {
+    uuid id PK
+    uuid user_id FK
+    uuid device_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  ussd_sessions {
+    uuid id PK
+    char country_code FK
+    uuid user_id FK
+  }
+  verification_challenges {
+    uuid id PK
+    uuid user_id FK
+  }
+  users ||--o{ devices : "user_id"
+  users ||--o{ mfa_factors : "user_id"
+  users ||--o{ mfa_recovery_codes : "user_id"
+  users ||--o{ user_consents : "user_id"
+  locales ||--o{ users : "locale"
+  devices |o--o{ user_sessions : "device_id"
+  users ||--o{ user_sessions : "user_id"
+  countries ||--o{ ussd_sessions : "country_code"
+  users |o--o{ ussd_sessions : "user_id"
+  users ||--o{ verification_challenges : "user_id"

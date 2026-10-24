@@ -1,0 +1,3 @@
+# Rôle : CI lint + typecheck + test + build sur chaque workspace.
+env:
+  HUSKY: 0

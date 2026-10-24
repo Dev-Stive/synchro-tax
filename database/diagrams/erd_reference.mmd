@@ -1,0 +1,42 @@
+erDiagram
+  countries {
+    char code PK
+    char default_currency FK
+    text default_locale FK
+  }
+  currencies {
+    char code PK
+  }
+  exchange_rates {
+    uuid id PK
+    char base_currency FK
+    char quote_currency FK
+    uuid recorded_by FK
+  }
+  identifier_schemes {
+    text code PK
+    char country_code FK
+  }
+  locales {
+    text code PK
+  }
+  tax_authorities {
+    uuid id PK
+    char country_code FK
+  }
+  tax_centres {
+    uuid id PK
+    uuid authority_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  currencies ||--o{ countries : "default_currency"
+  locales ||--o{ countries : "default_locale"
+  currencies ||--o{ exchange_rates : "base_currency"
+  currencies ||--o{ exchange_rates : "quote_currency"
+  users |o--o{ exchange_rates : "recorded_by"
+  countries |o--o{ identifier_schemes : "country_code"
+  countries ||--o{ tax_authorities : "country_code"
+  tax_authorities ||--o{ tax_centres : "authority_id"

@@ -1,0 +1,21 @@
+/**
+ * Rôle : Catalogue des permissions de support. Les codes DOIVENT exister dans database/seeds/reference/001_reference_data.sql. Ne jamais créer une permission ad hoc hors seed — ajouter la migration de seed correspondante.
+ *
+ * Ressources DB touchées : permissions, role_permissions
+ *
+ * À implémenter :
+ *   - export const SUPPORT_PERMISSIONS = { READ: ..., WRITE: ... } as const
+ *
+ * À respecter :
+ *   - Ne jamais créer une permission ad hoc hors seed.
+ *
+ * Migrations d'origine : 0003_organizations_access
+ */
+/** Catalogue des permissions de la feature support. */
+export const SUPPORT_PERMISSIONS = {
+  READ: 'support.read',
+  WRITE: 'support.write',
+} as const;
+
+export type SupportPermission =
+  (typeof SUPPORT_PERMISSIONS)[keyof typeof SUPPORT_PERMISSIONS];

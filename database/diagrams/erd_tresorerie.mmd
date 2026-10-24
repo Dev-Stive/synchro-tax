@@ -1,0 +1,84 @@
+erDiagram
+  account_transactions {
+    uuid id PK
+    uuid organization_id FK
+    uuid financial_account_id FK
+    char currency FK
+    uuid accounting_entry_id FK
+    uuid import_batch_id FK
+  }
+  accounting_entries {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid category_id FK
+    uuid party_id FK
+    uuid created_by FK
+    uuid validated_by FK
+    uuid corrects_entry_id FK
+    uuid cancelled_by FK
+    uuid exchange_rate_id FK
+    uuid financial_account_id FK
+    uuid journal_entry_id FK
+  }
+  currencies {
+    char code PK
+  }
+  documents {
+    uuid id PK
+    uuid organization_id FK
+    uuid uploaded_by FK
+    uuid deleted_by FK
+  }
+  financial_accounts {
+    uuid id PK
+    uuid organization_id FK
+    char currency FK
+    uuid ledger_account_id FK
+  }
+  import_batches {
+    uuid id PK
+    uuid organization_id FK
+    uuid source_document_id FK
+    uuid financial_account_id FK
+    uuid created_by FK
+    uuid applied_by FK
+  }
+  import_rows {
+    bigint id PK
+    uuid batch_id FK
+    uuid organization_id FK
+  }
+  ledger_accounts {
+    uuid id PK
+    uuid plan_id FK
+    uuid organization_id FK
+    uuid parent_id FK
+  }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
+  users {
+    uuid id PK
+    text locale FK
+  }
+  accounting_entries |o--o{ account_transactions : "accounting_entry_id"
+  currencies ||--o{ account_transactions : "currency"
+  financial_accounts ||--o{ account_transactions : "financial_account_id"
+  import_batches |o--o{ account_transactions : "import_batch_id"
+  organizations ||--o{ account_transactions : "organization_id"
+  currencies ||--o{ financial_accounts : "currency"
+  ledger_accounts |o--o{ financial_accounts : "ledger_account_id"
+  organizations ||--o{ financial_accounts : "organization_id"
+  users |o--o{ import_batches : "applied_by"
+  users ||--o{ import_batches : "created_by"
+  financial_accounts |o--o{ import_batches : "financial_account_id"
+  organizations ||--o{ import_batches : "organization_id"
+  documents |o--o{ import_batches : "source_document_id"
+  import_batches ||--o{ import_rows : "batch_id"

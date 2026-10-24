@@ -1,0 +1,59 @@
+{
+  // ════════════════════════════════════════════════════════════════════════════
+  // turbo.json — Orchestration Turborepo 2.x
+  // ════════════════════════════════════════════════════════════════════════════
+  // Schéma : https://turbo.build/schema.json
+  // ════════════════════════════════════════════════════════════════════════════
+  "$schema": "https://turbo.build/schema.json",
+
+  // Interface terminal (TUI) — confort en dev
+  "ui": "tui",
+
+  // Variables d'environnement globales (invalidées à chaque changement)
+  "globalEnv": ["NODE_ENV", "NEXT_PUBLIC_*", "DATABASE_URL", "REDIS_URL", "CI"],
+
+  // Fichiers qui invalident le cache global
+  "globalDependencies": ["tsconfig.base.json"],
+
+  "tasks": {
+    // ── Build ──────────────────────────────────────────────────────────────
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "dist/**"]
+    },
+
+    // ── Dev (persistant, non caché) ───────────────────────────────────────
+    "dev": {
+      "dependsOn": ["^dev"],
+      "cache": false,
+      "persistent": true
+    },
+
+    // ── Lint ───────────────────────────────────────────────────────────────
+    "lint": {
+      "dependsOn": ["^lint"]
+    },
+
+    // ── Typecheck ──────────────────────────────────────────────────────────
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+
+    // ── Tests ──────────────────────────────────────────────────────────────
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+
+    // ── Format ─────────────────────────────────────────────────────────────
+    "format": {
+      "dependsOn": ["^format"]
+    },
+
+    // ── Clean ──────────────────────────────────────────────────────────────
+    "clean": {
+      "cache": false
+    }
+  }
+}

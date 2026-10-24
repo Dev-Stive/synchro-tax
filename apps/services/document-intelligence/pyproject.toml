@@ -1,0 +1,31 @@
+[project]
+name = "document-intelligence"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Steve Junior", email = "ngninguioadeline@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.157.0",
+    "httpx>=0.28.1",
+    "pydantic-settings>=2.16.1",
+    "python-multipart>=0.0.32",
+]
+
+[project.scripts]
+document-intelligence = "document_intelligence:main"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "mypy>=2.4.0",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.17.1",
+]

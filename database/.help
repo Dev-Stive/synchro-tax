@@ -1,0 +1,12 @@
+s2. Créer les bases (une seule fois)
+bash
+
+sudo -u postgres psql -c "CREATE DATABASE guc_dev;"
+sudo -u postgres psql -c "CREATE DATABASE guc_test;"   # optionnel, pour les tests isolés
+
+Vérifie :
+bash
+
+sudo -u postgres psql -l | grep guc
+# guc_dev  | postgres | UTF8 | ...
+# guc_test | postgres | UTF8 | ...

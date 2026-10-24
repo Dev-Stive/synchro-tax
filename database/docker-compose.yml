@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: guc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: guc_owner
+      POSTGRES_PASSWORD: guc_dev
+      POSTGRES_DB: guc_dev
+      PGDATA: /var/lib/postgresql/data/pgdata
+    # Port 5433 côté hôte pour ne pas entrer en conflit avec un PostgreSQL local
+    ports:
+      - '5433:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U guc_owner -d guc_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

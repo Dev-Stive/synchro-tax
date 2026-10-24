@@ -1,0 +1,15 @@
+# ════════════════════════════════════════════════════════════════════════════
+# .prettierignore — Fichiers exclus du formatage
+# ════════════════════════════════════════════════════════════════════════════
+
+node_modules
+.next
+.turbo
+dist
+build
+coverage
+pnpm-lock.yaml
+database/migrations
+packages/contracts/src/api.ts
+*.min.js
+*.min.css

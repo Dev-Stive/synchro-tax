@@ -1,0 +1,13 @@
+# ════════════════════════════════════════════════════════════════════════════
+# .husky/commit-msg — Hook Git exécuté pour valider le message de commit
+# ════════════════════════════════════════════════════════════════════════════
+# Husky v9 : script shell simple, SANS shebang ni sourcing de husky.sh.
+#
+# Rôle : valider le message de commit contre Conventional Commits
+#        via commitlint (configuration : commitlint.config.js).
+#
+# `$1` est le chemin du fichier contenant le message de commit.
+# On utilise `pnpm exec` pour appeler le binaire local (pas de dlx réseau).
+# ════════════════════════════════════════════════════════════════════════════
+
+pnpm exec commitlint --edit "$1"

@@ -1,0 +1,22 @@
+# ════════════════════════════════════════════════════════════════════════════
+# .husky/pre-commit — Hook Git exécuté avant chaque commit
+# ════════════════════════════════════════════════════════════════════════════
+# Husky v9 : script shell simple, SANS shebang ni sourcing de husky.sh.
+# Le shebang et `. "$(dirname -- "$0")/_/husky.sh"` sont dépréciés et
+# échoueront en Husky v10 [reference:3][reference:4].
+#
+# Rôle : lancer lint-staged sur les fichiers indexés uniquement
+#        (jamais sur tout le dépôt).
+# Configuration : .lintstagedrc.json à la racine.
+# Les outils sont installés par workspace et les tâches sont sérialisées pour
+# éviter la saturation mémoire sur les gros lots de fichiers indexés.
+# ════════════════════════════════════════════════════════════════════════════
+
+export PATH="./apps/web/node_modules/.bin:\
+./node_modules/.bin:\
+./apps/services/tax-engine/.venv/bin:\
+./apps/services/document-intelligence/.venv/bin:\
+./apps/services/reconciliation/.venv/bin:\
+./apps/services/pdf-renderer/.venv/bin:$PATH"
+
+pnpm lint-staged --concurrent false
