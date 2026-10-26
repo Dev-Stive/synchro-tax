@@ -1,90 +1,306 @@
 /**
- * Rôle : Dépôt SQL de la table `mfa_factors` (feature auth). Seul point d'accès à la table depuis l'API. Toutes les requêtes passent par TenantContextRunner pour que la RLS isole les données entre organisations. Colonnes protégées en écriture : id, organization_id, created_at, created_by, row_version. Retourne des rows typés (jamais de SELECT * non filtré).
+ * Rôle : Dépôt SQL de `mfa_factors`. Seul point d'accès SQL à la table
+ * depuis l'API. Toutes les requêtes passent par `TenantContextRunner`
+ * (RLS appliquée par la base).
+ *
+ * ⚠️ Particularité : `mfa_factors` est **user-scoped**, pas org-scoped.
+ * La RLS (migration 0011) autorise SELECT/INSERT/UPDATE/DELETE où
+ * `user_id = current_setting('app.user_id')::uuid`. Le service appelant
+ * positionne `ctx.userId = target_user.id` avant tout accès.
  *
  * Dépend de :
- *   - apps/api/src/database/sql-repository.ts
- *   - apps/api/src/database/tenant-context.ts
+ *   - `apps/api/src/database/sql-repository.ts`
+ *   - `apps/api/src/database/tenant-context.ts`
  *
- * Ressources DB touchées : mfa_factors
+ * Ressources DB touchées : `mfa_factors`.
  *
  * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<MfaFactorsRow | null>
- *   - list(ctx: TenantContext, limit = 50, cursor?: string): Promise<{rows: MfaFactorsRow[], nextCursor: string | null}>
- *   - create(ctx: TenantContext, dto: CreateMfaFactorsDto): Promise<MfaFactorsRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateMfaFactorsDto, rowVersion: number): Promise<MfaFactorsRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
+ *   - `findByIdForUser(ctx, userId, id)` → row ou null
+ *   - `listForUser(ctx, userId, includeRevoked)` → rows
+ *   - `findConfirmedTotpForUser(ctx, userId)` → row ou null (login MFA)
+ *   - `create(ctx, input)` → row créée
+ *   - `confirm(ctx, userId, id)` → row mise à jour (ou null si déjà confirmé)
+ *   - `revoke(ctx, userId, id)` → row mise à jour (ou null si déjà révoqué)
+ *   - `touchLastUsed(ctx, userId, id)` → void (best-effort)
  *
  * À respecter :
- *   - SELECT/INSERT/UPDATE/DELETE toujours paramétrés ($1, $2) — jamais d'interpolation.
- *   - Verrou optimiste : UPDATE ... WHERE id = $1 AND row_version = $2, échec → 409.
- *   - RLS appliquée par la base — set_config('app.organization_ids') fait par TenantContextRunner.
- *   - Pagination par curseur (clé composite created_at DESC, id) — pas OFFSET.
- *   - Mappe les codes SQLSTATE via pgErrorToHttp() — jamais de message PG brut remonté.
+ *   - Jamais d'interpolation : `$1`, `$2`, …
+ *   - Ne JAMAIS sélectionner `secret_reference` dans les méthodes
+ *     publiques (excepté `findConfirmedTotpForUser` qui doit le lire
+ *     pour la vérification TOTP — mais le service ne l'expose jamais).
+ *   - Contrainte `mfa_factors_one_totp_key` : un seul TOTP non révoqué
+ *     par utilisateur — `create()` catch `23505` et le service traduit
+ *     en `409 auth.mfa_already_enrolled`.
+ *   - `mfa_factors` n'a PAS de `row_version` — pas de verrou optimiste.
+ *     Les writes concurrents suivent la sémantique PostgreSQL standard.
+ *   - `mfa_factors` n'a PAS de `updated_at` — pas de trigger
+ *     `set_updated_at`. Chaque mutation touche un timestamp dédié
+ *     (`confirmed_at`, `revoked_at`, `last_used_at`).
  *
- * Migrations d'origine : 0019_channels_security
+ * Migrations d'origine : 0002_identity, 0011_row_level_security,
+ *   0019_channels_security
  */
+
 import { Injectable } from '@nestjs/common';
 
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
+import type { MfaKind } from './mfa-factors.dto';
 
-/** Row typé de la table mfa_factors. */
-export interface MfaFactorsRow {
+/**
+ * Row d'un facteur MFA.
+ *
+ * ⚠️ Contient `secretReference` pour la vérification TOTP côté service
+ * (jamais sérialisé en réponse HTTP).
+ */
+export interface MfaFactorRow {
   id: string;
-  organization_id: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
+  kind: MfaKind;
+  label: string | null;
+  /** ⚠️ Sensible — ne jamais exposer. */
+  secretReference: string | null;
+  credentialId: string | null;
+  confirmedAt: Date | null;
+  lastUsedAt: Date | null;
+  createdAt: Date;
+  revokedAt: Date | null;
 }
 
 /**
- * Dépôt SQL de la table `mfa_factors`.
- * Les requêtes utilisent les helpers de SqlRepository et son runner RLS.
+ * Colonnes sélectionnées par défaut (sans `secret_reference`).
+ * Utilisé pour toutes les lectures qui ne nécessitent pas le secret.
  */
+const SELECT_COLUMNS_PUBLIC = `
+  id,
+  kind::text              AS kind,
+  label,
+  confirmed_at            AS "confirmedAt",
+  last_used_at            AS "lastUsedAt",
+  created_at              AS "createdAt",
+  revoked_at              AS "revokedAt",
+  NULL::text              AS "secretReference",
+  NULL::text              AS "credentialId"
+`;
+
+/**
+ * Colonnes complètes (avec `secret_reference`). Réservé à la
+ * vérification TOTP en login MFA.
+ */
+const SELECT_COLUMNS_FULL = `
+  id,
+  kind::text              AS kind,
+  label,
+  secret_reference        AS "secretReference",
+  credential_id           AS "credentialId",
+  confirmed_at            AS "confirmedAt",
+  last_used_at            AS "lastUsedAt",
+  created_at              AS "createdAt",
+  revoked_at              AS "revokedAt"
+`;
+
+/**
+ * Entrée de `create()`. Appelée par `MfaFactorsService.enrollTotp()`.
+ */
+export interface CreateMfaFactorInput {
+  /** UUID de l'utilisateur. */
+  userId: string;
+  /** Type de facteur (seul `totp` est supporté en Phase 3). */
+  kind: MfaKind;
+  /** Libellé optionnel. */
+  label: string | null;
+  /**
+   * Référence vers le secret TOTP (base32).
+   *
+   * ⚠️ En production, ce champ doit référencer un secret stocké dans un
+   * vault (Doppler, AWS Secrets Manager, Supabase Vault). Pour Phase 3,
+   * on stocke le secret base32 en clair dans la colonne — à remplacer
+   * avant la mise en production.
+   */
+  secretReference: string;
+}
+
 @Injectable()
 export class MfaFactorsRepository extends SqlRepository {
-  /**
-   * Injecte le runner transactionnel partagé par le module base de données.
-   *
-   * @param runner Exécuteur utilisant le pool PostgreSQL Nest partagé
-   */
   constructor(runner: TenantContextRunner) {
     super(runner);
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
+
   /**
-   * Cherche une ligne par identifiant.
+   * Cherche un facteur par ID, en vérifiant qu'il appartient à
+   * l'utilisateur.
    *
-   * @param ctx Contexte tenant (RLS)
-   * @param id UUID de la ligne
-   * @returns La ligne trouvée, ou null
+   * @param ctx    Contexte tenant
+   * @param userId UUID de l'utilisateur
+   * @param id     UUID de `mfa_factors.id`
    */
-  async findById(
+  async findByIdForUser(
     ctx: TenantContext,
+    userId: string,
     id: string,
-  ): Promise<MfaFactorsRow | null> {
-    return this.queryOne<MfaFactorsRow>(
+  ): Promise<MfaFactorRow | null> {
+    return this.queryOne<MfaFactorRow>(
       ctx,
-      'SELECT * FROM mfa_factors WHERE id = $1',
-      [id],
+      `SELECT ${SELECT_COLUMNS_PUBLIC}
+         FROM mfa_factors
+        WHERE id = $1 AND user_id = $2`,
+      [id, userId],
     );
   }
 
   /**
-   * Liste paginée.
+   * Liste les facteurs d'un utilisateur.
    *
-   * @param ctx Contexte tenant
-   * @param limit Nombre max (défaut 50, max 200)
+   * Tri : `created_at DESC` — le plus récent en tête.
+   *
+   * @param ctx            Contexte tenant
+   * @param userId         UUID de l'utilisateur
+   * @param includeRevoked Inclure l'historique des facteurs révoqués
    */
-  async list(ctx: TenantContext, limit = 50): Promise<MfaFactorsRow[]> {
-    return this.query<MfaFactorsRow>(
+  async listForUser(
+    ctx: TenantContext,
+    userId: string,
+    includeRevoked: boolean,
+  ): Promise<MfaFactorRow[]> {
+    return this.query<MfaFactorRow>(
       ctx,
-      'SELECT * FROM mfa_factors ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `SELECT ${SELECT_COLUMNS_PUBLIC}
+         FROM mfa_factors
+        WHERE user_id = $1
+          AND ($2::boolean OR revoked_at IS NULL)
+        ORDER BY created_at DESC`,
+      [userId, includeRevoked],
     );
   }
 
-  // TODO: create/update/delete selon caps de la feature
+  /**
+   * Cherche le TOTP confirmé et non révoqué d'un utilisateur — utilisé
+   * par `MfaChallengeUseCase` au login.
+   *
+   * ⚠️ Sélectionne `secret_reference` (nécessaire à la vérification
+   * TOTP). Le service ne l'expose jamais à l'extérieur.
+   *
+   * @returns Le row (avec `secretReference`), ou `null` si aucun TOTP
+   *          confirmé n'est enrôlé.
+   */
+  async findConfirmedTotpForUser(
+    ctx: TenantContext,
+    userId: string,
+  ): Promise<MfaFactorRow | null> {
+    return this.queryOne<MfaFactorRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS_FULL}
+         FROM mfa_factors
+        WHERE user_id = $1
+          AND kind = 'totp'
+          AND confirmed_at IS NOT NULL
+          AND revoked_at IS NULL
+        LIMIT 1`,
+      [userId],
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ÉCRITURE
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Insère un nouveau facteur MFA.
+   *
+   * ⚠️ Contrainte `mfa_factors_one_totp_key` : si un TOTP non révoqué
+   * existe déjà, PostgreSQL renvoie 23505. Le service traduit en 409.
+   *
+   * @throws Erreur PG (23505) si un TOTP actif existe déjà
+   */
+  async create(
+    ctx: TenantContext,
+    input: CreateMfaFactorInput,
+  ): Promise<MfaFactorRow> {
+    const row = await this.queryOne<MfaFactorRow>(
+      ctx,
+      `INSERT INTO mfa_factors
+         (user_id, kind, label, secret_reference)
+       VALUES ($1, $2, $3, $4)
+       RETURNING ${SELECT_COLUMNS_PUBLIC}`,
+      [input.userId, input.kind, input.label, input.secretReference],
+    );
+    if (!row) {
+      throw new Error('mfa_factors: INSERT sans RETURNING');
+    }
+    return row;
+  }
+
+  /**
+   * Confirme un facteur (après un premier code TOTP valide).
+   *
+   * @returns Le row mis à jour, ou `null` si le facteur est introuvable,
+   *          déjà confirmé, ou révoqué.
+   */
+  async confirm(
+    ctx: TenantContext,
+    userId: string,
+    id: string,
+  ): Promise<MfaFactorRow | null> {
+    return this.queryOne<MfaFactorRow>(
+      ctx,
+      `UPDATE mfa_factors
+          SET confirmed_at = now()
+        WHERE id = $1
+          AND user_id = $2
+          AND confirmed_at IS NULL
+          AND revoked_at IS NULL
+        RETURNING ${SELECT_COLUMNS_PUBLIC}`,
+      [id, userId],
+    );
+  }
+
+  /**
+   * Révoque un facteur (soft-delete via `revoked_at`).
+   *
+   * Idempotent : si déjà révoqué, retourne `null` (le service traduit
+   * en 404 car l'appelant ne sait pas distinguer "déjà révoqué" de
+   * "introuvable" — les deux ne doivent pas révéler l'état à un
+   * attaquant).
+   */
+  async revoke(
+    ctx: TenantContext,
+    userId: string,
+    id: string,
+  ): Promise<MfaFactorRow | null> {
+    return this.queryOne<MfaFactorRow>(
+      ctx,
+      `UPDATE mfa_factors
+          SET revoked_at = now()
+        WHERE id = $1
+          AND user_id = $2
+          AND revoked_at IS NULL
+        RETURNING ${SELECT_COLUMNS_PUBLIC}`,
+      [id, userId],
+    );
+  }
+
+  /**
+   * Met à jour `last_used_at` (best-effort — appelé après un login MFA
+   * réussi). Throttle 5 min pour éviter un UPDATE par requête.
+   */
+  async touchLastUsed(
+    ctx: TenantContext,
+    userId: string,
+    id: string,
+  ): Promise<void> {
+    await this.execute(
+      ctx,
+      `UPDATE mfa_factors
+          SET last_used_at = now()
+        WHERE id = $1
+          AND user_id = $2
+          AND (last_used_at IS NULL
+               OR last_used_at < now() - interval '5 minutes')`,
+      [id, userId],
+    );
+  }
 }

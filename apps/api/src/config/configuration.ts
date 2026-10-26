@@ -28,6 +28,23 @@ export function configuration() {
       directUrl: env.DATABASE_URL_DIRECT,
     },
 
+    /** Namespace URLs publiques côté frontend. */
+    web: {
+      /**
+       * URL publique du frontend Next.js, **sans slash final**.
+       *
+       * Utilisée pour construire les liens envoyés aux utilisateurs
+       * (invitations, notifications, redirections). Voir `WEB_PUBLIC_URL`
+       * dans `env.ts` pour la validation et les valeurs typiques.
+       *
+       * Exemple d'utilisation :
+       * ```typescript
+       * const previewUrl = `${config.get('web.publicUrl')}/invitations/${token}`;
+       * ```
+       */
+      publicUrl: env.WEB_PUBLIC_URL,
+    },
+
     observe: {
       /** Clé publique d'application (comparable à un `client_id` OAuth). */
       appKey: env.OBSERVE_APP_KEY,
@@ -39,8 +56,29 @@ export function configuration() {
 
     /** Namespace session/cookies. */
     session: {
+      /** Secret de signature HMAC des jetons de session (`guc_<random>_<hmac>`). */
       secret: env.SESSION_SECRET,
+
+      /** Nom du cookie httpOnly (`guc_session` par défaut). */
       cookieName: env.SESSION_COOKIE_NAME,
+
+      /**
+       * Flag `Secure` du cookie de session (HTTPS uniquement).
+       *
+       * Lu par `AuthController` et transmis à `res.cookie(…, { secure })`.
+       * `true` en production, `false` en dev local HTTP.
+       */
+      cookieSecure: env.SESSION_COOKIE_SECURE,
+
+      /**
+       * Durée de vie absolue de la session (secondes).
+       *
+       * Utilisée pour :
+       *   - `LoginUseCase` / `MfaChallengeUseCase` → `ttlSeconds`
+       *   - `SessionsService.createForUser()` → `expiresAt`
+       *   - `AuthController` → `maxAge` du cookie (× 1000 en ms)
+       */
+      ttlSeconds: env.SESSION_TTL_SECONDS,
     },
 
     /** Namespace CORS. */

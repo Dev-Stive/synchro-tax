@@ -1,0 +1,53 @@
+{
+  "openapi": "3.0.0",
+  "paths": {},
+  "info": {
+    "title": "GUC API",
+    "description": "API du Guichet Unique des Contribuables — gestion comptable, fiscale et documentaire pour les contribuables camerounais et CEMAC.",
+    "version": "0.1.0",
+    "contact": { "name": "GUC", "url": "https://guc.cm", "email": "support@guc.cm" },
+    "license": { "name": "Propriétaire GUC", "url": "https://guc.cm/licence" }
+  },
+  "tags": [
+    { "name": "system", "description": "Sondes et métadonnées" },
+    { "name": "auth", "description": "Authentification et comptes" },
+    { "name": "organizations", "description": "Organisations et membres" },
+    { "name": "reference", "description": "Référentiels (pays, devises, administrations)" },
+    { "name": "access-control", "description": "Rôles et permissions" },
+    { "name": "accounting", "description": "Comptabilité de trésorerie" },
+    { "name": "documents", "description": "Pièces justificatives" },
+    { "name": "invoicing", "description": "Facturation" },
+    { "name": "tax", "description": "Référentiel fiscal et calculs" },
+    { "name": "declarations", "description": "Dossiers de déclaration" },
+    { "name": "payments", "description": "Paiements et reçus" },
+    { "name": "ledger", "description": "Plan comptable et partie double" },
+    { "name": "treasury", "description": "Trésorerie et imports" },
+    { "name": "payroll", "description": "Personnel et paie" },
+    { "name": "integrations", "description": "Intégrations sortantes" },
+    { "name": "app-platform", "description": "Plateforme d'applications" },
+    { "name": "notifications", "description": "Notifications" },
+    { "name": "support", "description": "Assistance" },
+    { "name": "compliance", "description": "Audit et conformité" }
+  ],
+  "servers": [
+    { "url": "http://localhost:3001", "description": "Développement local" },
+    { "url": "http://localhost:3001", "description": "Staging" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "guc_session",
+        "description": "Session utilisateur (httpOnly, Secure en prod, SameSite=Lax). Posé par POST /v1/auth/login. Rotation automatique toutes les 15 min."
+      },
+      "bearerApp": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT-like",
+        "type": "http",
+        "description": "Jeton d’application (OAuth 2.0 avec PKCE S256). Émis par POST /v1/oauth/token. Portées limitées à `granted_scopes`."
+      }
+    },
+    "schemas": {}
+  }
+}

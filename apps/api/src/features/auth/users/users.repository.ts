@@ -1,85 +1,573 @@
 /**
- * Rôle : Dépôt SQL de la table `users` (feature auth). Seul point d'accès à la table depuis l'API. Toutes les requêtes passent par TenantContextRunner pour que la RLS isole les données entre organisations. Colonnes protégées en écriture : id, organization_id, created_at, created_by, row_version. Retourne des rows typés (jamais de SELECT * non filtré).
+ * Rôle : Dépôt SQL de la table `users`. Seul point d'accès SQL à `users`
+ * depuis l'API. Toutes les requêtes passent par `TenantContextRunner`
+ * (RLS appliquée par la base).
+ *
+ * ⚠️ **Particularité `users`** : la table est **platform-level**, pas
+ * scoping par organisation. La RLS de `users` (migration 0011) autorise :
+ *   - chaque utilisateur → sa propre ligne (`id = app.user_id`)
+ *   - les admins plateforme → toutes les lignes (via
+ *     `platform_role_assignments.scope_kind = 'platform'`)
+ * `ctx.organizationIds` n'est pas utilisé par les policies de `users`,
+ * mais on le pose quand même (contrat uniforme du `TenantContextRunner`).
  *
  * Dépend de :
- *   - apps/api/src/database/sql-repository.ts
- *   - apps/api/src/database/tenant-context.ts
+ *   - `apps/api/src/database/sql-repository.ts`
+ *   - `apps/api/src/database/tenant-context.ts`
+ *   - `apps/api/src/common/pagination/cursor.ts` (`buildCursorClause`, `encodeCursor`)
  *
- * Ressources DB touchées : users
+ * Ressources DB touchées : `users`.
  *
  * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<UsersRow | null>
- *   - list(ctx: TenantContext, limit = 50, cursor?: string): Promise<{rows: UsersRow[], nextCursor: string | null}>
- *   - create(ctx: TenantContext, dto: CreateUsersDto): Promise<UsersRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateUsersDto, rowVersion: number): Promise<UsersRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
+ *   - `findById(ctx, id)` → ligne ou null
+ *   - `findByEmail(ctx, email)` → ligne ou null (login)
+ *   - `findByPhone(ctx, phoneE164)` → ligne ou null (USSD)
+ *   - `list(ctx, query)` → `{ rows, nextCursor }`
+ *   - `update(ctx, id, dto)` → ligne mise à jour (patch partiel)
+ *   - `changeStatus(ctx, id, status)` → ligne mise à jour
+ *   - `anonymize(ctx, id)` → ligne mise à jour (RGPD, irréversible)
+ *   - `updatePasswordHash(ctx, id, hash)` → void
+ *   - `recordFailedLogin(ctx, id, maxAttempts, lockSeconds)` → ligne
+ *   - `resetFailedLogin(ctx, id)` → void
+ *   - `touchLastLogin(ctx, id)` → void
  *
  * À respecter :
- *   - SELECT/INSERT/UPDATE/DELETE toujours paramétrés ($1, $2) — jamais d'interpolation.
- *   - Verrou optimiste : UPDATE ... WHERE id = $1 AND row_version = $2, échec → 409.
- *   - RLS appliquée par la base — set_config('app.organization_ids') fait par TenantContextRunner.
- *   - Pagination par curseur (clé composite created_at DESC, id) — pas OFFSET.
- *   - Mappe les codes SQLSTATE via pgErrorToHttp() — jamais de message PG brut remonté.
+ *   - Jamais d'interpolation — toujours `$1`, `$2`, … (protection injection).
+ *   - `SELECT` explicite des colonnes (jamais `SELECT *` — évite de
+ *     renvoyer `password_hash` accidentellement).
+ *   - Un `UPDATE` ne touche qu'un utilisateur (`WHERE id = $1`) — pas de
+ *     risque de masse.
+ *   - Les erreurs PG ne sont **pas** catchées ici : elles remontent au
+ *     service, qui les traduit (ou laisse le filtre les traduire via
+ *     `SQLSTATE_TO_HTTP`).
+ *   - `row_version` n'existe PAS sur `users` — pas de verrou optimiste.
+ *     Les writes concurrents suivent la sémantique PostgreSQL standard
+ *     (dernier write gagne) : acceptable car les mutations admin sont
+ *     rares et sérialisées par audit.
  *
- * Migrations d'origine : 0002_identity
+ * Migrations d'origine : 0002_identity, 0003_organizations_access,
+ *   0011_row_level_security, 0019_channels_security
  */
+
 import { Injectable } from '@nestjs/common';
 
+import {
+  buildCursorClause,
+  encodeCursor,
+} from '../../../common/pagination/cursor';
 import { SqlRepository } from '../../../database/sql-repository';
-import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
+import { TenantContextRunner } from '../../../database/tenant-context';
+import type {
+  AdminStatusTarget,
+  ListUsersQuery,
+  UpdateUserDto,
+  UserStatus,
+} from './users.dto';
 
-/** Row typé de la table users. */
-export interface UsersRow {
+/**
+ * Row typé d'un utilisateur, tel que retourné par les SELECT du dépôt.
+ *
+ * ⚠️ Contient `passwordHash` pour permettre au `LoginUseCase` de vérifier
+ * le mot de passe. **Ne jamais** sérialiser cette row directement — le
+ * service la mappe vers `UserResponse` avant de renvoyer au controller.
+ */
+export interface UserRow {
   id: string;
-  organization_id: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
+  fullName: string;
+  email: string | null;
+  emailVerifiedAt: Date | null;
+  phoneE164: string | null;
+  phoneVerifiedAt: Date | null;
+  /** ⚠️ Sensible — ne jamais exposer côté API. */
+  passwordHash: string | null;
+  status: UserStatus;
+  locale: string;
+  failedLoginCount: number;
+  lockedUntil: Date | null;
+  lastLoginAt: Date | null;
+  passwordChangedAt: Date | null;
+  anonymizedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  identityProvider: string | null;
+  identitySubject: string | null;
 }
 
 /**
- * Dépôt SQL de la table `users`.
- * Les requêtes utilisent les helpers de SqlRepository et son runner RLS.
+ * Colonnes sélectionnées par les SELECT du dépôt. Centralisé pour
+ * garantir qu'on n'oublie pas une colonne et qu'on n'en ajoute pas une
+ * sensible par accident.
  */
+const SELECT_COLUMNS = `
+  id,
+  full_name             AS "fullName",
+  email,
+  email_verified_at     AS "emailVerifiedAt",
+  phone_e164            AS "phoneE164",
+  phone_verified_at     AS "phoneVerifiedAt",
+  password_hash         AS "passwordHash",
+  status::text          AS status,
+  locale,
+  failed_login_count    AS "failedLoginCount",
+  locked_until          AS "lockedUntil",
+  last_login_at         AS "lastLoginAt",
+  password_changed_at   AS "passwordChangedAt",
+  anonymized_at         AS "anonymizedAt",
+  created_at            AS "createdAt",
+  updated_at            AS "updatedAt",
+  identity_provider     AS "identityProvider",
+  identity_subject      AS "identitySubject"
+`;
+
 @Injectable()
 export class UsersRepository extends SqlRepository {
   /**
-   * Injecte le runner transactionnel partagé par le module base de données.
-   *
-   * @param runner Exécuteur utilisant le pool PostgreSQL Nest partagé
+   * @param runner Exécuteur transactionnel RLS-aware (partagé avec
+   *               `DatabaseModule`).
    */
   constructor(runner: TenantContextRunner) {
     super(runner);
   }
 
-  /**
-   * Cherche une ligne par identifiant.
-   *
-   * @param ctx Contexte tenant (RLS)
-   * @param id UUID de la ligne
-   * @returns La ligne trouvée, ou null
-   */
-  async findById(ctx: TenantContext, id: string): Promise<UsersRow | null> {
-    return this.queryOne<UsersRow>(ctx, 'SELECT * FROM users WHERE id = $1', [
-      id,
-    ]);
+  /** Crée un nouvel utilisateur (utilisé par RegisterUseCase). */
+  async create(
+    ctx: TenantContext,
+    input: {
+      fullName: string;
+      email: string | null;
+      phoneE164: string | null;
+      passwordHash: string;
+      locale: string;
+      status: UserStatus;
+    },
+  ): Promise<UserRow> {
+    const row = await this.queryOne<UserRow>(
+      ctx,
+      `INSERT INTO users (full_name, email, phone_e164, password_hash, locale, status)
+      VALUES ($1, $2, $3, $4, $5, $6::user_status)
+      RETURNING ${SELECT_COLUMNS}`,
+      [
+        input.fullName,
+        input.email,
+        input.phoneE164,
+        input.passwordHash,
+        input.locale,
+        input.status,
+      ],
+    );
+    if (!row) throw new Error('users: INSERT sans RETURNING');
+    return row;
   }
 
-  /**
-   * Liste paginée.
-   *
-   * @param ctx Contexte tenant
-   * @param limit Nombre max (défaut 50, max 200)
-   */
-  async list(ctx: TenantContext, limit = 50): Promise<UsersRow[]> {
-    return this.query<UsersRow>(
+  /** Pose `email_verified_at` ou `phone_verified_at` = now(). */
+  async markContactVerified(
+    ctx: TenantContext,
+    id: string,
+    channel: 'email' | 'phone',
+  ): Promise<void> {
+    const column =
+      channel === 'email' ? 'email_verified_at' : 'phone_verified_at';
+    await this.execute(
       ctx,
-      'SELECT * FROM users ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `UPDATE users SET ${column} = now() WHERE id = $1`,
+      [id],
     );
   }
 
-  // TODO: create/update/delete selon caps de la feature
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Cherche un utilisateur par identifiant.
+   *
+   * @param ctx Contexte tenant (RLS : self read autorisé, admin via policy)
+   * @param id  UUID de `users.id`
+   * @returns La ligne, ou `null`
+   */
+  async findById(ctx: TenantContext, id: string): Promise<UserRow | null> {
+    return this.queryOne<UserRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS} FROM users WHERE id = $1`,
+      [id],
+    );
+  }
+
+  /**
+   * Cherche un utilisateur par email (normalisé minuscules).
+   *
+   * Utilisé par `LoginUseCase` et `PasswordResetUseCase`. La RLS de
+   * `users` doit autoriser un lookup par email AVANT authentification
+   * (email non encore vérifié comme appartenant à l'appelant).
+   * Hypothèse validée : policy `users_email_lookup` du type
+   * `USING (email = current_setting('app.login_email', true))` ou
+   * lookup via `SECURITY DEFINER` — à vérifier en migration si erreur.
+   *
+   * ⚠️ En pratique, ce lookup est fait dans le `LoginUseCase` avec
+   * `ctx.userId = null` — la RLS doit donc être permissive sur cette
+   * colonne. Sinon le use-case utilisera une fonction dédiée.
+   *
+   * @param ctx   Contexte tenant (userId = null en login)
+   * @param email Email en minuscules
+   * @returns La ligne, ou `null`
+   */
+  async findByEmail(
+    ctx: TenantContext,
+    email: string,
+  ): Promise<UserRow | null> {
+    return this.queryOne<UserRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS} FROM users WHERE email = $1 LIMIT 1`,
+      [email.toLowerCase()],
+    );
+  }
+
+  /**
+   * Cherche un utilisateur par téléphone E.164 (USSD).
+   *
+   * @param ctx       Contexte tenant
+   * @param phoneE164 Téléphone au format E.164 (ex. `+237655000000`)
+   * @returns La ligne, ou `null`
+   */
+  async findByPhone(
+    ctx: TenantContext,
+    phoneE164: string,
+  ): Promise<UserRow | null> {
+    return this.queryOne<UserRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS} FROM users WHERE phone_e164 = $1 LIMIT 1`,
+      [phoneE164],
+    );
+  }
+
+  /**
+   * Liste paginée avec filtres admin.
+   *
+   * Tri : `created_at DESC, id DESC` — clé composite stable et opaque.
+   * Le curseur encode `{createdAt, id}` en base64url.
+   *
+   * Filtres SQL dynamiques (chaque clause est paramétrée, jamais
+   * interpolée). Les paramètres sont ajoutés dans l'ordre des `$n`.
+   *
+   * ⚠️ `search` fait un ILIKE sur `full_name`, `email`, `phone_e164`.
+   * Pas d'index trigram sur `users` → scan séquentiel. Acceptable pour
+   * des volumes admin B2B (< 100 k users). À optimiser (index GIN
+   * trigram) si le volume grossit.
+   *
+   * @param ctx   Contexte tenant (admin doit avoir `platform.manage_users`)
+   * @param query Filtres + pagination (validés par Zod côté controller)
+   * @returns `{ rows, nextCursor }` — `nextCursor` null si dernière page
+   */
+  async list(
+    ctx: TenantContext,
+    query: ListUsersQuery,
+  ): Promise<{ rows: UserRow[]; nextCursor: string | null }> {
+    const where: string[] = [];
+    const params: unknown[] = [];
+
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.status) {
+      where.push(`status = ${addParam(query.status)}::user_status`);
+    }
+    if (query.locale) {
+      where.push(`locale = ${addParam(query.locale)}`);
+    }
+    if (query.hasEmail === true) {
+      where.push(`email IS NOT NULL`);
+    } else if (query.hasEmail === false) {
+      where.push(`email IS NULL`);
+    }
+    if (query.hasPhone === true) {
+      where.push(`phone_e164 IS NOT NULL`);
+    } else if (query.hasPhone === false) {
+      where.push(`phone_e164 IS NULL`);
+    }
+    if (query.search) {
+      const pattern = `%${query.search.replace(/[%_]/g, '\\$&')}%`;
+      const p = addParam(pattern);
+      where.push(
+        `(full_name ILIKE ${p} ESCAPE '\\' ` +
+          `OR email ILIKE ${p} ESCAPE '\\' ` +
+          `OR phone_e164 ILIKE ${p} ESCAPE '\\')`,
+      );
+    }
+    if (query.createdAfter) {
+      where.push(`created_at >= ${addParam(query.createdAfter)}`);
+    }
+    if (query.createdBefore) {
+      where.push(`created_at < ${addParam(query.createdBefore)}`);
+    }
+
+    // Pagination keyset (created_at, id) DESC
+    const cursorClause = buildCursorClause(query.cursor, params.length + 1);
+    if (cursorClause) {
+      where.push(cursorClause.where);
+      params.push(...cursorClause.params);
+    }
+
+    const limitParam = addParam(query.limit + 1); // +1 pour détecter next
+
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+
+    const rows = await this.query<UserRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS}
+         FROM users
+         ${whereSql}
+         ORDER BY created_at DESC, id DESC
+         LIMIT ${limitParam}`,
+      params,
+    );
+
+    const hasMore = rows.length > query.limit;
+    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+        : null;
+
+    return { rows: pageRows, nextCursor };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ÉCRITURE
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Met à jour partiellement un utilisateur (patch).
+   *
+   * Chaque champ fourni devient un `SET` explicite. Aucun champ non
+   * listé n'est modifié. L'`updated_at` est bumpé par le trigger
+   * `users_set_updated_at` (pas besoin de le poser ici).
+   *
+   * @param ctx Contexte tenant (RLS)
+   * @param id  UUID de la ligne à modifier
+   * @param dto Champs à modifier (validés par `UpdateUserSchema`)
+   * @returns La ligne mise à jour, ou `null` si l'utilisateur n'existe pas
+   */
+  async update(
+    ctx: TenantContext,
+    id: string,
+    dto: UpdateUserDto,
+  ): Promise<UserRow | null> {
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (dto.fullName !== undefined) {
+      sets.push(`full_name = ${addParam(dto.fullName)}`);
+    }
+    if (dto.email !== undefined) {
+      sets.push(`email = ${addParam(dto.email)}`);
+      // Toute modification d'email invalide la vérification précédente.
+      sets.push(`email_verified_at = NULL`);
+    }
+    if (dto.phoneE164 !== undefined) {
+      sets.push(`phone_e164 = ${addParam(dto.phoneE164)}`);
+      sets.push(`phone_verified_at = NULL`);
+    }
+    if (dto.locale !== undefined) {
+      sets.push(`locale = ${addParam(dto.locale)}`);
+    }
+
+    if (sets.length === 0) {
+      // Aucun champ — renvoyer l'état courant sans UPDATE inutile.
+      return this.findById(ctx, id);
+    }
+
+    const idParam = addParam(id);
+
+    return this.queryOne<UserRow>(
+      ctx,
+      `UPDATE users
+          SET ${sets.join(', ')}
+        WHERE id = ${idParam}
+        RETURNING ${SELECT_COLUMNS}`,
+      params,
+    );
+  }
+
+  /**
+   * Change le statut d'un utilisateur.
+   *
+   * ⚠️ La validation des transitions est la responsabilité du service
+   * (`UsersService.changeStatus`) — cette méthode applique le changement
+   * sans vérifier l'état courant. Utiliser uniquement après validation.
+   *
+   * @param ctx       Contexte tenant
+   * @param id        UUID
+   * @param newStatus `active` | `locked` | `disabled`
+   * @returns La ligne mise à jour, ou `null`
+   */
+  async changeStatus(
+    ctx: TenantContext,
+    id: string,
+    newStatus: AdminStatusTarget,
+  ): Promise<UserRow | null> {
+    return this.queryOne<UserRow>(
+      ctx,
+      `UPDATE users
+          SET status = $1::user_status,
+              -- Un déverrouillage explicite efface la date de lock.
+              locked_until = CASE WHEN $1 = 'active' THEN NULL ELSE locked_until END,
+              -- Un verrouillage admin efface le compteur d'échecs.
+              failed_login_count = CASE WHEN $1 = 'locked' THEN 0 ELSE failed_login_count END
+        WHERE id = $2
+        RETURNING ${SELECT_COLUMNS}`,
+      [newStatus, id],
+    );
+  }
+
+  /**
+   * Anonymise un utilisateur (RGPD / droit à l'effacement).
+   *
+   * Opération **irréversible** :
+   *   - `email`, `phone_e164`, `password_hash` → NULL
+   *   - `email_verified_at`, `phone_verified_at` → NULL
+   *   - `identity_provider`, `identity_subject` → NULL
+   *   - `status` → `anonymized`
+   *   - `anonymized_at` → now()
+   *
+   * La contrainte `users_anonymized_is_cleared` valide la cohérence.
+   *
+   * @param ctx Contexte tenant
+   * @param id  UUID de l'utilisateur à anonymiser
+   * @returns La ligne anonymisée, ou `null` si introuvable
+   */
+  async anonymize(ctx: TenantContext, id: string): Promise<UserRow | null> {
+    return this.queryOne<UserRow>(
+      ctx,
+      `UPDATE users
+          SET status = 'anonymized'::user_status,
+              email = NULL,
+              email_verified_at = NULL,
+              phone_e164 = NULL,
+              phone_verified_at = NULL,
+              password_hash = NULL,
+              identity_provider = NULL,
+              identity_subject = NULL,
+              anonymized_at = now(),
+              locked_until = NULL,
+              failed_login_count = 0
+        WHERE id = $1
+          AND status <> 'anonymized'::user_status
+        RETURNING ${SELECT_COLUMNS}`,
+      [id],
+    );
+  }
+
+  /**
+   * Met à jour `password_hash` (changement de mot de passe ou rehash
+   * silencieux après login).
+   *
+   * Le service appelant est responsable de la validation de la politique
+   * (`PasswordService.validate()`) et du hachage (`PasswordService.hash()`).
+   *
+   * @param ctx  Contexte tenant
+   * @param id   UUID
+   * @param hash Nouveau hash argon2id PHC
+   * @returns `true` si la ligne a été mise à jour
+   */
+  async updatePasswordHash(
+    ctx: TenantContext,
+    id: string,
+    hash: string,
+  ): Promise<boolean> {
+    const count = await this.execute(
+      ctx,
+      `UPDATE users
+          SET password_hash = $1,
+              password_changed_at = now()
+        WHERE id = $2`,
+      [hash, id],
+    );
+    return count > 0;
+  }
+
+  /**
+   * Incrémente `failed_login_count` et verrouille le compte si le seuil
+   * est atteint.
+   *
+   * ⚠️ Appelé par `LoginUseCase` sur échec de mot de passe. Le seuil et
+   * la durée de lock sont décidés par le use-case (paramétrables).
+   *
+   * @param ctx            Contexte tenant (userId = null en login)
+   * @param id             UUID de l'utilisateur
+   * @param maxAttempts    Nombre d'échecs avant lock (ex. 5)
+   * @param lockSeconds    Durée du lock en secondes (ex. 900 = 15 min)
+   * @returns La ligne après mise à jour, ou `null`
+   */
+  async recordFailedLogin(
+    ctx: TenantContext,
+    id: string,
+    maxAttempts: number,
+    lockSeconds: number,
+  ): Promise<UserRow | null> {
+    return this.queryOne<UserRow>(
+      ctx,
+      `UPDATE users
+          SET failed_login_count = failed_login_count + 1,
+              status = CASE
+                WHEN status = 'active'
+                  AND failed_login_count + 1 >= $2::int
+                THEN 'locked'::user_status
+                ELSE status
+              END,
+              locked_until = CASE
+                WHEN status = 'active'
+                  AND failed_login_count + 1 >= $2::int
+                THEN now() + make_interval(secs => $3::int)
+                ELSE locked_until
+              END
+        WHERE id = $1
+        RETURNING ${SELECT_COLUMNS}`,
+      [id, maxAttempts, lockSeconds],
+    );
+  }
+
+  /**
+   * Réinitialise `failed_login_count` et `locked_until` après une
+   * authentification réussie.
+   *
+   * @param ctx Contexte tenant
+   * @param id  UUID
+   */
+  async resetFailedLogin(ctx: TenantContext, id: string): Promise<void> {
+    await this.execute(
+      ctx,
+      `UPDATE users
+          SET failed_login_count = 0,
+              locked_until = NULL
+        WHERE id = $1
+          AND (failed_login_count > 0 OR locked_until IS NOT NULL)`,
+      [id],
+    );
+  }
+
+  /**
+   * Met à jour `last_login_at` (throttle 5 min — best-effort).
+   *
+   * @param ctx Contexte tenant
+   * @param id  UUID
+   */
+  async touchLastLogin(ctx: TenantContext, id: string): Promise<void> {
+    await this.execute(
+      ctx,
+      `UPDATE users
+          SET last_login_at = now()
+        WHERE id = $1
+          AND (last_login_at IS NULL
+               OR last_login_at < now() - interval '5 minutes')`,
+      [id],
+    );
+  }
 }

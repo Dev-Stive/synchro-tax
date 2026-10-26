@@ -100,7 +100,7 @@ erDiagram
   users |o--o{ invitations : "accepted_by"
   users ||--o{ invitations : "invited_by"
   organizations ||--o{ invitations : "organization_id"
-  roles ||--o{ invitations : "role_id"
+  roles |o--o{ invitations : "role_id"
   organizations ||--o{ organization_identifiers : "organization_id"
   identifier_schemes ||--o{ organization_identifiers : "scheme_code"
   organizations ||--o{ organization_memberships : "organization_id"

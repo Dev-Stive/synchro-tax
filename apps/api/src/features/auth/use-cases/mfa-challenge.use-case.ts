@@ -1,44 +1,145 @@
 /**
- * Rôle : Cas d'usage `mfa-challenge` de la feature auth. Une transaction unique ; erreurs DB traduites ; audit de l'action. Expose execute(ctx, input) qui orchestre le dépôt + les services.
+ * Rôle : Orchestrateur du flux de challenge MFA (second facteur) après
+ * un login réussi au premier facteur.
+ *
+ * ⚠️ **Flux réel** : le client re-postera `POST /v1/auth/login` avec
+ * email + password + mfaCode (re-vérification du mot de passe). Ce
+ * use-case expose **une alternative** : `POST /v1/auth/mfa/challenge`
+ * accepte un `challengeToken` pour éviter de redemander le mot de passe.
+ *
+ * En Phase 3, on n'a PAS de stockage de `challengeToken` — on accepte
+ * `email + password + mfaCode` en re-vérifiant le mot de passe via
+ * `LoginUseCase` (le use-case `mfa-challenge` reste un wrapper léger
+ * pour supporter un futur token).
  *
  * Dépend de :
- *   - apps/api/src/features/auth/auth.module.ts
+ *   - `../mfa-factors/mfa-factors.service.ts` (verifyTotpForLogin,
+ *     verifyRecoveryCode)
+ *   - `../mfa-recovery-codes/mfa-recovery-codes.service.ts`
+ *     (verifyAndConsume)
+ *   - `../sessions/sessions.service.ts` (createForUser)
  *
- * Ressources DB touchées : users, user_consents, user_sessions, verification_challenges, devices, mfa_factors, mfa_recovery_codes, ussd_sessions
+ * Ressources DB touchées : `mfa_factors`, `mfa_recovery_codes`,
+ * `user_sessions`.
  *
  * À implémenter :
- *   - async execute(ctx: TenantContext, input: Mfa-challengeInput): Promise<Mfa-challengeResult
+ *   - `execute(ctx, input)` → `MfaChallengeResult`
  *
  * À respecter :
- *   - Idempotence si l'action peut être rejouée (création, transmission).
- *   - Ne jamais faire confiance à l'input client pour un identifiant.
- *   - Toute transition de statut valide state_transitions en base.
+ *   - **Deux modes** : `totp` (code à 6 chiffres) OU `recovery`
+ *     (code `XXXXX-XXXXX`). Un seul des deux par requête.
+ *   - **Recovery code usage unique** : vérifié via
+ *     `MfaRecoveryCodesService.verifyAndConsume()` (atomique —
+     une course produit un seul succès).
+ *   - **Session créée uniquement en cas de succès**.
+ *   - **`mfaCode` ne doit jamais être loggé** — on loggue
+ *     `factorId` ou `codeId`, jamais le code.
+ *   - **Rate-limit** : le use-case ne fait PAS de rate-limit (délégué
+ *     au middleware HTTP). Un attaquant pourrait essayer 10⁶ codes
+ *     TOTP sans rate-limit → à brancher via `common.module.ts`.
  *
  * Migrations d'origine : 0002_identity, 0019_channels_security
  */
-import { Injectable } from '@nestjs/common';
 
-export interface MfaChallengeInput {
-  // TODO: champs d'entrée
-}
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 
+import type { TenantContext } from '../../../database/tenant-context';
+import { MfaFactorsService } from '../mfa-factors/mfa-factors.service';
+import { MfaRecoveryCodesService } from '../mfa-recovery-codes/mfa-recovery-codes.service';
+import type { SessionResponseDto } from '../sessions/sessions.dto';
+import { SessionsService } from '../sessions/sessions.service';
+import { MfaChallengeUseCaseInput } from '../auth.dto';
+
+/**
+ * Résultat de `execute()`.
+ */
 export interface MfaChallengeResult {
-  // TODO: champs de sortie
+  token: string;
+  session: SessionResponseDto;
 }
 
-/** Cas d'usage `mfa-challenge` — transaction unique, audit. */
 @Injectable()
 export class MfaChallengeUseCase {
+  private readonly logger = new Logger(MfaChallengeUseCase.name);
+
+  constructor(
+    private readonly mfa: MfaFactorsService,
+    private readonly recovery: MfaRecoveryCodesService,
+    private readonly sessions: SessionsService,
+  ) {}
+
   /**
-   * Exécute le cas d'usage.
+   * Vérifie le second facteur et crée une session.
    *
-   * @param _ctx Contexte tenant
-   * @param _input Données d'entrée validées
+   * @throws BadRequestException (400) si ni totpCode ni recoveryCode
+   * @throws UnauthorizedException (401) si code invalide
    */
   async execute(
-    _ctx: unknown,
-    _input: MfaChallengeInput,
+    ctx: TenantContext,
+    input: MfaChallengeUseCaseInput,
   ): Promise<MfaChallengeResult> {
-    throw new Error('Not implemented: mfa-challenge');
+    if (!input.totpCode && !input.recoveryCode) {
+      throw new BadRequestException({
+        type: 'https://guc.cm/errors/auth-mfa-invalid',
+        title: 'Code MFA requis',
+        status: 400,
+        detail: 'Fournissez `totpCode` ou `recoveryCode`.',
+        code: 'auth.mfa_invalid',
+      });
+    }
+
+    const userCtx: TenantContext = { ...ctx, userId: input.userId };
+
+    // 1. Vérification du second facteur
+    let verified = false;
+    if (input.totpCode) {
+      const result = await this.mfa.verifyTotpForLogin(
+        userCtx,
+        input.userId,
+        input.totpCode,
+      );
+      verified = result.ok;
+    } else if (input.recoveryCode) {
+      try {
+        await this.recovery.verifyAndConsume(
+          userCtx,
+          input.userId,
+          input.recoveryCode,
+        );
+        verified = true;
+      } catch {
+        verified = false;
+      }
+    }
+
+    if (!verified) {
+      throw new UnauthorizedException({
+        type: 'https://guc.cm/errors/auth-mfa-invalid',
+        title: 'Code MFA invalide',
+        status: 401,
+        detail: 'Le code saisi est incorrect ou expiré.',
+        code: 'auth.mfa_invalid',
+      });
+    }
+
+    // 2. Création de session
+    const { token, session } = await this.sessions.createForUser(userCtx, {
+      userId: input.userId,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      deviceId: input.deviceId,
+      ttlSeconds: input.ttlSeconds,
+    });
+
+    this.logger.log(
+      `MFA challenge réussi (user=${input.userId}, mode=${input.totpCode ? 'totp' : 'recovery'})`,
+    );
+
+    return { token, session };
   }
 }

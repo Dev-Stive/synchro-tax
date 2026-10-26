@@ -14,7 +14,7 @@ from collections import defaultdict
 
 DOCS = sys.argv[1]
 DIAGRAMS = sys.argv[2]
-DSN = os.environ["DATABASE_URL"]
+DSN = os.environ.get("DATABASE_URL_DIRECT") or os.environ["DATABASE_URL"]
 
 DOMAINS = [
     (
@@ -46,7 +46,7 @@ DOMAINS = [
     ),
     (
         "organisations",
-        "Organisations, rôles et accès",
+        "Organisations, rôles, accès et branding",
         [
             "organizations",
             "organization_verifications",
@@ -134,7 +134,7 @@ DOMAINS = [
     ("paie", "Personnel et paie", ["employees", "payroll_runs", "payroll_lines"]),
     (
         "integrations",
-        "Intégrations : annuaire, capacités, routage, échanges",
+        "Intégrations : annuaire, capacités, routage, échanges, add-ons",
         [
             "integration_providers",
             "integration_connections",
@@ -144,6 +144,8 @@ DOMAINS = [
             "integration_health",
             "integration_inbound_events",
             "integration_exchanges",
+            "integration_plans",
+            "integration_subscriptions",
         ],
     ),
     (
@@ -229,6 +231,7 @@ def query(sql):
         check=True,
         capture_output=True,
         text=True,
+        timeout=120,
     ).stdout
     return json.loads(out)
 

@@ -76,6 +76,81 @@ $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON state_transitions, permissions, role_permissions, currencies TO guc_app;
 REVOKE INSERT, UPDATE, DELETE ON state_transitions, permissions, role_permissions, currencies FROM guc_app;""",
     },
+    "0023_integration_addons": {
+        # 1) AVANT le down générique : restaurer integration_connection_id
+        #    sur payment_providers (backfill depuis integration_provider_id
+        #    tant qu'il existe encore).
+        "pre": """ALTER TABLE payment_providers
+  ADD COLUMN IF NOT EXISTS integration_connection_id uuid
+    REFERENCES integration_connections (id);
+
+UPDATE payment_providers pp
+   SET integration_connection_id = (
+     SELECT ic.id
+       FROM integration_connections ic
+      WHERE ic.provider_id = pp.integration_provider_id
+        AND ic.is_enabled = TRUE
+      ORDER BY ic.is_primary DESC, ic.sort_order ASC
+      LIMIT 1
+   )
+ WHERE pp.integration_provider_id IS NOT NULL
+   AND pp.integration_connection_id IS NULL;""",
+        # 2) APRÈS le down générique : restaurer les colonnes supprimées
+        #    par la migration (DROP/RENAME ne sont pas gérés génériquement).
+        "post": """ALTER TABLE integration_connections
+  RENAME COLUMN label TO name;
+ALTER TABLE integration_connections
+  ADD COLUMN IF NOT EXISTS organization_id uuid
+    REFERENCES organizations (id);
+ALTER TABLE integration_connections
+  ADD COLUMN IF NOT EXISTS owner_contact text;
+
+-- Recrée les objets supprimés par les DROP COLUMN ... CASCADE de 0023.
+-- Ces objets existaient AVANT 0023 (dans l'état after 0022) et doivent
+-- être restaurés pour que l'état après down 0023 = état après 0022.
+
+CREATE INDEX IF NOT EXISTS integration_connections_org_idx
+  ON integration_connections (organization_id)
+  WHERE organization_id IS NOT NULL;
+
+ALTER TABLE payment_providers
+  ADD CONSTRAINT payment_providers_real_needs_connection CHECK (
+    is_sandbox OR NOT is_enabled OR integration_connection_id IS NOT NULL
+  );
+
+CREATE POLICY read_platform_or_own ON integration_connections
+  FOR SELECT TO guc_app
+  USING (
+    organization_id IS NULL
+    OR organization_id = ANY (app_organization_ids())
+  );
+
+CREATE POLICY write_own ON integration_connections
+  FOR ALL TO guc_app
+  USING (organization_id = ANY (app_organization_ids()))
+  WITH CHECK (organization_id = ANY (app_organization_ids()));""",
+        "skip_columns": set(),
+        "skip_constraints": set(),
+    },
+    "0024_organization_marketplace": {
+        "pre": "",
+        "post": """-- Supprimer la vue publique de la marketplace.
+    DROP VIEW IF EXISTS v_public_organizations;
+
+    -- Supprimer le trigger de publication.
+    DROP TRIGGER IF EXISTS organizations_marketplace_publish ON organizations;
+    DROP FUNCTION IF EXISTS organizations_marketplace_publish_guard();
+
+    -- Restaurer le NOT NULL sur invitations.role_id (bloc générique gère mal les
+    -- DROP NOT NULL — on le refait explicitement).
+    -- ⚠️ Si des lignes customer/supplier existent, la restauration échouera.
+    --    Dans ce cas, supprimer d'abord les invitations non-staff :
+    --      DELETE FROM invitations WHERE invitation_kind <> 'staff';
+    ALTER TABLE invitations
+    ALTER COLUMN role_id SET NOT NULL;""",
+        "skip_columns": set(),
+        "skip_constraints": set(),
+    },
 }
 
 

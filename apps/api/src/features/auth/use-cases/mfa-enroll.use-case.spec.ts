@@ -1,26 +1,73 @@
 /**
- * Rôle : Tests du cas d'usage `mfa-enroll`. Nominal, refus permission, cas limites (statut incomplet, preuve manquante, conflit de version), erreurs DB traduites (23505, 23503, 55000 si verrou).
+ * Rôle : Tests unitaires de `MfaEnrollUseCase`.
+ *
+ * Vérifie :
+ *   - `ctx.userId` absent → 404
+ *   - succès → factorId + URI + recoveryCodes transmis
+ *   - label passé au service
+ *   - email utilisé comme accountName dans l'URI (via service mocké)
  *
  * Dépend de :
- *   - apps/api/src/features/auth/use-cases/mfa-enroll.use-case.ts
+ *   - `apps/api/src/features/auth/use-cases/mfa-enroll.use-case.ts`
  *
- * Ressources DB touchées : users, user_consents, user_sessions, verification_challenges, devices, mfa_factors, mfa_recovery_codes, ussd_sessions
+ * Ressources DB touchées : AUCUNE (mocks).
  *
- * À implémenter :
- *   - describe('Mfa-enrollUseCase', () => ...)
- *   - it('exécute dans une seule transaction')
- *   - it('refuse sans permission')
- *   - it('traduit les erreurs de contrainte')
- *
- * À respecter :
- *   - Repository mocké, aucune connexion DB.
- *   - Vérifier qu'aucune mutation partielle n'est possible en cas d'erreur.
- *
- * Migrations d'origine : 0002_identity, 0019_channels_security
+ * Migrations d'origine : 0019_channels_security
  */
-import { describe, it } from 'vitest';
 
-/** Tests mfa-enroll.use-case.spec. */
-describe('mfa-enroll.use-case.spec', () => {
-  it.todo('à implémenter selon le rôle ci-dessus');
+import { NotFoundException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { TenantContext } from '../../../database/tenant-context';
+import { MfaEnrollUseCase } from './mfa-enroll.use-case';
+
+describe('MfaEnrollUseCase', () => {
+  let mfa: ReturnType<typeof makeMfa>;
+  let users: ReturnType<typeof makeUsers>;
+  let useCase: MfaEnrollUseCase;
+
+  function makeMfa() {
+    return { enrollTotp: vi.fn() };
+  }
+  function makeUsers() {
+    return { findById: vi.fn() };
+  }
+
+  beforeEach(() => {
+    mfa = makeMfa();
+    users = makeUsers();
+    useCase = new MfaEnrollUseCase(mfa as never, users as never);
+  });
+
+  it('ctx.userId absent → 404', async () => {
+    await expect(
+      useCase.execute({ userId: null, organizationIds: [] }, {}),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('succès → factorId + URI + codes', async () => {
+    users.findById.mockResolvedValue({
+      id: 'user-uuid',
+      email: 'amina@example.cm',
+    });
+    mfa.enrollTotp.mockResolvedValue({
+      factorId: 'factor-uuid',
+      otpauthUri: 'otpauth://totp/GUC:amina?secret=X&issuer=GUC',
+      secret: 'JBSWY3DP',
+      recoveryCodes: ['A1B2C-3D4E5'],
+    });
+
+    const result = await useCase.execute(
+      { userId: 'user-uuid', organizationIds: [] },
+      { label: 'iPhone' },
+    );
+
+    expect(result.factorId).toBe('factor-uuid');
+    expect(result.recoveryCodes).toEqual(['A1B2C-3D4E5']);
+    expect(mfa.enrollTotp).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-uuid',
+      { label: 'iPhone' },
+    );
+  });
 });

@@ -4,6 +4,9 @@ erDiagram
     char default_currency FK
     text default_locale FK
   }
+  currencies {
+    char code PK
+  }
   integration_capabilities {
     uuid id PK
     uuid connection_id FK
@@ -16,7 +19,6 @@ erDiagram
     uuid id PK
     uuid provider_id FK
     char country_code FK
-    uuid organization_id FK
   }
   integration_exchanges {
     bigint id PK
@@ -30,6 +32,11 @@ erDiagram
     bigint id PK
     uuid connection_id FK
   }
+  integration_plans {
+    uuid id PK
+    uuid provider_id FK
+    char price_currency FK
+  }
   integration_providers {
     uuid id PK
   }
@@ -39,6 +46,12 @@ erDiagram
     char country_code FK
     uuid organization_id FK
     uuid capability_id FK
+  }
+  integration_subscriptions {
+    uuid id PK
+    uuid organization_id FK
+    uuid provider_id FK
+    uuid plan_id FK
   }
   organizations {
     uuid id PK
@@ -52,13 +65,17 @@ erDiagram
   integration_capability_types ||--o{ integration_capabilities : "capability_code"
   integration_connections ||--o{ integration_capabilities : "connection_id"
   countries |o--o{ integration_connections : "country_code"
-  organizations |o--o{ integration_connections : "organization_id"
   integration_providers |o--o{ integration_connections : "provider_id"
   integration_capability_types |o--o{ integration_exchanges : "capability_code"
   integration_connections ||--o{ integration_exchanges : "connection_id"
   integration_capabilities ||--o{ integration_health : "capability_id"
   integration_connections ||--o{ integration_inbound_events : "connection_id"
+  currencies ||--o{ integration_plans : "price_currency"
+  integration_providers ||--o{ integration_plans : "provider_id"
   integration_capability_types ||--o{ integration_routes : "capability_code"
   integration_capabilities |o--o{ integration_routes : "capability_id"
   countries |o--o{ integration_routes : "country_code"
   organizations |o--o{ integration_routes : "organization_id"
+  organizations ||--o{ integration_subscriptions : "organization_id"
+  integration_plans ||--o{ integration_subscriptions : "plan_id"
+  integration_providers ||--o{ integration_subscriptions : "provider_id"

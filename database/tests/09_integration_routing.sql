@@ -12,51 +12,42 @@ SELECT pg_temp.expect_error('a claim without evidence is refused', $q$INSERT INT
 SELECT pg_temp.expect_ok('an unknown system needs no evidence', $q$INSERT INTO integration_providers (code, name, kind, evidence_note, verified_on) VALUES ('nothing_known', 'Nothing known', 'payment', 'aucune source trouvée', CURRENT_DATE)$q$);
 SELECT pg_temp.expect_error('provider URLs must be https', $q$INSERT INTO integration_providers (code, name, kind, docs_url, evidence_note, verified_on) VALUES ('http_doc', 'X', 'payment', 'http://example.test', 'x', CURRENT_DATE)$q$, '23514');
 
--- La route de repli manuelle est configurée par défaut pour la capacité.
+-- Route de repli manuelle par défaut pour la capacité.
 INSERT INTO integration_routes (capability_code, priority, fallback_kind)
 VALUES ('tax.declaration.submit', 100, 'manual');
 
-INSERT INTO integration_connections (id, code, kind, environment, name, is_enabled, access_confirmed, evidence_reference, country_code) VALUES
-  ('00000000-0000-0000-0000-000000000cd1', 'dgi-cm-prod', 'tax_administration', 'production', 'DGI production', true, true, 'accord-2026-01', 'CM');
-INSERT INTO integration_connections (id, code, kind, environment, name) VALUES
-  ('00000000-0000-0000-0000-000000000cd2', 'dgi-cm-sandbox', 'tax_administration', 'sandbox', 'DGI test'),
-  ('00000000-0000-0000-0000-000000000cd3', 'dgi-unconfirmed', 'tax_administration', 'production', 'DGI non confirmée');
-INSERT INTO integration_connections (id, code, kind, environment, name, organization_id, is_enabled, access_confirmed, evidence_reference) VALUES
-  ('00000000-0000-0000-0000-000000000cd4', 'dgi-org-a', 'tax_administration', 'production', 'Jeton propre de l''organisation A', '00000000-0000-0000-0000-00000000000a', true, true, 'jeton-contribuable-a');
+-- 0023 : `name` → `label`. Connexions purement plateforme (plus d'org-owned).
+INSERT INTO integration_connections (id, code, kind, environment, label, is_enabled, access_confirmed, evidence_reference, country_code) VALUES
+  ('00000000-0000-0000-0000-000000000cd1', 'dgi-cm-prod',    'tax_administration', 'production', 'DGI production', true, true, 'accord-2026-01', 'CM');
+INSERT INTO integration_connections (id, code, kind, environment, label) VALUES
+  ('00000000-0000-0000-0000-000000000cd2', 'dgi-cm-sandbox', 'tax_administration', 'sandbox',    'DGI test'),
+  ('00000000-0000-0000-0000-000000000cd3', 'dgi-unconfirmed','tax_administration', 'production', 'DGI non confirmée');
+
 
 SELECT pg_temp.expect_error('a live capability needs a confirmed production connection', $q$INSERT INTO integration_capabilities (connection_id, capability_code, mode, is_enabled) VALUES ('00000000-0000-0000-0000-000000000cd3', 'tax.declaration.submit', 'live', true)$q$, '23514');
 SELECT pg_temp.expect_error('sandbox mode needs a sandbox connection', $q$INSERT INTO integration_capabilities (connection_id, capability_code, mode, is_enabled) VALUES ('00000000-0000-0000-0000-000000000cd1', 'tax.declaration.status', 'sandbox', true)$q$, '23514');
 SELECT pg_temp.expect_error('an enabled capability cannot be disabled mode', $q$INSERT INTO integration_capabilities (connection_id, capability_code, mode, is_enabled) VALUES ('00000000-0000-0000-0000-000000000cd2', 'tax.declaration.status', 'disabled', true)$q$, '23514');
 SELECT pg_temp.expect_error('unknown capability types are refused', $q$INSERT INTO integration_capabilities (connection_id, capability_code) VALUES ('00000000-0000-0000-0000-000000000cd2', 'tax.unknown.thing')$q$, '23503');
 INSERT INTO integration_capabilities (id, connection_id, capability_code, mode, is_enabled, breaker_threshold, breaker_cooldown_seconds) VALUES
-  ('00000000-0000-0000-0000-000000000ca5', '00000000-0000-0000-0000-000000000cd1', 'tax.declaration.submit', 'live', true, 3, 60),
-  ('00000000-0000-0000-0000-000000000ca6', '00000000-0000-0000-0000-000000000cd2', 'tax.declaration.submit', 'sandbox', true, 3, 60),
-  ('00000000-0000-0000-0000-000000000ca7', '00000000-0000-0000-0000-000000000cd4', 'tax.declaration.submit', 'live', true, 3, 60);
+  ('00000000-0000-0000-0000-000000000ca5', '00000000-0000-0000-0000-000000000cd1', 'tax.declaration.submit', 'live',    true, 3, 60),
+  ('00000000-0000-0000-0000-000000000ca6', '00000000-0000-0000-0000-000000000cd2', 'tax.declaration.submit', 'sandbox', true, 3, 60);
 
 SELECT pg_temp.expect_true('without a route only the manual fallback is offered', (SELECT count(*) = 1 AND bool_and(fallback_kind = 'manual') FROM resolve_integration_route('00000000-0000-0000-0000-00000000000a', 'tax.declaration.submit')));
 SELECT pg_temp.expect_error('a route is either a connection or a fallback', $q$INSERT INTO integration_routes (capability_code, priority, capability_id, fallback_kind) VALUES ('tax.declaration.submit', 2, '00000000-0000-0000-0000-000000000ca5', 'manual')$q$, '23514');
 SELECT pg_temp.expect_error('a route needs one or the other', $q$INSERT INTO integration_routes (capability_code, priority) VALUES ('tax.declaration.submit', 3)$q$, '23514');
 SELECT pg_temp.expect_error('a route cannot mix organization and country scopes', $q$INSERT INTO integration_routes (capability_code, priority, country_code, organization_id, fallback_kind) VALUES ('tax.declaration.submit', 4, 'CM', '00000000-0000-0000-0000-00000000000a', 'queue')$q$, '23514');
 SELECT pg_temp.expect_error('the capability type of a route must match its capability', $q$INSERT INTO integration_routes (capability_code, country_code, priority, capability_id) VALUES ('tax.declaration.status', 'CM', 1, '00000000-0000-0000-0000-000000000ca5')$q$, '23514');
-SELECT pg_temp.expect_error('a connection owned by an organization is not routable for another', $q$INSERT INTO integration_routes (capability_code, organization_id, priority, capability_id) VALUES ('tax.declaration.submit', '00000000-0000-0000-0000-00000000000b', 1, '00000000-0000-0000-0000-000000000ca7')$q$, '23514');
-SELECT pg_temp.expect_error('a platform connection can be routed per country but an owned one cannot be global', $q$INSERT INTO integration_routes (capability_code, priority, capability_id) VALUES ('tax.declaration.submit', 1, '00000000-0000-0000-0000-000000000ca7')$q$, '23514');
 SELECT pg_temp.expect_error('two routes cannot share a rank in a scope', $q$INSERT INTO integration_routes (capability_code, priority, fallback_kind) VALUES ('tax.declaration.submit', 100, 'queue')$q$, '23505');
 
 INSERT INTO integration_routes (id, capability_code, country_code, priority, capability_id) VALUES ('00000000-0000-0000-0000-000000000d51', 'tax.declaration.submit', 'CM', 1, '00000000-0000-0000-0000-000000000ca5');
 INSERT INTO integration_routes (id, capability_code, country_code, priority, capability_id) VALUES ('00000000-0000-0000-0000-000000000d52', 'tax.declaration.submit', 'CM', 2, '00000000-0000-0000-0000-000000000ca6');
-INSERT INTO integration_routes (id, capability_code, organization_id, priority, capability_id) VALUES ('00000000-0000-0000-0000-000000000d53', 'tax.declaration.submit', '00000000-0000-0000-0000-00000000000a', 1, '00000000-0000-0000-0000-000000000ca7');
 
-SELECT pg_temp.expect_true('the organization route comes first, then the country route, then the fallback', (
+SELECT pg_temp.expect_true('the country route comes before the fallback', (
   SELECT string_agg(COALESCE(capability_id::text, fallback_kind), ',' ORDER BY step) FROM resolve_integration_route('00000000-0000-0000-0000-00000000000a', 'tax.declaration.submit')
-) = '00000000-0000-0000-0000-000000000ca7,00000000-0000-0000-0000-000000000ca5,manual');
-SELECT pg_temp.expect_true('another organization sees only the country route and the fallback', (
-  SELECT string_agg(COALESCE(capability_id::text, fallback_kind), ',' ORDER BY step) FROM resolve_integration_route('00000000-0000-0000-0000-00000000000b', 'tax.declaration.submit')
 ) = '00000000-0000-0000-0000-000000000ca5,manual');
 SELECT pg_temp.expect_true('the sandbox is offered only on request', (
   SELECT string_agg(COALESCE(capability_id::text, fallback_kind), ',' ORDER BY step) FROM resolve_integration_route('00000000-0000-0000-0000-00000000000b', 'tax.declaration.submit', true)
 ) = '00000000-0000-0000-0000-000000000ca5,00000000-0000-0000-0000-000000000ca6,manual');
-SELECT pg_temp.expect_true('a country route does not apply to another country', NOT EXISTS (
-  SELECT 1 FROM resolve_integration_route('00000000-0000-0000-0000-00000000000b', 'tax.declaration.submit') WHERE capability_id = '00000000-0000-0000-0000-000000000ca7'));
 
 SELECT record_integration_result('00000000-0000-0000-0000-000000000ca5', false, 'timeout');
 SELECT record_integration_result('00000000-0000-0000-0000-000000000ca5', false, 'timeout');

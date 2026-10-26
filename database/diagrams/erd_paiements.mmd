@@ -21,11 +21,8 @@ erDiagram
     uuid uploaded_by FK
     uuid deleted_by FK
   }
-  integration_connections {
+  integration_providers {
     uuid id PK
-    uuid provider_id FK
-    char country_code FK
-    uuid organization_id FK
   }
   organizations {
     uuid id PK
@@ -51,7 +48,7 @@ erDiagram
   }
   payment_providers {
     uuid id PK
-    uuid integration_connection_id FK
+    uuid integration_provider_id FK
   }
   payment_receipts {
     uuid id PK
@@ -71,7 +68,7 @@ erDiagram
   users ||--o{ payment_attempts : "requested_by"
   payment_attempts ||--o{ payment_events : "payment_attempt_id"
   payment_providers ||--o{ payment_events : "provider_id"
-  integration_connections |o--o{ payment_providers : "integration_connection_id"
+  integration_providers |o--o{ payment_providers : "integration_provider_id"
   currencies ||--o{ payment_receipts : "currency"
   documents |o--o{ payment_receipts : "document_id"
   organizations ||--o{ payment_receipts : "organization_id"

@@ -110,7 +110,6 @@ const EnvSchema = z
      * Le rôle `postgres` est réservé à `DATABASE_URL_DIRECT` (migrations).
      */
     DATABASE_URL: z
-      .string()
       .url({ message: 'DATABASE_URL doit être une URL valide' })
       .refine(
         (url) =>
@@ -128,7 +127,6 @@ const EnvSchema = z
      * Utilise le rôle owner `postgres`. Non exposée à l'application runtime.
      */
     DATABASE_URL_DIRECT: z
-      .string()
       .url({ message: 'DATABASE_URL_DIRECT doit être une URL valide' })
       .refine(
         (url) =>
@@ -138,6 +136,30 @@ const EnvSchema = z
             'DATABASE_URL_DIRECT doit utiliser le protocole postgresql://',
         },
       ),
+
+    /**
+     * URL publique du **frontend web** (Next.js), sans slash final.
+     *
+     * Utilisée pour construire les liens envoyés aux utilisateurs :
+     *   - `InviteMemberUseCase` → `previewUrl = <webPublicUrl>/invitations/<token>`
+     *   - notifications (email, SMS) — futur
+     *   - redirections OAuth — futur
+     *
+     * Valeurs typiques :
+     *   - Développement local : `http://localhost:3000`
+     *   - Staging          : `https://staging.guc.cm`
+     *   - Production       : `https://guc.cm`
+     *
+     * ⚠️ **Pas de slash final** — sinon les URLs construites deviennent
+     *    `https://guc.cm//invitations/<token>` (double slash → 404 côté
+     *    Next.js).
+     */
+    WEB_PUBLIC_URL: z
+      .url()
+      .refine((v) => !v.endsWith('/'), {
+        message: 'WEB_PUBLIC_URL ne doit pas se terminer par un slash',
+      })
+      .default('http://localhost:3000'),
 
     // ── Supabase ───────────────────────────────────────────────────────────
     /** URL du projet Supabase (ex. `https://xxx.supabase.co`). */
@@ -189,9 +211,9 @@ const EnvSchema = z
       .default(3001),
 
     /** URL publique de l'API (liens absolus, OpenAPI, etc.). */
-    API_PUBLIC_URL: z
-      .string()
-      .url({ message: 'API_PUBLIC_URL doit être une URL valide' }),
+    API_PUBLIC_URL: z.url({
+      message: 'API_PUBLIC_URL doit être une URL valide',
+    }),
 
     // ── Session ────────────────────────────────────────────────────────────
     /**
@@ -204,6 +226,50 @@ const EnvSchema = z
 
     /** Nom du cookie de session (défaut : `guc_session`). */
     SESSION_COOKIE_NAME: z.string().min(1).default('guc_session'),
+
+    /**
+     * Flag `Secure` du cookie de session (HTTPS uniquement).
+     *
+     * - `true`  → obligatoire en production : le navigateur ne renvoie
+     *             le cookie qu'en HTTPS (protection contre interception).
+     * - `false` → développement local en HTTP (`localhost:3000`).
+     *
+     * Défaut : `true`. En dev, mettre `SESSION_COOKIE_SECURE=false` dans
+     * `apps/api/.env` sinon le navigateur ne pose JAMAIS le cookie en
+     * HTTP (comportement standard des navigateurs modernes).
+     *
+     * ⚠️ Ne JAMAIS mettre `false` en production — un cookie de session
+     * sans `Secure` peut fuiter via une requête HTTP interceptée (MITM).
+     */
+    SESSION_COOKIE_SECURE: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .default(true),
+
+    /**
+     * Durée de vie absolue d'une session (secondes).
+     *
+     * Contrôle deux choses :
+     *   1. Le `expires_at` de `user_sessions` créé par
+     *      `SessionsService.createForUser()`.
+     *   2. Le `Max-Age` du cookie `Set-Cookie` posé par
+     *      `AuthController.loginEndpoint` / `mfaChallengeEndpoint`.
+     *
+     * Valeurs recommandées :
+     * - `86400`  (24 h)  — défaut SaaS B2B, équilibre UX / sécurité
+     * - `604800` (7 j)   — « remember me » (déconseillé sans rotation)
+     * - `3600`   (1 h)   — haute sécurité (MFA obligatoire, données
+     *                      fiscales sensibles)
+     *
+     * Défaut : `86400` (24 h). Plage autorisée : 60 s – 30 jours.
+     */
+    SESSION_TTL_SECONDS: z.coerce
+      .number()
+      .int({ message: 'SESSION_TTL_SECONDS doit être un entier' })
+      .positive({ message: 'SESSION_TTL_SECONDS doit être positif' })
+      .min(60, { message: 'SESSION_TTL_SECONDS ≥ 60 (1 min)' })
+      .max(2_592_000, { message: 'SESSION_TTL_SECONDS ≤ 2 592 000 (30 jours)' })
+      .default(86_400),
 
     // ── CORS ───────────────────────────────────────────────────────────────
     /**

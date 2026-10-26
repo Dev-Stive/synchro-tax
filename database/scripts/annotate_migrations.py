@@ -39,6 +39,8 @@ HEADERS = {
     "0016_declarations_advanced": "Déclarations rectificatives, alertes après correction d'une écriture déclarée, horodatage des preuves, contrôle d'intégration par capacité.",
     "0017_treasury_ledger": "Trésorerie, imports, plan comptable validé, journaux et écritures en partie double, balance.",
     "0018_commerce_payroll": "Catalogue d'articles, avances et avoirs imputables, paie.",
+    "0023_integration_addons": "Boutique d'add-ons d'intégration : fiche produit providers, plans tarifaires, abonnements par organisation, refactor payment_providers, scope explicite des routes.",
+    "0024_organization_marketplace": "Branding des organisations, marketplace publique et rattachement compte ↔ tiers (business_parties.user_id).",
 }
 
 # En-têtes détaillés des migrations récentes. Ils résument explicitement les dépendances et
@@ -290,6 +292,41 @@ DETAILED_HEADERS = {
         "-- Cette migration ne modifie ni les données ni le comportement du schéma.",
         "-- =============================================================================",
     ],
+    "0023_integration_addons": [
+        "-- =============================================================================",
+        "-- Migration 0023 : boutique d'add-ons d'intégration (providers, plans, abonnements)",
+        "-- Prérequis : 0001 à 0022 (providers, connections, capabilities, payment_providers,",
+        "--             policies RLS, commentaires)",
+        "-- Contenu :",
+        "--   * enrichissement de `integration_providers` (fiche produit : logo, description,",
+        "--     contacts, visibilité, ordre d'affichage)",
+        "--   * nettoyage de `integration_connections` (devient infra plateforme :",
+        "--     suppression de `organization_id` et `owner_contact`, renommage `name` → `label`,",
+        "--     ajout de `is_primary` et `sort_order`)",
+        "--   * nouvelle table `integration_plans` (offres tarifaires : free, standard, enterprise)",
+        "--   * nouvelle table `integration_subscriptions` (l'add-on : une org souscrit à un",
+        "--     provider et à un plan)",
+        "--   * refactor de `payment_providers` (FK vers `integration_providers` au lieu de",
+        "--     `integration_connections`)",
+        "--   * `route_scope` explicite sur `integration_routes` (platform / organization / country)",
+        "--   * policies RLS et commentaires pour les nouvelles tables",
+        "-- =============================================================================",
+    ],
+    "0024_organization_marketplace": [
+        "-- =============================================================================",
+        "-- Migration 0024 : branding des organisations et rattachement compte ↔ tiers",
+        "-- Prérequis : 0001 à 0023 (organizations, users, business_parties, invitations, RLS)",
+        "-- Contenu :",
+        "--   * identité visuelle des organisations (slug, logo, cover, site, contact,",
+        "--     descriptions, thème JSONB, hero de connexion)",
+        "--   * attributs marketplace (visibilité, mise en avant, ordre, publication)",
+        "--   * enrichissement de `business_parties` (user_id, signup_source, invited_by)",
+        "--   * extension de `invitations` (invitation_kind, role_id nullable)",
+        "--   * vue v_public_organizations (projection restreinte)",
+        "--   * policies RLS pour l'auto-lecture côté client/fournisseur",
+        "--   * trigger de publication automatique",
+        "-- =============================================================================",
+    ],
 }
 
 
@@ -340,6 +377,7 @@ def query(sql):
         check=True,
         capture_output=True,
         text=True,
+        timeout=120,
     ).stdout
     return json.loads(out)
 

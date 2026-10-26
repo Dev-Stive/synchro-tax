@@ -27,6 +27,8 @@ erDiagram
     uuid organization_id FK
     char country_code FK
     text tax_identifier_scheme FK
+    uuid user_id FK
+    uuid invited_by FK
   }
   catalog_items {
     uuid id PK
@@ -153,8 +155,10 @@ erDiagram
   users |o--o{ accounting_periods : "closed_by"
   organizations ||--o{ accounting_periods : "organization_id"
   countries |o--o{ business_parties : "country_code"
+  users |o--o{ business_parties : "invited_by"
   organizations ||--o{ business_parties : "organization_id"
   identifier_schemes |o--o{ business_parties : "tax_identifier_scheme"
+  users |o--o{ business_parties : "user_id"
   currencies ||--o{ catalog_items : "currency"
   organizations ||--o{ catalog_items : "organization_id"
   accounting_entries |o--o{ document_links : "accounting_entry_id"
