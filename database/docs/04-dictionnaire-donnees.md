@@ -2,13 +2,13 @@
 
 Document généré depuis le catalogue PostgreSQL migré (migrations 0001 à 0022) par `database/scripts/generate_docs.py`. Ne pas modifier à la main : corriger la migration ou son commentaire puis régénérer.
 
-Périmètre : 109 tables, 9 vues. Sensibilité : Secret, Personnelle, Financière, Minimisée ou Technique (classement par nom de colonne, à relire avec le responsable des données, D-014).
+Périmètre : 111 tables, 10 vues. Sensibilité : Secret, Personnelle, Financière, Minimisée ou Technique (classement par nom de colonne, à relire avec le responsable des données, D-014).
 
 ## Sommaire
 
 - **Identité, sessions et canaux** : [users](#users), [user_consents](#user_consents), [verification_challenges](#verification_challenges), [user_sessions](#user_sessions), [devices](#devices), [mfa_factors](#mfa_factors), [mfa_recovery_codes](#mfa_recovery_codes), [ussd_sessions](#ussd_sessions)
 - **Référentiels : pays, langues, devises, administrations, identifiants** : [countries](#countries), [locales](#locales), [currencies](#currencies), [exchange_rates](#exchange_rates), [tax_authorities](#tax_authorities), [tax_centres](#tax_centres), [identifier_schemes](#identifier_schemes)
-- **Organisations, rôles et accès** : [organizations](#organizations), [organization_verifications](#organization_verifications), [organization_identifiers](#organization_identifiers), [fiscal_years](#fiscal_years), [roles](#roles), [permissions](#permissions), [role_permissions](#role_permissions), [organization_memberships](#organization_memberships), [access_grants](#access_grants), [platform_role_assignments](#platform_role_assignments), [invitations](#invitations)
+- **Organisations, rôles, accès et branding** : [organizations](#organizations), [organization_verifications](#organization_verifications), [organization_identifiers](#organization_identifiers), [fiscal_years](#fiscal_years), [roles](#roles), [permissions](#permissions), [role_permissions](#role_permissions), [organization_memberships](#organization_memberships), [access_grants](#access_grants), [platform_role_assignments](#platform_role_assignments), [invitations](#invitations)
 - **Comptabilité de trésorerie, tiers, catalogue et pièces** : [accounting_categories](#accounting_categories), [accounting_periods](#accounting_periods), [accounting_entries](#accounting_entries), [business_parties](#business_parties), [catalog_items](#catalog_items), [documents](#documents), [document_links](#document_links), [document_timestamps](#document_timestamps), [document_sequences](#document_sequences)
 - **Facturation, règlements, avances et avoirs** : [invoices](#invoices), [invoice_lines](#invoice_lines), [invoice_payments](#invoice_payments), [invoice_deliveries](#invoice_deliveries), [customer_advances](#customer_advances), [advance_applications](#advance_applications), [credit_note_applications](#credit_note_applications)
 - **Référentiel fiscal, obligations et calculs** : [tax_regimes](#tax_regimes), [organization_regime_assignments](#organization_regime_assignments), [tax_obligation_types](#tax_obligation_types), [tax_rule_sets](#tax_rule_sets), [tax_rules](#tax_rules), [tax_rule_test_cases](#tax_rule_test_cases), [organization_obligations](#organization_obligations), [tax_calculations](#tax_calculations), [tax_calculation_entries](#tax_calculation_entries)
@@ -17,10 +17,10 @@ Périmètre : 109 tables, 9 vues. Sensibilité : Secret, Personnelle, Financièr
 - **Plan comptable et partie double** : [account_plans](#account_plans), [ledger_accounts](#ledger_accounts), [accounting_category_accounts](#accounting_category_accounts), [journals](#journals), [journal_entries](#journal_entries), [journal_lines](#journal_lines)
 - **Trésorerie et imports** : [financial_accounts](#financial_accounts), [account_transactions](#account_transactions), [import_batches](#import_batches), [import_rows](#import_rows)
 - **Personnel et paie** : [employees](#employees), [payroll_runs](#payroll_runs), [payroll_lines](#payroll_lines)
-- **Intégrations : annuaire, capacités, routage, échanges** : [integration_providers](#integration_providers), [integration_connections](#integration_connections), [integration_capability_types](#integration_capability_types), [integration_capabilities](#integration_capabilities), [integration_routes](#integration_routes), [integration_health](#integration_health), [integration_inbound_events](#integration_inbound_events), [integration_exchanges](#integration_exchanges)
+- **Intégrations : annuaire, capacités, routage, échanges, add-ons** : [integration_providers](#integration_providers), [integration_connections](#integration_connections), [integration_capability_types](#integration_capability_types), [integration_capabilities](#integration_capabilities), [integration_routes](#integration_routes), [integration_health](#integration_health), [integration_inbound_events](#integration_inbound_events), [integration_exchanges](#integration_exchanges), [integration_plans](#integration_plans), [integration_subscriptions](#integration_subscriptions)
 - **Plateforme d'applications (modèle Shopify)** : [api_scopes](#api_scopes), [api_rate_limit_policies](#api_rate_limit_policies), [app_listings](#app_listings), [app_versions](#app_versions), [app_credentials](#app_credentials), [app_installations](#app_installations), [app_installation_events](#app_installation_events), [app_access_tokens](#app_access_tokens), [oauth_authorization_codes](#oauth_authorization_codes), [webhook_topics](#webhook_topics), [webhook_subscriptions](#webhook_subscriptions), [webhook_deliveries](#webhook_deliveries), [metafield_definitions](#metafield_definitions), [metafield_values](#metafield_values), [extension_points](#extension_points), [app_extensions](#app_extensions), [app_plans](#app_plans), [app_subscriptions](#app_subscriptions)
 - **Audit, support, notifications, conformité et exploitation** : [audit_events](#audit_events), [support_tickets](#support_tickets), [support_ticket_messages](#support_ticket_messages), [notifications](#notifications), [notification_deliveries](#notification_deliveries), [notification_preferences](#notification_preferences), [message_templates](#message_templates), [outbox_events](#outbox_events), [api_idempotency_keys](#api_idempotency_keys), [data_requests](#data_requests), [retention_policies](#retention_policies), [state_transitions](#state_transitions)
-- **Vues** : [v_accounting_entries_overview](#v_accounting_entries_overview), [v_financial_account_balances](#v_financial_account_balances), [v_installed_apps](#v_installed_apps), [v_invoice_balances](#v_invoice_balances), [v_monthly_cashflow](#v_monthly_cashflow), [v_obligations_overview](#v_obligations_overview), [v_support_tickets_masked](#v_support_tickets_masked), [v_trial_balance](#v_trial_balance), [v_user_effective_permissions](#v_user_effective_permissions)
+- **Vues** : [v_accounting_entries_overview](#v_accounting_entries_overview), [v_financial_account_balances](#v_financial_account_balances), [v_installed_apps](#v_installed_apps), [v_invoice_balances](#v_invoice_balances), [v_monthly_cashflow](#v_monthly_cashflow), [v_obligations_overview](#v_obligations_overview), [v_public_organizations](#v_public_organizations), [v_support_tickets_masked](#v_support_tickets_masked), [v_trial_balance](#v_trial_balance), [v_user_effective_permissions](#v_user_effective_permissions)
 
 ## Identité, sessions et canaux
 
@@ -412,7 +412,7 @@ Administrations fiscales par pays (DGI et équivalents). Rattachement d'une orga
 | `code`         | text        | non  |                     | UNIQUE                                          | Technique   | Code court stable, utilisé dans les échanges et la configuration.               |
 | `name`         | text        | non  |                     |                                                 | Technique   | Nom ou libellé.                                                                 |
 | `kind`         | text        | non  |                     |                                                 | Technique   | Catégorie de l'objet. Valeurs : tax, customs, social_security, treasury, other. |
-| `website_url`  | text        | oui  |                     |                                                 | Technique   | Adresse du site officiel.                                                       |
+| `website_url`  | text        | oui  |                     |                                                 | Technique   | Site officiel de l'organisation.                                                |
 | `created_at`   | timestamptz | non  | `now()`             |                                                 | Technique   | Date et heure de création.                                                      |
 
 **Clés étrangères**
@@ -484,7 +484,7 @@ Types d'identifiants officiels par pays (NIU, RCCM...). Le format n'est contrôl
 - `identifier_schemes_kind_check` : `CHECK ((kind = ANY (ARRAY['tax_id'::text, 'company_registry'::text, 'national_id'::text, 'social_security'::text, 'other'::text])))`
 - `identifier_schemes_regex_needs_confirmation` : `CHECK (((format_regex IS NULL) OR format_confirmed))`
 
-## Organisations, rôles et accès
+## Organisations, rôles, accès et branding
 
 ### organizations
 
@@ -514,6 +514,21 @@ Espace de travail d'un contribuable : personne physique (individual) ou entité 
 | `fiscal_year_start_month`    | smallint            | non  | `1`                                  |                                                          | Technique   | Mois de début de l'exercice fiscal, de 1 à 12.                                                                                                                  |
 | `account_plan_id`            | uuid                | oui  |                                      | FK → account_plans.id                                    | Technique   | Plan comptable de l'organisation. Doit être validé pour comptabiliser.                                                                                          |
 | `row_version`                | integer             | non  | `1`                                  |                                                          | Technique   | Version de la ligne, incrémentée à chaque modification, pour détecter les conflits d'édition hors connexion.                                                    |
+| `slug`                       | text                | oui  |                                      |                                                          | Technique   | Identifiant URL-safe unique pour la marketplace et les sous-domaines (ex. acme-cm). Nullable, obligatoire si is_marketplace_public.                             |
+| `logo_url`                   | text                | oui  |                                      |                                                          | Technique   | URL HTTPS du logo (Supabase Storage). Affiché dans la marketplace et les pages de connexion personnalisées.                                                     |
+| `cover_url`                  | text                | oui  |                                      |                                                          | Technique   | URL HTTPS de l'image de couverture (bannière marketplace et page de connexion).                                                                                 |
+| `website_url`                | text                | oui  |                                      |                                                          | Technique   | Site officiel de l'organisation.                                                                                                                                |
+| `contact_email`              | text                | oui  |                                      |                                                          | Technique   | Email de contact public. Donnée commerciale.                                                                                                                    |
+| `contact_phone`              | text                | oui  |                                      |                                                          | Technique   | Téléphone de contact public (E.164).                                                                                                                            |
+| `short_description`          | text                | oui  |                                      |                                                          | Technique   | Accroche marketing (max 200 caractères).                                                                                                                        |
+| `long_description`           | text                | oui  |                                      |                                                          | Technique   | Description longue (markdown) affichée sur la page marketplace.                                                                                                 |
+| `login_hero_text`            | text                | oui  |                                      |                                                          | Technique   | Texte d'accroche des pages de connexion (max 300 caractères).                                                                                                   |
+| `login_background_url`       | text                | oui  |                                      |                                                          | Technique   | URL HTTPS de l'image de fond des pages de connexion/inscription.                                                                                                |
+| `theme`                      | jsonb               | non  | `'{}'::jsonb`                        |                                                          | Technique   | Thème JSONB des pages de connexion : { primaryColor, secondaryColor, accentColor, fontFamily, borderRadius }. Validé côté Zod.                                  |
+| `is_marketplace_public`      | boolean             | non  | `false`                              |                                                          | Technique   | Vrai si l'organisation est visible dans la marketplace. Requiert un slug.                                                                                       |
+| `is_featured`                | boolean             | non  | `false`                              |                                                          | Technique   | Vrai si l'organisation est mise en avant dans la marketplace.                                                                                                   |
+| `sort_order`                 | smallint            | non  | `0`                                  |                                                          | Technique   | Ordre d'affichage dans la marketplace (petites valeurs d'abord).                                                                                                |
+| `marketplace_published_at`   | timestamptz         | oui  |                                      |                                                          | Technique   | Date de première publication dans la marketplace. Maintenue automatiquement par organizations_marketplace_publish_guard.                                        |
 
 **Clés étrangères**
 
@@ -526,21 +541,35 @@ Espace de travail d'un contribuable : personne physique (individual) ou entité 
 
 **Contraintes de validité**
 
+- `organizations_contact_email_check` : `CHECK (((contact_email IS NULL) OR ((contact_email = lower(contact_email)) AND (contact_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text))))`
+- `organizations_contact_phone_check` : `CHECK (((contact_phone IS NULL) OR (contact_phone ~ '^\+[1-9][0-9]{7,14}$'::text)))`
 - `organizations_country_code_check` : `CHECK ((country_code ~ '^[A-Z]{2}$'::text))`
+- `organizations_cover_url_check` : `CHECK (((cover_url IS NULL) OR (cover_url ~ '^https://'::text)))`
 - `organizations_fiscal_year_start_month_check` : `CHECK (((fiscal_year_start_month >= 1) AND (fiscal_year_start_month <= 12)))`
 - `organizations_legal_name_check` : `CHECK (((char_length(btrim(legal_name)) >= 2) AND (char_length(btrim(legal_name)) <= 250)))`
+- `organizations_login_background_url_check` : `CHECK (((login_background_url IS NULL) OR (login_background_url ~ '^https://'::text)))`
+- `organizations_login_hero_text_check` : `CHECK (((login_hero_text IS NULL) OR (char_length(login_hero_text) <= 300)))`
+- `organizations_logo_url_check` : `CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))`
+- `organizations_public_needs_slug` : `CHECK (((NOT is_marketplace_public) OR (slug IS NOT NULL)))`
+- `organizations_short_description_check` : `CHECK (((short_description IS NULL) OR (char_length(short_description) <= 200)))`
+- `organizations_slug_check` : `CHECK (((slug IS NULL) OR ((slug = lower(slug)) AND (slug ~ '^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$'::text))))`
 - `organizations_tax_centre_needs_authority` : `CHECK (((tax_centre_id IS NULL) OR (tax_authority_id IS NOT NULL)))`
+- `organizations_theme_check` : `CHECK (((jsonb_typeof(theme) = 'object'::text) AND (pg_column_size(theme) <= 4096)))`
 - `organizations_trade_name_check` : `CHECK (((trade_name IS NULL) OR ((char_length(btrim(trade_name)) >= 1) AND (char_length(btrim(trade_name)) <= 250))))`
 - `organizations_verified_has_date` : `CHECK (((verification_status <> 'verified'::verification_status) OR (verified_at IS NOT NULL)))`
+- `organizations_website_url_check` : `CHECK (((website_url IS NULL) OR (website_url ~ '^https://'::text)))`
 
 **Index**
 
 - `organizations_created_by_idx` : `CREATE INDEX organizations_created_by_idx ON public.organizations USING btree (created_by)`
+- `organizations_marketplace_idx` : `CREATE INDEX organizations_marketplace_idx ON public.organizations USING btree (sort_order, is_featured DESC, legal_name) WHERE (is_marketplace_public AND (closed_at IS NULL))`
+- `organizations_slug_key` : `CREATE UNIQUE INDEX organizations_slug_key ON public.organizations USING btree (slug) WHERE ((slug IS NOT NULL) AND (closed_at IS NULL))`
 
 **Triggers**
 
 - `organizations_base_currency_guard`
 - `organizations_close_identifiers`
+- `organizations_marketplace_publish` : BEFORE UPDATE → `organizations_marketplace_publish_guard()`
 - `organizations_row_version` : BEFORE UPDATE → `bump_row_version()`
 - `organizations_set_updated_at` : BEFORE UPDATE → `set_updated_at()`
 - `organizations_tax_authority_guard`
@@ -594,7 +623,7 @@ Identifiants officiels d'une organisation selon le schéma du pays, avec leur r�
 | `verification_result` | verification_result | non  | `'pending'::verification_result` |                                                                      | Technique   | Résultat de la vérification de l'identifiant. Valeurs : pending, verified, failed, unavailable.   |
 | `verification_source` | verification_source | oui  |                                  |                                                                      | Technique   | Origine de la vérification : revue manuelle ou intégration. Valeurs : manual_review, integration. |
 | `verified_at`         | timestamptz         | oui  |                                  |                                                                      | Technique   | Date de vérification.                                                                             |
-| `is_primary`          | boolean             | non  | `false`                          |                                                                      | Technique   | Vrai pour l'identifiant principal de l'organisation.                                              |
+| `is_primary`          | boolean             | non  | `false`                          |                                                                      | Technique   | Vrai pour l'identifiant ou la connexion principale dans son contexte.                             |
 | `active`              | boolean             | non  | `true`                           |                                                                      | Technique   | Vrai tant que l'organisation propriétaire n'est pas clôturée. Libère l'identifiant à la clôture.  |
 | `created_at`          | timestamptz         | non  | `now()`                          |                                                                      | Technique   | Date et heure de création.                                                                        |
 
@@ -829,22 +858,23 @@ Rôles de plateforme (administrateur, validateur de règles, support). Motif obl
 
 Invitation d'un collaborateur ou comptable (UC-08). Le jeton n'est stocké que sous forme d'empreinte.
 
-| Colonne           | Type        | Null | Défaut              | Clés                  | Sensibilité | Description                                                                    |
-| ----------------- | ----------- | ---- | ------------------- | --------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `id`              | uuid        | non  | `gen_random_uuid()` | PK                    | Technique   | Identifiant unique de la ligne.                                                |
-| `organization_id` | uuid        | non  |                     | FK → organizations.id | Technique   | Organisation propriétaire de la ligne. Sert à l'isolation entre organisations. |
-| `invitee_email`   | text        | oui  |                     |                       | Personnelle | Adresse invitée en minuscules. Donnée personnelle.                             |
-| `invitee_phone`   | text        | oui  |                     |                       | Personnelle | Téléphone invité au format E.164. Donnée personnelle.                          |
-| `role_id`         | uuid        | non  |                     | FK → roles.id         | Technique   | Référence vers roles(id).                                                      |
-| `period_from`     | date        | oui  |                     |                       | Technique   | Début de la période de données accessible. Vide : sans limite.                 |
-| `period_to`       | date        | oui  |                     |                       | Technique   | Fin de la période de données accessible. Vide : sans limite.                   |
-| `token_hash`      | text        | non  |                     | UNIQUE                | Secret      | Empreinte du jeton. Secret.                                                    |
-| `invited_by`      | uuid        | non  |                     | FK → users.id         | Technique   | Référence vers users(id).                                                      |
-| `created_at`      | timestamptz | non  | `now()`             |                       | Technique   | Date et heure de création.                                                     |
-| `expires_at`      | timestamptz | non  |                     |                       | Technique   | Date d'expiration.                                                             |
-| `accepted_at`     | timestamptz | oui  |                     |                       | Technique   | Date et heure : accepted.                                                      |
-| `accepted_by`     | uuid        | oui  |                     | FK → users.id         | Technique   | Référence vers users(id).                                                      |
-| `revoked_at`      | timestamptz | oui  |                     |                       | Technique   | Date de révocation.                                                            |
+| Colonne           | Type        | Null | Défaut              | Clés                  | Sensibilité | Description                                                                                          |
+| ----------------- | ----------- | ---- | ------------------- | --------------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
+| `id`              | uuid        | non  | `gen_random_uuid()` | PK                    | Technique   | Identifiant unique de la ligne.                                                                      |
+| `organization_id` | uuid        | non  |                     | FK → organizations.id | Technique   | Organisation propriétaire de la ligne. Sert à l'isolation entre organisations.                       |
+| `invitee_email`   | text        | oui  |                     |                       | Personnelle | Adresse invitée en minuscules. Donnée personnelle.                                                   |
+| `invitee_phone`   | text        | oui  |                     |                       | Personnelle | Téléphone invité au format E.164. Donnée personnelle.                                                |
+| `role_id`         | uuid        | oui  |                     | FK → roles.id         | Technique   | Référence vers roles(id).                                                                            |
+| `period_from`     | date        | oui  |                     |                       | Technique   | Début de la période de données accessible. Vide : sans limite.                                       |
+| `period_to`       | date        | oui  |                     |                       | Technique   | Fin de la période de données accessible. Vide : sans limite.                                         |
+| `token_hash`      | text        | non  |                     | UNIQUE                | Secret      | Empreinte du jeton. Secret.                                                                          |
+| `invited_by`      | uuid        | non  |                     | FK → users.id         | Technique   | Utilisateur qui a invité ce tiers (traçabilité).                                                     |
+| `created_at`      | timestamptz | non  | `now()`             |                       | Technique   | Date et heure de création.                                                                           |
+| `expires_at`      | timestamptz | non  |                     |                       | Technique   | Date d'expiration.                                                                                   |
+| `accepted_at`     | timestamptz | oui  |                     |                       | Technique   | Date et heure : accepted.                                                                            |
+| `accepted_by`     | uuid        | oui  |                     | FK → users.id         | Technique   | Référence vers users(id).                                                                            |
+| `revoked_at`      | timestamptz | oui  |                     |                       | Technique   | Date de révocation.                                                                                  |
+| `invitation_kind` | text        | non  | `'staff'::text`     |                       | Technique   | Nature de l'invitation : staff (rôle sur l'organisation), customer (client), supplier (fournisseur). |
 
 **Clés étrangères**
 
@@ -857,9 +887,11 @@ Invitation d'un collaborateur ou comptable (UC-08). Le jeton n'est stocké que s
 
 - `invitations_accepted_has_user` : `CHECK (((accepted_at IS NULL) = (accepted_by IS NULL)))`
 - `invitations_expiry` : `CHECK ((expires_at > created_at))`
+- `invitations_invitation_kind_check` : `CHECK ((invitation_kind = ANY (ARRAY['staff'::text, 'customer'::text, 'supplier'::text])))`
 - `invitations_invitee_email_check` : `CHECK (((invitee_email IS NULL) OR (invitee_email = lower(invitee_email))))`
 - `invitations_invitee_phone_check` : `CHECK (((invitee_phone IS NULL) OR (invitee_phone ~ '^\+[1-9][0-9]{7,14}$'::text)))`
 - `invitations_period` : `CHECK (((period_from IS NULL) OR (period_to IS NULL) OR (period_to >= period_from)))`
+- `invitations_role_kind` : `CHECK (((invitation_kind = 'staff'::text) = (role_id IS NOT NULL)))`
 - `invitations_single_outcome` : `CHECK (((accepted_at IS NULL) OR (revoked_at IS NULL)))`
 - `invitations_target` : `CHECK (((invitee_email IS NOT NULL) OR (invitee_phone IS NOT NULL)))`
 
@@ -1018,31 +1050,37 @@ Recettes et dépenses (UC-03). Une écriture sortie du brouillon est immuable : 
 
 Clients et fournisseurs dans une seule table avec indicateurs de rôle (H-05, D-006).
 
-| Colonne                 | Type        | Null | Défaut              | Clés                                                 | Sensibilité | Description                                                                                                  |
-| ----------------------- | ----------- | ---- | ------------------- | ---------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `id`                    | uuid        | non  | `gen_random_uuid()` | PK<br>UNIQUE(id, organization_id)                    | Technique   | Identifiant unique de la ligne.                                                                              |
-| `organization_id`       | uuid        | non  |                     | FK → organizations.id<br>UNIQUE(id, organization_id) | Technique   | Organisation propriétaire de la ligne. Sert à l'isolation entre organisations.                               |
-| `name`                  | text        | non  |                     |                                                      | Technique   | Nom ou libellé.                                                                                              |
-| `is_customer`           | boolean     | non  | `false`             |                                                      | Technique   | Vrai si le tiers peut être facturé.                                                                          |
-| `is_supplier`           | boolean     | non  | `false`             |                                                      | Technique   | Vrai si le tiers est un fournisseur.                                                                         |
-| `phone`                 | text        | oui  |                     |                                                      | Personnelle | Téléphone au format E.164. Donnée personnelle.                                                               |
-| `email`                 | text        | oui  |                     |                                                      | Personnelle | Adresse de courriel en minuscules. Donnée personnelle.                                                       |
-| `city`                  | text        | oui  |                     |                                                      | Personnelle | Ville. Donnée personnelle quand elle se rapporte à une personne.                                             |
-| `address`               | text        | oui  |                     |                                                      | Personnelle | Adresse postale. Donnée personnelle.                                                                         |
-| `tax_identifier`        | text        | oui  |                     |                                                      | Technique   | Identifiant fiscal du tiers, selon son schéma. Donnée personnelle.                                           |
-| `notes`                 | text        | oui  |                     |                                                      | Technique   | Notes libres.                                                                                                |
-| `created_at`            | timestamptz | non  | `now()`             |                                                      | Technique   | Date et heure de création.                                                                                   |
-| `updated_at`            | timestamptz | non  | `now()`             |                                                      | Technique   | Date et heure de la dernière modification.                                                                   |
-| `archived_at`           | timestamptz | oui  |                     |                                                      | Technique   | Date et heure : archived.                                                                                    |
-| `country_code`          | char(2)     | oui  |                     | FK → countries.code                                  | Technique   | Code pays ISO 3166-1 alpha-2.                                                                                |
-| `tax_identifier_scheme` | text        | oui  |                     | FK → identifier_schemes.code                         | Technique   | Schéma de l'identifiant fiscal du tiers.                                                                     |
-| `row_version`           | integer     | non  | `1`                 |                                                      | Technique   | Version de la ligne, incrémentée à chaque modification, pour détecter les conflits d'édition hors connexion. |
+| Colonne                 | Type        | Null | Défaut              | Clés                                                 | Sensibilité | Description                                                                                                                                                                                                                             |
+| ----------------------- | ----------- | ---- | ------------------- | ---------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | uuid        | non  | `gen_random_uuid()` | PK<br>UNIQUE(id, organization_id)                    | Technique   | Identifiant unique de la ligne.                                                                                                                                                                                                         |
+| `organization_id`       | uuid        | non  |                     | FK → organizations.id<br>UNIQUE(id, organization_id) | Technique   | Organisation propriétaire de la ligne. Sert à l'isolation entre organisations.                                                                                                                                                          |
+| `name`                  | text        | non  |                     |                                                      | Technique   | Nom ou libellé.                                                                                                                                                                                                                         |
+| `is_customer`           | boolean     | non  | `false`             |                                                      | Technique   | Vrai si le tiers peut être facturé.                                                                                                                                                                                                     |
+| `is_supplier`           | boolean     | non  | `false`             |                                                      | Technique   | Vrai si le tiers est un fournisseur.                                                                                                                                                                                                    |
+| `phone`                 | text        | oui  |                     |                                                      | Personnelle | Téléphone au format E.164. Donnée personnelle.                                                                                                                                                                                          |
+| `email`                 | text        | oui  |                     |                                                      | Personnelle | Adresse de courriel en minuscules. Donnée personnelle.                                                                                                                                                                                  |
+| `city`                  | text        | oui  |                     |                                                      | Personnelle | Ville. Donnée personnelle quand elle se rapporte à une personne.                                                                                                                                                                        |
+| `address`               | text        | oui  |                     |                                                      | Personnelle | Adresse postale. Donnée personnelle.                                                                                                                                                                                                    |
+| `tax_identifier`        | text        | oui  |                     |                                                      | Technique   | Identifiant fiscal du tiers, selon son schéma. Donnée personnelle.                                                                                                                                                                      |
+| `notes`                 | text        | oui  |                     |                                                      | Technique   | Notes libres.                                                                                                                                                                                                                           |
+| `created_at`            | timestamptz | non  | `now()`             |                                                      | Technique   | Date et heure de création.                                                                                                                                                                                                              |
+| `updated_at`            | timestamptz | non  | `now()`             |                                                      | Technique   | Date et heure de la dernière modification.                                                                                                                                                                                              |
+| `archived_at`           | timestamptz | oui  |                     |                                                      | Technique   | Date et heure : archived.                                                                                                                                                                                                               |
+| `country_code`          | char(2)     | oui  |                     | FK → countries.code                                  | Technique   | Code pays ISO 3166-1 alpha-2.                                                                                                                                                                                                           |
+| `tax_identifier_scheme` | text        | oui  |                     | FK → identifier_schemes.code                         | Technique   | Schéma de l'identifiant fiscal du tiers.                                                                                                                                                                                                |
+| `row_version`           | integer     | non  | `1`                 |                                                      | Technique   | Version de la ligne, incrémentée à chaque modification, pour détecter les conflits d'édition hors connexion.                                                                                                                            |
+| `user_id`               | uuid        | oui  |                     | FK → users.id                                        | Technique   | Compte applicatif lié à ce tiers (client/fournisseur). Nullable : un tiers peut exister sans compte (saisie manuelle). Un compte lié n'a AUCUN droit sur l'organisation — il voit uniquement ses propres factures et paiements via RLS. |
+| `signup_source`         | text        | oui  |                     |                                                      | Technique   | Origine du rattachement : landing (page de l'org), marketplace, invitation, manual, import.                                                                                                                                             |
+| `invited_by`            | uuid        | oui  |                     | FK → users.id                                        | Technique   | Utilisateur qui a invité ce tiers (traçabilité).                                                                                                                                                                                        |
+| `signup_at`             | timestamptz | oui  |                     |                                                      | Technique   | Date à laquelle le compte a été rattaché à ce tiers.                                                                                                                                                                                    |
 
 **Clés étrangères**
 
 - `business_parties_country_code_fkey` : (country_code) → countries(code), suppression : NO ACTION
+- `business_parties_invited_by_fkey` : (invited_by) → users(id), suppression : NO ACTION
 - `business_parties_organization_id_fkey` : (organization_id) → organizations(id), suppression : NO ACTION
 - `business_parties_tax_identifier_scheme_fkey` : (tax_identifier_scheme) → identifier_schemes(code), suppression : NO ACTION
+- `business_parties_user_id_fkey` : (user_id) → users(id), suppression : NO ACTION
 
 **Unicité composite**
 
@@ -1056,11 +1094,14 @@ Clients et fournisseurs dans une seule table avec indicateurs de rôle (H-05, D-
 - `business_parties_name_check` : `CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 250)))`
 - `business_parties_niu_check` : `CHECK (((tax_identifier IS NULL) OR ((tax_identifier = upper(tax_identifier)) AND (tax_identifier ~ '^[A-Z0-9]{5,30}$'::text))))`
 - `business_parties_phone_check` : `CHECK (((phone IS NULL) OR (phone ~ '^\+[1-9][0-9]{7,14}$'::text)))`
+- `business_parties_signup_source_check` : `CHECK (((signup_source IS NULL) OR (signup_source = ANY (ARRAY['landing'::text, 'marketplace'::text, 'invitation'::text, 'manual'::text, 'import'::text]))))`
 
 **Index**
 
 - `business_parties_name_trgm_idx` : `CREATE INDEX business_parties_name_trgm_idx ON public.business_parties USING gin (name extensions.gin_trgm_ops)`
 - `business_parties_org_idx` : `CREATE INDEX business_parties_org_idx ON public.business_parties USING btree (organization_id) WHERE (archived_at IS NULL)`
+- `business_parties_org_user_key` : `CREATE UNIQUE INDEX business_parties_org_user_key ON public.business_parties USING btree (organization_id, user_id) WHERE (user_id IS NOT NULL)`
+- `business_parties_user_idx` : `CREATE INDEX business_parties_user_idx ON public.business_parties USING btree (user_id) WHERE ((user_id IS NOT NULL) AND (archived_at IS NULL))`
 
 **Triggers**
 
@@ -2114,27 +2155,27 @@ Alertes levées quand une écriture utilisée dans une déclaration déjà envoy
 
 Prestataires de paiement. Un prestataire réel exige une connexion d'intégration ; le prestataire sandbox est signalé et ses reçus aussi.
 
-| Colonne                     | Type          | Null | Défaut              | Clés                            | Sensibilité | Description                                                        |
-| --------------------------- | ------------- | ---- | ------------------- | ------------------------------- | ----------- | ------------------------------------------------------------------ |
-| `id`                        | uuid          | non  | `gen_random_uuid()` | PK                              | Technique   | Identifiant unique de la ligne.                                    |
-| `code`                      | text          | non  |                     | UNIQUE                          | Technique   | Code court stable, utilisé dans les échanges et la configuration.  |
-| `name`                      | text          | non  |                     |                                 | Technique   | Nom ou libellé.                                                    |
-| `kind`                      | provider_kind | non  |                     |                                 | Technique   | Catégorie de l'objet. Valeurs : mobile_money, bank, card, sandbox. |
-| `is_enabled`                | boolean       | non  | `false`             |                                 | Technique   | Vrai si l'élément est activé.                                      |
-| `is_sandbox`                | boolean       | non  | `false`             |                                 | Technique   | Vrai pour un environnement de test : aucune valeur officielle.     |
-| `integration_connection_id` | uuid          | oui  |                     | FK → integration_connections.id | Technique   | Référence vers integration_connections(id).                        |
-| `created_at`                | timestamptz   | non  | `now()`             |                                 | Technique   | Date et heure de création.                                         |
-| `supported_countries`       | char(2)[]     | non  | `'{}'::bpchar[]`    |                                 | Technique   | Pays pris en charge par le prestataire. Vide : tous.               |
-| `supported_currencies`      | char(3)[]     | non  | `'{}'::bpchar[]`    |                                 | Technique   | Devises prises en charge par le prestataire. Vide : toutes.        |
+| Colonne                   | Type          | Null | Défaut              | Clés                          | Sensibilité | Description                                                                                        |
+| ------------------------- | ------------- | ---- | ------------------- | ----------------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `id`                      | uuid          | non  | `gen_random_uuid()` | PK                            | Technique   | Identifiant unique de la ligne.                                                                    |
+| `code`                    | text          | non  |                     | UNIQUE                        | Technique   | Code court stable, utilisé dans les échanges et la configuration.                                  |
+| `name`                    | text          | non  |                     |                               | Technique   | Nom ou libellé.                                                                                    |
+| `kind`                    | provider_kind | non  |                     |                               | Technique   | Catégorie de l'objet. Valeurs : mobile_money, bank, card, sandbox.                                 |
+| `is_enabled`              | boolean       | non  | `false`             |                               | Technique   | Vrai si l'élément est activé.                                                                      |
+| `is_sandbox`              | boolean       | non  | `false`             |                               | Technique   | Vrai pour un environnement de test : aucune valeur officielle.                                     |
+| `created_at`              | timestamptz   | non  | `now()`             |                               | Technique   | Date et heure de création.                                                                         |
+| `supported_countries`     | char(2)[]     | non  | `'{}'::bpchar[]`    |                               | Technique   | Pays pris en charge par le prestataire. Vide : tous.                                               |
+| `supported_currencies`    | char(3)[]     | non  | `'{}'::bpchar[]`    |                               | Technique   | Devises prises en charge par le prestataire. Vide : toutes.                                        |
+| `integration_provider_id` | uuid          | oui  |                     | FK → integration_providers.id | Technique   | Système externe de l'annuaire que ce connecteur représente (remplace `integration_connection_id`). |
 
 **Clés étrangères**
 
-- `payment_providers_integration_connection_id_fkey` : (integration_connection_id) → integration_connections(id), suppression : NO ACTION
+- `payment_providers_integration_provider_id_fkey` : (integration_provider_id) → integration_providers(id), suppression : NO ACTION
 
 **Contraintes de validité**
 
 - `payment_providers_code_check` : `CHECK ((code ~ '^[a-z0-9_-]+$'::text))`
-- `payment_providers_real_needs_connection` : `CHECK ((is_sandbox OR (NOT is_enabled) OR (integration_connection_id IS NOT NULL)))`
+- `payment_providers_enabled_needs_provider` : `CHECK (((NOT is_enabled) OR (kind = 'sandbox'::provider_kind) OR (integration_provider_id IS NOT NULL)))`
 - `payment_providers_sandbox_flag` : `CHECK (((kind = 'sandbox'::provider_kind) = is_sandbox))`
 
 ### payment_attempts
@@ -2809,7 +2850,7 @@ Ligne de paie d'un salarié : brut, retenues et net. Les montants sont calculés
 
 - `payroll_lines_guard` : BEFORE INSERT OR DELETE OR UPDATE → `payroll_line_guard()`
 
-## Intégrations : annuaire, capacités, routage, échanges
+## Intégrations : annuaire, capacités, routage, échanges, add-ons
 
 ### integration_providers
 
@@ -2829,14 +2870,28 @@ Annuaire des systèmes externes connus, avec le niveau de preuve de l'existence 
 | `evidence_urls`    | text[]           | non  | `'{}'::text[]`                |        | Technique   | Adresses des sources consultées pour établir le niveau de disponibilité de l'API.                                                                                                                                                                                      |
 | `verified_on`      | date             | non  |                               |        | Technique   | Date à laquelle les sources ont été consultées.                                                                                                                                                                                                                        |
 | `created_at`       | timestamptz      | non  | `now()`                       |        | Technique   | Date et heure de création.                                                                                                                                                                                                                                             |
+| `short_summary`    | text             | oui  |                               |        | Technique   | Accroche d'une ligne (max 140 caractères) pour la carte du catalogue.                                                                                                                                                                                                  |
+| `description`      | text             | oui  |                               |        | Technique   | Description longue du provider (markdown), affichée dans la fiche produit.                                                                                                                                                                                             |
+| `logo_url`         | text             | oui  |                               |        | Technique   | URL HTTPS du logo du provider (Supabase Storage), affiché dans la boutique d'add-ons.                                                                                                                                                                                  |
+| `cover_url`        | text             | oui  |                               |        | Technique   | URL HTTPS de l'image de couverture du provider (optionnel).                                                                                                                                                                                                            |
+| `contact_email`    | text             | oui  |                               |        | Technique   | Contact vendor (propriétaire du provider), remplace l'ancien `connection.owner_contact`.                                                                                                                                                                               |
+| `contact_url`      | text             | oui  |                               |        | Technique   | URL du support vendor (page d'aide ou contact).                                                                                                                                                                                                                        |
+| `is_public`        | boolean          | non  | `false`                       |        | Technique   | Vrai si le provider est visible dans le catalogue public d'add-ons.                                                                                                                                                                                                    |
+| `is_featured`      | boolean          | non  | `false`                       |        | Technique   | Vrai si le provider est mis en avant dans la boutique.                                                                                                                                                                                                                 |
+| `sort_order`       | smallint         | non  | `0`                           |        | Technique   | Ordre d'affichage au sein d'une liste (petites valeurs d'abord).                                                                                                                                                                                                       |
 
 **Contraintes de validité**
 
 - `integration_providers_code_check` : `CHECK ((code ~ '^[a-z0-9_]+$'::text))`
+- `integration_providers_contact_email_check` : `CHECK (((contact_email IS NULL) OR (contact_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text)))`
+- `integration_providers_contact_url_check` : `CHECK (((contact_url IS NULL) OR (contact_url ~ '^https://'::text)))`
+- `integration_providers_cover_url_check` : `CHECK (((cover_url IS NULL) OR (cover_url ~ '^https://'::text)))`
 - `integration_providers_docs_url_check` : `CHECK (((docs_url IS NULL) OR (docs_url ~ '^https://'::text)))`
 - `integration_providers_evidence` : `CHECK (((api_availability = 'unknown'::api_availability) OR (cardinality(evidence_urls) > 0)))`
 - `integration_providers_evidence_note_check` : `CHECK ((char_length(btrim(evidence_note)) > 0))`
+- `integration_providers_logo_url_check` : `CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))`
 - `integration_providers_portal_url_check` : `CHECK (((portal_url IS NULL) OR (portal_url ~ '^https://'::text)))`
+- `integration_providers_short_summary_check` : `CHECK (((short_summary IS NULL) OR (char_length(short_summary) <= 140)))`
 
 **Index**
 
@@ -2852,25 +2907,24 @@ Connexions d'intégration. Aucune connexion de production ne peut être activée
 | `code`               | text                    | non  |                     | UNIQUE                        | Technique   | Code court stable, utilisé dans les échanges et la configuration.                                                                   |
 | `kind`               | integration_kind        | non  |                     |                               | Technique   | Catégorie de l'objet. Valeurs : tax_administration, taxpayer_identity, payment, sms, email, push, accounting_import, ussd.          |
 | `environment`        | integration_environment | non  |                     |                               | Technique   | Environnement de la connexion : test ou production. Valeurs : sandbox, production.                                                  |
-| `name`               | text                    | non  |                     |                               | Technique   | Nom ou libellé.                                                                                                                     |
+| `label`              | text                    | non  |                     |                               | Technique   | Libellé affiché de la connexion (ex. « NotchPay Production »).                                                                      |
 | `is_enabled`         | boolean                 | non  | `false`             |                               | Technique   | Vrai si l'élément est activé.                                                                                                       |
 | `base_url`           | text                    | oui  |                     |                               | Technique   | Adresse HTTPS de base de l'API distante.                                                                                            |
 | `secret_reference`   | text                    | oui  |                     |                               | Secret      | Nom du secret dans le gestionnaire de secrets. Jamais la valeur.                                                                    |
 | `access_confirmed`   | boolean                 | non  | `false`             |                               | Technique   | Vrai si l'accès à l'API distante a été confirmé par contrat, autorisation ou documentation. Obligatoire pour activer la production. |
 | `evidence_reference` | text                    | oui  |                     |                               | Technique   | Référence du contrat, de l'autorisation ou de la documentation prouvant l'accès.                                                    |
-| `owner_contact`      | text                    | oui  |                     |                               | Technique   | Contact responsable de la connexion chez le prestataire.                                                                            |
 | `created_at`         | timestamptz             | non  | `now()`             |                               | Technique   | Date et heure de création.                                                                                                          |
 | `updated_at`         | timestamptz             | non  | `now()`             |                               | Technique   | Date et heure de la dernière modification.                                                                                          |
 | `provider_id`        | uuid                    | oui  |                     | FK → integration_providers.id | Technique   | Prestataire ou système externe concerné.                                                                                            |
 | `country_code`       | char(2)                 | oui  |                     | FK → countries.code           | Technique   | Code pays ISO 3166-1 alpha-2.                                                                                                       |
 | `secret_rotated_at`  | timestamptz             | oui  |                     |                               | Technique   | Date de la dernière rotation du secret.                                                                                             |
 | `secret_expires_at`  | timestamptz             | oui  |                     |                               | Technique   | Date d'expiration du secret.                                                                                                        |
-| `organization_id`    | uuid                    | oui  |                     | FK → organizations.id         | Technique   | Organisation propriétaire de la ligne. Sert à l'isolation entre organisations.                                                      |
+| `is_primary`         | boolean                 | non  | `false`             |                               | Technique   | Connexion primaire pour ce (provider, environment). Une seule par couple. Utilisée par RouteExecutor par défaut.                    |
+| `sort_order`         | smallint                | non  | `0`                 |                               | Technique   | Ordre d'affichage au sein d'une liste (petites valeurs d'abord).                                                                    |
 
 **Clés étrangères**
 
 - `integration_connections_country_code_fkey` : (country_code) → countries(code), suppression : NO ACTION
-- `integration_connections_organization_id_fkey` : (organization_id) → organizations(id), suppression : NO ACTION
 - `integration_connections_provider_id_fkey` : (provider_id) → integration_providers(id), suppression : NO ACTION
 
 **Contraintes de validité**
@@ -2881,7 +2935,7 @@ Connexions d'intégration. Aucune connexion de production ne peut être activée
 
 **Index**
 
-- `integration_connections_org_idx` : `CREATE INDEX integration_connections_org_idx ON public.integration_connections USING btree (organization_id) WHERE (organization_id IS NOT NULL)`
+- `integration_connections_primary_key` : `CREATE UNIQUE INDEX integration_connections_primary_key ON public.integration_connections USING btree (provider_id, environment) WHERE (is_primary AND is_enabled)`
 - `integration_connections_provider_idx` : `CREATE INDEX integration_connections_provider_idx ON public.integration_connections USING btree (provider_id) WHERE (provider_id IS NOT NULL)`
 
 **Triggers**
@@ -2958,6 +3012,7 @@ Ordre d'essai des connexions pour une capacité, par organisation, par pays ou g
 | `capability_id`   | uuid     | oui  |                     | FK → integration_capabilities.id                                                                           | Technique   | Capacité activée utilisée par cette route. Vide pour une étape de repli.                                                                    |
 | `fallback_kind`   | text     | oui  |                     |                                                                                                            | Technique   | Repli lorsqu'aucune route réelle n'est disponible : manuel (action de l'utilisateur) ou différé (file de reprise). Valeurs : manual, queue. |
 | `is_enabled`      | boolean  | non  | `true`              |                                                                                                            | Technique   | Vrai si l'élément est activé.                                                                                                               |
+| `route_scope`     | text     | non  | `'platform'::text`  |                                                                                                            | Technique   | Portée de la route : platform (défaut), organization ou country.                                                                            |
 
 **Clés étrangères**
 
@@ -2974,6 +3029,7 @@ Ordre d'essai des connexions pour une capacité, par organisation, par pays ou g
 
 - `integration_routes_fallback_kind_check` : `CHECK ((fallback_kind = ANY (ARRAY['manual'::text, 'queue'::text])))`
 - `integration_routes_priority_check` : `CHECK ((priority >= 1))`
+- `integration_routes_route_scope_check` : `CHECK ((route_scope = ANY (ARRAY['platform'::text, 'organization'::text, 'country'::text])))`
 - `integration_routes_single_scope` : `CHECK (((organization_id IS NULL) OR (country_code IS NULL)))`
 - `integration_routes_step_kind` : `CHECK (((capability_id IS NULL) = (fallback_kind IS NOT NULL)))`
 
@@ -3092,6 +3148,84 @@ Journal des échanges avec les systèmes externes, sans secrets ni contenu compl
 **Triggers**
 
 - `integration_exchanges_append_only` : BEFORE DELETE OR UPDATE → `reject_mutation()`
+
+### integration_plans
+
+Offres tarifaires par provider d'intégration (free, standard, enterprise). Le prix du catalogue est MIN(price_amount) des plans actifs.
+
+| Colonne                 | Type          | Null | Défaut              | Clés                                                       | Sensibilité | Description                                                                |
+| ----------------------- | ------------- | ---- | ------------------- | ---------------------------------------------------------- | ----------- | -------------------------------------------------------------------------- |
+| `id`                    | uuid          | non  | `gen_random_uuid()` | PK                                                         | Technique   | Identifiant unique de la ligne.                                            |
+| `provider_id`           | uuid          | non  |                     | FK → integration_providers.id<br>UNIQUE(provider_id, code) | Technique   | Prestataire ou système externe concerné.                                   |
+| `code`                  | text          | non  |                     | UNIQUE(provider_id, code)                                  | Technique   | Code court stable, utilisé dans les échanges et la configuration.          |
+| `name`                  | text          | non  |                     |                                                            | Technique   | Nom ou libellé.                                                            |
+| `description`           | text          | oui  |                     |                                                            | Technique   | Texte descriptif.                                                          |
+| `price_amount`          | numeric(18,2) | non  | `0`                 |                                                            | Financière  | Prix du plan, NUMERIC(18,2), dans la devise `price_currency`.              |
+| `price_currency`        | char(3)       | non  |                     | FK → currencies.code                                       | Technique   | Devise du prix du plan (code ISO 4217).                                    |
+| `billing_interval`      | text          | non  |                     |                                                            | Technique   | Périodicité de la facturation. Valeurs : one_time, monthly, annual, usage. |
+| `trial_days`            | smallint      | non  | `0`                 |                                                            | Technique   | Jours d'essai gratuit.                                                     |
+| `included_capabilities` | text[]        | non  | `'{}'::text[]`      |                                                            | Technique   | Codes de capacités inclus dans ce plan tarifaire.                          |
+| `is_active`             | boolean       | non  | `true`              |                                                            | Technique   | Vrai si l'élément est utilisable.                                          |
+| `sort_order`            | smallint      | non  | `0`                 |                                                            | Technique   | Ordre d'affichage au sein d'une liste (petites valeurs d'abord).           |
+| `created_at`            | timestamptz   | non  | `now()`             |                                                            | Technique   | Date et heure de création.                                                 |
+
+**Clés étrangères**
+
+- `integration_plans_price_currency_fkey` : (price_currency) → currencies(code), suppression : NO ACTION
+- `integration_plans_provider_id_fkey` : (provider_id) → integration_providers(id), suppression : NO ACTION
+
+**Unicité composite**
+
+- `integration_plans_provider_id_code_key` : (provider_id, code)
+
+**Contraintes de validité**
+
+- `integration_plans_billing_interval_check` : `CHECK ((billing_interval = ANY (ARRAY['one_time'::text, 'monthly'::text, 'annual'::text, 'usage'::text])))`
+- `integration_plans_code_check` : `CHECK ((code ~ '^[a-z0-9_-]{2,40}$'::text))`
+- `integration_plans_name_check` : `CHECK (((char_length(btrim(name)) >= 2) AND (char_length(btrim(name)) <= 80)))`
+- `integration_plans_price_amount_check` : `CHECK ((price_amount >= (0)::numeric))`
+- `integration_plans_trial_days_check` : `CHECK (((trial_days >= 0) AND (trial_days <= 365)))`
+
+### integration_subscriptions
+
+Add-on : abonnement d'une organisation à un provider d'intégration. Une ligne active donne accès à toutes les capacités des connexions du provider, filtrées par le plan.
+
+| Colonne              | Type        | Null | Défaut              | Clés                          | Sensibilité | Description                                                                               |
+| -------------------- | ----------- | ---- | ------------------- | ----------------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| `id`                 | uuid        | non  | `gen_random_uuid()` | PK                            | Technique   | Identifiant unique de la ligne.                                                           |
+| `organization_id`    | uuid        | non  |                     | FK → organizations.id         | Technique   | Organisation propriétaire de la ligne. Sert à l'isolation entre organisations.            |
+| `provider_id`        | uuid        | non  |                     | FK → integration_providers.id | Technique   | Prestataire ou système externe concerné.                                                  |
+| `plan_id`            | uuid        | non  |                     | FK → integration_plans.id     | Technique   | Plan tarifaire souscrit.                                                                  |
+| `status`             | text        | non  | `'pending'::text`   |                               | Technique   | Cycle de vie de l'add-on : pending, trialing, active, suspended, cancelled, expired.      |
+| `subscribed_at`      | timestamptz | non  | `now()`             |                               | Technique   | Date de souscription à l'add-on (peut précéder l'activation).                             |
+| `activated_at`       | timestamptz | oui  |                     |                               | Technique   | Date d'activation.                                                                        |
+| `trial_ends_at`      | timestamptz | oui  |                     |                               | Technique   | Fin de l'essai gratuit.                                                                   |
+| `current_period_end` | timestamptz | oui  |                     |                               | Technique   | Fin de la période facturée en cours. Requis pour status=active (contrainte active_trace). |
+| `cancelled_at`       | timestamptz | oui  |                     |                               | Technique   | Date d'annulation.                                                                        |
+| `billing_reference`  | text        | oui  |                     |                               | Technique   | Référence de facturation chez l'émetteur.                                                 |
+| `created_at`         | timestamptz | non  | `now()`             |                               | Technique   | Date et heure de création.                                                                |
+| `updated_at`         | timestamptz | non  | `now()`             |                               | Technique   | Date et heure de la dernière modification.                                                |
+
+**Clés étrangères**
+
+- `integration_subscriptions_organization_id_fkey` : (organization_id) → organizations(id), suppression : NO ACTION
+- `integration_subscriptions_plan_id_fkey` : (plan_id) → integration_plans(id), suppression : NO ACTION
+- `integration_subscriptions_provider_id_fkey` : (provider_id) → integration_providers(id), suppression : NO ACTION
+
+**Contraintes de validité**
+
+- `integration_subscriptions_active_trace` : `CHECK (((status <> 'active'::text) OR ((activated_at IS NOT NULL) AND (current_period_end IS NOT NULL))))`
+- `integration_subscriptions_cancelled_trace` : `CHECK (((status = 'cancelled'::text) = (cancelled_at IS NOT NULL)))`
+- `integration_subscriptions_status_check` : `CHECK ((status = ANY (ARRAY['pending'::text, 'trialing'::text, 'active'::text, 'suspended'::text, 'cancelled'::text, 'expired'::text])))`
+
+**Index**
+
+- `integration_subscriptions_live_key` : `CREATE UNIQUE INDEX integration_subscriptions_live_key ON public.integration_subscriptions USING btree (organization_id, provider_id) WHERE (status = ANY (ARRAY['pending'::text, 'trialing'::text, 'active'::text]))`
+- `integration_subscriptions_org_idx` : `CREATE INDEX integration_subscriptions_org_idx ON public.integration_subscriptions USING btree (organization_id, status)`
+
+**Triggers**
+
+- `integration_subscriptions_set_updated_at` : BEFORE UPDATE → `set_updated_at()`
 
 ## Plateforme d'applications (modèle Shopify)
 
@@ -4116,6 +4250,10 @@ Recettes et dépenses validées par mois. Les écritures corrigées sont exclues
 ### v_obligations_overview
 
 Obligations avec dossier lié, jours avant échéance et indicateur de retard. Les libellés comme échéance proche relèvent de l'interface.
+
+### v_public_organizations
+
+Projection restreinte des organisations publiées sur la marketplace publique. Masque les colonnes sensibles (address, NIU, legal_name pour kind=individual).
 
 ### v_support_tickets_masked
 

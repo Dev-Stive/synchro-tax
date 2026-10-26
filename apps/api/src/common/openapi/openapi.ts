@@ -125,30 +125,3 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
 
   return document;
 }
-
-/**
- * Écrit le document OpenAPI sur disque (utilisé par
- * `scripts/generate-openapi.sh`).
- *
- * Crée les répertoires intermédiaires si nécessaire.
- *
- * @param app        Application Nest initialisée
- * @param outputPath Chemin absolu du fichier de sortie
- *                       (ex. `packages/contracts/openapi.json`)
- */
-export function writeOpenApiDocument(
-  app: INestApplication,
-  outputPath: string,
-): void {
-  const logger = new Logger('OpenAPI');
-  const document = buildOpenApiDocument(app);
-
-  mkdirSync(dirname(outputPath), { recursive: true });
-  writeFileSync(outputPath, JSON.stringify(document, null, 2), 'utf-8');
-
-  const pathCount = Object.keys(document.paths ?? {}).length;
-  const schemaCount = Object.keys(document.components?.schemas ?? {}).length;
-  logger.log(
-    `OpenAPI écrit : ${outputPath} (${pathCount} routes, ${schemaCount} schémas)`,
-  );
-}

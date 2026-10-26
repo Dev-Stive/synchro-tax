@@ -101,7 +101,10 @@ SELECT pg_temp.expect_error('payments in other currencies cannot exceed the tota
   VALUES ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-000000000a61', 39358, 'XAF', 0.0015245240, 60.00, '2026-10-11', 'cash', 'manual', 'confirmed', now(), '00000000-0000-0000-0000-0000000000a2')
 $q$, '23514');
 
-INSERT INTO integration_connections (id, code, kind, environment, name) VALUES ('00000000-0000-0000-0000-000000000cc8', 'sbx-pay', 'payment', 'sandbox', 'Sandbox');
+-- Remplace dans le bloc "INSERT INTO integration_connections" (vers la fin) :
+INSERT INTO integration_connections (id, code, kind, environment, label)
+  VALUES ('00000000-0000-0000-0000-000000000cc8', 'sbx-pay', 'payment', 'sandbox', 'Sandbox');
+  
 INSERT INTO payment_providers (id, code, name, kind, is_enabled, is_sandbox, supported_currencies, supported_countries) VALUES
   ('00000000-0000-0000-0000-000000000bb8', 'xaf-only', 'XAF only', 'sandbox', true, true, '{XAF}', '{CM}'),
   ('00000000-0000-0000-0000-000000000bb9', 'gabon-only', 'Gabon only', 'sandbox', true, true, '{}', '{GA}');

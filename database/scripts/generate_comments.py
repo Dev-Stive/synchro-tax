@@ -7,6 +7,21 @@ Usage :
 
 Les textes viennent de descriptions.py et des commentaires déjà présents. Les objets qui
 n'ont aucune description connue sont listés : il faut les ajouter à descriptions.py.
+
+⚠️ EXCLUSIONS — objets créés par une migration POSTÉRIEURE à 0022 :
+    La migration 0022 commente les objets créés par 0001-0021. Les objets créés par
+    0023 et 0024 (et suivantes) ne doivent PAS être commentés par 0022 — ils n'existent
+    pas encore quand 0022 s'exécute. Leur `COMMENT ON` vit dans leur migration d'origine.
+
+    La liste est centralisée dans `EXCLUDED_FROM_0022` (dict de sets, un set par
+    catégorie : tables, columns, constraints, indexes, triggers, views, functions,
+    types). Pour ajouter une exclusion (nouvelle migration 0025+) :
+      1. Ajouter l'identifiant au set adéquat.
+      2. Ajouter le `COMMENT ON` correspondant dans la migration d'origine.
+
+    Le filtrage s'applique UNIQUEMENT en mode écriture (régénération de 0022).
+    En mode `--check`, on ne filtre pas : on vérifie que TOUT objet de la base a un
+    commentaire, qu'il vienne de 0022 ou d'une migration ultérieure.
 """
 
 import json
@@ -18,11 +33,13 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 import descriptions as D
 
-DSN = os.environ["DATABASE_URL"]
+DSN = os.environ.get("DATABASE_URL_DIRECT") or os.environ["DATABASE_URL"]
 CHECK = len(sys.argv) > 1 and sys.argv[1] == "--check"
 OUT = None if CHECK else sys.argv[1]
-# The regular mode writes a complete, reproducible migration. --check narrows these
-# catalog queries to objects still missing comments in the live schema.
+
+# Filtres de "missing" utilisés en mode --check : on ne récupère que les objets
+# qui n'ont pas encore de commentaire dans la base. En mode écriture, on prend
+# tout.
 TABLE_MISSING = " AND obj_description(c.oid, 'pg_class') IS NULL" if CHECK else ""
 COLUMN_MISSING = " AND col_description(c.oid, a.attnum) IS NULL" if CHECK else ""
 FUNCTION_MISSING = " AND obj_description(p.oid, 'pg_proc') IS NULL" if CHECK else ""
@@ -32,6 +49,176 @@ CONSTRAINT_MISSING = (
     " AND obj_description(k.oid, 'pg_constraint') IS NULL" if CHECK else ""
 )
 INDEX_MISSING = " AND obj_description(c.oid, 'pg_class') IS NULL" if CHECK else ""
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# OBJETS CRÉÉS APRÈS 0022 — À NE PAS COMMENTER DANS 0022
+# ════════════════════════════════════════════════════════════════════════════
+# Un dict de sets, un set par catégorie. Un set vide signifie "aucune
+# exclusion dans cette catégorie" (par opposition à un set absent, qui
+# serait un oubli).
+#
+# Contrat de nommage :
+#   - tables      : nom simple de la table           (ex. "integration_plans")
+#   - views       : nom simple de la vue             (ex. "v_public_organizations")
+#   - columns     : "table.column"                   (ex. "organizations.slug")
+#   - constraints : nom de la contrainte             (ex. "organizations_slug_check")
+#   - indexes     : nom de l'index                   (ex. "organizations_slug_key")
+#   - triggers    : nom du trigger                   (ex. "organizations_marketplace_publish")
+#   - functions   : nom de la fonction               (ex. "organizations_marketplace_publish_guard")
+#   - types       : nom du type énuméré              (ex. "some_enum")
+#
+# Une exclusion est consultée par identifiant. Les triggers, contraintes et
+# index attachés à une table exclue sont **automatiquement** exclus via la
+# vérification supplémentaire `_tbl_name(...) not in EXCLUDED_FROM_0022["tables"]`
+# — pas besoin de les lister un par un si leur table source est déjà exclue.
+#
+# ⚠️ Les colonnes ajoutées à une table NON exclue doivent être listées
+#    explicitement dans "columns" (le filtre par table ne les attrape pas).
+#    Idem pour les contraintes/index/triggers ajoutés à une table non exclue.
+# ════════════════════════════════════════════════════════════════════════════
+EXCLUDED_FROM_0022 = {
+    # ══════════════════════════════════════════════════════════════════════
+    # Migration 0023 — boutique d'add-ons
+    # ══════════════════════════════════════════════════════════════════════
+    "tables": frozenset(
+        {
+            "integration_plans",
+            "integration_subscriptions",
+        }
+    ),
+    "columns": frozenset(
+        {
+            # Renommée depuis `name` par 0023.
+            "integration_connections.label",
+            # Ajoutées à `integration_connections` par 0023.
+            "integration_connections.is_primary",
+            "integration_connections.sort_order",
+            # Ajoutées à `integration_providers` par 0023.
+            "integration_providers.short_summary",
+            "integration_providers.description",
+            "integration_providers.logo_url",
+            "integration_providers.cover_url",
+            "integration_providers.contact_email",
+            "integration_providers.contact_url",
+            "integration_providers.is_public",
+            "integration_providers.is_featured",
+            "integration_providers.sort_order",
+            # Ajoutées à `payment_providers` par 0023.
+            "payment_providers.integration_provider_id",
+            # Ajoutée à `integration_routes` par 0023.
+            "integration_routes.route_scope",
+            # ══════════════════════════════════════════════════════════════════
+            # Migration 0024 — branding organisations & rattachement compte↔tiers
+            # ══════════════════════════════════════════════════════════════════
+            # Identité visuelle et marketplace (ajoutées à `organizations`).
+            "organizations.slug",
+            "organizations.logo_url",
+            "organizations.cover_url",
+            "organizations.website_url",
+            "organizations.contact_email",
+            "organizations.contact_phone",
+            "organizations.short_description",
+            "organizations.long_description",
+            "organizations.login_hero_text",
+            "organizations.login_background_url",
+            "organizations.theme",
+            "organizations.is_marketplace_public",
+            "organizations.is_featured",
+            "organizations.sort_order",
+            "organizations.marketplace_published_at",
+            # Rattachement compte ↔ tiers (ajoutées à `business_parties`).
+            "business_parties.user_id",
+            "business_parties.signup_source",
+            "business_parties.invited_by",
+            "business_parties.signup_at",
+            # Distinction staff / customer / supplier (ajoutée à `invitations`).
+            "invitations.invitation_kind",
+        }
+    ),
+    "constraints": frozenset(
+        {
+            # ── 0023 ──────────────────────────────────────────────────────────
+            # CHECK sur `payment_providers` (remplace l'ancienne contrainte
+            # `payment_providers_enabled_needs_connection` supprimée par 0023).
+            "payment_providers_enabled_needs_provider",
+            # FK sur `payment_providers.integration_provider_id` (colonne 0023).
+            "payment_providers_integration_provider_id_fkey",
+            # CHECKs sur les nouvelles colonnes de `integration_providers`.
+            "integration_providers_short_summary_check",
+            "integration_providers_logo_url_check",
+            "integration_providers_cover_url_check",
+            "integration_providers_contact_email_check",
+            "integration_providers_contact_url_check",
+            # CHECK sur `integration_routes.route_scope` (colonne 0023).
+            "integration_routes_route_scope_check",
+            # ── 0024 ──────────────────────────────────────────────────────────
+            # CHECK sur `organizations.slug`.
+            "organizations_slug_check",
+            # CHECK sur `organizations.is_marketplace_public` (slug obligatoire).
+            "organizations_public_needs_slug",
+            # CHECK sur `invitations` (role_id cohérent avec invitation_kind).
+            "invitations_role_kind",
+            "business_parties_user_id_fkey",
+            "business_parties_invited_by_fkey",
+            # ── 0024 : CHECK auto-générées par ADD COLUMN … CHECK ────────────
+            "organizations_logo_url_check",
+            "organizations_cover_url_check",
+            "organizations_website_url_check",
+            "organizations_contact_email_check",
+            "organizations_contact_phone_check",
+            "organizations_short_description_check",
+            "organizations_login_hero_text_check",
+            "organizations_login_background_url_check",
+            "organizations_theme_check",
+            "business_parties_signup_source_check",
+            "invitations_invitation_kind_check",
+        }
+    ),
+    "indexes": frozenset(
+        {
+            # ── 0023 ──────────────────────────────────────────────────────────
+            "integration_connections_primary_key",
+            # ── 0024 ──────────────────────────────────────────────────────────
+            "organizations_slug_key",
+            "organizations_marketplace_idx",
+            "business_parties_org_user_key",
+            "business_parties_user_idx",
+        }
+    ),
+    "triggers": frozenset(
+        {
+            # Sur une table déjà exclue → filtré aussi par la vérif table,
+            # mais listé ici pour être explicite.
+            "integration_subscriptions_set_updated_at",
+            # ── 0024 : trigger de publication marketplace ─────────────────────
+            "organizations_marketplace_publish",
+        }
+    ),
+    "views": frozenset(
+        {
+            # ── 0024 : projection publique de la marketplace ──────────────────
+            "v_public_organizations",
+        }
+    ),
+    "functions": frozenset(
+        {
+            # ── 0024 : met à jour marketplace_published_at au basculement ─────
+            "organizations_marketplace_publish_guard",
+        }
+    ),
+    "types": frozenset(),
+}
+
+
+def _tbl_name(tbl_path: str) -> str:
+    """Normalise `public.foo` / `foo` → `foo` (nom simple) pour la comparaison."""
+    return tbl_path.split(".")[-1]
+
+
+def _excluded(kind: str, identifier: str) -> bool:
+    """Vrai si `identifier` (dans la catégorie `kind`) est créé après 0022."""
+    return identifier in EXCLUDED_FROM_0022.get(kind, frozenset())
 
 
 def query(sql):
@@ -49,6 +236,7 @@ def query(sql):
         check=True,
         capture_output=True,
         text=True,
+        timeout=120,
     ).stdout
     return json.loads(out)
 
@@ -60,6 +248,9 @@ def q(text):
     return f"${tag}${text}${tag}$"
 
 
+# ════════════════════════════════════════════════════════════════════════════
+# 1. REQUÊTES CATALOGUE
+# ════════════════════════════════════════════════════════════════════════════
 tables = query(f"""SELECT c.relname AS name, obj_description(c.oid, 'pg_class') AS current_comment FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE n.nspname = 'public' AND c.relkind = 'r'{TABLE_MISSING} ORDER BY 1""")
 views = query(f"""SELECT c.relname AS name, obj_description(c.oid, 'pg_class') AS current_comment FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -87,17 +278,80 @@ constraints = query(f"""SELECT k.conrelid::regclass::text AS tbl, k.conname AS n
 indexes = query(f"""SELECT c.relname AS name, t.relname AS tbl, pg_get_indexdef(c.oid) AS def FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_index i ON i.indexrelid = c.oid JOIN pg_class t ON t.oid = i.indrelid
   WHERE n.nspname = 'public' AND c.relkind = 'i'{INDEX_MISSING} AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = c.oid) ORDER BY 1""")
 
+
+# ════════════════════════════════════════════════════════════════════════════
+# 2. FILTRAGE DES OBJETS EXCLUS (mode écriture uniquement)
+# ════════════════════════════════════════════════════════════════════════════
+# En mode --check, on ne filtre RIEN : on veut vérifier que TOUT objet de la
+# base a un commentaire, y compris ceux portés par 0023+ (leur COMMENT ON vit
+# dans leur migration d'origine, mais il doit être présent).
+if not CHECK:
+    excluded_tables = EXCLUDED_FROM_0022["tables"]
+
+    tables = [t for t in tables if not _excluded("tables", t["name"])]
+    views = [v for v in views if not _excluded("views", v["name"])]
+    functions = [f for f in functions if not _excluded("functions", f["name"])]
+    types = [t for t in types if not _excluded("types", t["name"])]
+
+    # Colonnes : identifiant = "table.column". On filtre aussi par table
+    # exclue (défense en profondeur — une nouvelle colonne 0024 sur une table
+    # 0023 doit disparaître sans avoir à la lister explicitement).
+    columns = [
+        c
+        for c in columns
+        if not _excluded("columns", f"{c['tbl']}.{c['col']}")
+        and c["tbl"] not in excluded_tables
+    ]
+
+    # Triggers : filtrage par nom OU par table source.
+    triggers = [
+        t
+        for t in triggers
+        if not _excluded("triggers", t["name"]) and t["tbl"] not in excluded_tables
+    ]
+
+    # Contraintes : filtrage par nom OU par table source (le `tbl` renvoyé
+    # par psql est `public.foo`, d'où _tbl_name).
+    constraints = [
+        c
+        for c in constraints
+        if not _excluded("constraints", c["name"])
+        and _tbl_name(c["tbl"]) not in excluded_tables
+    ]
+
+    # Index : filtrage par nom OU par table source.
+    indexes = [
+        i
+        for i in indexes
+        if not _excluded("indexes", i["name"]) and i["tbl"] not in excluded_tables
+    ]
+
+    # FK / CHECK : pas d'identifiant propre utilisé en sortie — on les filtre
+    # uniquement par table source pour ne pas polluer les index fk_by_col /
+    # check_values avec des colonnes exclues.
+    fks = [f for f in fks if _tbl_name(f["tbl"]) not in excluded_tables]
+    checks = [c for c in checks if _tbl_name(c["tbl"]) not in excluded_tables]
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# 3. CONSTRUCTION DES INDEX DÉRIVÉS (fk_by_col, check_values)
+# ════════════════════════════════════════════════════════════════════════════
 fk_by_col = {}
 for f in fks:
     for col, rc in zip(f["cols"], f["ref_cols"]):
-        fk_by_col.setdefault((f["tbl"], col), (f["ref_tbl"], rc))
+        fk_by_col.setdefault((_tbl_name(f["tbl"]), col), (f["ref_tbl"], rc))
+
 check_values = {}
 for c in checks:
     m = re.search(r"\(?(\w+)\)?(?:::text)? = ANY \(\(?ARRAY\[(.*?)\]\)", c["def"])
     if m:
         vals = re.findall(r"'([^']+)'", m.group(2))
-        check_values[(c["tbl"], m.group(1))] = vals
+        check_values[(_tbl_name(c["tbl"]), m.group(1))] = vals
 
+
+# ════════════════════════════════════════════════════════════════════════════
+# 4. ÉMISSION DES COMMENT ON
+# ════════════════════════════════════════════════════════════════════════════
 missing = []
 out = []
 
@@ -137,12 +391,14 @@ for t in tables:
         missing.append(f"table {t['name']}")
         continue
     out.append(f"COMMENT ON TABLE {t['name']} IS {q(txt)};")
+
 for v in views:
     txt = D.VIEWS.get(v["name"]) or v["current_comment"]
     if not txt:
         missing.append(f"vue {v['name']}")
         continue
     out.append(f"COMMENT ON VIEW {v['name']} IS {q(txt)};")
+
 unresolved_cols = {}
 for c in columns:
     txt = column_text(c["tbl"], c["col"], c["enum_labels"])
@@ -154,17 +410,20 @@ for c in columns:
     out.append(f"COMMENT ON COLUMN {c['tbl']}.{c['col']} IS {q(txt)};")
 for n, tabs in sorted(unresolved_cols.items()):
     missing.append(f"colonne {n} ({', '.join(sorted(set(tabs))[:3])})")
+
 for f in functions:
     txt = D.FUNCTIONS.get(f["name"]) or f["current_comment"]
     if not txt:
         missing.append(f"fonction {f['name']}")
         continue
     out.append(f"COMMENT ON FUNCTION {f['name']}({f['args']}) IS {q(txt)};")
+
 for t in types:
     labels = ", ".join(t["labels"] or [])
     out.append(
         f"COMMENT ON TYPE {t['name']} IS {q('Énumération ' + D.humanize(t['name']) + ' : ' + labels + '.')};"
     )
+
 for g in triggers:
     m = re.search(
         r"(BEFORE|AFTER|INSTEAD OF) (.+?) ON \S+ (?:FROM \S+ )?(?:.*?)EXECUTE FUNCTION (\w+)\((.*)\)",
@@ -192,6 +451,7 @@ for g in triggers:
     out.append(
         f"COMMENT ON TRIGGER {g['name']} ON {g['tbl']} IS {q(timing + ' ' + events.lower() + ' : ' + desc)};"
     )
+
 KIND = {
     "c": "Règle de validité",
     "u": "Unicité",
@@ -200,13 +460,14 @@ KIND = {
 }
 for k in constraints:
     suffix = (
-        k["name"][len(k["tbl"].split(".")[-1]) + 1 :]
-        if k["name"].startswith(k["tbl"].split(".")[-1] + "_")
+        k["name"][len(_tbl_name(k["tbl"])) + 1 :]
+        if k["name"].startswith(_tbl_name(k["tbl"]) + "_")
         else k["name"]
     )
     out.append(
         f"COMMENT ON CONSTRAINT {k['name']} ON {k['tbl']} IS {q(KIND[k['kind']] + ' « ' + D.humanize(suffix) + ' » : ' + k['def'])};"
     )
+
 for i in indexes:
     rest = re.sub(
         r"^CREATE (UNIQUE )?INDEX \S+ ON (?:ONLY )?public\.\S+ ", "", i["def"]
@@ -216,17 +477,23 @@ for i in indexes:
         f"COMMENT ON INDEX {i['name']} IS {q('Index ' + uniq + 'de ' + i['tbl'] + ' ' + rest)};"
     )
 
+
+# ════════════════════════════════════════════════════════════════════════════
+# 5. RÉSULTAT
+# ════════════════════════════════════════════════════════════════════════════
 if missing:
     print("Descriptions manquantes dans descriptions.py :")
     for m in missing:
         print("  -", m)
     sys.exit(1)
+
 if CHECK:
     if out:
         print(f"{len(out)} objet(s) sans commentaire")
         sys.exit(1)
     print("Couverture complète : aucun objet sans commentaire")
     sys.exit(0)
+
 header = [
     "-- =============================================================================",
     "-- Migration 0022 : commentaires complets des objets du schéma",

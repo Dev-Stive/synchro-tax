@@ -20,12 +20,16 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
 import { CommonModule } from '../../common/common.module';
+import { InvitationsController } from './invitations/invitations.controller';
+import { InvitationsRepository } from './invitations/invitations.repository';
+import { InvitationsService } from './invitations/invitations.service';
+import { InviteMemberUseCase } from './use-cases/invite-member.use-case';
 
 /** Module Organizations — providers/controllers à déclarer. */
 @Module({
   imports: [DatabaseModule, CommonModule],
-  providers: [],
-  controllers: [],
+  providers: [InviteMemberUseCase, InvitationsRepository, InvitationsService],
+  controllers: [InvitationsController],
   exports: [],
 })
 export class OrganizationsModule {}

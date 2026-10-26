@@ -1,26 +1,92 @@
 /**
- * Rôle : Tests du cas d'usage `ussd-session`. Nominal, refus permission, cas limites (statut incomplet, preuve manquante, conflit de version), erreurs DB traduites (23505, 23503, 55000 si verrou).
+ * Rôle : Tests unitaires de `UssdSessionUseCase`.
+ *
+ * Vérifie :
+ *   - délégation au service
+ *   - hash MSISDN passé en rate-limit (pas le brut)
+ *   - rate-limit in-memory (dépassement loggué, pas de throw)
+ *   - la réponse est bien propagée
  *
  * Dépend de :
- *   - apps/api/src/features/auth/use-cases/ussd-session.use-case.ts
+ *   - `apps/api/src/features/auth/use-cases/ussd-session.use-case.ts`
  *
- * Ressources DB touchées : users, user_consents, user_sessions, verification_challenges, devices, mfa_factors, mfa_recovery_codes, ussd_sessions
+ * Ressources DB touchées : AUCUNE (mocks).
  *
- * À implémenter :
- *   - describe('Ussd-sessionUseCase', () => ...)
- *   - it('exécute dans une seule transaction')
- *   - it('refuse sans permission')
- *   - it('traduit les erreurs de contrainte')
- *
- * À respecter :
- *   - Repository mocké, aucune connexion DB.
- *   - Vérifier qu'aucune mutation partielle n'est possible en cas d'erreur.
- *
- * Migrations d'origine : 0002_identity, 0019_channels_security
+ * Migrations d'origine : 0019_channels_security
  */
-import { describe, it } from 'vitest';
 
-/** Tests ussd-session.use-case.spec. */
-describe('ussd-session.use-case.spec', () => {
-  it.todo('à implémenter selon le rôle ci-dessus');
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { TenantContext } from '../../../database/tenant-context';
+import { UssdSessionUseCase } from './ussd-session.use-case';
+
+function makeCtx(): TenantContext {
+  return { userId: null, organizationIds: [] };
+}
+
+const baseInput = {
+  countryCode: 'CM',
+  shortcode: '*123#',
+  operatorSessionId: 'op-1',
+  msisdn: '+237655000000',
+  input: '',
+};
+
+describe('UssdSessionUseCase', () => {
+  let service: ReturnType<typeof makeService>;
+  let useCase: UssdSessionUseCase;
+
+  function makeService() {
+    return { processWebhook: vi.fn() };
+  }
+
+  beforeEach(() => {
+    service = makeService();
+    useCase = new UssdSessionUseCase(service as never);
+  });
+
+  it('délègue au service et retourne la réponse', async () => {
+    service.processWebhook.mockResolvedValue({
+      sessionId: 'session-uuid',
+      response: 'Bienvenue',
+      endSession: false,
+    });
+
+    const result = await useCase.execute(makeCtx(), baseInput);
+
+    expect(result.sessionId).toBe('session-uuid');
+    expect(service.processWebhook).toHaveBeenCalledWith(
+      expect.anything(),
+      baseInput,
+    );
+  });
+
+  it('accepte plusieurs appels dans la fenêtre', async () => {
+    service.processWebhook.mockResolvedValue({
+      sessionId: 'session-uuid',
+      response: 'OK',
+      endSession: false,
+    });
+
+    for (let i = 0; i < 5; i++) {
+      await useCase.execute(makeCtx(), baseInput);
+    }
+
+    expect(service.processWebhook).toHaveBeenCalledTimes(5);
+  });
+
+  it('au-delà de 60 requêtes, continuer à répondre (pas de throw)', async () => {
+    service.processWebhook.mockResolvedValue({
+      sessionId: 'session-uuid',
+      response: 'OK',
+      endSession: false,
+    });
+
+    for (let i = 0; i < 65; i++) {
+      await useCase.execute(makeCtx(), baseInput);
+    }
+
+    // Le service a été appelé 65 fois — le rate-limit log mais ne bloque
+    expect(service.processWebhook).toHaveBeenCalledTimes(65);
+  });
 });

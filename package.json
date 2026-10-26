@@ -79,23 +79,24 @@
     "supabase:start": "cd database && supabase start",
     "supabase:stop": "cd database && supabase stop",
     "// ═══ CONTRATS API (OpenAPI → TypeScript) ═══": "",
-    "contracts:generate": "bash scripts/generate-openapi.sh",
-    "contracts:update": "bash scripts/update-contracts.sh",
-    "contracts:all": "pnpm contracts:generate && pnpm contracts:update",
+    "contracts:generate": "bash scripts/contracts.sh",
+    "contracts:update": "bash scripts/contracts.sh --no-fetch",
+    "contracts:all": "bash scripts/contracts.sh",
     "// ═══ QUALITÉ / HOOKS ═══": "",
     "prepare": "husky",
     "precommit": "lint-staged",
     "env:check": "bash -c 'test -f .env && test -f database/.env && echo \"✓ .env et database/.env présents\" || (echo \"✗ .env manquant — lancez pnpm setup\" && exit 1)'"
   },
   "devDependencies": {
-    "@commitlint/cli": "^19.5.0",
-    "@commitlint/config-conventional": "^19.5.0",
-    "@playwright/test": "^1.48.0",
-    "husky": "^9.1.0",
-    "lint-staged": "^15.2.0",
-    "prettier": "^3.3.0",
-    "prettier-plugin-tailwindcss": "^0.6.0",
-    "turbo": "^2.3.0",
-    "typescript": "^5.6.0"
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "@playwright/test": "^1.64.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.9.10",
+    "prettier-plugin-tailwindcss": "^0.6.14",
+    "turbo": "^2.11.10",
+    "typescript": "^5.9.3"
   }
 }

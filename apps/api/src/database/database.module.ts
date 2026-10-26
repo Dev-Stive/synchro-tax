@@ -12,7 +12,7 @@
  */
 
 import { Global, Module } from '@nestjs/common';
-import { Pool } from './pool';
+import { Pool, AdminPool } from './pool';
 import { TenantContextRunner } from './tenant-context';
 
 /**
@@ -26,7 +26,7 @@ import { TenantContextRunner } from './tenant-context';
  */
 @Global()
 @Module({
-  providers: [Pool, TenantContextRunner],
+  providers: [Pool, AdminPool, TenantContextRunner],
   exports: [Pool, TenantContextRunner],
 })
 export class DatabaseModule {}

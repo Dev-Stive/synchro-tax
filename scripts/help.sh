@@ -82,6 +82,7 @@ c "pnpm contracts:generate"   "Exporter OpenAPI depuis l'API"
 c "pnpm contracts:update"     "Régénérer les types TS"
 c "pnpm contracts:all"        "Les deux à la suite"
 
+
 h "🛠️  UTILITAIRES"
 c "pnpm env:check"            "Vérifier la présence de .env"
 c "pnpm precommit"            "Hook precommit (lint-staged)"

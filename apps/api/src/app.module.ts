@@ -37,10 +37,10 @@ import { SupabaseModule } from './supabase/supabase.module.js';
 import { ObserveModule } from './observe.js';
 
 // ── Modules transverses (activent au fur et à mesure) ─────────────────────
-// import { AuthModule } from './auth/auth.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 // ── Modules de features (ordre = ordre de dépendance §3.6) ────────────────
-// import { AuthFeatureModule } from './features/auth/auth.module.js';
+import { AuthModule as AuthFeatureModule } from './features/auth/auth.module.js';
 // import { OrganizationsModule } from './features/organizations/organizations.module.js';
 // import { ReferenceModule } from './features/reference/reference.module.js';
 // import { AccessControlModule } from './features/access-control/access-control.module.js';
@@ -53,7 +53,7 @@ import { ObserveModule } from './observe.js';
 // import { LedgerModule } from './features/ledger/ledger.module.js';
 // import { TreasuryModule } from './features/treasury/treasury.module.js';
 // import { PayrollModule } from './features/payroll/payroll.module.js';
-// import { IntegrationsModule } from './features/integrations/integrations.module.js';
+import { IntegrationsModule } from './features/integrations/integrations.module.js';
 // import { AppPlatformModule } from './features/app-platform/app-platform.module.js';
 // import { NotificationsModule } from './features/notifications/notifications.module.js';
 // import { SupportModule } from './features/support/support.module.js';
@@ -128,12 +128,12 @@ import { ObserveModule } from './observe.js';
     // ══════════════════════════════════════════════════════════════════════
     // 6. AUTH TRANSVERSE (sessions, guards — à générer)
     // ══════════════════════════════════════════════════════════════════════
-    // AuthModule,
+    AuthModule,
 
     // ══════════════════════════════════════════════════════════════════════
     // 7. FEATURES (un par feature — ordre = ordre de dépendance)
     // ══════════════════════════════════════════════════════════════════════
-    // AuthFeatureModule,
+    AuthFeatureModule,
     // OrganizationsModule,
     // ReferenceModule,
     // AccessControlModule,
@@ -146,7 +146,9 @@ import { ObserveModule } from './observe.js';
     // LedgerModule,
     // TreasuryModule,
     // PayrollModule,
-    // IntegrationsModule,
+
+    IntegrationsModule,
+
     // AppPlatformModule,
     // NotificationsModule,
     // SupportModule,

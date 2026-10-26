@@ -1,0 +1,101 @@
+=== Étapes manuelles (deltas sur fichiers existants) ===
+
+A. Enregistrer MarketplaceModule et MyOrganizationsModule
+   Fichier : apps/api/src/app.module.ts
+   Ajouter dans imports: [ …, MarketplaceModule, OrganizationsModule ]
+
+B. Enregistrer MyOrganizationsController dans organizations.module.ts
+   Fichier : apps/api/src/features/organizations/organizations.module.ts
+   Ajouter : controllers: [ …, MyOrganizationsController ]
+             providers:   [ …, MyOrganizationsService, MyOrganizationsRepository ]
+
+C. Enregistrer les use-cases d'invitation
+   Fichier : apps/api/src/features/organizations/organizations.module.ts
+   providers: [ …, PreviewInvitationUseCase, AcceptInvitationUseCase ]
+
+D. Ajouter les routes invitations (preview + accept multi-kind)
+   Fichier : apps/api/src/features/organizations/invitations/invitations.controller.ts
+   @Public() @Get(':token/preview')       → PreviewInvitationUseCase.execute(ctx, token)
+   @Post(':token/accept') @HttpCode(200)  → AcceptInvitationUseCase.execute(ctx, token)
+   ⚠️ Retirer l'ancien handler `accept` qui ne gérait que staff.
+
+E. InvitationsRepository — méthodes manquantes (à ajouter)
+   - findByTokenHash(ctx, hash)  → SELECT … WHERE token_hash = $1
+   - markAcceptedByParty(ctx, id, userId)  → UPDATE … WHERE id = $1 AND accepted_at IS NULL
+     RETURNING * (retourne null si déjà accepté → 409)
+
+F. OrganizationsRepository — méthode manquante (à ajouter)
+   - findByIdSystem(ctx, orgId)  → SELECT … WHERE id = $1 (sans RLS, service role)
+     ⚠️ N'exposer cette méthode QU'À des use-cases système (preview/accept).
+     Utiliser `this.runner.runAsSystem(...)` ou `this.query` avec le DSN direct.
+
+G. OrganizationsRepository — méthodes branding (à ajouter)
+   - findBySlug(ctx, slug)                          → SELECT … WHERE slug = $1
+   - updateBranding(ctx, orgId, patch)              → UPDATE … SET (whitelist)
+   - setMarketplacePublished(ctx, orgId, publish)   → UPDATE … SET is_marketplace_public, …
+
+H. OrganizationsService + Controller — routes (à ajouter)
+   Fichier : apps/api/src/features/organizations/organizations.controller.ts
+   @Patch(':id/branding') @RequirePermission('organization.update')
+   @Post(':id/marketplace/publish') @RequirePermission('organization.update')
+   ⚠️ Utiliser `UpdateOrganizationBrandingSchema` et `PublishOrganizationSchema`
+      (à ajouter dans organizations.dto.ts — voir ci-dessous).
+
+I. Organizations DTO — schémas manquants (à ajouter)
+   Fichier : apps/api/src/features/organizations/organizations.dto.ts
+
+   export const UpdateOrganizationBrandingSchema = z.object({
+     slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$/).optional(),
+     logoUrl: z.string().url().startsWith('https://').nullable().optional(),
+     coverUrl: z.string().url().startsWith('https://').nullable().optional(),
+     websiteUrl: z.string().url().startsWith('https://').nullable().optional(),
+     contactEmail: z.string().email().toLowerCase().nullable().optional(),
+     contactPhone: z.string().regex(/^\+[1-9][0-9]{7,14}$/).nullable().optional(),
+     shortDescription: z.string().trim().max(200).nullable().optional(),
+     longDescription: z.string().nullable().optional(),
+     theme: z.object({
+       primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+       secondaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+       accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+       fontFamily: z.enum(['inter', 'manrope', 'geist', 'system-ui']).optional(),
+       borderRadius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
+     }).strict().nullable().optional(),
+     loginHeroText: z.string().trim().max(300).nullable().optional(),
+     loginBackgroundUrl: z.string().url().startsWith('https://').nullable().optional(),
+   }).strict();
+
+   export const PublishOrganizationSchema = z.object({
+     publish: z.boolean(),
+     isFeatured: z.boolean().default(false),
+     sortOrder: z.coerce.number().int().min(0).max(32767).default(0),
+   }).strict();
+
+J. BusinessPartiesRepository — méthodes manquantes (à ajouter)
+   Fichier : apps/api/src/features/accounting/business-parties/business-parties.repository.ts
+   - findByOrgAndUser(ctx, orgId, userId)  → SELECT … WHERE organization_id = $1 AND user_id = $2
+   - createForUser(ctx, { organizationId, userId, name, email, phone,
+                           isCustomer, isSupplier, signupSource, invitedBy }) → INSERT
+
+K. i18n — clés d'erreur (à ajouter)
+   Fichier : apps/api/messages/*.json (× 5 langues)
+
+   "invitations.not_found":         "Invitation introuvable.",
+   "invitations.expired":           "Cette invitation a expiré ou a déjà été utilisée.",
+   "invitations.wrong_recipient":   "Cette invitation ne vous est pas destinée.",
+   "invitations.already_accepted":  "Cette invitation a déjà été acceptée.",
+   "invitations.missing_role":      "Invitation staff sans rôle — contactez le support.",
+   "memberships.already_member":    "Vous êtes déjà membre de cette organisation.",
+   "parties.already_member":        "Vous êtes déjà client/fournisseur de cette organisation.",
+   "marketplace.organization_not_found": "Organisation introuvable ou non publiée.",
+   "auth.required":                 "Authentification requise.",
+
+L. Vérification :
+   pnpm --filter api typecheck
+   pnpm --filter api test -- marketplace my-organizations invitations
+   pnpm --filter web typecheck
+   pnpm db:refresh   (doit rester 24/24 PASS)
+
+=== Résumé ===
+Backend créés : 12 fichiers (marketplace, my-organizations, use-cases)
+Frontend créés : 12 fichiers (pages + api clients + proxy)
+Deltas manuels : 12 points (A → L)

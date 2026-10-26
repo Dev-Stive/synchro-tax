@@ -44,7 +44,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import { createHash } from 'node:crypto';
 import type { Request } from 'express';
 
 import type { AppConfiguration } from '../../config/configuration';
@@ -54,6 +53,7 @@ import {
   type AuthenticatedUser,
 } from '../decorators/current-context.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { SessionTokenService } from '../../auth/session-token.service';
 
 /**
  * Durée minimale entre deux mises à jour de `last_seen_at` (throttle).
@@ -95,6 +95,7 @@ export class SessionGuard implements CanActivate {
     private readonly runner: TenantContextRunner,
     config: ConfigService<AppConfiguration, true>,
     private readonly reflector: Reflector,
+    private readonly sessionToken: SessionTokenService, // ← NOUVEAU
   ) {
     this.cookieName = config.get('session.cookieName', { infer: true });
   }
@@ -125,14 +126,16 @@ export class SessionGuard implements CanActivate {
     const cookies = (req as Request & { cookies?: Record<string, string> })
       .cookies;
     const rawToken = cookies?.[this.cookieName];
-    if (typeof rawToken !== 'string' || rawToken.length === 0) {
+
+    // ── 2. Hash SHA-256 hex (64 chars, comme documents.sha256) ─────────
+    if (!this.sessionToken.verifyFormat(rawToken)) {
       throw new (await this.unauthorizedClass())();
     }
 
-    // ── 2. Hash SHA-256 hex (64 chars, comme documents.sha256) ─────────
-    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    // ── 3. Hash SHA-256 hex — même fonction que generate().tokenHash ──
+    const tokenHash = this.sessionToken.hash(rawToken);
 
-    // ── 3. Lookup session + user (transaction RLS) ────────────────────
+    // ── 4. Lookup session + user (transaction RLS) ────────────────────
     const row = await this.runner.run(
       { userId: null, organizationIds: [] },
       async (q) => {
@@ -157,7 +160,7 @@ export class SessionGuard implements CanActivate {
       },
     );
 
-    // ── 4. Validations ─────────────────────────────────────────────────
+    // ── 5. Validations ─────────────────────────────────────────────────
     const now = Date.now();
     const valid =
       row !== null &&
@@ -173,10 +176,10 @@ export class SessionGuard implements CanActivate {
       throw new (await this.unauthorizedClass())();
     }
 
-    // ── 5. Throttle last_seen_at (best-effort, hors chemin critique) ───
+    // ── 6. Throttle last_seen_at (best-effort, hors chemin critique) ───
     void this.touchLastSeen(row.session_id);
 
-    // ── 6. Pose le contexte partagé ────────────────────────────────────
+    // ── 7. Pose le contexte partagé ────────────────────────────────────
     ctx.userId = row.user_id;
     ctx.sessionId = row.session_id;
     ctx.user = this.toAuthenticatedUser(row);

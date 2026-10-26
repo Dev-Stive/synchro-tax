@@ -1,42 +1,343 @@
 /**
- * Rôle : Schémas Zod de `users` : création, modification, liste, filtres. Les CHECK de la base restent la référence — le schéma refuse tôt les entrées invalides. Aligné sur l'OpenAPI généré.
+ * Rôle : Schémas Zod (validation runtime) + DTO class-validator
+ * (`@ApiProperty` pour OpenAPI) de la table `users`. Aucune logique
+ * métier — les CHECK de la base restent la référence, ces schémas
+ * refusent plus tôt et documentent l'API.
  *
  * Dépend de :
- *   - apps/api/src/features/auth/users/users.repository.ts
+ *   - `zod` (validation runtime — source unique de vérité)
+ *   - `@nestjs/swagger` (ApiProperty pour OpenAPI)
+ *   - `class-validator` (validation déclarative pour @ApiBody)
  *
- * Ressources DB touchées : users
- *
- * À implémenter :
- *   - export const CreateUsersSchema: z.ZodObject<...>
- *   - export const UpdateUsersSchema = CreateUsersSchema.partial()
- *   - export const ListUsersQuerySchema: z.ZodObject<{ limit?, cursor?, ...filtres }>
- *   - export type CreateUsersDto = z.infer<typeof CreateUsersSchema>
- *   - export type UpdateUsersDto = z.infer<typeof UpdateUsersSchema>
- *   - export type ListUsersQuery = z.infer<typeof ListUsersQuerySchema>
+ * Ressources DB touchées : AUCUNE (ce fichier ne fait pas de SQL).
  *
  * À respecter :
- *   - Ne jamais autoriser l'écriture directe de id/organization_id/row_version.
- *   - Types PostgreSQL → Zod : NUMERIC → z.string().regex(/^-?\d+(\.\d+)?$/), timestamptz → z.string().datetime(), daterange → { from: z.string(), to: z.string() }.
- *   - Exporter aussi les types Row depuis le Repository pour cohérence.
- *   - Les champs calculés (created_at, updated_at) sont retirés du Create/Update.
+ *   - **Zod est la source de vérité.** Les classes class-validator ne
+ *     servent qu'à documenter OpenAPI (`@ApiBody({ type: ... })`).
+ *     Les pipes `ZodValidationPipe` valident réellement avec Zod.
+ *   - Ne JAMAIS exposer dans les schémas d'écriture : `id`,
+ *     `password_hash`, `created_at`, `updated_at`, `email_verified_at`,
+ *     `phone_verified_at`, `failed_login_count`, `locked_until`,
+ *     `last_login_at`, `anonymized_at`, `identity_provider`,
+ *     `identity_subject` — ces colonnes sont gérées par le serveur.
+ *   - `locale` respecte `^[a-z]{2,3}$` (contrainte `locales_code_check`).
+ *   - `email` DOIT être en minuscules (contrainte `users_email_check`).
+ *   - `phone_e164` DOIT respecter E.164 (contrainte `users_phone_e164_check`).
+ *   - `status` n'est PAS modifiable via `UpdateUserSchema` — il existe
+ *     un endpoint dédié (`POST /:id/status`) qui applique les
+ *     transitions validées par le service.
  *
- * Migrations d'origine : 0002_identity
+ * Migrations d'origine : 0002_identity, 0013_cemac_multicountry
  */
+
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { z } from 'zod';
 
-/** Schéma Zod pour la création d'un Users. */
-export const CreateUsersSchema = z.object({
-  // TODO: déclarer les champs obligatoires/optionnels
-});
+// ══════════════════════════════════════════════════════════════════════════════
+// CONSTANTES PARTAGÉES
+// ══════════════════════════════════════════════════════════════════════════════
 
-export const UpdateUsersSchema = CreateUsersSchema.partial();
+/**
+ * Énumération `user_status` — alignée sur `CREATE TYPE user_status`
+ * (migration 0001). Toute évolution du type doit être répercutée ici.
+ */
+export const USER_STATUSES = [
+  'pending_verification',
+  'active',
+  'locked',
+  'disabled',
+  'anonymized',
+] as const;
 
-/** Schéma Zod pour la liste paginée. */
-export const ListUsersQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(200).optional().default(50),
-  cursor: z.string().optional(),
-});
+export type UserStatus = (typeof USER_STATUSES)[number];
 
-export type CreateUsersDto = z.infer<typeof CreateUsersSchema>;
-export type UpdateUsersDto = z.infer<typeof UpdateUsersSchema>;
+/**
+ * Statuts vers lesquels un administrateur peut transiter via l'endpoint
+ * `POST /v1/platform/users/:id/status`. `pending_verification` est exclu
+ * (c'est l'état initial après inscription, jamais une cible admin) ;
+ * `anonymized` a son propre endpoint dédié (`POST /:id/anonymize`).
+ */
+export const ADMIN_STATUS_TARGETS = ['active', 'locked', 'disabled'] as const;
+
+export type AdminStatusTarget = (typeof ADMIN_STATUS_TARGETS)[number];
+
+/** Regex email (alignée `users_email_check`). */
+const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Regex téléphone E.164 (alignée `users_phone_e164_check`). */
+const PHONE_E164_REGEX = /^\+[1-9][0-9]{7,14}$/;
+
+/** Regex code locale (alignée `locales_code_check`). */
+const LOCALE_REGEX = /^[a-z]{2,3}$/;
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SCHÉMAS ZOD (source unique de vérité)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Schéma de mise à jour d'un utilisateur (admin ou self).
+ *
+ * Tous les champs sont optionnels — patch partiel. `email` et `phone`
+ * normalisés (lowercase / trim). `locale` doit exister dans `locales`.
+ *
+ * ⚠️ `status` N'est PAS exposé ici (voir `ChangeUserStatusSchema`).
+ * ⚠️ Les champs vérifiés (`email_verified_at`, `phone_verified_at`) ne
+ *    sont pas modifiables — la vérification passe par
+ *    `verify-contact.use-case`.
+ */
+export const UpdateUserSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(200).optional(),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(EMAIL_REGEX, 'Format email invalide')
+      .max(320)
+      .optional(),
+    phoneE164: z
+      .string()
+      .trim()
+      .regex(PHONE_E164_REGEX, 'Format E.164 requis (ex. +237655000000)')
+      .optional(),
+    locale: z
+      .string()
+      .regex(LOCALE_REGEX, 'Code langue ISO 639 invalide')
+      .optional(),
+  })
+  .strict(); // ⚠️ rejette tout champ inconnu (defense-in-depth)
+
+export type UpdateUserDto = z.infer<typeof UpdateUserSchema>;
+
+/**
+ * Schéma de changement de statut (admin).
+ *
+ * Seules les transitions autorisées par le service sont acceptées. Le
+ * service vérifie `user.status` actuel avant d'appliquer (`active` →
+ * `locked` ok, `anonymized` → `locked` refusé, etc.).
+ */
+export const ChangeUserStatusSchema = z
+  .object({
+    status: z.enum(ADMIN_STATUS_TARGETS),
+    reason: z.string().trim().min(3).max(500).optional(),
+  })
+  .strict();
+
+export type ChangeUserStatusDto = z.infer<typeof ChangeUserStatusSchema>;
+
+/**
+ * Schéma d'anonymisation (RGPD / droit à l'effacement).
+ *
+ * ⚠️ Irréversible. Efface `email`, `phone_e164`, `password_hash`,
+ *    `identity_provider`, `identity_subject` et passe le statut à
+ *    `anonymized` (contrainte `users_anonymized_is_cleared`).
+ */
+export const AnonymizeUserSchema = z
+  .object({
+    reason: z
+      .string()
+      .trim()
+      .min(10, 'Motif obligatoire (≥ 10 caractères, journalisé)')
+      .max(500),
+  })
+  .strict();
+
+export type AnonymizeUserDto = z.infer<typeof AnonymizeUserSchema>;
+
+/**
+ * Schéma de liste paginée (admin).
+ *
+ * Filtres :
+ *   - `status`          — égalité sur user_status
+ *   - `search`          — ILIKE sur full_name/email/phone (trigram)
+ *   - `hasEmail`        — email IS NOT NULL
+ *   - `hasPhone`        — phone_e164 IS NOT NULL
+ *   - `locale`          — égalité
+ *   - `createdAfter` / `createdBefore` — range timestamptz
+ *   - `cursor` / `limit` — pagination keyset (created_at, id)
+ *
+ * ⚠️ `search` est lent sur de gros volumes (pas d'index trigram sur
+ *    `users`). Pour un admin B2B < 100 k users, acceptable.
+ */
+export const ListUsersQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    cursor: z.string().optional(),
+    status: z.enum(USER_STATUSES).optional(),
+    search: z.string().trim().min(1).max(200).optional(),
+    hasEmail: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .optional(),
+    hasPhone: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .optional(),
+    locale: z.string().regex(LOCALE_REGEX).optional(),
+    createdAfter: z.string().datetime().optional(),
+    createdBefore: z.string().datetime().optional(),
+  })
+  .strict();
+
 export type ListUsersQuery = z.infer<typeof ListUsersQuerySchema>;
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CLASS-VALIDATOR DTOs (uniquement pour OpenAPI)
+// ══════════════════════════════════════════════════════════════════════════════
+//
+// ⚠️ Ces classes NE SONT PAS utilisées pour la validation runtime. Le
+// `ZodValidationPipe` valide avec les schémas Zod ci-dessus. Les classes
+// n'existent que pour `@ApiBody({ type: ... })` et la génération OpenAPI.
+
+/**
+ * Corps de `PATCH /v1/platform/users/:id` (et `PATCH /v1/me` pour les
+ * champs self).
+ *
+ * Représentation OpenAPI uniquement — voir `UpdateUserSchema` pour la
+ * validation réelle.
+ */
+export class UpdateUserRequest {
+  @ApiPropertyOptional({
+    description: 'Nom complet (2 à 200 caractères, espaces superflus retirés).',
+    example: 'Amina Fotso',
+    minLength: 2,
+    maxLength: 200,
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  fullName?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Email (normalisé en minuscules). Doit être unique parmi les comptes actifs.',
+    example: 'amina@example.cm',
+    format: 'email',
+    maxLength: 320,
+  })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(320)
+  email?: string;
+
+  @ApiPropertyOptional({
+    description: 'Téléphone E.164 (indicatif international, sans espaces).',
+    example: '+237655000000',
+    pattern: '^\\+[1-9][0-9]{7,14}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(PHONE_E164_REGEX)
+  phoneE164?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Code langue ISO 639 (2–3 lettres, doit exister dans `locales`).',
+    example: 'fr',
+    pattern: '^[a-z]{2,3}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(LOCALE_REGEX)
+  locale?: string;
+}
+
+/**
+ * Corps de `POST /v1/platform/users/:id/status`.
+ */
+export class ChangeUserStatusRequest {
+  @ApiProperty({
+    description:
+      'Statut cible. Les transitions sont validées par le service ' +
+      '(`active` ↔ `locked`/`disabled`, pas de retour depuis `anonymized`).',
+    enum: ADMIN_STATUS_TARGETS,
+    example: 'locked',
+  })
+  @IsEnum(ADMIN_STATUS_TARGETS)
+  status!: AdminStatusTarget;
+
+  @ApiPropertyOptional({
+    description: 'Motif journalisé dans `audit_events`.',
+    example: 'Compte compromis (ticket SUP-1042).',
+    minLength: 3,
+    maxLength: 500,
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason?: string;
+}
+
+/**
+ * Corps de `POST /v1/platform/users/:id/anonymize`.
+ */
+export class AnonymizeUserRequest {
+  @ApiProperty({
+    description:
+      'Motif de l’effacement (RGPD / demande explicite). Journalisé dans ' +
+      '`audit_events`.',
+    example: 'Demande RGPD #DR-2026-001 (droit à l’effacement).',
+    minLength: 10,
+    maxLength: 500,
+  })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(500)
+  reason!: string;
+}
+
+/**
+ * Réponse publique d'un utilisateur.
+ *
+ * ⚠️ Ne contient AUCUN champ sensible : pas de `password_hash`, pas de
+ * `failed_login_count`, pas de `locked_until`, pas de `identity_provider`/
+ * `identity_subject`.
+ */
+export class UserResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'Amina Fotso' })
+  fullName!: string;
+
+  @ApiProperty({ nullable: true, format: 'email' })
+  email!: string | null;
+
+  @ApiProperty({ nullable: true, format: 'date-time' })
+  emailVerifiedAt!: string | null;
+
+  @ApiProperty({ nullable: true, example: '+237655000000' })
+  phoneE164!: string | null;
+
+  @ApiProperty({ nullable: true, format: 'date-time' })
+  phoneVerifiedAt!: string | null;
+
+  @ApiProperty({ enum: USER_STATUSES })
+  status!: UserStatus;
+
+  @ApiProperty({ example: 'fr' })
+  locale!: string;
+
+  @ApiProperty({ nullable: true, format: 'date-time' })
+  lastLoginAt!: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
+
+  @ApiProperty({ nullable: true, format: 'date-time' })
+  anonymizedAt!: string | null;
+}

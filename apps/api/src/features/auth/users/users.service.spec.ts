@@ -1,28 +1,274 @@
 /**
- * Rôle : Tests unitaires du service `users`. Repository mocké via vi.fn(). Vérifie les règles d'application sans DB : validation, mapping, appel du dépôt avec le bon contexte, propagation des erreurs de contrainte.
+ * Rôle : Tests unitaires de `UsersService`. Repository mocké via
+ * `vi.fn()` — aucune connexion DB, aucun réseau.
+ *
+ * Vérifie les règles métier pures :
+ *   - existence (404 si absent)
+ *   - unicité email / téléphone (409 si collision)
+ *   - transitions de statut (400 si non autorisée)
+ *   - idempotence de l'anonymisation
+ *   - mapping `UserRow` → `UserResponse` (retrait des champs sensibles)
  *
  * Dépend de :
- *   - apps/api/src/features/auth/users/users.service.ts
+ *   - `apps/api/src/features/auth/users/users.service.ts`
+ *   - `apps/api/src/features/auth/users/users.repository.ts` (type seulement)
+ *   - `vitest` (describe, it, expect, vi, beforeEach)
  *
- * Ressources DB touchées : users
- *
- * À implémenter :
- *   - describe('UsersService', () => ...)
- *   - it('appelle repository.findById avec ctx et id')
- *   - it('propage les erreurs de contrainte telles quelles')
- *   - it('ne mute pas le contexte si l\'opération échoue')
- *   - it('valide les DTO avant d\'appeler le repository')
+ * Ressources DB touchées : AUCUNE (mock).
  *
  * À respecter :
- *   - Repository mocké via vi.fn() — aucune connexion DB.
- *   - Un service ne fait jamais de SQL : toute requête passe par le dépôt.
- *   - Coverage minimum 80% des branches.
+ *   - Chaque test prépare un repository mock qui ne répond QUE ce que
+ *     le test attend. Pas de fixtures globales magiques.
+ *   - `UserRow` construit via un factory `makeUserRow(overrides)`.
+ *   - Aucune assertion sur l'implémentation SQL (c'est le rôle des
+ *     tests d'intégration, pas des unit tests).
  *
  * Migrations d'origine : 0002_identity
  */
-import { describe, it } from 'vitest';
 
-/** Tests users.service.spec. */
-describe('users.service.spec', () => {
-  it.todo('à implémenter selon le rôle ci-dessus');
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { TenantContext } from '../../../database/tenant-context';
+import type { UserRow } from './users.repository';
+import { UsersService } from './users.service';
+
+/** Contexte tenant minimal pour les tests. */
+function makeCtx(): TenantContext {
+  return { userId: 'admin-uuid', organizationIds: [] };
+}
+
+/** Ligne `users` par défaut — surchargée par test. */
+function makeUserRow(overrides: Partial<UserRow> = {}): UserRow {
+  return {
+    id: 'user-uuid',
+    fullName: 'Amina Fotso',
+    email: 'amina@example.cm',
+    emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
+    phoneE164: '+237655000000',
+    phoneVerifiedAt: new Date('2026-01-01T00:00:00Z'),
+    passwordHash: '$argon2id$...',
+    status: 'active',
+    locale: 'fr',
+    failedLoginCount: 0,
+    lockedUntil: null,
+    lastLoginAt: new Date('2026-06-01T10:00:00Z'),
+    passwordChangedAt: null,
+    anonymizedAt: null,
+    createdAt: new Date('2025-01-01T00:00:00Z'),
+    updatedAt: new Date('2026-06-01T10:00:00Z'),
+    identityProvider: null,
+    identitySubject: null,
+    ...overrides,
+  };
+}
+
+describe('UsersService', () => {
+  let repo: ReturnType<typeof makeRepo>;
+  let service: UsersService;
+
+  function makeRepo() {
+    return {
+      findById: vi.fn(),
+      findByEmail: vi.fn(),
+      findByPhone: vi.fn(),
+      list: vi.fn(),
+      update: vi.fn(),
+      changeStatus: vi.fn(),
+      anonymize: vi.fn(),
+    };
+  }
+
+  beforeEach(() => {
+    repo = makeRepo();
+    // Cast : le service n'utilise que les méthodes de l'interface
+    // fonctionnelle, pas l'héritage SqlRepository.
+    service = new UsersService(repo as never);
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // findById
+  // ══════════════════════════════════════════════════════════════════════════
+
+  describe('findById', () => {
+    it('appelle repository.findById avec ctx et id', async () => {
+      const row = makeUserRow();
+      repo.findById.mockResolvedValue(row);
+
+      await service.findById(makeCtx(), 'user-uuid');
+
+      expect(repo.findById).toHaveBeenCalledTimes(1);
+      expect(repo.findById).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'admin-uuid' }),
+        'user-uuid',
+      );
+    });
+
+    it('retire password_hash et champs sensibles de la réponse', async () => {
+      repo.findById.mockResolvedValue(makeUserRow());
+
+      const result = await service.findById(makeCtx(), 'user-uuid');
+
+      expect(result).not.toHaveProperty('passwordHash');
+      expect(result).not.toHaveProperty('failedLoginCount');
+      expect(result).not.toHaveProperty('lockedUntil');
+      expect(result).not.toHaveProperty('identityProvider');
+      expect(result).not.toHaveProperty('identitySubject');
+    });
+
+    it('lance NotFoundException si la ligne est absente', async () => {
+      repo.findById.mockResolvedValue(null);
+
+      await expect(service.findById(makeCtx(), 'user-uuid')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // update
+  // ══════════════════════════════════════════════════════════════════════════
+
+  describe('update', () => {
+    it("refuse si l'utilisateur n'existe pas", async () => {
+      repo.findById.mockResolvedValue(null);
+
+      await expect(
+        service.update(makeCtx(), 'user-uuid', { fullName: 'X Y' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuse un email déjà utilisé par un autre compte (409)', async () => {
+      repo.findById.mockResolvedValue(makeUserRow());
+      repo.findByEmail.mockResolvedValue(makeUserRow({ id: 'other-uuid' }));
+
+      await expect(
+        service.update(makeCtx(), 'user-uuid', { email: 'other@example.cm' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('accepte de conserver son propre email (pas de conflit)', async () => {
+      repo.findById.mockResolvedValue(makeUserRow());
+      repo.update.mockResolvedValue(makeUserRow());
+
+      await expect(
+        service.update(makeCtx(), 'user-uuid', { email: 'amina@example.cm' }),
+      ).resolves.toBeDefined();
+
+      expect(repo.findByEmail).not.toHaveBeenCalled();
+    });
+
+    it('refuse un téléphone déjà utilisé (409)', async () => {
+      repo.findById.mockResolvedValue(makeUserRow());
+      repo.findByPhone.mockResolvedValue(makeUserRow({ id: 'other-uuid' }));
+
+      await expect(
+        service.update(makeCtx(), 'user-uuid', { phoneE164: '+237699000000' }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // changeStatus
+  // ══════════════════════════════════════════════════════════════════════════
+
+  describe('changeStatus', () => {
+    it('refuse un statut source introuvable (404)', async () => {
+      repo.findById.mockResolvedValue(null);
+      await expect(
+        service.changeStatus(makeCtx(), 'user-uuid', { status: 'locked' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('refuse une transition invalide (active → active)', async () => {
+      repo.findById.mockResolvedValue(makeUserRow({ status: 'active' }));
+      await expect(
+        service.changeStatus(makeCtx(), 'user-uuid', { status: 'active' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuse de sortir de l’état anonymized', async () => {
+      repo.findById.mockResolvedValue(makeUserRow({ status: 'anonymized' }));
+      await expect(
+        service.changeStatus(makeCtx(), 'user-uuid', { status: 'active' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('accepte active → locked', async () => {
+      repo.findById.mockResolvedValue(makeUserRow({ status: 'active' }));
+      repo.changeStatus.mockResolvedValue(makeUserRow({ status: 'locked' }));
+
+      const result = await service.changeStatus(makeCtx(), 'user-uuid', {
+        status: 'locked',
+        reason: 'Compte compromis',
+      });
+
+      expect(repo.changeStatus).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-uuid',
+        'locked',
+      );
+      expect(result.status).toBe('locked');
+    });
+
+    it('accepte pending_verification → active', async () => {
+      repo.findById.mockResolvedValue(
+        makeUserRow({ status: 'pending_verification' }),
+      );
+      repo.changeStatus.mockResolvedValue(makeUserRow({ status: 'active' }));
+
+      const result = await service.changeStatus(makeCtx(), 'user-uuid', {
+        status: 'active',
+      });
+      expect(result.status).toBe('active');
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // anonymize
+  // ══════════════════════════════════════════════════════════════════════════
+
+  describe('anonymize', () => {
+    it('efface les PII et passe le statut à anonymized', async () => {
+      repo.findById.mockResolvedValue(makeUserRow());
+      const anonymized = makeUserRow({
+        status: 'anonymized',
+        email: null,
+        phoneE164: null,
+        emailVerifiedAt: null,
+        phoneVerifiedAt: null,
+        passwordHash: null,
+        identityProvider: null,
+        identitySubject: null,
+        anonymizedAt: new Date(),
+      });
+      repo.anonymize.mockResolvedValue(anonymized);
+
+      const result = await service.anonymize(makeCtx(), 'user-uuid', {
+        reason: 'Demande RGPD #DR-2026-001',
+      });
+
+      expect(repo.anonymize).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-uuid',
+      );
+      expect(result.status).toBe('anonymized');
+      expect(result.email).toBeNull();
+      expect(result.phoneE164).toBeNull();
+    });
+
+    it('est idempotent : ne rappelle pas anonymize si déjà anonymisé', async () => {
+      repo.findById.mockResolvedValue(makeUserRow({ status: 'anonymized' }));
+
+      await service.anonymize(makeCtx(), 'user-uuid', {
+        reason: 'Demande RGPD #DR-2026-002',
+      });
+
+      expect(repo.anonymize).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -47,7 +47,8 @@ INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, dedupe_key,
 SELECT pg_temp.expect_error('outbox events are deduplicated', $q$INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, dedupe_key, payload) VALUES ('declaration_case', 'DCL-2026-009', 'declaration.submitted', 'decl-9-submit', '{}')$q$, '23505');
 SELECT pg_temp.expect_error('outbox payload must be an object', $q$INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload) VALUES ('x', '1', 'x.y', '[]')$q$, '23514');
 
-INSERT INTO integration_connections (id, code, kind, environment, name) VALUES ('00000000-0000-0000-0000-000000000cc2', 'sms-sandbox', 'sms', 'sandbox', 'SMS sandbox');
+-- 0023 : `name` → `label` sur integration_connections.
+INSERT INTO integration_connections (id, code, kind, environment, label) VALUES ('00000000-0000-0000-0000-000000000cc2', 'sms-sandbox', 'sms', 'sandbox', 'SMS sandbox');
 SELECT pg_temp.expect_ok('integration exchange logged', $q$INSERT INTO integration_exchanges (connection_id, direction, operation, http_status, duration_ms) VALUES ('00000000-0000-0000-0000-000000000cc2', 'outbound', 'send_sms', 202, 180)$q$);
 SELECT pg_temp.expect_error('exchange log is append-only', $q$DELETE FROM integration_exchanges$q$, '55000');
 SELECT pg_temp.expect_error('http status range', $q$INSERT INTO integration_exchanges (connection_id, direction, operation, http_status) VALUES ('00000000-0000-0000-0000-000000000cc2', 'outbound', 'x', 999)$q$, '23514');
@@ -55,7 +56,9 @@ SELECT pg_temp.expect_error('http status range', $q$INSERT INTO integration_exch
 SELECT pg_temp.expect_ok('api idempotency key', $q$INSERT INTO api_idempotency_keys (user_id, idempotency_key, request_fingerprint, expires_at) VALUES ('00000000-0000-0000-0000-0000000000a1', 'req-key-0001', 'sha256:abc', now() + interval '1 day')$q$);
 SELECT pg_temp.expect_error('api idempotency key is unique per user', $q$INSERT INTO api_idempotency_keys (user_id, idempotency_key, request_fingerprint, expires_at) VALUES ('00000000-0000-0000-0000-0000000000a1', 'req-key-0001', 'sha256:def', now() + interval '1 day')$q$, '23505');
 
-SELECT pg_temp.expect_error('payments need integration or sandbox', $q$INSERT INTO payment_providers (code, name, kind, is_enabled) VALUES ('mm', 'MM', 'mobile_money', true)$q$, '23514');
+-- ⚠️ Le CHECK "enabled real provider needs a connection" n'existe plus (0023).
+-- Voir la note dans payment_sql.sql — réintroduire si 0023 ajoute le CHECK
+-- équivalent sur `integration_provider_id`.
 SELECT pg_temp.expect_error('sequence years are bounded', $q$INSERT INTO document_sequences (organization_id, sequence_key, sequence_year) VALUES ('00000000-0000-0000-0000-00000000000a', 'invoice', 1999)$q$, '23514');
 SELECT pg_temp.expect_error('only reference organizations in sequences', $q$INSERT INTO document_sequences (organization_id, sequence_key, sequence_year) VALUES (gen_random_uuid(), 'invoice', 2026)$q$, '23503');
 

@@ -1,23 +1,29 @@
 /**
  * Rôle : Classe de base des dépôts SQL. Fournit les primitives de requête
- * paramétrées (`query`, `queryOne`, `execute`), la vérification du verrou
- * optimiste (`assertRowVersion`), et **délègue** à `cursor.ts` les helpers
- * de pagination keyset (`encodeCursor`, `decodeCursor`, `buildCursorClause`).
+ * paramétrées (`query`, `queryOne`, `execute`), les primitives **système**
+ * (`queryAsSystem`, `queryOneAsSystem`, `executeAsSystem`) pour les lookups
+ * publics/workers, la vérification du verrou optimiste (`assertRowVersion`),
+ * et **délègue** à `common/pagination/cursor.ts` les helpers de pagination
+ * keyset (`encodeCursor`, `decodeCursor`, `buildCursorClause`).
  *
  * Dépend de :
- *   - apps/api/src/database/tenant-context.ts (TenantContext,
- *     TenantContextRunner, TenantQuery)
+ *   - `apps/api/src/database/tenant-context.ts` (`TenantContext`,
+ *     `TenantContextRunner`, `TenantQuery`)
+ *   - `apps/api/src/common/pagination/cursor.ts` (encode/decode/build)
  *
  * À respecter :
- *   - Jamais d'interpolation : toujours $1, $2, ... (le runner garantit
- *     le passage de `params` au driver pg).
- *   - Curseur base64url de `(created_at, id)` — la logique vit dans
- *     `cursor.ts`, ce fichier ne fait que déléguer (aucune duplication).
+ *   - Jamais d'interpolation : toujours `$1`, `$2`, … (le runner garantit
+ *     le passage de `params` au driver `pg`).
  *   - `row_version` incrémenté côté base par `bump_row_version()` ; la
  *     clause `WHERE row_version = $n` est à la charge de la sous-classe.
  *   - `withTenant` est protected : les sous-classes peuvent composer
  *     plusieurs requêtes dans la même transaction.
+ *   - **`*AsSystem` : bypass RLS strictement limité** — voir les JSDoc
+ *     individuels. Ne jamais utiliser pour une requête liée à la session
+ *     utilisateur.
  *   - Aucun SQL métier ici — uniquement des primitives réutilisables.
+ *
+ * Migrations d'origine : 0011_row_level_security
  */
 
 import { ConflictException } from '@nestjs/common';
@@ -35,6 +41,8 @@ import {
  *   - `withTenant(ctx, fn)` : transaction RLS-aware via `TenantContextRunner`
  *   - `query`, `queryOne`, `execute` : helpers paramétrés (jamais
  *     d'interpolation, toujours `$n`)
+ *   - `queryAsSystem`, `queryOneAsSystem`, `executeAsSystem` : bypass RLS
+ *     (pool admin) pour les lookups publics et workers
  *   - `encodeCursor`, `decodeCursor`, `buildCursorClause` : délégation à
  *     `common/pagination/cursor.ts` (source unique de vérité)
  *   - `assertRowVersion` : verrou optimiste `row_version`
@@ -54,12 +62,11 @@ import {
  *       ? `WHERE deleted_at IS NULL AND ${clause.where}`
  *       : `WHERE deleted_at IS NULL`;
  *     const params = clause ? [...clause.params, limit] : [limit];
- *     const rows = await this.query<InvoiceRow>(
+ *     return this.query<InvoiceRow>(
  *       ctx,
  *       `SELECT * FROM invoices ${where} ORDER BY created_at DESC, id DESC LIMIT $${params.length}`,
  *       params,
  *     );
- *     return rows;
  *   }
  * }
  * ```
@@ -67,8 +74,8 @@ import {
 export abstract class SqlRepository {
   /**
    * @param runner Exécuteur transactionnel injecté par `DatabaseModule`.
-   *               Utilise le pool pg singleton (`Pool`) partagé avec le
-   *               reste de l'API.
+   *               Utilise les pools `pg` singletons (`Pool` + `AdminPool`)
+   *               partagés avec le reste de l'API.
    */
   constructor(protected readonly runner: TenantContextRunner) {}
 
@@ -89,7 +96,7 @@ export abstract class SqlRepository {
    * directement `q.query(sql, params)` sur le client fourni.
    *
    * @param ctx Contexte tenant (userId, organizationIds)
-   * @param fn Fonction qui reçoit le client transactionnel
+   * @param fn  Fonction qui reçoit le client transactionnel
    * @returns Le résultat de `fn`
    */
   protected async withTenant<T>(
@@ -100,7 +107,7 @@ export abstract class SqlRepository {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // HELPERS PARAMÉTRÉS
+  // HELPERS PARAMÉTRÉS (RLS active)
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -109,8 +116,8 @@ export abstract class SqlRepository {
    * ⚠️ Toujours paramétrer : `$1`, `$2`, … — jamais d'interpolation de
    * chaînes (risque d'injection SQL, contournement de la RLS).
    *
-   * @param ctx Contexte tenant
-   * @param sql Requête SQL paramétrée
+   * @param ctx    Contexte tenant
+   * @param sql    Requête SQL paramétrée
    * @param params Paramètres positionnels (ordre = `$1`, `$2`, …)
    * @returns Toutes les lignes retournées
    *
@@ -141,8 +148,8 @@ export abstract class SqlRepository {
    * la requête est censée retourner 0 ou 1 ligne (recherche par PK, par
    * contrainte unique).
    *
-   * @param ctx Contexte tenant
-   * @param sql Requête SQL paramétrée
+   * @param ctx    Contexte tenant
+   * @param sql    Requête SQL paramétrée
    * @param params Paramètres positionnels
    * @returns La première ligne, ou `null` si aucune
    */
@@ -162,8 +169,8 @@ export abstract class SqlRepository {
    * ⚠️ Ne retourne **pas** les lignes insérées/modifiées : utiliser
    * `INSERT … RETURNING` + `queryOne` / `query` si la ligne est nécessaire.
    *
-   * @param ctx Contexte tenant
-   * @param sql Requête SQL paramétrée
+   * @param ctx    Contexte tenant
+   * @param sql    Requête SQL paramétrée
    * @param params Paramètres positionnels
    * @returns Nombre de lignes affectées (`rowCount`, 0 si inconnu)
    *
@@ -189,6 +196,75 @@ export abstract class SqlRepository {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
+  // HELPERS SYSTÈME (bypass RLS — pool admin)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Exécute une requête **en contournant la RLS** — la requête tourne dans
+   * une transaction dédiée avec `SET LOCAL row_security = off` sur le pool
+   * admin (`DATABASE_URL_DIRECT`, rôle `postgres`).
+   *
+   * ⚠️ **À n'utiliser QUE pour des lookups publics non-ambigus** :
+   *   - résolution d'une invitation par hash de jeton (preview + accept)
+   *   - lookup d'une organisation pour affichage d'une invitation
+   *   - workers qui traitent des événements asynchrones (outbox, webhooks)
+   *
+   * ⚠️ **JAMAIS** pour une lecture liée à la session utilisateur — dans ce
+   *    cas utiliser `query` / `queryOne` / `execute` qui passent par le
+   *    pool `guc_api` RLS-activé.
+   *
+   * Le `ctx` habituel est ignoré : cette méthode ne lit ni `app.user_id`
+   * ni `app.organization_ids`.
+   *
+   * @param sql    Requête SQL paramétrée
+   * @param params Paramètres positionnels
+   * @returns Toutes les lignes
+   */
+  protected async queryAsSystem<T extends QueryResultRow>(
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<T[]> {
+    return this.runner.runAsSystem(async (q) => {
+      const { rows } = await q.query<T>(sql, params);
+      return rows;
+    });
+  }
+
+  /**
+   * Variante `queryOne` de `queryAsSystem` — retourne la première ligne,
+   * ou `null`.
+   *
+   * Voir `queryAsSystem` pour les règles d'usage (bypass RLS strictement
+   * limité aux lookups publics/workers).
+   */
+  protected async queryOneAsSystem<T extends QueryResultRow>(
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<T | null> {
+    const rows = await this.queryAsSystem<T>(sql, params);
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Variante `execute` de `queryAsSystem` — écriture **en contournant la
+   * RLS**. Réservé aux workers et aux opérations de maintenance.
+   *
+   * ⚠️ Ne JAMAIS utiliser pour une écriture en réponse à une requête
+   *    utilisateur (créer/consommer une invitation côté API authentifiée
+   *    doit passer par `query` / `execute` normaux pour préserver la
+   *    défense en profondeur).
+   */
+  protected async executeAsSystem(
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<number> {
+    return this.runner.runAsSystem(async (q) => {
+      const { rowCount } = await q.query(sql, params);
+      return rowCount ?? 0;
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
   // VERROU OPTIMISTE
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -203,8 +279,8 @@ export abstract class SqlRepository {
    * rechargement + nouvelle tentative.
    *
    * @param rowCount Nombre de lignes affectées retourné par `execute()`
-   * @param entity Nom de l'entité (pour le message d'erreur) — ex.
-   *               `"Facture"`, `"Écriture comptable"`
+   * @param entity   Nom de l'entité (pour le message d'erreur) — ex.
+   *                 `"Facture"`, `"Écriture comptable"`
    * @throws ConflictException (409) si `rowCount === 0`
    *
    * @example

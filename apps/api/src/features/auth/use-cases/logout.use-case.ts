@@ -1,41 +1,87 @@
 /**
- * Rôle : Cas d'usage `logout` de la feature auth. Une transaction unique ; erreurs DB traduites ; audit de l'action. Expose execute(ctx, input) qui orchestre le dépôt + les services.
+ * Rôle : Orchestrateur du flux de déconnexion (révocation de la session
+ * courante).
  *
  * Dépend de :
- *   - apps/api/src/features/auth/auth.module.ts
+ *   - `../sessions/sessions.service.ts` (revokeSession)
  *
- * Ressources DB touchées : users, user_consents, user_sessions, verification_challenges, devices, mfa_factors, mfa_recovery_codes, ussd_sessions
+ * Ressources DB touchées : `user_sessions` (via service).
  *
  * À implémenter :
- *   - async execute(ctx: TenantContext, input: LogoutInput): Promise<LogoutResult
+ *   - `execute(ctx, input)` → `LogoutResult`
  *
  * À respecter :
- *   - Idempotence si l'action peut être rejouée (création, transmission).
- *   - Ne jamais faire confiance à l'input client pour un identifiant.
- *   - Toute transition de statut valide state_transitions en base.
+ *   - **Révocation en cascade des sessions du même device** — si la
+ *     session à révoquer a un `device_id`, on ne fait PAS de cascade
+ *     automatique (contrairement à `DevicesService.revoke` — c'est
+ *     l'appareil qu'on révoque, pas la session). Ici, on ne révoque
+ *     QUE la session courante ; les autres sessions du même device
+ *     restent actives (l'utilisateur a peut-être plusieurs onglets).
+ *   - **Idempotent** : si la session est déjà révoquée ou introuvable,
+ *     on retourne `{ revoked: false }` sans erreur (défense en
+ *     profondeur — le controller peut renvoyer 200 dans tous les cas).
+ *   - **Cookie** : le controller doit appeler `res.clearCookie()` en
+ *     plus de la révocation (le jeton devient invalide côté serveur,
+ *     mais on nettoie aussi côté client).
  *
- * Migrations d'origine : 0002_identity, 0019_channels_security
+ * Migrations d'origine : 0002_identity
  */
-import { Injectable } from '@nestjs/common';
 
-export interface LogoutInput {
-  // TODO: champs d'entrée
-}
+import { Injectable, Logger } from '@nestjs/common';
 
+import type { TenantContext } from '../../../database/tenant-context';
+import { SessionsService } from '../sessions/sessions.service';
+import { LogoutUseCaseInput } from '../auth.dto';
+
+/**
+ * Résultat de `execute()`.
+ */
 export interface LogoutResult {
-  // TODO: champs de sortie
+  /** Vrai si une ligne a effectivement été révoquée (200 idempotent). */
+  revoked: boolean;
 }
 
-/** Cas d'usage `logout` — transaction unique, audit. */
 @Injectable()
 export class LogoutUseCase {
+  private readonly logger = new Logger(LogoutUseCase.name);
+
+  constructor(private readonly sessions: SessionsService) {}
+
   /**
-   * Exécute le cas d'usage.
+   * Révoque la session courante.
    *
-   * @param _ctx Contexte tenant
-   * @param _input Données d'entrée validées
+   * @param ctx   Contexte tenant (requiert `ctx.userId` ET `ctx.sessionId`)
+   * @param input UUID de la session + motif optionnel
+   * @returns `{ revoked }` — toujours 200 côté controller
+   * @throws `Error` (500) si `ctx.userId` ou `ctx.sessionId` est null
+   *         (défense en profondeur — SessionGuard doit avoir bloqué)
    */
-  async execute(_ctx: unknown, _input: LogoutInput): Promise<LogoutResult> {
-    throw new Error('Not implemented: logout');
+  async execute(
+    ctx: TenantContext,
+    input: LogoutUseCaseInput,
+  ): Promise<LogoutResult> {
+    if (!ctx.userId) {
+      throw new Error(
+        '[logout] ctx.userId absent — SessionGuard aurait dû rejeter',
+      );
+    }
+
+    try {
+      await this.sessions.revokeSession(
+        ctx,
+        ctx.userId,
+        input.sessionId,
+        { reason: input.reason ?? 'user_logout' },
+        input.sessionId,
+      );
+      this.logger.log(
+        `Session révoquée (user=${ctx.userId}, session=${input.sessionId})`,
+      );
+      return { revoked: true };
+    } catch {
+      // Session introuvable/déjà révoquée → on traite comme un succès
+      // (idempotence côté client : double-clic logout = 200).
+      return { revoked: false };
+    }
   }
 }

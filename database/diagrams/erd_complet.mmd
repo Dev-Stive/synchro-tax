@@ -130,6 +130,8 @@ erDiagram
     uuid organization_id FK
     char country_code FK
     text tax_identifier_scheme FK
+    uuid user_id FK
+    uuid invited_by FK
   }
   catalog_items {
     uuid id PK
@@ -275,7 +277,6 @@ erDiagram
     uuid id PK
     uuid provider_id FK
     char country_code FK
-    uuid organization_id FK
   }
   integration_exchanges {
     bigint id PK
@@ -289,6 +290,11 @@ erDiagram
     bigint id PK
     uuid connection_id FK
   }
+  integration_plans {
+    uuid id PK
+    uuid provider_id FK
+    char price_currency FK
+  }
   integration_providers {
     uuid id PK
   }
@@ -298,6 +304,12 @@ erDiagram
     char country_code FK
     uuid organization_id FK
     uuid capability_id FK
+  }
+  integration_subscriptions {
+    uuid id PK
+    uuid organization_id FK
+    uuid provider_id FK
+    uuid plan_id FK
   }
   invitations {
     uuid id PK
@@ -468,7 +480,7 @@ erDiagram
   }
   payment_providers {
     uuid id PK
-    uuid integration_connection_id FK
+    uuid integration_provider_id FK
   }
   payment_receipts {
     uuid id PK
@@ -673,8 +685,10 @@ erDiagram
   app_installations |o--o{ audit_events : "app_installation_id"
   organizations |o--o{ audit_events : "organization_id"
   countries |o--o{ business_parties : "country_code"
+  users |o--o{ business_parties : "invited_by"
   organizations ||--o{ business_parties : "organization_id"
   identifier_schemes |o--o{ business_parties : "tax_identifier_scheme"
+  users |o--o{ business_parties : "user_id"
   currencies ||--o{ catalog_items : "currency"
   organizations ||--o{ catalog_items : "organization_id"
   currencies ||--o{ countries : "default_currency"
@@ -741,20 +755,24 @@ erDiagram
   integration_capability_types ||--o{ integration_capabilities : "capability_code"
   integration_connections ||--o{ integration_capabilities : "connection_id"
   countries |o--o{ integration_connections : "country_code"
-  organizations |o--o{ integration_connections : "organization_id"
   integration_providers |o--o{ integration_connections : "provider_id"
   integration_capability_types |o--o{ integration_exchanges : "capability_code"
   integration_connections ||--o{ integration_exchanges : "connection_id"
   integration_capabilities ||--o{ integration_health : "capability_id"
   integration_connections ||--o{ integration_inbound_events : "connection_id"
+  currencies ||--o{ integration_plans : "price_currency"
+  integration_providers ||--o{ integration_plans : "provider_id"
   integration_capability_types ||--o{ integration_routes : "capability_code"
   integration_capabilities |o--o{ integration_routes : "capability_id"
   countries |o--o{ integration_routes : "country_code"
   organizations |o--o{ integration_routes : "organization_id"
+  organizations ||--o{ integration_subscriptions : "organization_id"
+  integration_plans ||--o{ integration_subscriptions : "plan_id"
+  integration_providers ||--o{ integration_subscriptions : "provider_id"
   users |o--o{ invitations : "accepted_by"
   users ||--o{ invitations : "invited_by"
   organizations ||--o{ invitations : "organization_id"
-  roles ||--o{ invitations : "role_id"
+  roles |o--o{ invitations : "role_id"
   users ||--o{ invoice_deliveries : "created_by"
   invoices ||--o{ invoice_deliveries : "invoice_id"
   organizations ||--o{ invoice_deliveries : "organization_id"
@@ -831,7 +849,7 @@ erDiagram
   users ||--o{ payment_attempts : "requested_by"
   payment_attempts ||--o{ payment_events : "payment_attempt_id"
   payment_providers ||--o{ payment_events : "provider_id"
-  integration_connections |o--o{ payment_providers : "integration_connection_id"
+  integration_providers |o--o{ payment_providers : "integration_provider_id"
   currencies ||--o{ payment_receipts : "currency"
   documents |o--o{ payment_receipts : "document_id"
   organizations ||--o{ payment_receipts : "organization_id"

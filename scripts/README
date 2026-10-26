@@ -11,8 +11,7 @@ Ce sont des **scripts d'automatisation développeur / DevOps**, pas du code mét
 | `build.sh` | Même build partout (local, CI) → pas de divergence entre dev et prod. |
 | `supabase-link.sh` | Le lien local↔distant Supabase est fragile (lien, export migrations, push) → séquencé et idempotent. |
 | `seed-db.sh` | Le seed en 2 variantes (référence vs démo) sans mémoriser les options. |
-| `generate-openapi.sh` | Export de la spec OpenAPI depuis l'API en cours d'exécution. |
-| `update-contracts.sh` | Régénération des types TypeScript consommés par le frontend (source de vérité unique). |
+| `contracts.sh` | Export de la spec OpenAPI depuis l'API en cours d'exécution et Régénération des types TypeScript consommés par le frontend (source de vérité unique). |
 
 **Règle d'or** : chaque script est **idempotent**, sans secret en dur, et charge `.env` automatiquement. Ils vivent à la racine du dépôt (pas dans `database/`) car ils orchestrent tout le workspace.
 
@@ -26,8 +25,7 @@ bash scripts/setup.sh
 bash scripts/dev.sh             # terminal 1 : API + web + FastAPI
 
 # 3. Dans un autre terminal, régénérer les contrats
-bash scripts/generate-openapi.sh
-bash scripts/update-contracts.sh
+bash scripts/contracts.sh
 
 # 4. Seed démo si besoin
 bash scripts/seed-db.sh --dev
@@ -47,7 +45,7 @@ bash scripts/supabase-link.sh
 |---|---|
 | 12 commandes à mémoriser pour l'onboarding | `bash scripts/setup.sh` |
 | 5 terminaux à ouvrir manuellement | `bash scripts/dev.sh` |
-| Types API désynchronisés du backend | `bash scripts/update-contracts.sh` |
+| Types API désynchronisés du backend | `bash scripts/contracts.sh` |
 | Erreur humaine sur `supabase link` / `db push` | 1 commande, séquencée |
 | CI et local divergent | `bash scripts/build.sh` partout |
 

@@ -1,0 +1,30 @@
+┌─ Contrôleurs (HTTP) ──────────────────────────────────────┐
+│                                                            │
+│  auth.controller.ts         → 6 use-cases ✅              │
+│  mfa-factors.controller.ts  → MfaEnrollUseCase (POST /)   │
+│                                + service direct (CRUD)     │
+│  ussd-sessions.controller.ts→ UssdSessionUseCase          │
+│  me.controller.ts           → service direct (CRUD)       │
+│  devices.controller.ts      → service direct (CRUD)       │
+│  user-consents.controller.ts→ service direct (CRUD)       │
+│  mfa-recovery-codes.ctrl.ts → service direct (CRUD)       │
+│  users.controller.ts        → service direct (admin CRUD) │
+└────────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌─ Use-cases (orchestration) ──────────────────────────────┐
+│  Login / Register / Logout / VerifyContact                │
+│  PasswordReset / MfaChallenge / MfaEnroll / UssdSession   │
+└────────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌─ Services (règles métier) ───────────────────────────────┐
+│  Users / Sessions / Devices / UserConsents                │
+│  MfaFactors / MfaRecoveryCodes / UssdSessions             │
+│  VerificationChallenges                                    │
+└────────────────────────────────────────────────────────────┘
+           │
+           ▼
+┌─ Repositories (SQL) + Auth transverse ───────────────────┐
+│  PasswordService / SessionTokenService / MfaTotpService   │
+└────────────────────────────────────────────────────────────┘

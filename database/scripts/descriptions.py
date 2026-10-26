@@ -66,12 +66,15 @@ TABLES = {
     "app_extensions": "Éléments d'interface fournis par une version d'application à un emplacement donné.",
     "app_plans": "Offres tarifaires d'une application payante.",
     "app_subscriptions": "Abonnement d'une installation à une offre. Un seul abonnement en cours par installation.",
+    "integration_plans": "Offres tarifaires par provider d'intégration (free, standard, enterprise). Le prix du catalogue est MIN(price_amount) des plans actifs.",
+    "integration_subscriptions": "Add-on : abonnement d'une organisation à un provider d'intégration. Une ligne active donne accès à toutes les capacités des connexions du provider, filtrées par le plan.",
 }
 
 VIEWS = {
     "v_installed_apps": "Applications installées par organisation avec portées, webhooks actifs et jetons en cours.",
     "v_financial_account_balances": "Solde courant des comptes de trésorerie et nombre de mouvements à rapprocher.",
     "v_trial_balance": "Balance : total des débits, des crédits et solde par compte pour les écritures comptabilisées ou extournées.",
+    "v_public_organizations": "Projection restreinte des organisations publiées sur la marketplace publique. Masque les colonnes sensibles (address, NIU, legal_name pour kind=individual).",
 }
 
 FUNCTIONS = {
@@ -248,7 +251,7 @@ COLUMN_RULES_EXACT = {
     "is_fixed": "Vrai pour une parité officielle fixe.",
     "is_internal": "Vrai pour une note visible du personnel seulement.",
     "is_rtl": "Vrai si la langue s'écrit de droite à gauche.",
-    "is_primary": "Vrai pour l'identifiant principal de l'organisation.",
+    "is_primary": "Vrai pour l'identifiant ou la connexion principale dans son contexte.",
     "is_sensitive": "Vrai si la portée donne accès à des données sensibles et exige un consentement renforcé.",
     "is_system": "Vrai pour un rôle fourni par GUC.",
     "is_cemac": "Vrai si le pays appartient à la CEMAC.",
@@ -473,6 +476,35 @@ COLUMN_RULES_EXACT = {
     "sequence_year": "Année de la séquence.",
     "last_value": "Dernier numéro attribué.",
     "sequence_key": "Nom de la séquence.",
+    "short_summary": "Accroche d'une ligne (max 140 caractères) pour la carte du catalogue.",
+    "logo_url": "URL HTTPS du logo affiché dans la boutique d'add-ons.",
+    "cover_url": "URL HTTPS de l'image de couverture (optionnel).",
+    "contact_email": "Contact vendor (propriétaire du provider), remplace l'ancien `connection.owner_contact`.",
+    "contact_url": "URL du support vendor (page d'aide ou contact).",
+    "is_public": "Vrai si le provider est visible dans le catalogue public d'add-ons.",
+    "is_featured": "Vrai si le provider est mis en avant dans la boutique.",
+    "sort_order": "Ordre d'affichage au sein d'une liste (petites valeurs d'abord).",
+    "included_capabilities": "Codes de capacités inclus dans ce plan tarifaire.",
+    "route_scope": "Portée de la route : plateforme (défaut), organisation ou pays.",
+    "subscribed_at": "Date de souscription à l'add-on (peut précéder l'activation).",
+    "price_amount": "Prix du plan, NUMERIC(18,2), dans la devise `price_currency`.",
+    "price_currency": "Devise du prix du plan (code ISO 4217).",
+    "slug": "Identifiant URL-safe unique pour la marketplace et les sous-domaines.",
+    "short_description": "Accroche marketing (max 200 caractères).",
+    "long_description": "Description longue (markdown) affichée sur la page marketplace.",
+    "login_hero_text": "Texte d'accroche des pages de connexion (max 300 caractères).",
+    "login_background_url": "URL HTTPS de l'image de fond des pages de connexion.",
+    "theme": "Thème JSONB : { primaryColor, secondaryColor, accentColor, fontFamily, borderRadius }.",
+    "is_marketplace_public": "Vrai si l'organisation est visible dans la marketplace. Requiert un slug.",
+    "is_featured": "Vrai si l'élément est mis en avant dans la marketplace.",
+    "marketplace_published_at": "Date de première publication dans la marketplace.",
+    "website_url": "Site officiel de l'organisation.",
+    "contact_email": "Email de contact public.",
+    "contact_phone": "Téléphone de contact public (E.164).",
+    "signup_source": "Origine du rattachement du compte à ce tiers.",
+    "invited_by": "Utilisateur qui a invité ce tiers (traçabilité).",
+    "signup_at": "Date à laquelle le compte a été rattaché à ce tiers.",
+    "invitation_kind": "Nature de l'invitation : staff, customer ou supplier.",
 }
 
 

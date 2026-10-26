@@ -48,8 +48,8 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 
 // ── Modules transverses ────────────────────────────────────────────────
-import { DatabaseModule } from '../database/database.module';
 import { RedisModule } from './redis/redis.module';
+import { CryptoModule } from './crypto/crypto.module';
 
 // ── Filtre global ──────────────────────────────────────────────────────
 import { ProblemDetailsFilter } from './filters/problem-details.filter';
@@ -101,8 +101,11 @@ import { MetricsController } from './metrics/metrics.controller';
     // ConfigService — requis par ProblemDetailsFilter, I18nService,
     // HealthController, MetricsController, RedisModule.
     ConfigModule,
-    // Pool + TenantContextRunner — déjà @Global(), import documentaire.
-    DatabaseModule,
+    // AES-256-GCM + HKDF — utilisé par mfa-factors (Phase 3) et
+    // integration_connections / webhook_subscriptions (Phase 4).
+    // Doit être AVANT DatabaseModule pour que le service soit prêt au
+    // boot des repos qui l'injectent (ordre déclaratif, pas critique).
+    CryptoModule,
     // REDIS_CLIENT + RedisService — @Global(), requis par
     // TokenBucketService (via RedisService.getClient()).
     RedisModule,

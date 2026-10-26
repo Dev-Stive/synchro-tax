@@ -1,0 +1,17 @@
+Conséquences pour les consommateurs
+
+Les use-cases des features (initiate-payment, submit-declaration, etc.) qui appellent RouteExecutor.execute() peuvent maintenant :
+typescript
+
+const result = await this.executor.execute({...});
+if (result.outcome === 'failed') {
+  if (result.reason === 'no_subscription') {
+    throw new PaymentRequiredException('addon.not_subscribed');
+  }
+  if (result.reason === 'capability_not_covered') {
+    throw new ForbiddenException('addon.plan_missing_capability');
+  }
+  // … autres cas
+}
+
+Le champ reason est optionnel — les appels qui ne le lisent pas continuent de fonctionner. Aucun changement d'API breaking.

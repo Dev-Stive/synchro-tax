@@ -18,6 +18,21 @@ python3 "$ROOT/scripts/generate_comments.py" --check
 
 echo "──── 4/9 · Régénération du dictionnaire et des diagrammes Mermaid ────"
 python3 "$ROOT/scripts/generate_docs.py" "$ROOT/docs" "$ROOT/diagrams"
+python3 "$ROOT/scripts/render_diagrams.py"
+
+# Tous les diagrammes, thème redux-color, haute résolution
+
+
+# Résolution 3× (retina)
+# python3 database/scripts/render_diagrams.py --scale 3
+
+# Fond transparent (utile pour Markdown GitHub qui a un thème dark)
+# python3 database/scripts/render_diagrams.py --background transparent
+
+# Seulement quelques diagrammes
+# python3 database/scripts/render_diagrams.py --only erd_complet erd_integrations
+
+
 
 echo "──── 5/9 · Annotation des déclarations dans les migrations ────"
 python3 "$ROOT/scripts/annotate_migrations.py"
