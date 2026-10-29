@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('reference/identifier-schemes')
-@Controller('v1/reference/identifier-schemes')
+@Controller('reference/identifier-schemes')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class IdentifierSchemesController {
   constructor(private readonly svc: IdentifierSchemesService) {}

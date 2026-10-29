@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('declarations/declaration-review-flags')
-@Controller('v1/declarations/declaration-review-flags')
+@Controller('declarations/declaration-review-flags')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class DeclarationReviewFlagsController {
   constructor(private readonly svc: DeclarationReviewFlagsService) {}

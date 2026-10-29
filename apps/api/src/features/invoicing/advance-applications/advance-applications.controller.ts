@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('invoicing/advance-applications')
-@Controller('v1/invoicing/advance-applications')
+@Controller('invoicing/advance-applications')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class AdvanceApplicationsController {
   constructor(private readonly svc: AdvanceApplicationsService) {}

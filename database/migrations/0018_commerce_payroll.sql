@@ -33,6 +33,7 @@ CREATE TABLE catalog_items (
   unit text,
   unit_price numeric(18,4) NOT NULL CHECK (unit_price >= 0),
   currency char(3) NOT NULL REFERENCES currencies (code),
+  image_url text CHECK (image_url IS NULL OR image_url ~ '^https://'),
   default_tax_rate_percent numeric(7,4) CHECK (default_tax_rate_percent IS NULL OR default_tax_rate_percent BETWEEN 0 AND 100),
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -44,6 +45,10 @@ CREATE INDEX catalog_items_name_trgm_idx ON catalog_items USING gin (name gin_tr
 -- BEFORE update : Met à jour updated_at à chaque modification.
 CREATE TRIGGER catalog_items_set_updated_at BEFORE UPDATE ON catalog_items FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
+COMMENT ON COLUMN catalog_items.image_url IS
+  'URL HTTPS de l''image du produit/service, affichée sur la marketplace de l''organisation (fiche article).';
+
+  
 ALTER TABLE invoice_lines
   ADD COLUMN catalog_item_id uuid,
   ADD CONSTRAINT invoice_lines_catalog_item_fk FOREIGN KEY (catalog_item_id, organization_id) REFERENCES catalog_items (id, organization_id);

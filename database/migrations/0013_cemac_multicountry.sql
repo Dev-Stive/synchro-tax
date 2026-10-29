@@ -15,6 +15,7 @@ INSERT INTO currencies (code, name, minor_unit, is_enabled) VALUES ('XAF', 'Fran
 CREATE TABLE locales (
   code text PRIMARY KEY CHECK (code ~ '^[a-z]{2,3}$'),
   name text NOT NULL,
+  logo_url text CHECK (logo_url IS NULL OR logo_url ~ '^https://'),
   is_rtl boolean NOT NULL DEFAULT false,
   is_enabled boolean NOT NULL DEFAULT true
 );
@@ -30,6 +31,7 @@ CREATE TABLE countries (
   name_en text NOT NULL,
   phone_prefix text NOT NULL CHECK (phone_prefix ~ '^\+[0-9]{1,4}$'),
   default_currency char(3) NOT NULL REFERENCES currencies (code),
+  logo_url text CHECK (logo_url IS NULL OR logo_url ~ '^https://'),
   default_locale text NOT NULL REFERENCES locales (code),
   timezone text NOT NULL,
   is_cemac boolean NOT NULL DEFAULT false,
@@ -57,11 +59,16 @@ CREATE TABLE tax_authorities (
   code text NOT NULL UNIQUE CHECK (code ~ '^[a-z0-9_]+$'),
   name text NOT NULL,
   kind text NOT NULL CHECK (kind IN ('tax','customs','social_security','treasury','other')),
+  logo_url text CHECK (logo_url IS NULL OR logo_url ~ '^https://'),
   website_url text CHECK (website_url IS NULL OR website_url ~ '^https://'),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, country_code)
 );
 CREATE INDEX tax_authorities_country_idx ON tax_authorities (country_code);
+
+COMMENT ON COLUMN tax_authorities.logo_url IS
+  'URL HTTPS du logo de l''administration fiscale. Affiché sur les obligations, déclarations et pages de paiement fiscal.';
+
 
 -- Centres de rattachement d'une administration fiscale (centre des grandes entreprises, centre des
 -- impôts, etc.). Vide : à alimenter avec l'administration.

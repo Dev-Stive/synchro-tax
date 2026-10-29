@@ -37,6 +37,7 @@ Compte de connexion d'une personne (UC-01). Ne porte aucune donnée fiscale ni c
 | `phone_e164`          | text        | oui  |                                       |                   | Personnelle | Téléphone au format E.164. Donnée personnelle. Unique parmi les comptes.                                                                          |
 | `phone_verified_at`   | timestamptz | oui  |                                       |                   | Technique   | Date et heure : phone verified.                                                                                                                   |
 | `password_hash`       | text        | oui  |                                       |                   | Secret      | Empreinte : password. Secret.                                                                                                                     |
+| `avatar_url`          | text        | oui  |                                       |                   | Technique   | URL HTTPS de l'avatar (profil utilisateur, en-tête, cartes de membre).                                                                            |
 | `status`              | user_status | non  | `'pending_verification'::user_status` |                   | Technique   | Statut de la ligne. Les transitions autorisées sont contrôlées par la base. Valeurs : pending_verification, active, locked, disabled, anonymized. |
 | `locale`              | text        | non  | `'fr'::text`                          | FK → locales.code | Technique   | Langue (code ISO 639).                                                                                                                            |
 | `failed_login_count`  | integer     | non  | `0`                                   |                   | Technique   | Nombre : failed login.                                                                                                                            |
@@ -57,6 +58,7 @@ Compte de connexion d'une personne (UC-01). Ne porte aucune donnée fiscale ni c
 
 - `users_active_needs_verified_contact` : `CHECK (((status <> 'active'::user_status) OR (email_verified_at IS NOT NULL) OR (phone_verified_at IS NOT NULL)))`
 - `users_anonymized_is_cleared` : `CHECK (((status <> 'anonymized'::user_status) OR ((email IS NULL) AND (phone_e164 IS NULL) AND (password_hash IS NULL) AND (anonymized_at IS NOT NULL))))`
+- `users_avatar_url_check` : `CHECK (((avatar_url IS NULL) OR (avatar_url ~ '^https://'::text)))`
 - `users_contact_required` : `CHECK (((email IS NOT NULL) OR (phone_e164 IS NOT NULL) OR (status = 'anonymized'::user_status)))`
 - `users_email_check` : `CHECK (((email IS NULL) OR ((email = lower(email)) AND (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text))))`
 - `users_email_verified_needs_email` : `CHECK (((email_verified_at IS NULL) OR (email IS NOT NULL)))`
@@ -143,23 +145,25 @@ Codes de vérification de contact, de récupération de compte et d'actions sens
 
 Sessions ou jetons de rafraîchissement révocables. Alimente aussi l'historique de connexion affiché dans le profil. Hypothèse H-09 (D-017 ouverte).
 
-| Colonne             | Type        | Null | Défaut              | Clés            | Sensibilité | Description                                                                                    |
-| ------------------- | ----------- | ---- | ------------------- | --------------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `id`                | uuid        | non  | `gen_random_uuid()` | PK              | Technique   | Identifiant unique de la ligne.                                                                |
-| `user_id`           | uuid        | non  |                     | FK → users.id   | Technique   | Utilisateur concerné.                                                                          |
-| `token_hash`        | text        | non  |                     | UNIQUE          | Secret      | Empreinte du jeton. Secret.                                                                    |
-| `ip_address`        | inet        | oui  |                     |                 | Personnelle | Adresse IP de la session. Donnée personnelle, à purger après la durée de conservation (D-014). |
-| `user_agent`        | text        | oui  |                     |                 | Personnelle | Navigateur ou application cliente, tronqué à 512 caractères. Donnée personnelle possible.      |
-| `created_at`        | timestamptz | non  | `now()`             |                 | Technique   | Date et heure de création.                                                                     |
-| `last_seen_at`      | timestamptz | non  | `now()`             |                 | Technique   | Dernière activité.                                                                             |
-| `expires_at`        | timestamptz | non  |                     |                 | Technique   | Date d'expiration.                                                                             |
-| `revoked_at`        | timestamptz | oui  |                     |                 | Technique   | Date de révocation.                                                                            |
-| `revocation_reason` | text        | oui  |                     |                 | Technique   | Motif de la révocation de la session.                                                          |
-| `device_id`         | uuid        | oui  |                     | FK → devices.id | Technique   | Appareil de la session.                                                                        |
+| Colonne             | Type        | Null | Défaut              | Clés                  | Sensibilité | Description                                                                                    |
+| ------------------- | ----------- | ---- | ------------------- | --------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| `id`                | uuid        | non  | `gen_random_uuid()` | PK                    | Technique   | Identifiant unique de la ligne.                                                                |
+| `user_id`           | uuid        | non  |                     | FK → users.id         | Technique   | Utilisateur concerné.                                                                          |
+| `token_hash`        | text        | non  |                     | UNIQUE                | Secret      | Empreinte du jeton. Secret.                                                                    |
+| `ip_address`        | inet        | oui  |                     |                       | Personnelle | Adresse IP de la session. Donnée personnelle, à purger après la durée de conservation (D-014). |
+| `user_agent`        | text        | oui  |                     |                       | Personnelle | Navigateur ou application cliente, tronqué à 512 caractères. Donnée personnelle possible.      |
+| `created_at`        | timestamptz | non  | `now()`             |                       | Technique   | Date et heure de création.                                                                     |
+| `last_seen_at`      | timestamptz | non  | `now()`             |                       | Technique   | Dernière activité.                                                                             |
+| `expires_at`        | timestamptz | non  |                     |                       | Technique   | Date d'expiration.                                                                             |
+| `revoked_at`        | timestamptz | oui  |                     |                       | Technique   | Date de révocation.                                                                            |
+| `revocation_reason` | text        | oui  |                     |                       | Technique   | Motif de la révocation de la session.                                                          |
+| `organization_id`   | uuid        | oui  |                     | FK → organizations.id | Technique   | Organisation propriétaire de la ligne. Sert à l'isolation entre organisations.                 |
+| `device_id`         | uuid        | oui  |                     | FK → devices.id       | Technique   | Appareil de la session.                                                                        |
 
 **Clés étrangères**
 
 - `user_sessions_device_id_fkey` : (device_id) → devices(id), suppression : NO ACTION
+- `user_sessions_organization_id_fkey` : (organization_id) → organizations(id), suppression : SET NULL
 - `user_sessions_user_id_fkey` : (user_id) → users(id), suppression : NO ACTION
 
 **Contraintes de validité**
@@ -170,6 +174,7 @@ Sessions ou jetons de rafraîchissement révocables. Alimente aussi l'historique
 
 **Index**
 
+- `user_sessions_context_org_idx` : `CREATE INDEX user_sessions_context_org_idx ON public.user_sessions USING btree (organization_id) WHERE (organization_id IS NOT NULL)`
 - `user_sessions_device_idx` : `CREATE INDEX user_sessions_device_idx ON public.user_sessions USING btree (device_id) WHERE (device_id IS NOT NULL)`
 - `user_sessions_expiry_idx` : `CREATE INDEX user_sessions_expiry_idx ON public.user_sessions USING btree (expires_at)`
 - `user_sessions_live_idx` : `CREATE INDEX user_sessions_live_idx ON public.user_sessions USING btree (user_id) WHERE (revoked_at IS NULL)`
@@ -312,6 +317,7 @@ Pays d'exercice : devise et langue par défaut, fuseau horaire, appartenance à 
 | `name_en`          | text    | non  |         |                      | Technique   | Nom en anglais.                                                   |
 | `phone_prefix`     | text    | non  |         |                      | Technique   | Indicatif téléphonique international.                             |
 | `default_currency` | char(3) | non  |         | FK → currencies.code | Technique   | Devise par défaut du pays.                                        |
+| `logo_url`         | text    | oui  |         |                      | Technique   | URL HTTPS du logo.                                                |
 | `default_locale`   | text    | non  |         | FK → locales.code    | Technique   | Langue par défaut du pays.                                        |
 | `timezone`         | text    | non  |         |                      | Technique   | Fuseau horaire (nom IANA).                                        |
 | `is_cemac`         | boolean | non  | `false` |                      | Technique   | Vrai si le pays appartient à la CEMAC.                            |
@@ -326,6 +332,7 @@ Pays d'exercice : devise et langue par défaut, fuseau horaire, appartenance à 
 **Contraintes de validité**
 
 - `countries_code_check` : `CHECK ((code ~ '^[A-Z]{2}$'::text))`
+- `countries_logo_url_check` : `CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))`
 - `countries_phone_prefix_check` : `CHECK ((phone_prefix ~ '^\+[0-9]{1,4}$'::text))`
 
 ### locales
@@ -336,12 +343,14 @@ Langues d'interface disponibles, avec le sens d'écriture (droite à gauche pour
 | ------------ | ------- | ---- | ------- | ---- | ----------- | ----------------------------------------------------------------- |
 | `code`       | text    | non  |         | PK   | Technique   | Code court stable, utilisé dans les échanges et la configuration. |
 | `name`       | text    | non  |         |      | Technique   | Nom ou libellé.                                                   |
+| `logo_url`   | text    | oui  |         |      | Technique   | URL HTTPS du logo.                                                |
 | `is_rtl`     | boolean | non  | `false` |      | Technique   | Vrai si la langue s'écrit de droite à gauche.                     |
 | `is_enabled` | boolean | non  | `true`  |      | Technique   | Vrai si l'élément est activé.                                     |
 
 **Contraintes de validité**
 
 - `locales_code_check` : `CHECK ((code ~ '^[a-z]{2,3}$'::text))`
+- `locales_logo_url_check` : `CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))`
 
 ### currencies
 
@@ -412,6 +421,7 @@ Administrations fiscales par pays (DGI et équivalents). Rattachement d'une orga
 | `code`         | text        | non  |                     | UNIQUE                                          | Technique   | Code court stable, utilisé dans les échanges et la configuration.               |
 | `name`         | text        | non  |                     |                                                 | Technique   | Nom ou libellé.                                                                 |
 | `kind`         | text        | non  |                     |                                                 | Technique   | Catégorie de l'objet. Valeurs : tax, customs, social_security, treasury, other. |
+| `logo_url`     | text        | oui  |                     |                                                 | Technique   | URL HTTPS du logo.                                                              |
 | `website_url`  | text        | oui  |                     |                                                 | Technique   | Site officiel de l'organisation.                                                |
 | `created_at`   | timestamptz | non  | `now()`             |                                                 | Technique   | Date et heure de création.                                                      |
 
@@ -427,6 +437,7 @@ Administrations fiscales par pays (DGI et équivalents). Rattachement d'une orga
 
 - `tax_authorities_code_check` : `CHECK ((code ~ '^[a-z0-9_]+$'::text))`
 - `tax_authorities_kind_check` : `CHECK ((kind = ANY (ARRAY['tax'::text, 'customs'::text, 'social_security'::text, 'treasury'::text, 'other'::text])))`
+- `tax_authorities_logo_url_check` : `CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))`
 - `tax_authorities_website_url_check` : `CHECK (((website_url IS NULL) OR (website_url ~ '^https://'::text)))`
 
 **Index**
@@ -509,6 +520,8 @@ Espace de travail d'un contribuable : personne physique (individual) ou entité 
 | `created_at`                 | timestamptz         | non  | `now()`                              |                                                          | Technique   | Date et heure de création.                                                                                                                                      |
 | `updated_at`                 | timestamptz         | non  | `now()`                              |                                                          | Technique   | Date et heure de la dernière modification.                                                                                                                      |
 | `closed_at`                  | timestamptz         | oui  |                                      |                                                          | Technique   | Date de fermeture.                                                                                                                                              |
+| `closed_by`                  | uuid                | oui  |                                      | FK → users.id                                            | Technique   | Référence vers users(id).                                                                                                                                       |
+| `closed_reason`              | text                | oui  |                                      |                                                          | Technique   | Motif de la fermeture (3–500 chars). NULL si active ou motif non renseigné.                                                                                     |
 | `tax_authority_id`           | uuid                | oui  |                                      | FK → tax_authorities.id<br>FK → tax_centres.authority_id | Technique   | Administration fiscale compétente.                                                                                                                              |
 | `tax_centre_id`              | uuid                | oui  |                                      | FK → tax_centres.id                                      | Technique   | Centre de rattachement fiscal.                                                                                                                                  |
 | `fiscal_year_start_month`    | smallint            | non  | `1`                                  |                                                          | Technique   | Mois de début de l'exercice fiscal, de 1 à 12.                                                                                                                  |
@@ -534,6 +547,7 @@ Espace de travail d'un contribuable : personne physique (individual) ou entité 
 
 - `organizations_account_plan_id_fkey` : (account_plan_id) → account_plans(id), suppression : NO ACTION
 - `organizations_base_currency_fkey` : (base_currency) → currencies(code), suppression : NO ACTION
+- `organizations_closed_by_fkey` : (closed_by) → users(id), suppression : NO ACTION
 - `organizations_country_fk` : (country_code) → countries(code), suppression : NO ACTION
 - `organizations_created_by_fkey` : (created_by) → users(id), suppression : NO ACTION
 - `organizations_tax_authority_id_fkey` : (tax_authority_id) → tax_authorities(id), suppression : NO ACTION
@@ -541,6 +555,8 @@ Espace de travail d'un contribuable : personne physique (individual) ou entité 
 
 **Contraintes de validité**
 
+- `organizations_closed_reason_check` : `CHECK (((closed_reason IS NULL) OR ((char_length(btrim(closed_reason)) >= 3) AND (char_length(closed_reason) <= 500))))`
+- `organizations_closure_consistency` : `CHECK (((closed_at IS NULL) = (closed_by IS NULL)))`
 - `organizations_contact_email_check` : `CHECK (((contact_email IS NULL) OR ((contact_email = lower(contact_email)) AND (contact_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'::text))))`
 - `organizations_contact_phone_check` : `CHECK (((contact_phone IS NULL) OR (contact_phone ~ '^\+[1-9][0-9]{7,14}$'::text)))`
 - `organizations_country_code_check` : `CHECK ((country_code ~ '^[A-Z]{2}$'::text))`
@@ -561,6 +577,7 @@ Espace de travail d'un contribuable : personne physique (individual) ou entité 
 
 **Index**
 
+- `organizations_closed_at_idx` : `CREATE INDEX organizations_closed_at_idx ON public.organizations USING btree (closed_at) WHERE (closed_at IS NOT NULL)`
 - `organizations_created_by_idx` : `CREATE INDEX organizations_created_by_idx ON public.organizations USING btree (created_by)`
 - `organizations_marketplace_idx` : `CREATE INDEX organizations_marketplace_idx ON public.organizations USING btree (sort_order, is_featured DESC, legal_name) WHERE (is_marketplace_public AND (closed_at IS NULL))`
 - `organizations_slug_key` : `CREATE UNIQUE INDEX organizations_slug_key ON public.organizations USING btree (slug) WHERE ((slug IS NOT NULL) AND (closed_at IS NULL))`
@@ -569,6 +586,7 @@ Espace de travail d'un contribuable : personne physique (individual) ou entité 
 
 - `organizations_base_currency_guard`
 - `organizations_close_identifiers`
+- `organizations_close_pending_invitations`
 - `organizations_marketplace_publish` : BEFORE UPDATE → `organizations_marketplace_publish_guard()`
 - `organizations_row_version` : BEFORE UPDATE → `bump_row_version()`
 - `organizations_set_updated_at` : BEFORE UPDATE → `set_updated_at()`
@@ -1061,6 +1079,7 @@ Clients et fournisseurs dans une seule table avec indicateurs de rôle (H-05, D-
 | `email`                 | text        | oui  |                     |                                                      | Personnelle | Adresse de courriel en minuscules. Donnée personnelle.                                                                                                                                                                                  |
 | `city`                  | text        | oui  |                     |                                                      | Personnelle | Ville. Donnée personnelle quand elle se rapporte à une personne.                                                                                                                                                                        |
 | `address`               | text        | oui  |                     |                                                      | Personnelle | Adresse postale. Donnée personnelle.                                                                                                                                                                                                    |
+| `logo_url`              | text        | oui  |                     |                                                      | Technique   | URL HTTPS du logo.                                                                                                                                                                                                                      |
 | `tax_identifier`        | text        | oui  |                     |                                                      | Technique   | Identifiant fiscal du tiers, selon son schéma. Donnée personnelle.                                                                                                                                                                      |
 | `notes`                 | text        | oui  |                     |                                                      | Technique   | Notes libres.                                                                                                                                                                                                                           |
 | `created_at`            | timestamptz | non  | `now()`             |                                                      | Technique   | Date et heure de création.                                                                                                                                                                                                              |
@@ -1091,6 +1110,7 @@ Clients et fournisseurs dans une seule table avec indicateurs de rôle (H-05, D-
 - `business_parties_email_check` : `CHECK (((email IS NULL) OR (email = lower(email))))`
 - `business_parties_has_role` : `CHECK ((is_customer OR is_supplier))`
 - `business_parties_identifier_pair` : `CHECK (((tax_identifier IS NULL) = (tax_identifier_scheme IS NULL)))`
+- `business_parties_logo_url_check` : `CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))`
 - `business_parties_name_check` : `CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 250)))`
 - `business_parties_niu_check` : `CHECK (((tax_identifier IS NULL) OR ((tax_identifier = upper(tax_identifier)) AND (tax_identifier ~ '^[A-Z0-9]{5,30}$'::text))))`
 - `business_parties_phone_check` : `CHECK (((phone IS NULL) OR (phone ~ '^\+[1-9][0-9]{7,14}$'::text)))`
@@ -1123,6 +1143,7 @@ Catalogue des produits et services d'une organisation, repris dans les lignes de
 | `unit`                     | text              | oui  |                     |                                                      | Technique   | Unité de vente.                                                                                              |
 | `unit_price`               | numeric(18,4)     | non  |                     |                                                      | Financière  | Prix unitaire.                                                                                               |
 | `currency`                 | char(3)           | non  |                     | FK → currencies.code                                 | Technique   | Devise du montant (code ISO 4217).                                                                           |
+| `image_url`                | text              | oui  |                     |                                                      | Technique   | URL HTTPS de l'image du produit/service (fiche catalogue et marketplace).                                    |
 | `default_tax_rate_percent` | numeric(7,4)      | oui  |                     |                                                      | Financière  | Taux de taxe proposé par défaut, en pourcentage. Provient d'un référentiel validé ou d'une saisie explicite. |
 | `is_active`                | boolean           | non  | `true`              |                                                      | Technique   | Vrai si l'élément est utilisable.                                                                            |
 | `created_at`               | timestamptz       | non  | `now()`             |                                                      | Technique   | Date et heure de création.                                                                                   |
@@ -1140,6 +1161,7 @@ Catalogue des produits et services d'une organisation, repris dans les lignes de
 **Contraintes de validité**
 
 - `catalog_items_default_tax_rate_percent_check` : `CHECK (((default_tax_rate_percent IS NULL) OR ((default_tax_rate_percent >= (0)::numeric) AND (default_tax_rate_percent <= (100)::numeric))))`
+- `catalog_items_image_url_check` : `CHECK (((image_url IS NULL) OR (image_url ~ '^https://'::text)))`
 - `catalog_items_name_check` : `CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 200)))`
 - `catalog_items_sku_check` : `CHECK (((sku IS NULL) OR (sku ~ '^[A-Za-z0-9._-]{1,40}$'::text)))`
 - `catalog_items_unit_price_check` : `CHECK ((unit_price >= (0)::numeric))`
@@ -3277,6 +3299,8 @@ Annuaire des applications : connecteurs, extensions et applications personnalis�
 | `developer_name`          | text        | non  |                     |                               | Technique   | Éditeur de l'application.                                                                                                              |
 | `summary`                 | text        | non  |                     |                               | Technique   | Résumé court affiché dans l'annuaire.                                                                                                  |
 | `description`             | text        | oui  |                     |                               | Technique   | Texte descriptif.                                                                                                                      |
+| `logo_url`                | text        | oui  |                     |                               | Technique   | URL HTTPS du logo.                                                                                                                     |
+| `cover_url`               | text        | oui  |                     |                               | Technique   | URL HTTPS de l'image de couverture (optionnel).                                                                                        |
 | `kind`                    | text        | non  |                     |                               | Technique   | Catégorie de l'objet. Valeurs : connector, extension, custom.                                                                          |
 | `visibility`              | text        | non  |                     |                               | Technique   | Publique, privée à une organisation ou personnalisée pour une organisation. Valeurs : public, private, custom.                         |
 | `status`                  | text        | non  | `'draft'::text`     |                               | Technique   | Statut de la ligne. Les transitions autorisées sont contrôlées par la base. Valeurs : draft, in_review, published, suspended, retired. |
@@ -3302,8 +3326,10 @@ Annuaire des applications : connecteurs, extensions et applications personnalis�
 
 - `app_listings_code_check` : `CHECK ((code ~ '^[a-z0-9_-]{3,60}$'::text))`
 - `app_listings_connector_has_provider` : `CHECK (((kind = 'connector'::text) = (integration_provider_id IS NOT NULL)))`
+- `app_listings_cover_url_check` : `CHECK (((cover_url IS NULL) OR (cover_url ~ '^https://'::text)))`
 - `app_listings_homepage_url_check` : `CHECK (((homepage_url IS NULL) OR (homepage_url ~ '^https://'::text)))`
 - `app_listings_kind_check` : `CHECK ((kind = ANY (ARRAY['connector'::text, 'extension'::text, 'custom'::text])))`
+- `app_listings_logo_url_check` : `CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))`
 - `app_listings_name_check` : `CHECK (((char_length(btrim(name)) >= 2) AND (char_length(btrim(name)) <= 120)))`
 - `app_listings_privacy_policy_url_check` : `CHECK (((privacy_policy_url IS NULL) OR (privacy_policy_url ~ '^https://'::text)))`
 - `app_listings_private_needs_owner` : `CHECK (((visibility = 'public'::text) OR (owner_organization_id IS NOT NULL)))`

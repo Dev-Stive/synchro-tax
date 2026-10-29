@@ -52,6 +52,7 @@ export interface SessionRow {
   revokedAt: Date | null;
   revocationReason: string | null;
   deviceId: string | null;
+  organizationId: string | null;
 }
 
 /**
@@ -67,6 +68,7 @@ const SELECT_COLUMNS = `
   revoked_at               AS "revokedAt",
   revocation_reason        AS "revocationReason",
   device_id                AS "deviceId"
+  organization_id          AS "organizationId"
 `;
 
 /**
@@ -84,6 +86,10 @@ export interface CreateSessionInput {
   userAgent: string | null;
   /** UUID de l'appareil (si l'appareil a été enregistré via `devices`). */
   deviceId: string | null;
+  /**
+   * UUID de l'organisation
+   */
+  organizationId: string | null;
   /** Expiration absolue de la session. */
   expiresAt: Date;
 }
@@ -164,8 +170,8 @@ export class SessionsRepository extends SqlRepository {
     const row = await this.queryOne<SessionRow>(
       ctx,
       `INSERT INTO user_sessions
-         (user_id, token_hash, ip_address, user_agent, device_id, expires_at)
-       VALUES ($1, $2, $3::inet, $4, $5, $6)
+         (user_id, token_hash, ip_address, user_agent, device_id, organization_id, expires_at)
+       VALUES ($1, $2, $3::inet, $4, $5, $6, $7)
        RETURNING ${SELECT_COLUMNS}`,
       [
         input.userId,
@@ -173,6 +179,7 @@ export class SessionsRepository extends SqlRepository {
         input.ipAddress,
         input.userAgent,
         input.deviceId,
+        input.organizationId,
         input.expiresAt,
       ],
     );

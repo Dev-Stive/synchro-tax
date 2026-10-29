@@ -62,6 +62,8 @@ export interface CreateForUserInput {
   userAgent: string | null;
   /** UUID de l'appareil (nullable). */
   deviceId: string | null;
+  /** UUID de l'organisation (nullable). */
+  organizationId: string | null;
   /** TTL absolu de la session (secondes). */
   ttlSeconds: number;
 }
@@ -238,6 +240,7 @@ export class SessionsService {
       ipAddress: input.ipAddress,
       userAgent: input.userAgent,
       deviceId: input.deviceId,
+      organizationId: input.organizationId,
       expiresAt,
     });
 
@@ -271,6 +274,7 @@ export class SessionsService {
       revokedAt: row.revokedAt?.toISOString() ?? null,
       revocationReason: row.revocationReason,
       deviceId: row.deviceId,
+      organizationId: row.organizationId,
       isCurrent: currentSessionId !== null && row.id === currentSessionId,
     };
   }

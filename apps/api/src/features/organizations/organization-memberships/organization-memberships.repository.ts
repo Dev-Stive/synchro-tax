@@ -1,65 +1,91 @@
 /**
- * Rôle : Dépôt SQL de la table `organization_memberships` (feature organizations). Seul point d'accès à la table depuis l'API. Toutes les requêtes passent par TenantContextRunner pour que la RLS isole les données entre organisations. Colonnes protégées en écriture : id, organization_id, created_at, created_by, row_version. Retourne des rows typés (jamais de SELECT * non filtré).
+ * Rôle : Dépôt SQL de la table `organization_memberships` (feature
+ * organizations). Seul point d'accès à la table depuis l'API.
+ *
+ * ⚠️ **Table org-scoped** — la RLS filtre par
+ *    `organization_id = ANY(app_organization_ids())`. Le
+ *    `TenantContextRunner` positionne les deux variables de session
+ *    nécessaires.
+ *
+ * ⚠️ **Unicité `(organization_id, user_id)`** — contrainte
+ *    `organization_memberships_organization_id_user_id_key` (0003).
+ *    Un `create` sur un couple existant → SQLSTATE 23505 → 409.
+ *
+ * ⚠️ **Trigger `organization_memberships_keep_owner`** — refuse la
+ *    révocation du dernier `org_owner` actif. Le service doit
+ *    pré-vérifier via `countActiveOwners` pour retourner un message
+ *    d'erreur clair AVANT l'UPDATE.
  *
  * Dépend de :
- *   - apps/api/src/database/sql-repository.ts
- *   - apps/api/src/database/tenant-context.ts
+ *   - `apps/api/src/database/sql-repository.ts`
+ *   - `apps/api/src/database/tenant-context.ts`
  *
- * Ressources DB touchées : organization_memberships
- *
- * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<OrganizationMembershipsRow | null>
- *   - list(ctx: TenantContext, limit = 50, cursor?: string): Promise<{rows: OrganizationMembershipsRow[], nextCursor: string | null}>
- *   - create(ctx: TenantContext, dto: CreateOrganizationMembershipsDto): Promise<OrganizationMembershipsRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateOrganizationMembershipsDto, rowVersion: number): Promise<OrganizationMembershipsRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
+ * Ressources DB touchées : `organization_memberships`.
  *
  * À respecter :
- *   - SELECT/INSERT/UPDATE/DELETE toujours paramétrés ($1, $2) — jamais d'interpolation.
- *   - Verrou optimiste : UPDATE ... WHERE id = $1 AND row_version = $2, échec → 409.
- *   - RLS appliquée par la base — set_config('app.organization_ids') fait par TenantContextRunner.
- *   - Pagination par curseur (clé composite created_at DESC, id) — pas OFFSET.
- *   - Mappe les codes SQLSTATE via pgErrorToHttp() — jamais de message PG brut remonté.
+ *   - Jamais d'interpolation : `$1`, `$2`, … — protection SQL + RLS.
+ *   - `SELECT` explicite des colonnes.
+ *   - Un `UPDATE` ne touche qu'un membership (`WHERE id = $n`).
+ *   - `status='revoked'` posé avec `revoked_at` + `revoked_by` ensemble
+ *     (CHECK `organization_memberships_revocation`).
  *
- * Migrations d'origine : 0003_organizations_access
+ * Migrations d'origine : `0003_organizations_access`
  */
+
 import { Injectable } from '@nestjs/common';
 
+import {
+  buildCursorClause,
+  encodeCursor,
+} from '../../../common/pagination/cursor';
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
-
-/** Row typé de la table organization_memberships. */
-export interface OrganizationMembershipsRow {
-  id: string;
-  organization_id: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
-}
+import type {
+  ListMembershipsQuery,
+  MembershipStatus,
+} from './organization-memberships.dto';
 
 /**
- * Dépôt SQL de la table `organization_memberships`.
- * Les requêtes utilisent les helpers de SqlRepository et son runner RLS.
+ * Row typée d'un membership.
  */
+export interface OrganizationMembershipsRow {
+  id: string;
+  organizationId: string;
+  userId: string;
+  status: MembershipStatus;
+  joinedAt: Date;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+  createdAt: Date;
+}
+
+/** Colonnes sélectionnées par les SELECT du dépôt. */
+const SELECT_COLUMNS = `
+  id,
+  organization_id    AS "organizationId",
+  user_id            AS "userId",
+  status::text       AS status,
+  joined_at          AS "joinedAt",
+  revoked_at         AS "revokedAt",
+  revoked_by         AS "revokedBy",
+  created_at         AS "createdAt"
+`;
+
 @Injectable()
 export class OrganizationMembershipsRepository extends SqlRepository {
-  /**
-   * Injecte le runner transactionnel partagé par le module base de données.
-   *
-   * @param runner Exécuteur utilisant le pool PostgreSQL Nest partagé
-   */
   constructor(runner: TenantContextRunner) {
     super(runner);
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
+
   /**
-   * Cherche une ligne par identifiant.
+   * Cherche un membership par ID (RLS normale).
    *
-   * @param ctx Contexte tenant (RLS)
-   * @param id UUID de la ligne
-   * @returns La ligne trouvée, ou null
+   * @returns La row, ou `null` si introuvable ou hors périmètre org
    */
   async findById(
     ctx: TenantContext,
@@ -67,27 +93,190 @@ export class OrganizationMembershipsRepository extends SqlRepository {
   ): Promise<OrganizationMembershipsRow | null> {
     return this.queryOne<OrganizationMembershipsRow>(
       ctx,
-      'SELECT * FROM organization_memberships WHERE id = $1',
+      `SELECT ${SELECT_COLUMNS}
+         FROM organization_memberships
+        WHERE id = $1`,
       [id],
     );
   }
 
   /**
-   * Liste paginée.
+   * Cherche l'appartenance active d'un utilisateur dans une organisation.
    *
-   * @param ctx Contexte tenant
-   * @param limit Nombre max (défaut 50, max 200)
+   * Utilisé par :
+   *   - `LoginByOrgUseCase` (flag `isStaff`)
+   *   - `AcceptInvitationUseCase` (anti-doublon staff)
+   *   - `RegisterForOrgUseCase` (garde-fou : ne pas créer de business
+   *     party pour un compte déjà staff)
+   *
+   * ⚠️ Retourne `null` si aucune appartenance **active** — un staff
+   *    `suspended` ou `revoked` n'est pas considéré staff.
+   *
+   * @param ctx            Contexte tenant
+   * @param organizationId UUID de l'organisation
+   * @param userId         UUID du compte
+   * @returns `{ id, status }` si actif, `null` sinon
    */
-  async list(
+  async findByOrgAndUser(
     ctx: TenantContext,
-    limit = 50,
-  ): Promise<OrganizationMembershipsRow[]> {
-    return this.query<OrganizationMembershipsRow>(
+    organizationId: string,
+    userId: string,
+  ): Promise<{ id: string; status: MembershipStatus } | null> {
+    return this.queryOne<{ id: string; status: MembershipStatus }>(
       ctx,
-      'SELECT * FROM organization_memberships ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `SELECT id, status::text AS status
+         FROM organization_memberships
+        WHERE organization_id = $1
+          AND user_id = $2
+          AND status = 'active'
+        LIMIT 1`,
+      [organizationId, userId],
     );
   }
 
-  // TODO: create/update/delete selon caps de la feature
+  /**
+   * Liste paginée des memberships d'une organisation. Tri
+   * `(created_at DESC, id DESC)` — clé composite stable et opaque.
+   *
+   * Filtre optionnel par `status`. Par défaut, liste TOUS les
+   * memberships (actifs, suspendus, révoqués).
+   *
+   * @returns `{ rows, nextCursor }` — `nextCursor` null si dernière page
+   */
+  async listByOrganization(
+    ctx: TenantContext,
+    organizationId: string,
+    query: ListMembershipsQuery,
+  ): Promise<{
+    rows: OrganizationMembershipsRow[];
+    nextCursor: string | null;
+  }> {
+    const where: string[] = [`organization_id = $1`];
+    const params: unknown[] = [organizationId];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.status) {
+      where.push(`status = ${addParam(query.status)}::membership_status`);
+    }
+
+    const cursorClause = buildCursorClause(query.cursor, params.length + 1);
+    if (cursorClause) {
+      where.push(cursorClause.where);
+      params.push(...cursorClause.params);
+    }
+
+    const limitParam = addParam(query.limit + 1);
+
+    const rows = await this.query<OrganizationMembershipsRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS}
+         FROM organization_memberships
+        WHERE ${where.join(' AND ')}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ${limitParam}`,
+      params,
+    );
+
+    const hasMore = rows.length > query.limit;
+    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+        : null;
+
+    return { rows: pageRows, nextCursor };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ÉCRITURE
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Crée un membership `active` (utilisé par `AcceptInvitationUseCase`
+   * pour `invitation_kind='staff'`).
+   *
+   * ⚠️ Contrainte `organization_memberships_organization_id_user_id_key`
+   *    (0003) : un doublon `(org, user)` → SQLSTATE 23505 → 409.
+   *
+   * ⚠️ Le membership est créé en `active` — la phase d'acceptation
+   *    d'invitation est réputée validée (le jeton a été vérifié).
+   *
+   * @returns La row créée
+   * @throws Error si INSERT sans RETURNING (anormal)
+   */
+  async create(
+    ctx: TenantContext,
+    input: { organizationId: string; userId: string },
+  ): Promise<OrganizationMembershipsRow> {
+    const row = await this.queryOne<OrganizationMembershipsRow>(
+      ctx,
+      `INSERT INTO organization_memberships (organization_id, user_id, status)
+       VALUES ($1, $2, 'active'::membership_status)
+       RETURNING ${SELECT_COLUMNS}`,
+      [input.organizationId, input.userId],
+    );
+    if (!row) {
+      throw new Error('organization_memberships: INSERT sans RETURNING');
+    }
+    return row;
+  }
+
+  /**
+   * Change le statut d'un membership (suspend / réactive).
+   *
+   * ⚠️ Ne positionne PAS `revoked_at` / `revoked_by` — utiliser
+   *    `revoke()` pour une révocation. Cette méthode gère uniquement
+   *    la bascule `active ↔ suspended`.
+   *
+   * ⚠️ La validation des transitions est la responsabilité du service
+   *    (`OrganizationMembershipsService.updateStatus`).
+   *
+   * @returns La row mise à jour, ou `null` si introuvable
+   */
+  async updateStatus(
+    ctx: TenantContext,
+    id: string,
+    status: MembershipStatus,
+  ): Promise<OrganizationMembershipsRow | null> {
+    return this.queryOne<OrganizationMembershipsRow>(
+      ctx,
+      `UPDATE organization_memberships
+          SET status = $1::membership_status
+        WHERE id = $2
+          AND status <> 'revoked'::membership_status
+        RETURNING ${SELECT_COLUMNS}`,
+      [status, id],
+    );
+  }
+
+  /**
+   * Révoque un membership (terminal — pas de résurrection).
+   *
+   * ⚠️ Trigger `organization_memberships_keep_owner` refuse la
+   *    révocation du dernier `org_owner` actif → 23514 CHECK violation
+   *    → 409 (mappé par le filtre global).
+   *
+   * @returns La row révoquée, ou `null` si introuvable ou déjà révoquée
+   */
+  async revoke(
+    ctx: TenantContext,
+    id: string,
+    revokedBy: string,
+  ): Promise<OrganizationMembershipsRow | null> {
+    return this.queryOne<OrganizationMembershipsRow>(
+      ctx,
+      `UPDATE organization_memberships
+          SET status = 'revoked'::membership_status,
+              revoked_at = now(),
+              revoked_by = $1
+        WHERE id = $2
+          AND status <> 'revoked'::membership_status
+        RETURNING ${SELECT_COLUMNS}`,
+      [revokedBy, id],
+    );
+  }
 }

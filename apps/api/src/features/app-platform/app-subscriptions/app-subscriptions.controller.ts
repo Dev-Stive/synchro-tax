@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('app-platform/app-subscriptions')
-@Controller('v1/app-platform/app-subscriptions')
+@Controller('app-platform/app-subscriptions')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class AppSubscriptionsController {
   constructor(private readonly svc: AppSubscriptionsService) {}

@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('tax/organization-regime-assignments')
-@Controller('v1/tax/organization-regime-assignments')
+@Controller('tax/organization-regime-assignments')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class OrganizationRegimeAssignmentsController {
   constructor(private readonly svc: OrganizationRegimeAssignmentsService) {}

@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('invoicing/invoice-payments')
-@Controller('v1/invoicing/invoice-payments')
+@Controller('invoicing/invoice-payments')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class InvoicePaymentsController {
   constructor(private readonly svc: InvoicePaymentsService) {}

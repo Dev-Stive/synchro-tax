@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('reference/countries')
-@Controller('v1/reference/countries')
+@Controller('reference/countries')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class CountriesController {
   constructor(private readonly svc: CountriesService) {}

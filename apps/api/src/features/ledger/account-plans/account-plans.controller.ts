@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('ledger/account-plans')
-@Controller('v1/ledger/account-plans')
+@Controller('ledger/account-plans')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class AccountPlansController {
   constructor(private readonly svc: AccountPlansService) {}

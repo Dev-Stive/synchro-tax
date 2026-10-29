@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('notifications/notifications')
-@Controller('v1/notifications/notifications')
+@Controller('notifications/notifications')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class NotificationsController {
   constructor(private readonly svc: NotificationsService) {}

@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('compliance/data-requests')
-@Controller('v1/compliance/data-requests')
+@Controller('compliance/data-requests')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class DataRequestsController {
   constructor(private readonly svc: DataRequestsService) {}

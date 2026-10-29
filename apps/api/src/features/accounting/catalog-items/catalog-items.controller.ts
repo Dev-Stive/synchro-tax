@@ -39,8 +39,8 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Contrôleur HTTP de `catalog_items`.
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
-@ApiTags('accounting/catalog-items')
-@Controller('v1/accounting/catalog-items')
+@ApiTags('catalog-items')
+@Controller('accounting/catalog-items')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class CatalogItemsController {
   constructor(private readonly svc: CatalogItemsService) {}

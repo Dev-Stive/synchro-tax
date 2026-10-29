@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('treasury/import-rows')
-@Controller('v1/treasury/import-rows')
+@Controller('treasury/import-rows')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class ImportRowsController {
   constructor(private readonly svc: ImportRowsService) {}

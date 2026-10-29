@@ -28,6 +28,7 @@ import {
   ListMarketplaceQuerySchema,
   ListMarketplaceResponseDto,
   PublicOrganizationDto,
+  ListMarketplaceQueryDto,
   type ListMarketplaceQuery,
 } from './marketplace.dto';
 import { MarketplaceService } from './marketplace.service';
@@ -35,7 +36,7 @@ import { MarketplaceService } from './marketplace.service';
 const ANON_CTX: TenantContext = { userId: null, organizationIds: [] };
 
 @ApiTags('marketplace')
-@Controller('v1/marketplace')
+@Controller('marketplace')
 export class MarketplaceController {
   constructor(private readonly marketplace: MarketplaceService) {}
 
@@ -47,11 +48,7 @@ export class MarketplaceController {
       'Retourne les organisations dont `is_marketplace_public = TRUE`. ' +
       'Pagination par curseur (`nextCursor`).',
   })
-  @ApiQuery({ name: 'countryCode', required: false, example: 'CM' })
-  @ApiQuery({ name: 'featured', required: false, example: 'true' })
-  @ApiQuery({ name: 'search', required: false, example: 'acme' })
-  @ApiQuery({ name: 'cursor', required: false, format: 'uuid' })
-  @ApiQuery({ name: 'limit', required: false, example: 20 })
+  @ApiQuery({ type: ListMarketplaceQueryDto })
   @ApiResponse({ status: 200, type: ListMarketplaceResponseDto })
   async list(
     @Query(new ZodValidationPipe(ListMarketplaceQuerySchema))

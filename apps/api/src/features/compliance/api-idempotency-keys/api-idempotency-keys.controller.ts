@@ -5,7 +5,7 @@ import { ApiIdempotencyKeysService } from './api-idempotency-keys.service';
 import type { TenantContext } from '../../../database/tenant-context';
 
 /** Contrôleur api_idempotency_keys — permissions vérifiées côté serveur. */
-@Controller('v1/compliance/api-idempotency-keys')
+@Controller('compliance/api-idempotency-keys')
 @UseGuards(SessionGuard, PermissionsGuard)
 export class ApiIdempotencyKeysController {
   constructor(private readonly service: ApiIdempotencyKeysService) {}

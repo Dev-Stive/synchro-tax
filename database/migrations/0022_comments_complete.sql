@@ -283,6 +283,8 @@ COMMENT ON COLUMN app_listings.name IS $c$Nom ou libellé.$c$;
 COMMENT ON COLUMN app_listings.developer_name IS $c$Éditeur de l'application.$c$;
 COMMENT ON COLUMN app_listings.summary IS $c$Résumé court affiché dans l'annuaire.$c$;
 COMMENT ON COLUMN app_listings.description IS $c$Texte descriptif.$c$;
+COMMENT ON COLUMN app_listings.logo_url IS $c$URL HTTPS du logo.$c$;
+COMMENT ON COLUMN app_listings.cover_url IS $c$URL HTTPS de l'image de couverture (optionnel).$c$;
 COMMENT ON COLUMN app_listings.kind IS $c$Catégorie de l'objet. Valeurs : connector, extension, custom.$c$;
 COMMENT ON COLUMN app_listings.visibility IS $c$Publique, privée à une organisation ou personnalisée pour une organisation. Valeurs : public, private, custom.$c$;
 COMMENT ON COLUMN app_listings.status IS $c$Statut de la ligne. Les transitions autorisées sont contrôlées par la base. Valeurs : draft, in_review, published, suspended, retired.$c$;
@@ -352,6 +354,7 @@ COMMENT ON COLUMN business_parties.phone IS $c$Téléphone au format E.164. Donn
 COMMENT ON COLUMN business_parties.email IS $c$Adresse de courriel en minuscules. Donnée personnelle.$c$;
 COMMENT ON COLUMN business_parties.city IS $c$Ville. Donnée personnelle quand elle se rapporte à une personne.$c$;
 COMMENT ON COLUMN business_parties.address IS $c$Adresse postale. Donnée personnelle.$c$;
+COMMENT ON COLUMN business_parties.logo_url IS $c$URL HTTPS du logo.$c$;
 COMMENT ON COLUMN business_parties.tax_identifier IS $c$Identifiant fiscal du tiers, selon son schéma. Donnée personnelle.$c$;
 COMMENT ON COLUMN business_parties.notes IS $c$Notes libres.$c$;
 COMMENT ON COLUMN business_parties.created_at IS $c$Date et heure de création.$c$;
@@ -369,6 +372,7 @@ COMMENT ON COLUMN catalog_items.description IS $c$Texte descriptif.$c$;
 COMMENT ON COLUMN catalog_items.unit IS $c$Unité de vente.$c$;
 COMMENT ON COLUMN catalog_items.unit_price IS $c$Prix unitaire.$c$;
 COMMENT ON COLUMN catalog_items.currency IS $c$Devise du montant (code ISO 4217).$c$;
+COMMENT ON COLUMN catalog_items.image_url IS $c$URL HTTPS de l'image du produit/service (fiche catalogue et marketplace).$c$;
 COMMENT ON COLUMN catalog_items.default_tax_rate_percent IS $c$Taux de taxe proposé par défaut, en pourcentage. Provient d'un référentiel validé ou d'une saisie explicite.$c$;
 COMMENT ON COLUMN catalog_items.is_active IS $c$Vrai si l'élément est utilisable.$c$;
 COMMENT ON COLUMN catalog_items.created_at IS $c$Date et heure de création.$c$;
@@ -378,6 +382,7 @@ COMMENT ON COLUMN countries.name_fr IS $c$Nom en français.$c$;
 COMMENT ON COLUMN countries.name_en IS $c$Nom en anglais.$c$;
 COMMENT ON COLUMN countries.phone_prefix IS $c$Indicatif téléphonique international.$c$;
 COMMENT ON COLUMN countries.default_currency IS $c$Devise par défaut du pays.$c$;
+COMMENT ON COLUMN countries.logo_url IS $c$URL HTTPS du logo.$c$;
 COMMENT ON COLUMN countries.default_locale IS $c$Langue par défaut du pays.$c$;
 COMMENT ON COLUMN countries.timezone IS $c$Fuseau horaire (nom IANA).$c$;
 COMMENT ON COLUMN countries.is_cemac IS $c$Vrai si le pays appartient à la CEMAC.$c$;
@@ -807,6 +812,7 @@ COMMENT ON COLUMN ledger_accounts.is_postable IS $c$Vrai si le compte accepte de
 COMMENT ON COLUMN ledger_accounts.is_active IS $c$Vrai si l'élément est utilisable.$c$;
 COMMENT ON COLUMN locales.code IS $c$Code court stable, utilisé dans les échanges et la configuration.$c$;
 COMMENT ON COLUMN locales.name IS $c$Nom ou libellé.$c$;
+COMMENT ON COLUMN locales.logo_url IS $c$URL HTTPS du logo.$c$;
 COMMENT ON COLUMN locales.is_rtl IS $c$Vrai si la langue s'écrit de droite à gauche.$c$;
 COMMENT ON COLUMN locales.is_enabled IS $c$Vrai si l'élément est activé.$c$;
 COMMENT ON COLUMN message_templates.id IS $c$Identifiant unique de la ligne.$c$;
@@ -950,6 +956,8 @@ COMMENT ON COLUMN organizations.created_by IS $c$Utilisateur qui a créé la lig
 COMMENT ON COLUMN organizations.created_at IS $c$Date et heure de création.$c$;
 COMMENT ON COLUMN organizations.updated_at IS $c$Date et heure de la dernière modification.$c$;
 COMMENT ON COLUMN organizations.closed_at IS $c$Date de fermeture.$c$;
+COMMENT ON COLUMN organizations.closed_by IS $c$Référence vers users(id).$c$;
+COMMENT ON COLUMN organizations.closed_reason IS $c$Motif de la fermeture (3–500 chars). NULL si active ou motif non renseigné.$c$;
 COMMENT ON COLUMN organizations.tax_authority_id IS $c$Administration fiscale compétente.$c$;
 COMMENT ON COLUMN organizations.tax_centre_id IS $c$Centre de rattachement fiscal.$c$;
 COMMENT ON COLUMN organizations.fiscal_year_start_month IS $c$Mois de début de l'exercice fiscal, de 1 à 12.$c$;
@@ -1089,6 +1097,7 @@ COMMENT ON COLUMN tax_authorities.country_code IS $c$Code pays ISO 3166-1 alpha-
 COMMENT ON COLUMN tax_authorities.code IS $c$Code court stable, utilisé dans les échanges et la configuration.$c$;
 COMMENT ON COLUMN tax_authorities.name IS $c$Nom ou libellé.$c$;
 COMMENT ON COLUMN tax_authorities.kind IS $c$Catégorie de l'objet. Valeurs : tax, customs, social_security, treasury, other.$c$;
+COMMENT ON COLUMN tax_authorities.logo_url IS $c$URL HTTPS du logo.$c$;
 COMMENT ON COLUMN tax_authorities.website_url IS $c$Site officiel de l'organisation.$c$;
 COMMENT ON COLUMN tax_authorities.created_at IS $c$Date et heure de création.$c$;
 COMMENT ON COLUMN tax_calculation_entries.calculation_id IS $c$Référence vers tax_calculations(id).$c$;
@@ -1175,6 +1184,7 @@ COMMENT ON COLUMN user_sessions.last_seen_at IS $c$Dernière activité.$c$;
 COMMENT ON COLUMN user_sessions.expires_at IS $c$Date d'expiration.$c$;
 COMMENT ON COLUMN user_sessions.revoked_at IS $c$Date de révocation.$c$;
 COMMENT ON COLUMN user_sessions.revocation_reason IS $c$Motif de la révocation de la session.$c$;
+COMMENT ON COLUMN user_sessions.organization_id IS $c$Organisation propriétaire de la ligne. Sert à l'isolation entre organisations.$c$;
 COMMENT ON COLUMN user_sessions.device_id IS $c$Appareil de la session.$c$;
 COMMENT ON COLUMN users.id IS $c$Identifiant unique de la ligne.$c$;
 COMMENT ON COLUMN users.full_name IS $c$Nom complet. Donnée personnelle.$c$;
@@ -1183,6 +1193,7 @@ COMMENT ON COLUMN users.email_verified_at IS $c$Date et heure : email verified.$
 COMMENT ON COLUMN users.phone_e164 IS $c$Téléphone au format E.164. Donnée personnelle. Unique parmi les comptes.$c$;
 COMMENT ON COLUMN users.phone_verified_at IS $c$Date et heure : phone verified.$c$;
 COMMENT ON COLUMN users.password_hash IS $c$Empreinte : password. Secret.$c$;
+COMMENT ON COLUMN users.avatar_url IS $c$URL HTTPS de l'avatar (profil utilisateur, en-tête, cartes de membre).$c$;
 COMMENT ON COLUMN users.status IS $c$Statut de la ligne. Les transitions autorisées sont contrôlées par la base. Valeurs : pending_verification, active, locked, disabled, anonymized.$c$;
 COMMENT ON COLUMN users.locale IS $c$Langue (code ISO 639).$c$;
 COMMENT ON COLUMN users.failed_login_count IS $c$Nombre : failed login.$c$;
@@ -1293,6 +1304,7 @@ COMMENT ON FUNCTION metafield_value_guard() IS $c$Vérifie le type de la valeur,
 COMMENT ON FUNCTION next_sequence_value(p_organization uuid, p_key text, p_year integer) IS $c$Retourne le prochain numéro d'une séquence par organisation, clé et année, sans doublon en cas d'appels simultanés.$c$;
 COMMENT ON FUNCTION organization_base_currency_guard() IS $c$La devise de référence ne change plus dès que l'organisation a des données comptables.$c$;
 COMMENT ON FUNCTION organization_close_identifiers() IS $c$Libère les identifiants d'une organisation clôturée.$c$;
+COMMENT ON FUNCTION organization_close_pending_invitations() IS $c$Révoque les invitations en attente à la clorganizations_close_pending_invitatioôture de l'organisation.$c$;
 COMMENT ON FUNCTION organization_identifier_guard() IS $c$Un identifiant respecte le schéma de son pays et le format confirmé.$c$;
 COMMENT ON FUNCTION organization_keeps_owner() IS $c$Une organisation conserve toujours un propriétaire actif.$c$;
 COMMENT ON FUNCTION organization_obligation_guard() IS $c$Une obligation utilise une règle du bon type et du pays de l'organisation.$c$;
@@ -1454,6 +1466,7 @@ COMMENT ON TRIGGER organization_obligations_guard ON organization_obligations IS
 COMMENT ON TRIGGER organization_verifications_append_only ON organization_verifications IS $c$BEFORE delete or update : Refuse toute modification ou suppression : sert aux tables en ajout seul.$c$;
 COMMENT ON TRIGGER organizations_base_currency_guard ON organizations IS $c$BEFORE update of base_currency : La devise de référence ne change plus dès que l'organisation a des données comptables.$c$;
 COMMENT ON TRIGGER organizations_close_identifiers ON organizations IS $c$AFTER update of closed_at : Libère les identifiants d'une organisation clôturée.$c$;
+COMMENT ON TRIGGER organizations_close_pending_invitations ON organizations IS $c$AFTER update of closed_at : Révoque les invitations en attente à la clorganizations_close_pending_invitatioôture de l'organisation.$c$;
 COMMENT ON TRIGGER organizations_row_version ON organizations IS $c$BEFORE update : Incrémente la version de ligne à chaque modification pour la détection de conflit hors connexion.$c$;
 COMMENT ON TRIGGER organizations_set_updated_at ON organizations IS $c$BEFORE update : Met à jour updated_at à chaque modification.$c$;
 COMMENT ON TRIGGER organizations_tax_authority_guard ON organizations IS $c$BEFORE insert or update of country_code, tax_authority_id : L'administration fiscale d'une organisation appartient à son pays.$c$;
@@ -1591,10 +1604,12 @@ COMMENT ON CONSTRAINT app_installations_uninstalled_by_fkey ON app_installations
 COMMENT ON CONSTRAINT app_listings_code_check ON app_listings IS $c$Règle de validité « code check » : CHECK ((code ~ '^[a-z0-9_-]{3,60}$'::text))$c$;
 COMMENT ON CONSTRAINT app_listings_code_key ON app_listings IS $c$Unicité « code key » : UNIQUE (code)$c$;
 COMMENT ON CONSTRAINT app_listings_connector_has_provider ON app_listings IS $c$Règle de validité « connector has provider » : CHECK (((kind = 'connector'::text) = (integration_provider_id IS NOT NULL)))$c$;
+COMMENT ON CONSTRAINT app_listings_cover_url_check ON app_listings IS $c$Règle de validité « cover url check » : CHECK (((cover_url IS NULL) OR (cover_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT app_listings_created_by_fkey ON app_listings IS $c$Clé étrangère « created by fkey » : FOREIGN KEY (created_by) REFERENCES users(id)$c$;
 COMMENT ON CONSTRAINT app_listings_homepage_url_check ON app_listings IS $c$Règle de validité « homepage url check » : CHECK (((homepage_url IS NULL) OR (homepage_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT app_listings_integration_provider_id_fkey ON app_listings IS $c$Clé étrangère « integration provider id fkey » : FOREIGN KEY (integration_provider_id) REFERENCES integration_providers(id)$c$;
 COMMENT ON CONSTRAINT app_listings_kind_check ON app_listings IS $c$Règle de validité « kind check » : CHECK ((kind = ANY (ARRAY['connector'::text, 'extension'::text, 'custom'::text])))$c$;
+COMMENT ON CONSTRAINT app_listings_logo_url_check ON app_listings IS $c$Règle de validité « logo url check » : CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT app_listings_name_check ON app_listings IS $c$Règle de validité « name check » : CHECK (((char_length(btrim(name)) >= 2) AND (char_length(btrim(name)) <= 120)))$c$;
 COMMENT ON CONSTRAINT app_listings_owner_organization_id_fkey ON app_listings IS $c$Clé étrangère « owner organization id fkey » : FOREIGN KEY (owner_organization_id) REFERENCES organizations(id)$c$;
 COMMENT ON CONSTRAINT app_listings_privacy_policy_url_check ON app_listings IS $c$Règle de validité « privacy policy url check » : CHECK (((privacy_policy_url IS NULL) OR (privacy_policy_url ~ '^https://'::text)))$c$;
@@ -1639,6 +1654,7 @@ COMMENT ON CONSTRAINT business_parties_email_check ON business_parties IS $c$Rè
 COMMENT ON CONSTRAINT business_parties_has_role ON business_parties IS $c$Règle de validité « has role » : CHECK ((is_customer OR is_supplier))$c$;
 COMMENT ON CONSTRAINT business_parties_id_organization_id_key ON business_parties IS $c$Unicité « id organization id key » : UNIQUE (id, organization_id)$c$;
 COMMENT ON CONSTRAINT business_parties_identifier_pair ON business_parties IS $c$Règle de validité « identifier pair » : CHECK (((tax_identifier IS NULL) = (tax_identifier_scheme IS NULL)))$c$;
+COMMENT ON CONSTRAINT business_parties_logo_url_check ON business_parties IS $c$Règle de validité « logo url check » : CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT business_parties_name_check ON business_parties IS $c$Règle de validité « name check » : CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 250)))$c$;
 COMMENT ON CONSTRAINT business_parties_niu_check ON business_parties IS $c$Règle de validité « niu check » : CHECK (((tax_identifier IS NULL) OR ((tax_identifier = upper(tax_identifier)) AND (tax_identifier ~ '^[A-Z0-9]{5,30}$'::text))))$c$;
 COMMENT ON CONSTRAINT business_parties_organization_id_fkey ON business_parties IS $c$Clé étrangère « organization id fkey » : FOREIGN KEY (organization_id) REFERENCES organizations(id)$c$;
@@ -1647,6 +1663,7 @@ COMMENT ON CONSTRAINT business_parties_tax_identifier_scheme_fkey ON business_pa
 COMMENT ON CONSTRAINT catalog_items_currency_fkey ON catalog_items IS $c$Clé étrangère « currency fkey » : FOREIGN KEY (currency) REFERENCES currencies(code)$c$;
 COMMENT ON CONSTRAINT catalog_items_default_tax_rate_percent_check ON catalog_items IS $c$Règle de validité « default tax rate percent check » : CHECK (((default_tax_rate_percent IS NULL) OR ((default_tax_rate_percent >= (0)::numeric) AND (default_tax_rate_percent <= (100)::numeric))))$c$;
 COMMENT ON CONSTRAINT catalog_items_id_organization_id_key ON catalog_items IS $c$Unicité « id organization id key » : UNIQUE (id, organization_id)$c$;
+COMMENT ON CONSTRAINT catalog_items_image_url_check ON catalog_items IS $c$Règle de validité « image url check » : CHECK (((image_url IS NULL) OR (image_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT catalog_items_name_check ON catalog_items IS $c$Règle de validité « name check » : CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 200)))$c$;
 COMMENT ON CONSTRAINT catalog_items_organization_id_fkey ON catalog_items IS $c$Clé étrangère « organization id fkey » : FOREIGN KEY (organization_id) REFERENCES organizations(id)$c$;
 COMMENT ON CONSTRAINT catalog_items_sku_check ON catalog_items IS $c$Règle de validité « sku check » : CHECK (((sku IS NULL) OR (sku ~ '^[A-Za-z0-9._-]{1,40}$'::text)))$c$;
@@ -1654,6 +1671,7 @@ COMMENT ON CONSTRAINT catalog_items_unit_price_check ON catalog_items IS $c$Règ
 COMMENT ON CONSTRAINT countries_code_check ON countries IS $c$Règle de validité « code check » : CHECK ((code ~ '^[A-Z]{2}$'::text))$c$;
 COMMENT ON CONSTRAINT countries_default_currency_fkey ON countries IS $c$Clé étrangère « default currency fkey » : FOREIGN KEY (default_currency) REFERENCES currencies(code)$c$;
 COMMENT ON CONSTRAINT countries_default_locale_fkey ON countries IS $c$Clé étrangère « default locale fkey » : FOREIGN KEY (default_locale) REFERENCES locales(code)$c$;
+COMMENT ON CONSTRAINT countries_logo_url_check ON countries IS $c$Règle de validité « logo url check » : CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT countries_phone_prefix_check ON countries IS $c$Règle de validité « phone prefix check » : CHECK ((phone_prefix ~ '^\+[0-9]{1,4}$'::text))$c$;
 COMMENT ON CONSTRAINT credit_note_applications_amount_applied_check ON credit_note_applications IS $c$Règle de validité « amount applied check » : CHECK ((amount_applied > (0)::numeric))$c$;
 COMMENT ON CONSTRAINT credit_note_applications_applied_by_fkey ON credit_note_applications IS $c$Clé étrangère « applied by fkey » : FOREIGN KEY (applied_by) REFERENCES users(id)$c$;
@@ -1956,6 +1974,7 @@ COMMENT ON CONSTRAINT ledger_accounts_parent_id_fkey ON ledger_accounts IS $c$Cl
 COMMENT ON CONSTRAINT ledger_accounts_plan_id_fkey ON ledger_accounts IS $c$Clé étrangère « plan id fkey » : FOREIGN KEY (plan_id) REFERENCES account_plans(id)$c$;
 COMMENT ON CONSTRAINT ledger_accounts_plan_id_organization_id_number_key ON ledger_accounts IS $c$Unicité « plan id organization id number key » : UNIQUE NULLS NOT DISTINCT (plan_id, organization_id, number)$c$;
 COMMENT ON CONSTRAINT locales_code_check ON locales IS $c$Règle de validité « code check » : CHECK ((code ~ '^[a-z]{2,3}$'::text))$c$;
+COMMENT ON CONSTRAINT locales_logo_url_check ON locales IS $c$Règle de validité « logo url check » : CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT message_templates_body_check ON message_templates IS $c$Règle de validité « body check » : CHECK ((char_length(btrim(body)) > 0))$c$;
 COMMENT ON CONSTRAINT message_templates_code_channel_locale_version_key ON message_templates IS $c$Unicité « code channel locale version key » : UNIQUE (code, channel, locale, version)$c$;
 COMMENT ON CONSTRAINT message_templates_code_check ON message_templates IS $c$Règle de validité « code check » : CHECK ((code ~ '^[a-z0-9_.]+$'::text))$c$;
@@ -2027,6 +2046,9 @@ COMMENT ON CONSTRAINT organization_regime_assignments_regime_id_fkey ON organiza
 COMMENT ON CONSTRAINT organization_regime_assignments_source_check ON organization_regime_assignments IS $c$Règle de validité « source check » : CHECK ((source = ANY (ARRAY['declared_by_user'::text, 'determined_by_rules'::text, 'official_confirmation'::text])))$c$;
 COMMENT ON CONSTRAINT organizations_account_plan_id_fkey ON organizations IS $c$Clé étrangère « account plan id fkey » : FOREIGN KEY (account_plan_id) REFERENCES account_plans(id)$c$;
 COMMENT ON CONSTRAINT organizations_base_currency_fkey ON organizations IS $c$Clé étrangère « base currency fkey » : FOREIGN KEY (base_currency) REFERENCES currencies(code)$c$;
+COMMENT ON CONSTRAINT organizations_closed_by_fkey ON organizations IS $c$Clé étrangère « closed by fkey » : FOREIGN KEY (closed_by) REFERENCES users(id)$c$;
+COMMENT ON CONSTRAINT organizations_closed_reason_check ON organizations IS $c$Règle de validité « closed reason check » : CHECK (((closed_reason IS NULL) OR ((char_length(btrim(closed_reason)) >= 3) AND (char_length(closed_reason) <= 500))))$c$;
+COMMENT ON CONSTRAINT organizations_closure_consistency ON organizations IS $c$Règle de validité « closure consistency » : CHECK (((closed_at IS NULL) = (closed_by IS NULL)))$c$;
 COMMENT ON CONSTRAINT organizations_country_code_check ON organizations IS $c$Règle de validité « country code check » : CHECK ((country_code ~ '^[A-Z]{2}$'::text))$c$;
 COMMENT ON CONSTRAINT organizations_country_fk ON organizations IS $c$Clé étrangère « country fk » : FOREIGN KEY (country_code) REFERENCES countries(code)$c$;
 COMMENT ON CONSTRAINT organizations_created_by_fkey ON organizations IS $c$Clé étrangère « created by fkey » : FOREIGN KEY (created_by) REFERENCES users(id)$c$;
@@ -2125,6 +2147,7 @@ COMMENT ON CONSTRAINT tax_authorities_code_key ON tax_authorities IS $c$Unicité
 COMMENT ON CONSTRAINT tax_authorities_country_code_fkey ON tax_authorities IS $c$Clé étrangère « country code fkey » : FOREIGN KEY (country_code) REFERENCES countries(code)$c$;
 COMMENT ON CONSTRAINT tax_authorities_id_country_code_key ON tax_authorities IS $c$Unicité « id country code key » : UNIQUE (id, country_code)$c$;
 COMMENT ON CONSTRAINT tax_authorities_kind_check ON tax_authorities IS $c$Règle de validité « kind check » : CHECK ((kind = ANY (ARRAY['tax'::text, 'customs'::text, 'social_security'::text, 'treasury'::text, 'other'::text])))$c$;
+COMMENT ON CONSTRAINT tax_authorities_logo_url_check ON tax_authorities IS $c$Règle de validité « logo url check » : CHECK (((logo_url IS NULL) OR (logo_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT tax_authorities_website_url_check ON tax_authorities IS $c$Règle de validité « website url check » : CHECK (((website_url IS NULL) OR (website_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT tax_calculation_entries_accounting_entry_id_organization_i_fkey ON tax_calculation_entries IS $c$Clé étrangère « accounting entry id organization i fkey » : FOREIGN KEY (accounting_entry_id, organization_id) REFERENCES accounting_entries(id, organization_id)$c$;
 COMMENT ON CONSTRAINT tax_calculation_entries_amount_used_check ON tax_calculation_entries IS $c$Règle de validité « amount used check » : CHECK ((amount_used > (0)::numeric))$c$;
@@ -2179,6 +2202,7 @@ COMMENT ON CONSTRAINT user_consents_user_id_consent_document_version_key ON user
 COMMENT ON CONSTRAINT user_consents_user_id_fkey ON user_consents IS $c$Clé étrangère « user id fkey » : FOREIGN KEY (user_id) REFERENCES users(id)$c$;
 COMMENT ON CONSTRAINT users_active_needs_verified_contact ON users IS $c$Règle de validité « active needs verified contact » : CHECK (((status <> 'active'::user_status) OR (email_verified_at IS NOT NULL) OR (phone_verified_at IS NOT NULL)))$c$;
 COMMENT ON CONSTRAINT users_anonymized_is_cleared ON users IS $c$Règle de validité « anonymized is cleared » : CHECK (((status <> 'anonymized'::user_status) OR ((email IS NULL) AND (phone_e164 IS NULL) AND (password_hash IS NULL) AND (anonymized_at IS NOT NULL))))$c$;
+COMMENT ON CONSTRAINT users_avatar_url_check ON users IS $c$Règle de validité « avatar url check » : CHECK (((avatar_url IS NULL) OR (avatar_url ~ '^https://'::text)))$c$;
 COMMENT ON CONSTRAINT users_contact_required ON users IS $c$Règle de validité « contact required » : CHECK (((email IS NOT NULL) OR (phone_e164 IS NOT NULL) OR (status = 'anonymized'::user_status)))$c$;
 COMMENT ON CONSTRAINT users_email_check ON users IS $c$Règle de validité « email check » : CHECK (((email IS NULL) OR ((email = lower(email)) AND (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text))))$c$;
 COMMENT ON CONSTRAINT users_email_verified_needs_email ON users IS $c$Règle de validité « email verified needs email » : CHECK (((email_verified_at IS NULL) OR (email IS NOT NULL)))$c$;
@@ -2192,6 +2216,7 @@ COMMENT ON CONSTRAINT users_phone_e164_check ON users IS $c$Règle de validité 
 COMMENT ON CONSTRAINT users_phone_verified_needs_phone ON users IS $c$Règle de validité « phone verified needs phone » : CHECK (((phone_verified_at IS NULL) OR (phone_e164 IS NOT NULL)))$c$;
 COMMENT ON CONSTRAINT user_sessions_device_id_fkey ON user_sessions IS $c$Clé étrangère « device id fkey » : FOREIGN KEY (device_id) REFERENCES devices(id)$c$;
 COMMENT ON CONSTRAINT user_sessions_expiry ON user_sessions IS $c$Règle de validité « expiry » : CHECK ((expires_at > created_at))$c$;
+COMMENT ON CONSTRAINT user_sessions_organization_id_fkey ON user_sessions IS $c$Clé étrangère « organization id fkey » : FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE SET NULL$c$;
 COMMENT ON CONSTRAINT user_sessions_revocation ON user_sessions IS $c$Règle de validité « revocation » : CHECK (((revoked_at IS NULL) = (revocation_reason IS NULL)))$c$;
 COMMENT ON CONSTRAINT user_sessions_token_hash_key ON user_sessions IS $c$Unicité « token hash key » : UNIQUE (token_hash)$c$;
 COMMENT ON CONSTRAINT user_sessions_user_agent_check ON user_sessions IS $c$Règle de validité « user agent check » : CHECK (((user_agent IS NULL) OR (char_length(user_agent) <= 512)))$c$;
@@ -2343,6 +2368,7 @@ COMMENT ON INDEX organization_obligations_due_idx IS $c$Index de organization_ob
 COMMENT ON INDEX organization_obligations_rule_idx IS $c$Index de organization_obligations USING btree (rule_id)$c$;
 COMMENT ON INDEX organization_regime_assignments_regime_idx IS $c$Index de organization_regime_assignments USING btree (regime_id)$c$;
 COMMENT ON INDEX organization_verifications_org_idx IS $c$Index de organization_verifications USING btree (organization_id, checked_at DESC)$c$;
+COMMENT ON INDEX organizations_closed_at_idx IS $c$Index de organizations USING btree (closed_at) WHERE (closed_at IS NOT NULL)$c$;
 COMMENT ON INDEX organizations_created_by_idx IS $c$Index de organizations USING btree (created_by)$c$;
 COMMENT ON INDEX outbox_events_pending_idx IS $c$Index de outbox_events USING btree (available_at) WHERE (published_at IS NULL)$c$;
 COMMENT ON INDEX payment_attempts_declaration_idx IS $c$Index de payment_attempts USING btree (declaration_case_id) WHERE (declaration_case_id IS NOT NULL)$c$;
@@ -2366,6 +2392,7 @@ COMMENT ON INDEX tax_calculations_obligation_idx IS $c$Index de tax_calculations
 COMMENT ON INDEX tax_calculations_payroll_run_idx IS $c$Index de tax_calculations USING btree (payroll_run_id) WHERE (payroll_run_id IS NOT NULL)$c$;
 COMMENT ON INDEX tax_calculations_rule_idx IS $c$Index de tax_calculations USING btree (rule_id)$c$;
 COMMENT ON INDEX tax_rules_obligation_type_idx IS $c$Index de tax_rules USING btree (obligation_type_id)$c$;
+COMMENT ON INDEX user_sessions_context_org_idx IS $c$Index de user_sessions USING btree (organization_id) WHERE (organization_id IS NOT NULL)$c$;
 COMMENT ON INDEX user_sessions_device_idx IS $c$Index de user_sessions USING btree (device_id) WHERE (device_id IS NOT NULL)$c$;
 COMMENT ON INDEX user_sessions_expiry_idx IS $c$Index de user_sessions USING btree (expires_at)$c$;
 COMMENT ON INDEX user_sessions_live_idx IS $c$Index de user_sessions USING btree (user_id) WHERE (revoked_at IS NULL)$c$;

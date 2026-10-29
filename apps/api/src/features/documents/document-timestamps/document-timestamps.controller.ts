@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('documents/document-timestamps')
-@Controller('v1/documents/document-timestamps')
+@Controller('documents/document-timestamps')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class DocumentTimestampsController {
   constructor(private readonly svc: DocumentTimestampsService) {}

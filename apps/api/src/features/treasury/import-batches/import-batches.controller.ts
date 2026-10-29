@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('treasury/import-batches')
-@Controller('v1/treasury/import-batches')
+@Controller('treasury/import-batches')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class ImportBatchesController {
   constructor(private readonly svc: ImportBatchesService) {}

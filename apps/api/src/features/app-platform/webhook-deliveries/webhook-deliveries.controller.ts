@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('app-platform/webhook-deliveries')
-@Controller('v1/app-platform/webhook-deliveries')
+@Controller('app-platform/webhook-deliveries')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class WebhookDeliveriesController {
   constructor(private readonly svc: WebhookDeliveriesService) {}

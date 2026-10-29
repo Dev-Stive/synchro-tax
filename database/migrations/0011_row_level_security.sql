@@ -54,7 +54,13 @@ $$;
 ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON organizations USING (id = ANY (app_organization_ids())) WITH CHECK (id = ANY (app_organization_ids()));
 CREATE POLICY creator_may_insert ON organizations FOR INSERT WITH CHECK (created_by = app_user_id());
-
+CREATE POLICY organizations_org_isolation ON organizations
+  FOR SELECT TO guc_app
+  USING (
+    id = ANY (app_organization_ids())
+    AND closed_at IS NULL
+  );
+  
 ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY system_or_own_roles ON roles FOR SELECT USING (organization_id IS NULL OR organization_id = ANY (app_organization_ids()));
 CREATE POLICY own_custom_roles_write ON roles FOR ALL USING (organization_id = ANY (app_organization_ids())) WITH CHECK (organization_id = ANY (app_organization_ids()));

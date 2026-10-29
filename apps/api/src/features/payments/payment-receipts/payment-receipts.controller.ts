@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('payments/payment-receipts')
-@Controller('v1/payments/payment-receipts')
+@Controller('payments/payment-receipts')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class PaymentReceiptsController {
   constructor(private readonly svc: PaymentReceiptsService) {}

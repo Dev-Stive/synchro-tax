@@ -134,6 +134,7 @@ export class MfaChallengeUseCase {
       userAgent: input.userAgent,
       deviceId: input.deviceId,
       ttlSeconds: input.ttlSeconds,
+      organizationId: input.organizationId,
     });
 
     this.logger.log(

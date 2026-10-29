@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('app-platform/metafield-definitions')
-@Controller('v1/app-platform/metafield-definitions')
+@Controller('app-platform/metafield-definitions')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class MetafieldDefinitionsController {
   constructor(private readonly svc: MetafieldDefinitionsService) {}

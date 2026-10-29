@@ -86,5 +86,103 @@ export class BusinessPartiesRepository extends SqlRepository {
     );
   }
 
+  /**
+   * Cherche une `business_party` liée à un compte utilisateur dans une
+   * organisation donnée.
+   *
+   * Utilisé par `LoginByOrgUseCase` (détermination du flag `isCustomer`)
+   * et par `AcceptInvitationUseCase` (anti-doublon avant acceptation).
+   *
+   * ⚠️ `user_id` peut être NULL (partie créée manuellement sans compte).
+   *    Cette méthode filtre uniquement les parties **liées** à un compte.
+   *
+   * @param ctx            Contexte tenant
+   * @param organizationId UUID de l'organisation
+   * @param userId         UUID du compte
+   * @returns La row minimale, ou `null` si non liée
+   */
+  async findByOrgAndUser(
+    ctx: TenantContext,
+    organizationId: string,
+    userId: string,
+  ): Promise<{ id: string; isCustomer: boolean; isSupplier: boolean } | null> {
+    return this.queryOne<{
+      id: string;
+      isCustomer: boolean;
+      isSupplier: boolean;
+    }>(
+      ctx,
+      `SELECT id,
+              is_customer AS "isCustomer",
+              is_supplier AS "isSupplier"
+         FROM business_parties
+        WHERE organization_id = $1
+          AND user_id = $2
+          AND archived_at IS NULL`,
+      [organizationId, userId],
+    );
+  }
+
+  /**
+   * Crée une `business_party` liée à un compte utilisateur.
+   *
+   * Utilisé par :
+   *   - `RegisterForOrgUseCase` (signup_source = 'landing')
+   *   - `AcceptInvitationUseCase` (signup_source = 'invitation')
+   *
+   * ⚠️ La contrainte `business_parties_org_user_key` (0024) rejette un
+   *    doublon (org, user) → SQLSTATE 23505 → 409 côté filtre.
+   *
+   * @param ctx   Contexte tenant (RLS : organizationIds doit inclure org.id)
+   * @param input Champs requis + signup_source
+   * @returns La row minimale (id + flags)
+   */
+  async createForUser(
+    ctx: TenantContext,
+    input: {
+      organizationId: string;
+      userId: string;
+      name: string;
+      email: string | null;
+      phone: string | null;
+      isCustomer: boolean;
+      isSupplier: boolean;
+      signupSource:
+        'landing' | 'marketplace' | 'invitation' | 'manual' | 'import';
+      invitedBy: string | null;
+    },
+  ): Promise<{ id: string; isCustomer: boolean; isSupplier: boolean }> {
+    const row = await this.queryOne<{
+      id: string;
+      isCustomer: boolean;
+      isSupplier: boolean;
+    }>(
+      ctx,
+      `INSERT INTO business_parties
+         (organization_id, user_id, name, email, phone,
+          is_customer, is_supplier,
+          signup_source, invited_by, signup_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+       RETURNING id,
+                 is_customer AS "isCustomer",
+                 is_supplier AS "isSupplier"`,
+      [
+        input.organizationId,
+        input.userId,
+        input.name,
+        input.email,
+        input.phone,
+        input.isCustomer,
+        input.isSupplier,
+        input.signupSource,
+        input.invitedBy,
+      ],
+    );
+    if (!row) {
+      throw new Error('business_parties: INSERT sans RETURNING');
+    }
+    return row;
+  }
+
   // TODO: create/update/delete selon caps de la feature
 }

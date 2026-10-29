@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('app-platform/api-rate-limit-policies')
-@Controller('v1/app-platform/api-rate-limit-policies')
+@Controller('app-platform/api-rate-limit-policies')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class ApiRateLimitPoliciesController {
   constructor(private readonly svc: ApiRateLimitPoliciesService) {}

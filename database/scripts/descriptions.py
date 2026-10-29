@@ -153,6 +153,7 @@ FUNCTIONS = {
     "app_subscription_guard": "L'offre appartient à l'application installée.",
     "app_user_id": "Identifiant de l'utilisateur du contexte applicatif (paramètre app.user_id).",
     "app_organization_ids": "Organisations accessibles dans le contexte applicatif (paramètre app.organization_ids), base de la sécurité par ligne.",
+    "organization_close_pending_invitations": "Révoque les invitations en attente à la clorganizations_close_pending_invitatioôture de l'organisation.",
 }
 
 COLUMN_RULES_EXACT = {
@@ -477,7 +478,9 @@ COLUMN_RULES_EXACT = {
     "last_value": "Dernier numéro attribué.",
     "sequence_key": "Nom de la séquence.",
     "short_summary": "Accroche d'une ligne (max 140 caractères) pour la carte du catalogue.",
-    "logo_url": "URL HTTPS du logo affiché dans la boutique d'add-ons.",
+    "logo_url": "URL HTTPS du logo.",
+    "avatar_url": "URL HTTPS de l'avatar (profil utilisateur, en-tête, cartes de membre).",
+    "image_url": "URL HTTPS de l'image du produit/service (fiche catalogue et marketplace).",
     "cover_url": "URL HTTPS de l'image de couverture (optionnel).",
     "contact_email": "Contact vendor (propriétaire du provider), remplace l'ancien `connection.owner_contact`.",
     "contact_url": "URL du support vendor (page d'aide ou contact).",

@@ -28,6 +28,16 @@ erDiagram
     uuid id PK
     uuid user_id FK
   }
+  organizations {
+    uuid id PK
+    char country_code FK
+    char base_currency FK
+    uuid created_by FK
+    uuid closed_by FK
+    uuid tax_authority_id FK
+    uuid tax_centre_id FK
+    uuid account_plan_id FK
+  }
   user_consents {
     uuid id PK
     uuid user_id FK
@@ -35,6 +45,7 @@ erDiagram
   user_sessions {
     uuid id PK
     uuid user_id FK
+    uuid organization_id FK
     uuid device_id FK
   }
   users {
@@ -56,6 +67,7 @@ erDiagram
   users ||--o{ user_consents : "user_id"
   locales ||--o{ users : "locale"
   devices |o--o{ user_sessions : "device_id"
+  organizations |o--o{ user_sessions : "organization_id"
   users ||--o{ user_sessions : "user_id"
   countries ||--o{ ussd_sessions : "country_code"
   users |o--o{ ussd_sessions : "user_id"
@@ -171,6 +183,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -222,6 +235,7 @@ erDiagram
   users ||--o{ organization_memberships : "user_id"
   account_plans |o--o{ organizations : "account_plan_id"
   currencies ||--o{ organizations : "base_currency"
+  users |o--o{ organizations : "closed_by"
   countries ||--o{ organizations : "country_code"
   users ||--o{ organizations : "created_by"
   tax_authorities |o--o{ organizations : "tax_authority_id"
@@ -366,6 +380,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -521,6 +536,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -623,6 +639,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -766,6 +783,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -841,6 +859,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -954,6 +973,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -1049,6 +1069,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -1089,6 +1110,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -1182,6 +1204,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -1299,6 +1322,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK
@@ -1422,6 +1446,7 @@ erDiagram
     char country_code FK
     char base_currency FK
     uuid created_by FK
+    uuid closed_by FK
     uuid tax_authority_id FK
     uuid tax_centre_id FK
     uuid account_plan_id FK

@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('treasury/financial-accounts')
-@Controller('v1/treasury/financial-accounts')
+@Controller('treasury/financial-accounts')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class FinancialAccountsController {
   constructor(private readonly svc: FinancialAccountsService) {}

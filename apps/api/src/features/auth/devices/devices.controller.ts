@@ -78,6 +78,7 @@ import {
   type RevokeAllExceptCurrentDto,
   type RevokeDeviceDto,
   type UpdateDeviceDto,
+  ListDevicesQueryDto,
 } from './devices.dto';
 import { DevicesService } from './devices.service';
 
@@ -106,18 +107,7 @@ export class DevicesController {
       'fourni). Chaque device est enrichi : `isCurrent` (session ' +
       'courante), `activeSessionsCount`, `ageInDays`, `pushEnabled`.',
   })
-  @ApiQuery({
-    name: 'includeRevoked',
-    required: false,
-    type: Boolean,
-    description: 'Inclure l’historique des appareils révoqués.',
-  })
-  @ApiQuery({
-    name: 'platform',
-    required: false,
-    enum: ['web', 'android', 'ios', 'desktop'],
-    description: 'Filtrer par plateforme.',
-  })
+  @ApiQuery({ type: ListDevicesQueryDto })
   @ApiResponse({
     status: 200,
     type: DeviceResponseDto,

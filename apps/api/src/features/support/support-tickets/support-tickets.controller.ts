@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('support/support-tickets')
-@Controller('v1/support/support-tickets')
+@Controller('support/support-tickets')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class SupportTicketsController {
   constructor(private readonly svc: SupportTicketsService) {}

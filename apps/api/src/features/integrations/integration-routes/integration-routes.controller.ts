@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('integrations/integration-routes')
-@Controller('v1/integrations/integration-routes')
+@Controller('integrations/integration-routes')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class IntegrationRoutesController {
   constructor(private readonly svc: IntegrationRoutesService) {}

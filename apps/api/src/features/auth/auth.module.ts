@@ -25,7 +25,6 @@ import { Module } from '@nestjs/common';
 
 import { CommonModule } from '../../common/common.module.js';
 import { DatabaseModule } from '../../database/database.module.js';
-import { AuthModule as AuthFeatureModule } from '../../features/auth/auth.module.js';
 
 // ── Controllers ────────────────────────────────────────────────────────
 import { AuthController } from './auth.controller.js';
@@ -60,15 +59,24 @@ import { UssdSessionsService } from './ussd-sessions/ussd-sessions.service.js';
 // ── Use-cases ──────────────────────────────────────────────────────────
 import { LoginUseCase } from './use-cases/login.use-case.js';
 import { RegisterUseCase } from './use-cases/register.use-case.js';
+import { LoginByOrgUseCase } from './use-cases/login-by-org.use-case.js';
+import { RegisterForOrgUseCase } from './use-cases/register-for-org.use-case.js';
 import { LogoutUseCase } from './use-cases/logout.use-case.js';
 import { VerifyContactUseCase } from './use-cases/verify-contact.use-case.js';
 import { PasswordResetUseCase } from './use-cases/password-reset.use-case.js';
 import { MfaChallengeUseCase } from './use-cases/mfa-challenge.use-case.js';
 import { MfaEnrollUseCase } from './use-cases/mfa-enroll.use-case.js';
 import { UssdSessionUseCase } from './use-cases/ussd-session.use-case.js';
+import { OrganizationsModule } from '../organizations/organizations.module.js';
+import { AccountingModule } from '../accounting/accounting.module.js';
 
 @Module({
-  imports: [DatabaseModule, CommonModule, AuthFeatureModule],
+  imports: [
+    DatabaseModule,
+    CommonModule,
+    OrganizationsModule,
+    AccountingModule,
+  ],
   controllers: [
     AuthController,
     MeController,
@@ -101,6 +109,8 @@ import { UssdSessionUseCase } from './use-cases/ussd-session.use-case.js';
     // Use-cases
     LoginUseCase,
     RegisterUseCase,
+    LoginByOrgUseCase,
+    RegisterForOrgUseCase,
     LogoutUseCase,
     VerifyContactUseCase,
     PasswordResetUseCase,

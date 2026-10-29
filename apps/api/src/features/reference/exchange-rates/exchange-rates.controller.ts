@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('reference/exchange-rates')
-@Controller('v1/reference/exchange-rates')
+@Controller('reference/exchange-rates')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class ExchangeRatesController {
   constructor(private readonly svc: ExchangeRatesService) {}

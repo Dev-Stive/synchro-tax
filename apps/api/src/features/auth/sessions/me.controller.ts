@@ -75,6 +75,7 @@ import {
   SessionResponseDto,
   type ListSessionsQuery,
   type RevokeSessionDto,
+  ListSessionsQueryDto,
 } from './sessions.dto';
 import { SessionsService } from './sessions.service';
 
@@ -152,12 +153,7 @@ export class MeController {
       'Retourne les sessions actives (ou toutes avec `includeRevoked=true`). ' +
       'La session courante porte `isCurrent=true`.',
   })
-  @ApiQuery({
-    name: 'includeRevoked',
-    required: false,
-    type: Boolean,
-    description: "Inclure l'historique des sessions révoquées.",
-  })
+  @ApiQuery({ type: ListSessionsQueryDto })
   @ApiResponse({
     status: 200,
     type: SessionResponseDto,

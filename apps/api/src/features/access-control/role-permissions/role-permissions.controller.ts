@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('access-control/role-permissions')
-@Controller('v1/access-control/role-permissions')
+@Controller('access-control/role-permissions')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class RolePermissionsController {
   constructor(private readonly svc: RolePermissionsService) {}

@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('access-control/platform-role-assignments')
-@Controller('v1/access-control/platform-role-assignments')
+@Controller('access-control/platform-role-assignments')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class PlatformRoleAssignmentsController {
   constructor(private readonly svc: PlatformRoleAssignmentsService) {}

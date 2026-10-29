@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('tax/tax-rules')
-@Controller('v1/tax/tax-rules')
+@Controller('tax/tax-rules')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class TaxRulesController {
   constructor(private readonly svc: TaxRulesService) {}

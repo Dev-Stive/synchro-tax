@@ -63,6 +63,8 @@ import { TokenBucketService } from './rate-limit/token-bucket.service';
 import { SessionGuard } from './guards/session.guard';
 import { OrganizationGuard } from './guards/organization.guard';
 import { PermissionsGuard } from './guards/permissions.guard';
+import { PlatformRoleGuard } from './guards/platform-role.guard';
+import { AppTokenGuard } from './guards/app-token.guard';
 
 // ── Interceptors globaux ───────────────────────────────────────────────
 import { CorrelationIdInterceptor } from './interceptors/correlation-id.interceptor';
@@ -219,7 +221,7 @@ import { MetricsController } from './metrics/metrics.controller';
     //    import { UseGuards } from '@nestjs/common';
     //    import { AppTokenGuard } from '@/common/guards/app-token.guard';
     //
-    //    @Controller('v1/app/invoices')
+    //    @Controller('app/invoices')
     //    @UseGuards(AppTokenGuard)   // ← local, pas APP_GUARD
     //    export class AppInvoiceController {}
     //    ```
@@ -245,6 +247,7 @@ import { MetricsController } from './metrics/metrics.controller';
     //    → **Recommandation** : marquer les controllers `/v1/app/*`
     //      avec `@Public()` pour que SessionGuard/OrganizationGuard
     //      soient bypassés, puis appliquer AppTokenGuard localement.
+    AppTokenGuard,
 
     // ── PlatformRoleGuard (NON GLOBAL — voir alertes ci-dessous) ──────
     // ⚠️⚠️⚠️ NE JAMAIS enregistrer via `APP_GUARD` ⚠️⚠️⚠️
@@ -262,7 +265,7 @@ import { MetricsController } from './metrics/metrics.controller';
     //    import { UseGuards } from '@nestjs/common';
     //    import { PlatformRoleGuard } from '@/common/guards/platform-role.guard';
     //
-    //    @Controller('v1/platform/users')
+    //    @Controller('platform/users')
     //    @UseGuards(PlatformRoleGuard)   // ← local
     //    export class PlatformUsersController {}
     //    ```
@@ -270,6 +273,7 @@ import { MetricsController } from './metrics/metrics.controller';
     // ⚠️ Ne PAS marquer ces controllers avec `@Public()` : SessionGuard
     //    DOIT s'exécuter pour charger `ctx.userId` (requis par
     //    PlatformRoleGuard pour la lookup `platform_role_assignments`).
+    PlatformRoleGuard,
 
     // ══════════════════════════════════════════════════════════════════
     // INTERCEPTORS GLOBAUX (ordre d'exécution strict)

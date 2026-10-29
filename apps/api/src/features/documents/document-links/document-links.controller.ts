@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('documents/document-links')
-@Controller('v1/documents/document-links')
+@Controller('documents/document-links')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class DocumentLinksController {
   constructor(private readonly svc: DocumentLinksService) {}

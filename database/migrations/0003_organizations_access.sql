@@ -38,10 +38,23 @@ CREATE TABLE organizations (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   closed_at timestamptz,
-  CONSTRAINT organizations_verified_has_date CHECK (verification_status <> 'verified' OR verified_at IS NOT NULL)
+  closed_by uuid REFERENCES users (id) ON DELETE NO ACTION,
+  closed_reason text,
+  CONSTRAINT organizations_verified_has_date CHECK (verification_status <> 'verified' OR verified_at IS NOT NULL),
+  CONSTRAINT organizations_closure_consistency CHECK ((closed_at IS NULL) = (closed_by IS NULL)),
+  CONSTRAINT organizations_closed_reason_check CHECK (closed_reason IS NULL OR (char_length(btrim(closed_reason)) >= 3 AND char_length(closed_reason) <= 500))
 );
+
+COMMENT ON COLUMN organizations.closed_by IS
+  'Utilisateur ayant fermé (soft-delete) l''organisation. NULL si active.';
+COMMENT ON COLUMN organizations.closed_reason IS
+  'Motif de la fermeture (3–500 chars). NULL si active ou motif non renseigné.';
+
+
 CREATE UNIQUE INDEX organizations_niu_active_key ON organizations (niu) WHERE niu IS NOT NULL AND closed_at IS NULL;
 CREATE INDEX organizations_created_by_idx ON organizations (created_by);
+CREATE INDEX organizations_closed_at_idx ON organizations (closed_at) WHERE closed_at IS NOT NULL;
+
 -- BEFORE update : Met à jour updated_at à chaque modification.
 CREATE TRIGGER organizations_set_updated_at BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -171,3 +184,47 @@ CREATE TABLE invitations (
   CONSTRAINT invitations_accepted_has_user CHECK ((accepted_at IS NULL) = (accepted_by IS NULL))
 );
 CREATE INDEX invitations_pending_idx ON invitations (organization_id) WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+-- 5. Cascade : révoquer les invitations pending à la clôture
+CREATE OR REPLACE FUNCTION organization_close_pending_invitations()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.closed_at IS NOT NULL AND OLD.closed_at IS NULL THEN
+    UPDATE invitations
+       SET revoked_at = NEW.closed_at
+     WHERE organization_id = NEW.id
+       AND revoked_at IS NULL
+       AND accepted_at IS NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+-- AFTER update of closed_at : Révoque les invitations en attente à la clôture de l'organisation.
+CREATE TRIGGER organizations_close_pending_invitations
+  AFTER UPDATE OF closed_at ON organizations
+  FOR EACH ROW
+  WHEN (NEW.closed_at IS NOT NULL AND OLD.closed_at IS NULL)
+  EXECUTE FUNCTION organization_close_pending_invitations();
+
+-- Contexte org de session (login via <slug>.guc.cm) — informatif, aucun droit.
+ALTER TABLE user_sessions
+  ADD CONSTRAINT user_sessions_organization_id_fkey
+  FOREIGN KEY (organization_id) REFERENCES organizations (id) ON DELETE SET NULL;
+
+CREATE INDEX user_sessions_context_org_idx ON user_sessions (organization_id)
+  WHERE organization_id IS NOT NULL;
+
+COMMENT ON COLUMN users.avatar_url IS
+  'URL HTTPS de l''avatar de l''utilisateur (Supabase Storage). Affiché dans le profil, l''en-tête, le sélecteur d''organisation et les cartes de membre.';
+
+COMMENT ON COLUMN user_sessions.organization_id IS
+  'Organisation d''origine de la session (login via <slug>.guc.cm). INFORMATIF — ne scope PAS la session, ne donne AUCUN droit. La RLS filtre par user_id.';
+  
+COMMENT ON INDEX user_sessions_context_org_idx IS
+  $c$Index de user_sessions USING btree (organization_id) WHERE (organization_id IS NOT NULL)$c$;
+
+COMMENT ON CONSTRAINT user_sessions_organization_id_fkey ON user_sessions IS
+  $c$Clé étrangère « context organization id fkey » : FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE SET NULL$c$;

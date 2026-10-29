@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('reference/currencies')
-@Controller('v1/reference/currencies')
+@Controller('reference/currencies')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class CurrenciesController {
   constructor(private readonly svc: CurrenciesService) {}

@@ -79,6 +79,7 @@ import {
   Post,
   Req,
   Res,
+  Param,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -87,6 +88,7 @@ import {
   ApiOperation,
   ApiResponse,
   ApiTags,
+  ApiParam,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
@@ -104,6 +106,8 @@ import {
   // Schémas Zod
   LoginSchema,
   RegisterSchema,
+  LoginWithOrgSchema,
+  RegisterForOrgSchema,
   VerifyContactSchema,
   PasswordResetRequestSchema,
   PasswordResetConfirmSchema,
@@ -111,6 +115,8 @@ import {
   LogoutSchema,
   // Classes body (OpenAPI)
   LoginRequest,
+  LoginWithOrgRequest,
+  RegisterForOrgRequest,
   RegisterRequest,
   VerifyContactRequest,
   PasswordResetRequest,
@@ -119,6 +125,8 @@ import {
   LogoutRequest,
   // Classes réponse (OpenAPI)
   LoginResponse,
+  LoginWithOrganizationResponse,
+  RegisterForOrgResponse,
   MfaRequiredResponse,
   RegisterResponse,
   VerifyContactResponse,
@@ -129,6 +137,8 @@ import {
   // Types inférés (signatures)
   type LoginBody,
   type RegisterBody,
+  type LoginWithOrgBody,
+  type RegisterForOrgBody,
   type VerifyContactBody,
   type PasswordResetRequestBody,
   type PasswordResetConfirmBody,
@@ -138,6 +148,8 @@ import {
 
 import { LoginUseCase } from './use-cases/login.use-case';
 import { LogoutUseCase } from './use-cases/logout.use-case';
+import { LoginByOrgUseCase } from './use-cases/login-by-org.use-case';
+import { RegisterForOrgUseCase } from './use-cases/register-for-org.use-case';
 import { MfaChallengeUseCase } from './use-cases/mfa-challenge.use-case';
 import { PasswordResetUseCase } from './use-cases/password-reset.use-case';
 import { RegisterUseCase } from './use-cases/register.use-case';
@@ -167,6 +179,8 @@ export class AuthController {
     private readonly verifyContact: VerifyContactUseCase,
     private readonly passwordReset: PasswordResetUseCase,
     private readonly mfaChallenge: MfaChallengeUseCase,
+    private readonly loginByOrg: LoginByOrgUseCase,
+    private readonly registerForOrg: RegisterForOrgUseCase,
   ) {
     this.cookieName = config.get('session.cookieName', { infer: true });
     this.cookieSecure = config.get('session.cookieSecure', { infer: true });
@@ -321,6 +335,125 @@ export class AuthController {
       user: result.user,
       // challenges: result.challenges, // debug local uniquement
     };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // POST /v1/auth/login/:slug
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Connexion contextualisée par slug d'organisation.
+   *
+   * Le client arrive depuis `<slug>.guc.cm/login` (sous-domaine résolu
+   * par le proxy Next.js) ou `/fr/login/<slug>` (path-based). Ce
+   * contrôleur appelle `LoginByOrgUseCase` qui :
+   *   - résout l'org (public RLS)
+   *   - login normal (email/téléphone + mdp + MFA)
+   *   - retourne `needsOnboarding` si ni staff ni client
+   *   - pose le cookie de session avec `organizationId = org.id`
+   */
+  @Public()
+  @Post('login/:slug')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Connexion depuis le landing d’une organisation',
+    description:
+      'Équivalent de `POST /v1/auth/login`, contextualisé par le slug. ' +
+      'La session porte `organization_id = <org.id>`. Retourne ' +
+      '`needsOnboarding = true` si l’utilisateur n’est ni staff ni client.',
+  })
+  @ApiParam({ name: 'slug', example: 'acme-cm' })
+  @ApiBody({ type: LoginWithOrgRequest })
+  @ApiResponse({
+    status: 200,
+    type: LoginWithOrganizationResponse,
+    description: 'Connexion réussie — cookie httpOnly posé avec contexte org.',
+  })
+  @ApiResponse({
+    status: 401,
+    type: MfaRequiredResponse,
+    description: 'Identifiants invalides OU second facteur requis.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Slug inconnu ou organisation non publiée.',
+  })
+  async loginByOrgEndpoint(
+    @Param('slug') slug: string,
+    @Body(new ZodValidationPipe(LoginWithOrgSchema)) body: LoginWithOrgBody,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginWithOrganizationResponse> {
+    const ctx: TenantContext = { userId: null, organizationIds: [] };
+
+    const result = await this.loginByOrg.execute(
+      ctx,
+      slug,
+      body,
+      {
+        ipAddress: req.ip ?? null,
+        userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
+      },
+      this.sessionTtlSeconds,
+    );
+
+    res.cookie(this.cookieName, result.token, {
+      httpOnly: true,
+      secure: this.cookieSecure,
+      sameSite: 'lax',
+      maxAge: this.sessionTtlSeconds * 1000,
+      path: '/',
+    });
+
+    return result.response;
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // POST /v1/auth/register/:slug
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Inscription depuis le landing d'une organisation.
+   *
+   * Le client consent explicitement à devenir client de l'org (bouton
+   * « Créer un compte » sur le landing). La `business_party` est créée
+   * automatiquement avec `is_customer = true, signup_source = 'landing'`.
+   *
+   * **Pas de cookie** — le compte reste `pending_verification`. Le client
+   * doit `verify-contact` puis `login/:slug`.
+   */
+  @Public()
+  @Post('register/:slug')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Inscription depuis le landing d’une organisation',
+    description:
+      'Crée un compte `pending_verification` et une `business_party` liée ' +
+      'à l’organisation (`is_customer = true`, `signup_source = landing`). ' +
+      'Ne pose pas de cookie — le client doit vérifier puis se connecter.',
+  })
+  @ApiParam({ name: 'slug', example: 'acme-cm' })
+  @ApiBody({ type: RegisterForOrgRequest })
+  @ApiResponse({
+    status: 201,
+    type: RegisterForOrgResponse,
+    description:
+      'Compte et business_party créés — code de vérification envoyé.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Slug inconnu ou organisation non publiée.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email/téléphone déjà utilisé, ou party déjà existante.',
+  })
+  async registerForOrgEndpoint(
+    @Param('slug') slug: string,
+    @Body(new ZodValidationPipe(RegisterForOrgSchema)) body: RegisterForOrgBody,
+  ): Promise<RegisterForOrgResponse> {
+    const ctx: TenantContext = { userId: null, organizationIds: [] };
+    return this.registerForOrg.execute(ctx, slug, body);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -550,6 +683,7 @@ export class AuthController {
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
       deviceId: null,
       ttlSeconds: this.sessionTtlSeconds,
+      organizationId: null,
     });
 
     res.cookie(this.cookieName, result.token, {

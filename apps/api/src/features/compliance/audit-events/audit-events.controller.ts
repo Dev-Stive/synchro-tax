@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('compliance/audit-events')
-@Controller('v1/compliance/audit-events')
+@Controller('compliance/audit-events')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class AuditEventsController {
   constructor(private readonly svc: AuditEventsService) {}

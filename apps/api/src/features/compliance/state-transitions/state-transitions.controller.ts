@@ -5,7 +5,7 @@ import { StateTransitionsService } from './state-transitions.service';
 import type { TenantContext } from '../../../database/tenant-context';
 
 /** Contrôleur state_transitions — permissions vérifiées côté serveur. */
-@Controller('v1/compliance/state-transitions')
+@Controller('compliance/state-transitions')
 @UseGuards(SessionGuard, PermissionsGuard)
 export class StateTransitionsController {
   constructor(private readonly service: StateTransitionsService) {}

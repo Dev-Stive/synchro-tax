@@ -3,9 +3,11 @@ import { SessionGuard } from '../../../common/guards/session.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { DocumentSequencesService } from './document-sequences.service';
 import type { TenantContext } from '../../../database/tenant-context';
+import { ApiTags } from '@nestjs/swagger';
 
 /** Contrôleur document_sequences — permissions vérifiées côté serveur. */
-@Controller('v1/accounting/document-sequences')
+@ApiTags('document-sequences')
+@Controller('accounting/document-sequences')
 @UseGuards(SessionGuard, PermissionsGuard)
 export class DocumentSequencesController {
   constructor(private readonly service: DocumentSequencesService) {}

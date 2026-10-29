@@ -34,7 +34,7 @@ export const ListMarketplaceQuerySchema = z
       .transform((v) => v === true || v === 'true')
       .default(false),
     search: z.string().trim().min(1).max(100).optional(),
-    cursor: z.string().uuid().optional(),
+    cursor: z.uuid().optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();

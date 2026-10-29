@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('integrations/integration-inbound-events')
-@Controller('v1/integrations/integration-inbound-events')
+@Controller('integrations/integration-inbound-events')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class IntegrationInboundEventsController {
   constructor(private readonly svc: IntegrationInboundEventsService) {}

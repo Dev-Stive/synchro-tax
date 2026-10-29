@@ -107,6 +107,13 @@ export const AUTH_RECOVERY_CODE_REGEX =
   /^[A-HJ-KM-NP-Z2-9]{5}-[A-HJ-KM-NP-Z2-9]{5}$/i;
 
 /**
+ * Slug d'organisation — même format que `organizations.slug` (migration 0024).
+ * Le path param est validé côté serveur : un slug inconnu ou non publié
+ * retourne 404 `marketplace.organization_not_found`.
+ */
+const ORG_SLUG_REGEX = /^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$/;
+
+/**
  * Types de consentement — alignés sur `CREATE TYPE consent_type`
  * (migration 0001). Les 2 doivent être acceptés à l'inscription.
  */
@@ -180,6 +187,11 @@ export interface LoginUseCaseInput extends LoginBody {
   userAgent: string | null;
   deviceId: string | null;
   ttlSeconds: number;
+  /**
+   * Organisation d'où vient la session (login via `<slug>.guc.cm`).
+   * Purement informatif — voir `sessions.createForUser`.
+   */
+  organizationId?: string | null;
 }
 
 /**
@@ -192,6 +204,11 @@ export interface MfaChallengeUseCaseInput extends MfaChallengeBody {
   userAgent: string | null;
   deviceId: string | null;
   ttlSeconds: number;
+  /**
+   * Organisation d'où vient la session (login via `<slug>.guc.cm`).
+   * Purement informatif — voir `sessions.createForUser`.
+   */
+  organizationId: string | null;
 }
 
 /**
@@ -379,7 +396,7 @@ export type PasswordResetConfirmBody = z.infer<
  */
 export const MfaChallengeSchema = z
   .object({
-    userId: z.string().uuid('userId doit être un UUID'),
+    userId: z.uuid('userId doit être un UUID'),
     totpCode: z
       .string()
       .regex(AUTH_CODE_6_DIGITS_REGEX, 'Code TOTP à 6 chiffres requis')
@@ -416,6 +433,75 @@ export const LogoutSchema = z
   .strict();
 
 export type LogoutBody = z.infer<typeof LogoutSchema>;
+
+/**
+ * Corps de `POST /v1/auth/login/:slug`.
+ *
+ * Identique à `LoginSchema` **sauf** que :
+ *   - `slug` est extrait du path (pas du body) — on valide juste son format.
+ *   - La session est créée avec `context_organization_id = <org.id>`.
+ *   - La réponse inclut `organization` + `needsOnboarding`.
+ */
+export const LoginWithOrgSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().optional(),
+    phoneE164: z
+      .string()
+      .trim()
+      .regex(/^\+[1-9][0-9]{7,14}$/)
+      .optional(),
+    password: z.string().min(1).max(200),
+    mfaCode: z
+      .string()
+      .regex(/^(\d{6}|[A-Z0-9]{8,16})$/)
+      .optional(),
+  })
+  .strict()
+  .refine((d) => Boolean(d.email) !== Boolean(d.phoneE164), {
+    message: 'Fournissez exactement un email OU un téléphone',
+  });
+
+export type LoginWithOrgBody = z.infer<typeof LoginWithOrgSchema>;
+
+/**
+ * Corps de `POST /v1/auth/register/:slug`.
+ *
+ * Le futur client **consent explicitement** à appartenir à l'organisation
+ * (il a cliqué « Créer un compte » sur le landing de cette org). La
+ * `business_party` est créée automatiquement avec :
+ *   - `is_customer = true`
+ *   - `signup_source = 'landing'`
+ *
+ * ⚠️ Le compte reste `pending_verification` : l'utilisateur devra
+ *    `verify-contact` puis `login/:slug` pour accéder au portail.
+ */
+export const RegisterForOrgSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(200),
+    email: z.string().trim().toLowerCase().email().optional(),
+    phoneE164: z
+      .string()
+      .trim()
+      .regex(/^\+[1-9][0-9]{7,14}$/)
+      .optional(),
+    password: z.string().min(12).max(200),
+    locale: z.enum(['fr', 'en', 'es', 'pt', 'ar']),
+    acceptedConsents: z
+      .array(
+        z.object({
+          consent: z.enum(['terms_of_use', 'personal_data_processing']),
+          documentVersion: z.string().min(1).max(40),
+        }),
+      )
+      .min(2)
+      .max(2),
+  })
+  .strict()
+  .refine((d) => Boolean(d.email) || Boolean(d.phoneE164), {
+    message: 'Au moins un email ou un téléphone requis',
+  });
+
+export type RegisterForOrgBody = z.infer<typeof RegisterForOrgSchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CLASS-VALIDATOR DTOs — OPENAPI UNIQUEMENT
@@ -715,6 +801,49 @@ export class LogoutRequest {
   reason?: string;
 }
 
+/**
+ * Classe body pour OpenAPI du login par slug.
+ */
+export class LoginWithOrgRequest {
+  @ApiPropertyOptional({ format: 'email', example: 'amina@example.cm' })
+  email?: string;
+
+  @ApiPropertyOptional({ example: '+237655000000' })
+  phoneE164?: string;
+
+  @ApiProperty({ example: 'correct horse battery staple' })
+  password!: string;
+
+  @ApiPropertyOptional({ example: '123456' })
+  mfaCode?: string;
+}
+
+/**
+ * Classe body pour OpenAPI du register par slug.
+ */
+export class RegisterForOrgRequest {
+  @ApiProperty({ example: 'Amina Fotso' })
+  fullName!: string;
+
+  @ApiPropertyOptional({ format: 'email' })
+  email?: string;
+
+  @ApiPropertyOptional({ example: '+237655000000' })
+  phoneE164?: string;
+
+  @ApiProperty({ example: 'correct horse battery staple' })
+  password!: string;
+
+  @ApiProperty({ enum: ['fr', 'en', 'es', 'pt', 'ar'] })
+  locale!: 'fr' | 'en' | 'es' | 'pt' | 'ar';
+
+  @ApiProperty({ type: 'array', items: { type: 'object' } })
+  acceptedConsents!: Array<{
+    consent: 'terms_of_use' | 'personal_data_processing';
+    documentVersion: string;
+  }>;
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // SCHÉMAS DE RÉPONSE — OPENAPI UNIQUEMENT
 // ══════════════════════════════════════════════════════════════════════════════
@@ -787,6 +916,47 @@ export class MfaRequiredResponse {
 }
 
 /**
+ * Forme minimale de l'utilisateur retourné par `POST /v1/auth/register`
+ * et `POST /v1/auth/register/:slug`. Pas de session créée à ce stade —
+ * le compte est `pending_verification` et le client doit `verify-contact`
+ * puis `login` pour obtenir un cookie.
+ *
+ * ⚠️ Ne contient AUCUN champ sensible (`passwordHash`, `emailVerifiedAt`,
+ *    etc.) — c'est un sous-ensemble volontairement réduit de
+ *    `UserResponse` (users.service).
+ */
+export class RegisterUserDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'Amina Fotso' })
+  fullName!: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    format: 'email',
+    example: 'amina@example.cm',
+  })
+  email!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: '+237655000000' })
+  phoneE164!: string | null;
+
+  @ApiProperty({
+    enum: [
+      'pending_verification',
+      'active',
+      'locked',
+      'disabled',
+      'anonymized',
+    ],
+    example: 'pending_verification',
+  })
+  status!:
+    'pending_verification' | 'active' | 'locked' | 'disabled' | 'anonymized';
+}
+
+/**
  * Réponse de `POST /v1/auth/register` — succès.
  *
  * ⚠️ Les codes de vérification en clair (`challenges[].code`) sont
@@ -804,7 +974,7 @@ export class RegisterResponse {
       status: 'pending_verification',
     },
   })
-  user!: object;
+  user!: RegisterUserDto;
 
   @ApiPropertyOptional({
     description:
@@ -890,4 +1060,63 @@ export class MfaChallengeResponse {
     },
   })
   session!: object;
+}
+
+/**
+ * Organisation telle qu'exposée dans les réponses login/register par slug.
+ * Champs marketables uniquement (via `v_public_organizations`).
+ */
+export class OrganizationContextDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ example: 'acme-cm' }) slug!: string;
+  @ApiProperty({ example: 'Acme SARL' }) displayName!: string;
+  @ApiPropertyOptional({ nullable: true }) logoUrl!: string | null;
+}
+
+/**
+ * Réponse de `POST /v1/auth/login/:slug`.
+ *
+ * Étend la forme de `LoginResponse` avec le contexte organisationnel.
+ *
+ * - `isStaff` : l'utilisateur est membre staff de l'organisation
+ *   (organization_memberships actif).
+ * - `isCustomer` : l'utilisateur est client/fournisseur de l'organisation
+ *   (business_parties.user_id non null, non archivé).
+ * - `needsOnboarding` : `true` s'il n'est ni staff ni client — le frontend
+ *   peut proposer `POST /v1/me/business-parties/join` (module
+ *   organizations, à venir).
+ */
+export class LoginWithOrganizationResponse extends LoginResponse {
+  @ApiProperty({ type: OrganizationContextDto })
+  organization!: OrganizationContextDto;
+
+  @ApiProperty({ description: 'Vrai si membre staff (accès backoffice).' })
+  isStaff!: boolean;
+
+  @ApiProperty({ description: 'Vrai si client/fournisseur (accès portail).' })
+  isCustomer!: boolean;
+
+  @ApiProperty({
+    description:
+      'Vrai si ni staff ni client — proposer « Rejoindre l’organisation ».',
+  })
+  needsOnboarding!: boolean;
+}
+
+/**
+ * Réponse de `POST /v1/auth/register/:slug`.
+ *
+ * Étend `RegisterResponse` avec :
+ *   - l'organisation cible
+ *   - l'ID de la `business_party` créée (pour traçabilité côté client)
+ */
+export class RegisterForOrgResponse extends RegisterResponse {
+  @ApiProperty({ type: OrganizationContextDto })
+  organization!: OrganizationContextDto;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'UUID de la `business_party` liée au nouveau compte.',
+  })
+  businessPartyId!: string;
 }

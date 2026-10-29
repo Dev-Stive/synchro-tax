@@ -6,20 +6,45 @@
  *   - `writeOpenApiDocument(app, path)` : pour l'export statique vers
  *     `packages/contracts/openapi.json` (consommé par `openapi-typescript`).
  *
+ * ⚠️ **Un tag = un contrôleur** (granularité fine), pas une feature
+ *    entière. Cette granularité reflète le découpage réel des
+ *    contrôleurs (`OrganizationsController`, `AccessGrantsController`,
+ *    `FiscalYearsController`, etc.) — chaque tag correspond à une
+ *    section Swagger qui a du sens pour un développeur frontend qui
+ *    implémente un écran.
+ *
+ * ⚠️ **Chaque tag déclaré ici DOIT être utilisé par au moins un
+ *    contrôleur** via `@ApiTags('…')`. Un tag déclaré mais inutilisé
+ *    est silencieusement masqué par Swagger UI (mais pollue le JSON
+ *    exporté → SDK clients). Inversement, un `@ApiTags('…')` utilisé
+ *    sans déclaration ici apparaît SANS description (fallback = nom du
+ *    tag brut) — c'est le bug corrigé par cette régénération.
+ *
+ * ⚠️ **Ordre des `addTag`** = ordre d'affichage dans Swagger UI.
+ *    Regroupé par feature pour la lisibilité :
+ *      1. Système (health, metrics)
+ *      2. Auth self-service (login, register, me/*, ussd)
+ *      3. Admin plateforme (platform/*)
+ *      4. Organisations (org-scoped)
+ *      5. Comptabilité
+ *      6. Marketplace (public)
+ *      7. Paiements
+ *
  * Dépend de :
- *   - @nestjs/swagger
- *   - apps/api/src/config/configuration.ts (`http.publicUrl`, `observability.nodeEnv`)
+ *   - `@nestjs/swagger` (DocumentBuilder, SwaggerModule)
+ *   - `apps/api/src/config/configuration.ts` (`http.publicUrl`,
+ *     `observability.nodeEnv`)
  *
  * À respecter :
- *   - Titre, version, description depuis `config` (pas de hardcode).
+ *   - Titre, version, description depuis `config` (pas de hardcode pour
+ *     l'URL ni l'environnement).
  *   - Schémas de sécurité déclarés : `sessionCookie` (httpOnly) et
  *     `bearerApp` (applications tierces).
- *   - Tags stables (utilisés par les clients générés). Un tag = une feature.
- *   - Servers : localhost en dev, `publicUrl` en prod.
+ *   - Servers : localhost en dev, `publicUrl` en staging/prod.
  *   - Aucun appel DB, aucun effet de bord : purement transformatif.
- *   - L'export fichier est fait par `scripts/generate-openapi.sh` (hors
- *     du process Nest) → `writeOpenApiDocument` est exporté pour ce
- *     script, jamais appelé au runtime HTTP.
+ *   - L'export fichier est fait par `scripts/generate-openapi.sh`
+ *     (hors du process Nest) → `writeOpenApiDocument` est exporté pour
+ *     ce script, jamais appelé au runtime HTTP.
  */
 
 import { Logger } from '@nestjs/common';
@@ -30,42 +55,309 @@ import {
   type OpenAPIObject,
   SwaggerModule,
 } from '@nestjs/swagger';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { mkdirSync } from 'node:fs';
 
 import type { AppConfiguration } from '../../config/configuration';
 
+// ══════════════════════════════════════════════════════════════════════════════
+// TAGS — un par contrôleur (granularité fine, alignée sur le code)
+// ══════════════════════════════════════════════════════════════════════════════
+
 /**
- * Tags stables de l'OpenAPI — un par feature. L'ordre est l'ordre
- * d'affichage dans Swagger UI.
+ * Tags OpenAPI — **la liste DOIT correspondre aux `@ApiTags('…')` réellement
+ * utilisés dans les contrôleurs**. Voir la JSDoc en tête de fichier pour la
+ * règle d'alignement.
  *
- * ⚠️ Ne pas renommer : les clients générés s'en servent comme identifiants
- * de module.
+ * Chaque description apparaît comme sous-titre dans la section repliable
+ * Swagger UI. Elle est rédigée pour un développeur qui découvre l'endpoint
+ * sans contexte — décrit le périmètre, les guards actifs, les particularités
+ * métier notables.
+ *
+ * ⚠️ **Ne pas renommer** un tag sans mettre à jour **tous** les contrôleurs
+ *    qui l'utilisent — sinon le tag devient orphelin (masqué) et les
+ *    endpoints apparaissent sans description.
  */
 const TAGS: Array<{ name: string; description: string }> = [
-  { name: 'auth', description: 'Authentification et comptes' },
-  { name: 'organizations', description: 'Organisations et membres' },
+  // ── Système ────────────────────────────────────────────────────────
   {
-    name: 'reference',
-    description: 'Référentiels (pays, devises, administrations)',
+    name: 'system',
+    description:
+      'Sondes de santé (`/health/live`, `/health/ready`), métriques ' +
+      'Prometheus (`/metrics`), et métadonnées de la plateforme. ' +
+      'Endpoints publics (bypass des guards via `@Public()`) — exposés ' +
+      'pour les orchestrateurs Kubernetes (liveness/readiness) et ' +
+      'Prometheus.',
   },
-  { name: 'access-control', description: 'Rôles et permissions' },
-  { name: 'accounting', description: 'Comptabilité de trésorerie' },
-  { name: 'documents', description: 'Pièces justificatives' },
-  { name: 'invoicing', description: 'Facturation' },
-  { name: 'tax', description: 'Référentiel fiscal et calculs' },
-  { name: 'declarations', description: 'Dossiers de déclaration' },
-  { name: 'payments', description: 'Paiements et reçus' },
-  { name: 'ledger', description: 'Plan comptable et partie double' },
-  { name: 'treasury', description: 'Trésorerie et imports' },
-  { name: 'payroll', description: 'Personnel et paie' },
-  { name: 'integrations', description: 'Intégrations sortantes' },
-  { name: 'app-platform', description: "Plateforme d'applications" },
-  { name: 'notifications', description: 'Notifications' },
-  { name: 'support', description: 'Assistance' },
-  { name: 'compliance', description: 'Audit et conformité' },
+
+  // ── Auth self-service ──────────────────────────────────────────────
+  {
+    name: 'auth',
+    description:
+      'Authentification principale — login (générique ou contextualisé ' +
+      'par slug d’organisation), register (idem), logout, vérification ' +
+      'de contact (email/téléphone), reset de mot de passe, challenge ' +
+      'MFA. Pose le cookie httpOnly `guc_session` après succès. Les ' +
+      'endpoints `/:slug` permettent un login/register personnalisé ' +
+      'depuis le landing d’une organisation (`<slug>.guc.cm`).',
+  },
+  {
+    name: 'me',
+    description:
+      'Profil self-service du compte authentifié — lecture et mise à ' +
+      'jour du profil (`/v1/me`), gestion des sessions actives ' +
+      '(`/v1/me/sessions`). Toutes les routes exigent `SessionGuard` ' +
+      'mais ne sont PAS org-scoped (pas de `:organizationId` dans le ' +
+      'path) — `OrganizationGuard` et `PermissionsGuard` sont no-op.',
+  },
+  {
+    name: 'me/consents',
+    description:
+      'Consentements RGPD du compte authentifié — acceptation des CGU ' +
+      'et du traitement des données personnelles, avec version de ' +
+      'document. Table append-only (audit trail — pas de révocation ' +
+      'possible, seule une nouvelle acceptation d’une version ' +
+      'ultérieure peut être enregistrée).',
+  },
+  {
+    name: 'me/devices',
+    description:
+      'Appareils enregistrés du compte authentifié — listing, ' +
+      'enregistrement (référence push token, jamais le token en clair), ' +
+      'révocation ciblée ou globale, heartbeat. Sert à la révocation ' +
+      'ciblée des sessions et aux notifications push multi-appareils.',
+  },
+  {
+    name: 'me/mfa/factors',
+    description:
+      'Facteurs MFA (TOTP) du compte authentifié — enrôlement ' +
+      '(génération de secret + QR code `otpauth://`), confirmation ' +
+      '(vérification d’un premier code), révocation. Un seul facteur ' +
+      'TOTP actif par compte (index partiel `mfa_factors_one_totp_key`). ' +
+      'Les codes de secours sont gérés séparément.',
+  },
+  {
+    name: 'me/mfa/recovery-codes',
+    description:
+      'Codes de secours à usage unique pour la MFA — génération (les ' +
+      'codes en clair sont retournés UNE SEULE FOIS, puis hachés en ' +
+      'base), listing des métadonnées (nombre restant, jamais les ' +
+      'codes eux-mêmes). Régénération = les anciens codes deviennent ' +
+      'invalides.',
+  },
+  {
+    name: 'me/organizations',
+    description:
+      'Vue « mes organisations » — liste agrégée des organisations ' +
+      'accessibles au compte : staff (backoffice) + client + fournisseur ' +
+      '(portail). Un compte peut apparaître DEUX FOIS pour la même ' +
+      'organisation (staff ET client) — utiliser `(id, kind)` comme clé ' +
+      'de liste. Pas de pagination (un compte humain a rarement plus ' +
+      'de 50 orgs).',
+  },
+  {
+    name: 'ussd',
+    description:
+      'Sessions USSD (canal mobile sans internet) — webhook opérateur, ' +
+      'gestion du dialogue multi-étapes (context JSONB), expiration. ' +
+      'Le numéro de l’abonné est stocké sous forme d’empreinte, jamais ' +
+      'en clair. La session USSD peut être liée à un compte ' +
+      '(`user_id`) ou rester anonyme.',
+  },
+
+  // ── Admin plateforme ───────────────────────────────────────────────
+  {
+    name: 'platform/users',
+    description:
+      'Administration plateforme des comptes utilisateurs — listing ' +
+      'paginé, détail, mise à jour, changement de statut, anonymisation ' +
+      'RGPD. Protégé par `PlatformRoleGuard` (local, `@UseGuards`) : un ' +
+      'rôle plateforme actif (`platform_admin`, `support_agent`, etc.) ' +
+      'est requis. Aucun droit métier n’en découle — accès aux outils ' +
+      'plateforme uniquement.',
+  },
+  {
+    name: 'platform/organizations',
+    description:
+      'Administration plateforme des organisations — listing GLOBAL ' +
+      'avec filtres (kind, statut de vérification, code pays, recherche ' +
+      'ILIKE) et pagination keyset. Protégé par `PlatformRoleGuard`. ' +
+      'Un admin plateforme voit TOUTES les organisations de la ' +
+      'plateforme, quel que soit son appartenance personnelle.',
+  },
+
+  // ── Organisations (org-scoped) ────────────────────────────────────
+  {
+    name: 'organizations',
+    description:
+      'Administration d’une organisation (profil fiscal, branding, ' +
+      'publication marketplace). Org-scoped — `OrganizationGuard` valide ' +
+      'l’appartenance active, `PermissionsGuard` vérifie les permissions ' +
+      '(`organization.read`, `organization.update`). Note : ' +
+      '`POST /v1/organizations` (création) ne requiert AUCUNE permission ' +
+      '— tout utilisateur authentifié peut créer sa propre organisation ' +
+      'et en devenir propriétaire.',
+  },
+  {
+    name: 'organization-identifiers',
+    description:
+      'Identifiants officiels d’une organisation (NIU, RCCM, etc.) — ' +
+      'CRUD avec vérification (résultat + source). Un seul identifiant ' +
+      'actif par schéma et par organisation (contrainte DB). Un seul ' +
+      'marqué `is_primary`. L’endpoint `verify` met à jour le résultat ' +
+      'et écrit une ligne d’audit dans `organization_verifications` ' +
+      '(via `VerifyIdentifierUseCase`).',
+  },
+  {
+    name: 'organization-verifications',
+    description:
+      'Historique **append-only** des vérifications d’identité, NIU et ' +
+      'activité. Aucun PATCH/DELETE — une correction = une nouvelle ' +
+      'ligne (trigger `organization_verifications_append_only`). ' +
+      '`checkedBy` est déduit de `source` (manual_review → user ' +
+      'authentifié, integration → null). L’endpoint ' +
+      '`GET /latest/:checkType` alimente les widgets de statut du ' +
+      'tableau de bord.',
+  },
+  {
+    name: 'organization-memberships',
+    description:
+      'Appartenance staff d’un utilisateur à une organisation — liste ' +
+      'paginée, bascule `active ↔ suspended`, révocation terminale. ' +
+      '**Pas de POST** : la création passe EXCLUSIVEMENT par ' +
+      '`AcceptInvitationUseCase` (consentement RGPD + jeton vérifié). ' +
+      'Le dernier `org_owner` ne peut pas être révoqué (trigger DB ' +
+      '`organization_memberships_keep_owner` → SQLSTATE 23514 → 409).',
+  },
+  {
+    name: 'access-grants',
+    description:
+      'Attribution de rôles supplémentaires à un membre — avec ' +
+      'périmètre de période comptable (`periodFrom`/`periodTo`) et durée ' +
+      'de validité (`validUntil`). Le rôle doit être org-scoped (custom ' +
+      'de cette org OU système) — un rôle plateforme est refusé. ' +
+      'Idempotence stricte (index unique partiel `access_grants_active_key`) ' +
+      '— un doublon actif identique → 409. La révocation passe par ' +
+      '`RevokeAccessUseCase` (audit trail `audit_events.metadata`).',
+  },
+  {
+    name: 'invitations',
+    description:
+      'Invitations admin à rejoindre une organisation (staff / client / ' +
+      'fournisseur). Le jeton HMAC-SHA256 est retourné EN CLAIR une ' +
+      'seule fois à la création (`CreateInvitationResponse.token` + ' +
+      '`previewUrl`) — après ce retour, aucune API ne permet de le ' +
+      'récupérer. Anti-doublon : une seule invitation `pending` par ' +
+      'contact. Champs immuables après création (`kind`, contacts, ' +
+      '`roleId`) — pour changer, révoquer + recréer.',
+  },
+  {
+    name: 'invitations-public',
+    description:
+      'Endpoints publics d’invitation — accessibles AVANT authentification ' +
+      '(preview) ou depuis un compte authentifié (accept). ' +
+      '`GET /:token/preview` est `@Public()` (anonyme, bypass des 3 ' +
+      'guards). `POST /:token/accept` exige `SessionGuard` ET que ' +
+      'l’email/téléphone du compte corresponde à celui de l’invitation ' +
+      '(anti-fuite, 403 sinon). Consommation atomique du jeton via ' +
+      '`markAccepted` (bypass RLS, `WHERE accepted_at IS NULL`).',
+  },
+  {
+    name: 'fiscal-years',
+    description:
+      'Exercices fiscaux d’une organisation — ouverture (POST) et ' +
+      'clôture (POST /:id/close). Période `[from, to)` (fin exclusive, ' +
+      'sémantique `daterange` PostgreSQL). Pas de PATCH — immuable ' +
+      'après création (une correction passe par une écriture comptable ' +
+      'tracée, pas par une modification de la ligne fiscale). ' +
+      'Chevauchement refusé (contrainte EXCLUDE gist ' +
+      '`fiscal_years_no_overlap`).',
+  },
+
+  // ── Comptabilité ──────────────────────────────────────────────────
+  {
+    name: 'accounting-categories',
+    description:
+      'Catégories de recettes et de dépenses propres à une organisation ' +
+      '— CRUD. Une catégorie est soit `income`, soit `expense`. ' +
+      'Référencée par les écritures comptables (`accounting_entries.category_id`). ' +
+      'Pas de catégories globales (les catégories sont toujours ' +
+      'org-scoped).',
+  },
+  {
+    name: 'accounting-entries',
+    description:
+      'Écritures comptables de trésorerie (UC-03) — recettes et ' +
+      'dépenses. Une écriture sortie du brouillon est **immuable** : ' +
+      'toute modification passe par une écriture de correction tracée ' +
+      '(`corrects_entry_id` + `correction_reason`). Les transitions de ' +
+      'statut sont contrôlées par `state_transitions` (trigger DB). ' +
+      'Les écritures validées alimentent les déclarations fiscales.',
+  },
+  {
+    name: 'accounting-periods',
+    description:
+      'Périodes comptables d’une organisation — ouvertes ou clôturées, ' +
+      'sans chevauchement (contrainte EXCLUDE gist). Une période ' +
+      'clôturée refuse toute nouvelle validation sans correction ' +
+      'tracée. La clôture est terminale. La clôture d’un exercice ' +
+      'fiscal clôt implicitement toutes ses périodes comptables.',
+  },
+  {
+    name: 'business-parties',
+    description:
+      'Clients et fournisseurs d’une organisation — une seule table ' +
+      'avec deux flags `is_customer` / `is_supplier`. Un tiers peut être ' +
+      'lié à un compte utilisateur (`user_id` nullable) : dans ce cas ' +
+      'le compte voit ses propres factures/paiements via RLS, mais n’a ' +
+      'AUCUN droit sur l’organisation (pas de `organization_membership` ' +
+      'créé automatiquement).',
+  },
+  {
+    name: 'catalog-items',
+    description:
+      'Catalogue produits et services d’une organisation — CRUD. ' +
+      'Référencé par les lignes de facture. Chaque article a un prix ' +
+      'unitaire (NUMERIC(18,4)), une devise ISO 4217, une unité de ' +
+      'vente et optionnellement un taux de taxe par défaut. SKU unique ' +
+      'par organisation (index partiel si fourni).',
+  },
+  {
+    name: 'document-sequences',
+    description:
+      'Compteurs de numérotation documentaire (factures, écritures, ' +
+      'déclarations) — un compteur par (organisation, clé, année). ' +
+      'Incrément atomique via `next_sequence_value` (pas de trou même ' +
+      'en cas d’échec de la transaction appelante). Endpoint GET ' +
+      'uniquement — l’incrément est fait côté service.',
+  },
+
+  // ── Marketplace (public) ──────────────────────────────────────────
+  {
+    name: 'marketplace',
+    description:
+      'Marketplace publique — listing des organisations publiées, ' +
+      'résolution par slug (`<slug>.guc.cm`), aperçu branding. ' +
+      'Endpoints `@Public()` — aucune session requise. Utilisé par le ' +
+      'proxy Next.js pour les sous-domaines d’organisation et par les ' +
+      'pages de login personnalisées (`/<slug>/login`).',
+  },
+
+  // ── Paiements ─────────────────────────────────────────────────────
+  {
+    name: 'payment-providers',
+    description:
+      'Prestataires de paiement — listing des providers actifs, ' +
+      'configuration (sandbox / production), capacités activées. Un ' +
+      'provider réel exige une connexion d’intégration confirmée ; le ' +
+      'provider sandbox est signalé (reçus marqués `is_sandbox = TRUE`). ' +
+      'Protégé par `PlatformRoleGuard` (gestion plateforme).',
+  },
 ];
+
+// ══════════════════════════════════════════════════════════════════════════════
+// BUILD
+// ══════════════════════════════════════════════════════════════════════════════
 
 /**
  * Construit le document OpenAPI 3.1 depuis l'application Nest.
@@ -82,7 +374,8 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setTitle('GUC API')
     .setDescription(
       'API du Guichet Unique des Contribuables — gestion comptable, ' +
-        'fiscale et documentaire pour les contribuables camerounais et CEMAC.',
+        'fiscale et documentaire pour les contribuables camerounais et ' +
+        'CEMAC.',
     )
     .setVersion('0.1.0')
     .setContact('GUC', 'https://guc.cm', 'support@guc.cm')
@@ -99,7 +392,9 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         name: 'guc_session',
         description:
           'Session utilisateur (httpOnly, Secure en prod, SameSite=Lax). ' +
-          'Posé par POST /v1/auth/login. Rotation automatique toutes les 15 min.',
+          'Posé par POST /v1/auth/login. Rotation automatique toutes les ' +
+          '15 min. Le jeton est stocké en base sous forme d’empreinte ' +
+          'SHA-256 (`user_sessions.token_hash`).',
       },
       'sessionCookie',
     )
@@ -109,13 +404,15 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         scheme: 'bearer',
         bearerFormat: 'JWT-like',
         description:
-          'Jeton d’application (OAuth 2.0 avec PKCE S256). ' +
-          'Émis par POST /v1/oauth/token. Portées limitées à `granted_scopes`.',
+          'Jeton d’application (OAuth 2.0 avec PKCE S256). Émis par ' +
+          'POST /v1/oauth/token. Portées limitées à `granted_scopes` — ' +
+          'l’en-tête `X-App-Scopes` permet de réduire la portée par ' +
+          'requête (sous-ensemble strict).',
       },
       'bearerApp',
-    )
-    .addTag('system', 'Sondes et métadonnées');
+    );
 
+  // Déclare les 27 tags dans l'ordre (détermine l'ordre d'affichage UI).
   for (const tag of TAGS) {
     builder.addTag(tag.name, tag.description);
   }
@@ -124,4 +421,32 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const document = SwaggerModule.createDocument(app, documentConfig);
 
   return document;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// WRITE (export statique — appelé par `scripts/generate-openapi.sh`)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Écrit le document OpenAPI sur disque au format JSON (indenté 2 espaces).
+ *
+ * Utilisé par `scripts/generate-openapi.sh` (hors du process Nest) pour
+ * produire `packages/contracts/openapi.json`, consommé par
+ * `openapi-typescript` (génération du SDK client).
+ *
+ * ⚠️ **Ne JAMAIS appeler au runtime HTTP** — c'est un script build-time.
+ *    Le fichier écrit est commité dans le repo pour traçabilité.
+ *
+ * @param app  Application Nest initialisée
+ * @param path Chemin absolu ou relatif du fichier de sortie
+ */
+export function writeOpenApiDocument(
+  app: INestApplication,
+  path: string,
+): void {
+  const logger = new Logger('OpenAPI');
+  const document = buildOpenApiDocument(app);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(document, null, 2), 'utf-8');
+  logger.log(`Document OpenAPI exporté vers ${path}`);
 }

@@ -39,8 +39,8 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Contrôleur HTTP de `accounting_periods`.
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
-@ApiTags('accounting/accounting-periods')
-@Controller('v1/accounting/accounting-periods')
+@ApiTags('accounting-periods')
+@Controller('accounting/accounting-periods')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class AccountingPeriodsController {
   constructor(private readonly svc: AccountingPeriodsService) {}

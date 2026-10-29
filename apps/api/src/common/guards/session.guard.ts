@@ -64,26 +64,55 @@ const LAST_SEEN_THROTTLE_INTERVAL = '5 minutes';
 /**
  * Ligne de session enrichie de l'utilisateur, telle que retournée par la
  * jointure `user_sessions JOIN users`.
+ *
+ * ⚠️ Ne contient jamais `token_hash`, `password_hash`, ni aucun secret
+ *    MFA — le SELECT explicite ci-dessous garantit l'absence de fuite.
  */
 interface SessionWithUserRow {
-  /** `user_sessions.id` */
+  /** `user_sessions.id` — UUID de la session courante. */
   session_id: string;
-  /** `user_sessions.expires_at` */
+
+  /** `user_sessions.expires_at` — expiration absolue. */
   expires_at: Date;
-  /** `user_sessions.revoked_at` */
+
+  /** `user_sessions.revoked_at` — non-null si révoquée (logout, admin, reset). */
   revoked_at: Date | null;
-  /** `users.id` */
+
+  /**
+   * `user_sessions.organization_id` — organisation d'origine de
+   * la session (login via `<slug>.guc.cm`). `null` pour un login
+   * générique. **Purement informatif**, ne confère aucun droit.
+   */
+  organization_id: string | null;
+
+  /** `users.id` — UUID de l'utilisateur authentifié. */
   user_id: string;
-  /** `users.full_name` */
+
+  /** `users.full_name` — nom complet affiché. */
   full_name: string;
-  /** `users.email` (nullable) */
+
+  /** `users.email` — courriel normalisé, ou `null`. */
   email: string | null;
-  /** `users.phone_e164` (nullable) */
+
+  /** `users.phone_e164` — téléphone E.164, ou `null`. */
   phone_e164: string | null;
-  /** `users.locale` (contrainte DB : 'fr' | 'en') */
+
+  /** `users.locale` — 'fr' | 'en' (contrainte DB `users_locale_check`). */
   locale: string;
-  /** `users.status` (user_status ENUM) */
+
+  /**
+   * `users.status` — statut du compte (`user_status` ENUM). Le guard
+   * n'accepte que `'active'` ; tous les autres (`pending_verification`,
+   * `locked`, `disabled`, `anonymized`) sont rejetés en 401.
+   */
   status: string;
+
+  /**
+   * `users.avatar_url` — URL HTTPS de l'avatar, ou `null`. Chargé à
+   * chaque requête (pas dans le cookie) pour refléter les modifications
+   * sans nécessiter de re-login.
+   */
+  avatar_url: string | null;
 }
 
 @Injectable()
@@ -141,19 +170,21 @@ export class SessionGuard implements CanActivate {
       async (q) => {
         const { rows } = await q.query<SessionWithUserRow>(
           `SELECT
-             s.id            AS session_id,
-             s.expires_at,
-             s.revoked_at,
-             u.id            AS user_id,
-             u.full_name,
-             u.email,
-             u.phone_e164,
-             u.locale,
-             u.status::text  AS status
-           FROM user_sessions s
-           JOIN users u ON u.id = s.user_id
-           WHERE s.token_hash = $1
-           LIMIT 1`,
+            s.id                       AS session_id,
+            s.expires_at,
+            s.revoked_at,
+            s.organization_id,
+            u.id                       AS user_id,
+            u.full_name,
+            u.email,
+            u.phone_e164,
+            u.locale,
+            u.status::text             AS status,
+            u.avatar_url
+          FROM user_sessions s
+          JOIN users u ON u.id = s.user_id
+          WHERE s.token_hash = $1
+          LIMIT 1`,
           [tokenHash],
         );
         return rows[0] ?? null;
@@ -183,6 +214,7 @@ export class SessionGuard implements CanActivate {
     ctx.userId = row.user_id;
     ctx.sessionId = row.session_id;
     ctx.user = this.toAuthenticatedUser(row);
+    ctx.organizationId = row.organization_id;
 
     return true;
   }
@@ -222,9 +254,21 @@ export class SessionGuard implements CanActivate {
   /**
    * Mappe la ligne DB vers `AuthenticatedUser` (champs non sensibles).
    *
-   * ⚠️ Ne jamais inclure `password_hash`, `email_verified_at`, ni aucun
-   * secret MFA : le contexte est partagé avec les controllers et les
-   * use-cases, et journalisé en debug dans certains interceptors.
+   * ⚠️ Ne jamais inclure `password_hash`, `email_verified_at`,
+   *    `phone_verified_at`, ni aucun secret MFA : le contexte est
+   *    partagé avec les controllers et les use-cases, et journalisé en
+   *    debug dans certains interceptors.
+   *
+   * ⚠️ `status` est forcé à `'active'` : la validation en amont
+   *    (`row.status === 'active'`) garantit qu'on n'arrive jamais ici
+   *    avec un autre statut. Le type `AuthenticatedUser['status']`
+   *    accepte aussi `'locked'` / `'disabled'` pour les futurs guards
+   *    (ex. routes accessibles aux comptes verrouillés), mais le
+   *    `SessionGuard` ne les laisse pas passer.
+   *
+   * Le champ `avatarUrl` est chargé à chaque requête depuis
+   * `users.avatar_url` — pas depuis le cookie. Un changement d'avatar
+   * est donc immédiatement visible sans re-login.
    */
   private toAuthenticatedUser(row: SessionWithUserRow): AuthenticatedUser {
     return {
@@ -233,8 +277,8 @@ export class SessionGuard implements CanActivate {
       phoneE164: row.phone_e164,
       fullName: row.full_name,
       locale: row.locale,
-      // Le status est validé avant d'arriver ici (on n'accepte que 'active').
       status: 'active' as AuthenticatedUser['status'],
+      avatarUrl: row.avatar_url,
     };
   }
 

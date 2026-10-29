@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('notifications/message-templates')
-@Controller('v1/notifications/message-templates')
+@Controller('notifications/message-templates')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class MessageTemplatesController {
   constructor(private readonly svc: MessageTemplatesService) {}

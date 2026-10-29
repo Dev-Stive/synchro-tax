@@ -1,0 +1,201 @@
+/**
+ * Rôle : Tests unitaires de `MyOrganizationsService` (NEW — n'existait
+ * pas avant Vague 3).
+ *
+ * ⚠️ **Fix RLS `/v1/me/*`** : le service pré-charge les IDs d'orgs via
+ *    `repo.listUserOrgIds(ctx, userId)` (RLS-safe), puis construit un
+ *    `TenantContext` scopé pour `repo.listForUser`. Les tests
+ *    vérifient cette séquence en deux étapes — c'est le contrat qui
+ *    garantit que le JOIN sur `organizations` retourne des lignes.
+ *
+ * ⚠️ **Un user peut apparaître DEUX FOIS** pour la même org (staff
+ *    ET client). Le tri est appliqué par le repo (`joinedAt DESC,
+ *    displayName ASC`) — le service ne le réordonne pas.
+ *
+ * Couverture exhaustive :
+ *   - `list` : 401 (userId null), user sans org (2 appels repo avec
+ *     orgIds vide), staff seul, client seul, mixte (staff + client),
+ *     mapping Date → ISO 8601 pour joinedAt, propagation exacte des
+ *     orgIds entre les 2 appels repo
+ *
+ * Dépend de :
+ *   - `apps/api/src/features/organizations/my-organizations/my-organizations.service.ts`
+ *   - `apps/api/src/features/organizations/my-organizations/my-organizations.repository.ts`
+ *   - `apps/api/src/database/tenant-context.ts`
+ *   - `vitest`
+ *
+ * Ressources DB touchées : AUCUNE (mock).
+ *
+ * Migrations d'origine :
+ *   - `0003_organizations_access`
+ *   - `0024_organization_marketplace`
+ */
+
+import { UnauthorizedException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { TenantContext } from '../../../database/tenant-context';
+import { MyOrganizationsService } from './my-organizations.service';
+import type { MyOrganizationRow } from './my-organizations.repository';
+
+// ══════════════════════════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════════════════════════
+
+function makeCtx(overrides: Partial<TenantContext> = {}): TenantContext {
+  return {
+    userId: 'user-uuid',
+    organizationIds: [],
+    ...overrides,
+  };
+}
+
+function makeRow(
+  overrides: Partial<MyOrganizationRow> = {},
+): MyOrganizationRow {
+  return {
+    id: 'org-uuid',
+    slug: 'acme-cm',
+    displayName: 'Acme SARL',
+    logoUrl: null,
+    countryCode: 'CM',
+    kind: 'staff',
+    status: 'active',
+    joinedAt: new Date('2026-01-01T00:00:00Z'),
+    roleCode: 'accountant',
+    ...overrides,
+  };
+}
+
+interface Harness {
+  repo: {
+    listForUser: ReturnType<typeof vi.fn>;
+    listUserOrgIds: ReturnType<typeof vi.fn>;
+  };
+}
+
+function createHarness(): Harness {
+  return {
+    repo: {
+      listForUser: vi.fn(),
+      listUserOrgIds: vi.fn(),
+    },
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TESTS
+// ══════════════════════════════════════════════════════════════════════════════
+
+describe('MyOrganizationsService', () => {
+  let harness: Harness;
+  let service: MyOrganizationsService;
+
+  beforeEach(() => {
+    harness = createHarness();
+    service = new MyOrganizationsService(harness.repo as never);
+  });
+
+  // ──────────────────────────────────────────────────────────────────────
+  // list
+  // ──────────────────────────────────────────────────────────────────────
+
+  describe('list', () => {
+    it('401 si userId null (SessionGuard absent)', async () => {
+      await expect(service.list(makeCtx({ userId: null }))).rejects.toThrow(
+        UnauthorizedException,
+      );
+
+      // Aucun appel repo — le service fail avant
+      expect(harness.repo.listUserOrgIds).not.toHaveBeenCalled();
+      expect(harness.repo.listForUser).not.toHaveBeenCalled();
+    });
+
+    it('user sans org : orgIds vide → 2 appels repo, items=[]', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue([]);
+      harness.repo.listForUser.mockResolvedValue([]);
+
+      const result = await service.list(makeCtx());
+
+      // Étape 1 : pré-chargement des IDs
+      expect(harness.repo.listUserOrgIds).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-uuid' }),
+        'user-uuid',
+      );
+      // Étape 2 : listForUser avec scopedCtx { userId, organizationIds: [] }
+      expect(harness.repo.listForUser).toHaveBeenCalledWith(
+        { userId: 'user-uuid', organizationIds: [] },
+        'user-uuid',
+      );
+      expect(result.items).toEqual([]);
+    });
+
+    it('staff seul : 1 item mappé', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
+      harness.repo.listForUser.mockResolvedValue([makeRow()]);
+
+      const result = await service.list(makeCtx());
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].kind).toBe('staff');
+      expect(result.items[0].roleCode).toBe('accountant');
+    });
+
+    it('client seul : roleCode null', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
+      harness.repo.listForUser.mockResolvedValue([
+        makeRow({ kind: 'customer', roleCode: null }),
+      ]);
+
+      const result = await service.list(makeCtx());
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].kind).toBe('customer');
+      expect(result.items[0].roleCode).toBeNull();
+    });
+
+    it('mixte staff + client : 2 items (une même org peut apparaître 2 fois)', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
+      harness.repo.listForUser.mockResolvedValue([
+        makeRow({ kind: 'staff', roleCode: 'accountant' }),
+        makeRow({ kind: 'customer', roleCode: null }),
+      ]);
+
+      const result = await service.list(makeCtx());
+
+      expect(result.items).toHaveLength(2);
+      expect(result.items.map((r) => r.kind)).toEqual(['staff', 'customer']);
+    });
+
+    it('scopedCtx passé à listForUser contient les orgIds chargés', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue([
+        'org-a',
+        'org-b',
+        'org-c',
+      ]);
+      harness.repo.listForUser.mockResolvedValue([]);
+
+      await service.list(makeCtx());
+
+      // Vérifie que le ctx scopé est bien { userId, organizationIds: [3 ids] }
+      expect(harness.repo.listForUser).toHaveBeenCalledWith(
+        {
+          userId: 'user-uuid',
+          organizationIds: ['org-a', 'org-b', 'org-c'],
+        },
+        'user-uuid',
+      );
+    });
+
+    it('joinedAt converti en ISO 8601', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
+      harness.repo.listForUser.mockResolvedValue([
+        makeRow({ joinedAt: new Date('2026-06-15T10:30:00Z') }),
+      ]);
+
+      const result = await service.list(makeCtx());
+
+      expect(result.items[0].joinedAt).toBe('2026-06-15T10:30:00.000Z');
+    });
+  });
+});

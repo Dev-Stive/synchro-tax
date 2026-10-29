@@ -113,6 +113,15 @@ export class SessionResponseDto {
   @ApiPropertyOptional({ nullable: true, format: 'uuid' })
   deviceId!: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    format: 'uuid',
+    description:
+      'Organisation d’où provient la session (login via `<slug>.guc.cm`). ' +
+      'Purement informatif — n’accorde aucun droit.',
+  })
+  organizationId!: string | null;
+
   @ApiProperty({ description: 'Vrai pour la session qui a émis la requête.' })
   isCurrent!: boolean;
 }

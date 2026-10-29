@@ -39,8 +39,8 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Contrôleur HTTP de `business_parties`.
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
-@ApiTags('accounting/business-parties')
-@Controller('v1/accounting/business-parties')
+@ApiTags('business-parties')
+@Controller('accounting/business-parties')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class BusinessPartiesController {
   constructor(private readonly svc: BusinessPartiesService) {}

@@ -18,6 +18,7 @@ CREATE TABLE users (
   phone_e164 text CHECK (phone_e164 IS NULL OR phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   phone_verified_at timestamptz,
   password_hash text,
+  avatar_url text CHECK (avatar_url IS NULL OR avatar_url ~ '^https://'),
   status user_status NOT NULL DEFAULT 'pending_verification',
   locale text NOT NULL DEFAULT 'fr' CHECK (locale IN ('fr','en')),
   failed_login_count integer NOT NULL DEFAULT 0 CHECK (failed_login_count >= 0),
@@ -84,6 +85,7 @@ CREATE TABLE user_sessions (
   expires_at timestamptz NOT NULL,
   revoked_at timestamptz,
   revocation_reason text,
+  organization_id uuid,
   CONSTRAINT user_sessions_expiry CHECK (expires_at > created_at),
   CONSTRAINT user_sessions_revocation CHECK ((revoked_at IS NULL) = (revocation_reason IS NULL))
 );

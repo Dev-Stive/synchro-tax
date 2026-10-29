@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('invoicing/credit-note-applications')
-@Controller('v1/invoicing/credit-note-applications')
+@Controller('invoicing/credit-note-applications')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class CreditNoteApplicationsController {
   constructor(private readonly svc: CreditNoteApplicationsService) {}

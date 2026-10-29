@@ -40,7 +40,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('compliance/retention-policies')
-@Controller('v1/compliance/retention-policies')
+@Controller('compliance/retention-policies')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class RetentionPoliciesController {
   constructor(private readonly svc: RetentionPoliciesService) {}

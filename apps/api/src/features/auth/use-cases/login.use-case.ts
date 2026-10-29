@@ -232,6 +232,7 @@ export class LoginUseCase {
       userAgent: input.userAgent,
       deviceId: input.deviceId,
       ttlSeconds: input.ttlSeconds,
+      organizationId: input.organizationId ?? null,
     });
 
     await this.users.touchLastLogin(ctx, user.id);

@@ -39,7 +39,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('integrations/integration-health')
-@Controller('v1/integrations/integration-health')
+@Controller('integrations/integration-health')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class IntegrationHealthController {
   constructor(private readonly svc: IntegrationHealthService) {}

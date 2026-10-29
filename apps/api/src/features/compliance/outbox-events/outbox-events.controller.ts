@@ -5,7 +5,7 @@ import { OutboxEventsService } from './outbox-events.service';
 import type { TenantContext } from '../../../database/tenant-context';
 
 /** Contrôleur outbox_events — permissions vérifiées côté serveur. */
-@Controller('v1/compliance/outbox-events')
+@Controller('compliance/outbox-events')
 @UseGuards(SessionGuard, PermissionsGuard)
 export class OutboxEventsController {
   constructor(private readonly service: OutboxEventsService) {}

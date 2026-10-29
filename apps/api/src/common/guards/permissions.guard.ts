@@ -88,12 +88,21 @@ export class PermissionsGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>();
     const ctx = getOrInitContext(req);
 
-    // ── 2. Route user-scoped (pas d'org) : aucune permission org à vérifier
-    //    Les permissions « self » (ex. `/v1/me`) sont validées par
-    //    SessionGuard + le contrôleur lui-même (self-access).
-    if (ctx.organizationId === null || ctx.userId === null) {
+    // ── 2. Route self-scoped (`/me/*`, `/portal/*`) : OrganizationGuard n'a
+    //       pas posé `membershipId` (pas de `:organizationId` dans le path).
+    //       ⚠️ Ne PAS tester `ctx.organizationId === null` seul — SessionGuard
+    //       le pose depuis `user_sessions.organization_id` dès qu'on a ouvert
+    //       la session via `<slug>.guc.cm/login`. Le flag fiable est
+    //       `membershipId`. `organizationId` est ajouté ici uniquement pour
+    //       le narrowing TypeScript (`string | null` → `string`).
+    if (
+      ctx.membershipId === null ||
+      ctx.organizationId === null ||
+      ctx.userId === null
+    ) {
       this.logger.debug(
-        `PermissionsGuard sans organisation : ${required.join(', ')} ignorées`,
+        `PermissionsGuard sans organisation (membershipId=null) : ` +
+          `${required.join(', ')} ignorées`,
       );
       return true;
     }

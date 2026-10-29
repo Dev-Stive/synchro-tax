@@ -53,7 +53,7 @@ export const ListMarketplaceQuerySchema = z
       .transform((v) => v === true || v === 'true')
       .default(false),
     search: z.string().trim().min(1).max(100).optional(),
-    cursor: z.string().uuid().optional(),
+    cursor: z.uuid().optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
   .strict();
@@ -377,7 +377,7 @@ import { MarketplaceService } from './marketplace.service';
 const ANON_CTX: TenantContext = { userId: null, organizationIds: [] };
 
 @ApiTags('marketplace')
-@Controller('v1/marketplace')
+@Controller('marketplace')
 export class MarketplaceController {
   constructor(private readonly marketplace: MarketplaceService) {}
 
@@ -670,7 +670,7 @@ import { MyOrganizationsService } from './my-organizations.service';
 
 @ApiTags('me/organizations')
 @ApiCookieAuth('sessionCookie')
-@Controller('v1/me/organizations')
+@Controller('me/organizations')
 export class MyOrganizationsController {
   constructor(private readonly svc: MyOrganizationsService) {}
 
