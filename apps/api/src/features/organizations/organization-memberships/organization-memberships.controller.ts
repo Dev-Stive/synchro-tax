@@ -100,7 +100,7 @@ import { OrganizationMembershipsService } from './organization-memberships.servi
  * **Aucune méthode create** — les memberships naissent via
  * `AcceptInvitationUseCase`.
  */
-@ApiTags('organization-memberships')
+@ApiTags('organization/memberships')
 @ApiCookieAuth('sessionCookie')
 @Controller('organizations/:organizationId/memberships')
 export class OrganizationMembershipsController {

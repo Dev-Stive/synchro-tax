@@ -62,6 +62,7 @@ import { Module } from '@nestjs/common';
 // ── Modules transverses (@Global) ──────────────────────────────────────
 import { DatabaseModule } from '../../database/database.module';
 import { CommonModule } from '../../common/common.module';
+import { ReferenceModule } from '../reference/reference.module';
 
 // ── Cross-feature repositories (dupliqués — voir JSDoc) ────────────────
 import { UsersRepository } from '../auth/users/users.repository';
@@ -129,6 +130,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     // module (résolution d'ordre NestJS au boot).
     DatabaseModule,
     CommonModule,
+    ReferenceModule,
   ],
 
   controllers: [

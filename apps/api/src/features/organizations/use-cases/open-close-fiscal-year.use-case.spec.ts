@@ -278,7 +278,7 @@ describe('OpenCloseFiscalYearUseCase', () => {
 
       await useCase.open(makeCtx(), openDto);
 
-      // Le DTO est déjà en strings (Zod z.string().date()) — pas de
+      // Le DTO est déjà en strings (Zod z.iso.date()) — pas de
       // conversion Date → string côté use-case.
       const createArgs = harness.fiscalYears.create.mock.calls[0][1];
       expect(typeof createArgs.from).toBe('string');

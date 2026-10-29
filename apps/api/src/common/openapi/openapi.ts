@@ -90,6 +90,79 @@ const TAGS: Array<{ name: string; description: string }> = [
       'Prometheus.',
   },
 
+  // ── Référentiels (foundational, certains publics) ─────────────────
+  {
+    name: 'reference/countries',
+    description:
+      'Référentiel des pays (ISO 3166-1 alpha-2) — 6 pays CEMAC seedés ' +
+      'par migration (`001_reference_data.sql`). Lecture seule. ' +
+      '`GET /enabled` est `@Public()` (utilisé par le formulaire ' +
+      'd’inscription AVANT session) ; les autres routes sont ' +
+      'SessionGuard-only. Filtres : `isCemac`, `isOhada`, `isEnabled`, ' +
+      '`q` (recherche ILIKE).',
+  },
+  {
+    name: 'reference/currencies',
+    description:
+      'Référentiel des devises (ISO 4217) — seule `XAF` est chargée au ' +
+      'lancement (D-019 : FCFA uniquement en V1). Lecture seule. ' +
+      '`GET /enabled` est `@Public()` (choix de devise au register) ; ' +
+      'les autres routes sont SessionGuard-only. `minor_unit` (0–4) ' +
+      'pilote l’arrondi après conversion.',
+  },
+  {
+    name: 'reference/locales',
+    description:
+      'Langues d’interface disponibles (ISO 639) — `fr`, `en`, `es`, ' +
+      '`pt`, `ar` seedés. **Toutes les routes sont `@Public()`** — les ' +
+      'pages de login et d’inscription doivent lister les langues avant ' +
+      'que l’utilisateur n’ait une session. `is_rtl = TRUE` pour l’arabe ' +
+      '(direction d’écriture droite-à-gauche).',
+  },
+  {
+    name: 'reference/tax-authorities',
+    description:
+      'Administrations fiscales par pays (DGI et équivalents) — 6 ' +
+      'administrations CEMAC seedées par migration. Lecture seule, ' +
+      'SessionGuard-only (utilisé post-login pour le rattachement fiscal ' +
+      'd’une organisation). Filtres : `countryCode`, `kind` ' +
+      '(`tax`, `customs`, `social_security`, `treasury`, `other`).',
+  },
+  {
+    name: 'reference/tax-centres',
+    description:
+      'Centres de rattachement d’une administration fiscale (centre des ' +
+      'grandes entreprises, centre des impôts, etc.). **Vide au ' +
+      'lancement** (D-007) — à alimenter avec le validateur fiscal. ' +
+      'Lecture seule, SessionGuard-only. Filtres : `authorityId`, ' +
+      '`isActive`. Un centre n’existe jamais sans administration parente ' +
+      '(FK `tax_authorities.id`).',
+  },
+  {
+    name: 'reference/identifier-schemes',
+    description:
+      'Types d’identifiants officiels par pays (NIU, RCCM, etc.) — 6 ' +
+      'schémas CEMAC seedés. Lecture seule, SessionGuard-only. ' +
+      '`format_regex` n’est exposé que si `formatConfirmed = TRUE` ' +
+      '(CHECK DB `identifier_schemes_regex_needs_confirmation`) — tant ' +
+      'que le format n’est pas confirmé par une source officielle, ' +
+      'aucune validation de format n’est appliquée côté serveur. ' +
+      'Filtres : `countryCode`, `kind`, `isEnabled`.',
+  },
+  {
+    name: 'reference/exchange-rates',
+    description:
+      'Taux de change historisés (**append-only**, trigger ' +
+      '`exchange_rates_append_only` refuse UPDATE/DELETE) + endpoint de ' +
+      'conversion `POST /convert` (pure lecture : SELECT du taux le plus ' +
+      'récent ≤ date + multiplication, aucune écriture). La parité fixe ' +
+      'EUR → XAF (`655.957`) est seedée. SessionGuard-only. Le sync ' +
+      'automatique (BEAC, providers) est déclenché par un worker ' +
+      '(`apps/api/src/workers/sync-exchange-rates.ts`, Vague 7) — **pas ' +
+      'd’endpoint HTTP de sync** dans ce contrôleur (voir ' +
+      '`platform-reference.controller.ts` Vague 5bis si besoin admin).',
+  },
+
   // ── Auth self-service ──────────────────────────────────────────────
   {
     name: 'auth',
@@ -186,6 +259,60 @@ const TAGS: Array<{ name: string; description: string }> = [
       'plateforme, quel que soit son appartenance personnelle.',
   },
 
+  // ── Access-control (permissions, rôles, admin plateforme) ─────────
+  {
+    name: 'access/permissions',
+    description:
+      'Catalogue des permissions atomiques — source de vérité du ' +
+      'système d’autorisation (`v_user_effective_permissions`). ' +
+      'Lecture `SessionGuard-only` (tout client authentifié peut lister ' +
+      'pour construire l’UI de gestion des rôles). Écriture ' +
+      '`PlatformRoleGuard` — ajout de nouvelles permissions piloté par ' +
+      'l’ajout de features (rare). Code format `^[a-z_]+\\.[a-z_]+$` ' +
+      '(ex. `organization.read`, `members.manage`). Ne jamais modifier ' +
+      'un code existant (casserait les rôles assignés) — créer un ' +
+      'nouveau code et déprécier l’ancien.',
+  },
+  {
+    name: 'access/roles',
+    description:
+      'Rôles d’organisation ou de plateforme. Deux types : système ' +
+      '(`is_system = TRUE`, `organization_id = NULL`, seedés par ' +
+      'migration — immuables) et custom (org-scoped, créés/modifiés ' +
+      'par les admins de l’organisation avec `members.manage`). ' +
+      'Lecture `SessionGuard-only` (tout authentifié peut lister pour ' +
+      'construire l’UI d’attribution). Écriture des custom via ' +
+      '`PermissionsGuard` (`members.manage`), écriture des rôles ' +
+      'système via `PlatformRoleGuard`. Un rôle système ne peut être ' +
+      'ni modifié ni supprimé (409).',
+  },
+  {
+    name: 'access/role-permissions',
+    description:
+      'Association rôle ↔ permission — lecture seule en HTTP. Pas de ' +
+      '`POST`/`DELETE` unitaire : la modification passe exclusivement ' +
+      'par `PUT /v1/access/roles/:id/permissions` (bulk transactionnel ' +
+      'DELETE + INSERT). Ce tag documente l’endpoint de lecture ' +
+      '`GET /v1/access/roles/:roleId/permissions` et le schéma de ' +
+      'réponse partagé avec `access/roles`.',
+  },
+  {
+    name: 'access/platform-roles',
+    description:
+      'Attribution de rôles plateforme (`platform_role_assignments`) — ' +
+      'qui peut accéder aux outils admin plateforme ' +
+      '(`platform/users`, `platform/organizations`, ' +
+      '`PlatformRoleGuard`). Motif obligatoire (≥ 5 chars, journalisé ' +
+      'dans `audit_events`). Unicité `(user_id, role_id)` active via ' +
+      'index partiel `platform_role_assignments_active_key` — une ' +
+      'seconde assignation → 409 (révoquer l’ancienne d’abord). ' +
+      '`DELETE` = révocation sémantique (`@HttpCode(200)`, retourne la ' +
+      'row avec `revokedAt` renseigné — pas de hard delete, append-only ' +
+      'pour l’audit). Sensible : `PlatformRoleGuard`-only en lecture ' +
+      'ET écriture. Aucun droit métier n’en découle — uniquement les ' +
+      'outils plateforme.',
+  },
+
   // ── Organisations (org-scoped) ────────────────────────────────────
   {
     name: 'organizations',
@@ -199,7 +326,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       'et en devenir propriétaire.',
   },
   {
-    name: 'organization-identifiers',
+    name: 'organization/identifiers',
     description:
       'Identifiants officiels d’une organisation (NIU, RCCM, etc.) — ' +
       'CRUD avec vérification (résultat + source). Un seul identifiant ' +
@@ -209,7 +336,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       '(via `VerifyIdentifierUseCase`).',
   },
   {
-    name: 'organization-verifications',
+    name: 'organization/verifications',
     description:
       'Historique **append-only** des vérifications d’identité, NIU et ' +
       'activité. Aucun PATCH/DELETE — une correction = une nouvelle ' +
@@ -220,7 +347,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       'tableau de bord.',
   },
   {
-    name: 'organization-memberships',
+    name: 'organization/memberships',
     description:
       'Appartenance staff d’un utilisateur à une organisation — liste ' +
       'paginée, bascule `active ↔ suspended`, révocation terminale. ' +
@@ -230,7 +357,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       '`organization_memberships_keep_owner` → SQLSTATE 23514 → 409).',
   },
   {
-    name: 'access-grants',
+    name: 'access/grants',
     description:
       'Attribution de rôles supplémentaires à un membre — avec ' +
       'périmètre de période comptable (`periodFrom`/`periodTo`) et durée ' +
@@ -276,7 +403,7 @@ const TAGS: Array<{ name: string; description: string }> = [
 
   // ── Comptabilité ──────────────────────────────────────────────────
   {
-    name: 'accounting-categories',
+    name: 'accounting/categories',
     description:
       'Catégories de recettes et de dépenses propres à une organisation ' +
       '— CRUD. Une catégorie est soit `income`, soit `expense`. ' +

@@ -42,7 +42,7 @@ import { AuthModule } from './auth/auth.module.js';
 // ── Modules de features (ordre = ordre de dépendance §3.6) ────────────────
 import { AuthModule as AuthFeatureModule } from './features/auth/auth.module.js';
 import { OrganizationsModule } from './features/organizations/organizations.module.js';
-// import { ReferenceModule } from './features/reference/reference.module.js';
+import { ReferenceModule } from './features/reference/reference.module.js';
 // import { AccessControlModule } from './features/access-control/access-control.module.js';
 import { AccountingModule } from './features/accounting/accounting.module.js';
 // import { DocumentsModule } from './features/documents/documents.module.js';
@@ -135,7 +135,7 @@ import { IntegrationsModule } from './features/integrations/integrations.module.
     // ══════════════════════════════════════════════════════════════════════
     AuthFeatureModule,
     OrganizationsModule,
-    // ReferenceModule,
+    ReferenceModule,
     // AccessControlModule,
     AccountingModule,
     // DocumentsModule,

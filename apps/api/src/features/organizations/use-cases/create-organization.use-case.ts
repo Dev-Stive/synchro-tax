@@ -47,7 +47,12 @@
  *   - `0024_organization_marketplace`
  */
 
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 import type { TenantContext } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
@@ -65,6 +70,7 @@ import {
   OrganizationsRepository,
   type OrganizationsRow,
 } from '../organizations/organizations.repository';
+import { CurrenciesRepository } from '../../reference/currencies/currencies.repository';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
@@ -95,6 +101,7 @@ export class CreateOrganizationUseCase {
     private readonly orgs: OrganizationsRepository,
     private readonly fiscalYears: FiscalYearsRepository,
     private readonly users: UsersRepository,
+    private readonly currencies: CurrenciesRepository,
   ) {}
 
   /**
@@ -142,7 +149,27 @@ export class CreateOrganizationUseCase {
       });
     }
 
-    // ── 3. INSERT organizations (RLS: created_by = app.user_id()) ──────
+    // ── 3. Validation devise de base ───────────────────────────────────
+    //    Fail-fast : la FK `organizations_base_currency_fkey` rejetterait
+    //    l'INSERT (23503 → 400/409 via le filtre global), mais on préfère
+    //    un 400 explicite avec message clair côté client. Pas de check
+    //    `isEnabled` — une devise désactivée reste référençable (le
+    //    référentiel est immuable pour les orgs existantes).
+    const currency = await this.currencies.findByCode(ctx, input.baseCurrency);
+    if (!currency) {
+      throw new BadRequestException({
+        type: 'https://guc.cm/errors/bad-request',
+        title: 'Devise de base invalide',
+        status: 400,
+        detail:
+          `La devise « ${input.baseCurrency} » n’existe pas dans le ` +
+          `référentiel. Utiliser GET /reference/currencies/enabled pour ` +
+          `la liste des devises activées.`,
+        code: 'organizations.currency_not_found',
+      });
+    }
+
+    // ── 4. INSERT organizations (RLS: created_by = app.user_id()) ──────
     const org = await this.orgs.create(ctx, {
       kind: input.kind,
       legalName: input.legalName,
@@ -162,7 +189,7 @@ export class CreateOrganizationUseCase {
       `Organisation créée (id=${org.id}, kind=${org.kind}, org=${ctx.userId})`,
     );
 
-    // ── 4. INSERT fiscal_years (opt-in, ctx scopé [org.id]) ────────────
+    // ── 5. INSERT fiscal_years (opt-in, ctx scopé [org.id]) ────────────
     let fiscalYear: FiscalYearsRow | null = null;
 
     if (input.createDefaultFiscalYear !== false) {
@@ -194,7 +221,7 @@ export class CreateOrganizationUseCase {
       );
     }
 
-    // ── 5. Réponse ─────────────────────────────────────────────────────
+    // ── 6. Réponse ─────────────────────────────────────────────────────
     return {
       organization: toOrganizationResponse(org),
       fiscalYear: fiscalYear ? toFiscalYearResponse(fiscalYear) : null,

@@ -61,7 +61,7 @@ export type GrantStatus = (typeof GRANT_STATUSES)[number];
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Corps de `POST /v1/organizations/:organizationId/memberships/:membershipId/access-grants`.
+ * Corps de `POST /v1/organizations/:organizationId/memberships/:membershipId/access/grants`.
  *
  * Attribue un rôle supplémentaire à un membre.
  *
@@ -97,7 +97,7 @@ export const CreateAccessGrantSchema = z
 export type CreateAccessGrantDto = z.infer<typeof CreateAccessGrantSchema>;
 
 /**
- * Corps de `DELETE /v1/organizations/:organizationId/access-grants/:id`.
+ * Corps de `DELETE /v1/organizations/:organizationId/access/grants/:id`.
  *
  * Le motif est journalisé dans `audit_events.metadata` via
  * `AuditInterceptor`. **Non stocké** en base (pas de colonne
@@ -112,7 +112,7 @@ export const RevokeAccessGrantSchema = z
 export type RevokeAccessGrantDto = z.infer<typeof RevokeAccessGrantSchema>;
 
 /**
- * Filtre de `GET /v1/organizations/:organizationId/access-grants`.
+ * Filtre de `GET /v1/organizations/:organizationId/access/grants`.
  *
  * Permet de lister les grants d'un membre précis (`membershipId`) ou
  * tous les grants de l'org. Filtrable par rôle et statut.
@@ -227,7 +227,7 @@ export class AccessGrantResponse {
 
 /**
  * Corps OpenAPI de
- * `POST /v1/organizations/:organizationId/memberships/:membershipId/access-grants`.
+ * `POST /v1/organizations/:organizationId/memberships/:membershipId/access/grants`.
  */
 export class CreateAccessGrantRequest {
   @ApiProperty({
@@ -278,7 +278,7 @@ export class CreateAccessGrantRequest {
 
 /**
  * Corps OpenAPI de
- * `DELETE /v1/organizations/:organizationId/access-grants/:id`.
+ * `DELETE /v1/organizations/:organizationId/access/grants/:id`.
  */
 export class RevokeAccessGrantRequest {
   @ApiProperty({
@@ -296,7 +296,7 @@ export class RevokeAccessGrantRequest {
 }
 
 /**
- * Filtres OpenAPI de `GET /v1/organizations/:organizationId/access-grants`.
+ * Filtres OpenAPI de `GET /v1/organizations/:organizationId/access/grants`.
  */
 export class ListAccessGrantsQueryDto {
   @ApiPropertyOptional({
@@ -345,7 +345,7 @@ export class ListAccessGrantsQueryDto {
 }
 
 /**
- * Réponse paginée de `GET /v1/organizations/:organizationId/access-grants`.
+ * Réponse paginée de `GET /v1/organizations/:organizationId/access/grants`.
  */
 export class ListAccessGrantsResponseDto {
   @ApiProperty({

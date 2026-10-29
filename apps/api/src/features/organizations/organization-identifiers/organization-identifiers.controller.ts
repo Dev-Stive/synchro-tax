@@ -108,7 +108,7 @@ import { OrganizationIdentifiersService } from './organization-identifiers.servi
  * Toutes les routes exigent une session valide + appartenance à
  * l'organisation (`OrganizationGuard`) + une permission (`PermissionsGuard`).
  */
-@ApiTags('organization-identifiers')
+@ApiTags('organization/identifiers')
 @ApiCookieAuth('sessionCookie')
 @Controller('organizations/:organizationId/identifiers')
 export class OrganizationIdentifiersController {

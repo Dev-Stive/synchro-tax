@@ -99,7 +99,7 @@ import { OrganizationVerificationsService } from './organization-verifications.s
  * Toutes les routes exigent une session valide + appartenance à
  * l'organisation + une permission.
  */
-@ApiTags('organization-verifications')
+@ApiTags('organization/verifications')
 @ApiCookieAuth('sessionCookie')
 @Controller('organizations/:organizationId/verifications')
 export class OrganizationVerificationsController {

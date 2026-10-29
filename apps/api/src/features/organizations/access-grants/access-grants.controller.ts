@@ -4,18 +4,18 @@
  * périmètre de période comptable et durée de validité.
  *
  * Routes effectives (préfixe `v1` posé par `main.ts`) :
- *   - `GET    /v1/organizations/:organizationId/access-grants`                                    → liste paginée
- *   - `POST   /v1/organizations/:organizationId/memberships/:membershipId/access-grants`           → attribution
- *   - `DELETE /v1/organizations/:organizationId/access-grants/:grantId`                            → révocation
+ *   - `GET    /v1/organizations/:organizationId/access/grants`                                    → liste paginée
+ *   - `POST   /v1/organizations/:organizationId/memberships/:membershipId/access/grants`           → attribution
+ *   - `DELETE /v1/organizations/:organizationId/access/grants/:grantId`                            → révocation
  *
  * ⚠️ **Base path atypique** — `@Controller('organizations/:organizationId')`
- *    et non `organizations/:organizationId/access-grants`, car le
+ *    et non `organizations/:organizationId/access/grants`, car le
  *    `POST` create est **imbriqué sous le membership**
- *    (`/memberships/:membershipId/access-grants`). Le `membershipId`
+ *    (`/memberships/:membershipId/access/grants`). Le `membershipId`
  *    est extrait du **path**, jamais du body :
  *    `CreateAccessGrantSchema` ne le contient pas (`.strict()` →
  *    400 si présent). Chaque méthode préfixe son path complet
- *    (`access-grants` ou `memberships/:membershipId/access-grants`).
+ *    (`access/grants` ou `memberships/:membershipId/access/grants`).
  *
  * ⚠️ **Contrôleur org-scoped** — les 3 guards globaux s'appliquent :
  *    - `SessionGuard` → pose `ctx.userId` + `ctx.user`
@@ -31,9 +31,9 @@
  *    `membership_id → organization_memberships` valide la cible.
  *
  * ⚠️ **Permissions** :
- *    - `GET /access-grants` → `MEMBERS_READ` (lecture des rôles)
- *    - `POST .../access-grants` → `MEMBERS_MANAGE` (attribuer un rôle)
- *    - `DELETE /access-grants/:id` → `MEMBERS_MANAGE` (révoquer)
+ *    - `GET /access/grants` → `MEMBERS_READ` (lecture des rôles)
+ *    - `POST .../access/grants` → `MEMBERS_MANAGE` (attribuer un rôle)
+ *    - `DELETE /access/grants/:id` → `MEMBERS_MANAGE` (révoquer)
  *
  * ⚠️ **Create — 3 validations en cascade** (côté `AccessGrantsService`) :
  *    1. **Rôle org-scoped** (`repo.findActiveRoleInOrg`) — 404 si
@@ -128,7 +128,7 @@ import { AccessGrantsService } from './access-grants.service';
  *    compris `POST`/`DELETE`. Les paths complets sont portés par les
  *    décorateurs `@Get`/`@Post`/`@Delete`.
  */
-@ApiTags('access-grants')
+@ApiTags('access/grants')
 @ApiCookieAuth('sessionCookie')
 @Controller('organizations/:organizationId')
 export class AccessGrantsController {
@@ -138,7 +138,7 @@ export class AccessGrantsController {
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
-  // GET /v1/organizations/:organizationId/access-grants — liste
+  // GET /v1/organizations/:organizationId/access/grants — liste
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -162,7 +162,7 @@ export class AccessGrantsController {
    * @throws BadRequestException (400) si la query est invalide
    * @throws NotFoundException (404) si l'org est hors périmètre RLS
    */
-  @Get('access-grants')
+  @Get('access/grants')
   @RequirePermission(ORGANIZATIONS_PERMISSIONS.MEMBERS_READ)
   @ApiOperation({
     summary: 'Liste paginée des access grants',
@@ -193,7 +193,7 @@ export class AccessGrantsController {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // POST /v1/organizations/:organizationId/memberships/:membershipId/access-grants
+  // POST /v1/organizations/:organizationId/memberships/:membershipId/access/grants
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -236,7 +236,7 @@ export class AccessGrantsController {
    * @throws InternalServerErrorException (500) si `ctx.userId` null
    *         (SessionGuard manquant — bug de câblage)
    */
-  @Post('memberships/:membershipId/access-grants')
+  @Post('memberships/:membershipId/access/grants')
   @RequirePermission(ORGANIZATIONS_PERMISSIONS.MEMBERS_MANAGE)
   @ApiOperation({
     summary: 'Attribuer un rôle à un membre',
@@ -286,7 +286,7 @@ export class AccessGrantsController {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // DELETE /v1/organizations/:organizationId/access-grants/:grantId
+  // DELETE /v1/organizations/:organizationId/access/grants/:grantId
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -326,7 +326,7 @@ export class AccessGrantsController {
    * @throws InternalServerErrorException (500) si `ctx.userId` null
    *         (SessionGuard manquant — bug de câblage)
    */
-  @Delete('access-grants/:grantId')
+  @Delete('access/grants/:grantId')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(ORGANIZATIONS_PERMISSIONS.MEMBERS_MANAGE)
   @ApiOperation({

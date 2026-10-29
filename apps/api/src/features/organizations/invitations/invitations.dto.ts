@@ -201,8 +201,8 @@ export type CreateInvitationsDto = z.infer<typeof CreateInvitationsSchema>;
  */
 export const UpdateInvitationsSchema = z
   .object({
-    periodFrom: z.string().date().nullable().optional(),
-    periodTo: z.string().date().nullable().optional(),
+    periodFrom: z.iso.date().nullable().optional(),
+    periodTo: z.iso.date().nullable().optional(),
     expiresInSeconds: z
       .number()
       .int()

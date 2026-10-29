@@ -3,10 +3,3221 @@
  * Do not make direct changes to the file.
  */
 
-export type paths = Record<string, never>;
+export interface paths {
+    "/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connexion
+         * @description Email OU téléphone + mot de passe. Si un TOTP est enrôlé, retourne 401 `auth.mfa_required` et le client re-poste avec `mfaCode`. En cas de succès, pose un cookie httpOnly.
+         */
+        post: operations["AuthController_loginEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inscription
+         * @description Crée un compte en `pending_verification`, enregistre les 2 consentements obligatoires et envoie un code de vérification.
+         */
+        post: operations["AuthController_registerEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/login/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connexion depuis le landing d’une organisation
+         * @description Équivalent de `POST /v1/auth/login`, contextualisé par le slug. La session porte `organization_id = <org.id>`. Retourne `needsOnboarding = true` si l’utilisateur n’est ni staff ni client.
+         */
+        post: operations["AuthController_loginByOrgEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/register/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inscription depuis le landing d’une organisation
+         * @description Crée un compte `pending_verification` et une `business_party` liée à l’organisation (`is_customer = true`, `signup_source = landing`). Ne pose pas de cookie — le client doit vérifier puis se connecter.
+         */
+        post: operations["AuthController_registerForOrgEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Déconnexion
+         * @description Révoque la session courante et supprime le cookie. Idempotent — toujours 200, même si la session était déjà révoquée.
+         */
+        post: operations["AuthController_logoutEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier un code de contact
+         * @description Consomme le challenge `signup` (ou `contact_change`) et active le compte si `pending_verification`. Ne crée pas de session.
+         */
+        post: operations["AuthController_verifyContactEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demander un reset de mot de passe
+         * @description Envoie un code à 6 chiffres si le compte existe. Réponse TOUJOURS 200 (anti-énumération).
+         */
+        post: operations["AuthController_passwordResetRequestEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmer un reset de mot de passe
+         * @description Vérifie le code, applique la politique sur le nouveau mot de passe, hashe, et révoque toutes les sessions de l’utilisateur.
+         */
+        post: operations["AuthController_passwordResetConfirmEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/mfa/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Second facteur (TOTP ou recovery code)
+         * @description Vérifie le second facteur. Alternative : re-poster `login` avec `mfaCode` (re-vérifie le mot de passe).
+         */
+        post: operations["AuthController_mfaChallengeEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profil de l'utilisateur courant
+         * @description Retourne la fiche complète (sans champ sensible) de l'utilisateur authentifié.
+         */
+        get: operations["MeController_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mise à jour du profil
+         * @description Met à jour `fullName`, `email`, `phoneE164` ou `locale`. Modifier l’email ou le téléphone efface leur vérification.
+         */
+        patch: operations["MeController_updateProfile"];
+        trace?: never;
+    };
+    "/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des sessions de l'utilisateur
+         * @description Retourne les sessions actives (ou toutes avec `includeRevoked=true`). La session courante porte `isCurrent=true`.
+         */
+        get: operations["MeController_listSessions"];
+        put?: never;
+        post?: never;
+        /**
+         * Déconnecter tous les autres appareils
+         * @description Révoque toutes les sessions actives de l'utilisateur sauf la session courante. Utile après détection d'une compromission.
+         */
+        delete: operations["MeController_revokeAllOtherSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer une session
+         * @description Révoque la session identifiée par `id`. Retourne 404 si la session n'existe pas ou n'appartient pas à l'utilisateur.
+         */
+        delete: operations["MeController_revokeSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/mfa/factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des facteurs MFA
+         * @description Retourne les facteurs MFA de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`).
+         */
+        get: operations["MfaFactorsController_list"];
+        put?: never;
+        /**
+         * Enrôler un facteur TOTP
+         * @description Génère un secret TOTP et 10 codes de secours, à afficher à l’utilisateur. Le facteur reste non confirmé jusqu’à `POST /:id/confirm` avec un premier code valide.
+         */
+        post: operations["MfaFactorsController_enroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/mfa/factors/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmer un facteur TOTP
+         * @description Vérifie le premier code TOTP généré par l’authenticator de l’utilisateur, puis marque le facteur comme actif.
+         */
+        post: operations["MfaFactorsController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/mfa/factors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer un facteur MFA
+         * @description Révoque le facteur. Si c’est un TOTP, ses codes de secours sont supprimés dans la foulée.
+         */
+        delete: operations["MfaFactorsController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/mfa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des codes de secours (métadonnées)
+         * @description Retourne le nombre de codes restants et les métadonnées de chaque code. Les codes en clair ne sont jamais renvoyés ici.
+         */
+        get: operations["MfaRecoveryCodesController_list"];
+        put?: never;
+        /**
+         * Régénérer les codes de secours
+         * @description Supprime les anciens codes et génère 10 nouveaux codes en clair (retournés UNE SEULE FOIS).
+         */
+        post: operations["MfaRecoveryCodesController_regenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des appareils
+         * @description Retourne les appareils de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`, filtrés par `platform` si fourni). Chaque device est enrichi : `isCurrent` (session courante), `activeSessionsCount`, `ageInDays`, `pushEnabled`.
+         */
+        get: operations["DevicesController_list"];
+        put?: never;
+        /**
+         * Enregistrer un appareil
+         * @description Crée un nouvel appareil (limite `DEVICE_LIMIT_PER_USER`). `platform` est immuable. Le `pushTokenReference` est une référence opaque (vault key) — jamais renvoyé par l’API.
+         */
+        post: operations["DevicesController_register"];
+        /**
+         * Révoquer tous les autres appareils
+         * @description Révoque tous les devices sauf celui de la session courante, avec cascade sur les sessions. Requiert que la session courante ait un device associé.
+         */
+        delete: operations["DevicesController_revokeAllExceptCurrent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer un appareil
+         * @description Révoque l’appareil ET ses sessions actives (cascade atomique). Utile après perte ou vol.
+         */
+        delete: operations["DevicesController_revoke"];
+        options?: never;
+        head?: never;
+        /**
+         * Mise à jour partielle (config)
+         * @description Met à jour `label`, `appVersion` ou `pushTokenReference`. `null` efface le champ. **NE bump PAS** `last_seen_at` — utiliser `POST /:id/heartbeat` pour l’activité.
+         */
+        patch: operations["DevicesController_update"];
+        trace?: never;
+    };
+    "/v1/me/devices/{id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Heartbeat
+         * @description Met à jour `last_seen_at` (throttlé à 1 min) et `app_version` si fourni. Retourne l’état actualisé du device.
+         */
+        post: operations["DevicesController_heartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des consentements (CGU, RGPD)
+         * @description Retourne un item par type de consentement avec la version attendue, la dernière version acceptée, le statut calculé et l’historique complet des acceptations.
+         */
+        get: operations["UserConsentsController_list"];
+        put?: never;
+        /**
+         * Enregistrer une acceptation
+         * @description Enregistre l’acceptation d’une version précise d’un document contractuel. Idempotent : re-poster la même paire retourne l’acceptation existante (`200 OK` avec `idempotent: true`).
+         */
+        post: operations["UserConsentsController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ussd/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webhook USSD
+         * @description Point d’entrée unique pour les agrégateurs télécom. Signé en HMAC-SHA256 (`X-USSD-Signature`). Retourne un texte à afficher et un drapeau `endSession`.
+         */
+        post: operations["UssdSessionsController_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des utilisateurs
+         * @description Retourne les utilisateurs de la plateforme avec filtres et pagination par curseur. Les utilisateurs ne sont pas scopés par organisation : `users` est une table plateforme.
+         */
+        get: operations["PlatformUsersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d'un utilisateur
+         * @description Retourne la fiche complète d'un utilisateur (sans champ sensible).
+         */
+        get: operations["PlatformUsersController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mise à jour d'un utilisateur
+         * @description Met à jour `fullName`, `email`, `phoneE164` ou `locale`. Modifier l'email ou le téléphone efface leur vérification.
+         */
+        patch: operations["PlatformUsersController_update"];
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Changement de statut d'un utilisateur
+         * @description Transitions autorisées : pending_verification→active/locked/disabled, active→locked/disabled, locked→active/disabled, disabled→active, anonymized→(aucune). Motif journalisé dans `audit_events`.
+         */
+        post: operations["PlatformUsersController_changeStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/anonymize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anonymisation RGPD (irréversible)
+         * @description Efface toutes les données personnelles et passe le statut à `anonymized`. Opération idempotente si déjà anonymisé.
+         */
+        post: operations["PlatformUsersController_anonymize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Créer une organisation
+         * @description Crée une organisation contribuable et optionnellement un exercice fiscal initial pour l’année courante. Aucune permission requise — tout utilisateur authentifié peut créer sa propre organisation (il en devient propriétaire).
+         */
+        post: operations["OrganizationsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une organisation
+         * @description Retourne le profil complet de l’organisation identifiée par `:organizationId` (profil fiscal + branding + marketplace). Un user ne peut lire que les organisations dont il est membre.
+         */
+        get: operations["OrganizationsController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Fermeture logique (soft-close)
+         * @description Ferme définitivement l’organisation. Cascade sur les identifiants et les invitations pending. Aucune réouverture n’est supportée.
+         */
+        delete: operations["OrganizationsController_softClose"];
+        options?: never;
+        head?: never;
+        /**
+         * Mise à jour partielle du profil fiscal
+         * @description Met à jour les champs du profil fiscal modifiables. Les champs `kind`, `countryCode` et `baseCurrency` sont immuables après création et rejetés par le schéma Zod.
+         */
+        patch: operations["OrganizationsController_update"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mise à jour du branding et de la marketplace
+         * @description Met à jour les champs de branding (logo, cover, thème, hero de connexion) et le slug URL-safe. Publier/dépublier se fait via `POST /:organizationId/publish`.
+         */
+        patch: operations["OrganizationsController_updateBranding"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publication / dépublication marketplace
+         * @description Bascule la visibilité de l’organisation dans la marketplace. La première publication positionne `marketplacePublishedAt` à `now()`. Un slug doit être défini au préalable via `PATCH /:organizationId/branding`.
+         */
+        post: operations["OrganizationsController_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/identifiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des identifiants officiels
+         * @description Retourne les identifiants de l’organisation (NIU, RCCM, etc.) avec filtres et pagination par curseur.
+         */
+        get: operations["OrganizationIdentifiersController_list"];
+        put?: never;
+        /**
+         * Créer un identifiant officiel
+         * @description Ajoute un identifiant (NIU, RCCM, etc.) à l’organisation. Un seul identifiant par schéma et par organisation. Un seul identifiant marqué `is_primary=true` par organisation.
+         */
+        post: operations["OrganizationIdentifiersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/identifiers/{identifierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Désactiver un identifiant (soft-delete)
+         * @description Marque l’identifiant comme inactif (`active=FALSE`). La ligne reste en base pour l’audit. Aucune suppression physique.
+         */
+        delete: operations["OrganizationIdentifiersController_deactivate"];
+        options?: never;
+        head?: never;
+        /**
+         * Mise à jour partielle d’un identifiant
+         * @description Met à jour `value` ou `isPrimary`. Le `schemeCode` est immuable après création.
+         */
+        patch: operations["OrganizationIdentifiersController_update"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/identifiers/{identifierId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enregistrer une vérification sur un identifiant
+         * @description Met à jour `verification_result` (+ `source` + `verified_at`) et écrit une ligne d’audit append-only dans `organization_verifications`. `result=verified` exige `source`.
+         */
+        post: operations["OrganizationIdentifiersController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/verifications/latest/{checkType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dernière vérification d’un type donné
+         * @description Retourne la vérification la plus récente pour le `checkType` spécifié. Utilisé par les widgets de statut du tableau de bord (« dernière vérification NIU », etc.). 404 si aucune vérification de ce type n’existe encore.
+         */
+        get: operations["OrganizationVerificationsController_findLatestByType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des vérifications (paginée)
+         * @description Retourne l’historique complet des vérifications de l’organisation avec filtres (`checkType`, `result`) et pagination par curseur. Les plus récentes en tête.
+         */
+        get: operations["OrganizationVerificationsController_list"];
+        put?: never;
+        /**
+         * Enregistrer une vérification (append-only)
+         * @description Ajoute une ligne dans l’historique des vérifications. `checkedBy` est déduit de `source` par le service (`manual_review` → user authentifié, `integration` → null). Aucune mise à jour ni suppression possible (trigger append-only).
+         */
+        post: operations["OrganizationVerificationsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des memberships
+         * @description Retourne les memberships de l’organisation avec filtres (`status`) et pagination par curseur. Par défaut, tous les statuts (actifs, suspendus, révoqués).
+         */
+        get: operations["OrganizationMembershipsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/memberships/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer un membership (terminal)
+         * @description Révoque définitivement le membership. Le dernier `org_owner` actif ne peut pas être révoqué (trigger DB → 409). Aucune réouverture possible après révocation.
+         */
+        delete: operations["OrganizationMembershipsController_revoke"];
+        options?: never;
+        head?: never;
+        /**
+         * Changer le statut d’un membership
+         * @description Bascule `active ↔ suspended` (réversible). Une révocation doit passer par `DELETE /:membershipId` (sémantique distincte, motif journalisé). `revoked` est terminal.
+         */
+        patch: operations["OrganizationMembershipsController_updateStatus"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/access-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des access grants
+         * @description Retourne les grants de l’organisation avec filtres (`membershipId`, `roleId`, `status`) et pagination par curseur. Tri : `granted_at DESC, id DESC`.
+         */
+        get: operations["AccessGrantsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/memberships/{membershipId}/access-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attribuer un rôle à un membre
+         * @description Crée un access grant sur le membership ciblé. Le rôle doit être org-scoped (custom de cette org OU système). Les bornes de période limitent l’accès comptable, `validUntil` limite l’accès dans le temps. Doublon actif identique → 409.
+         */
+        post: operations["AccessGrantsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/access-grants/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer un access grant
+         * @description Révoque définitivement un grant (terminal). Le dernier `org_owner` actif ne peut pas être révoqué (trigger DB → 409). Le motif `reason` est journalisé dans `audit_events` mais non persisté en base.
+         */
+        delete: operations["AccessGrantsController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des invitations
+         * @description Retourne les invitations de l’organisation avec filtres (`kind`, `status`) et pagination par curseur. Le `status` est calculé : `pending` (encore actionnable), `accepted`, `revoked`, `expired`.
+         */
+        get: operations["InvitationsController_list"];
+        put?: never;
+        /**
+         * Créer une invitation
+         * @description Crée une invitation avec un jeton HMAC-SHA256 opaque. Le jeton brut est retourné EN CLAIR **une seule fois** (dans `response.token` + `response.previewUrl`) — après ce retour, aucune API ne permet de le récupérer. Refuse 409 si une invitation pending existe déjà pour ce contact.
+         */
+        post: operations["InvitationsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une invitation
+         * @description Retourne l’invitation identifiée par `:invitationId` (RLS org-scoped). Le hash du jeton et le jeton brut ne sont jamais exposés.
+         */
+        get: operations["InvitationsController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer une invitation
+         * @description Révoque une invitation encore actionnable (`accepted_at IS NULL` ET `revoked_at IS NULL`). Idempotent — une seconde révocation retourne 404. Aucune suppression physique (audit trail).
+         */
+        delete: operations["InvitationsController_revoke"];
+        options?: never;
+        head?: never;
+        /**
+         * Mettre à jour une invitation
+         * @description Modifie la période et/ou le TTL d’une invitation encore actionnable. Les champs `kind`, contacts et `roleId` sont immuables — pour les changer, révoquer puis recréer. Une invitation consommée (acceptée, révoquée, expirée) déclenche 409.
+         */
+        patch: operations["InvitationsController_update"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/fiscal-years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des exercices fiscaux
+         * @description Retourne les exercices fiscaux de l’organisation avec filtres (`status`) et pagination par curseur. Les exercices les plus récents en tête.
+         */
+        get: operations["FiscalYearsController_list"];
+        put?: never;
+        /**
+         * Ouvrir un exercice fiscal
+         * @description Crée un exercice fiscal en statut `open`. La période (`to` exclusif) ne doit chevaucher aucun exercice existant pour cette organisation — sinon 409 avec le label de l’exercice en conflit.
+         */
+        post: operations["FiscalYearsController_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/fiscal-years/{fiscalYearId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clôturer un exercice fiscal
+         * @description Passe le statut `open → closed` de manière terminale. Pose `closed_at` + `closed_by` ensemble (trigger DB). Aucune réouverture n’est supportée. Le motif `note` est journalisé dans `audit_events` mais non persisté en base.
+         */
+        post: operations["FiscalYearsController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/{token}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aperçu d’une invitation (anonyme)
+         * @description Retourne les métadonnées publiques de l’invitation (nom/logo org, kind, roleCode, contacts invitee, expiresAt) pour afficher la page d’accueil avant authentification. Ne consomme PAS l’invitation. Distingue token inconnu (404) de invitation expirée/consommée (410).
+         */
+        get: operations["InvitationsPublicController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accepter une invitation
+         * @description Consomme l’invitation et crée la ressource correspondante : `membership` + `grant` (kind=staff) ou `business_party` (kind=customer/supplier). Requiert une session authentifiée (SessionGuard) ET que l’email/téléphone du compte corresponde à celui de l’invitation (anti-fuite).
+         */
+        post: operations["InvitationsPublicController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mes organisations
+         * @description Retourne toutes les organisations accessibles au compte authentifié : celles où il est membre staff (backoffice) ET celles où il est client ou fournisseur (portail). Un compte peut apparaître deux fois pour la même organisation (staff + client) — utiliser `(id, kind)` comme clé de liste.
+         */
+        get: operations["MyOrganizationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste globale des organisations (admin plateforme)
+         * @description Retourne toutes les organisations de la plateforme avec filtres et pagination. Réservé aux rôles plateforme actifs (`platform_admin`, `support_agent`, etc.).
+         */
+        get: operations["PlatformOrganizationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/accounting-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["AccountingCategoriesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/accounting-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["AccountingCategoriesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/accounting-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["AccountingEntriesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/accounting-entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["AccountingEntriesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/accounting-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["AccountingPeriodsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/accounting-periods/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["AccountingPeriodsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/business-parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["BusinessPartiesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/business-parties/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["BusinessPartiesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/catalog-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["CatalogItemsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/catalog-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["CatalogItemsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/document-sequences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DocumentSequencesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/document-sequences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DocumentSequencesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        LoginRequest: {
+            /**
+             * Format: email
+             * @description Email (exactement un de email/phoneE164).
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 (exactement un de email/phoneE164).
+             * @example +237655000000
+             */
+            phoneE164?: string;
+            /**
+             * @description Mot de passe en clair.
+             * @example CorrectHorseBattery&123
+             */
+            password: string;
+            /**
+             * @description Code TOTP à 6 chiffres — requis si un facteur TOTP est enrôlé (sinon 401 `auth.mfa_required`).
+             * @example 123456
+             */
+            mfaCode?: string;
+        };
+        LoginResponse: {
+            /**
+             * @description Utilisateur authentifié (sans champ sensible).
+             * @example {
+             *       "id": "00000000-0000-4000-8000-000000000000",
+             *       "fullName": "Amina Fotso",
+             *       "email": "amina@example.cm",
+             *       "status": "active",
+             *       "locale": "fr"
+             *     }
+             */
+            user: Record<string, never>;
+            /**
+             * @description Session créée (métadonnées, sans `token_hash`).
+             * @example {
+             *       "id": "11111111-1111-4111-8111-111111111111",
+             *       "createdAt": "2026-06-01T10:00:00.000Z",
+             *       "expiresAt": "2026-06-02T10:00:00.000Z",
+             *       "isCurrent": true
+             *     }
+             */
+            session: Record<string, never>;
+        };
+        MfaRequiredResponse: {
+            /** @example https://guc.cm/errors/auth-mfa-required */
+            type: string;
+            /** @example Code MFA requis */
+            title: string;
+            /** @example 401 */
+            status: number;
+            /**
+             * @description Instruction pour le client.
+             * @example Un second facteur est requis. Re-poster avec `mfaCode`.
+             */
+            detail: string;
+            /** @example auth.mfa_required */
+            code: string;
+            /**
+             * @description Indicateur client : un code MFA est attendu.
+             * @example true
+             */
+            requiresMfa: boolean;
+        };
+        AcceptedConsentItem: {
+            /**
+             * @description Type de consentement.
+             * @example terms_of_use
+             * @enum {string}
+             */
+            consent: "terms_of_use" | "personal_data_processing";
+            /**
+             * @description Version du document acceptée.
+             * @example 1.0
+             */
+            documentVersion: string;
+        };
+        RegisterRequest: {
+            /**
+             * @description Nom complet.
+             * @example Amina Fotso
+             */
+            fullName: string;
+            /**
+             * Format: email
+             * @description Email (au moins un des deux contacts requis).
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 (au moins un des deux contacts requis).
+             * @example +237655000000
+             */
+            phoneE164?: string;
+            /**
+             * @description Mot de passe (12–128 caractères, mixte).
+             * @example CorrectHorseBattery&123
+             */
+            password: string;
+            /**
+             * @description Code langue ISO 639.
+             * @example fr
+             */
+            locale: string;
+            /** @description Les 2 consentements obligatoires (types distincts). */
+            acceptedConsents: components["schemas"]["AcceptedConsentItem"][];
+        };
+        RegisterUserDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Amina Fotso */
+            fullName: string;
+            /**
+             * Format: email
+             * @example amina@example.cm
+             */
+            email?: Record<string, never> | null;
+            /** @example +237655000000 */
+            phoneE164?: Record<string, never> | null;
+            /**
+             * @example pending_verification
+             * @enum {string}
+             */
+            status: "pending_verification" | "active" | "locked" | "disabled" | "anonymized";
+        };
+        RegisterResponse: {
+            /**
+             * @description Utilisateur créé (`status: pending_verification`).
+             * @example {
+             *       "id": "00000000-0000-4000-8000-000000000000",
+             *       "fullName": "Amina Fotso",
+             *       "email": "amina@example.cm",
+             *       "phoneE164": null,
+             *       "status": "pending_verification"
+             *     }
+             */
+            user: components["schemas"]["RegisterUserDto"];
+            /**
+             * @description Codes de vérification en clair (dev uniquement — à supprimer en production).
+             * @example [
+             *       {
+             *         "channel": "email",
+             *         "target": "amina@example.cm",
+             *         "purpose": "signup",
+             *         "code": "482913"
+             *       }
+             *     ]
+             */
+            challenges?: string[];
+        };
+        LoginWithOrgRequest: {
+            /**
+             * Format: email
+             * @example amina@example.cm
+             */
+            email?: string;
+            /** @example +237655000000 */
+            phoneE164?: string;
+            /** @example correct horse battery staple */
+            password: string;
+            /** @example 123456 */
+            mfaCode?: string;
+        };
+        OrganizationContextDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example acme-cm */
+            slug: string;
+            /** @example Acme SARL */
+            displayName: string;
+            logoUrl?: Record<string, never> | null;
+        };
+        LoginWithOrganizationResponse: {
+            /**
+             * @description Utilisateur authentifié (sans champ sensible).
+             * @example {
+             *       "id": "00000000-0000-4000-8000-000000000000",
+             *       "fullName": "Amina Fotso",
+             *       "email": "amina@example.cm",
+             *       "status": "active",
+             *       "locale": "fr"
+             *     }
+             */
+            user: Record<string, never>;
+            /**
+             * @description Session créée (métadonnées, sans `token_hash`).
+             * @example {
+             *       "id": "11111111-1111-4111-8111-111111111111",
+             *       "createdAt": "2026-06-01T10:00:00.000Z",
+             *       "expiresAt": "2026-06-02T10:00:00.000Z",
+             *       "isCurrent": true
+             *     }
+             */
+            session: Record<string, never>;
+            organization: components["schemas"]["OrganizationContextDto"];
+            /** @description Vrai si membre staff (accès backoffice). */
+            isStaff: boolean;
+            /** @description Vrai si client/fournisseur (accès portail). */
+            isCustomer: boolean;
+            /** @description Vrai si ni staff ni client — proposer « Rejoindre l’organisation ». */
+            needsOnboarding: boolean;
+        };
+        RegisterForOrgRequest: {
+            /** @example Amina Fotso */
+            fullName: string;
+            /** Format: email */
+            email?: string;
+            /** @example +237655000000 */
+            phoneE164?: string;
+            /** @example correct horse battery staple */
+            password: string;
+            /** @enum {string} */
+            locale: "fr" | "en" | "es" | "pt" | "ar";
+            acceptedConsents: Record<string, never>[];
+        };
+        RegisterForOrgResponse: {
+            /**
+             * @description Utilisateur créé (`status: pending_verification`).
+             * @example {
+             *       "id": "00000000-0000-4000-8000-000000000000",
+             *       "fullName": "Amina Fotso",
+             *       "email": "amina@example.cm",
+             *       "phoneE164": null,
+             *       "status": "pending_verification"
+             *     }
+             */
+            user: components["schemas"]["RegisterUserDto"];
+            /**
+             * @description Codes de vérification en clair (dev uniquement — à supprimer en production).
+             * @example [
+             *       {
+             *         "channel": "email",
+             *         "target": "amina@example.cm",
+             *         "purpose": "signup",
+             *         "code": "482913"
+             *       }
+             *     ]
+             */
+            challenges?: string[];
+            organization: components["schemas"]["OrganizationContextDto"];
+            /**
+             * Format: uuid
+             * @description UUID de la `business_party` liée au nouveau compte.
+             */
+            businessPartyId: string;
+        };
+        LogoutRequest: {
+            /**
+             * @description Motif journalisé dans `user_sessions.revocation_reason`.
+             * @example user_logout
+             */
+            reason?: string;
+        };
+        LogoutResponse: {
+            /**
+             * @description Vrai si une ligne `user_sessions` a été révoquée.
+             * @example true
+             */
+            revoked: boolean;
+        };
+        VerifyContactRequest: {
+            /**
+             * Format: email
+             * @description Email (exactement un de email/phoneE164).
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 (exactement un de email/phoneE164).
+             * @example +237655000000
+             */
+            phoneE164?: string;
+            /**
+             * @description Code à 6 chiffres reçu par email ou SMS.
+             * @example 482913
+             */
+            code: string;
+        };
+        VerifyContactResponse: {
+            /** @example true */
+            verified: boolean;
+            /** Format: uuid */
+            userId: string;
+            /**
+             * @description Vrai si l’utilisateur était déjà `active`.
+             * @example false
+             */
+            alreadyActive: boolean;
+            /** @enum {string} */
+            channel: "email" | "phone";
+        };
+        PasswordResetRequest: {
+            /**
+             * Format: email
+             * @description Email (exactement un de email/phoneE164).
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 (exactement un de email/phoneE164).
+             * @example +237655000000
+             */
+            phoneE164?: string;
+        };
+        PasswordResetRequestResponse: {
+            /** @example true */
+            ok: boolean;
+        };
+        PasswordResetConfirmRequest: {
+            /**
+             * Format: email
+             * @description Email (exactement un de email/phoneE164).
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 (exactement un de email/phoneE164).
+             * @example +237655000000
+             */
+            phoneE164?: string;
+            /**
+             * @description Code à 6 chiffres reçu par email ou SMS.
+             * @example 482913
+             */
+            code: string;
+            /**
+             * @description Nouveau mot de passe (politique GUC).
+             * @example NewCorrectHorse&123
+             */
+            newPassword: string;
+        };
+        PasswordResetConfirmResponse: {
+            /** @example true */
+            ok: boolean;
+        };
+        MfaChallengeRequest: {
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur (retourné par `login` 401 requiresMfa).
+             */
+            userId: string;
+            /**
+             * @description Code TOTP (exactement un de totpCode/recoveryCode).
+             * @example 123456
+             */
+            totpCode?: string;
+            /**
+             * @description Code de secours (exactement un de totpCode/recoveryCode).
+             * @example A1B2C-3D4E5
+             */
+            recoveryCode?: string;
+        };
+        MfaChallengeResponse: {
+            /**
+             * @description Session créée — cookie httpOnly posé.
+             * @example {
+             *       "id": "11111111-1111-4111-8111-111111111111",
+             *       "createdAt": "2026-06-01T10:00:00.000Z",
+             *       "expiresAt": "2026-06-02T10:00:00.000Z",
+             *       "isCurrent": true
+             *     }
+             */
+            session: Record<string, never>;
+        };
+        UserResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example Amina Fotso */
+            fullName: string;
+            /** Format: email */
+            email: Record<string, never> | null;
+            /** Format: date-time */
+            emailVerifiedAt: Record<string, never> | null;
+            /** @example +237655000000 */
+            phoneE164: Record<string, never> | null;
+            /** Format: date-time */
+            phoneVerifiedAt: Record<string, never> | null;
+            /** @enum {string} */
+            status: "pending_verification" | "active" | "locked" | "disabled" | "anonymized";
+            /** @example fr */
+            locale: string;
+            /** Format: date-time */
+            lastLoginAt: Record<string, never> | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            anonymizedAt: Record<string, never> | null;
+        };
+        UpdateUserRequest: {
+            /**
+             * @description Nom complet (2 à 200 caractères, espaces superflus retirés).
+             * @example Amina Fotso
+             */
+            fullName?: string;
+            /**
+             * Format: email
+             * @description Email (normalisé en minuscules). Doit être unique parmi les comptes actifs.
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 (indicatif international, sans espaces).
+             * @example +237655000000
+             */
+            phoneE164?: string;
+            /**
+             * @description Code langue ISO 639 (2–3 lettres, doit exister dans `locales`).
+             * @example fr
+             */
+            locale?: string;
+        };
+        SessionResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example 203.0.113.7 */
+            ipAddress: Record<string, never> | null;
+            /** @example Mozilla/5.0 (Macintosh…) */
+            userAgent?: Record<string, never> | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            revokedAt: Record<string, never> | null;
+            /** @example user_logout */
+            revocationReason?: Record<string, never> | null;
+            /** Format: uuid */
+            deviceId?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description Organisation d’où provient la session (login via `<slug>.guc.cm`). Purement informatif — n’accorde aucun droit.
+             */
+            organizationId?: Record<string, never> | null;
+            /** @description Vrai pour la session qui a émis la requête. */
+            isCurrent: boolean;
+        };
+        RevokeSessionRequest: {
+            /**
+             * @description Motif journalisé dans `user_sessions.revocation_reason`.
+             * @example user_logout_other_devices
+             */
+            reason?: string;
+        };
+        MfaFactorResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example totp
+             * @enum {string}
+             */
+            kind: "totp" | "sms" | "email" | "webauthn";
+            /** @example Google Authenticator */
+            label?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date de confirmation. `null` = enrôlement en cours, pas encore validé par un premier code.
+             */
+            confirmedAt: Record<string, never> | null;
+            /** Format: date-time */
+            lastUsedAt: Record<string, never> | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt: Record<string, never> | null;
+        };
+        EnrollTotpRequest: {
+            /**
+             * @description Libellé du facteur (affiché dans la liste des facteurs). Ex. « Google Authenticator », « 1Password ».
+             * @example Google Authenticator
+             */
+            label?: string;
+        };
+        EnrollTotpResponseDto: {
+            /** Format: uuid */
+            factorId: string;
+            /**
+             * @description URI otpauth:// à convertir en QR code par le frontend.
+             * @example otpauth://totp/GUC:amina%40example.cm?secret=…&issuer=GUC&…
+             */
+            otpauthUri: string;
+            /**
+             * @description Secret base32 — à afficher uniquement sous forme de QR code. Jamais loggé, jamais stocké côté client au-delà de la session.
+             * @example JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+             */
+            secret: string;
+            /**
+             * @description Codes de secours à usage unique — affichés une seule fois, l'utilisateur doit les conserver hors ligne.
+             * @example [
+             *       "A1B2C-3D4E5",
+             *       "F6G7H-8J9K0"
+             *     ]
+             */
+            recoveryCodes: string[];
+        };
+        ConfirmTotpRequest: {
+            /**
+             * @description Code TOTP à 6 chiffres généré par l’authenticator.
+             * @example 482913
+             */
+            code: string;
+        };
+        RevokeMfaFactorRequest: {
+            /**
+             * @description Motif (journalisé dans `audit_events`).
+             * @example Téléphone perdu
+             */
+            reason?: string;
+        };
+        RecoveryCodeMetadataDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            usedAt: Record<string, never> | null;
+        };
+        RecoveryCodesListResponseDto: {
+            /**
+             * @description Codes non utilisés restants.
+             * @example 7
+             */
+            remaining: number;
+            /**
+             * @description Nombre total de codes générés (utilisés + restants).
+             * @example 10
+             */
+            total: number;
+            codes: components["schemas"]["RecoveryCodeMetadataDto"][];
+        };
+        RegenerateRecoveryCodesRequest: {
+            /**
+             * @description Motif (journalisé dans `audit_events`).
+             * @example Codes épuisés
+             */
+            reason?: string;
+        };
+        RegenerateRecoveryCodesResponseDto: {
+            /**
+             * @description Nouveaux codes en clair — à afficher à l’utilisateur, à conserver hors ligne. Ne seront plus jamais récupérables.
+             * @example [
+             *       "A1B2C-3D4E5",
+             *       "F6G7H-8J9K0"
+             *     ]
+             */
+            codes: string[];
+        };
+        DeviceResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @example android
+             * @enum {string}
+             */
+            platform: "web" | "android" | "ios" | "desktop";
+            /** @example Téléphone perso */
+            label?: Record<string, never> | null;
+            /** @example 1.4.2 */
+            appVersion?: Record<string, never> | null;
+            /** @description Vrai si une référence push est associée à ce device. */
+            pushEnabled: boolean;
+            /**
+             * @description Vrai si ce device est celui de la session qui émet la requête. Permet au frontend de distinguer « cet appareil » des autres. Toujours `false` si la session courante n’a pas de device associé.
+             * @example false
+             */
+            isCurrent: boolean;
+            /**
+             * @description Nombre de sessions actives (non révoquées) sur ce device.
+             * @example 2
+             */
+            activeSessionsCount: number;
+            /**
+             * @description Âge en jours du device (depuis `created_at`). Indicateur de vétusté affiché par le frontend.
+             * @example 45
+             */
+            ageInDays: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            revokedAt: Record<string, never> | null;
+        };
+        RegisterDeviceRequest: {
+            /**
+             * @description Plateforme — non modifiable après création.
+             * @example android
+             * @enum {string}
+             */
+            platform: "web" | "android" | "ios" | "desktop";
+            /**
+             * @description Libellé du device (max 120 caractères).
+             * @example Téléphone perso
+             */
+            label?: string;
+            /**
+             * @description Version de l'application cliente.
+             * @example 1.4.2
+             */
+            appVersion?: string;
+            /** @description Référence opaque vers le jeton push. En production : clé de coffre (`vault://fcm/…`). Jamais le jeton en clair. */
+            pushTokenReference?: string;
+        };
+        UpdateDeviceRequest: {
+            /**
+             * @description Libellé (null pour effacer).
+             * @example Téléphone perso
+             */
+            label?: Record<string, never> | null;
+            /**
+             * @description Version de l'app (null pour effacer).
+             * @example 1.5.0
+             */
+            appVersion?: Record<string, never> | null;
+            /** @description Référence push (null pour désactiver). */
+            pushTokenReference?: Record<string, never> | null;
+        };
+        HeartbeatDeviceRequest: {
+            /**
+             * @description Version applicative constatée (si différente de la version enregistrée).
+             * @example 1.5.1
+             */
+            appVersion?: string;
+        };
+        RevokeDeviceRequest: {
+            /**
+             * @description Motif (journalisé dans `revocation_reason`).
+             * @example Téléphone perdu
+             */
+            reason?: string;
+        };
+        RevokeAllExceptCurrentRequest: {
+            /**
+             * @description Motif (journalisé dans `revocation_reason`).
+             * @example Perte de plusieurs appareils
+             */
+            reason?: string;
+        };
+        RevokeAllResponseDto: {
+            /**
+             * @description Nombre de devices révoqués (hors device courant).
+             * @example 3
+             */
+            revokedDevices: number;
+            /**
+             * @description Nombre de sessions révoquées en cascade.
+             * @example 5
+             */
+            revokedSessions: number;
+        };
+        ConsentHistoryEntryDto: {
+            /**
+             * @description Version du document accepté.
+             * @example 1.0
+             */
+            documentVersion: string;
+            /** Format: date-time */
+            acceptedAt: string;
+        };
+        ConsentStatusItemDto: {
+            /**
+             * @example terms_of_use
+             * @enum {string}
+             */
+            consent: "terms_of_use" | "personal_data_processing";
+            /**
+             * @description Version attendue par l’application pour ce type de consentement. Définie côté serveur (config) — jamais fournie par le client.
+             * @example 1.0
+             */
+            currentVersion: string;
+            /**
+             * @description Dernière version effectivement acceptée. `null` si aucune acceptation n’a été enregistrée.
+             * @example 1.0
+             */
+            latestAcceptedVersion?: Record<string, never> | null;
+            /** Format: date-time */
+            latestAcceptedAt?: Record<string, never> | null;
+            /**
+             * @description Statut calculé : `up_to_date` (à jour), `pending_renewal` (version antérieure acceptée), `never_accepted` (aucune acceptation).
+             * @example up_to_date
+             * @enum {string}
+             */
+            status: "up_to_date" | "pending_renewal" | "never_accepted";
+            /** @description Historique complet des acceptations (ordre chronologique inverse). */
+            history: components["schemas"]["ConsentHistoryEntryDto"][];
+        };
+        ListConsentsResponseDto: {
+            items: components["schemas"]["ConsentStatusItemDto"][];
+        };
+        RecordConsentRequest: {
+            /**
+             * @description Type de consentement enregistré.
+             * @example terms_of_use
+             * @enum {string}
+             */
+            consent: "terms_of_use" | "personal_data_processing";
+            /**
+             * @description Version du document accepté (affichée à l’utilisateur). Doit correspondre à la version courante affichée par l’UI.
+             * @example 1.0
+             */
+            documentVersion: string;
+        };
+        RecordConsentResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            consent: "terms_of_use" | "personal_data_processing";
+            /** @example 1.0 */
+            documentVersion: string;
+            /** Format: date-time */
+            acceptedAt: string;
+            /**
+             * @description Vrai si l’acceptation existait déjà (aucune nouvelle ligne créée). Le client peut traiter la réponse comme un succès sans dupliquer son état local.
+             * @example false
+             */
+            idempotent: boolean;
+        };
+        UssdWebhookInputRequest: {
+            /**
+             * @description Code pays ISO 3166-1 alpha-2 (ex. CM).
+             * @example CM
+             */
+            countryCode: string;
+            /**
+             * @description Code court USSD composé par l’abonné.
+             * @example *123#
+             */
+            shortcode: string;
+            /**
+             * @description Identifiant de session chez l’opérateur (stable par dialogue).
+             * @example OP-SESSION-abc123
+             */
+            operatorSessionId: string;
+            /**
+             * @description Numéro de l’abonné au format E.164. **Jamais persisté** — hashé en HMAC-SHA256 avant stockage.
+             * @example +237655000000
+             */
+            msisdn: string;
+            /**
+             * @description Texte saisi par l’utilisateur. Vide = premier message de la session (dial *123#).
+             * @example 1
+             */
+            input?: string;
+            /**
+             * Format: date-time
+             * @description Horodatage de l’agrégateur (ISO 8601).
+             * @example 2026-06-01T10:00:00Z
+             */
+            timestamp?: string;
+        };
+        UssdWebhookResponseBody: {
+            /** Format: uuid */
+            sessionId: string;
+            /**
+             * @description Texte à afficher (≤ 182 caractères).
+             * @example Bienvenue sur GUC. 1=Connexion 2=Aide 0=Quitter
+             */
+            response: string;
+            /**
+             * @description Vrai pour terminer le dialogue.
+             * @example false
+             */
+            endSession: boolean;
+        };
+        ChangeUserStatusRequest: {
+            /**
+             * @description Statut cible. Les transitions sont validées par le service (`active` ↔ `locked`/`disabled`, pas de retour depuis `anonymized`).
+             * @example locked
+             * @enum {string}
+             */
+            status: "active" | "locked" | "disabled";
+            /**
+             * @description Motif journalisé dans `audit_events`.
+             * @example Compte compromis (ticket SUP-1042).
+             */
+            reason?: string;
+        };
+        AnonymizeUserRequest: {
+            /**
+             * @description Motif de l’effacement (RGPD / demande explicite). Journalisé dans `audit_events`.
+             * @example Demande RGPD #DR-2026-001 (droit à l’effacement).
+             */
+            reason: string;
+        };
+        CreateOrganizationRequest: {
+            /**
+             * @description Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
+             * @example legal_entity
+             * @enum {string}
+             */
+            kind: "individual" | "legal_entity";
+            /**
+             * @description Dénomination légale (2–250 chars). Pour `kind=individual`, c'est le nom de la personne.
+             * @example Acme SARL
+             */
+            legalName: string;
+            /**
+             * @description Nom commercial. `null` si non renseigné.
+             * @example Acme Distribution
+             */
+            tradeName?: Record<string, never> | null;
+            /**
+             * @description Secteur d'activité. `null` si non renseigné.
+             * @example Agroalimentaire
+             */
+            sector?: Record<string, never> | null;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2. **Immuable après création.** Détermine la devise par défaut et les obligations fiscales.
+             * @example CM
+             */
+            countryCode: string;
+            /**
+             * @description Région administrative. `null` si non renseigné.
+             * @example Centre
+             */
+            region?: Record<string, never> | null;
+            /**
+             * @description Ville. `null` si non renseigné.
+             * @example Yaoundé
+             */
+            city?: Record<string, never> | null;
+            /**
+             * @description Adresse postale complète. `null` si non renseigné.
+             * @example 12 rue de la Réunification
+             */
+            address?: Record<string, never> | null;
+            /**
+             * @description Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).
+             * @example XAF
+             */
+            baseCurrency: string;
+            /**
+             * @description Créer un exercice fiscal pour l'année courante (défaut `true`). Passer `false` pour un bootstrap sans exercice (migration, setup manuel via l'UI).
+             * @default true
+             * @example true
+             */
+            createDefaultFiscalYear: boolean;
+        };
+        OrganizationResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation (clé primaire).
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * @description Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
+             * @example legal_entity
+             * @enum {string}
+             */
+            kind: "individual" | "legal_entity";
+            /**
+             * @description Dénomination légale. Pour `kind=individual`, c'est le nom de la personne (donnée personnelle). 2 à 250 caractères.
+             * @example Acme SARL
+             */
+            legalName: string;
+            /**
+             * @description Nom commercial (enseigne). Optionnel — `null` si non renseigné. 1 à 250 caractères.
+             * @example Acme Distribution
+             */
+            tradeName?: Record<string, never> | null;
+            /**
+             * @description Secteur d'activité (texte libre ≤ 120 chars).
+             * @example Agroalimentaire
+             */
+            sector?: Record<string, never> | null;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2. **Immuable après création.** Détermine la devise par défaut et les obligations fiscales.
+             * @example CM
+             */
+            countryCode: string;
+            /**
+             * @description Région administrative (texte libre ≤ 120 chars).
+             * @example Centre
+             */
+            region?: Record<string, never> | null;
+            /**
+             * @description Ville (donnée personnelle si `kind=individual`). ≤ 120 chars.
+             * @example Yaoundé
+             */
+            city?: Record<string, never> | null;
+            /**
+             * @description Adresse postale complète. ≤ 500 chars. Donnée personnelle.
+             * @example 12 rue de la Réunification, Bastos
+             */
+            address?: Record<string, never> | null;
+            /**
+             * @description Devise de référence (code ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est autorisée (D-019).
+             * @example XAF
+             */
+            baseCurrency: string;
+            /**
+             * @description Statut de vérification du profil fiscal. Les transitions sont contrôlées par `state_transitions` (trigger DB).
+             * @example verified
+             * @enum {string}
+             */
+            verificationStatus: "to_complete" | "in_verification" | "verified" | "to_correct" | "suspended";
+            /**
+             * Format: date-time
+             * @description Date de la dernière vérification réussie. `null` si jamais vérifié.
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            verifiedAt?: Record<string, never> | null;
+            /**
+             * @description Si `true`, toute déclaration exige l'approbation d'une personne différente du préparateur (principe des quatre yeux).
+             * @example false
+             */
+            requireDeclarationReview: boolean;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur ayant créé l'organisation. Jamais exposé en écriture.
+             */
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de la dernière modification (UTC).
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Date de fermeture logique de l'organisation. `null` si active.
+             */
+            closedAt?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur ayant fermé l’organisation.
+             */
+            closedBy?: Record<string, never> | null;
+            /** @description Motif de la fermeture (3–500 chars). `null` si active. */
+            closedReason?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'administration fiscale compétente (DGI, etc.).
+             */
+            taxAuthorityId?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si `taxAuthorityId` l'est aussi.
+             */
+            taxCentreId?: Record<string, never> | null;
+            /**
+             * @description Mois de début de l'exercice fiscal (1 = janvier, 12 = décembre).
+             * @example 1
+             */
+            fiscalYearStartMonth: number;
+            /**
+             * Format: uuid
+             * @description UUID du plan comptable de l'organisation. `null` tant qu'aucun plan validé n'a été assigné.
+             */
+            accountPlanId?: Record<string, never> | null;
+            /**
+             * @description Version de la ligne, incrémentée à chaque modification (trigger DB). Utilisable côté frontend pour détecter une édition concurrente.
+             * @example 3
+             */
+            rowVersion: number;
+            /**
+             * @description Slug URL-safe unique (marketplace + sous-domaines). Requis si `isMarketplacePublic = true`.
+             * @example acme-cm
+             */
+            slug?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo (Supabase Storage). Affiché dans la marketplace et les pages de connexion personnalisées.
+             */
+            logoUrl?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de l'image de couverture (bannière marketplace + page de connexion).
+             */
+            coverUrl?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du site officiel de l'organisation.
+             */
+            websiteUrl?: Record<string, never> | null;
+            /**
+             * Format: email
+             * @description Email de contact public de l'organisation (commercial, pas personnel au sens RGPD sauf si `kind=individual`).
+             */
+            contactEmail?: Record<string, never> | null;
+            /**
+             * @description Téléphone de contact public (E.164).
+             * @example +237655000000
+             */
+            contactPhone?: Record<string, never> | null;
+            /**
+             * @description Accroche marketing (max 200 caractères).
+             * @example Leader agroalimentaire au Cameroun depuis 2008.
+             */
+            shortDescription?: Record<string, never> | null;
+            /** @description Description longue (markdown) affichée sur la page marketplace. */
+            longDescription?: Record<string, never> | null;
+            /**
+             * @description Texte d'accroche affiché sur les pages de connexion personnalisées.
+             * @example Bienvenue chez Acme — connectez-vous à votre espace.
+             */
+            loginHeroText?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de l'image de fond des pages de connexion/inscription.
+             */
+            loginBackgroundUrl?: Record<string, never> | null;
+            /**
+             * @description Thème JSONB des pages de connexion : couleurs, police, radius. Objet vide `{}` = branding neutre.
+             * @example {
+             *       "primaryColor": "#2563eb",
+             *       "fontFamily": "inter"
+             *     }
+             */
+            theme: Record<string, never>;
+            /**
+             * @description Vrai si l'organisation est visible dans la marketplace publique.
+             * @example false
+             */
+            isMarketplacePublic: boolean;
+            /**
+             * @description Vrai si l'organisation est mise en avant dans la marketplace.
+             * @example false
+             */
+            isFeatured: boolean;
+            /**
+             * @description Ordre d'affichage dans la marketplace (petites valeurs d'abord).
+             * @example 100
+             */
+            sortOrder: number;
+            /**
+             * Format: date-time
+             * @description Date de première publication dans la marketplace. Maintenue automatiquement par le trigger `organizations_marketplace_publish_guard`.
+             */
+            marketplacePublishedAt?: Record<string, never> | null;
+        };
+        FiscalYearResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'exercice fiscal.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * @description Libellé libre (1–40 chars). Exemples : "2026", "Exercice 2026-2027".
+             * @example 2026
+             */
+            label: string;
+            /**
+             * @description Période de l'exercice (`to` **exclusif**). Exemple : `{ from: '2026-01-01', to: '2027-01-01' }` couvre l'année 2026.
+             * @example {
+             *       "from": "2026-01-01",
+             *       "to": "2027-01-01"
+             *     }
+             */
+            period: Record<string, never>;
+            /**
+             * @description Statut de l'exercice (`closed` est terminal).
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Format: date-time
+             * @description Date de clôture (non null ssi `status = closed`).
+             * @example 2026-12-31T23:59:59.000Z
+             */
+            closedAt?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant clôturé (non null ssi `status = closed`).
+             */
+            closedBy?: Record<string, never> | null;
+        };
+        CreateOrganizationResponse: {
+            /** @description L'organisation créée (row complète mappée). */
+            organization: components["schemas"]["OrganizationResponse"];
+            /** @description L'exercice fiscal initial créé pour l'année courante. `null` si `createDefaultFiscalYear = false`. */
+            fiscalYear?: components["schemas"]["FiscalYearResponse"] | null;
+        };
+        UpdateOrganizationRequest: {
+            /**
+             * @description Nouvelle dénomination légale (2–250 caractères).
+             * @example Acme SARL
+             */
+            legalName?: string;
+            /**
+             * @description Nom commercial. `null` pour effacer, absent pour conserver. 1–250 caractères.
+             * @example Acme Distribution
+             */
+            tradeName?: Record<string, never> | null;
+            /**
+             * @description Secteur d'activité. `null` pour effacer.
+             * @example Agroalimentaire
+             */
+            sector?: Record<string, never> | null;
+            /**
+             * @description Région administrative. `null` pour effacer.
+             * @example Centre
+             */
+            region?: Record<string, never> | null;
+            /**
+             * @description Ville. `null` pour effacer.
+             * @example Yaoundé
+             */
+            city?: Record<string, never> | null;
+            /**
+             * @description Adresse postale. `null` pour effacer.
+             * @example 12 rue de la Réunification
+             */
+            address?: Record<string, never> | null;
+            /**
+             * @description Mois de début de l'exercice fiscal (1–12).
+             * @example 1
+             */
+            fiscalYearStartMonth?: number;
+            /**
+             * @description Activer/désactiver le contrôle à quatre yeux sur les déclarations.
+             * @example false
+             */
+            requireDeclarationReview?: boolean;
+            /**
+             * Format: uuid
+             * @description UUID de l'administration fiscale compétente. `null` pour effacer (implique d'effacer aussi `taxCentreId`).
+             */
+            taxAuthorityId?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID du centre de rattachement. `null` pour effacer. Nécessite `taxAuthorityId` non null (CHECK DB).
+             */
+            taxCentreId?: Record<string, never> | null;
+        };
+        ThemeRequest: {
+            /**
+             * @description Couleur primaire (hex 6 digits, ex. `#2563eb`).
+             * @example #2563eb
+             */
+            primaryColor?: string;
+            /**
+             * @description Couleur secondaire (hex 6 digits).
+             * @example #1e40af
+             */
+            secondaryColor?: string;
+            /**
+             * @description Couleur d'accent (hex 6 digits).
+             * @example #10b981
+             */
+            accentColor?: string;
+            /**
+             * @description Famille de police.
+             * @example inter
+             * @enum {string}
+             */
+            fontFamily?: "inter" | "manrope" | "geist" | "system-ui";
+            /**
+             * @description Valeur d'arrondi des coins.
+             * @example md
+             * @enum {string}
+             */
+            borderRadius?: "none" | "sm" | "md" | "lg" | "full";
+        };
+        UpdateOrganizationBrandingRequest: {
+            /**
+             * @description Slug URL-safe unique. `null` interdit si `isMarketplacePublic = true`. Conflit d'unicité → 409.
+             * @example acme-cm
+             */
+            slug?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo. `null` pour effacer.
+             * @example https://cdn.guc.cm/logos/acme.png
+             */
+            logoUrl?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de l'image de couverture. `null` pour effacer.
+             */
+            coverUrl?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du site officiel. `null` pour effacer.
+             * @example https://www.acme.cm
+             */
+            websiteUrl?: Record<string, never> | null;
+            /**
+             * Format: email
+             * @description Email de contact public. Normalisé en minuscules. `null` pour effacer.
+             * @example contact@acme.cm
+             */
+            contactEmail?: Record<string, never> | null;
+            /**
+             * @description Téléphone de contact (E.164). `null` pour effacer.
+             * @example +237655000000
+             */
+            contactPhone?: Record<string, never> | null;
+            /** @description Accroche marketing (max 200 chars). `null` pour effacer. */
+            shortDescription?: Record<string, never> | null;
+            /** @description Description longue markdown (max 20 000 chars). `null` pour effacer. */
+            longDescription?: Record<string, never> | null;
+            /** @description Texte d'accroche de la page de connexion (max 300 chars). `null` pour effacer. */
+            loginHeroText?: Record<string, never> | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de l'image de fond de la page de connexion. `null` pour effacer.
+             */
+            loginBackgroundUrl?: Record<string, never> | null;
+            /** @description Thème JSONB. `null` pour réinitialiser au thème par défaut. */
+            theme?: components["schemas"]["ThemeRequest"] | null;
+        };
+        PublishOrganizationRequest: {
+            /**
+             * @description `true` pour publier sur la marketplace, `false` pour dépublier. La transition est trackée par le trigger `organizations_marketplace_publish_guard`.
+             * @example true
+             */
+            publish: boolean;
+            /**
+             * @description Marquer l'organisation comme « mise en avant » (ordre d'affichage prioritaire).
+             * @default false
+             * @example false
+             */
+            isFeatured: boolean;
+            /**
+             * @description Ordre d'affichage dans la marketplace (0 = premier).
+             * @default 0
+             * @example 100
+             */
+            sortOrder: number;
+        };
+        SoftCloseOrganizationRequest: {
+            /**
+             * @description Motif de la fermeture (3–500 caractères). Persisté dans `organizations.closed_reason` et journalisé dans `audit_events`.
+             * @example Cessation d’activité — clôture volontaire
+             */
+            reason?: string;
+        };
+        IdentifierResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'identifiant.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * @description Code du schéma d'identifiant (FK vers `identifier_schemes.code`). Exemples : `cm_niu`, `cm_rccm`, `ga_niu`.
+             * @example cm_niu
+             */
+            schemeCode: string;
+            /**
+             * @description Valeur de l'identifiant (MAJUSCULES, 3–40 chars). Format contrôlé par `IDENTIFIER_VALUE_REGEX`.
+             * @example P123456789012A
+             */
+            value: string;
+            /**
+             * @description Résultat de la dernière vérification. `verified` ⟺ `verifiedAt` + `verificationSource` non null.
+             * @example verified
+             * @enum {string}
+             */
+            verificationResult: "pending" | "verified" | "failed" | "unavailable";
+            /**
+             * @description Origine du résultat : revue manuelle ou intégration API.
+             * @example manual_review
+             * @enum {string|null}
+             */
+            verificationSource?: "manual_review" | "integration" | null;
+            /**
+             * Format: date-time
+             * @description Date de la vérification (non null ssi `verificationResult = verified`).
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            verifiedAt?: Record<string, never> | null;
+            /**
+             * @description Vrai si c'est l'identifiant principal pour son schéma. Un seul par (organisation, schéma).
+             * @example false
+             */
+            isPrimary: boolean;
+            /**
+             * @description Vrai tant que l'organisation propriétaire n'est pas clôturée. Positionné par le trigger `organizations_close_identifiers`.
+             * @example true
+             */
+            active: boolean;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            createdAt: string;
+        };
+        ListIdentifiersResponseDto: {
+            /** @description Liste des identifiants de la page courante. */
+            items: components["schemas"]["IdentifierResponse"][];
+            /**
+             * Format: uuid
+             * @description Curseur opaque pour la page suivante, ou `null`.
+             */
+            nextCursor?: Record<string, never> | null;
+        };
+        CreateIdentifierRequest: {
+            /**
+             * @description Code du schéma (FK vers `identifier_schemes.code`). Exemples : `cm_niu`, `cm_rccm`.
+             * @example cm_niu
+             */
+            schemeCode: string;
+            /**
+             * @description Valeur de l'identifiant (3–40 chars, MAJUSCULES + chiffres + `./-`). Normalisée en MAJUSCULES côté serveur.
+             * @example P123456789012A
+             */
+            value: string;
+            /**
+             * @description Marquer comme identifiant principal pour son schéma. Un seul par (organisation, schéma).
+             * @default false
+             * @example false
+             */
+            isPrimary: boolean;
+        };
+        UpdateIdentifierRequest: {
+            /**
+             * @description Nouvelle valeur (3–40 chars, MAJUSCULES + chiffres + `./-`).
+             * @example P123456789012B
+             */
+            value?: string;
+            /**
+             * @description Marquer comme identifiant principal. Si une autre ligne du même schéma est déjà primaire, la contrainte unique renvoie 409.
+             * @example true
+             */
+            isPrimary?: boolean;
+        };
+        VerifyIdentifierRequest: {
+            /**
+             * @description Résultat de la vérification. `verified` exige `source` non null.
+             * @example verified
+             * @enum {string}
+             */
+            result: "pending" | "verified" | "failed" | "unavailable";
+            /**
+             * @description Origine du résultat. Requis si `result = verified`.
+             * @example manual_review
+             * @enum {string|null}
+             */
+            source?: "manual_review" | "integration" | null;
+            /**
+             * @description Référence externe attribuée par l'administration (numéro d'accusé, ID de dossier, etc.).
+             * @example DGI-2026-001234
+             */
+            externalReference?: Record<string, never> | null;
+        };
+        VerificationResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de la ligne de vérification.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation concernée.
+             */
+            organizationId: string;
+            /**
+             * @description Type de contrôle effectué.
+             * @example niu
+             * @enum {string}
+             */
+            checkType: "niu" | "identity" | "activity";
+            /**
+             * @description Résultat du contrôle.
+             * @example verified
+             * @enum {string}
+             */
+            result: "pending" | "verified" | "failed" | "unavailable";
+            /**
+             * @description Origine du contrôle. `integration` = appel API, `manual_review` = revue humaine (checkedBy non null dans ce cas).
+             * @example manual_review
+             * @enum {string}
+             */
+            source: "manual_review" | "integration";
+            /** @description Référence externe attribuée par l'administration ou le fournisseur (numéro de dossier, ID d'accusé). */
+            externalReference?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant effectué le contrôle (null pour `integration`). Posé automatiquement par le use-case à partir de `ctx.userId`.
+             */
+            checkedBy?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date et heure du contrôle (UTC).
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            checkedAt: string;
+            /**
+             * @description Détails structurés (JSONB) — champs utiles au support uniquement (`provider`, `httpStatus`, `errorCode`).
+             * @example {
+             *       "provider": "cm_dgi_atom",
+             *       "httpStatus": 200
+             *     }
+             */
+            details: Record<string, never>;
+        };
+        ListVerificationsResponseDto: {
+            /** @description Liste des vérifications (plus récentes en tête). */
+            items: components["schemas"]["VerificationResponse"][];
+            /**
+             * Format: uuid
+             * @description Curseur opaque pour la page suivante, ou `null`.
+             */
+            nextCursor?: Record<string, never> | null;
+        };
+        CreateVerificationRequest: {
+            /**
+             * @description Type de contrôle effectué.
+             * @example niu
+             * @enum {string}
+             */
+            checkType: "niu" | "identity" | "activity";
+            /**
+             * @description Résultat du contrôle.
+             * @example verified
+             * @enum {string}
+             */
+            result: "pending" | "verified" | "failed" | "unavailable";
+            /**
+             * @description Origine du contrôle. `manual_review` implique que l'appelant est un admin plateforme (checkedBy posé automatiquement).
+             * @example manual_review
+             * @enum {string}
+             */
+            source: "manual_review" | "integration";
+            /**
+             * @description Référence externe (numéro de dossier, ID d'accusé).
+             * @example DGI-2026-001234
+             */
+            externalReference?: Record<string, never> | null;
+            /**
+             * @description Détails structurés (JSONB). ≤ 20 000 chars sérialisés. Ne PAS inclure de secrets ni de PII brutes.
+             * @example {
+             *       "provider": "cm_dgi_atom",
+             *       "httpStatus": 200
+             *     }
+             */
+            details?: Record<string, never>;
+        };
+        MembershipResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du membership.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur membre.
+             */
+            userId: string;
+            /**
+             * @description Statut du membership.
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "suspended" | "revoked";
+            /**
+             * Format: date-time
+             * @description Date d'adhésion (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            joinedAt: string;
+            /**
+             * Format: date-time
+             * @description Date de révocation (non null ssi `status = revoked`).
+             */
+            revokedAt?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant révoqué (non null ssi `status = revoked`).
+             */
+            revokedBy?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date et heure de création de la ligne (UTC).
+             */
+            createdAt: string;
+        };
+        ListMembershipsResponseDto: {
+            /** @description Liste des memberships de la page courante. */
+            items: components["schemas"]["MembershipResponse"][];
+            /**
+             * Format: uuid
+             * @description Curseur opaque pour la page suivante, ou `null`.
+             */
+            nextCursor?: Record<string, never> | null;
+        };
+        UpdateMembershipStatusRequest: {
+            /**
+             * @description Nouveau statut. `revoked` est **terminal** — irréversible. Transitions valides : active↔suspended, active→revoked, suspended→revoked.
+             * @example suspended
+             * @enum {string}
+             */
+            status: "active" | "suspended" | "revoked";
+            /**
+             * @description Motif de la transition (obligatoire si `status=revoked`). 3 à 200 caractères. Journalisé dans `audit_events.metadata`.
+             * @example Retard de paiement > 60 jours
+             */
+            reason?: string;
+        };
+        AccessGrantResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du grant.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID du membership auquel le grant est rattaché.
+             */
+            membershipId: string;
+            /**
+             * Format: uuid
+             * @description UUID du rôle attribué.
+             */
+            roleId: string;
+            /**
+             * @description Statut du grant (terminal = `revoked`).
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "revoked";
+            /**
+             * Format: date
+             * @description Début de la période comptable accessible. `null` = pas de limite.
+             * @example 2026-01-01
+             */
+            periodFrom?: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Fin de la période comptable accessible. `null` = pas de limite.
+             * @example 2026-12-31
+             */
+            periodTo?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date d'expiration de l'accès (indépendante de la période de données). `null` = jusqu'à révocation.
+             */
+            validUntil?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant accordé le grant.
+             */
+            grantedBy: string;
+            /**
+             * Format: date-time
+             * @description Date d'octroi (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            grantedAt: string;
+            /**
+             * Format: date-time
+             * @description Date de révocation (non null ssi `status = revoked`).
+             */
+            revokedAt?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant révoqué (non null ssi `status = revoked`).
+             */
+            revokedBy?: Record<string, never> | null;
+        };
+        ListAccessGrantsResponseDto: {
+            /** @description Liste des grants de la page courante. */
+            items: components["schemas"]["AccessGrantResponse"][];
+            /**
+             * Format: uuid
+             * @description Curseur opaque pour la page suivante, ou `null`.
+             */
+            nextCursor?: Record<string, never> | null;
+        };
+        CreateAccessGrantRequest: {
+            /**
+             * Format: uuid
+             * @description UUID du rôle à attribuer. Doit être un rôle scope=organization de cette org OU un rôle système (organization_id IS NULL).
+             * @example 9c4e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            roleId: string;
+            /**
+             * Format: date
+             * @description Début de la période comptable accessible. `null` = pas de limite.
+             * @example 2026-01-01
+             */
+            periodFrom?: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Fin de la période comptable accessible. `null` = pas de limite. Doit être ≥ `periodFrom` si les deux fournis.
+             * @example 2026-12-31
+             */
+            periodTo?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date d'expiration de l'accès (datetime ISO 8601). `null` = jusqu'à révocation.
+             * @example 2026-03-31T23:59:59.000Z
+             */
+            validUntil?: Record<string, never> | null;
+        };
+        RevokeAccessGrantRequest: {
+            /**
+             * @description Motif de la révocation (3–200 chars). Journalisé dans `audit_events.metadata`, non stocké sur le grant.
+             * @example Mission audit terminée
+             */
+            reason: string;
+        };
+        InvitationResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'invitation.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation émettrice.
+             */
+            organizationId: string;
+            /**
+             * @description Nature de l'invitation. Détermine ce qui est créé à l'acceptation : `staff` → membership + grant, `customer`/`supplier` → business_party.
+             * @example staff
+             * @enum {string}
+             */
+            invitationKind: "staff" | "customer" | "supplier";
+            /**
+             * Format: email
+             * @description Email invité (normalisé minuscules). `null` si invitation par téléphone.
+             * @example amina@example.cm
+             */
+            inviteeEmail?: Record<string, never> | null;
+            /**
+             * @description Téléphone invité (E.164). `null` si invitation par email.
+             * @example +237655000000
+             */
+            inviteePhone?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID du rôle cible (FK `roles.id`). Non null ssi `invitationKind = staff`.
+             */
+            roleId?: Record<string, never> | null;
+            /**
+             * @description Code du rôle (joint depuis `roles.code`). `null` pour customer/supplier.
+             * @example accountant
+             */
+            roleCode?: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Début de la période comptable accessible (uniquement pour les invitations staff). `null` = pas de limite.
+             * @example 2026-01-01
+             */
+            periodFrom?: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Fin de la période comptable accessible. `null` = pas de limite.
+             * @example 2026-12-31
+             */
+            periodTo?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur qui a créé l'invitation.
+             */
+            invitedBy: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-06-01T10:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Date d'expiration du jeton. Après cette date, `status = expired` et le jeton ne peut plus être accepté.
+             * @example 2026-06-08T10:00:00.000Z
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description Date d'acceptation (non null ssi invitation consommée).
+             */
+            acceptedAt?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur qui a accepté (non null ssi acceptée).
+             */
+            acceptedBy?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date de révocation (non null ssi révoquée).
+             */
+            revokedAt?: Record<string, never> | null;
+        };
+        ListInvitationsResponseDto: {
+            /** @description Liste des invitations de la page courante. */
+            items: components["schemas"]["InvitationResponse"][];
+            /**
+             * Format: uuid
+             * @description Curseur opaque pour la page suivante, ou `null`.
+             */
+            nextCursor?: Record<string, never> | null;
+        };
+        CreateInvitationRequest: {
+            /**
+             * @description Nature de l'invitation. Défaut : `staff`. Détermine ce qui sera créé à l'acceptation (membership + grant vs business_party).
+             * @default staff
+             * @example staff
+             * @enum {string}
+             */
+            invitationKind: "staff" | "customer" | "supplier";
+            /**
+             * Format: email
+             * @description Email destinataire (normalisé en minuscules). Requis si `inviteePhone` absent. Une invitation en attente pour le même contact dans la même org renvoie 409.
+             * @example amina@example.cm
+             */
+            inviteeEmail?: string;
+            /**
+             * @description Téléphone destinataire (E.164). Requis si `inviteeEmail` absent.
+             * @example +237655000000
+             */
+            inviteePhone?: string;
+            /**
+             * Format: uuid
+             * @description UUID du rôle cible. **Requis pour `invitationKind = staff`, interdit pour customer/supplier.** Doit référencer un rôle scope=organization de cette org OU un rôle système (rôle plateforme interdit → 400).
+             */
+            roleId?: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Début de la période comptable accessible (uniquement pour `invitationKind = staff`). `null` = pas de limite.
+             * @example 2026-01-01
+             */
+            periodFrom?: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Fin de la période comptable accessible. `null` = pas de limite. Doit être ≥ `periodFrom` si les deux fournis.
+             * @example 2026-12-31
+             */
+            periodTo?: Record<string, never> | null;
+            /**
+             * @description Durée de validité du jeton en secondes. Min 1 h (`3600`), max 30 jours (`2592000`). Défaut : 7 jours (`604800`).
+             * @default 604800
+             * @example 604800
+             */
+            expiresInSeconds: number;
+        };
+        CreateInvitationResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'invitation créée.
+             */
+            invitationId: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation émettrice.
+             */
+            organizationId: string;
+            /**
+             * @description Nature de l'invitation.
+             * @enum {string}
+             */
+            kind: "staff" | "customer" | "supplier";
+            /**
+             * Format: email
+             * @description Email destinataire (`null` si invitation par téléphone).
+             */
+            inviteeEmail?: Record<string, never> | null;
+            /** @description Téléphone destinataire (`null` si invitation par email). */
+            inviteePhone?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date d'expiration du jeton.
+             */
+            expiresAt: string;
+            /**
+             * @description ⚠️ **Jeton brut — à usage unique côté client.** Transporté dans le lien d'invitation ; ne doit JAMAIS être loggué ni stocké en clair après transmission au destinataire.
+             * @example guc_aZ9xK2pL_7mNqR3sT8vW
+             */
+            token: string;
+            /**
+             * Format: uri
+             * @description URL de prévisualisation complète — prête à envoyer au destinataire. Contient le jeton brut en path (`/invitations/<token>`).
+             * @example https://guc.cm/fr/invitations/guc_aZ9xK2pL_7mNqR3sT8vW
+             */
+            previewUrl: string;
+        };
+        UpdateInvitationRequest: {
+            /**
+             * Format: date
+             * @description Nouveau début de période comptable. `null` pour effacer la limite.
+             * @example 2026-01-01
+             */
+            periodFrom?: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Nouvelle fin de période comptable. `null` pour effacer la limite.
+             * @example 2026-12-31
+             */
+            periodTo?: Record<string, never> | null;
+            /**
+             * @description Nouveau TTL en secondes (relatif à `now()`, PAS à la date de création). Min 1 h, max 30 jours.
+             * @example 604800
+             */
+            expiresInSeconds?: number;
+        };
+        ListFiscalYearsResponseDto: {
+            /** @description Liste des exercices (plus récents en tête). */
+            items: components["schemas"]["FiscalYearResponse"][];
+            /**
+             * Format: uuid
+             * @description Curseur opaque pour la page suivante, ou `null`.
+             */
+            nextCursor?: Record<string, never> | null;
+        };
+        FiscalYearPeriodRequest: {
+            /**
+             * Format: date
+             * @description Début de la période (inclus).
+             * @example 2026-01-01
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Fin de la période (**exclusif**). Doit être strictement postérieur à `from`.
+             * @example 2027-01-01
+             */
+            to: string;
+        };
+        CreateFiscalYearRequest: {
+            /**
+             * @description Libellé libre (1–40 chars). Exemples : "2026", "Exercice 2026-2027".
+             * @example 2026
+             */
+            label: string;
+            /** @description Période de l'exercice. `to` est **exclusif** (voir `FiscalYearPeriodRequest`). Le chevauchement avec un exercice existant renvoie 409. */
+            period: components["schemas"]["FiscalYearPeriodRequest"];
+        };
+        CloseFiscalYearRequest: {
+            /**
+             * @description Note optionnelle (≤ 500 chars). Journalisée dans `audit_events.metadata` — pas de colonne dédiée en base.
+             * @example Clôture exercice 2026 — validée par le conseil d'administration.
+             */
+            note?: string;
+        };
+        PreviewInvitationResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation émettrice.
+             */
+            organizationId: string;
+            /**
+             * @description Slug URL-safe de l'organisation (utilisable pour construire un lien vers son portail). `null` si l'org n'a jamais été publiée.
+             * @example acme-cm
+             */
+            organizationSlug?: Record<string, never> | null;
+            /**
+             * @description Nom d'affichage de l'organisation (`tradeName` ou `legalName`).
+             * @example Acme SARL
+             */
+            organizationName: string;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo de l'organisation.
+             */
+            organizationLogoUrl?: Record<string, never> | null;
+            /**
+             * @description Nature de l'invitation. Détermine l'écran affiché au destinataire (« Vous êtes invité comme comptable » / « comme client » / etc.).
+             * @example staff
+             * @enum {string}
+             */
+            kind: "staff" | "customer" | "supplier";
+            /**
+             * @description Code du rôle (uniquement pour `kind = staff`). `null` sinon.
+             * @example accountant
+             */
+            roleCode?: Record<string, never> | null;
+            /**
+             * Format: email
+             * @description Email destinataire (`null` si invitation par téléphone).
+             * @example amina@example.cm
+             */
+            inviteeEmail?: Record<string, never> | null;
+            /**
+             * @description Téléphone destinataire (`null` si invitation par email).
+             * @example +237655000000
+             */
+            inviteePhone?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description Date d'expiration du jeton.
+             */
+            expiresAt: string;
+        };
+        AcceptInvitationResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation.
+             */
+            organizationId: string;
+            /**
+             * @description Slug de l'organisation (utile pour rediriger vers `/portal/<slug>` après acceptation côté customer/supplier).
+             * @example acme-cm
+             */
+            organizationSlug?: Record<string, never> | null;
+            /**
+             * @description Nature de l'invitation acceptée.
+             * @enum {string}
+             */
+            kind: "staff" | "customer" | "supplier";
+            /**
+             * Format: uuid
+             * @description UUID de la ressource créée par l'acceptation. Pointe vers `organization_memberships.id` (kind=staff) ou `business_parties.id` (kind=customer|supplier).
+             */
+            resourceId: string;
+        };
+        MyOrganizationItemDto: {
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation. **Non unique dans la liste** — un même user peut avoir deux entrées (staff + client) pour la même org.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * @description Slug URL-safe de l'organisation. `null` si l'org n'a jamais été publiée sur la marketplace (obligatoire pour construire un lien `/portal/<slug>` côté customer/supplier).
+             * @example acme-cm
+             */
+            slug?: Record<string, never> | null;
+            /**
+             * @description Nom d'affichage (`tradeName` si présent, sinon `legalName`).
+             * @example Acme SARL
+             */
+            displayName: string;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo de l'organisation (branding 0024). `null` si l'organisation n'a pas téléversé de logo.
+             */
+            logoUrl?: Record<string, never> | null;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2 de l'organisation (pour afficher un drapeau ou grouper par pays dans le sélecteur).
+             * @example CM
+             */
+            countryCode: string;
+            /**
+             * @description Nature de l'appartenance. Détermine vers quelle interface router : `staff` → `/o/<orgId>/dashboard`, `customer`/`supplier` → `/portal/<slug>`.
+             * @example staff
+             * @enum {string}
+             */
+            kind: "staff" | "customer" | "supplier";
+            /**
+             * @description Statut de l'appartenance. Toujours `active` en pratique (le repository filtre les status ≠ actifs) — exposé pour cohérence future (suspension affichée en grisé).
+             * @example active
+             */
+            status: string;
+            /**
+             * Format: date-time
+             * @description Date d'adhésion. Pour `kind=staff` : `organization_memberships.joined_at`. Pour `kind=customer|supplier` : `business_parties.signup_at` (fallback `created_at` si `signup_at` null — cas des parties créées manuellement).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            joinedAt: string;
+            /**
+             * @description Code du rôle principal (uniquement pour `kind=staff`). Premier `role.code` parmi les `access_grants` actifs triés par date d'octroi. `null` pour customer/supplier, ou si le membre staff n'a encore aucun grant actif (cas transitoire après acceptation d'invitation mais avant attribution du rôle).
+             * @example accountant
+             */
+            roleCode?: Record<string, never> | null;
+        };
+        ListMyOrganizationsResponseDto: {
+            /** @description Toutes les organisations accessibles au compte authentifié (staff + client + fournisseur). Peut contenir plusieurs entrées pour la même organisation (kind différent). */
+            items: components["schemas"]["MyOrganizationItemDto"][];
+        };
+        ListOrganizationsResponseDto: {
+            /** @description Liste des organisations de la page courante. */
+            items: components["schemas"]["OrganizationResponse"][];
+            /**
+             * Format: uuid
+             * @description Curseur opaque pour la page suivante, ou `null` si dernière page.
+             * @example 9c4e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            nextCursor?: Record<string, never> | null;
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -14,4 +3225,3108 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    AuthController_loginEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Connexion réussie — cookie httpOnly posé. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Identifiants invalides OU second facteur requis (`requiresMfa: true`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaRequiredResponse"];
+                };
+            };
+            /** @description Compte verrouillé (`auth.user_locked`) ou désactivé (`auth.user_disabled`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_registerEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Compte créé — code de vérification envoyé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterResponse"];
+                };
+            };
+            /** @description Aucun contact fourni (`auth.contact_required`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email (`auth.email_taken`) ou téléphone (`auth.phone_taken`) déjà pris. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Consentement manquant (`auth.consent_required`) ou mot de passe faible (`auth.password_weak`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_loginByOrgEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginWithOrgRequest"];
+            };
+        };
+        responses: {
+            /** @description Connexion réussie — cookie httpOnly posé avec contexte org. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginWithOrganizationResponse"];
+                };
+            };
+            /** @description Identifiants invalides OU second facteur requis. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaRequiredResponse"];
+                };
+            };
+            /** @description Slug inconnu ou organisation non publiée. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_registerForOrgEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterForOrgRequest"];
+            };
+        };
+        responses: {
+            /** @description Compte et business_party créés — code de vérification envoyé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterForOrgResponse"];
+                };
+            };
+            /** @description Slug inconnu ou organisation non publiée. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email/téléphone déjà utilisé, ou party déjà existante. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_logoutEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LogoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Session révoquée (ou déjà révoquée). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_verifyContactEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyContactRequest"];
+            };
+        };
+        responses: {
+            /** @description Contact vérifié — compte activé si nécessaire. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyContactResponse"];
+                };
+            };
+            /** @description Code invalide/expiré (`auth.challenge_invalid`), trop de tentatives (`auth.challenge_attempts_exceeded`) ou mauvais purpose (`auth.challenge_wrong_purpose`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_passwordResetRequestEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Requête acceptée (code envoyé si compte existant). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetRequestResponse"];
+                };
+            };
+        };
+    };
+    AuthController_passwordResetConfirmEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Mot de passe mis à jour, sessions révoquées. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetConfirmResponse"];
+                };
+            };
+            /** @description Code invalide/expiré (`auth.challenge_invalid`) ou mot de passe faible (`auth.password_weak`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_mfaChallengeEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaChallengeRequest"];
+            };
+        };
+        responses: {
+            /** @description Second facteur validé — cookie httpOnly posé. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaChallengeResponse"];
+                };
+            };
+            /** @description Ni `totpCode` ni `recoveryCode` fourni. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code MFA invalide (`auth.mfa_invalid`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email ou téléphone déjà utilisé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_listSessions: {
+        parameters: {
+            query?: {
+                /** @description Inclure les sessions révoquées (historique). Défaut : false. */
+                includeRevoked?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponseDto"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_revokeAllOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevokeSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Nombre de sessions révoquées */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example 3 */
+                        revoked?: number;
+                    };
+                };
+            };
+            /** @description Session courante manquante */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_revokeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevokeSessionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponseDto"];
+                };
+            };
+            /** @description Session introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaFactorsController_list: {
+        parameters: {
+            query?: {
+                /** @description Inclure l’historique des facteurs révoqués. */
+                includeRevoked?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaFactorResponseDto"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaFactorsController_enroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollTotpRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollTotpResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOTP déjà enrôlé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaFactorsController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmTotpRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaFactorResponseDto"];
+                };
+            };
+            /** @description Code TOTP invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Facteur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaFactorsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevokeMfaFactorRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaFactorResponseDto"];
+                };
+            };
+            /** @description Facteur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaRecoveryCodesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesListResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MfaRecoveryCodesController_regenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RegenerateRecoveryCodesRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegenerateRecoveryCodesResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_list: {
+        parameters: {
+            query?: {
+                /** @description Inclure les devices révoqués (historique). */
+                includeRevoked?: string;
+                /** @description Filtrer par plateforme. */
+                platform?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceResponseDto"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterDeviceRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceResponseDto"];
+                };
+            };
+            /** @description Payload invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Limite DEVICE_LIMIT_PER_USER atteinte */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_revokeAllExceptCurrent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevokeAllExceptCurrentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeAllResponseDto"];
+                };
+            };
+            /** @description Appareil courant inconnu (session sans device_id) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevokeDeviceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceResponseDto"];
+                };
+            };
+            /** @description Appareil introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDeviceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceResponseDto"];
+                };
+            };
+            /** @description Appareil introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DevicesController_heartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HeartbeatDeviceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceResponseDto"];
+                };
+            };
+            /** @description Appareil introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UserConsentsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListConsentsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UserConsentsController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Acceptation déjà enregistrée (`idempotent: true`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordConsentResponseDto"];
+                };
+            };
+            /** @description Nouvelle acceptation créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordConsentResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UssdSessionsController_webhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description HMAC-SHA256 hexadécimal du body brut. */
+                "X-USSD-Signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UssdWebhookInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UssdWebhookResponseBody"];
+                };
+            };
+            /** @description Signature HMAC invalide */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_list: {
+        parameters: {
+            query?: {
+                /** @description 1–200, défaut 50 */
+                limit?: number;
+                cursor?: string;
+                /** @description ISO 8601 */
+                createdBefore?: string;
+                /** @description ISO 8601 */
+                createdAfter?: string;
+                locale?: string;
+                hasPhone?: boolean;
+                hasEmail?: boolean;
+                /** @description Recherche ILIKE sur nom/email/téléphone */
+                search?: string;
+                status?: "pending_verification" | "active" | "locked" | "disabled" | "anonymized";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste paginée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["UserResponse"][];
+                        nextCursor?: string | null;
+                    };
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email ou téléphone déjà utilisé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_changeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeUserStatusRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Transition invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_anonymize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnonymizeUserRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Organisation créée (et exercice fiscal si demandé) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateOrganizationResponse"];
+                };
+            };
+            /** @description Body invalide (champ inconnu ou contrainte violée) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organisation retournée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_softClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SoftCloseOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Organisation fermée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou déjà fermée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Organisation mise à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            /** @description Body invalide (champ inconnu ou contrainte violée) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou fermée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_updateBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrganizationBrandingRequest"];
+            };
+        };
+        responses: {
+            /** @description Branding mis à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            /** @description Body invalide OU tentative de retirer le slug d’une org publiée */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou fermée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Slug déjà utilisé par une autre organisation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Publication basculée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationResponse"];
+                };
+            };
+            /** @description Publish=true sans slug, ou body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou fermée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIdentifiersController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Filtrer par code de schéma. */
+                schemeCode?: string;
+                /** @description Filtrer par résultat de vérification. */
+                result?: string;
+                /** @description `true` = identifiants actifs uniquement (défaut). `false` = inclure les identifiants désactivés par la clôture de l'organisation. */
+                activeOnly?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListIdentifiersResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIdentifiersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIdentifierRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentifierResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Schéma déjà utilisé OU identifiant primaire déjà défini */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIdentifiersController_deactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifierId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identifiant désactivé (active=false) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentifierResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant introuvable ou déjà inactif */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIdentifiersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifierId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIdentifierRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentifierResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant introuvable ou inactif */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un autre identifiant est déjà primaire */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIdentifiersController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifierId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyIdentifierRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentifierResponse"];
+                };
+            };
+            /** @description Body invalide OU result=verified sans source */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant introuvable ou inactif */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationVerificationsController_findLatestByType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Type de contrôle */
+                checkType: "niu" | "identity" | "activity";
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResponse"];
+                };
+            };
+            /** @description checkType invalide (hors enum) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aucune vérification de ce type OU organisation hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationVerificationsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Filtrer par type de contrôle. */
+                checkType?: string;
+                /** @description Filtrer par résultat. */
+                result?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListVerificationsResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationVerificationsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVerificationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationMembershipsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Filtrer par statut. Absent = tous les memberships (y compris révoqués). */
+                status?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMembershipsResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationMembershipsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membershipId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Membership révoqué (status=revoked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Membership introuvable ou déjà révoqué */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dernier org_owner actif (trigger DB) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationMembershipsController_updateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membershipId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMembershipStatusRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            /** @description Transition invalide OU body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Membership introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Transition terminale refusée OU dernier owner (trigger DB) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccessGrantsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Filtrer par membership. Utile pour afficher tous les rôles d'un membre donné. */
+                membershipId?: string;
+                /** @description Filtrer par rôle. */
+                roleId?: string;
+                /** @description Filtrer par statut (actifs ou révoqués). */
+                status?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAccessGrantsResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccessGrantsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du membership auquel attribuer le rôle */
+                membershipId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccessGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Grant créé (status=active) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessGrantResponse"];
+                };
+            };
+            /** @description Rôle plateforme interdit, période incohérente, ou body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable, ou organisation hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Grant actif identique déjà existant */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccessGrantsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grantId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeAccessGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Grant révoqué (status=revoked) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessGrantResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Grant introuvable ou déjà révoqué */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dernier org_owner actif (trigger DB) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitationsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Filtrer par nature d'invitation. */
+                kind?: string;
+                /** @description Filtrer par statut calculé. `pending` = encore utilisable, `accepted`/`revoked`/`expired` = terminée. */
+                status?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInvitationsResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitationsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Invitation créée — jeton en clair retourné une seule fois */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateInvitationResponse"];
+                };
+            };
+            /** @description kind/roleId incohérents, rôle platform, ou body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation fermée ou rôle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation pending existante pour ce contact */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitationsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitationsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation révoquée (revokedAt non null) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation introuvable ou déjà consommée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitationsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInvitationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation déjà acceptée, révoquée ou expirée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FiscalYearsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Filtrer par statut. Absent = tous les exercices (ouverts + clôturés). */
+                status?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListFiscalYearsResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.read` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FiscalYearsController_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFiscalYearRequest"];
+            };
+        };
+        responses: {
+            /** @description Exercice fiscal créé (status=open) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalYearResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `accounting.close_period` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou fermée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chevauchement avec un exercice existant */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FiscalYearsController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fiscalYearId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseFiscalYearRequest"];
+            };
+        };
+        responses: {
+            /** @description Exercice clôturé (status=closed) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalYearResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `accounting.close_period` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Exercice introuvable ou déjà clôturé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitationsPublicController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Jeton brut de l’invitation (`inv_…`) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aperçu retourné */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewInvitationResponseDto"];
+                };
+            };
+            /** @description Jeton inconnu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation expirée, acceptée ou révoquée */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitationsPublicController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Jeton brut de l’invitation (`inv_…`) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation consommée — ressource créée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptInvitationResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée (SessionGuard) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contact mismatch (email/téléphone différent du compte) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton inconnu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Déjà acceptée OU compte déjà membre / déjà party */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation expirée ou révoquée */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MyOrganizationsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste des organisations accessibles au compte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMyOrganizationsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque de la page précédente (`nextCursor` d'une réponse antérieure). Absent pour la première page. */
+                cursor?: string;
+                /** @description Filtrer par nature juridique. */
+                kind?: string;
+                /** @description Filtrer par statut de vérification du profil. */
+                verificationStatus?: string;
+                /** @description Filtrer par code pays ISO 3166-1 alpha-2. */
+                countryCode?: string;
+                /** @description Recherche plein-texte (ILIKE) sur `legalName`, `tradeName` et `sector`. 1–100 caractères. */
+                q?: string;
+                /** @description Inclure les organisations fermées (`closed_at IS NOT NULL`). Défaut : `false` (organisations actives uniquement). */
+                includeClosed?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste paginée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOrganizationsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aucun rôle plateforme actif */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingCategoriesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingCategoriesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingEntriesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingEntriesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingPeriodsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingPeriodsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BusinessPartiesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BusinessPartiesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CatalogItemsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CatalogItemsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentSequencesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentSequencesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+}
