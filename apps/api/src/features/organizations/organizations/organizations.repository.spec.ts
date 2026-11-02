@@ -1,67 +1,178 @@
 /**
- * Rôle : Tests unitaires de `OrganizationsRepository`. Le
- * `TenantContextRunner` est mocké — aucune connexion DB, aucun réseau.
+ * Rôle : Tests unitaires de `OrganizationsRepository` — **dépôt SQL
+ * canonique unique** de `organizations`, `v_public_organizations` et
+ * `v_public_catalog_items`. Les 3 helpers (`query`, `queryOne`,
+ * `queryOneAsSystem`) sont espionnés — aucune connexion DB, aucun
+ * réseau.
  *
- * Stratégie :
- *   - Un **harness** capture chaque `q.query(sql, params)` (mode tenant
- *     et mode system) et enregistre la requête + les params.
- *   - Chaque test enfile les rows à retourner via `respondWith(...)`,
- *     puis vérifie (a) le SQL construit, (b) les params envoyés,
- *     (c) le retour mappé.
- *   - Les erreurs PG (23505, 23P01) ne sont pas testées ici — elles
- *     remontent au service (couvertes en tests d'intégration).
+ * ⚠️ **Périmètre consolidé — spec unique** — couvre à la fois les
+ *    méthodes **admin** (profil fiscal, branding, publication, curation,
+ *    soft-close) ET les méthodes **publiques** (marketplace via
+ *    `v_public_organizations` + `v_public_catalog_items`). Les anciennes
+ *    `listPlatformOrgs` (fusionnée dans `list`) et `update` (curation,
+ *    remplacée par `updateFeature`) n'existent plus — anti-régression
+ *    testée.
  *
- * Couverture exhaustive :
- *   - `findById` : happy, absent
- *   - `findByIdSystem` : bypass RLS vérifié (runAsSystem vs run),
- *     happy, absent
- *   - `findBySlug` : happy, absent, filtre `closed_at IS NULL` présent
- *   - `list` : tous les filtres (kind, verificationStatus, countryCode,
- *     q, includeClosed, cursor), pagination `limit+1`, `nextCursor`
- *   - `listStaffForUser` : jointure `organization_memberships`, happy,
- *     vide
- *   - `create` : happy (params ordonnés), throws si RETURNING vide,
- *     défauts `fiscalYearStartMonth`
- *   - `update` : patch partiel, whitelist stricte (champs non listés
- *     ignorés), patch vide → findById, null si org fermée
- *   - `updateBranding` : idem + slug nullable, thème JSONB
- *   - `setMarketplacePublished` : publish seul, + isFeatured, +
- *     sortOrder, tous combinés
+ * ⚠️ **Stratégie harness — 3 mocks indépendants** :
+ *    - `query(ctx, sql, params)` → SELECT multi-rows (listings, JOIN
+ *      memberships, catalogue). Retourne `[]` par défaut.
+ *    - `queryOne(ctx, sql, params)` → SELECT 1 row, INSERT/UPDATE ...
+ *      RETURNING. Retourne `null` par défaut (mocké par test pour les
+ *      happy paths).
+ *    - `queryOneAsSystem(sql, params)` → bypass RLS (`findByIdSystem`
+ *      uniquement). **PAS de `ctx`** — signature différente des deux
+ *      autres. Retourne `null` par défaut.
+ *
+ *    Chaque test mock la valeur de retour via `.mockResolvedValue(...)`
+ *    puis vérifie (a) que le bon helper a été appelé (query vs
+ *    queryOne vs queryOneAsSystem), (b) le SQL construit, (c) les
+ *    params envoyés (ordre + values), (d) le retour mappé (pagination,
+ *    nextCursor, etc.).
+ *
+ * ⚠️ **Pas d'intégration DB** — les erreurs PostgreSQL (23505 unique
+ *    violation, 23503 FK violation, 23514 CHECK violation) NE SONT PAS
+ *    testées ici. Elles remontent au service (traduites en codes
+ *    stables) ou au filtre global (`SQLSTATE_TO_HTTP`). Couverture
+ *    d'intégration dans les tests e2e.
+ *
+ * ⚠️ **Curseurs — 2 formats distincts** :
+ *    - **`(created_at DESC, id DESC)`** — `list` (admin unifié) +
+ *      `listStaffForUser` (pas de pagination). Curseur standard via
+ *      `buildCursorClause` / `encodeCursor` (helpers de
+ *      `common/pagination/cursor.ts`). Format base64url `{createdAt,
+ *      id}`.
+ *    - **`(is_featured DESC, sort_order ASC, id ASC)`** mixed-direction
+ *      — `listPublic` uniquement. Curseur local via
+ *      `encodeOrganizationCursor` / `decodeOrganizationCursor` (helpers
+ *      module-level exportés). Format base64url `{f, so, i}`.
+ *
+ * ⚠️ **Couverture exhaustive — ~74 tests** :
+ *
+ *    **ADMIN — LECTURE (23 tests)** :
+ *    - `findById` (2) — happy, absent.
+ *    - `findByIdSystem` (3) — bypass RLS vérifié (`queryOneAsSystem`
+ *      appelé ; `query`/`queryOne` PAS), happy, absent.
+ *    - `findBySlug` (3) — happy (SELECT complet), absent, filtre
+ *      `closed_at IS NULL` présent.
+ *    - `list` (13) — aucun filtre (`WHERE closed_at IS NULL`),
+ *      `includeClosed=true` (pas de filtre), `kind` (cast
+ *      `::organization_kind`), `verificationStatus` (cast
+ *      `::verification_status`), `countryCode`, `isPublished=false`
+ *      (filtre explicite — pas undefined), `isFeatured=true`,
+ *      `q` (ILIKE 5 colonnes — COALESCE trade/legal, legal_name,
+ *      trade_name, sector, slug), `q` escape `%`/`_`, `cursor` (clause
+ *      keyset), `hasMore=false` (nextCursor null), `hasMore=true`
+ *      (nextCursor encodé), vide.
+ *    - `listStaffForUser` (2) — jointure memberships + status active,
+ *      vide.
+ *
+ *    **PUBLIC MARKETPLACE — LECTURE (18 tests)** :
+ *    - `listPublic` (11) — aucun filtre (ORDER BY mixed-direction),
+ *      `countryCode`, `featured=true` (`WHERE is_featured = TRUE`),
+ *      `featured=false` (pas de filtre), `search` (escape), `cursor`
+ *      featured=true (clause mixed-direction), `cursor` featured=false,
+ *      `cursor` malformé (traité comme absent), pagination (nextCursor
+ *      3-tuple décodable), dernière page (nextCursor null), vide.
+ *    - `findPublicBySlug` (2) — happy (SELECT details), absent.
+ *    - `findPublicBySlugForLookup` (2) — happy (SELECT minimal),
+ *      absent.
+ *    - `listCatalogItemsForOrg` (3) — happy (ORDER BY 3 critères),
+ *      vide, limit transmis.
+ *
+ *    **ADMIN — ÉCRITURE (23 tests)** :
+ *    - `create` (3) — happy (params ordonnés), défaut
+ *      `fiscalYearStartMonth=1`, throws si RETURNING vide.
+ *    - `update` (5) — happy (SET partiel), plusieurs champs (ordre
+ *      `PROFILE_COLUMNS`), patch vide → `findById`, org fermée →
+ *      `null` (WHERE `closed_at IS NULL`), whitelist stricte (champs
+ *      hors `PROFILE_COLUMNS` ignorés).
+ *    - `updateBranding` (5) — happy (slug + logo), thème JSONB, slug
+ *      null accepté (dépublication), patch vide → `findById`, org
+ *      fermée → `null`.
+ *    - `setMarketplacePublished` (3) — publish + isFeatured + sortOrder
+ *      (défauts appliqués si fournis), défauts NON appliqués si
+ *      `undefined` (curation préservée — fix dette V0), org fermée →
+ *      `null`.
+ *    - `updateFeature` (4) — isFeatured seul, sortOrder seul, les deux
+ *      combinés, sets vide → `findById` (défensif — si un appelant
+ *      contourne le `.refine()` Zod).
+ *    - `softClose` (3) — happy (SET closed_*), org déjà fermée →
+ *      `null`, `closedReason` null préservé.
+ *
+ *    **CURSOR HELPERS (7 tests)** :
+ *    - `encodeOrganizationCursor` (2) — encode 3-tuple, roundtrip avec
+ *      decode.
+ *    - `decodeOrganizationCursor` (5) — happy, undefined, base64
+ *      invalide, JSON invalide, shape invalide (mauvais type).
+ *
+ *    **Anti-régression (3 tests)** :
+ *    - `listPlatformOrgs` N'EXISTE PLUS (fusionnée dans `list`).
+ *    - `updateFeature` existe (méthode dédiée curation).
+ *    - Helpers cursor exportés (module-level).
  *
  * Dépend de :
- *   - `apps/api/src/features/organizations/organizations/organizations.repository.ts`
- *   - `vitest` (describe, it, expect, vi, beforeEach)
+ *   - `./organizations.repository.ts` (`OrganizationsRepository`,
+ *     `OrganizationsRow`, `PublicOrganizationRow`,
+ *     `PublicOrganizationDetailsRow`, `PublicOrganizationLookupRow`,
+ *     `PublicCatalogItemForOrgRow`, `encodeOrganizationCursor`,
+ *     `decodeOrganizationCursor`)
+ *   - `./organizations.dto.ts` (`ListOrganizationsQuery`,
+ *     `ListMarketplaceOrganizationsQuery`, `UpdateOrganizationDto`,
+ *     `UpdateOrganizationBrandingDto`, `UpdateFeatureDto`)
+ *   - `../../../database/tenant-context.ts` (`TenantContext`,
+ *     `TenantContextRunner`)
+ *   - `vitest` (`describe`, `it`, `expect`, `vi`, `beforeEach`)
  *
- * Ressources DB touchées : AUCUNE (mock).
+ * Ressources DB touchées : AUCUNE (mocks).
  *
  * Migrations d'origine :
  *   - `0003_organizations_access`
+ *   - `0013_cemac_multicountry`
+ *   - `0021_rls_supabase_hardening`
  *   - `0024_organization_marketplace`
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { TenantContext } from '../../../database/tenant-context';
+import type {
+  TenantContext,
+  TenantContextRunner,
+} from '../../../database/tenant-context';
 import {
   OrganizationsRepository,
+  decodeOrganizationCursor,
+  encodeOrganizationCursor,
   type OrganizationsRow,
+  type PublicCatalogItemForOrgRow,
+  type PublicOrganizationDetailsRow,
+  type PublicOrganizationLookupRow,
+  type PublicOrganizationRow,
 } from './organizations.repository';
 
 // ══════════════════════════════════════════════════════════════════════════════
-// HELPERS — contexte et row
+// HELPERS — contexte + rows (admin + public)
 // ══════════════════════════════════════════════════════════════════════════════
 
-/** Contexte tenant minimal (org-scoped). */
-function makeCtx(): TenantContext {
-  return { userId: 'admin-uuid', organizationIds: ['org-uuid'] };
+const ORG_ID = '11111111-1111-4111-8111-111111111111';
+const USER_ID = '22222222-2222-4222-8222-222222222222';
+const ITEM_ID = '33333333-3333-4333-8333-333333333333';
+
+/** Contexte admin org-scoped (posé par `SessionGuard` + `OrganizationGuard`). */
+function makeAdminCtx(): TenantContext {
+  return { userId: USER_ID, organizationIds: [ORG_ID] };
 }
 
-/** Row `organizations` par défaut — surchargée par test. */
+/** Contexte `@Public()` — userId null, aucune org (RLS n'en dépend pas ici). */
+function makePublicCtx(): TenantContext {
+  return { userId: null, organizationIds: [] };
+}
+
+/** Row `organizations` (admin) par défaut — surchargée par test. */
 function makeOrgRow(
   overrides: Partial<OrganizationsRow> = {},
 ): OrganizationsRow {
   return {
-    id: 'org-uuid',
+    id: ORG_ID,
     kind: 'legal_entity',
     legalName: 'Acme SARL',
     tradeName: null,
@@ -74,7 +185,7 @@ function makeOrgRow(
     verificationStatus: 'to_complete',
     verifiedAt: null,
     requireDeclarationReview: false,
-    createdBy: 'admin-uuid',
+    createdBy: USER_ID,
     createdAt: new Date('2026-01-01T00:00:00Z'),
     updatedAt: new Date('2026-01-01T00:00:00Z'),
     closedAt: null,
@@ -104,572 +215,1175 @@ function makeOrgRow(
   };
 }
 
+/** Row `v_public_organizations` — projection liste publique. */
+function makePublicListRow(
+  overrides: Partial<PublicOrganizationRow> = {},
+): PublicOrganizationRow {
+  return {
+    id: ORG_ID,
+    slug: 'acme-cm',
+    displayName: 'Acme Distribution',
+    logoUrl: 'https://cdn.guc.cm/logos/acme.png',
+    coverUrl: 'https://cdn.guc.cm/covers/acme.jpg',
+    shortDescription: 'Leader agroalimentaire au Cameroun',
+    countryCode: 'CM',
+    region: 'Centre',
+    city: 'Yaoundé',
+    isFeatured: false,
+    sortOrder: 100,
+    ...overrides,
+  };
+}
+
+/** Row `v_public_organizations` — projection détails publique. */
+function makePublicDetailsRow(
+  overrides: Partial<PublicOrganizationDetailsRow> = {},
+): PublicOrganizationDetailsRow {
+  return {
+    ...makePublicListRow(),
+    longDescription: 'Description longue markdown',
+    websiteUrl: 'https://www.acme.cm',
+    contactEmail: 'contact@acme.cm',
+    contactPhone: '+237655000000',
+    theme: { primaryColor: '#2563eb' },
+    loginHeroText: 'Bienvenue chez Acme',
+    loginBackgroundUrl: 'https://cdn.guc.cm/bg/acme.jpg',
+    marketplacePublishedAt: new Date('2026-01-15T08:00:00Z'),
+    ...overrides,
+  };
+}
+
+/** Row `v_public_organizations` — projection lookup. */
+function makePublicLookupRow(
+  overrides: Partial<PublicOrganizationLookupRow> = {},
+): PublicOrganizationLookupRow {
+  return {
+    id: ORG_ID,
+    slug: 'acme-cm',
+    displayName: 'Acme Distribution',
+    logoUrl: 'https://cdn.guc.cm/logos/acme.png',
+    coverUrl: 'https://cdn.guc.cm/covers/acme.jpg',
+    theme: { primaryColor: '#2563eb' },
+    loginHeroText: 'Bienvenue chez Acme',
+    loginBackgroundUrl: 'https://cdn.guc.cm/bg/acme.jpg',
+    countryCode: 'CM',
+    ...overrides,
+  };
+}
+
+/** Row `v_public_catalog_items` — projection fiche org. */
+function makeCatalogRow(
+  overrides: Partial<PublicCatalogItemForOrgRow> = {},
+): PublicCatalogItemForOrgRow {
+  return {
+    id: ITEM_ID,
+    slug: 'tshirt-noir-m',
+    name: 'T-shirt coton noir (M)',
+    kind: 'product',
+    unit: 'pièce',
+    unitPrice: '12500.0000',
+    currency: 'XAF',
+    primaryImageUrl: 'https://cdn.guc.cm/items/tshirt.jpg',
+    categoryCode: 'vetements',
+    productTypeCode: 'tshirt',
+    tags: ['coton', 'homme'],
+    isFeatured: false,
+    ...overrides,
+  };
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
-// HARNESS — capture SQL + params + queue de réponses
+// HARNESS — 3 mocks indépendants (query, queryOne, queryOneAsSystem)
 // ══════════════════════════════════════════════════════════════════════════════
 
 interface Harness {
-  runner: {
-    run: ReturnType<typeof vi.fn>;
-    runAsSystem: ReturnType<typeof vi.fn>;
-  };
-  log: Array<{ kind: 'tenant' | 'system'; sql: string; params: unknown[] }>;
-  respondWith: (...rowsList: unknown[][]) => void;
+  query: ReturnType<typeof vi.fn>;
+  queryOne: ReturnType<typeof vi.fn>;
+  queryOneAsSystem: ReturnType<typeof vi.fn>;
+  repo: OrganizationsRepository;
 }
 
 function createHarness(): Harness {
-  const log: Harness['log'] = [];
-  const queue: unknown[][] = [];
+  const runner = {} as TenantContextRunner;
+  const repo = new OrganizationsRepository(runner);
 
-  const makeClient = (kind: 'tenant' | 'system') => ({
-    query: vi.fn(async (sql: string, params: unknown[] = []) => {
-      log.push({ kind, sql, params });
-      const rows = queue.shift() ?? [];
-      return { rows, rowCount: rows.length };
-    }),
-  });
+  const query = vi.fn().mockResolvedValue([]);
+  const queryOne = vi.fn().mockResolvedValue(null);
+  const queryOneAsSystem = vi.fn().mockResolvedValue(null);
 
-  const runner = {
-    run: vi.fn(async (_ctx: unknown, fn: (q: unknown) => unknown) =>
-      fn(makeClient('tenant')),
-    ),
-    runAsSystem: vi.fn(async (fn: (q: unknown) => unknown) =>
-      fn(makeClient('system')),
-    ),
-  };
+  (repo as unknown as { query: typeof query }).query = query;
+  (repo as unknown as { queryOne: typeof queryOne }).queryOne = queryOne;
+  (
+    repo as unknown as { queryOneAsSystem: typeof queryOneAsSystem }
+  ).queryOneAsSystem = queryOneAsSystem;
 
-  return {
-    runner,
-    log,
-    respondWith: (...rowsList) => {
-      for (const rows of rowsList) queue.push(rows);
-    },
-  };
+  return { query, queryOne, queryOneAsSystem, repo };
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// TESTS
+// SUITE
 // ══════════════════════════════════════════════════════════════════════════════
 
 describe('OrganizationsRepository', () => {
-  let harness: Harness;
-  let repo: OrganizationsRepository;
+  let h: Harness;
 
   beforeEach(() => {
-    harness = createHarness();
-    repo = new OrganizationsRepository(harness.runner as never);
+    h = createHarness();
   });
 
-  // ──────────────────────────────────────────────────────────────────────
-  // findById
-  // ──────────────────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════════
+  // ADMIN — LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
 
-  describe('findById', () => {
-    it('retourne la row quand elle existe', async () => {
-      const row = makeOrgRow();
-      harness.respondWith([row]);
+  describe('ADMIN — LECTURE', () => {
+    // ──────────────────────────────────────────────────────────────────────
+    // findById
+    // ──────────────────────────────────────────────────────────────────────
 
-      const result = await repo.findById(makeCtx(), 'org-uuid');
+    describe('findById', () => {
+      it('happy path — SELECT complet WHERE id = $1', async () => {
+        const row = makeOrgRow();
+        h.queryOne.mockResolvedValue(row);
 
-      expect(result).toEqual(row);
-      expect(harness.log).toHaveLength(1);
-      expect(harness.log[0].kind).toBe('tenant');
-      expect(harness.log[0].sql).toContain('FROM organizations');
-      expect(harness.log[0].sql).toContain('WHERE id = $1');
-      expect(harness.log[0].params).toEqual(['org-uuid']);
+        const result = await h.repo.findById(makeAdminCtx(), ORG_ID);
+
+        expect(result).toEqual(row);
+        const [ctxArg, sql, params] = h.queryOne.mock.calls[0];
+        expect(ctxArg).toEqual(makeAdminCtx());
+        expect(sql).toContain('FROM organizations');
+        expect(sql).toContain('WHERE id = $1');
+        expect(params).toEqual([ORG_ID]);
+        // query / queryOneAsSystem PAS appelés
+        expect(h.query).not.toHaveBeenCalled();
+        expect(h.queryOneAsSystem).not.toHaveBeenCalled();
+      });
+
+      it('absent → null', async () => {
+        h.queryOne.mockResolvedValue(null);
+        const result = await h.repo.findById(makeAdminCtx(), 'ghost');
+        expect(result).toBeNull();
+      });
     });
 
-    it('retourne null quand absente', async () => {
-      harness.respondWith([]);
-      const result = await repo.findById(makeCtx(), 'ghost');
-      expect(result).toBeNull();
+    // ──────────────────────────────────────────────────────────────────────
+    // findByIdSystem
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('findByIdSystem', () => {
+      it('bypass RLS — utilise queryOneAsSystem (PAS query ni queryOne)', async () => {
+        h.queryOneAsSystem.mockResolvedValue(makeOrgRow());
+
+        await h.repo.findByIdSystem(makeAdminCtx(), ORG_ID);
+
+        expect(h.queryOneAsSystem).toHaveBeenCalledTimes(1);
+        expect(h.query).not.toHaveBeenCalled();
+        expect(h.queryOne).not.toHaveBeenCalled();
+      });
+
+      it('signature queryOneAsSystem = (sql, params) — PAS de ctx', async () => {
+        h.queryOneAsSystem.mockResolvedValue(makeOrgRow());
+
+        await h.repo.findByIdSystem(makePublicCtx(), ORG_ID);
+
+        const [sql, params] = h.queryOneAsSystem.mock.calls[0];
+        expect(sql).toContain('WHERE id = $1');
+        expect(params).toEqual([ORG_ID]);
+      });
+
+      it('absent → null', async () => {
+        h.queryOneAsSystem.mockResolvedValue(null);
+        const result = await h.repo.findByIdSystem(makePublicCtx(), 'ghost');
+        expect(result).toBeNull();
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // findBySlug
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('findBySlug', () => {
+      it('happy path — WHERE slug = $1 AND closed_at IS NULL', async () => {
+        const row = makeOrgRow({ slug: 'acme-cm' });
+        h.queryOne.mockResolvedValue(row);
+
+        const result = await h.repo.findBySlug(makeAdminCtx(), 'acme-cm');
+
+        expect(result).toEqual(row);
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('WHERE slug = $1');
+        expect(sql).toContain('closed_at IS NULL');
+        expect(params).toEqual(['acme-cm']);
+      });
+
+      it('absent → null', async () => {
+        h.queryOne.mockResolvedValue(null);
+        const result = await h.repo.findBySlug(makeAdminCtx(), 'ghost');
+        expect(result).toBeNull();
+      });
+
+      it('filtre closed_at IS NULL explicite (org fermée non retournée)', async () => {
+        h.queryOne.mockResolvedValue(null);
+        await h.repo.findBySlug(makeAdminCtx(), 'closed-org');
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('closed_at IS NULL');
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // list (unifié — admin + plateforme)
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('list', () => {
+      it('aucun filtre → WHERE closed_at IS NULL + LIMIT N+1', async () => {
+        h.query.mockResolvedValue([makeOrgRow()]);
+
+        const { rows, nextCursor } = await h.repo.list(makeAdminCtx(), {
+          limit: 50,
+          includeClosed: false,
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('WHERE closed_at IS NULL');
+        expect(sql).toContain('ORDER BY created_at DESC, id DESC');
+        expect(sql).toContain('LIMIT $1');
+        expect(params).toEqual([51]); // limit + 1
+        expect(rows).toHaveLength(1);
+        expect(nextCursor).toBeNull();
+      });
+
+      it('includeClosed=true → PAS de filtre closed_at', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: true,
+        });
+
+        const [, sql] = h.query.mock.calls[0];
+        expect(sql).not.toContain('closed_at IS NULL');
+      });
+
+      it('kind → cast explicite ::organization_kind', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          kind: 'legal_entity',
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('kind = $1::organization_kind');
+        expect(params).toEqual(['legal_entity', 11]);
+      });
+
+      it('verificationStatus → cast explicite ::verification_status', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          verificationStatus: 'verified',
+        });
+
+        const [, sql] = h.query.mock.calls[0];
+        expect(sql).toContain('verification_status = $1::verification_status');
+      });
+
+      it('countryCode → clause = $n (pas de cast)', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          countryCode: 'CM',
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('country_code = $1');
+        expect(params).toEqual(['CM', 11]);
+      });
+
+      it('isPublished=false → filtre explicite (PAS undefined → PAS de filtre)', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          isPublished: false,
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('is_marketplace_public = $1');
+        expect(params).toContain(false);
+      });
+
+      it('isFeatured=true → filtre explicite', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          isFeatured: true,
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('is_featured = $1');
+        expect(params).toContain(true);
+      });
+
+      it('q → ILIKE sur 5 colonnes + COALESCE trade/legal', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          q: 'acme',
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('COALESCE(trade_name, legal_name) ILIKE');
+        expect(sql).toContain('legal_name ILIKE');
+        expect(sql).toContain('trade_name ILIKE');
+        expect(sql).toContain('sector ILIKE');
+        expect(sql).toContain('slug ILIKE');
+        expect(sql).toContain("ESCAPE '\\'");
+        expect(params[0]).toBe('%acme%');
+      });
+
+      it('q avec % et _ → escape correct', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          q: '50%_off',
+        });
+
+        expect(h.query.mock.calls[0][2][0]).toBe('%50\\%\\_off%');
+      });
+
+      it('cursor → clause keyset buildCursorClause', async () => {
+        h.query.mockResolvedValue([]);
+
+        await h.repo.list(makeAdminCtx(), {
+          limit: 10,
+          includeClosed: false,
+          cursor:
+            'eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6Im9yZy0xIn0',
+        });
+
+        const [, sql] = h.query.mock.calls[0];
+        expect(sql).toContain('(created_at, id) <');
+      });
+
+      it('hasMore=false → nextCursor null', async () => {
+        h.query.mockResolvedValue([makeOrgRow()]);
+
+        const { nextCursor } = await h.repo.list(makeAdminCtx(), {
+          limit: 50,
+          includeClosed: false,
+        });
+
+        expect(nextCursor).toBeNull();
+      });
+
+      it('hasMore=true → nextCursor encodé (base64url)', async () => {
+        const rows = [
+          makeOrgRow({
+            id: 'org-1',
+            createdAt: new Date('2026-03-01T00:00:00Z'),
+          }),
+          makeOrgRow({
+            id: 'org-2',
+            createdAt: new Date('2026-02-01T00:00:00Z'),
+          }),
+          makeOrgRow({
+            id: 'org-3',
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+          }),
+        ];
+        h.query.mockResolvedValue(rows);
+
+        const { rows: pageRows, nextCursor } = await h.repo.list(
+          makeAdminCtx(),
+          { limit: 2, includeClosed: false },
+        );
+
+        expect(pageRows).toHaveLength(2);
+        expect(nextCursor).not.toBeNull();
+        // Le curseur encode le dernier row RETOURNÉ (org-2)
+        const decoded = JSON.parse(
+          Buffer.from(nextCursor!, 'base64url').toString('utf-8'),
+        );
+        expect(decoded.id).toBe('org-2');
+      });
+
+      it('vide → rows=[], nextCursor=null', async () => {
+        h.query.mockResolvedValue([]);
+
+        const result = await h.repo.list(makeAdminCtx(), {
+          limit: 50,
+          includeClosed: false,
+        });
+
+        expect(result.rows).toEqual([]);
+        expect(result.nextCursor).toBeNull();
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // listStaffForUser
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('listStaffForUser', () => {
+      it('JOIN organization_memberships + status active', async () => {
+        h.query.mockResolvedValue([makeOrgRow()]);
+
+        const result = await h.repo.listStaffForUser(makeAdminCtx(), USER_ID);
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('JOIN organization_memberships m');
+        expect(sql).toContain("m.status = 'active'");
+        expect(sql).toContain('m.user_id = $1');
+        expect(sql).toContain('o.closed_at IS NULL');
+        expect(params).toEqual([USER_ID]);
+        expect(result).toHaveLength(1);
+      });
+
+      it('vide → []', async () => {
+        h.query.mockResolvedValue([]);
+        const result = await h.repo.listStaffForUser(makeAdminCtx(), 'ghost');
+        expect(result).toEqual([]);
+      });
     });
   });
 
-  // ──────────────────────────────────────────────────────────────────────
-  // findByIdSystem
-  // ──────────────────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════════
+  // PUBLIC MARKETPLACE — LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
 
-  describe('findByIdSystem', () => {
-    it('utilise runAsSystem (bypass RLS)', async () => {
-      harness.respondWith([makeOrgRow()]);
+  describe('PUBLIC MARKETPLACE — LECTURE', () => {
+    // ──────────────────────────────────────────────────────────────────────
+    // listPublic
+    // ──────────────────────────────────────────────────────────────────────
 
-      await repo.findByIdSystem(makeCtx(), 'org-uuid');
+    describe('listPublic', () => {
+      it('aucun filtre → ORDER BY is_featured DESC, sort_order ASC, id ASC + LIMIT N+1', async () => {
+        h.query.mockResolvedValue([]);
 
-      expect(harness.runner.runAsSystem).toHaveBeenCalledTimes(1);
-      expect(harness.runner.run).not.toHaveBeenCalled();
-      expect(harness.log[0].kind).toBe('system');
+        const { nextCursor } = await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('FROM v_public_organizations');
+        expect(sql).toContain(
+          'ORDER BY is_featured DESC, sort_order ASC, id ASC',
+        );
+        expect(sql).toContain('LIMIT $1');
+        expect(params).toEqual([21]);
+        expect(nextCursor).toBeNull();
+      });
+
+      it('countryCode → WHERE country_code = $1', async () => {
+        await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+          countryCode: 'CM',
+        });
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('country_code = $1');
+        expect(params).toEqual(['CM', 21]);
+      });
+
+      it('featured=true → WHERE is_featured = TRUE', async () => {
+        await h.repo.listPublic(makePublicCtx(), {
+          featured: true,
+          limit: 20,
+        });
+        const [, sql] = h.query.mock.calls[0];
+        expect(sql).toContain('is_featured = TRUE');
+      });
+
+      it('featured=false → PAS de filtre is_featured', async () => {
+        await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+        });
+        const [, sql] = h.query.mock.calls[0];
+        expect(sql).not.toContain('is_featured = TRUE');
+      });
+
+      it('search → ILIKE display_name (escape % et _)', async () => {
+        await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+          search: 'acme_%',
+        });
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain(`display_name ILIKE $1 ESCAPE '\\'`);
+        expect(params[0]).toBe('%acme\\_\\%%');
+      });
+
+      it('cursor featured=true → clause mixed-direction (is_featured < $1 OR ...)', async () => {
+        const cursor = encodeOrganizationCursor(true, 50, ORG_ID);
+        await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+          cursor,
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('is_featured < $1');
+        expect(sql).toContain('is_featured = $1');
+        expect(sql).toContain('(sort_order, id) > ($2, $3)');
+        expect(params).toEqual([true, 50, ORG_ID, 21]);
+      });
+
+      it('cursor featured=false → même clause mixed-direction', async () => {
+        const cursor = encodeOrganizationCursor(false, 100, ORG_ID);
+        await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+          cursor,
+        });
+
+        const [, sql, params] = h.query.mock.calls[0];
+        expect(sql).toContain('is_featured < $1');
+        expect(sql).toContain('is_featured = $1');
+        expect(params).toEqual([false, 100, ORG_ID, 21]);
+      });
+
+      it('cursor malformé → traité comme absent', async () => {
+        await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+          cursor: 'invalid-base64-json',
+        });
+        const [, sql] = h.query.mock.calls[0];
+        expect(sql).not.toContain('is_featured < $');
+      });
+
+      it('pagination → nextCursor encodé 3-tuple', async () => {
+        const rows = Array.from({ length: 21 }, (_, i) =>
+          makePublicListRow({
+            id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+            isFeatured: i < 5,
+            sortOrder: 100 + i,
+          }),
+        );
+        h.query.mockResolvedValue(rows);
+
+        const { rows: pageRows, nextCursor } = await h.repo.listPublic(
+          makePublicCtx(),
+          { featured: false, limit: 20 },
+        );
+
+        expect(pageRows).toHaveLength(20);
+        expect(nextCursor).not.toBeNull();
+        const decoded = JSON.parse(
+          Buffer.from(nextCursor!, 'base64url').toString('utf-8'),
+        );
+        expect(decoded.f).toBe(pageRows[19].isFeatured);
+        expect(decoded.so).toBe(pageRows[19].sortOrder);
+        expect(decoded.i).toBe(pageRows[19].id);
+      });
+
+      it('dernière page → nextCursor null', async () => {
+        h.query.mockResolvedValue([makePublicListRow()]);
+        const { rows, nextCursor } = await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+        });
+        expect(rows).toHaveLength(1);
+        expect(nextCursor).toBeNull();
+      });
+
+      it('vide → rows=[], nextCursor=null', async () => {
+        h.query.mockResolvedValue([]);
+        const { rows, nextCursor } = await h.repo.listPublic(makePublicCtx(), {
+          featured: false,
+          limit: 20,
+        });
+        expect(rows).toEqual([]);
+        expect(nextCursor).toBeNull();
+      });
     });
 
-    it('retourne la row', async () => {
-      const row = makeOrgRow();
-      harness.respondWith([row]);
-      const result = await repo.findByIdSystem(makeCtx(), 'org-uuid');
-      expect(result).toEqual(row);
+    // ──────────────────────────────────────────────────────────────────────
+    // findPublicBySlug
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('findPublicBySlug', () => {
+      it('happy path — SELECT details WHERE slug = $1', async () => {
+        const row = makePublicDetailsRow();
+        h.queryOne.mockResolvedValue(row);
+
+        const result = await h.repo.findPublicBySlug(
+          makePublicCtx(),
+          'acme-cm',
+        );
+
+        expect(result).toEqual(row);
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('FROM v_public_organizations');
+        expect(sql).toContain('WHERE slug = $1');
+        // Colonnes details présentes
+        expect(sql).toContain('long_description');
+        expect(sql).toContain('login_hero_text');
+        expect(sql).toContain('marketplace_published_at');
+        // Colonnes admin ABSENTES
+        expect(sql).not.toContain('kind::text');
+        expect(sql).not.toContain('verification_status::text');
+        expect(params).toEqual(['acme-cm']);
+      });
+
+      it('absent → null', async () => {
+        h.queryOne.mockResolvedValue(null);
+        const result = await h.repo.findPublicBySlug(makePublicCtx(), 'ghost');
+        expect(result).toBeNull();
+      });
     });
 
-    it('retourne null quand absente', async () => {
-      harness.respondWith([]);
-      const result = await repo.findByIdSystem(makeCtx(), 'ghost');
-      expect(result).toBeNull();
+    // ──────────────────────────────────────────────────────────────────────
+    // findPublicBySlugForLookup
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('findPublicBySlugForLookup', () => {
+      it('happy path — SELECT minimal WHERE slug = $1', async () => {
+        const row = makePublicLookupRow();
+        h.queryOne.mockResolvedValue(row);
+
+        const result = await h.repo.findPublicBySlugForLookup(
+          makePublicCtx(),
+          'acme-cm',
+        );
+
+        expect(result).toEqual(row);
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('FROM v_public_organizations');
+        expect(sql).toContain('WHERE slug = $1');
+        // Colonnes minimales UNIQUEMENT
+        expect(sql).toContain('theme');
+        expect(sql).toContain('login_hero_text');
+        expect(sql).not.toContain('long_description');
+        expect(sql).not.toContain('contact_email');
+        expect(params).toEqual(['acme-cm']);
+      });
+
+      it('absent → null', async () => {
+        h.queryOne.mockResolvedValue(null);
+        const result = await h.repo.findPublicBySlugForLookup(
+          makePublicCtx(),
+          'ghost',
+        );
+        expect(result).toBeNull();
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // listCatalogItemsForOrg
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('listCatalogItemsForOrg', () => {
+      it('happy path — WHERE organization_id = $1 + ORDER BY 3 critères', async () => {
+        h.query.mockResolvedValue([
+          makeCatalogRow({ isFeatured: true }),
+          makeCatalogRow({ isFeatured: false }),
+        ]);
+
+        const result = await h.repo.listCatalogItemsForOrg(
+          makePublicCtx(),
+          ORG_ID,
+          30,
+        );
+
+        const [ctxArg, sql, params] = h.query.mock.calls[0];
+        expect(ctxArg).toEqual(makePublicCtx());
+        expect(sql).toContain('FROM v_public_catalog_items');
+        expect(sql).toContain('WHERE organization_id = $1');
+        expect(sql).toContain(
+          'ORDER BY is_featured DESC, created_at DESC, id DESC',
+        );
+        expect(sql).toContain('LIMIT $2');
+        expect(params).toEqual([ORG_ID, 30]);
+        expect(result).toHaveLength(2);
+      });
+
+      it('vide → []', async () => {
+        h.query.mockResolvedValue([]);
+        expect(
+          await h.repo.listCatalogItemsForOrg(makePublicCtx(), ORG_ID, 30),
+        ).toEqual([]);
+      });
+
+      it('limit transmis', async () => {
+        h.query.mockResolvedValue([]);
+        await h.repo.listCatalogItemsForOrg(makePublicCtx(), ORG_ID, 5);
+        const [, , params] = h.query.mock.calls[0];
+        expect(params[1]).toBe(5);
+      });
     });
   });
 
-  // ──────────────────────────────────────────────────────────────────────
-  // findBySlug
-  // ──────────────────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════════
+  // ADMIN — ÉCRITURE
+  // ══════════════════════════════════════════════════════════════════════════
 
-  describe('findBySlug', () => {
-    it('filtre sur closed_at IS NULL', async () => {
-      harness.respondWith([makeOrgRow({ slug: 'acme-cm' })]);
+  describe('ADMIN — ÉCRITURE', () => {
+    // ──────────────────────────────────────────────────────────────────────
+    // create
+    // ──────────────────────────────────────────────────────────────────────
 
-      await repo.findBySlug(makeCtx(), 'acme-cm');
+    describe('create', () => {
+      it('happy path — params ordonnés + défauts appliqués', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
 
-      expect(harness.log[0].sql).toContain('WHERE slug = $1');
-      expect(harness.log[0].sql).toContain('closed_at IS NULL');
-      expect(harness.log[0].params).toEqual(['acme-cm']);
-    });
-
-    it('retourne la row quand slug publié', async () => {
-      const row = makeOrgRow({ slug: 'acme-cm', isMarketplacePublic: true });
-      harness.respondWith([row]);
-      const result = await repo.findBySlug(makeCtx(), 'acme-cm');
-      expect(result).toEqual(row);
-    });
-
-    it('retourne null quand slug inconnu', async () => {
-      harness.respondWith([]);
-      const result = await repo.findBySlug(makeCtx(), 'ghost');
-      expect(result).toBeNull();
-    });
-  });
-
-  // ──────────────────────────────────────────────────────────────────────
-  // list
-  // ──────────────────────────────────────────────────────────────────────
-
-  describe('list', () => {
-    it('aucun filtre → WHERE closed_at IS NULL uniquement', async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.list(makeCtx(), { limit: 50, includeClosed: false });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('WHERE closed_at IS NULL');
-      expect(sql).toContain('ORDER BY created_at DESC, id DESC');
-      // limit + 1 pour détecter la page suivante
-      expect(params).toEqual([51]);
-    });
-
-    it('includeClosed → aucun filtre closed_at', async () => {
-      harness.respondWith([]);
-
-      await repo.list(makeCtx(), { limit: 10, includeClosed: true });
-
-      expect(harness.log[0].sql).not.toContain('closed_at IS NULL');
-    });
-
-    it('kind → clause castée organization_kind', async () => {
-      harness.respondWith([]);
-
-      await repo.list(makeCtx(), {
-        limit: 10,
-        includeClosed: false,
-        kind: 'legal_entity',
-      });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('kind = $1::organization_kind');
-      expect(params).toEqual(['legal_entity', 11]);
-    });
-
-    it('verificationStatus → clause castée verification_status', async () => {
-      harness.respondWith([]);
-
-      await repo.list(makeCtx(), {
-        limit: 10,
-        includeClosed: false,
-        verificationStatus: 'verified',
-      });
-
-      expect(harness.log[0].sql).toContain(
-        'verification_status = $1::verification_status',
-      );
-    });
-
-    it('countryCode → clause = $n', async () => {
-      harness.respondWith([]);
-
-      await repo.list(makeCtx(), {
-        limit: 10,
-        includeClosed: false,
-        countryCode: 'CM',
-      });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('country_code = $1');
-      expect(params).toEqual(['CM', 11]);
-    });
-
-    it('q → ILIKE sur 3 colonnes avec ESCAPE', async () => {
-      harness.respondWith([]);
-
-      await repo.list(makeCtx(), {
-        limit: 10,
-        includeClosed: false,
-        q: 'acme',
-      });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('legal_name ILIKE');
-      expect(sql).toContain('trade_name ILIKE');
-      expect(sql).toContain('sector ILIKE');
-      expect(sql).toContain("ESCAPE '\\'");
-      expect(params[0]).toBe('%acme%');
-    });
-
-    it('q avec % _ échappés', async () => {
-      harness.respondWith([]);
-
-      await repo.list(makeCtx(), {
-        limit: 10,
-        includeClosed: false,
-        q: '50%_off',
-      });
-
-      expect(harness.log[0].params[0]).toBe('%50\\%\\_off%');
-    });
-
-    it('hasMore=false → nextCursor null', async () => {
-      const row = makeOrgRow();
-      harness.respondWith([row]); // 1 row < limit(50)
-
-      const result = await repo.list(makeCtx(), {
-        limit: 50,
-        includeClosed: false,
-      });
-
-      expect(result.rows).toHaveLength(1);
-      expect(result.nextCursor).toBeNull();
-    });
-
-    it('hasMore=true → nextCursor encodé', async () => {
-      // 3 rows pour limit=2 → hasMore
-      const rows = [
-        makeOrgRow({
-          id: 'org-1',
-          createdAt: new Date('2026-03-01T00:00:00Z'),
-        }),
-        makeOrgRow({
-          id: 'org-2',
-          createdAt: new Date('2026-02-01T00:00:00Z'),
-        }),
-        makeOrgRow({
-          id: 'org-3',
-          createdAt: new Date('2026-01-01T00:00:00Z'),
-        }),
-      ];
-      harness.respondWith(rows);
-
-      const result = await repo.list(makeCtx(), {
-        limit: 2,
-        includeClosed: false,
-      });
-
-      expect(result.rows).toHaveLength(2);
-      expect(result.nextCursor).not.toBeNull();
-      // Le curseur encode le dernier de la page (org-2)
-      expect(typeof result.nextCursor).toBe('string');
-    });
-
-    it('cursor présent → clause keyset', async () => {
-      harness.respondWith([]);
-
-      await repo.list(makeCtx(), {
-        limit: 10,
-        includeClosed: false,
-        cursor:
-          'eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwLjAwMFoiLCJpZCI6Im9yZy0xIn0',
-      });
-
-      const { sql } = harness.log[0];
-      expect(sql).toContain('(created_at, id) <');
-    });
-
-    it('vide → rows=[] nextCursor=null', async () => {
-      harness.respondWith([]);
-      const result = await repo.list(makeCtx(), {
-        limit: 50,
-        includeClosed: false,
-      });
-      expect(result.rows).toEqual([]);
-      expect(result.nextCursor).toBeNull();
-    });
-  });
-
-  // ──────────────────────────────────────────────────────────────────────
-  // listStaffForUser
-  // ──────────────────────────────────────────────────────────────────────
-
-  describe('listStaffForUser', () => {
-    it('jointure memberships + filtre status active', async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.listStaffForUser(makeCtx(), 'user-uuid');
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('JOIN organization_memberships m');
-      expect(sql).toContain("m.status = 'active'");
-      expect(sql).toContain('m.user_id = $1');
-      expect(params).toEqual(['user-uuid']);
-    });
-
-    it('vide → []', async () => {
-      harness.respondWith([]);
-      const result = await repo.listStaffForUser(makeCtx(), 'ghost');
-      expect(result).toEqual([]);
-    });
-  });
-
-  // ──────────────────────────────────────────────────────────────────────
-  // create
-  // ──────────────────────────────────────────────────────────────────────
-
-  describe('create', () => {
-    it("passe les params dans l'ordre et applique les défauts", async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.create(makeCtx(), {
-        kind: 'legal_entity',
-        legalName: 'Acme SARL',
-        countryCode: 'CM',
-        baseCurrency: 'XAF',
-        createdBy: 'admin-uuid',
-      });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('INSERT INTO organizations');
-      expect(sql).toContain('$1::organization_kind');
-      // order : kind, legalName, tradeName, sector, countryCode, region,
-      //         city, address, baseCurrency, createdBy, fiscalYearStartMonth
-      expect(params).toEqual([
-        'legal_entity',
-        'Acme SARL',
-        null,
-        null,
-        'CM',
-        null,
-        null,
-        null,
-        'XAF',
-        'admin-uuid',
-        1, // défaut fiscalYearStartMonth
-      ]);
-    });
-
-    it('respecte fiscalYearStartMonth fourni', async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.create(makeCtx(), {
-        kind: 'individual',
-        legalName: 'Amina Fotso',
-        countryCode: 'CM',
-        baseCurrency: 'XAF',
-        createdBy: 'admin-uuid',
-        fiscalYearStartMonth: 4,
-      });
-
-      expect(harness.log[0].params[10]).toBe(4);
-    });
-
-    it('throws si RETURNING vide', async () => {
-      harness.respondWith([]);
-      await expect(
-        repo.create(makeCtx(), {
+        await h.repo.create(makeAdminCtx(), {
           kind: 'legal_entity',
           legalName: 'Acme SARL',
           countryCode: 'CM',
           baseCurrency: 'XAF',
-          createdBy: 'admin-uuid',
-        }),
-      ).rejects.toThrow(/INSERT sans RETURNING/);
+          createdBy: USER_ID,
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('INSERT INTO organizations');
+        expect(sql).toContain('$1::organization_kind');
+        // Ordre : kind, legalName, tradeName, sector, countryCode,
+        //         region, city, address, baseCurrency, createdBy,
+        //         fiscalYearStartMonth
+        expect(params).toEqual([
+          'legal_entity',
+          'Acme SARL',
+          null,
+          null,
+          'CM',
+          null,
+          null,
+          null,
+          'XAF',
+          USER_ID,
+          1, // défaut fiscalYearStartMonth
+        ]);
+      });
+
+      it('fiscalYearStartMonth fourni → respecté', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.create(makeAdminCtx(), {
+          kind: 'individual',
+          legalName: 'Amina Fotso',
+          countryCode: 'CM',
+          baseCurrency: 'XAF',
+          createdBy: USER_ID,
+          fiscalYearStartMonth: 4,
+        });
+
+        expect(h.queryOne.mock.calls[0][2][10]).toBe(4);
+      });
+
+      it('RETURNING vide → throws "INSERT sans RETURNING"', async () => {
+        h.queryOne.mockResolvedValue(null);
+
+        await expect(
+          h.repo.create(makeAdminCtx(), {
+            kind: 'legal_entity',
+            legalName: 'Acme SARL',
+            countryCode: 'CM',
+            baseCurrency: 'XAF',
+            createdBy: USER_ID,
+          }),
+        ).rejects.toThrow(/INSERT sans RETURNING/);
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // update (profil fiscal)
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('update', () => {
+      it('happy path — SET uniquement les champs fournis', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow({ legalName: 'Acme SA' }));
+
+        const result = await h.repo.update(makeAdminCtx(), ORG_ID, {
+          legalName: 'Acme SA',
+        });
+
+        expect(result?.legalName).toBe('Acme SA');
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('UPDATE organizations');
+        expect(sql).toContain('legal_name = $1');
+        expect(sql).not.toContain('trade_name');
+        expect(sql).not.toContain('kind =');
+        expect(sql).toContain('closed_at IS NULL');
+        expect(params).toEqual(['Acme SA', ORG_ID]);
+      });
+
+      it('plusieurs champs → ordre selon PROFILE_COLUMNS', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.update(makeAdminCtx(), ORG_ID, {
+          legalName: 'X',
+          city: 'Yaoundé',
+          fiscalYearStartMonth: 6,
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('legal_name = $1');
+        expect(sql).toContain('city = $2');
+        expect(sql).toContain('fiscal_year_start_month = $3');
+        expect(params).toEqual(['X', 'Yaoundé', 6, ORG_ID]);
+      });
+
+      it('patch vide {} → appelle findById (pas UPDATE)', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.update(makeAdminCtx(), ORG_ID, {});
+
+        expect(h.queryOne).toHaveBeenCalledTimes(1);
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('FROM organizations');
+        expect(sql).not.toContain('UPDATE');
+      });
+
+      it('org fermée → null (WHERE closed_at IS NULL)', async () => {
+        h.queryOne.mockResolvedValue(null);
+
+        const result = await h.repo.update(makeAdminCtx(), ORG_ID, {
+          legalName: 'X',
+        });
+
+        expect(result).toBeNull();
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('closed_at IS NULL');
+      });
+
+      it('whitelist stricte — champs hors PROFILE_COLUMNS ignorés', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        // Force un champ non listé (cast never pour bypass TS)
+        await h.repo.update(makeAdminCtx(), ORG_ID, {
+          legalName: 'X',
+          kind: 'individual', // ← pas dans PROFILE_COLUMNS
+        } as never);
+
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).not.toContain('kind =');
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // updateBranding
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('updateBranding', () => {
+      it('happy path — slug + logoUrl', async () => {
+        h.queryOne.mockResolvedValue(
+          makeOrgRow({ slug: 'acme', logoUrl: 'https://x/y.png' }),
+        );
+
+        await h.repo.updateBranding(makeAdminCtx(), ORG_ID, {
+          slug: 'acme',
+          logoUrl: 'https://x/y.png',
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('slug = $1');
+        expect(sql).toContain('logo_url = $2');
+        expect(params).toEqual(['acme', 'https://x/y.png', ORG_ID]);
+      });
+
+      it('thème JSONB accepté (objet Record)', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.updateBranding(makeAdminCtx(), ORG_ID, {
+          theme: { primaryColor: '#2563eb', fontFamily: 'inter' },
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('theme = $1');
+        expect(params[0]).toEqual({
+          primaryColor: '#2563eb',
+          fontFamily: 'inter',
+        });
+      });
+
+      it('slug null accepté (dépublication — CHECK DB garantit published=false)', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow({ slug: null }));
+
+        await h.repo.updateBranding(makeAdminCtx(), ORG_ID, { slug: null });
+
+        expect(h.queryOne.mock.calls[0][2][0]).toBeNull();
+      });
+
+      it('patch vide → findById', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+        await h.repo.updateBranding(makeAdminCtx(), ORG_ID, {});
+        expect(h.queryOne).toHaveBeenCalledTimes(1);
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).not.toContain('UPDATE');
+      });
+
+      it('org fermée → null', async () => {
+        h.queryOne.mockResolvedValue(null);
+        const result = await h.repo.updateBranding(makeAdminCtx(), ORG_ID, {
+          slug: 'x',
+        });
+        expect(result).toBeNull();
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // setMarketplacePublished
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('setMarketplacePublished', () => {
+      it('publish + isFeatured + sortOrder tous fournis → SET complet', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.setMarketplacePublished(makeAdminCtx(), ORG_ID, {
+          publish: true,
+          isFeatured: true,
+          sortOrder: 10,
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('is_marketplace_public = $1');
+        expect(sql).toContain('is_featured = $2');
+        expect(sql).toContain('sort_order = $3');
+        expect(params).toEqual([true, true, 10, ORG_ID]);
+      });
+
+      it('curation préservée si isFeatured/sortOrder undefined (fix V0)', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        // Simule un appel service sans curation (ex. unpublish)
+        await h.repo.setMarketplacePublished(makeAdminCtx(), ORG_ID, {
+          publish: false,
+        } as never);
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('is_marketplace_public = $1');
+        expect(sql).not.toContain('is_featured');
+        expect(sql).not.toContain('sort_order');
+        expect(params).toEqual([false, ORG_ID]);
+      });
+
+      it('org fermée → null', async () => {
+        h.queryOne.mockResolvedValue(null);
+
+        const result = await h.repo.setMarketplacePublished(
+          makeAdminCtx(),
+          ORG_ID,
+          { publish: true, isFeatured: false, sortOrder: 0 },
+        );
+
+        expect(result).toBeNull();
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('closed_at IS NULL');
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // updateFeature (curation — méthode DÉDIÉE)
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('updateFeature', () => {
+      it('isFeatured seul → SET is_featured + updated_at', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow({ isFeatured: true }));
+
+        await h.repo.updateFeature(makeAdminCtx(), ORG_ID, {
+          isFeatured: true,
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('is_featured = $1');
+        expect(sql).not.toContain('sort_order');
+        expect(params).toEqual([true, ORG_ID]);
+      });
+
+      it('sortOrder seul → SET sort_order + updated_at', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow({ sortOrder: 50 }));
+
+        await h.repo.updateFeature(makeAdminCtx(), ORG_ID, {
+          sortOrder: 50,
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('sort_order = $1');
+        expect(sql).not.toContain('is_featured');
+        expect(params).toEqual([50, ORG_ID]);
+      });
+
+      it('les deux combinés → SET is_featured + sort_order', async () => {
+        h.queryOne.mockResolvedValue(
+          makeOrgRow({ isFeatured: true, sortOrder: 100 }),
+        );
+
+        await h.repo.updateFeature(makeAdminCtx(), ORG_ID, {
+          isFeatured: true,
+          sortOrder: 100,
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('is_featured = $1');
+        expect(sql).toContain('sort_order = $2');
+        expect(params).toEqual([true, 100, ORG_ID]);
+      });
+
+      it('dto vide → findById (défensif — si Zod contourné)', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.updateFeature(makeAdminCtx(), ORG_ID, {} as never);
+
+        expect(h.queryOne).toHaveBeenCalledTimes(1);
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('FROM organizations');
+        expect(sql).not.toContain('UPDATE');
+      });
+    });
+
+    // ──────────────────────────────────────────────────────────────────────
+    // softClose
+    // ──────────────────────────────────────────────────────────────────────
+
+    describe('softClose', () => {
+      it('happy path — SET closed_at + closed_by + closed_reason', async () => {
+        const closedRow = makeOrgRow({
+          closedAt: new Date('2026-04-01T00:00:00Z'),
+          closedBy: USER_ID,
+          closedReason: 'Cessation',
+        });
+        h.queryOne.mockResolvedValue(closedRow);
+
+        const result = await h.repo.softClose(
+          makeAdminCtx(),
+          ORG_ID,
+          USER_ID,
+          'Cessation',
+        );
+
+        expect(result).toEqual(closedRow);
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('UPDATE organizations');
+        expect(sql).toContain('closed_at');
+        expect(sql).toContain('closed_by = $1');
+        expect(sql).toContain('closed_reason = $2');
+        expect(sql).toContain('WHERE id = $3');
+        expect(sql).toContain('closed_at IS NULL');
+        expect(params).toEqual([USER_ID, 'Cessation', ORG_ID]);
+      });
+
+      it('org déjà fermée → null (WHERE closed_at IS NULL)', async () => {
+        h.queryOne.mockResolvedValue(null);
+
+        const result = await h.repo.softClose(
+          makeAdminCtx(),
+          ORG_ID,
+          USER_ID,
+          null,
+        );
+
+        expect(result).toBeNull();
+        const [, sql] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('closed_at IS NULL');
+      });
+
+      it('closedReason null préservé', async () => {
+        h.queryOne.mockResolvedValue(
+          makeOrgRow({ closedAt: new Date(), closedReason: null }),
+        );
+
+        await h.repo.softClose(makeAdminCtx(), ORG_ID, USER_ID, null);
+
+        expect(h.queryOne.mock.calls[0][2][1]).toBeNull();
+      });
     });
   });
 
-  // ──────────────────────────────────────────────────────────────────────
-  // update
-  // ──────────────────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════════
+  // CURSOR HELPERS (encode/decode 3-tuple mixed-direction)
+  // ══════════════════════════════════════════════════════════════════════════
 
-  describe('update', () => {
-    it('patch partiel : SET seulement les champs fournis', async () => {
-      harness.respondWith([makeOrgRow({ legalName: 'Acme SA' })]);
+  describe('CURSOR HELPERS', () => {
+    describe('encodeOrganizationCursor', () => {
+      it('encode 3-tuple en base64url', () => {
+        const cursor = encodeOrganizationCursor(true, 50, ORG_ID);
 
-      await repo.update(makeCtx(), 'org-uuid', { legalName: 'Acme SA' });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('UPDATE organizations');
-      expect(sql).toContain('legal_name = $1');
-      expect(sql).not.toContain('trade_name');
-      expect(sql).not.toContain('kind');
-      expect(params).toEqual(['Acme SA', 'org-uuid']);
-    });
-
-    it('plusieurs champs → clauses ordonnées selon PROFILE_COLUMNS', async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.update(makeCtx(), 'org-uuid', {
-        legalName: 'X',
-        city: 'Yaoundé',
-        fiscalYearStartMonth: 6,
+        expect(typeof cursor).toBe('string');
+        const decoded = JSON.parse(
+          Buffer.from(cursor, 'base64url').toString('utf-8'),
+        );
+        expect(decoded).toEqual({ f: true, so: 50, i: ORG_ID });
       });
 
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('legal_name = $1');
-      expect(sql).toContain('city = $2');
-      expect(sql).toContain('fiscal_year_start_month = $3');
-      expect(params).toEqual(['X', 'Yaoundé', 6, 'org-uuid']);
+      it('roundtrip encode → decode', () => {
+        const cursor = encodeOrganizationCursor(false, 100, ORG_ID);
+        const decoded = decodeOrganizationCursor(cursor);
+        expect(decoded).toEqual({
+          isFeatured: false,
+          sortOrder: 100,
+          id: ORG_ID,
+        });
+      });
     });
 
-    it("patch vide → appelle findById (pas d'UPDATE)", async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.update(makeCtx(), 'org-uuid', {});
-
-      // 1 seule requête : le findById
-      expect(harness.log).toHaveLength(1);
-      expect(harness.log[0].sql).toContain('FROM organizations');
-      expect(harness.log[0].sql).not.toContain('UPDATE');
-    });
-
-    it('org fermée → null (WHERE closed_at IS NULL)', async () => {
-      harness.respondWith([]);
-
-      const result = await repo.update(makeCtx(), 'org-uuid', {
-        legalName: 'X',
+    describe('decodeOrganizationCursor', () => {
+      it('happy path — décode {f, so, i}', () => {
+        const cursor = encodeOrganizationCursor(true, 42, ORG_ID);
+        const decoded = decodeOrganizationCursor(cursor);
+        expect(decoded).toEqual({
+          isFeatured: true,
+          sortOrder: 42,
+          id: ORG_ID,
+        });
       });
 
-      expect(result).toBeNull();
-      expect(harness.log[0].sql).toContain('closed_at IS NULL');
-    });
+      it('undefined → null', () => {
+        expect(decodeOrganizationCursor(undefined)).toBeNull();
+      });
 
-    it('whitelist stricte : les clés inconnues sont ignorées', async () => {
-      harness.respondWith([makeOrgRow()]);
+      it('base64 invalide → null', () => {
+        expect(decodeOrganizationCursor('!!!invalid!!!')).toBeNull();
+      });
 
-      // On force une clé non listée — doit être ignorée silencieusement
-      await repo.update(makeCtx(), 'org-uuid', {
-        legalName: 'X',
-        kind: 'individual', // ← PAS dans PROFILE_COLUMNS
-      } as never);
+      it('JSON invalide (base64 valide) → null', () => {
+        // 'xxx' en base64url = 'xxx' après décodage — JSON.parse throws
+        const badJson = Buffer.from('not-json', 'utf-8').toString('base64url');
+        expect(decodeOrganizationCursor(badJson)).toBeNull();
+      });
 
-      const { sql } = harness.log[0];
-      expect(sql).not.toContain('kind =');
+      it('shape invalide (f non boolean) → null', () => {
+        const cursor = Buffer.from(
+          JSON.stringify({ f: 'yes', so: 42, i: ORG_ID }),
+          'utf-8',
+        ).toString('base64url');
+        expect(decodeOrganizationCursor(cursor)).toBeNull();
+      });
     });
   });
 
-  // ──────────────────────────────────────────────────────────────────────
-  // updateBranding
-  // ──────────────────────────────────────────────────────────────────────
+  // ══════════════════════════════════════════════════════════════════════════
+  // Anti-régression — API stabilisée
+  // ══════════════════════════════════════════════════════════════════════════
 
-  describe('updateBranding', () => {
-    it('patch branding : slug + logoUrl', async () => {
-      harness.respondWith([
-        makeOrgRow({ slug: 'acme', logoUrl: 'https://x/y.png' }),
-      ]);
-
-      await repo.updateBranding(makeCtx(), 'org-uuid', {
-        slug: 'acme',
-        logoUrl: 'https://x/y.png',
-      });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('slug = $1');
-      expect(sql).toContain('logo_url = $2');
-      expect(params).toEqual(['acme', 'https://x/y.png', 'org-uuid']);
+  describe('anti-régression', () => {
+    it("listPlatformOrgs N'EXISTE PLUS (fusionnée dans list)", () => {
+      expect(
+        (h.repo as unknown as Record<string, unknown>).listPlatformOrgs,
+      ).toBeUndefined();
     });
 
-    it('thème JSONB accepté', async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.updateBranding(makeCtx(), 'org-uuid', {
-        theme: { primaryColor: '#2563eb' },
-      });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('theme = $1');
-      expect(params[0]).toEqual({ primaryColor: '#2563eb' });
+    it('updateFeature existe (méthode dédiée curation)', () => {
+      expect(typeof h.repo.updateFeature).toBe('function');
     });
 
-    it('slug null accepté (dépublication)', async () => {
-      harness.respondWith([makeOrgRow({ slug: null })]);
-
-      await repo.updateBranding(makeCtx(), 'org-uuid', { slug: null });
-
-      const { params } = harness.log[0];
-      expect(params[0]).toBeNull();
-    });
-
-    it('patch vide → findById', async () => {
-      harness.respondWith([makeOrgRow()]);
-      await repo.updateBranding(makeCtx(), 'org-uuid', {});
-      expect(harness.log).toHaveLength(1);
-      expect(harness.log[0].sql).not.toContain('UPDATE');
-    });
-
-    it('org fermée → null', async () => {
-      harness.respondWith([]);
-      const result = await repo.updateBranding(makeCtx(), 'org-uuid', {
-        slug: 'x',
-      });
-      expect(result).toBeNull();
-    });
-  });
-
-  // ──────────────────────────────────────────────────────────────────────
-  // setMarketplacePublished
-  // ──────────────────────────────────────────────────────────────────────
-
-  describe('setMarketplacePublished', () => {
-    it('publish seul → SET is_marketplace_public + updated_at', async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      await repo.setMarketplacePublished(makeCtx(), 'org-uuid', {
-        publish: true,
-        isFeatured: false,
-        sortOrder: 0,
-      });
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('is_marketplace_public = $1');
-      // isFeatured + sortOrder présents (défauts Zod appliqués)
-      expect(sql).toContain('is_featured = $2');
-      expect(sql).toContain('sort_order = $3');
-      expect(params).toEqual([true, false, 0, 'org-uuid']);
-    });
-
-    it("défauts non appliqués si l'appelant les omet", async () => {
-      harness.respondWith([makeOrgRow()]);
-
-      // Appel direct avec dto partiel — simule une valeur non fournie
-      await repo.setMarketplacePublished(makeCtx(), 'org-uuid', {
-        publish: false,
-      } as never);
-
-      const { sql, params } = harness.log[0];
-      expect(sql).toContain('is_marketplace_public = $1');
-      expect(sql).not.toContain('is_featured');
-      expect(sql).not.toContain('sort_order');
-      expect(params).toEqual([false, 'org-uuid']);
-    });
-
-    it('org fermée → null', async () => {
-      harness.respondWith([]);
-      const result = await repo.setMarketplacePublished(makeCtx(), 'org-uuid', {
-        publish: true,
-        isFeatured: false,
-        sortOrder: 0,
-      });
-      expect(result).toBeNull();
-      expect(harness.log[0].sql).toContain('closed_at IS NULL');
+    it('helpers cursor exportés (module-level)', () => {
+      expect(typeof encodeOrganizationCursor).toBe('function');
+      expect(typeof decodeOrganizationCursor).toBe('function');
     });
   });
 });

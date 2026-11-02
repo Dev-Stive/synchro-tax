@@ -125,6 +125,8 @@ function makeOrgRow(
     createdAt: new Date('2026-06-15T12:00:00Z'),
     updatedAt: new Date('2026-06-15T12:00:00Z'),
     closedAt: null,
+    closedBy: null,
+    closedReason: null,
     taxAuthorityId: null,
     taxCentreId: null,
     fiscalYearStartMonth: 1,
@@ -173,6 +175,7 @@ interface Harness {
   orgs: { create: ReturnType<typeof vi.fn> };
   fiscalYears: { create: ReturnType<typeof vi.fn> };
   users: { findById: ReturnType<typeof vi.fn> };
+  currencies: { findById: ReturnType<typeof vi.fn> };
 }
 
 function createHarness(): Harness {
@@ -180,6 +183,7 @@ function createHarness(): Harness {
     orgs: { create: vi.fn() },
     fiscalYears: { create: vi.fn() },
     users: { findById: vi.fn() },
+    currencies: { findById: vi.fn() },
   };
 }
 
@@ -197,6 +201,7 @@ describe('CreateOrganizationUseCase', () => {
       harness.orgs as never,
       harness.fiscalYears as never,
       harness.users as never,
+      harness.currencies as never,
     );
   });
 

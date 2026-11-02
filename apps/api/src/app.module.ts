@@ -28,6 +28,7 @@
 
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 
 import { configuration } from './config/configuration.js';
 import type { AppConfiguration } from './config/configuration.js';
@@ -43,7 +44,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { AuthModule as AuthFeatureModule } from './features/auth/auth.module.js';
 import { OrganizationsModule } from './features/organizations/organizations.module.js';
 import { ReferenceModule } from './features/reference/reference.module.js';
-// import { AccessControlModule } from './features/access-control/access-control.module.js';
+import { AccessControlModule } from './features/access-control/access-control.module.js';
 import { AccountingModule } from './features/accounting/accounting.module.js';
 // import { DocumentsModule } from './features/documents/documents.module.js';
 // import { InvoicingModule } from './features/invoicing/invoicing.module.js';
@@ -54,6 +55,8 @@ import { AccountingModule } from './features/accounting/accounting.module.js';
 // import { TreasuryModule } from './features/treasury/treasury.module.js';
 // import { PayrollModule } from './features/payroll/payroll.module.js';
 import { IntegrationsModule } from './features/integrations/integrations.module.js';
+import { MarketplaceModule } from './features/marketplace/marketplace.module.js';
+import { CronModule } from './cron/cron.module.js';
 // import { AppPlatformModule } from './features/app-platform/app-platform.module.js';
 // import { NotificationsModule } from './features/notifications/notifications.module.js';
 // import { SupportModule } from './features/support/support.module.js';
@@ -121,6 +124,19 @@ import { IntegrationsModule } from './features/integrations/integrations.module.
     CommonModule,
 
     // ══════════════════════════════════════════════════════════════════════
+    // 4.5 SCHEDULER (@Cron global)
+    // ══════════════════════════════════════════════════════════════════════
+    /**
+     * Active les décorateurs `@Cron` de `@nestjs/schedule` pour TOUTE
+     * l'application. Sans ce `forRoot()`, les `@Cron` sont enregistrés
+     * mais jamais déclenchés (silencieux — aucun warning au bootstrap).
+     *
+     * ⚠️ `forRoot()` est appelé UNE SEULE FOIS ici. `CronModule` importe
+     *    `ScheduleModule` (sans `forRoot`) pour obtenir le contexte DI.
+     */
+    ScheduleModule.forRoot(),
+
+    // ══════════════════════════════════════════════════════════════════════
     // 5. SUPABASE (client service_role + StorageService)
     // ══════════════════════════════════════════════════════════════════════
     SupabaseModule,
@@ -136,7 +152,7 @@ import { IntegrationsModule } from './features/integrations/integrations.module.
     AuthFeatureModule,
     OrganizationsModule,
     ReferenceModule,
-    // AccessControlModule,
+    AccessControlModule,
     AccountingModule,
     // DocumentsModule,
     // InvoicingModule,
@@ -148,11 +164,26 @@ import { IntegrationsModule } from './features/integrations/integrations.module.
     // PayrollModule,
 
     IntegrationsModule,
+    MarketplaceModule,
 
     // AppPlatformModule,
     // NotificationsModule,
     // SupportModule,
     // ComplianceModule,
+
+    // ══════════════════════════════════════════════════════════════════════
+    // 8. CRONS (tâches planifiées)
+    // ══════════════════════════════════════════════════════════════════════
+    /**
+     * Agrégateur des 8 crons (`SyncExchangeRatesCron`, `ExpiryPurgerCron`,
+     * `AuditChainVerifierCron`, `OutboxPublisherCron`, `WebhookDeliveryCron`
+     * actifs + 3 en attente).
+     *
+     * ⚠️ Placé APRÈS les features car les crons injectent leurs use-cases
+     *    (`SyncExchangeRatesUseCase` ← `ReferenceModule`, `RouteExecutor`
+     *    ← `IntegrationsModule`).
+     */
+    CronModule, // ← AJOUT
   ],
 })
 export class AppModule {}

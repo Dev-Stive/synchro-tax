@@ -83,7 +83,7 @@ import { FiscalYearsController } from './fiscal-years/fiscal-years.controller';
 // self-service
 import { MyOrganizationsController } from './my-organizations/my-organizations.controller';
 // plateforme
-import { PlatformOrganizationsController } from './platform-organizations.controller';
+import { PlatformOrganizationsController } from './organizations/platform.controller';
 
 // ── Repositories ───────────────────────────────────────────────────────
 import { OrganizationsRepository } from './organizations/organizations.repository';

@@ -18,7 +18,8 @@
  *    TypeScript échouera à la compilation
  *    (`harness.svc.revoke` → undefined).
  *
- * ⚠️ **`membershipId` — path param, jamais dans le body** : le test
+ * ⚠️ **`membershipId` — path Param,
+ParseUUIDPipe, jamais dans le body** : le test
  *    `create — membershipId N'EST PAS dans le body` vérifie que le
  *    contrôleur transmet bien `membershipId` en 2ᵉ argument à
  *    `svc.create(ctx, membershipId, body)`, et que le body ne le

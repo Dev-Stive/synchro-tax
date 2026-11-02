@@ -85,17 +85,16 @@ import { CommonModule } from '../../common/common.module';
 
 // ── Import cross-feature (via exports de OrganizationsModule) ──────────
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { ReferenceModule } from '../reference/reference.module';
 
 // ── Cross-feature repositories (dupliqués — voir JSDoc du fichier) ─────
 import { UsersRepository } from '../auth/users/users.repository';
-import { FiscalYearsRepository } from '../organizations/fiscal-years/fiscal-years.repository';
 
 // ── Controllers ────────────────────────────────────────────────────────
 import { AccountingCategoriesController } from './accounting-categories/accounting-categories.controller';
 import { AccountingEntriesController } from './accounting-entries/accounting-entries.controller';
 import { AccountingPeriodsController } from './accounting-periods/accounting-periods.controller';
 import { BusinessPartiesController } from './business-parties/business-parties.controller';
-import { CatalogItemsController } from './catalog-items/catalog-items.controller';
 import { DocumentSequencesController } from './document-sequences/document-sequences.controller';
 
 // ── Repositories ───────────────────────────────────────────────────────
@@ -103,7 +102,6 @@ import { AccountingCategoriesRepository } from './accounting-categories/accounti
 import { AccountingEntriesRepository } from './accounting-entries/accounting-entries.repository';
 import { AccountingPeriodsRepository } from './accounting-periods/accounting-periods.repository';
 import { BusinessPartiesRepository } from './business-parties/business-parties.repository';
-import { CatalogItemsRepository } from './catalog-items/catalog-items.repository';
 import { DocumentSequencesRepository } from './document-sequences/document-sequences.repository';
 
 // ── Services ───────────────────────────────────────────────────────────
@@ -111,7 +109,6 @@ import { AccountingCategoriesService } from './accounting-categories/accounting-
 import { AccountingEntriesService } from './accounting-entries/accounting-entries.service';
 import { AccountingPeriodsService } from './accounting-periods/accounting-periods.service';
 import { BusinessPartiesService } from './business-parties/business-parties.service';
-import { CatalogItemsService } from './catalog-items/catalog-items.service';
 import { DocumentSequencesService } from './document-sequences/document-sequences.service';
 
 // ── Use-cases ──────────────────────────────────────────────────────────
@@ -144,7 +141,7 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     // chargement NestJS au boot.
     DatabaseModule,
     CommonModule,
-
+    ReferenceModule,
     // Import cross-feature — safe car `OrganizationsModule`
     // n'importe PAS `AccountingModule` (voir JSDoc du fichier).
     // Fournit `OrganizationsRepository` + `OrganizationsService` via
@@ -158,9 +155,8 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     AccountingEntriesController,
     AccountingPeriodsController,
 
-    // ── Tiers + catalogue (org-scoped) ────────────────────────────────
+    // ── Tiers (org-scoped) ────────────────────────────────
     BusinessPartiesController,
-    CatalogItemsController,
 
     // ── Numérotation documentaire (org-scoped) ────────────────────────
     DocumentSequencesController,
@@ -174,7 +170,6 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     AccountingEntriesRepository,
     AccountingPeriodsRepository,
     BusinessPartiesRepository,
-    CatalogItemsRepository,
     DocumentSequencesRepository,
 
     // ══════════════════════════════════════════════════════════════════
@@ -184,7 +179,6 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     AccountingEntriesService,
     AccountingPeriodsService,
     BusinessPartiesService,
-    CatalogItemsService,
     DocumentSequencesService,
 
     // ══════════════════════════════════════════════════════════════════
@@ -205,8 +199,6 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     // Requis par :
     //   - RecordEntryUseCase  → UsersRepository.findByIdSystem
     //                            (created_by = ctx.userId vérification)
-    //                         → FiscalYearsRepository.findById
-    //                            (date dans un exercice fiscal ouvert)
     //   - ValidateEntryUseCase → UsersRepository.findByIdSystem
     //                            (validated_by ≠ created_by —
     //                             principe des quatre yeux)
@@ -218,7 +210,6 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     //
     // Sans état (wrap TenantContextRunner @Global) → duplication sûre.
     UsersRepository,
-    FiscalYearsRepository,
   ],
 
   exports: [
@@ -240,6 +231,8 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     BusinessPartiesRepository,
     AccountingEntriesRepository,
     AccountingPeriodsRepository,
+
+    DocumentSequencesRepository, // ← invoicing (numérotation factures)
   ],
 })
 export class AccountingModule {}

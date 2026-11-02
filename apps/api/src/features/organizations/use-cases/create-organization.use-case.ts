@@ -181,7 +181,6 @@ export class CreateOrganizationUseCase {
       address: input.address ?? null,
       baseCurrency: input.baseCurrency,
       createdBy: ctx.userId,
-
       // fiscalYearStartMonth omis → défaut repo = 1
     });
 
