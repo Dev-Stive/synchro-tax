@@ -76,7 +76,7 @@ import { AuditInterceptor } from './interceptors/audit.interceptor';
 // ── Controllers transverses ────────────────────────────────────────────
 import { HealthController } from './health/health.controller';
 import { MetricsController } from './metrics/metrics.controller';
-
+import { LlmModule } from './llm/llm.module';
 /**
  * Module global des providers transverses.
  *
@@ -111,6 +111,8 @@ import { MetricsController } from './metrics/metrics.controller';
     // REDIS_CLIENT + RedisService — @Global(), requis par
     // TokenBucketService (via RedisService.getClient()).
     RedisModule,
+
+    LlmModule,
   ],
   controllers: [
     // ── Sondes de santé ──────────────────────────────────────────────
@@ -351,6 +353,18 @@ import { MetricsController } from './metrics/metrics.controller';
 
     /** Token-bucket — utile aux use-cases programmatiques (`rate-limit`). */
     TokenBucketService,
+
+    /* Ré-export du MODULE (pas du provider) — règle NestJS.
+     *
+     * ⚠️ `LlmService` appartient à `LlmModule` (importé ci-dessus).
+     *    Nest refuse d'exporter un provider qui n'est pas dans les
+     *    `providers` du module courant (`UnknownExportException`).
+     *
+     *    En ré-exportant `LlmModule`, tous ses exports
+     *    (`LlmService`) deviennent disponibles pour les consommateurs
+     *    de `CommonModule` — et via `@Global()`, partout dans l'app.
+     */
+    LlmModule,
   ],
 })
 export class CommonModule {}
