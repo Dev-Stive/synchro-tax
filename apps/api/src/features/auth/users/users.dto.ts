@@ -183,8 +183,8 @@ export const ListUsersQuerySchema = z
       .transform((v) => v === true || v === 'true')
       .optional(),
     locale: z.string().regex(LOCALE_REGEX).optional(),
-    createdAfter: z.string().datetime().optional(),
-    createdBefore: z.string().datetime().optional(),
+    createdAfter: z.iso.datetime().optional(),
+    createdBefore: z.iso.datetime().optional(),
   })
   .strict();
 

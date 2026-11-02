@@ -39,6 +39,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -180,7 +181,7 @@ export class DevicesController {
   @ApiResponse({ status: 404, description: 'Appareil introuvable' })
   async update(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateDeviceSchema))
     body: UpdateDeviceDto,
   ): Promise<DeviceResponseDto> {
@@ -208,7 +209,7 @@ export class DevicesController {
   @ApiResponse({ status: 404, description: 'Appareil introuvable' })
   async heartbeat(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(HeartbeatDeviceSchema))
     body: HeartbeatDeviceDto,
   ): Promise<DeviceResponseDto> {
@@ -238,7 +239,7 @@ export class DevicesController {
   @ApiResponse({ status: 404, description: 'Appareil introuvable' })
   async revoke(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(RevokeDeviceSchema))
     body: RevokeDeviceDto,
   ): Promise<DeviceResponseDto> {

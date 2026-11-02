@@ -80,6 +80,7 @@ import {
   Req,
   Res,
   Param,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {

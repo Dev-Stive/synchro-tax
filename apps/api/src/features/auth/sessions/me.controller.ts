@@ -43,6 +43,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Query,
 } from '@nestjs/common';
@@ -221,7 +222,7 @@ export class MeController {
   @ApiResponse({ status: 404, description: 'Session introuvable' })
   async revokeSession(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(RevokeSessionSchema)) body: RevokeSessionDto,
   ): Promise<SessionResponseDto> {
     return this.sessions.revokeSession(
