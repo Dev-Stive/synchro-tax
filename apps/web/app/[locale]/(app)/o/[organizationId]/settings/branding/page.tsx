@@ -83,7 +83,7 @@ export default function BrandingPage({ params }: Props) {
               <span className="text-xs">Couleur primaire</span>
               <input
                 type="color"
-                value={theme.primaryColor ?? '#2563eb'}
+                value={theme.primaryColor ?? '#2878b8'}
                 onChange={(e) =>
                   setState({ ...state, theme: { ...theme, primaryColor: e.target.value } })
                 }
@@ -111,7 +111,7 @@ export default function BrandingPage({ params }: Props) {
             </label>
           </div>
         </fieldset>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-error text-sm">{error}</p>}
         <button
           type="submit"
           disabled={saving}

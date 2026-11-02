@@ -52,6 +52,9 @@ export const serverFetch = cache(
     const url = path.startsWith('http') ? path : `${API_URL}${path}`;
     const headers = new Headers(init.headers);
 
+    if (init.locale && !headers.has('accept-language')) {
+      headers.set('accept-language', init.locale);
+    }
     if (!headers.has('content-type') && init.body !== undefined) {
       headers.set('content-type', 'application/json');
     }

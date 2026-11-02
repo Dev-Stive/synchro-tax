@@ -1,1 +1,416 @@
-{ "common": { "appName": "GUC" } }
+{
+  "common": {
+    "appName": "GUC",
+    "actions": {
+      "add": "Add",
+      "back": "Back",
+      "cancel": "Cancel",
+      "close": "Close",
+      "confirm": "Confirm",
+      "continue": "Continue",
+      "create": "Create",
+      "delete": "Delete",
+      "edit": "Edit",
+      "filter": "Filter",
+      "next": "Next",
+      "refresh": "Refresh",
+      "reset": "Reset",
+      "save": "Save",
+      "search": "Search",
+      "submit": "Submit",
+      "view": "View"
+    },
+    "fields": {
+      "email": "Email address",
+      "name": "Name",
+      "phone": "Phone number",
+      "required": "Required"
+    },
+    "states": {
+      "empty": "No results",
+      "error": "An error occurred.",
+      "loading": "Loading…",
+      "notAvailable": "Not available",
+      "success": "The operation was completed."
+    },
+    "table": {
+      "actions": "Actions",
+      "itemsPerPage": "Items per page",
+      "noResults": "There are no items to display.",
+      "page": "Page {current} of {total}",
+      "pagination": "Pagination",
+      "rowsSelected": "{count, plural, one {# item selected} other {# items selected}}"
+    },
+    "accessibility": {
+      "close": "Close",
+      "language": "Choose language",
+      "mainNavigation": "Main navigation",
+      "openMenu": "Open menu",
+      "skipToContent": "Skip to content"
+    }
+  },
+  "navigation": {
+    "home": "Home",
+    "about": "About",
+    "features": "Features",
+    "marketplace": "Marketplace",
+    "support": "Support",
+    "language": "Language",
+    "dashboard": "Dashboard",
+    "accounting": "Accounting",
+    "invoicing": "Invoicing",
+    "tax": "Tax",
+    "organizations": "Organizations",
+    "settings": "Settings",
+    "profile": "My profile",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "register": "Create an account"
+  },
+  "public": {
+    "home": {
+      "title": "Unified Taxpayer Portal",
+      "description": "Access your tax services and procedures in one place.",
+      "getStarted": "Go to my account"
+    },
+    "about": {
+      "title": "About GUC",
+      "description": "Learn about the mission and services of the Unified Taxpayer Portal."
+    },
+    "features": {
+      "title": "GUC features",
+      "description": "Explore the services available on the platform."
+    }
+  },
+  "auth": {
+    "loginPage": {
+      "brand": "Unified Taxpayer Portal",
+      "title": "Sign in to your account",
+      "lead": "Use the email address or phone number linked to your account.",
+      "accountAccess": "Account access",
+      "welcome": "Welcome",
+      "instructions": "Enter your credentials to continue.",
+      "securityNotice": "For your security, never share your password or verification codes.",
+      "workspace": "Your GUC workspace",
+      "workspaceTitle": "Find your services in one place.",
+      "workspaceDescription": "Sign in to access the features available for your account.",
+      "services": "Procedures and documents",
+      "servicesDescription": "Browse the services available in your account.",
+      "activity": "Activity tracking",
+      "activityDescription": "Find information related to your account.",
+      "help": "Need help?",
+      "helpDescription": "Browse frequently asked questions or contact support.",
+      "helpLink": "Visit support",
+      "footer": "GUC · Unified Taxpayer Portal",
+      "supportLink": "Support and contact"
+    },
+    "registerPage": {
+      "eyebrow": "Account creation",
+      "title": "Create your GUC workspace",
+      "description": "Preview the account creation journey and the information that may be requested.",
+      "prototypeNotice": "Interactive prototype: this form does not create an account or send any data.",
+      "privacyTitle": "Privacy",
+      "privacyDescription": "The information you enter stays in your browser.",
+      "verificationTitle": "Verification",
+      "verificationDescription": "Tax ID checks and one-time codes are simulated in this prototype.",
+      "journeyTitle": "Journey",
+      "journeyDescription": "Real account creation still needs to be connected to the service.",
+      "footer": "GUC · Unified Taxpayer Portal",
+      "supportLink": "Support and contact"
+    },
+    "resetPage": {
+      "eyebrow": "Secure account recovery",
+      "title": "Reset your password",
+      "description": "Verify your identity using the email address or phone number linked to your account, then choose a new password.",
+      "protectionTitle": "Account protection",
+      "privacy": "Same response for every contact",
+      "formLabel": "Password reset form",
+      "footer": "GUC · Account recovery",
+      "securityNotice": "Never share your verification code."
+    },
+    "registration": {
+      "profileTypes": {
+        "company": {
+          "title": "Large companies and SMEs",
+          "description": "Companies, subsidiaries, and businesses.",
+          "detail": "RCCM & tax ID"
+        },
+        "independent": {
+          "title": "Independent professional",
+          "description": "Professionals and entrepreneurs.",
+          "detail": "Individual profile"
+        },
+        "agent": {
+          "title": "Authorized representative",
+          "description": "Firm or authorized representative.",
+          "detail": "Representative profile"
+        }
+      },
+      "passwordRules": {
+        "length": "At least 8 characters",
+        "uppercase": "One uppercase letter",
+        "digit": "One number",
+        "symbol": "One symbol"
+      },
+      "benefits": {
+        "privacyTitle": "Data protection",
+        "privacyDescription": "Nothing is sent from this prototype.",
+        "demoTitle": "Demo form",
+        "demoDescription": "Fields are for preview purposes only.",
+        "servicesTitle": "Services to connect",
+        "servicesDescription": "Tax ID, one-time codes, and account creation still need integration."
+      },
+      "step": "Step 1 of 4",
+      "selectProfile": "Select your tax profile",
+      "legalIds": "Legal identifiers",
+      "registrationData": "Registration details",
+      "requiredFields": "* Required fields",
+      "fullName": "Full name",
+      "companyName": "Legal or trading name",
+      "namePlaceholder": "e.g. Amina Fotso",
+      "companyPlaceholder": "e.g. Cameroon Engineering Company",
+      "nameHint": "Enter the name to associate with your profile.",
+      "taxId": "Unique Taxpayer Identification Number",
+      "taxIdHint": "Format example only; no registry checks are performed.",
+      "registryNumber": "RCCM number",
+      "registryHint": "Example format for this prototype.",
+      "legalForm": "Legal form",
+      "chooseLegalForm": "Choose a legal form",
+      "legalForms": {
+        "sa": "Public limited company (SA)",
+        "sarl": "Limited liability company (SARL / SARLU)",
+        "sas": "Simplified joint-stock company (SAS)",
+        "branch": "Branch or commercial representative office",
+        "gie": "Economic interest grouping (GIE)",
+        "individual": "Sole proprietorship"
+      },
+      "exchangeSecurity": "Secure communications",
+      "contactAndAccess": "Contact details and account access",
+      "email": "Email address",
+      "emailPlaceholder": "name@example.cm",
+      "mobile": "Mobile phone",
+      "phonePlaceholder": "6XX XX XX XX",
+      "password": "Password",
+      "confirmPassword": "Confirm password",
+      "passwordStrength": "Password strength",
+      "toComplete": "Not yet complete",
+      "allCriteriaMet": "All criteria met",
+      "criteriaCount": "{count}/4 criteria",
+      "prototypeAcknowledgement": "I understand this page is an interactive prototype: my information is not sent or stored.",
+      "passwordCriteriaNotice": "Choose a password that meets all four displayed criteria.",
+      "passwordMismatch": "The passwords do not match.",
+      "prototypeResult": "Prototype only: no information was sent and no account was created. Tax ID checks and one-time codes are not connected.",
+      "alreadyAccount": "Already have an account?",
+      "signIn": "Sign in",
+      "preview": "Preview the journey",
+      "journey": "Account journey",
+      "journeyTitle": "Account creation steps",
+      "journeySteps": {
+        "information": {
+          "title": "Enter your information",
+          "description": "Choose a profile and enter your contact details."
+        },
+        "verification": {
+          "title": "Verify your contact",
+          "description": "A verification step is planned for this journey."
+        },
+        "details": {
+          "title": "Additional information",
+          "description": "Complete your workspace once it is available."
+        },
+        "access": {
+          "title": "Access your workspace",
+          "description": "Find your services in your account."
+        }
+      },
+      "noIntegrations": "This prototype does not connect to registration or code-delivery services.",
+      "illustrationLabel": "Illustration of an administrative building in Yaoundé",
+      "illustrationCaption": "Design illustration",
+      "illustrationTitle": "Administrative building in Yaoundé",
+      "imageNotice": "This image comes from the Stitch design. Approval and certification claims shown in the design are not presented as verified facts.",
+      "passwordVisibility": {
+        "show": "Show password",
+        "hide": "Hide password"
+      }
+    },
+    "resetForm": {
+      "accountRecovery": "Account recovery",
+      "heading": "Reset your password",
+      "accountInstructions": "Enter the email address or phone number already linked to your account. To protect your account, the response will not reveal whether these details are registered.",
+      "chooseChannel": "Choose a contact method",
+      "oneContactRequired": "Only one contact detail is required",
+      "phone": "Phone number",
+      "useRegisteredPhone": "Use the number registered to your account, in international format.",
+      "email": "Email address",
+      "useRegisteredEmail": "Use the email address registered to your account.",
+      "phonePlaceholder": "+2376XXXXXXXX",
+      "emailPlaceholder": "name@example.cm",
+      "contactHint": "Password recovery is linked to your account email or phone. The tax ID alone cannot be used for this request.",
+      "sending": "Sending request…",
+      "requestReset": "Request password reset",
+      "requestPrivacy": "Once the request is accepted, a code is required to set a new password. The response is the same whether or not the account exists.",
+      "step2": "Step 2 of 3 · Verification and new password",
+      "enterCode": "Enter the verification code",
+      "requestRecordedEmail": "Request recorded for this email address. If you received a code, enter it below.",
+      "requestRecordedPhone": "Request recorded for this phone number. If you received a code, enter it below.",
+      "deliveryUnavailable": "The code delivery gateway (SMS/email) is not configured on the server yet. This version of the application will not send a code.",
+      "codeLabel": "6-digit code",
+      "newPassword": "New password",
+      "confirmNewPassword": "Confirm new password",
+      "changeContact": "Change my contact details",
+      "updating": "Updating…",
+      "setNewPassword": "Set new password",
+      "passwordUpdated": "Password updated",
+      "accessReset": "Your access has been reset",
+      "sessionsRevoked": "Previous sessions have been revoked. Sign in with your new password.",
+      "backToLogin": "Back to sign in",
+      "steps": {
+        "identify": "Identify your account",
+        "contact": "Email address or phone",
+        "verify": "Verify the code",
+        "identity": "Confirm your identity",
+        "password": "New password",
+        "choosePassword": "Choose a new password"
+      },
+      "guidance": {
+        "specialCase": "Special case",
+        "noContactAccess": "Can’t access these contact details?",
+        "contactRecovery": "The request must use the email address or phone number already linked to the account. If you can no longer access these details, contact support to learn how to update them.",
+        "prepareRequest": "Have this ready for your request",
+        "documentOne": "Information that can help identify the account.",
+        "documentTwo": "Proof of your relationship to the account.",
+        "notVerified": "This page does not verify tax IDs, contact details, or certification status.",
+        "securityTitle": "Security tips",
+        "securityOne": "Never share your verification code with anyone.",
+        "securityTwo": "Choose a unique password that is hard to guess.",
+        "contact": "Contact support"
+      },
+      "passwordRules": {
+        "length": "At least 12 characters",
+        "case": "One uppercase and one lowercase letter",
+        "digit": "One number",
+        "special": "One special character"
+      },
+      "incomplete": "Not yet complete",
+      "criteriaCount": "{count}/4 criteria",
+      "passwordStrength": "New password security",
+      "criteriaLabel": "New password requirements"
+    },
+    "login": {
+      "title": "Sign in",
+      "welcome": "Welcome",
+      "description": "Enter your credentials to continue.",
+      "identifier": "Email address or phone number",
+      "password": "Password",
+      "forgotPassword": "Forgot your password?",
+      "submit": "Sign in",
+      "noAccount": "Don't have an account yet?",
+      "securityNotice": "Never share your password or verification codes.",
+      "identifierPlaceholder": "name@example.cm or +237...",
+      "submitting": "Signing in…",
+      "verifyAndSignIn": "Verify and sign in"
+    },
+    "register": {
+      "title": "Create your GUC account",
+      "description": "Create an account to access GUC services.",
+      "hasAccount": "Already have an account?",
+      "signIn": "Sign in",
+      "prototypeNotice": "Interactive prototype: this form does not create an account or send any data."
+    },
+    "passwordReset": {
+      "title": "Reset your password",
+      "description": "Verify your identity, then choose a new password.",
+      "requestCode": "Get a verification code",
+      "verifyCode": "Verify code",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm password",
+      "success": "Your password has been reset."
+    },
+    "verification": {
+      "title": "Verify your identity",
+      "code": "Verification code",
+      "resendCode": "Resend code"
+    },
+    "errors": {
+      "invalidCredentials": "Incorrect email address, phone number, or password.",
+      "requiredField": "This field is required.",
+      "invalidEmail": "Enter a valid email address.",
+      "passwordMismatch": "The passwords do not match.",
+      "invalidLoginIdentifier": "Enter an email address or phone number in international format (e.g. +237...).",
+      "invalidVerificationCode": "Invalid verification code. Check the code and try again.",
+      "verificationCodeRequired": "A verification code is required to complete sign-in.",
+      "tooManyLoginAttempts": "Too many attempts. Please wait before trying again.",
+      "accountUnavailable": "This account is temporarily unavailable. Contact support if needed.",
+      "loginFailed": "Unable to sign in. Check your credentials and try again.",
+      "serviceUnavailable": "The service is temporarily unavailable. Please try again later.",
+      "invalidPhone": "Enter the phone number associated with the account in international format, for example +2376XXXXXXXX.",
+      "tooManyResetRequests": "Too many requests. Please wait before trying again.",
+      "requestNotProcessed": "The request could not be processed. Check the format and try again.",
+      "passwordRequirements": "The new password does not yet meet all requirements.",
+      "passwordsMismatch": "The passwords do not match.",
+      "tooManyVerificationAttempts": "Too many verification attempts. Please wait and try again.",
+      "passwordWeak": "The password does not meet the security policy.",
+      "verificationCodeInvalid": "The code is incorrect or expired. Check it and try again."
+    }
+  },
+  "user": {
+    "profile": {
+      "title": "My profile",
+      "personalInformation": "Personal information",
+      "updateSuccess": "Your profile has been updated."
+    },
+    "preferences": {
+      "title": "My preferences",
+      "language": "Language",
+      "notifications": "Notification preferences",
+      "saveSuccess": "Your preferences have been saved."
+    },
+    "sessions": {
+      "title": "My sessions",
+      "current": "Current session",
+      "revoke": "Sign out this session",
+      "revokeSuccess": "The session has been signed out."
+    },
+    "notifications": {
+      "title": "My notifications",
+      "markAsRead": "Mark as read",
+      "empty": "You have no notifications."
+    }
+  },
+  "organizations": {
+    "title": "Organizations",
+    "switch": "Switch organization",
+    "create": "Create an organization",
+    "members": "Members",
+    "invitations": "Invitations",
+    "settings": "Organization settings",
+    "empty": "There are no organizations to display.",
+    "inviteSuccess": "The invitation has been sent."
+  },
+  "marketplace": {
+    "title": "Marketplace",
+    "description": "Explore the available solutions and services.",
+    "searchPlaceholder": "Search for a solution…",
+    "allCategories": "All categories",
+    "details": "View details",
+    "featured": "Featured",
+    "empty": "No solutions match your search."
+  },
+  "support": {
+    "title": "Support and contact",
+    "description": "Find answers to your questions or contact support.",
+    "faq": "Frequently asked questions",
+    "searchPlaceholder": "Search frequently asked questions…",
+    "noResults": "No results. Try different search terms.",
+    "contact": "Contact support"
+  },
+  "administration": {
+    "title": "Administration",
+    "users": "Users",
+    "roles": "Roles",
+    "permissions": "Permissions",
+    "audit": "Audit log",
+    "platformSettings": "Platform settings",
+    "accessDenied": "You do not have the required permissions to access this page."
+  }
+}

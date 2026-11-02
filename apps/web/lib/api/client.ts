@@ -60,6 +60,10 @@ export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promis
   const url = path.startsWith('http') ? path : `${API_URL}${path}`;
   const headers = new Headers(init.headers);
 
+  if (!headers.has('accept-language') && typeof document !== 'undefined') {
+    const locale = document.documentElement.lang.split('-')[0];
+    if (locale) headers.set('accept-language', locale);
+  }
   if (!headers.has('content-type') && init.body !== undefined) {
     headers.set('content-type', 'application/json');
   }

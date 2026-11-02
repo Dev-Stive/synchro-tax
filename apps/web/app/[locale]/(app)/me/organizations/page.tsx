@@ -7,7 +7,7 @@
  * Migration d'origine : 0024
  */
 
-import { Link } from '@/i18n/routing';
+import { Link } from '@/i18n/navigation';
 import { listMyOrganizations, type MyOrganization } from '@/features/me/organizations/api';
 
 function routeFor(org: MyOrganization): string {

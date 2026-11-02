@@ -14,9 +14,8 @@
  *   - Type URI : https://guc.cm/errors/<slug> (stable, non traduit).
  *   - `code` : identifiant stable, non traduit (le frontend peut mapper).
  *   - `title` : traduit via `errors.<slug>.title` (fallback hardcodé).
- *   - `detail` : traduit via `errors.<slug>.detail` UNIQUEMENT si le
- *     `detail` courant est un texte par défaut (pas un message métier
- *     spécifique remonté par l'exception).
+ *   - `detail` : traduit par code métier lorsqu'une clé existe, sinon
+ *     par type/statut HTTP afin de ne pas exposer un texte d'une autre langue.
  *   - Stack en dev uniquement (`observability.nodeEnv !== 'production'`).
  *   - Enregistré via `APP_FILTER` (voir `CommonModule`).
  */
@@ -132,19 +131,21 @@ export const SQLSTATE_TO_HTTP: Record<
   },
 };
 
-/**
- * Détails par défaut utilisés quand un `ProblemDetail` est construit
- * sans message spécifique. Ces textes sont **traduits** via
- * `errors.<slug>.detail`. On les identifie par leur valeur exacte pour
- * ne remplacer **que** les détails génériques — jamais un message
- * spécifique remonté par une exception métier.
- */
-const DEFAULT_DETAILS: ReadonlySet<string> = new Set([
-  'Voir les logs serveur pour le détail.',
-  'Une erreur interne est survenue.',
-  'Un ou plusieurs champs sont invalides.',
-  'Veuillez patienter avant de réessayer.',
-]);
+const ERROR_SLUG_BY_STATUS: Readonly<Record<number, string>> = {
+  400: 'bad-request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  404: 'not-found',
+  405: 'method-not-allowed',
+  408: 'request-timeout',
+  409: 'conflict',
+  413: 'payload-too-large',
+  415: 'unsupported-media-type',
+  422: 'unprocessable-entity',
+  429: 'too-many-requests',
+  500: 'internal-error',
+  503: 'service-unavailable',
+};
 
 /** Génère l'URL de type RFC 9457 pour un slug donné. */
 export function problemType(slug: string): string {
@@ -239,83 +240,113 @@ export class ProblemDetailsFilter implements ExceptionFilter {
    * Résout la locale de l'utilisateur pour cette requête.
    *
    * Ordre de priorité :
-   *   1. `request.context.user.locale` — si `SessionGuard` a chargé
-   *      l'utilisateur (cas nominal pour les erreurs métier).
-   *   2. Premier code de `Accept-Language` — si pas de session
-   *      (erreur 401, 400 sur /login, etc.).
+   *   1. `Accept-Language` — reflète la langue de la page courante.
+   *   2. `request.context.user.locale` — préférence du compte si aucun
+   *      en-tête valide n'est fourni.
    *   3. `DEFAULT_LOCALE` (`fr`) — fallback final.
    *
    * ⚠️ Ne fait AUCUN appel DB : `user.locale` est déjà dans le contexte
    * posé par `SessionGuard`. Un filtre ne doit jamais déclencher de I/O.
    */
   private resolveLocale(req: Request): string {
-    const context = (req as Request & { context?: RequestContext }).context;
-    const userLocale = context?.user?.locale;
-    if (typeof userLocale === 'string' && userLocale.length > 0) {
-      return userLocale;
-    }
-
     const accept = req.headers['accept-language'];
     if (typeof accept === 'string' && accept.length > 0) {
-      // "fr-CM,fr;q=0.9,en;q=0.8" → "fr"
-      const first = accept.split(',')[0]?.split(';')[0]?.trim();
-      const base = first?.split('-')[0]?.toLowerCase();
-      if (base && /^[a-z]{2,3}$/.test(base)) {
-        return base;
-      }
+      const supportedLocales = this.i18n.getSupportedLocales();
+      const preferred = accept
+        .split(',')
+        .map((entry, index) => {
+          const [tag, quality = 'q=1'] = entry.trim().split(';');
+          const q = quality.trim().startsWith('q=')
+            ? Number(quality.trim().slice(2))
+            : 1;
+          return { tag: tag.trim(), q, index };
+        })
+        .filter(({ tag, q }) => tag.length > 0 && q > 0 && q <= 1)
+        .sort((a, b) => b.q - a.q || a.index - b.index)
+        .map(({ tag }) => tag.split('-')[0]?.toLowerCase())
+        .find((locale) =>
+          supportedLocales.some((supported) => supported === locale),
+        );
+      if (preferred) return preferred;
     }
+
+    const context = (req as Request & { context?: RequestContext }).context;
+    const userLocale = context?.user?.locale;
+    const supportedUserLocale = this.i18n
+      .getSupportedLocales()
+      .find((locale) => locale === userLocale);
+    if (supportedUserLocale) return supportedUserLocale;
 
     return this.defaultLocale;
   }
 
   /**
-   * Remplace `title` et, si le `detail` est un texte par défaut,
-   * remplace aussi `detail`, par leurs traductions dans `locale`.
+   * Localise le titre et le détail avec le code métier, puis le type ou
+   * statut HTTP comme fallback. Les codes et chemins restent inchangés.
    *
    * Clés i18n attendues (à ajouter dans `messages/*.json`) :
    *   - `errors.<slug>.title`  (string)
    *   - `errors.<slug>.detail` (string)
    *
-   * Si la clé n'existe pas :
-   *   - `title` : le fallback hardcodé est conservé (FR).
-   *   - `detail` : le `detail` courant est conservé.
-   *
-   * ⚠️ On ne remplace `detail` QUE si sa valeur actuelle est un texte
-   * par défaut (voir `DEFAULT_DETAILS`). Un message spécifique remonté
-   * par une exception métier ("Email déjà utilisé") doit être préservé —
-   * c'est le use-case qui est responsable de le traduire avant de lever
-   * l'exception (via `I18nService.translate('errors.auth.email_taken', locale)`).
+   * Les détails métier non traduits sont remplacés par le détail générique
+   * du statut HTTP. Les messages avec une clé stable utilisent
+   * `errors.<code>.title/detail`.
    */
   private localizeProblem(problem: ProblemDetail, locale: string): void {
     const slug = this.slugFromType(problem.type);
-    if (!slug) return;
+    const statusSlug = ERROR_SLUG_BY_STATUS[problem.status] ?? 'unknown-error';
+    const codeKey =
+      problem.code && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(problem.code)
+        ? `errors.${problem.code}`
+        : null;
 
-    // Title — toujours tenté
-    const localizedTitle = this.i18n.translateOrNull(
-      `errors.${slug}.title`,
-      locale,
-    );
-    if (localizedTitle !== null) {
-      problem.title = localizedTitle;
+    const codeTitle = codeKey
+      ? this.i18n.translateOrNull(`${codeKey}.title`, locale)
+      : null;
+    const slugTitle = slug
+      ? this.i18n.translateOrNull(`errors.${slug}.title`, locale)
+      : null;
+    const statusTitle = statusSlug
+      ? this.i18n.translateOrNull(`errors.${statusSlug}.title`, locale)
+      : null;
+    problem.title = codeTitle ?? slugTitle ?? statusTitle ?? problem.title;
+
+    const codeDetail = codeKey
+      ? this.i18n.translateOrNull(`${codeKey}.detail`, locale)
+      : null;
+    const keyedDetail =
+      problem.detail && /^[a-z][a-z0-9_.]+$/.test(problem.detail)
+        ? this.i18n.translateOrNull(`errors.${problem.detail}`, locale)
+        : null;
+    const statusDetail = statusSlug
+      ? this.i18n.translateOrNull(`errors.${statusSlug}.detail`, locale)
+      : null;
+    const slugDetail = slug
+      ? this.i18n.translateOrNull(`errors.${slug}.detail`, locale)
+      : null;
+
+    if (codeDetail !== null) {
+      problem.detail = codeDetail;
+    } else if (keyedDetail !== null) {
+      problem.detail = keyedDetail;
+    } else {
+      problem.detail = slugDetail ?? statusDetail ?? problem.detail;
     }
 
-    // Detail — détecte les textes génériques OU les Nest defaults anglais
-    const isGenericDetail =
-      problem.detail === undefined ||
-      DEFAULT_DETAILS.has(problem.detail) ||
-      // Nest defaults : "Bad Request", "Not Found", "Forbidden"…
-      problem.detail === HttpStatus[problem.status];
-
-    if (isGenericDetail) {
-      const localizedDetail = this.i18n.translateOrNull(
-        `errors.${slug}.detail`,
-        locale,
-      );
-      if (localizedDetail !== null) {
-        problem.detail = localizedDetail;
+    for (const fieldError of problem.errors ?? []) {
+      const localizedMessage =
+        this.i18n.translateOrNull(
+          `errors.validation.${fieldError.code}.detail`,
+          locale,
+        ) ??
+        this.i18n.translateOrNull(
+          'errors.validation.invalid-field.detail',
+          locale,
+        );
+      if (localizedMessage !== null) {
+        fieldError.message = localizedMessage;
       }
     }
-    // Sinon : message métier custom ("Email déjà utilisé") → préservé
   }
 
   /**
@@ -444,22 +475,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     status: number,
     response: string | object,
   ): ProblemDetail {
-    const slugByStatus: Record<number, string> = {
-      400: 'bad-request',
-      401: 'unauthorized',
-      403: 'forbidden',
-      404: 'not-found',
-      405: 'method-not-allowed',
-      408: 'request-timeout',
-      409: 'conflict',
-      413: 'payload-too-large',
-      415: 'unsupported-media-type',
-      422: 'unprocessable-entity',
-      429: 'too-many-requests',
-      500: 'internal-error',
-      503: 'service-unavailable',
-    };
-    const slug = slugByStatus[status] ?? 'error';
+    const slug = ERROR_SLUG_BY_STATUS[status] ?? 'error';
     const title = HttpStatus[status] ?? 'Error';
 
     let detail: string | undefined;

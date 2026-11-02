@@ -13,7 +13,7 @@
  *     accède à `localStorage` / `matchMedia`.
  *   - `attribute="class"` → tailwind `dark:` fonctionne via la classe
  *     `.dark` sur `<html>`.
- *   - `defaultTheme="system"` → respecte la préférence OS par défaut.
+ *   - `defaultTheme="light"` → démarre sur la palette claire de DESIGN.md.
  *   - `enableSystem` → permet le mode "système" explicite.
  *   - `disableTransitionOnChange` → évite le flash de transition CSS
  *     quand on bascule (FOUC).
@@ -38,7 +38,7 @@ function ThemeProvider({ children, ...props }: React.ComponentProps<typeof NextT
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="system"
+      defaultTheme="light"
       enableSystem
       disableTransitionOnChange
       scriptProps={{

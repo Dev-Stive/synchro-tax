@@ -19,10 +19,10 @@ export function StatusBadge({ status }: { status: string }) {
   const { tone, label } = STATUS_TONES[status] ?? { tone: 'neutral' as StatusTone, label: status };
   const classes: Record<StatusTone, string> = {
     neutral: 'bg-muted text-muted-foreground',
-    info: 'bg-blue-100 text-blue-900 dark:bg-blue-900/40 dark:text-blue-100',
-    success: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100',
-    warning: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100',
-    danger: 'bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100',
+    info: 'bg-info-container text-info',
+    success: 'bg-success-container text-success',
+    warning: 'bg-warning-container text-warning',
+    danger: 'bg-error-container text-error',
   };
   return (
     <span

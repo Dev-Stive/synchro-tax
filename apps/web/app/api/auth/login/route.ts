@@ -21,7 +21,10 @@ export async function POST(req: NextRequest) {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
   const res = await fetch(`${apiUrl}/v1/auth/login`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      'accept-language': req.headers.get('accept-language') ?? 'fr',
+    },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));

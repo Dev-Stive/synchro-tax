@@ -37,6 +37,19 @@ export interface ProblemDetail {
   }>;
 }
 
+/** Returns the user-facing text from an RFC 9457 error response. */
+export function getProblemMessage(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null) return null;
+
+  if ('detail' in value && typeof value.detail === 'string' && value.detail.trim()) {
+    return value.detail;
+  }
+  if ('title' in value && typeof value.title === 'string' && value.title.trim()) {
+    return value.title;
+  }
+  return null;
+}
+
 /**
  * Erreur typée pour les réponses HTTP non-2xx.
  */

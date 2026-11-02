@@ -1,1 +1,416 @@
-{ "common": { "appName": "GUC" } }
+{
+  "common": {
+    "appName": "GUC",
+    "actions": {
+      "add": "Ajouter",
+      "back": "Retour",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "confirm": "Confirmer",
+      "continue": "Continuer",
+      "create": "Créer",
+      "delete": "Supprimer",
+      "edit": "Modifier",
+      "filter": "Filtrer",
+      "next": "Suivant",
+      "refresh": "Actualiser",
+      "reset": "Réinitialiser",
+      "save": "Enregistrer",
+      "search": "Rechercher",
+      "submit": "Envoyer",
+      "view": "Consulter"
+    },
+    "fields": {
+      "email": "Adresse e-mail",
+      "name": "Nom",
+      "phone": "Numéro de téléphone",
+      "required": "Obligatoire"
+    },
+    "states": {
+      "empty": "Aucun résultat",
+      "error": "Une erreur est survenue.",
+      "loading": "Chargement…",
+      "notAvailable": "Non disponible",
+      "success": "Opération effectuée."
+    },
+    "table": {
+      "actions": "Actions",
+      "itemsPerPage": "Éléments par page",
+      "noResults": "Aucun élément à afficher.",
+      "page": "Page {current} sur {total}",
+      "pagination": "Pagination",
+      "rowsSelected": "{count, plural, one {# élément sélectionné} other {# éléments sélectionnés}}"
+    },
+    "accessibility": {
+      "close": "Fermer",
+      "language": "Choisir la langue",
+      "mainNavigation": "Navigation principale",
+      "openMenu": "Ouvrir le menu",
+      "skipToContent": "Aller au contenu"
+    }
+  },
+  "navigation": {
+    "home": "Accueil",
+    "about": "À propos",
+    "features": "Fonctionnalités",
+    "marketplace": "Marketplace",
+    "support": "Assistance",
+    "language": "Langue",
+    "dashboard": "Tableau de bord",
+    "accounting": "Comptabilité",
+    "invoicing": "Facturation",
+    "tax": "Fiscalité",
+    "organizations": "Organisations",
+    "settings": "Paramètres",
+    "profile": "Mon profil",
+    "signIn": "Se connecter",
+    "signOut": "Se déconnecter",
+    "register": "Créer un compte"
+  },
+  "public": {
+    "home": {
+      "title": "Guichet Unique du Contribuable",
+      "description": "Retrouvez vos services et démarches fiscales au même endroit.",
+      "getStarted": "Accéder à mon espace"
+    },
+    "about": {
+      "title": "À propos du GUC",
+      "description": "Découvrez la mission et les services du Guichet Unique du Contribuable."
+    },
+    "features": {
+      "title": "Les fonctionnalités du GUC",
+      "description": "Découvrez les services disponibles sur la plateforme."
+    }
+  },
+  "auth": {
+    "loginPage": {
+      "brand": "Guichet Unique du Contribuable",
+      "title": "Connectez-vous à votre espace",
+      "lead": "Utilisez l’adresse e-mail ou le numéro de téléphone associé à votre compte.",
+      "accountAccess": "Accès à votre compte",
+      "welcome": "Bienvenue",
+      "instructions": "Renseignez vos identifiants pour continuer.",
+      "securityNotice": "Pour votre sécurité, ne partagez jamais votre mot de passe ni vos codes de vérification.",
+      "workspace": "Votre espace GUC",
+      "workspaceTitle": "Retrouvez vos services au même endroit.",
+      "workspaceDescription": "Connectez-vous pour accéder aux fonctionnalités disponibles pour votre compte.",
+      "services": "Démarches et documents",
+      "servicesDescription": "Consultez les services accessibles depuis votre espace.",
+      "activity": "Suivi de votre activité",
+      "activityDescription": "Retrouvez les informations liées à votre compte.",
+      "help": "Besoin d’aide ?",
+      "helpDescription": "Consultez les réponses aux questions fréquentes ou contactez l’assistance.",
+      "helpLink": "Accéder à l’assistance",
+      "footer": "GUC · Guichet Unique du Contribuable",
+      "supportLink": "Assistance et contact"
+    },
+    "registerPage": {
+      "eyebrow": "Création de compte",
+      "title": "Créer votre espace GUC",
+      "description": "Prévisualisez le parcours de création de compte et les informations qui pourront être demandées.",
+      "prototypeNotice": "Maquette interactive : le formulaire ne crée pas de compte et n’envoie aucune donnée.",
+      "privacyTitle": "Confidentialité",
+      "privacyDescription": "Les données saisies restent dans votre navigateur.",
+      "verificationTitle": "Vérification",
+      "verificationDescription": "Le contrôle NIU et le code OTP sont simulés par la maquette.",
+      "journeyTitle": "Parcours",
+      "journeyDescription": "La création du compte réel reste à raccorder au service.",
+      "footer": "GUC · Guichet Unique du Contribuable",
+      "supportLink": "Assistance et contact"
+    },
+    "resetPage": {
+      "eyebrow": "Récupération sécurisée du compte",
+      "title": "Réinitialiser votre mot de passe",
+      "description": "Confirmez votre identité avec l’adresse e-mail ou le téléphone associé au compte, puis choisissez un nouveau mot de passe.",
+      "protectionTitle": "Protection de votre compte",
+      "privacy": "Réponse identique pour tout contact",
+      "formLabel": "Formulaire de réinitialisation",
+      "footer": "GUC · Récupération de compte",
+      "securityNotice": "Ne communiquez jamais votre code de vérification."
+    },
+    "registration": {
+      "profileTypes": {
+        "company": {
+          "title": "Grande Entreprise & PME",
+          "description": "Sociétés, filiales et entreprises.",
+          "detail": "RCCM & NIU"
+        },
+        "independent": {
+          "title": "Professionnel indépendant",
+          "description": "Professions libérales et entrepreneurs.",
+          "detail": "Profil individuel"
+        },
+        "agent": {
+          "title": "Mandataire",
+          "description": "Cabinet ou représentant autorisé.",
+          "detail": "Profil mandataire"
+        }
+      },
+      "passwordRules": {
+        "length": "8 caractères minimum",
+        "uppercase": "Une majuscule",
+        "digit": "Un chiffre",
+        "symbol": "Un symbole"
+      },
+      "benefits": {
+        "privacyTitle": "Protection des données",
+        "privacyDescription": "Aucun envoi depuis ce prototype.",
+        "demoTitle": "Formulaire de démonstration",
+        "demoDescription": "Les champs servent à la prévisualisation.",
+        "servicesTitle": "Services à connecter",
+        "servicesDescription": "NIU, OTP et création de compte restent à intégrer."
+      },
+      "step": "Étape 1 sur 4",
+      "selectProfile": "Sélectionnez votre profil fiscal",
+      "legalIds": "Identifiants légaux",
+      "registrationData": "Données d’immatriculation",
+      "requiredFields": "* Champs requis",
+      "fullName": "Nom complet",
+      "companyName": "Raison sociale ou nom commercial",
+      "namePlaceholder": "Ex. Amina Fotso",
+      "companyPlaceholder": "Ex. Société camerounaise d'ingénierie",
+      "nameHint": "Saisissez le nom à associer à votre profil.",
+      "taxId": "Numéro d’Identifiant Unique (NIU)",
+      "taxIdHint": "Exemple de format uniquement ; aucune vérification du registre n’est effectuée.",
+      "registryNumber": "Numéro RCCM",
+      "registryHint": "Format indicatif pour cette maquette.",
+      "legalForm": "Forme juridique",
+      "chooseLegalForm": "Choisir une forme juridique",
+      "legalForms": {
+        "sa": "Société Anonyme (SA)",
+        "sarl": "Société à Responsabilité Limitée (SARL / SARLU)",
+        "sas": "Société par Actions Simplifiée (SAS)",
+        "branch": "Succursale ou représentation commerciale",
+        "gie": "Groupement d’Intérêt Économique (GIE)",
+        "individual": "Entreprise individuelle"
+      },
+      "exchangeSecurity": "Sécurité des échanges",
+      "contactAndAccess": "Coordonnées et accès au compte",
+      "email": "Adresse e-mail",
+      "emailPlaceholder": "nom@exemple.cm",
+      "mobile": "Téléphone mobile",
+      "phonePlaceholder": "6XX XX XX XX",
+      "password": "Mot de passe",
+      "confirmPassword": "Confirmer le mot de passe",
+      "passwordStrength": "Robustesse du mot de passe",
+      "toComplete": "À compléter",
+      "allCriteriaMet": "Tous les critères respectés",
+      "criteriaCount": "{count}/4 critères",
+      "prototypeAcknowledgement": "Je comprends que cette page est une maquette interactive : mes données ne sont ni envoyées ni enregistrées.",
+      "passwordCriteriaNotice": "Choisissez un mot de passe qui respecte les quatre critères affichés.",
+      "passwordMismatch": "Les deux mots de passe ne correspondent pas.",
+      "prototypeResult": "Prototype uniquement : aucune donnée n’a été envoyée et aucun compte n’a été créé. La vérification NIU et le code OTP ne sont pas connectés.",
+      "alreadyAccount": "Déjà un compte ?",
+      "signIn": "Se connecter",
+      "preview": "Prévisualiser le parcours",
+      "journey": "Parcours du compte",
+      "journeyTitle": "Étapes de création",
+      "journeySteps": {
+        "information": {
+          "title": "Saisie des informations",
+          "description": "Choisissez un profil et renseignez vos coordonnées."
+        },
+        "verification": {
+          "title": "Vérification du contact",
+          "description": "Une étape de validation est prévue dans le parcours."
+        },
+        "details": {
+          "title": "Informations complémentaires",
+          "description": "Complétez votre espace après sa mise en place."
+        },
+        "access": {
+          "title": "Accès à votre espace",
+          "description": "Retrouvez vos services depuis votre compte."
+        }
+      },
+      "noIntegrations": "Cette maquette ne communique pas avec les services d’immatriculation ou d’envoi de codes.",
+      "illustrationLabel": "Illustration d’un bâtiment administratif à Yaoundé",
+      "illustrationCaption": "Illustration du design",
+      "illustrationTitle": "Bâtiment administratif à Yaoundé",
+      "imageNotice": "L’image est reprise depuis la maquette Stitch. Les mentions d’agrément et de certification de la maquette ne sont pas reproduites comme des faits vérifiés.",
+      "passwordVisibility": {
+        "show": "Afficher le mot de passe",
+        "hide": "Masquer le mot de passe"
+      }
+    },
+    "resetForm": {
+      "accountRecovery": "Récupération du compte",
+      "heading": "Réinitialiser votre mot de passe",
+      "accountInstructions": "Saisissez l’e-mail ou le téléphone déjà associé à votre compte. Pour protéger votre compte, la réponse ne révélera pas si ces coordonnées sont enregistrées.",
+      "chooseChannel": "Choisissez un canal de contact",
+      "oneContactRequired": "Une seule coordonnée requise",
+      "phone": "Numéro de téléphone",
+      "useRegisteredPhone": "Utilisez le numéro enregistré sur votre compte, au format international.",
+      "email": "Adresse e-mail",
+      "useRegisteredEmail": "Utilisez l’adresse e-mail enregistrée sur votre compte.",
+      "phonePlaceholder": "+2376XXXXXXXX",
+      "emailPlaceholder": "nom@exemple.cm",
+      "contactHint": "La réinitialisation est liée à l’e-mail ou au téléphone du compte. Le NIU seul ne peut pas être utilisé pour cette demande.",
+      "sending": "Envoi de la demande…",
+      "requestReset": "Demander la réinitialisation",
+      "requestPrivacy": "Une fois la demande acceptée, un code est requis pour définir un nouveau mot de passe. La réponse reste identique que le compte existe ou non.",
+      "step2": "Étape 2 sur 3 · Vérification et nouveau mot de passe",
+      "enterCode": "Saisissez le code de vérification",
+      "requestRecordedEmail": "Demande enregistrée pour cette adresse e-mail. Si un code vous a été transmis, saisissez-le ci-dessous.",
+      "requestRecordedPhone": "Demande enregistrée pour ce numéro. Si un code vous a été transmis, saisissez-le ci-dessous.",
+      "deliveryUnavailable": "La passerelle d’envoi des codes (SMS/e-mail) n’est pas encore configurée côté serveur. Aucun code n’est donc envoyé par cette version de l’application.",
+      "codeLabel": "Code à 6 chiffres",
+      "newPassword": "Nouveau mot de passe",
+      "confirmNewPassword": "Confirmer le nouveau mot de passe",
+      "changeContact": "Modifier mes coordonnées",
+      "updating": "Mise à jour…",
+      "setNewPassword": "Définir le nouveau mot de passe",
+      "passwordUpdated": "Mot de passe mis à jour",
+      "accessReset": "Votre accès est réinitialisé",
+      "sessionsRevoked": "Les sessions précédentes ont été révoquées. Connectez-vous avec votre nouveau mot de passe.",
+      "backToLogin": "Retour à la connexion",
+      "steps": {
+        "identify": "Identifier le compte",
+        "contact": "Adresse e-mail ou téléphone",
+        "verify": "Vérifier le code",
+        "identity": "Confirmer votre identité",
+        "password": "Nouveau mot de passe",
+        "choosePassword": "Choisir un nouvel accès"
+      },
+      "guidance": {
+        "specialCase": "Cas particulier",
+        "noContactAccess": "Vous n’avez plus accès à ces coordonnées ?",
+        "contactRecovery": "La demande doit être faite avec l’adresse e-mail ou le numéro déjà associé au compte. Si ces coordonnées ne sont plus accessibles, contactez l’assistance pour connaître la procédure de mise à jour.",
+        "prepareRequest": "À préparer pour votre demande",
+        "documentOne": "Une pièce permettant de retrouver le compte concerné.",
+        "documentTwo": "Un justificatif de votre lien avec ce compte.",
+        "notVerified": "Aucun NIU, contact ou statut de certification n’est vérifié depuis cette page.",
+        "securityTitle": "Conseils de sécurité",
+        "securityOne": "Ne communiquez votre code de vérification à personne.",
+        "securityTwo": "Choisissez un mot de passe unique et difficile à deviner.",
+        "contact": "Contacter l’assistance"
+      },
+      "passwordRules": {
+        "length": "12 caractères minimum",
+        "case": "Une majuscule et une minuscule",
+        "digit": "Un chiffre",
+        "special": "Un caractère spécial"
+      },
+      "incomplete": "À compléter",
+      "criteriaCount": "{count}/4 critères",
+      "passwordStrength": "Sécurité du nouveau mot de passe",
+      "criteriaLabel": "Critères du nouveau mot de passe"
+    },
+    "login": {
+      "title": "Se connecter",
+      "welcome": "Bienvenue",
+      "description": "Renseignez vos identifiants pour continuer.",
+      "identifier": "Adresse e-mail ou numéro de téléphone",
+      "password": "Mot de passe",
+      "forgotPassword": "Mot de passe oublié ?",
+      "submit": "Se connecter",
+      "noAccount": "Vous n’avez pas encore de compte ?",
+      "securityNotice": "Ne partagez jamais votre mot de passe ni vos codes de vérification.",
+      "identifierPlaceholder": "nom@exemple.cm ou +237...",
+      "submitting": "Connexion en cours…",
+      "verifyAndSignIn": "Vérifier et se connecter"
+    },
+    "register": {
+      "title": "Créer votre espace GUC",
+      "description": "Créez un compte pour accéder aux services du GUC.",
+      "hasAccount": "Vous avez déjà un compte ?",
+      "signIn": "Se connecter",
+      "prototypeNotice": "Maquette interactive : le formulaire ne crée pas de compte et n’envoie aucune donnée."
+    },
+    "passwordReset": {
+      "title": "Réinitialiser votre mot de passe",
+      "description": "Confirmez votre identité, puis choisissez un nouveau mot de passe.",
+      "requestCode": "Recevoir un code de vérification",
+      "verifyCode": "Vérifier le code",
+      "newPassword": "Nouveau mot de passe",
+      "confirmPassword": "Confirmer le mot de passe",
+      "success": "Votre mot de passe a été réinitialisé."
+    },
+    "verification": {
+      "title": "Vérifier votre identité",
+      "code": "Code de vérification",
+      "resendCode": "Renvoyer le code"
+    },
+    "errors": {
+      "invalidCredentials": "Adresse e-mail, téléphone ou mot de passe incorrect.",
+      "requiredField": "Ce champ est obligatoire.",
+      "invalidEmail": "Saisissez une adresse e-mail valide.",
+      "passwordMismatch": "Les mots de passe ne correspondent pas.",
+      "invalidLoginIdentifier": "Saisissez un e-mail ou un numéro de téléphone au format international (ex. +237...).",
+      "invalidVerificationCode": "Code de vérification invalide. Vérifiez le code puis réessayez.",
+      "verificationCodeRequired": "Un code de vérification est requis pour terminer la connexion.",
+      "tooManyLoginAttempts": "Trop de tentatives. Veuillez patienter avant de réessayer.",
+      "accountUnavailable": "Ce compte est temporairement indisponible. Contactez l’assistance si besoin.",
+      "loginFailed": "Connexion impossible. Vérifiez vos identifiants puis réessayez.",
+      "serviceUnavailable": "Le service est momentanément indisponible. Réessayez plus tard.",
+      "invalidPhone": "Saisissez le numéro associé au compte au format international, par exemple +2376XXXXXXXX.",
+      "tooManyResetRequests": "Trop de demandes. Patientez avant de réessayer.",
+      "requestNotProcessed": "La demande n’a pas pu être traitée. Vérifiez le format puis réessayez.",
+      "passwordRequirements": "Le nouveau mot de passe ne respecte pas encore tous les critères.",
+      "passwordsMismatch": "Les deux mots de passe ne correspondent pas.",
+      "tooManyVerificationAttempts": "Trop de tentatives de vérification. Patientez puis réessayez.",
+      "passwordWeak": "Le mot de passe ne respecte pas la politique de sécurité.",
+      "verificationCodeInvalid": "Code incorrect ou expiré. Vérifiez-le puis réessayez."
+    }
+  },
+  "user": {
+    "profile": {
+      "title": "Mon profil",
+      "personalInformation": "Informations personnelles",
+      "updateSuccess": "Votre profil a été mis à jour."
+    },
+    "preferences": {
+      "title": "Mes préférences",
+      "language": "Langue",
+      "notifications": "Préférences de notification",
+      "saveSuccess": "Vos préférences ont été enregistrées."
+    },
+    "sessions": {
+      "title": "Mes sessions",
+      "current": "Session en cours",
+      "revoke": "Déconnecter cette session",
+      "revokeSuccess": "La session a été déconnectée."
+    },
+    "notifications": {
+      "title": "Mes notifications",
+      "markAsRead": "Marquer comme lu",
+      "empty": "Vous n’avez aucune notification."
+    }
+  },
+  "organizations": {
+    "title": "Organisations",
+    "switch": "Changer d’organisation",
+    "create": "Créer une organisation",
+    "members": "Membres",
+    "invitations": "Invitations",
+    "settings": "Paramètres de l’organisation",
+    "empty": "Aucune organisation à afficher.",
+    "inviteSuccess": "L’invitation a été envoyée."
+  },
+  "marketplace": {
+    "title": "Marketplace",
+    "description": "Découvrez les solutions et services proposés.",
+    "searchPlaceholder": "Rechercher une solution…",
+    "allCategories": "Toutes les catégories",
+    "details": "Voir les détails",
+    "featured": "À la une",
+    "empty": "Aucune solution ne correspond à votre recherche."
+  },
+  "support": {
+    "title": "Assistance et contact",
+    "description": "Trouvez des réponses à vos questions ou contactez l’assistance.",
+    "faq": "Questions fréquentes",
+    "searchPlaceholder": "Rechercher dans les questions fréquentes…",
+    "noResults": "Aucun résultat. Essayez d’autres termes.",
+    "contact": "Contacter l’assistance"
+  },
+  "administration": {
+    "title": "Administration",
+    "users": "Utilisateurs",
+    "roles": "Rôles",
+    "permissions": "Permissions",
+    "audit": "Journal d’audit",
+    "platformSettings": "Paramètres de la plateforme",
+    "accessDenied": "Vous ne disposez pas des droits nécessaires pour accéder à cette page."
+  }
+}

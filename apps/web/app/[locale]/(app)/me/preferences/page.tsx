@@ -13,7 +13,7 @@
  * À respecter :
  *   - Server Component + îlot client pour le form.
  *   - Le thème est géré par next-themes (déjà monté).
- *   - Ne jamais forcer un thème — respecter defaultTheme=system.
+ *   - Le thème clair est le thème initial; le choix explicite de l'utilisateur reste respecté.
  *
  * Migrations d'origine : 0002_identity, 0019_channels_security
  */

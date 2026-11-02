@@ -110,6 +110,230 @@
     "statement-timeout": {
       "title": "Query cancelled (timeout)",
       "detail": "The query exceeded the maximum execution time allowed on the database. Reduce the volume or contact support if the query must complete."
+    },
+    "validation": {
+      "invalid-field": {
+        "title": "Invalid field",
+        "detail": "Check the value you entered."
+      },
+      "invalid_type": {
+        "title": "Invalid value type",
+        "detail": "Check the expected value type."
+      },
+      "invalid_format": {
+        "title": "Invalid format",
+        "detail": "Check the format of the value you entered."
+      },
+      "invalid_value": {
+        "title": "Invalid value",
+        "detail": "Choose an allowed value."
+      },
+      "too_small": {
+        "title": "Value is too small",
+        "detail": "The value entered is below the allowed minimum."
+      },
+      "too_big": {
+        "title": "Value is too large",
+        "detail": "The value entered exceeds the allowed maximum."
+      },
+      "not_multiple_of": {
+        "title": "Invalid value",
+        "detail": "Enter a value that matches the required multiple."
+      },
+      "unrecognized_keys": {
+        "title": "Unrecognized field",
+        "detail": "Remove fields that are not accepted."
+      },
+      "custom": {
+        "title": "Invalid value",
+        "detail": "Check the input requirements."
+      }
+    },
+    "auth": {
+      "invalid_credentials": {
+        "title": "Invalid credentials",
+        "detail": "The email address, phone number, or password is incorrect."
+      },
+      "mfa_required": {
+        "title": "Additional verification required",
+        "detail": "Enter the verification code to complete sign-in."
+      },
+      "mfa_invalid": {
+        "title": "Invalid verification code",
+        "detail": "The verification code is incorrect or has expired."
+      },
+      "challenge_invalid": {
+        "title": "Invalid code",
+        "detail": "The code entered is incorrect or has expired."
+      },
+      "challenge_expired": {
+        "title": "Code expired",
+        "detail": "Request a new verification code."
+      },
+      "challenge_attempts_exceeded": {
+        "title": "Too many attempts",
+        "detail": "The allowed number of attempts has been reached. Request a new code."
+      },
+      "password_weak": {
+        "title": "Password is too weak",
+        "detail": "Choose a password that meets the security policy."
+      },
+      "user_disabled": {
+        "title": "Account disabled",
+        "detail": "This account has been disabled. Contact support."
+      },
+      "user_locked": {
+        "title": "Account temporarily locked",
+        "detail": "There have been too many sign-in attempts. Try again later."
+      },
+      "email_taken": {
+        "title": "Email address already in use",
+        "detail": "An account already uses this email address."
+      },
+      "phone_taken": {
+        "title": "Phone number already in use",
+        "detail": "An account already uses this phone number."
+      },
+      "contact_required": {
+        "title": "Contact information required",
+        "detail": "Provide an email address or a phone number."
+      },
+      "consent_required": {
+        "title": "Consent required",
+        "detail": "Accept the required terms to create your account."
+      },
+      "recovery_code_invalid": {
+        "title": "Invalid recovery code",
+        "detail": "The recovery code is incorrect or has already been used."
+      },
+      "challenge_wrong_purpose": {
+        "title": "Code cannot be used for this action",
+        "detail": "This code cannot be used for this action. Request a new code."
+      },
+      "invalid_status_transition": {
+        "title": "Invalid status change",
+        "detail": "This status change is not allowed."
+      },
+      "mfa_already_enrolled": {
+        "title": "Authentication already configured",
+        "detail": "An authentication factor is already active for this account."
+      },
+      "device_limit_reached": {
+        "title": "Device limit reached",
+        "detail": "This account has reached its limit for authorized devices."
+      },
+      "device_current_unknown": {
+        "title": "Current device not identified",
+        "detail": "The device in use could not be identified. Please try again."
+      },
+      "session_context_missing": {
+        "title": "Session context missing",
+        "detail": "An active session is required for this operation."
+      },
+      "session_not_found": {
+        "title": "Session not found",
+        "detail": "This session does not exist or does not belong to your account."
+      },
+      "required": {
+        "title": "Authentication required",
+        "detail": "Sign in to perform this operation."
+      }
+    },
+    "mfa": {
+      "factor_not_found": {
+        "title": "Authentication factor not found",
+        "detail": "No MFA factor matches this identifier."
+      }
+    },
+    "ussd": {
+      "context_too_large": {
+        "title": "USSD context is too large",
+        "detail": "The session information exceeds the allowed size."
+      },
+      "raw_body_missing": {
+        "title": "Request verification unavailable",
+        "detail": "The request cannot be verified because of a server configuration issue."
+      },
+      "signature_missing": {
+        "title": "Request signature missing",
+        "detail": "The required security signature was not provided."
+      },
+      "signature_invalid": {
+        "title": "Invalid request signature",
+        "detail": "The request security signature is invalid."
+      }
+    },
+    "invitations": {
+      "not_found": {
+        "title": "Invitation not found",
+        "detail": "This invitation does not exist or is no longer available."
+      },
+      "expired": {
+        "title": "Invitation expired",
+        "detail": "This invitation has expired. Request a new invitation."
+      },
+      "already_accepted": {
+        "title": "Invitation already accepted",
+        "detail": "This invitation has already been accepted."
+      },
+      "already_pending": {
+        "title": "Invitation already sent",
+        "detail": "There is already a pending invitation for this address."
+      },
+      "not_pending": {
+        "title": "Invitation unavailable",
+        "detail": "This invitation can no longer be accepted."
+      },
+      "revoked": {
+        "title": "Invitation revoked",
+        "detail": "This invitation has been revoked. Request a new invitation."
+      },
+      "missing_role": {
+        "title": "Role required",
+        "detail": "Select a role for the invited member."
+      },
+      "platform_role_forbidden": {
+        "title": "Role not allowed",
+        "detail": "This role cannot be assigned in this organization."
+      },
+      "unexpected_role": {
+        "title": "Invalid role",
+        "detail": "The selected role is not valid for this invitation."
+      }
+    },
+    "organizations": {
+      "not_found": {
+        "title": "Organization not found",
+        "detail": "This organization does not exist or is no longer available."
+      },
+      "not_member": {
+        "title": "Organization access denied",
+        "detail": "You are not a member of this organization."
+      }
+    },
+    "users": {
+      "not_found": {
+        "title": "User not found",
+        "detail": "This user does not exist or is no longer available."
+      }
+    },
+    "roles": {
+      "not_found": {
+        "title": "Role not found",
+        "detail": "The requested role does not exist or is no longer available."
+      }
+    },
+    "device": {
+      "not_found": {
+        "title": "Device not found",
+        "detail": "This device does not exist or is no longer associated with your account."
+      }
+    },
+    "marketplace": {
+      "organization_not_found": {
+        "title": "Organization not found",
+        "detail": "The organization associated with this request does not exist or is no longer available."
+      }
     }
   }
 }
