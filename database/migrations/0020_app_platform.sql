@@ -59,24 +59,7 @@ CREATE TABLE api_rate_limit_policies (
   description text NOT NULL
 );
 
--- ---------------------------------------------------------------------------
--- Annuaire des applications (App Store)
--- ---------------------------------------------------------------------------
-INSERT INTO state_transitions (entity, from_state, to_state) VALUES
-  ('app_listing', 'draft', 'in_review'),
-  ('app_listing', 'in_review', 'draft'),
-  ('app_listing', 'in_review', 'published'),
-  ('app_listing', 'published', 'suspended'),
-  ('app_listing', 'suspended', 'published'),
-  ('app_listing', 'published', 'retired'),
-  ('app_listing', 'suspended', 'retired'),
-  ('app_installation', 'pending', 'active'),
-  ('app_installation', 'active', 'suspended'),
-  ('app_installation', 'suspended', 'active'),
-  ('app_installation', 'pending', 'uninstalled'),
-  ('app_installation', 'active', 'uninstalled'),
-  ('app_installation', 'suspended', 'uninstalled')
-ON CONFLICT DO NOTHING;
+
 
 -- Annuaire des applications : connecteurs, extensions et applications personnalisées. Équivalent
 -- d'un magasin d'applications avec revue avant publication.

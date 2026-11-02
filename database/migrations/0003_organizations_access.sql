@@ -17,6 +17,51 @@ CREATE TABLE currencies (
   is_enabled boolean NOT NULL DEFAULT true
 );
 
+-- Auto-crée une devise désactivée (is_enabled = false) si absente. Utilisée exclusivement par
+-- SyncExchangeRatesUseCase. SECURITY DEFINER pour contourner le REVOKE de la migration 0011.
+CREATE OR REPLACE FUNCTION sync_ensure_currency(
+  p_code        char(3),
+  p_name        text,
+  p_minor_unit  smallint
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF p_code !~ '^[A-Z]{3}$' THEN
+    RAISE EXCEPTION 'invalid currency code: %', p_code
+      USING ERRCODE = '23514';
+  END IF;
+  IF p_minor_unit < 0 OR p_minor_unit > 4 THEN
+    RAISE EXCEPTION 'invalid minor_unit for %: %', p_code, p_minor_unit
+      USING ERRCODE = '23514';
+  END IF;
+  IF p_name IS NULL OR char_length(btrim(p_name)) = 0 THEN
+    RAISE EXCEPTION 'currency name is required for %', p_code
+      USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO currencies (code, name, minor_unit, is_enabled)
+  VALUES (p_code, btrim(p_name), p_minor_unit, false)
+  ON CONFLICT (code) DO NOTHING;
+END;
+$$;
+
+-- Le worker cron (rôle guc_app) peut appeler la fonction ; aucun utilisateur
+-- ne peut l'appeler directement (elle n'est pas exposée en HTTP, mais on
+-- restreint le GRANT pour limiter la surface).
+REVOKE ALL ON FUNCTION sync_ensure_currency(char(3), text, smallint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sync_ensure_currency(char(3), text, smallint)
+  TO guc_app;
+
+COMMENT ON FUNCTION sync_ensure_currency(char(3), text, smallint) IS
+  'Auto-crée une devise désactivée (is_enabled = false) si absente. '
+  'Utilisée exclusivement par SyncExchangeRatesUseCase. '
+  'SECURITY DEFINER pour contourner le REVOKE de la migration 0011.';
+
+  
+
 -- Espace de travail d'un contribuable : personne physique (individual) ou entité (legal_entity).
 -- Hypothèse H-01 pour D-004 : un seul concept porte profil fiscal et organisation.
 CREATE TABLE organizations (

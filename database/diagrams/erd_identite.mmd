@@ -33,6 +33,10 @@ erDiagram
     uuid id PK
     uuid user_id FK
   }
+  user_identity_providers {
+    uuid id PK
+    uuid user_id FK
+  }
   user_sessions {
     uuid id PK
     uuid user_id FK
@@ -56,6 +60,7 @@ erDiagram
   users ||--o{ mfa_factors : "user_id"
   users ||--o{ mfa_recovery_codes : "user_id"
   users ||--o{ user_consents : "user_id"
+  users ||--o{ user_identity_providers : "user_id"
   locales ||--o{ users : "locale"
   devices |o--o{ user_sessions : "device_id"
   organizations |o--o{ user_sessions : "organization_id"

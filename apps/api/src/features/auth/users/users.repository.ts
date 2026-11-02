@@ -241,6 +241,138 @@ export class UsersRepository extends SqlRepository {
     );
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE SYSTÈME (bypass RLS) — flow OAuth non authentifié
+  // ══════════════════════════════════════════════════════════════════════════
+  //
+  // ⚠️ Ces méthodes utilisent `queryOneAsSystem` / `executeAsSystem` — pool
+  //    admin, `row_security = off`. Réservées au callback OAuth où
+  //    `ctx.userId === null` (pas encore de session). Les policies
+  //    `users_self_read` / `users_email_lookup` (migration 0011) ne
+  //    s'appliquent PAS.
+  //
+  // ⚠️ **JAMAIS** utiliser ces méthodes pour une lecture/écriture liée à
+  //    la session utilisateur — préférer `findById` / `findByEmail` /
+  //    `create` (RLS active, défense en profondeur contre les IDOR).
+
+  /**
+   * Cherche un utilisateur par ID en **bypass RLS** (pool admin).
+   *
+   * ⚠️ **Usage strictement limité au callback OAuth** — l'identité
+   *    `(provider, subject)` retourne un `userId`, mais aucune session
+   *    n'existe encore (`ctx.userId === null`). Le pool admin permet de
+   *    charger le user pour créer la session.
+   *
+   * ⚠️ **JAMAIS** pour une lecture liée à la session — utiliser
+   *    `findById` (RLS `id = app.user_id`).
+   *
+   * @param _ctx Contexte tenant (ignoré — bypass RLS)
+   * @param id   UUID de `users.id`
+   * @returns    La ligne complète, ou `null` si introuvable
+   */
+  async findByIdSystem(
+    _ctx: TenantContext,
+    id: string,
+  ): Promise<UserRow | null> {
+    return this.queryOneAsSystem<UserRow>(
+      `SELECT ${SELECT_COLUMNS} FROM users WHERE id = $1`,
+      [id],
+    );
+  }
+
+  /**
+   * Cherche un utilisateur par email en **bypass RLS** (pool admin).
+   *
+   * ⚠️ **Usage strictement limité au callback OAuth** — lookup pour
+   *    décider entre « link_required » (email existant → anti-takeover)
+   *    et « création compte OAuth-only » (email absent).
+   *
+   * ⚠️ **JAMAIS** pour un lookup authentifié — utiliser `findByEmail`
+   *    (RLS `users_email_lookup`).
+   *
+   * ⚠️ **Normalisation** — l'email est passé en minuscules (cohérent
+   *    avec `findByEmail`). La contrainte `users_email_lowercase`
+   *    garantit déjà la normalisation côté DB, mais on la refait
+   *    explicitement pour éviter un mismatch si un appelant passe
+   *    `Amina@Example.com`.
+   *
+   * @param _ctx  Contexte tenant (ignoré — bypass RLS)
+   * @param email Email (normalisé minuscules)
+   * @returns     La ligne complète, ou `null` si introuvable
+   */
+  async findByEmailSystem(
+    _ctx: TenantContext,
+    email: string,
+  ): Promise<UserRow | null> {
+    return this.queryOneAsSystem<UserRow>(
+      `SELECT ${SELECT_COLUMNS} FROM users WHERE email = $1 LIMIT 1`,
+      [email.toLowerCase()],
+    );
+  }
+
+  /**
+   * Crée un utilisateur en **bypass RLS** (pool admin) — utilisé pour le
+   * signup OAuth-only (compte créé à la volée au callback).
+   *
+   * ⚠️ **Différent de `create`** (RLS normale) sur 2 points :
+   *    - `passwordHash` peut être `null` (OAuth-only) ;
+   *    - `emailVerifiedAt` peut être fourni (l'email est vérifié par le
+   *      provider) ;
+   *    - `identityProvider` / `identitySubject` renseignés.
+   *
+   * ⚠️ **Usage strictement limité au callback OAuth** — le flow login
+   *    password utilise `create` (RLS active).
+   *
+   * @param _ctx  Contexte tenant (ignoré — bypass RLS)
+   * @param input Champs OAuth-only (passwordHash nullable,
+   *              identityProvider/Subject nullable, emailVerifiedAt
+   *              nullable)
+   * @returns     La ligne créée
+   *
+   * @throws Error si l'INSERT ne retourne pas de ligne (bug schéma/RLS)
+   */
+  async createSystem(
+    _ctx: TenantContext,
+    input: {
+      fullName: string;
+      email: string;
+      phoneE164: string | null;
+      /** `null` = compte 100% OAuth (`LoginUseCase` refusera password). */
+      passwordHash: string | null;
+      locale: string;
+      status: UserStatus;
+      /** Date de vérification email (le provider a déjà validé). */
+      emailVerifiedAt: Date | null;
+      /** Provider OAuth (`google`|`facebook`|`apple`) — dénormalisation. */
+      identityProvider: string | null;
+      /** Subject OAuth (champ `sub` ou `id`) — dénormalisation. */
+      identitySubject: string | null;
+    },
+  ): Promise<UserRow> {
+    const row = await this.queryOneAsSystem<UserRow>(
+      `INSERT INTO users
+        (full_name, email, phone_e164, password_hash, locale, status,
+          email_verified_at, identity_provider, identity_subject)
+      VALUES ($1, $2, $3, $4, $5, $6::user_status, $7, $8, $9)
+      RETURNING ${SELECT_COLUMNS}`,
+      [
+        input.fullName,
+        input.email,
+        input.phoneE164,
+        input.passwordHash,
+        input.locale,
+        input.status,
+        input.emailVerifiedAt,
+        input.identityProvider,
+        input.identitySubject,
+      ],
+    );
+    if (!row) {
+      throw new Error('users: INSERT (system) sans RETURNING');
+    }
+    return row;
+  }
+
   /**
    * Liste paginée avec filtres admin.
    *

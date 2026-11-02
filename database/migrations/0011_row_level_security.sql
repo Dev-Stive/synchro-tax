@@ -72,3 +72,39 @@ CREATE POLICY tenant_isolation ON access_grants
 
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 CREATE POLICY own_notifications ON notifications USING (user_id = app_user_id()) WITH CHECK (true);
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- RLS pour user_identity_providers (multi-provider OAuth)
+-- ═══════════════════════════════════════════════════════════════════════════
+-- ⚠️ Contrairement aux tables org-scoped, cette table est USER-scoped
+--    (`user_id = app_user_id()`). Un utilisateur ne voit/modifie QUE ses
+--    propres liens.
+--
+-- ═══════════════════════════════════════════════════════════════════════════
+
+ALTER TABLE user_identity_providers ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY user_identity_providers_select_self
+  ON user_identity_providers
+  FOR SELECT
+  TO guc_app
+  USING (user_id = app_user_id());
+
+CREATE POLICY user_identity_providers_insert_self
+  ON user_identity_providers
+  FOR INSERT
+  TO guc_app
+  WITH CHECK (user_id = app_user_id());
+
+CREATE POLICY user_identity_providers_update_self
+  ON user_identity_providers
+  FOR UPDATE
+  TO guc_app
+  USING (user_id = app_user_id())
+  WITH CHECK (user_id = app_user_id());
+
+CREATE POLICY user_identity_providers_delete_self
+  ON user_identity_providers
+  FOR DELETE
+  TO guc_app
+  USING (user_id = app_user_id());

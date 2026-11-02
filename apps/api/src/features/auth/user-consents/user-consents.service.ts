@@ -218,6 +218,55 @@ export class UserConsentsService {
     return this.toRecordResponse(afterConflict, true);
   }
 
+  /**
+   * Enregistre TOUS les consentements courants pour un utilisateur —
+   * helper de commodité pour les flows d'inscription automatique (OAuth
+   * signup, USSD signup) où l'acceptation est implicite (mention affichée
+   * sous le bouton côté frontend).
+   *
+   * **Comportement** — pour chaque `ConsentType` de `CONSENT_TYPES`,
+   * appelle `recordConsent()` avec la version courante
+   * (`CURRENT_DOCUMENT_VERSIONS[consent]`). Bénéficie de l'idempotence
+   * de `recordConsent()` (re-appel = no-op, jamais 409).
+   *
+   * **Séquence en cas d'échec partiel** — si le 1er `recordConsent()`
+   * réussit et le 2ᵉ échoue (panne réseau), l'utilisateur a un
+   * consentement `terms_of_use` mais pas `personal_data_processing`. Il
+   * peut re-tenter via `POST /v1/me/consents` (idempotent — la première
+   * ligne sera retrouvée). Pas de transaction requise (l'append-only
+   * protège contre les doublons).
+   *
+   * ⚠️ **Utilisé par** :
+   *   - `OAuthCallbackUseCase.handleNewUser()` — création compte OAuth-only ;
+   *   - futur `UssdSignupUseCase` — création via USSD (même pattern).
+   *
+   * ⚠️ **Ne PAS utiliser pour `register.use-case.ts`** — le register
+   *    password reçoit `acceptedConsents` EXPLICITEMENT validés (versions
+   *    précises fournies par le client, `assertConsentsCurrent()` refuse
+   *    les versions obsolètes). Cette méthode-ci force les versions
+   *    courantes — adaptée uniquement aux acceptations implicites.
+   *
+   * @param ctx    Contexte tenant (RLS : `user_id = app.user_id`)
+   * @param userId UUID de l'utilisateur (peut être `ctx.userId` ou un
+   *               user créé dans la même transaction si `ctx.userId`
+   *               n'est pas encore posé — voir OAuthCallbackUseCase)
+   */
+  async recordCurrentConsents(
+    ctx: TenantContext,
+    userId: string,
+  ): Promise<void> {
+    for (const consent of CONSENT_TYPES) {
+      await this.recordConsent(ctx, userId, {
+        consent,
+        documentVersion: CURRENT_DOCUMENT_VERSIONS[consent],
+      });
+    }
+    this.logger.log(
+      `Consentements courants enregistrés (user=${userId}, ` +
+        `types=${CONSENT_TYPES.join(',')})`,
+    );
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // HELPER CROSS-USE-CASE
   // ══════════════════════════════════════════════════════════════════════════

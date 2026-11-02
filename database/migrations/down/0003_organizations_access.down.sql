@@ -29,3 +29,4 @@ DROP TABLE IF EXISTS organization_verifications CASCADE;
 DROP TABLE IF EXISTS organizations CASCADE;
 DROP TABLE IF EXISTS currencies CASCADE;
 DROP FUNCTION IF EXISTS organization_close_pending_invitations() CASCADE;
+DROP FUNCTION IF EXISTS sync_ensure_currency(char(3), text, smallint) CASCADE;
