@@ -21,7 +21,7 @@ import { Injectable } from '@nestjs/common';
 
 /** Worker `webhook-delivery` — job BullMQ idempotent. */
 @Injectable()
-export class WebhookDeliveryWorker {
+export class WebhookDeliveryCron {
   /**
    * Traite un job (idempotent : un rejeu ne produit pas deux effets).
    */

@@ -1,13 +1,13 @@
 /**
- * Rôle : Purge (suppression physique) : user_sessions expirées, verification_challenges consommés +7j, api_idempotency_keys expirées, oauth_authorization_codes expirés, webhook_deliveries delivered +30j.
+ * Rôle : Publie les outbox_events non publiés vers Redis (SKIP LOCKED), marque published_at, tolère les rejeux (idempotence par dedupe_key).
  *
  * Dépend de :
  *   - apps/api/src/database/tenant-context.ts
  *
- * Ressources DB touchées : user_sessions, verification_challenges, api_idempotency_keys, oauth_authorization_codes, webhook_deliveries
+ * Ressources DB touchées : outbox_events
  *
  * À implémenter :
- *   - @Injectable() export class ExpiryPurgerWorker
+ *   - @Injectable() export class OutboxPublisherWorker
  *   - async process(): Promise<void>
  *
  * À respecter :
@@ -15,13 +15,13 @@
  *   - Verrou SKIP LOCKED pour éviter les doublons en concurrence.
  *   - Logs structurés (pino), sans PII ni secret.
  *
- * Migrations d'origine : 0002_identity, 0009_platform, 0020_app_platform
+ * Migrations d'origine : 0009_platform
  */
 import { Injectable } from '@nestjs/common';
 
-/** Worker `expiry-purger` — job BullMQ idempotent. */
+/** Worker `outbox-publisher` — job BullMQ idempotent. */
 @Injectable()
-export class ExpiryPurgerWorker {
+export class OutboxPublisherCron {
   /**
    * Traite un job (idempotent : un rejeu ne produit pas deux effets).
    */

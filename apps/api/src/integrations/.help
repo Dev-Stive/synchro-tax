@@ -1366,10 +1366,10 @@ export class IntegrationsModule {}
 
 | Worker | Utilisation |
 |---|---|
-| `payment-reconciler.worker.ts` | `execute({ capability: 'payment.status', ... })` pour les tentatives `pending` |
-| `notification-dispatcher.worker.ts` | `execute({ capability: 'messaging.sms.send', ... })` |
-| `exchange-rate-sync.worker.ts` | `execute({ capability: 'fx.rates.fetch', ... })` |
-| `obligation-generator.worker.ts` | *(indirect — génère des obligations qui déclencheront des notifications)* |
+| `payment-reconciler.cron.ts` | `execute({ capability: 'payment.status', ... })` pour les tentatives `pending` |
+| `notification-dispatcher.cron.ts` | `execute({ capability: 'messaging.sms.send', ... })` |
+| `sync-exchange-rates.cron.ts` | `execute({ capability: 'fx.rates.fetch', ... })` |
+| `obligation-generator.cron.ts` | *(indirect — génère des obligations qui déclencheront des notifications)* |
 
 ### 3.9 — `AppModule`
 

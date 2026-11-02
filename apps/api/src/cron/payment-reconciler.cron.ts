@@ -1,13 +1,13 @@
 /**
- * Rôle : Vérifie verify_audit_chain() toutes les 5 min. Alerte si la chaîne est rompue (suppression ou altération d'un audit_event).
+ * Rôle : Interroge les prestataires pour les tentatives en created/pending expirées. Confirme ou échoue via la réponse officielle (jamais de faux succès).
  *
  * Dépend de :
- *   - apps/api/src/database/tenant-context.ts
+ *   - apps/api/src/integrations/route-executor.ts
  *
- * Ressources DB touchées : audit_events
+ * Ressources DB touchées : payment_attempts, payment_events
  *
  * À implémenter :
- *   - @Injectable() export class AuditChainVerifierWorker
+ *   - @Injectable() export class PaymentReconcilerWorker
  *   - async process(): Promise<void>
  *
  * À respecter :
@@ -15,13 +15,13 @@
  *   - Verrou SKIP LOCKED pour éviter les doublons en concurrence.
  *   - Logs structurés (pino), sans PII ni secret.
  *
- * Migrations d'origine : 0009_platform
+ * Migrations d'origine : 0008_payments_links
  */
 import { Injectable } from '@nestjs/common';
 
-/** Worker `audit-chain-verifier` — job BullMQ idempotent. */
+/** Worker `payment-reconciler` — job BullMQ idempotent. */
 @Injectable()
-export class AuditChainVerifierWorker {
+export class PaymentReconcilerCron {
   /**
    * Traite un job (idempotent : un rejeu ne produit pas deux effets).
    */

@@ -6,35 +6,50 @@
  * et retombe sur un fallback (manuel ou queue) si aucun adaptateur ne
  * réussit.
  *
- * Dépend de :
- *   - `apps/api/src/database/tenant-context.ts` (TenantContextRunner)
- *   - `apps/api/src/integrations/integration-adapter.ts` (types + tokens)
- *   - `@nestjs/common` (Injectable, Inject, Optional, Logger)
+ * ⚠️ **DEUX MODES D'EXÉCUTION** :
  *
- * Ressources DB touchées :
- *   - `integration_subscriptions` (lecture — droit d'usage de l'org)
- *   - `integration_plans` (lecture — capacités couvertes par le plan)
- *   - `integration_routes` (lecture — ordre des routes)
- *   - `integration_capabilities` (lecture — timeout, retries, breaker)
- *   - `integration_connections` (lecture — base URL, secret_ref, provider)
- *   - `integration_providers` (lecture — code provider → adapter lookup)
- *   - `integration_health` (lecture/écriture — état du circuit breaker)
- *   - `integration_exchanges` (écriture — journal append-only)
+ *    1. **User mode** (défaut, `skipSubscriptionCheck: false` ou absent)
+ *       — un utilisateur authentifié (ou une feature métier) demande une
+ *       capacité. Le contexte :
+ *         - `organizationId` = l'org active du user (`ctx.organizationId`)
+ *         - `capability` = ex. `payment.collect`, `tax.declaration.submit`
+ *       Le gate payant s'applique : sans souscription active couvrant la
+ *       capacité → `outcome='failed'` (`reason='no_subscription'` ou
+ *       `'capability_not_covered'`).
  *
- * Modèle add-ons (0023) — règles d'or :
- *   - **Une organisation n'exécute rien sans souscription active** à un
- *     provider (`integration_subscriptions.status = 'active'`, non
- *     expirée) dont le plan (`integration_plans`) inclut la capacité
- *     demandée dans `included_capabilities`.
- *   - **Aucune organisation ne crée de connexion** : toutes les connexions
- *     sont plateforme. Le champ `connection.organizationId` est toujours
- *     `null`.
- *   - Si l'org n'a **aucune** souscription active → `outcome='failed'`
- *     avec `reason='no_subscription'`, sans essayer aucune route.
- *   - Si l'org a des souscriptions mais **aucune ne couvre la capacité**
- *     → `outcome='failed'` avec `reason='capability_not_covered'`.
- *   - Sinon, seules les routes pointant vers un provider souscrit ET
- *     couvert par le plan sont exécutées. Le fallback reste possible.
+ *    2. **System mode** (`skipSubscriptionCheck: true`)
+ *       — un JOB SYSTÈME plateforme (cron, admin batch) demande une
+ *       capacité qui alimente la base de façon GLOBALE. Le contexte :
+ *         - `organizationId` = nil UUID (`00000000-0000-0000-0000-000000000000`)
+ *         - `capability` = ex. `fx.rates.fetch` (sync FX 6h UTC)
+ *       AUCUN gate de souscription — les routes plateforme
+ *       (`organization_id IS NULL`) sont toutes éligibles. Le check
+ *       `access_confirmed` (contrat provider) et le circuit breaker
+ *       RESTENT actifs (on ne peut PAS appeler une API sans contrat).
+ *
+ *    ⚠️ **`skipSubscriptionCheck: true` est INTERNAL-ONLY** — jamais
+ *    depuis un contrôleur HTTP (le guard d'auth ne peut pas valider
+ *    un "système"). Un user authentifié qui forcerait ce flag côté
+ *    requête contournerait le paywall. C'est au code serveur (worker,
+ *    job) de le passer en dur.
+ *
+ * ⚠️ **Modèle add-ons (0023) — règles d'or** :
+ *    - **Une organisation n'exécute rien sans souscription active** à un
+ *      provider (`integration_subscriptions.status = 'active'`, non
+ *      expirée) dont le plan (`integration_plans`) inclut la capacité
+ *      demandée dans `included_capabilities`.
+ *    - **Aucune organisation ne crée de connexion** : toutes les connexions
+ *      sont plateforme. Le champ `connection.organizationId` est toujours
+ *      `null`.
+ *    - Si l'org n'a **aucune** souscription active → `outcome='failed'`
+ *      avec `reason='no_subscription'`, sans essayer aucune route.
+ *    - Si l'org a des souscriptions mais **aucune ne couvre la capacité**
+ *      → `outcome='failed'` avec `reason='capability_not_covered'`.
+ *    - Sinon, seules les routes pointant vers un provider souscrit ET
+ *      couvert par le plan sont exécutées. Le fallback reste possible.
+ *    - **En system mode**, on saute la vérification de souscription et
+ *      on charge TOUTES les routes plateforme — le fallback reste aussi
+ *      possible.
  *
  * À respecter :
  *   - **Jamais de faux succès** : `status='confirmed'` seulement si
@@ -54,9 +69,29 @@
  *     `reject_mutation`). Best-effort : un échec d'INSERT ne bloque pas
  *     l'exécution.
  *   - **Correlation** : `correlationId` propagé dans tous les échanges.
+ *   - **Logs mode système** : chaque appel `skipSubscriptionCheck=true`
+ *     est loggué en `log` (niveau normal) avec préfixe `[SYSTEM MODE]`
+ *     pour auditabilité — visibilité ops en un `grep`.
  *
- * Migrations d'origine : 0009_platform, 0015_integration_routing,
- *   0023_integration_addons (souscriptions, plans, refactor connections)
+ * Dépend de :
+ *   - `apps/api/src/database/tenant-context.ts` (`TenantContextRunner`)
+ *   - `apps/api/src/integrations/integration-adapter.ts` (types + tokens)
+ *   - `@nestjs/common` (`Injectable`, `Inject`, `Optional`, `Logger`)
+ *
+ * Ressources DB touchées :
+ *   - `integration_subscriptions` (lecture — SEULEMENT en user mode)
+ *   - `integration_plans` (lecture — SEULEMENT en user mode)
+ *   - `integration_routes` (lecture — toujours)
+ *   - `integration_capabilities` (lecture — toujours)
+ *   - `integration_connections` (lecture — toujours)
+ *   - `integration_providers` (lecture — toujours)
+ *   - `integration_health` (lecture/écriture — toujours)
+ *   - `integration_exchanges` (écriture — toujours)
+ *
+ * Migrations d'origine :
+ *   - `0009_platform`
+ *   - `0015_integration_routing`
+ *   - `0023_integration_addons` (souscriptions, plans, refactor connections)
  */
 
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
@@ -85,14 +120,24 @@ export interface ExecuteInput {
   /**
    * Code de la capacité (`payment.collect`, `tax.declaration.submit`, …).
    * DOIT exister dans `integration_capability_types` ET être inclus dans
-   * `included_capabilities` d'au moins un plan souscrit par l'org.
+   * `included_capabilities` d'au moins un plan souscrit par l'org
+   * (user mode) — ou dans les routes plateforme (system mode).
    */
   readonly capability: string;
 
   /**
    * UUID de l'organisation requérante.
-   * Utilisé pour : (1) vérifier la souscription, (2) filtrer les routes
-   * org-spécifiques, (3) la RLS.
+   *
+   * - **User mode** : l'org active du user (`ctx.organizationId`).
+   *   Sert à filtrer les souscriptions et les routes org-spécifiques.
+   * - **System mode** : `SYSTEM_ORGANIZATION_ID`
+   *   (`00000000-0000-0000-0000-000000000000`). Aucune route
+   *   org-spécifique ne matchera (aucune org ne porte cet UUID), seules
+   *   les routes plateforme (`organization_id IS NULL`) sont retenues.
+   *
+   * Utilisé pour : (1) vérifier la souscription en user mode, (2)
+   * filtrer les routes org-spécifiques dans les deux modes, (3) la RLS
+   * (mais les tables de référence sont globales — RLS = TRUE).
    */
   readonly organizationId: string;
 
@@ -122,6 +167,34 @@ export interface ExecuteInput {
    * Si absent, un UUID v4 est généré.
    */
   readonly correlationId?: string;
+
+  /**
+   * ⚠️ **INTERNAL — bypass de la vérification de souscription**.
+   *
+   * Réservé **exclusivement** aux appels SYSTÈME plateforme :
+   *   - `SyncExchangeRatesWorker` (@Cron 6h UTC, capability `fx.rates.fetch`)
+   *   - futurs jobs d'administration (audit, cleanup)
+   *
+   * **JAMAIS depuis un contrôleur HTTP** — un user authentifié ne doit
+   * pas pouvoir contourner le paywall (le guard HTTP ne "connaît" pas
+   * cette notion de système). Le flag doit être hardcodé par un worker
+   * ou un use-case interne, jamais propagé depuis `req.body` /
+   * `req.query` / `req.params`.
+   *
+   * Comportement :
+   *   - `false` (défaut) → flow normal : exige une souscription active
+   *     couvrant `capability`. Retour `failed/no_subscription` ou
+   *     `failed/capability_not_covered` sinon.
+   *   - `true` → charge TOUTES les routes plateforme (`organization_id
+   *     IS NULL`, `is_enabled = true`), ignore les souscriptions.
+   *     Le check `access_confirmed` (contrat provider) reste actif.
+   *     Le circuit breaker reste actif. Les retry/timeout restent
+   *     actifs. Seul le gate payant saute.
+   *
+   * Log : chaque appel en system mode est tracé en `log` (niveau
+   * normal) avec préfixe `[SYSTEM MODE]` pour auditabilité ops.
+   */
+  readonly skipSubscriptionCheck?: boolean;
 }
 
 /**
@@ -161,10 +234,15 @@ export type ExecuteOutcome = 'confirmed' | 'pending' | 'failed' | 'fallback';
 /**
  * Raison d'un échec — aide au diagnostic sans changer l'`outcome`.
  *
- * - `no_subscription`       : l'org n'a aucune souscription active.
- * - `capability_not_covered`: aucune souscription ne couvre la capacité.
- * - `no_route`              : aucune route ne correspond (routes désactivées).
- * - `all_routes_failed`     : au moins une route exécutée, toutes ont échoué.
+ * - `no_subscription`       : l'org n'a aucune souscription active
+ *                             (user mode uniquement).
+ * - `capability_not_covered`: aucune souscription ne couvre la capacité
+ *                             (user mode uniquement).
+ * - `no_route`              : aucune route ne correspond (routes
+ *                             désactivées, ou aucun adaptateur
+ *                             enregistré — les deux modes).
+ * - `all_routes_failed`     : au moins une route exécutée, toutes ont
+ *                             échoué (les deux modes).
  */
 export type ExecuteFailureReason =
   | 'no_subscription'
@@ -277,12 +355,29 @@ export class RouteExecutor {
   /**
    * Exécute la chaîne de routes pour une capacité donnée.
    *
+   * **Deux modes** (voir JSDoc `ExecuteInput.skipSubscriptionCheck`) :
+   *
+   *   1. **User mode** (défaut) — charge les souscriptions actives de
+   *      l'org, filtre celles couvrant la capacité, ne garde que les
+   *      routes des providers souscrits. Échec `no_subscription` /
+   *      `capability_not_covered` si gate non satisfait.
+   *
+   *   2. **System mode** (`skipSubscriptionCheck: true`) — saute la
+   *      vérification de souscription, charge TOUTES les routes
+   *      plateforme (`organization_id IS NULL`). Utilisé par les
+   *      workers/jobs qui alimentent la base de façon globale (ex. sync
+   *      FX 6h UTC qui bénéficie à toutes les orgs, qu'elles aient
+   *      souscrit ou non — c'est l'ACCÈS à la conversion qui est
+   *      payant, pas la sync elle-même).
+   *
    * Séquence :
-   *   1. Charge les souscriptions actives de l'org (avec `included_capabilities`
-   *      de leur plan).
-   *   2. Filtre celles qui couvrent la capacité demandée.
-   *   3. Charge les routes correspondantes (filtrées par providers souscrits).
-   *   4. Exécute les routes dans l'ordre de priorité, avec retries et breaker.
+   *   1. Charge les souscriptions (user mode uniquement).
+   *   2. Filtre celles qui couvrent la capacité (user mode uniquement).
+   *   3. Charge les routes correspondantes (filtrées par providers
+   *      souscrits en user mode, toutes les routes plateforme en system
+   *      mode).
+   *   4. Exécute les routes dans l'ordre de priorité, avec retries et
+   *      breaker.
    *   5. Applique la fallback si toutes les routes ont échoué.
    *
    * @param input Capacité + payload + contexte
@@ -292,52 +387,78 @@ export class RouteExecutor {
     const correlationId = input.correlationId ?? crypto.randomUUID();
     const attempts: RouteAttempt[] = [];
 
-    // ── 1. Charge les souscriptions actives ───────────────────────────
-    const subscriptions = await this.getActiveSubscriptions(
-      input.organizationId,
-    );
+    // ── 0. Détermine le mode : user (gate subscription) ou system (bypass)
+    //
+    //    `providerIds` est :
+    //      - un tableau d'UUIDs (user mode) → filtre `ip.id = ANY($4)`
+    //      - `null` (system mode) → filtre `$4 IS NULL` → toutes les
+    //        routes plateforme passent
+    let providerIds: readonly string[] | null = null;
 
-    if (subscriptions.length === 0) {
-      this.logger.warn(
-        `Aucune souscription active (org=${input.organizationId}, capability="${input.capability}")`,
+    if (input.skipSubscriptionCheck === true) {
+      // ── SYSTEM MODE — bypass le gate payant ─────────────────────────
+      this.logger.log(
+        `[SYSTEM MODE] Skip subscription check — ` +
+          `capability="${input.capability}", org=${input.organizationId}`,
       );
-      return {
-        outcome: 'failed',
-        reason: 'no_subscription',
-        attempts,
-        correlationId,
-      };
+      // `providerIds` reste null → loadRoutes chargera toutes les routes
+      // plateforme (`organization_id IS NULL`).
+    } else {
+      // ── USER MODE — flow normal avec gate ───────────────────────────
+      const subscriptions = await this.getActiveSubscriptions(
+        input.organizationId,
+      );
+
+      if (subscriptions.length === 0) {
+        this.logger.warn(
+          `Aucune souscription active (org=${input.organizationId}, ` +
+            `capability="${input.capability}")`,
+        );
+        return {
+          outcome: 'failed',
+          reason: 'no_subscription',
+          attempts,
+          correlationId,
+        };
+      }
+
+      const covering = subscriptions.filter((s) =>
+        s.included_capabilities.includes(input.capability),
+      );
+      if (covering.length === 0) {
+        this.logger.warn(
+          `Souscriptions actives (${subscriptions.length}) mais aucune ne ` +
+            `couvre "${input.capability}" (org=${input.organizationId})`,
+        );
+        return {
+          outcome: 'failed',
+          reason: 'capability_not_covered',
+          attempts,
+          correlationId,
+        };
+      }
+
+      providerIds = covering.map((s) => s.provider_id);
     }
 
-    // ── 2. Vérifie qu'au moins une souscription couvre la capacité ────
-    const covering = subscriptions.filter((s) =>
-      s.included_capabilities.includes(input.capability),
-    );
-    if (covering.length === 0) {
-      this.logger.warn(
-        `Souscriptions actives (${subscriptions.length}) mais aucune ne couvre "${input.capability}" (org=${input.organizationId})`,
-      );
-      return {
-        outcome: 'failed',
-        reason: 'capability_not_covered',
-        attempts,
-        correlationId,
-      };
-    }
-
-    const subscribedProviderIds = covering.map((s) => s.provider_id);
-
-    // ── 3. Charge les routes applicables ──────────────────────────────
+    // ── 1. Charge les routes applicables ──────────────────────────────
+    //
+    //    - User mode : `providerIds` = UUIDs des providers souscrits →
+    //      seules les routes de ces providers passent.
+    //    - System mode : `providerIds` = null → toutes les routes
+    //      plateforme passent (`$4 IS NULL OR ip.id = ANY($4)`).
     const routes = await this.loadRoutes(
       input.capability,
       input.organizationId,
       input.countryCode,
-      subscribedProviderIds,
+      providerIds,
     );
 
     if (routes.length === 0) {
       this.logger.warn(
-        `Aucune route pour capability="${input.capability}" org=${input.organizationId} (providers=${subscribedProviderIds.length})`,
+        `Aucune route pour capability="${input.capability}" ` +
+          `org=${input.organizationId} ` +
+          `(mode=${input.skipSubscriptionCheck ? 'system' : 'user'})`,
       );
       return {
         outcome: 'failed',
@@ -347,12 +468,12 @@ export class RouteExecutor {
       };
     }
 
-    // ── 4. Parcourt les routes dans l'ordre ───────────────────────────
+    // ── 2. Parcourt les routes dans l'ordre ───────────────────────────
     let routeStep = 0;
     for (const route of routes) {
       routeStep++;
 
-      // ── 4a. Étape de fallback → on s'arrête ici ───────────────────
+      // ── 2a. Étape de fallback → on s'arrête ici ───────────────────
       if (route.capability_id === null) {
         const kind = (route.fallback_kind ?? 'manual') as 'manual' | 'queue';
         await this.logExchange({
@@ -382,7 +503,7 @@ export class RouteExecutor {
         };
       }
 
-      // ── 4b. Résout l'adaptateur ───────────────────────────────────
+      // ── 2b. Résout l'adaptateur ───────────────────────────────────
       if (!route.provider_code || !route.connection_id) {
         this.logger.warn(
           `Route ${route.route_id} incomplète (provider/connection NULL) — skip`,
@@ -396,15 +517,22 @@ export class RouteExecutor {
       );
       if (!adapter) {
         this.logger.warn(
-          `Aucun adaptateur pour provider="${route.provider_code}" capability="${input.capability}" — skip`,
+          `Aucun adaptateur pour provider="${route.provider_code}" ` +
+            `capability="${input.capability}" — skip`,
         );
         continue;
       }
 
-      // ── 4c. Vérifie access_confirmed ──────────────────────────────
+      // ── 2c. Vérifie access_confirmed (contrat provider) ───────────
+      //
+      //    ⚠️ **Actif AUSSI en system mode** — le fait d'être un job
+      //    système ne dispense pas d'avoir un contrat/documentation
+      //    avec le provider. Sans `access_confirmed=true`, on ne
+      //    peut pas appeler l'API distante (risque juridique).
       if (!route.access_confirmed) {
         this.logger.warn(
-          `Connection "${route.connection_code}" non confirmée (access_confirmed=false) — skip`,
+          `Connection "${route.connection_code}" non confirmée ` +
+            `(access_confirmed=false) — skip`,
         );
         attempts.push({
           routeStep,
@@ -418,7 +546,7 @@ export class RouteExecutor {
         continue;
       }
 
-      // ── 4d. Vérifie le circuit breaker ────────────────────────────
+      // ── 2d. Vérifie le circuit breaker (actif AUSSI en system mode)
       const breaker = await this.checkBreaker(route.capability_id);
       if (breaker === 'skip') {
         attempts.push({
@@ -433,10 +561,11 @@ export class RouteExecutor {
         continue;
       }
 
-      // ── 4e. Construit le contexte d'intégration ──────────────────
-      // Depuis 0023, les connexions n'ont plus d'organization_id (elles
-      // sont toutes plateforme). On expose `null` pour signaler qu'il
-      // n'y a pas d'org propriétaire côté provider.
+      // ── 2e. Construit le contexte d'intégration ──────────────────
+      //
+      //    Depuis 0023, les connexions n'ont plus d'organization_id
+      //    (elles sont toutes plateforme). On expose `null` pour
+      //    signaler qu'il n'y a pas d'org propriétaire côté provider.
       const connection: IntegrationConnectionInfo = {
         id: route.connection_id,
         code: route.connection_code ?? '',
@@ -457,7 +586,7 @@ export class RouteExecutor {
         relatedObject: input.relatedObject,
       };
 
-      // ── 4f. Exécute avec retries ─────────────────────────────────
+      // ── 2f. Exécute avec retries ─────────────────────────────────
       const result = await this.executeRoute(
         adapter,
         context,
@@ -477,7 +606,7 @@ export class RouteExecutor {
         error: result.error?.message,
       });
 
-      // ── 4g. Succès ou pending → on retourne ──────────────────────
+      // ── 2g. Succès ou pending → on retourne ──────────────────────
       if (result.status === 'confirmed' || result.status === 'pending') {
         return {
           outcome: result.status,
@@ -487,13 +616,14 @@ export class RouteExecutor {
         };
       }
 
-      // ── 4h. Échec → passe à la route suivante ────────────────────
+      // ── 2h. Échec → passe à la route suivante ────────────────────
       this.logger.warn(
-        `Route ${routeStep} (${route.provider_code}) échouée : ${result.error?.message ?? 'unknown'}`,
+        `Route ${routeStep} (${route.provider_code}) échouée : ` +
+          `${result.error?.message ?? 'unknown'}`,
       );
     }
 
-    // ── 5. Aucune route n'a réussi, pas de fallback configurée ────────
+    // ── 3. Aucune route n'a réussi, pas de fallback configurée ────────
     return {
       outcome: 'failed',
       reason: 'all_routes_failed',
@@ -510,17 +640,21 @@ export class RouteExecutor {
    * Charge les souscriptions **actives et non expirées** d'une organisation,
    * avec les capacités couvertes par leur plan.
    *
+   * ⚠️ **Appelée UNIQUEMENT en user mode** — en system mode
+   *    (`skipSubscriptionCheck: true`), le gate est by-passé et cette
+   *    méthode n'est pas invoquée.
+   *
    * Règles de filtrage :
    *   - `status = 'active'`
    *   - `current_period_end IS NULL` (illimité) OU `current_period_end > now()`
    *
-   * ⚠️ Ne filtre PAS par capacité — c'est au caller de vérifier que
-   * `included_capabilities` contient le code demandé. Cela permet à
-   * `execute()` de distinguer « pas de souscription » de
-   * « souscription mais capacité non couverte ».
+   * ⚠️ Ne filtre PAS par capacité — c'est au caller (`execute()`) de
+   *    vérifier que `included_capabilities` contient le code demandé.
+   *    Cela permet à `execute()` de distinguer « pas de souscription »
+   *    de « souscription mais capacité non couverte ».
    *
    * ⚠️ Méthode publique — peut être appelée par les use-cases des features
-   * pour afficher la liste des add-ons actifs d'une org.
+   *    pour afficher la liste des add-ons actifs d'une org.
    *
    * @param organizationId UUID de l'organisation
    * @returns Souscriptions actives avec `included_capabilities`
@@ -556,33 +690,46 @@ export class RouteExecutor {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Charge les routes applicables depuis `integration_routes` + jointures,
-   * **filtrées par les providers souscrits**.
+   * Charge les routes applicables depuis `integration_routes` + jointures.
    *
-   * Filtre :
+   * **Deux comportements selon `providerIds`** :
+   *
+   *   - **`providerIds = [uuid1, uuid2, ...]`** (user mode) :
+   *     seules les routes pointant vers ces providers sont retournées
+   *     (clause `ip.id = ANY($4::uuid[])`). Un provider non souscrit est
+   *     exclu même si sa route est `is_enabled = TRUE`.
+   *
+   *   - **`providerIds = null`** (system mode) :
+   *     toutes les routes plateforme sont retournées (clause
+   *     `$4::uuid[] IS NULL OR ip.id = ANY($4::uuid[])` — le `IS NULL`
+   *     à gauche fait que tout passe). Les routes org-spécifiques
+   *     restent filtrées par `organization_id IS NULL` (system mode
+   *     passe l'orgId nil → aucune route org-spécifique ne matche, ce
+   *     qui est le comportement voulu).
+   *
+   * Filtre (dans les deux modes) :
    *   - `capability_code = $1`
-   *   - `is_enabled = true`
+   *   - `is_enabled = TRUE`
    *   - `country_code IS NULL OR country_code = $2`
    *   - `organization_id IS NULL OR organization_id = $3`
    *   - **Fallback steps** (`capability_id IS NULL`) → toujours retournés.
-   *   - **Real steps** → uniquement si `ic.provider_id = ANY($4::uuid[])`.
    *
-   * Si `$4 = '{}'::uuid[]` (aucun provider souscrit), seules les fallbacks
-   * sont retournées. Cas impossible en pratique : `execute()` a déjà
-   * vérifié `covering.length > 0` avant d'appeler `loadRoutes`.
+   * Si `routes.length === 0`, `execute()` renvoie `failed/no_route`.
    *
    * Tri : `priority ASC` (les plus petites priorités d'abord).
    *
    * @param capability         Code de capacité
    * @param organizationId     UUID de l'org (RLS + routes org)
    * @param countryCode        Code pays (filtre `country_code`)
-   * @param providerIds        UUIDs des providers souscrits (`integration_providers.id`)
+   * @param providerIds        UUIDs des providers souscrits (user mode)
+   *                           OU `null` (system mode → toutes les routes
+   *                           plateforme)
    */
   private async loadRoutes(
     capability: string,
     organizationId: string,
     countryCode: string | undefined,
-    providerIds: readonly string[],
+    providerIds: readonly string[] | null,
   ): Promise<RouteRow[]> {
     return this.runner.run(
       { userId: null, organizationIds: [organizationId] },
@@ -621,6 +768,7 @@ export class RouteExecutor {
              AND (r.organization_id IS NULL OR r.organization_id = $3)
              AND (
                r.capability_id IS NULL
+               OR $4::uuid[] IS NULL
                OR ip.id = ANY($4::uuid[])
              )
            ORDER BY r.priority ASC`,
@@ -637,6 +785,10 @@ export class RouteExecutor {
 
   /**
    * Évalue l'état du circuit breaker pour une capacité.
+   *
+   * ⚠️ **Actif dans les deux modes** (user et system) — un provider en
+   *    panne ne doit pas être martelé, même par un job système. Seul le
+   *    gate de souscription diffère entre les modes.
    *
    * @returns
    *   - `'proceed'` : breaker fermé → tentative normale
@@ -676,6 +828,9 @@ export class RouteExecutor {
 
   /**
    * Exécute une route avec retries bornés et timeout.
+   *
+   * ⚠️ **Logique identique dans les deux modes** (user et system) — seule
+   *    la sélection des routes (et donc les `route` passées ici) diffère.
    *
    * @param adapter       Adaptateur à appeler
    * @param context       Contexte d'intégration
@@ -899,7 +1054,8 @@ export class RouteExecutor {
       );
     } catch (err) {
       this.logger.warn(
-        `Health update success échoué (capability=${capabilityId}) : ${(err as Error).message}`,
+        `Health update success échoué (capability=${capabilityId}) : ` +
+          `${(err as Error).message}`,
       );
     }
   }
@@ -949,7 +1105,8 @@ export class RouteExecutor {
       );
     } catch (err) {
       this.logger.warn(
-        `Health update failure échoué (capability=${capabilityId}) : ${(err as Error).message}`,
+        `Health update failure échoué (capability=${capabilityId}) : ` +
+          `${(err as Error).message}`,
       );
     }
   }
@@ -963,6 +1120,10 @@ export class RouteExecutor {
    *
    * Best-effort : un échec d'INSERT est logué mais ne bloque pas
    * l'exécution (l'effet métier a déjà eu lieu côté distant).
+   *
+   * ⚠️ **Actif dans les deux modes** (user et system) — un exchange
+   *    système doit aussi être auditable. Les `correlationId` permettent
+   *    de tracer les appels cron ↔ tentatives.
    */
   private async logExchange(input: {
     connectionId: string | null;
@@ -1024,7 +1185,8 @@ export class RouteExecutor {
       );
     } catch (err) {
       this.logger.warn(
-        `Exchange log échoué (correlation=${input.correlationId}) : ${(err as Error).message}`,
+        `Exchange log échoué (correlation=${input.correlationId}) : ` +
+          `${(err as Error).message}`,
       );
     }
   }
