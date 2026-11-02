@@ -6,8 +6,70 @@ SET LOCAL search_path = public, extensions;
 
 -- ─── Devises ────────────────────────────────────────────────────────────────
 INSERT INTO currencies (code, name, minor_unit, is_enabled) VALUES
-  ('XAF', 'Franc CFA (BEAC)', 0, true)
+  ('XAF', 'Franc CFA (BEAC)', 0, true),
+  ('XOF', 'Franc CFA (BCEAO)', 0, true),
+  ('EUR', 'Euro', 2, true),
+  ('USD', 'Dollar des États-Unis', 2, true)
 ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO locales (code, name, is_rtl) VALUES
+  ('fr', 'Français', false), ('en', 'English', false), ('es', 'Español', false),
+  ('pt', 'Português', false), ('ar', 'العربية', true), ('sg', 'Sängö', false);
+
+INSERT INTO countries (code, name_fr, name_en, phone_prefix, default_currency, default_locale, timezone, is_cemac, is_ohada, is_enabled) VALUES
+  ('CM', 'Cameroun', 'Cameroon', '+237', 'XAF', 'fr', 'Africa/Douala', true, true, true),
+  ('CF', 'République centrafricaine', 'Central African Republic', '+236', 'XAF', 'fr', 'Africa/Bangui', true, true, true),
+  ('TD', 'Tchad', 'Chad', '+235', 'XAF', 'fr', 'Africa/Ndjamena', true, true, true),
+  ('CG', 'Congo', 'Republic of the Congo', '+242', 'XAF', 'fr', 'Africa/Brazzaville', true, true, true),
+  ('GQ', 'Guinée équatoriale', 'Equatorial Guinea', '+240', 'XAF', 'es', 'Africa/Malabo', true, true, true),
+  ('GA', 'Gabon', 'Gabon', '+241', 'XAF', 'fr', 'Africa/Libreville', true, true, true);
+
+INSERT INTO identifier_schemes (code, country_code, kind, label) VALUES
+  ('cm_niu', 'CM', 'tax_id', 'Numéro d''identifiant unique (NIU), Cameroun'),
+  ('ohada_rccm', NULL, 'company_registry', 'Registre du commerce et du crédit mobilier (RCCM)');
+
+INSERT INTO exchange_rates (base_currency, quote_currency, rate, rate_date, source, source_reference, is_fixed) VALUES
+  ('EUR', 'XAF', 655.9570000000, '1999-01-01', 'fixed_parity', 'Parité fixe officielle du franc CFA avec l''euro', true),
+  ('EUR', 'XOF', 655.9570000000, '1999-01-01', 'fixed_parity', 'Parité fixe officielle du franc CFA avec l''euro', true);
+
+INSERT INTO tax_authorities (country_code, code, name, kind, website_url) VALUES
+  ('CM', 'cm_dgi', 'Direction Générale des Impôts (Cameroun)', 'tax', 'https://www.impots.cm'),
+  ('GA', 'ga_dgi', 'Direction Générale des Impôts (Gabon)', 'tax', 'https://dgi.ga'),
+  ('CG', 'cg_dgid', 'Direction Générale des Impôts et des Domaines (Congo)', 'tax', NULL);
+
+
+-- Seed ~28 types couvrant les industries principales
+INSERT INTO product_types (code, label, scope, attribute_hints, sort_order) VALUES
+  ('tshirt',        'T-shirt',                'fashion',      '{"size":"select","color":"color"}', 10),
+  ('shirt',         'Chemise',                'fashion',      '{"size":"select","color":"color","fit":"select"}', 20),
+  ('pants',         'Pantalon',               'fashion',      '{"size":"select","color":"color"}', 30),
+  ('dress',         'Robe',                   'fashion',      '{"size":"select","color":"color"}', 40),
+  ('jacket',        'Veste',                  'fashion',      '{"size":"select","color":"color","matter":"select"}', 50),
+  ('shoe',          'Chaussure',              'footwear',     '{"size":"select","color":"color"}', 60),
+  ('sneaker',       'Basket',                 'footwear',     '{"size":"select","color":"color"}', 70),
+  ('sandal',        'Sandale',                'footwear',     '{"size":"select","color":"color"}', 80),
+  ('phone',         'Téléphone',              'electronics',  '{"storage":"select","color":"color"}', 90),
+  ('tablet',        'Tablette',               'electronics',  '{"storage":"select","color":"color"}', 100),
+  ('laptop',        'Ordinateur portable',    'electronics',  '{"cpu":"text","ram":"select"}', 110),
+  ('headphone',     'Casque audio',           'electronics',  '{"color":"color","wireless":"boolean"}', 120),
+  ('charger',       'Chargeur',               'electronics',  '{"power_w":"number","color":"color"}', 130),
+  ('vegetable',     'Légume',                 'food',         '{"origin":"text","bio":"boolean"}', 140),
+  ('fruit',         'Fruit',                  'food',         '{"origin":"text","bio":"boolean"}', 150),
+  ('meat',          'Viande',                 'food',         '{"cut":"select","origin":"text"}', 160),
+  ('fish',          'Poisson',                'food',         '{"species":"text","origin":"text"}', 170),
+  ('bread',         'Pain',                   'food',         '{"flour":"select","weight_g":"number"}', 180),
+  ('spice',         'Épice',                  'food',         '{"origin":"text","heat":"select"}', 190),
+  ('drink',         'Boisson',                'food',         '{"volume_ml":"number","flavor":"text"}', 200),
+  ('furniture',     'Meuble',                 'home',         '{"matter":"select","color":"color","dimensions":"text"}', 210),
+  ('kitchen_utensil','Ustensile de cuisine',  'home',         '{"matter":"select","size":"select"}', 220),
+  ('cosmetic',      'Produit cosmétique',     'beauty',       '{"volume_ml":"number","skin_type":"select"}', 230),
+  ('service_hour',  'Prestation horaire',     'service',      '{"duration_h":"number"}', 240),
+  ('service_day',   'Prestation journalière', 'service',      '{"duration_d":"number"}', 250),
+  ('service_fixed', 'Prestation forfaitaire', 'service',      '{}', 260),
+  ('digital_file',  'Fichier numérique',      'digital',      '{"file_format":"select","file_size_mb":"number"}', 270),
+  ('subscription',  'Abonnement',             'digital',      '{"duration_months":"number"}', 280)
+ON CONFLICT (code) DO NOTHING;
+
 
 -- ─── Capacités d'intégration (catalogue complet) ───────────────────────────
 -- Codes alignés sur les adaptateurs (`integration-adapter.ts` + Phase 3.8).
@@ -117,7 +179,11 @@ INSERT INTO permissions (code, scope_kind, description) VALUES
   ('platform.read_audit', 'platform', 'Consulter le journal d''audit de la plateforme'),
   ('platform.manage_anomalies', 'platform', 'Traiter les anomalies signalées'),
   ('platform.manage_integrations', 'platform', 'Configurer les connexions d''intégration'),
-  ('platform.review_apps', 'platform', 'Examiner, publier et suspendre les applications du catalogue')
+  ('platform.review_apps', 'platform', 'Examiner, publier et suspendre les applications du catalogue'),
+  ('marketplace.read', 'organization', 'Consulter le catalogue, les catégories et les attributs de l''organisation'),
+  ('marketplace.write', 'organization', 'Créer et modifier le catalogue (produits, catégories, attributs, images)'),
+  ('marketplace.publish', 'organization', 'Publier ou dépublier l''organisation dans la marketplace'),
+  ('platform.manage_marketplace', 'platform', 'Mettre en avant ou retirer des organisations de la marketplace')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO roles (code, label, scope_kind) VALUES
@@ -174,7 +240,8 @@ SELECT r.id, v.code FROM roles r
 JOIN (VALUES
   ('organization.read'), ('accounting.read'), ('accounting.write'), ('accounting.validate'), ('accounting.correct'), ('accounting.close_period'),
   ('parties.read'), ('parties.write'), ('documents.read'), ('documents.write'), ('invoices.read'), ('invoices.write'), ('invoices.issue'),
-  ('tax.read'), ('tax.calculate'), ('declarations.read'), ('declarations.prepare'), ('payroll.read'), ('payroll.write')
+  ('tax.read'), ('tax.calculate'), ('declarations.read'), ('declarations.prepare'), ('payroll.read'), ('payroll.write'),
+  ('marketplace.read'), ('marketplace.write'), ('marketplace.publish')
 ) AS v(code) ON true
 WHERE r.code = 'accountant' AND r.organization_id IS NULL
 ON CONFLICT DO NOTHING;
@@ -183,7 +250,8 @@ INSERT INTO role_permissions (role_id, permission_code)
 SELECT r.id, v.code FROM roles r
 JOIN (VALUES
   ('organization.read'), ('accounting.read'), ('accounting.write'), ('parties.read'), ('parties.write'), ('documents.read'), ('documents.write'),
-  ('invoices.read'), ('invoices.write'), ('tax.read'), ('tax.calculate'), ('declarations.read'), ('declarations.prepare')
+  ('invoices.read'), ('invoices.write'), ('tax.read'), ('tax.calculate'), ('declarations.read'), ('declarations.prepare'),
+  ('marketplace.read'), ('marketplace.write')
 ) AS v(code) ON true
 WHERE r.code = 'preparer' AND r.organization_id IS NULL
 ON CONFLICT DO NOTHING;
@@ -203,7 +271,7 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO role_permissions (role_id, permission_code)
 SELECT r.id, v.code FROM roles r
-JOIN (VALUES ('platform.manage_users'), ('platform.manage_references'), ('platform.manage_integrations'), ('platform.read_audit'), ('platform.manage_anomalies'), ('platform.review_apps')) AS v(code) ON true
+JOIN (VALUES ('platform.manage_users'), ('platform.manage_references'), ('platform.manage_integrations'), ('platform.read_audit'), ('platform.manage_anomalies'), ('platform.review_apps'), ('platform.manage_marketplace')) AS v(code) ON true
 WHERE r.code = 'platform_admin' AND r.organization_id IS NULL
 ON CONFLICT DO NOTHING;
 
@@ -270,5 +338,31 @@ INSERT INTO state_transitions (entity, from_state, to_state) VALUES
   ('support_ticket', 'open', 'resolved'),
   ('support_ticket', 'waiting_user', 'open'),
   ('support_ticket', 'waiting_user', 'resolved'),
-  ('support_ticket', 'resolved', 'open')
+  ('support_ticket', 'resolved', 'open'),
+  ('app_listing', 'draft', 'in_review'),
+  ('app_listing', 'in_review', 'draft'),
+  ('app_listing', 'in_review', 'published'),
+  ('app_listing', 'published', 'suspended'),
+  ('app_listing', 'suspended', 'published'),
+  ('app_listing', 'published', 'retired'),
+  ('app_listing', 'suspended', 'retired'),
+  ('app_installation', 'pending', 'active'),
+  ('app_installation', 'active', 'suspended'),
+  ('app_installation', 'suspended', 'active'),
+  ('app_installation', 'pending', 'uninstalled'),
+  ('app_installation', 'active', 'uninstalled'),
+  ('app_installation', 'suspended', 'uninstalled'),
+  ('journal_entry', 'draft', 'posted'),
+  ('journal_entry', 'posted', 'reversed'),
+  ('import_batch', 'uploaded', 'validated'),
+  ('import_batch', 'uploaded', 'failed'),
+  ('import_batch', 'uploaded', 'cancelled'),
+  ('import_batch', 'validated', 'applied'),
+  ('import_batch', 'validated', 'failed'),
+  ('import_batch', 'validated', 'cancelled'),
+  ('account_plan', 'draft', 'validated'),
+  ('account_plan', 'validated', 'retired'),
+  ('payroll_run', 'draft', 'finalized'),
+  ('payroll_run', 'draft', 'cancelled'),
+  ('payroll_run', 'finalized', 'cancelled')
 ON CONFLICT DO NOTHING;
