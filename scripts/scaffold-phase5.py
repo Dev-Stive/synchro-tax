@@ -355,7 +355,8 @@ FILES["apps/api/src/features/marketplace/marketplace.controller.ts"] = r'''
  * Migration d'origine : 0024
  */
 
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param,
+ParseUUIDPipe, Query } from '@nestjs/common';
 import {
   ApiOperation,
   ApiParam,

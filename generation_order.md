@@ -100,14 +100,14 @@ Ordre des features :
 
 ### 3.7 Workers (dépendent des features)
 
-57. `apps/api/src/workers/outbox-publisher.worker.ts`
-58. `apps/api/src/workers/notification-dispatcher.worker.ts`
-59. `apps/api/src/workers/payment-reconciler.worker.ts`
-60. `apps/api/src/workers/audit-chain-verifier.worker.ts`
-61. `apps/api/src/workers/expiry-purger.worker.ts`
-62. `apps/api/src/workers/obligation-generator.worker.ts`
-63. `apps/api/src/workers/exchange-rate-sync.worker.ts`
-64. `apps/api/src/workers/webhook-delivery.worker.ts`
+57. `apps/api/src/workers/outbox-publisher.cron.ts`
+58. `apps/api/src/workers/notification-dispatcher.cron.ts`
+59. `apps/api/src/workers/payment-reconciler.cron.ts`
+60. `apps/api/src/workers/audit-chain-verifier.cron.ts`
+61. `apps/api/src/workers/expiry-purger.cron.ts`
+62. `apps/api/src/workers/obligation-generator.cron.ts`
+63. `apps/api/src/workers/sync-exchange-rates.cron.ts`
+64. `apps/api/src/workers/webhook-delivery.cron.ts`
 
 Réponse — CryptoModule dans CommonModule ✅
 
