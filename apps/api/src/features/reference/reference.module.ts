@@ -163,11 +163,7 @@ import { IntegrationsModule } from '../integrations/integrations.module';
     CurrenciesService,
     ExchangeRatesService,
     CountriesService,
-    ConvertAmountUseCase,
-    // ══════════════════════════════════════════════════════════════════
-    // EXPORTS (uniquement ce qui est consommé cross-feature)
-    // ══════════════════════════════════════════════════════════════════
-    //
+
     // Consommé par invoicing, accounting, payments (Vagues ultérieures)
     // pour les conversions FX. Aucun consommateur actuel — exporté pour
     // préparer l'implémentation de ces features.
@@ -175,6 +171,7 @@ import { IntegrationsModule } from '../integrations/integrations.module';
     // Pour ajouter un nouveau consommateur (ex. `CreateOrganizationUseCase`
     // qui voudrait `CurrenciesService.findByCode`), ajouter l'export ici.
     ConvertAmountUseCase,
+    SyncExchangeRatesUseCase,
   ],
 })
 export class ReferenceModule {}

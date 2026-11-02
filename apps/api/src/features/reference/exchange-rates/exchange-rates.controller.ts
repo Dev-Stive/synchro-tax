@@ -166,28 +166,38 @@ export class ExchangeRatesController {
     return this.svc.getRate(ctx, query.base, query.quote, date);
   }
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // POST /convert — conversion de montant (via use-case)
-  // ══════════════════════════════════════════════════════════════════════════
-
+  /**
+   * POST /convert — conversion avec gate de souscription.
+   *
+   * ⚠️ **Gate** :
+   *    - `rateSource = 'fixed_parity'` → 200 (gratuit)
+   *    - `rateSource = null` (same-currency) → 200 (gratuit)
+   *    - `rateSource ∈ {'central_bank','provider','manual'}` → 403 si
+   *      aucune souscription active ne couvre `fx.rates.fetch`
+   *
+   * @throws ForbiddenException (403) `reference.fx_subscription_required`
+   */
   @Post('convert')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Convertir un montant entre deux devises',
+    summary: 'Convertir un montant (gate souscription sur taux non-fixes)',
     description:
-      'Convertit `amount` de `from` vers `to` à la date `date` ' +
-      '(défaut aujourd’hui). Algorithme 3 niveaux : same-currency → ' +
-      'taux direct → pivot EUR. Arrondi selon `currencies.minor_unit` ' +
-      'de la devise cible. 404 si aucun taux (ni direct, ni pivot).',
+      'Convertit `amount` de `from` vers `to`. **Les conversions à ' +
+      'parité fixe (ex. EUR→XAF) sont gratuites.** Les taux provenant ' +
+      'de banques centrales / providers / saisie manuelle nécessitent ' +
+      'une souscription active à un plan dont les capacités incluent ' +
+      '`fx.rates.fetch` — 403 sinon.',
   })
   @ApiBody({ type: ConvertAmountRequest })
-  @ApiResponse({
-    status: 200,
-    type: ConvertAmountResponse,
-    description: 'Montant converti',
-  })
+  @ApiResponse({ status: 200, type: ConvertAmountResponse })
   @ApiResponse({ status: 400, description: 'Body invalide' })
   @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Souscription FX absente (taux non-fixe demandé sans ' +
+      '`fx.rates.fetch` actif)',
+  })
   @ApiResponse({
     status: 404,
     description: 'Devise inconnue OU aucun taux (ni direct, ni pivot)',

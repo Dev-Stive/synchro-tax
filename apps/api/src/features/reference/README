@@ -169,8 +169,6 @@ condition).
   - `list(ctx, query)` (paginé keyset `rate_date DESC, id DESC`)
   - `insert(ctx, input)` — append-only, jamais d'UPDATE
     (trigger `exchange_rates_append_only`)
-  - `listLatestForPairs(ctx, pairs)` — optimise le sync (1 requête pour
-    N paires)
 
 **Vérification** :
 ```bash
@@ -361,7 +359,7 @@ pnpm --filter api test -- controller
     créer** ce fichier — laisser le use-case appelable programmatiquement.
 
 **Décision recommandée** : **worker only** (pas de contrôleur HTTP). Le
-sync est déclenché par un cron (`apps/api/src/workers/sync-exchange-rates.ts`
+sync est déclenché par un cron (`apps/api/src/workers/sync-exchange-rates.cron.ts`
 à créer en Vague 7). Un admin plateforme n'a pas besoin de bouton
 « sync manuel » — si besoin urgent, il peut toujours ajouter une entrée
 manuelle en base.
@@ -444,7 +442,7 @@ pnpm --filter api dev
 |---|---|---|
 | 1 | `reference.tags.ts` | 1 |
 | 2 | `platform-reference.controller.ts` + `.spec.ts` | 5bis (**optionnel**) |
-| 3 | `apps/api/src/workers/sync-exchange-rates.ts` | 7 (hors périmètre) |
+| 3 | `apps/api/src/workers/sync-exchange-rates.cron.ts` | 7 (hors périmètre) |
 
 ## Fichiers DELETE (à supprimer)
 
@@ -527,7 +525,7 @@ graphe de dépendances est strictement linéaire.
 |---|---|
 | **`reference.permissions.ts`** | ❌ **Supprimer** — read-only, global, aucune permission dans la seed |
 | **Nombre de fichiers à réécrire** | 54 (7 DTOs + 14 repos + 14 services + 4 use-cases + 14 controllers + 1 module) |
-| **Fichiers NEW** | 1 obligatoire (`reference.tags.ts`) + 1 optionnel (`platform-reference.controller.ts` si sync HTTP) + 1 hors-périmètre (`workers/sync-exchange-rates.ts` Vague 7) |
+| **Fichiers NEW** | 1 obligatoire (`reference.tags.ts`) + 1 optionnel (`platform-reference.controller.ts` si sync HTTP) + 1 hors-périmètre (`workers/sync-exchange-rates.cron.ts` Vague 7) |
 | **Vagues** | 6 (pas de Vague 0 — permissions supprimées) |
 | **Dépendances cross-feature** | Aucune (module racine) |
 | **Ordre de réécriture** | Ce module **avant** organizations, accounting, invoicing, payments, tax |

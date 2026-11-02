@@ -23,11 +23,19 @@
  *   - Ne jamais renvoyer le message PostgreSQL brut au client.
  *   - @Post() exige Idempotency-Key (via IdempotencyInterceptor).
  *   - Pagination : ?limit=50&cursor=xxx, max 200.
- *   - Le organizationId est extrait du path via @Param, jamais du body.
+ *   - Le organizationId est extrait du path via @Param,
+ParseUUIDPipe, jamais du body.
  *
  * Migrations d'origine : 0006_invoicing
  */
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 
 import { InvoiceLinesService } from './invoice-lines.service';
@@ -55,7 +63,7 @@ export class InvoiceLinesController {
   /** Détail par ID. */
   @Get(':id')
   @ApiOperation({ summary: 'Détail' })
-  async get(@Param('id') id: string) {
+  async get(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.findById({} as never, id);
   }
 }

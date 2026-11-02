@@ -1,110 +1,77 @@
 /**
  * Rôle : Cas d'usage **worker** de synchronisation des taux de change.
- * Récupère les taux pour toutes les paires `(currency, XAF)` via le
- * système d'intégration (`RouteExecutor` + capability `fx.rates.fetch`),
- * puis insère les nouveaux taux (append-only strict). Déclenché par un
- * cron (`apps/api/src/workers/sync-exchange-rates.ts`, Vague 7) — PAS
- * d'endpoint HTTP direct dans ce module (voir plan).
+ * Récupère les taux via `RouteExecutor` (system mode, sans gate de
+ * souscription) puis les insère en append-only dans `exchange_rates`.
+ * Crée automatiquement les devises manquantes (via
+ * `sync_ensure_currency`, `SECURITY DEFINER`, migration `0016`).
  *
- * ⚠️ **Worker-only — pas d'exposition HTTP** dans `reference.module.ts`.
- *    Le plan autorise un contrôleur admin plateforme OPTIONNEL
- *    (`PlatformReferenceController`, Vague 5bis) si un déclenchement
- *    manuel est souhaité — ce use-case est réutilisé tel quel dans ce
- *    cas.
+ * ⚠️ **Trigger** : `SyncExchangeRatesWorker` (`@Cron 0 6 * * *`).
+ *    Aucune exposition HTTP dans ce use-case.
  *
- * ⚠️ **Append-only strict — `updated` toujours 0** : la table
- *    `exchange_rates` a un trigger `exchange_rates_append_only` qui
- *    refuse UPDATE et DELETE. Une correction = INSERT d'un nouveau
- *    taux à une `rate_date` différente. Le champ `updated` du retour
- *    est donc **constamment 0** (documenté pour que les clients ne
- *    soient pas surpris).
+ * ⚠️ **System mode** — l'appel `RouteExecutor.execute({ ...,
+ *    skipSubscriptionCheck: true })` charge TOUTES les routes
+ *    plateforme (`integration_routes.organization_id IS NULL`). Le
+ *    sync alimente la base POUR TOUTES LES ORGS — ce n'est PAS une
+ *    opération payante. L'accès payant se fait à la CONVERSION (voir
+ *    `ConvertAmountWithSubscriptionUseCase`).
  *
- * ⚠️ **Pas de ré-invention des concepts d'intégration** — on réutilise
- *    `RouteExecutor.execute()` (Vague 3.5) qui fournit déjà :
- *    - Circuit breaker par capacité (`integration_health`)
- *    - Retry borné avec backoff exponentiel
- *    - Fallback (manuel / queue)
- *    - Journalisation `integration_exchanges` (append-only)
- *    - Sélection du bon adaptateur selon `integration_routes`
- *    Le use-case ne parle PAS directement aux adaptateurs — il appelle
- *    `execute()` avec la capability `fx.rates.fetch`.
+ * ⚠️ **Append-only strict** — `updated` toujours 0 (trigger DB
+ *    `exchange_rates_append_only` rejette UPDATE/DELETE).
  *
- * ⚠️ **Contrat `providerReference`** (fixé par ce use-case, à respecter
- *    par `FxRatesProviderAdapter` en Phase 3.8) :
- *    Le `providerReference` retourné par `RouteExecutor.execute()` DOIT
- *    être une **string JSON** contenant un tableau d'objets :
+ * ⚠️ **Idempotence** — `rates.insert()` fait
+ *    `INSERT ... ON CONFLICT DO NOTHING RETURNING ...`. Si `null` →
+ *    `skipped++`, sinon `inserted++`. Pas de try/catch sur 23505.
  *
- *    ```json
- *    [
- *      {
- *        "base": "EUR",
- *        "quote": "XAF",
- *        "rate": "655.9570000000",
- *        "rateDate": "2026-01-15",
- *        "source": "central_bank",
- *        "sourceReference": "BEAC — 2026-01-15"
- *      },
- *      ...
- *    ]
- *    ```
+ * ⚠️ **Auto-création des devises** — pour chaque paire retournée par
+ *    l'adaptateur (~30 devises pour ECB), on appelle
+ *    `sync_ensure_currency(code, name, minor_unit)` (fonction
+ *    `SECURITY DEFINER`, migration `0016`). Cette fonction gère
+ *    elle-même l'idempotence (`ON CONFLICT DO NOTHING`), insère avec
+ *    `is_enabled = false` (l'admin active manuellement), et applique
+ *    les gardes (code ISO, minor_unit 0–4, name non vide).
  *
- *    Le use-case parse ce JSON, insère chaque taux, et compte. Un
- *    JSON invalide est traité comme un échec (toutes les paires
- *    finissent dans `errors[]`).
+ *    ⚠️ **Le nom est le NOM HUMAIN** (`'Dollar des États-Unis'`),
+ *    **pas le code**. Le mapping `CURRENCY_NAMES` couvre ~70 devises
+ *    principales. Pour les devises non mappées → fallback
+ *    `'Devise ${code}'` + log WARN (admin corrige via UPDATE,
+ *    feature V2).
  *
- * ⚠️ **Pré-filtrage — paires déjà synchronisées** :
- *    Avant d'appeler `RouteExecutor`, on utilise
- *    `listLatestForPairs()` pour identifier les paires déjà présentes
- *    avec `rateDate >= targetDate` → marquées `skipped` (pas de
- *    ré-appel réseau inutile).
+ * ⚠️ **`sync_ensure_currency` — pourquoi une fonction SECURITY
+ *    DEFINER ?** — la migration `0011` a fait
+ *    `REVOKE INSERT, UPDATE, DELETE ON currencies FROM guc_app`. Le
+ *    rôle `guc_app` (utilisé par l'API + worker) n'a donc AUCUN
+ *    droit d'écriture direct. La fonction s'exécute avec les
+ *    privilèges de son propriétaire (migration user), contourne le
+ *    REVOKE pour CETTE opération précise (INSERT only), et reste
+ *    inaccessible directement par `guc_app` (GRANT EXECUTE ciblé).
  *
- * ⚠️ **`SYSTEM_ORGANIZATION_ID`** — `RouteExecutor.execute()` exige
- *    un `organizationId` non-null (pour le filtrage des routes
- *    org-spécifiques). Le sync FX est **plateforme-level** (toutes les
- *    orgs bénéficient du même taux) — on passe le nil UUID
- *    `'00000000-0000-0000-0000-000000000000'` qui ne matchera aucune
- *    route org-spécifique, mais matchera toutes les routes
- *    plateforme (`organization_id IS NULL`).
+ * ⚠️ **Contrat `providerReference`** — l'adaptateur (`EcbAdapter`)
+ *    retourne `{ status: 'confirmed', providerReference:
+ *    JSON.stringify(FetchedRate[]) }`. Le use-case parse via
+ *    `parseFxPayload()`. Format invalide → échec global.
  *
- * ⚠️ **XAF = devise de référence** — si XAF n'est pas dans
- *    `currencies.listEnabled()`, c'est une **erreur de configuration**
- *    (le seed `0004_reference_data` garantit XAF activée). On lève
- *    **500** `reference.xaf_not_enabled` — ne JAMAIS ignorer
- *    silencieusement (aucune paire ne pourrait être calculée).
- *
- * ⚠️ **Gestion des conflits (23505)** — race condition possible avec
- *    une autre instance worker. Un doublon sur
- *    `(base, quote, rate_date, source)` est **compté en `skipped`**
- *    (idempotence — le taux est déjà là, c'est correct). Autres
- *    erreurs PG → ajoutées à `errors[]` sans interrompre le batch.
- *
- * ⚠️ **Provider retourné dans `errors[]`** — provient de
- *    `result.attempts[last].providerCode`. Si `RouteExecutor` n'a fait
- *    aucun essai (aucune route configurée), `provider='unknown'`.
+ * ⚠️ **Audit best-effort** — `reference.exchange_rates_synced`.
+ *    Échec d'audit = WARN, n'affecte pas le sync.
  *
  * Dépend de :
- *   - `../exchange-rates/exchange-rates.repository.ts`
- *     (`listLatestForPairs`, `insert`)
+ *   - `../exchange-rates/exchange-rates.repository.ts` (`insert`)
  *   - `../currencies/currencies.repository.ts` (`listEnabled`)
  *   - `../exchange-rates/exchange-rates.dto.ts`
- *     (`SyncExchangeRatesDto`, `SyncExchangeRatesResponse`,
- *     `ExchangeRateSource`)
- *   - `../../../integrations/route-executor.ts` (`RouteExecutor`,
- *     `ExecuteResult`, `ExecuteOutcome`)
- *   - `apps/api/src/database/tenant-context.ts` (`TenantContext` —
- *     contexte technique pour les repos)
+ *   - `../../../integrations/route-executor.ts` (`RouteExecutor`)
+ *   - `apps/api/src/database/tenant-context.ts` (`TenantContextRunner`)
  *
  * Ressources DB touchées :
- *   - `currencies` (SELECT — liste des devises actives)
- *   - `exchange_rates` (SELECT batch + INSERT multiples)
- *   - `integration_routes`, `integration_capabilities`,
- *     `integration_connections`, `integration_health`,
- *     `integration_exchanges` (via `RouteExecutor` — déjà géré)
+ *   - `currencies` (SELECT via `listEnabled` + INSERT via `sync_ensure_currency`)
+ *   - `exchange_rates` (INSERT via `rates.insert`)
+ *   - `integration_*` (via `RouteExecutor`)
+ *   - `audit_events` (INSERT best-effort)
  *
  * Migrations d'origine :
  *   - `0004_reference_data` (seed XAF + EUR→XAF fixe)
- *   - `0011_row_level_security`
+ *   - `0011_row_level_security` (REVOKE sur currencies)
+ *   - `0014_multicurrency` (ajout XOF, EUR, USD)
  *   - `0015_integration_routing`
+ *   - `0016_sync_currency_ensure` (fonction SECURITY DEFINER)
  */
 
 import {
@@ -114,6 +81,7 @@ import {
 } from '@nestjs/common';
 
 import type { TenantContext } from '../../../database/tenant-context';
+import { TenantContextRunner } from '../../../database/tenant-context';
 import { RouteExecutor } from '../../../integrations/route-executor';
 import { CurrenciesRepository } from '../currencies/currencies.repository';
 import type {
@@ -128,42 +96,151 @@ import { ExchangeRatesRepository } from '../exchange-rates/exchange-rates.reposi
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Devise de référence du système — toutes les paires synchronisées sont
- * `(currency, XAF)`. Doit être activée dans `currencies` (seed
- * `0004_reference_data` le garantit).
+ * Devise de référence du système — utilisée pour vérifier la
+ * configuration (doit être active) et comme pivot implicite.
  */
 const REFERENCE_CURRENCY = 'XAF';
 
 /**
  * Nil UUID — passé à `RouteExecutor.execute()` comme `organizationId`
- * factice. Puisque le sync est plateforme-level (pas d'org réelle),
- * ce UUID ne matchera aucune route org-spécifique
- * (`integration_routes.organization_id = $3`) mais matchera toutes les
- * routes plateforme (`organization_id IS NULL`).
+ * factice. En system mode (`skipSubscriptionCheck: true`), aucune
+ * souscription n'est vérifiée, mais le filtre `organization_id IS NULL
+ * OR organization_id = $3` reste actif sur les routes → ce UUID ne
+ * matchera aucune route org-spécifique, seules les routes plateforme
+ * passent.
  */
 const SYSTEM_ORGANIZATION_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * Capability exécutée via `RouteExecutor` — définie dans
  * `integration_capability_types` (migration `0015`).
- * Format `<domain>.<action>`.
  */
 const FX_RATES_FETCH_CAPABILITY = 'fx.rates.fetch';
 
 /**
- * Code SQLSTATE pour violation de contrainte d'unicité (`UNIQUE`
- * constraint). Levé sur
- * `exchange_rates_base_currency_quote_currency_rate_date_sourc_key`.
- * Sur un sync concurrent, ce code signifie « déjà inséré par une autre
- * instance » → skip idempotent.
+ * Mapping ISO 4217 → nom humain de la devise. Couvre ~70 devises
+ * principales (Afrique, Amériques, Europe, Asie, Moyen-Orient).
+ *
+ * ⚠️ **Volontairement partiel** — pas les 180+ devises ISO 4217.
+ *    Les devises non mappées reçoivent `'Devise ${code}'` + un WARN
+ *    (l'admin corrige via UPDATE, feature V2).
  */
-const SQLSTATE_UNIQUE_VIOLATION = '23505';
+const CURRENCY_NAMES: Readonly<Record<string, string>> = {
+  // Afrique de l'Ouest et Centrale
+  XAF: 'Franc CFA (BEAC)',
+  XOF: 'Franc CFA (BCEAO)',
+  NGN: 'Naira nigérian',
+  GHS: 'Cedi ghanéen',
+  GMD: 'Dalasi gambien',
+  GNF: 'Franc guinéen',
+  LRD: 'Dollar libérien',
+  SLL: 'Leone sierra-léonais',
+  CVE: 'Escudo cap-verdien',
+  STN: 'Dobra santoméen',
+  // Afrique de l'Est
+  KES: 'Shilling kényan',
+  TZS: 'Shilling tanzanien',
+  UGX: 'Shilling ougandais',
+  RWF: 'Franc rwandais',
+  BIF: 'Franc burundais',
+  ETB: 'Birr éthiopien',
+  SOS: 'Shilling somalien',
+  DJF: 'Franc djiboutien',
+  // Afrique australe
+  ZAR: 'Rand sud-africain',
+  ZMW: 'Kwacha zambien',
+  MWK: 'Kwacha malawite',
+  BWP: 'Pula botswanais',
+  NAD: 'Dollar namibien',
+  MZN: 'Metical mozambicain',
+  MGA: 'Ariary malgache',
+  MUR: 'Roupie mauricienne',
+  // Afrique du Nord
+  EGP: 'Livre égyptienne',
+  LYD: 'Dinar libyen',
+  TND: 'Dinar tunisien',
+  DZD: 'Dinar algérien',
+  MAD: 'Dirham marocain',
+  MRU: 'Ouguiya mauritanien',
+  // Amériques
+  USD: 'Dollar des États-Unis',
+  CAD: 'Dollar canadien',
+  MXN: 'Peso mexicain',
+  BRL: 'Réal brésilien',
+  ARS: 'Peso argentin',
+  CLP: 'Peso chilien',
+  COP: 'Peso colombien',
+  PEN: 'Sol péruvien',
+  // Europe
+  EUR: 'Euro',
+  GBP: 'Livre sterling',
+  CHF: 'Franc suisse',
+  SEK: 'Couronne suédoise',
+  NOK: 'Couronne norvégienne',
+  DKK: 'Couronne danoise',
+  PLN: 'Zloty polonais',
+  CZK: 'Couronne tchèque',
+  HUF: 'Forint hongrois',
+  RON: 'Leu roumain',
+  BGN: 'Lev bulgare',
+  TRY: 'Livre turque',
+  RUB: 'Rouble russe',
+  // Asie / Pacifique
+  JPY: 'Yen japonais',
+  CNY: 'Yuan chinois',
+  HKD: 'Dollar de Hong Kong',
+  SGD: 'Dollar singapourien',
+  KRW: 'Won sud-coréen',
+  INR: 'Roupie indienne',
+  PKR: 'Roupie pakistanaise',
+  BDT: 'Taka bangladais',
+  IDR: 'Roupie indonésienne',
+  MYR: 'Ringgit malaisien',
+  THB: 'Baht thaïlandais',
+  VND: 'Dong vietnamien',
+  PHP: 'Peso philippin',
+  AUD: 'Dollar australien',
+  NZD: 'Dollar néo-zélandais',
+  // Moyen-Orient
+  AED: 'Dirham des Émirats arabes unis',
+  SAR: 'Riyal saoudien',
+  QAR: 'Riyal qatari',
+  KWD: 'Dinar koweïtien',
+  BHD: 'Dinar bahreïni',
+  OMR: 'Rial omanais',
+  JOD: 'Dinar jordanien',
+  ILS: 'Shekel israélien',
+};
 
 /**
- * Structure attendue dans `providerReference` (voir la JSDoc en tête
- * de fichier). Documenté comme type interne pour la validation du
- * JSON parsé.
+ * Mapping ISO 4217 partiel — devises à décimales non-standard.
+ * Pour toute devise absente → `DEFAULT_MINOR_UNIT` (2).
  */
+const MINOR_UNITS_OVERRIDE: Readonly<Record<string, number>> = {
+  // 0 décimales
+  JPY: 0,
+  KRW: 0,
+  CLP: 0,
+  VND: 0,
+  ISK: 0,
+  XOF: 0,
+  XAF: 0,
+  // 3 décimales
+  BHD: 3,
+  KWD: 3,
+  OMR: 3,
+  JOD: 3,
+  TND: 3,
+  LYD: 3,
+};
+
+const DEFAULT_MINOR_UNIT = 2;
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TYPES INTERNES
+// ══════════════════════════════════════════════════════════════════════════════
+
+/** Contrat JSON de `providerReference`. */
 interface FxRatePayload {
   base: string;
   quote: string;
@@ -173,9 +250,6 @@ interface FxRatePayload {
   sourceReference: string;
 }
 
-/**
- * Entrée de `errors[]` — une erreur par (provider, paire).
- */
 interface SyncError {
   provider: string;
   pair: string;
@@ -194,237 +268,294 @@ export class SyncExchangeRatesUseCase {
     private readonly rates: ExchangeRatesRepository,
     private readonly currencies: CurrenciesRepository,
     private readonly routeExecutor: RouteExecutor,
+    private readonly runner: TenantContextRunner,
   ) {}
 
   /**
-   * Synchronise les taux de change pour toutes les paires
-   * `(currency, XAF)` à la date `dto.date` (défaut aujourd'hui).
+   * Synchronise les taux de change pour la date `dto.date` (défaut
+   * aujourd'hui UTC).
    *
-   * @param dto `{ providers?, date? }` — providers vide = tous,
-   *            date omise = aujourd'hui
-   * @returns `{ inserted, updated: 0, skipped, errors }` — `updated`
-   *          toujours 0 (append-only)
+   * @param dto `{ providers?, date? }`
+   * @returns `{ inserted, updated: 0, skipped, errors }`
    *
    * @throws InternalServerErrorException (500) si XAF n'est pas
-   *         activée dans `currencies` (erreur de configuration —
-   *         le seed doit garantir ceci)
+   *         activée dans `currencies` (config error)
    */
   async execute(dto: SyncExchangeRatesDto): Promise<SyncExchangeRatesResponse> {
-    // ── 1. Date cible ─────────────────────────────────────────────────
     const targetDate = dto.date ?? todayIso();
+    const ctx: TenantContext = { userId: null, organizationIds: [] };
 
-    // ── 2. Contexte technique (lecture + INSERT plateforme-level) ─────
-    //    userId: null — c'est un worker, pas une opération utilisateur
-    //    organizationIds: [] — les tables de référence n'utilisent PAS
-    //      app_organization_ids() dans leurs policies (globales)
-    const ctx: TenantContext = {
-      userId: null,
-      organizationIds: [],
-    };
-
-    // ── 3. Charge les devises actives ─────────────────────────────────
+    // ── 1. Vérifie XAF activée
     const enabledCurrencies = await this.currencies.listEnabled(ctx);
-
-    // ── 4. Vérifie que XAF est activée (config error si absent) ───────
-    const xaf = enabledCurrencies.find((c) => c.code === REFERENCE_CURRENCY);
-    if (!xaf) {
+    if (!enabledCurrencies.some((c) => c.code === REFERENCE_CURRENCY)) {
       throw new InternalServerErrorException({
         type: 'https://guc.cm/errors/internal',
         title: 'Configuration invalide',
         status: 500,
         detail:
-          `La devise de référence "${REFERENCE_CURRENCY}" n'est pas activée ` +
-          `dans currencies. Vérifier le seed 0004_reference_data.sql. ` +
-          `La synchronisation des taux est impossible sans devise pivot.`,
+          `La devise de référence "${REFERENCE_CURRENCY}" n'est pas ` +
+          `activée dans currencies. Vérifier le seed 0004_reference_data.sql.`,
         code: 'reference.xaf_not_enabled',
       });
     }
 
-    // ── 5. Construit les paires à synchroniser ────────────────────────
-    const allPairs = enabledCurrencies
-      .filter((c) => c.code !== REFERENCE_CURRENCY)
-      .map((c) => ({
-        baseCurrency: c.code,
-        quoteCurrency: REFERENCE_CURRENCY,
-      }));
-
-    if (allPairs.length === 0) {
-      this.logger.log(
-        `Sync FX ${targetDate} : aucune paire à synchroniser (seule XAF active)`,
-      );
-      return { inserted: 0, updated: 0, skipped: 0, errors: [] };
-    }
-
-    // ── 6. Pré-filtrage — paires déjà synchronisées ───────────────────
-    //    Si un taux existe avec rateDate >= targetDate → skip (déjà
-    //    synchronisé, pas la peine de re-appeler le provider).
-    const existingRates = await this.rates.listLatestForPairs(ctx, allPairs);
-    const existingByPair = new Map(
-      existingRates.map((r) => [
-        `${r.baseCurrency}→${r.quoteCurrency}`,
-        r.rateDate,
-      ]),
-    );
-
-    const pairsToSync = allPairs.filter((p) => {
-      const existing = existingByPair.get(
-        `${p.baseCurrency}→${p.quoteCurrency}`,
-      );
-      return !existing || existing < targetDate;
-    });
-
-    let skipped = allPairs.length - pairsToSync.length;
-
-    if (pairsToSync.length === 0) {
-      this.logger.log(
-        `Sync FX ${targetDate} : toutes les ${allPairs.length} paires déjà synchronisées — skip global`,
-      );
-      return { inserted: 0, updated: 0, skipped, errors: [] };
-    }
-
-    // ── 7. Accumulateur d'erreurs ─────────────────────────────────────
-    //    Déclaré ici (premier point d'usage en aval), jamais modifié
-    //    avant le RouteExecutor. Une entrée par (provider, paire) en
-    //    échec — n'interrompt jamais le batch (best-effort).
     const errors: SyncError[] = [];
 
-    // ── 8. Appel RouteExecutor (une seule invocation pour toutes les
-    //        paires restantes) ──────────────────────────────────────────
+    // ── 2. RouteExecutor en SYSTEM MODE
     this.logger.log(
-      `Sync FX ${targetDate} : ${pairsToSync.length} paire(s) à récupérer ` +
-        `(providers=${dto.providers?.join(',') ?? 'all'})`,
+      `Sync FX ${targetDate} : appel RouteExecutor (providers=` +
+        `${dto.providers?.join(',') ?? 'all'}, system mode)`,
     );
 
     const execResult = await this.routeExecutor.execute({
       capability: FX_RATES_FETCH_CAPABILITY,
       organizationId: SYSTEM_ORGANIZATION_ID,
+      skipSubscriptionCheck: true,
       payload: {
-        pairs: pairsToSync,
         date: targetDate,
         providers: dto.providers ?? null,
       },
     });
 
-    // ── 9. Échec global (aucune route, ou toutes ont échoué) ──────────
-    if (execResult.outcome === 'failed' || execResult.outcome === 'fallback') {
+    // ── 3. Échec global
+    if (execResult.outcome !== 'confirmed') {
       const provider = lastProviderCode(execResult.attempts);
       const message =
         execResult.outcome === 'fallback'
-          ? `Fallback applied (${execResult.fallback?.kind}): ${execResult.fallback?.reason}`
-          : 'All routes failed';
-
-      for (const pair of pairsToSync) {
-        errors.push({
-          provider,
-          pair: `${pair.baseCurrency}→${pair.quoteCurrency}`,
-          message,
-        });
-      }
+          ? `Fallback: ${execResult.fallback?.reason ?? 'unknown'}`
+          : execResult.outcome === 'failed'
+            ? `Failed (${execResult.reason ?? 'unknown'})`
+            : `Unexpected outcome: ${execResult.outcome}`;
 
       this.logger.warn(
-        `Sync FX ${targetDate} : échec global (${execResult.outcome}) — ${pairsToSync.length} paire(s) en erreur`,
+        `Sync FX ${targetDate} : échec global (${execResult.outcome}, ` +
+          `reason=${execResult.reason ?? 'n/a'})`,
       );
-      return { inserted: 0, updated: 0, skipped, errors };
+
+      await this.auditSync({
+        targetDate,
+        providers: dto.providers,
+        inserted: 0,
+        skipped: 0,
+        errors: [{ provider, pair: '*', message }],
+      });
+
+      return {
+        inserted: 0,
+        updated: 0,
+        skipped: 0,
+        errors: [{ provider, pair: '*', message }],
+      };
     }
 
-    // ── 10. Parse de `providerReference` (contrat JSON) ────────────────
+    // ── 4. Parse providerReference
     const fetchedRates = parseFxPayload(execResult.providerReference);
     if (fetchedRates === null) {
       const provider = lastProviderCode(execResult.attempts);
-      for (const pair of pairsToSync) {
-        errors.push({
-          provider,
-          pair: `${pair.baseCurrency}→${pair.quoteCurrency}`,
-          message: `Invalid providerReference (expected JSON array of rates)`,
-        });
-      }
+      const message = 'Invalid providerReference (expected JSON array)';
       this.logger.error(
-        `Sync FX ${targetDate} : providerReference invalide (${String(execResult.providerReference).slice(0, 100)})`,
+        `Sync FX ${targetDate} : ${message} — raw=` +
+          `${String(execResult.providerReference).slice(0, 120)}`,
       );
-      return { inserted: 0, updated: 0, skipped, errors };
+      await this.auditSync({
+        targetDate,
+        providers: dto.providers,
+        inserted: 0,
+        skipped: 0,
+        errors: [{ provider, pair: '*', message }],
+      });
+      return {
+        inserted: 0,
+        updated: 0,
+        skipped: 0,
+        errors: [{ provider, pair: '*', message }],
+      };
     }
 
-    // ── 11. INSERT de chaque taux (append-only, best-effort) ──────────
-    let inserted = 0;
+    // ── 5. Création automatique des devises (SECURITY DEFINER)
+    await this.ensureCurrencies(fetchedRates);
+
+    // ── 6. INSERT de chaque taux (append-only idempotent)
     const provider = lastProviderCode(execResult.attempts);
+    let inserted = 0;
+    let skipped = 0;
 
     for (const rate of fetchedRates) {
       try {
-        await this.rates.insert(ctx, {
-          baseCurrency: rate.base,
-          quoteCurrency: rate.quote,
+        const row = await this.rates.insert({
+          baseCurrency: rate.base.toUpperCase(),
+          quoteCurrency: rate.quote.toUpperCase(),
           rate: rate.rate,
           rateDate: rate.rateDate,
           source: rate.source,
-          sourceReference: rate.sourceReference,
-          // Worker → recordedBy = null (pas d'utilisateur à l'origine)
+          sourceReference: rate.sourceReference || `${provider}:auto-sync`,
           recordedBy: null,
         });
-        inserted++;
+        if (row === null) skipped++;
+        else inserted++;
       } catch (err) {
-        const pgCode = extractPgCode(err);
-        if (pgCode === SQLSTATE_UNIQUE_VIOLATION) {
-          // Race condition : une autre instance a inséré avant nous.
-          // C'est OK — le taux est en base, c'est l'objectif.
-          skipped++;
-          this.logger.debug(
-            `Sync FX ${rate.base}→${rate.quote} ${rate.rateDate} : déjà présent (race)`,
-          );
-        } else {
-          errors.push({
-            provider,
-            pair: `${rate.base}→${rate.quote}`,
-            message: err instanceof Error ? err.message : String(err),
-          });
-          this.logger.error(
-            `Sync FX ${rate.base}→${rate.quote} ${rate.rateDate} : erreur INSERT (${pgCode ?? 'unknown'})`,
-          );
-        }
+        const message = err instanceof Error ? err.message : String(err);
+        errors.push({
+          provider,
+          pair: `${rate.base}→${rate.quote}`,
+          message,
+        });
+        this.logger.error(
+          `Sync FX ${rate.base}→${rate.quote} ${rate.rateDate} : ${message}`,
+        );
       }
     }
 
     this.logger.log(
-      `Sync FX ${targetDate} terminée : inserted=${inserted}, ` +
+      `Sync FX ${targetDate} terminé : inserted=${inserted}, ` +
         `skipped=${skipped}, errors=${errors.length}, ` +
         `provider=${provider}, correlation=${execResult.correlationId}`,
     );
 
-    // ── 12. Réponse ───────────────────────────────────────────────────
-    return {
+    await this.auditSync({
+      targetDate,
+      providers: dto.providers,
       inserted,
-      updated: 0, // append-only strict — jamais d'UPDATE
       skipped,
       errors,
-    };
+    });
+
+    return { inserted, updated: 0, skipped, errors };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // INTERNES — devises
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Crée les devises manquantes via la fonction `sync_ensure_currency`
+   * (migration `0016`).
+   *
+   * ⚠️ **Nom HUMAIN, pas le code** — le `name` inséré est le mapping
+   *    `CURRENCY_NAMES[code]` (ex. `'Dollar des États-Unis'`). Pour
+   *    les codes non mappés, fallback `'Devise ${code}'` + WARN.
+   *
+   * ⚠️ **`is_enabled = false`** — la fonction SQL insère avec
+   *    `is_enabled = false`. L'admin active explicitement avant usage
+   *    dans les écritures.
+   *
+   * ⚠️ **Idempotent** — la fonction fait `ON CONFLICT DO NOTHING`.
+   *    Un second appel ne fait rien (pas d'erreur, pas de doublon).
+   *
+   * ⚠️ **Errors par devise** — un échec sur un code (race condition,
+   *    contrainte CHECK) est loggué mais n'interrompt PAS les autres.
+   *    Les taux seront insérés si la devise existait déjà.
+   *
+   * @param rates Taux parsés (codes ISO 4217 uniquement)
+   */
+  private async ensureCurrencies(
+    rates: readonly FxRatePayload[],
+  ): Promise<void> {
+    const codes = new Set<string>();
+    for (const r of rates) {
+      const base = r.base.trim().toUpperCase();
+      const quote = r.quote.trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(base)) codes.add(base);
+      if (/^[A-Z]{3}$/.test(quote)) codes.add(quote);
+    }
+
+    for (const code of codes) {
+      try {
+        const name = CURRENCY_NAMES[code];
+        if (!name) {
+          this.logger.warn(
+            `Devise inconnue du mapping CURRENCY_NAMES : ${code} — ` +
+              `fallback name="Devise ${code}"`,
+          );
+        }
+        const effectiveName = name ?? `Devise ${code}`;
+        const minorUnit = MINOR_UNITS_OVERRIDE[code] ?? DEFAULT_MINOR_UNIT;
+
+        await this.runner.run(
+          { userId: null, organizationIds: [] },
+          async (q) => {
+            // La fonction gère elle-même l'idempotence et les gardes.
+            await q.query(`SELECT sync_ensure_currency($1, $2, $3)`, [
+              code,
+              effectiveName,
+              minorUnit,
+            ]);
+          },
+        );
+      } catch (err) {
+        this.logger.warn(
+          `ensureCurrencies(${code}) échoué : ${(err as Error).message}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Audit best-effort — action `reference.exchange_rates_synced`.
+   */
+  private async auditSync(input: {
+    targetDate: string;
+    providers: string[] | undefined;
+    inserted: number;
+    skipped: number;
+    errors: readonly SyncError[];
+  }): Promise<void> {
+    try {
+      await this.runner.run(
+        { userId: null, organizationIds: [] },
+        async (q) => {
+          await q.query(
+            `INSERT INTO audit_events
+               (actor_type, actor_user_id, organization_id, action,
+                object_type, object_id, outcome, reason, correlation_id,
+                ip_address, metadata)
+             VALUES
+               ('system', NULL, NULL, 'reference.exchange_rates_synced',
+                NULL, NULL, $1::audit_outcome, $2, NULL, NULL, $3::jsonb)`,
+            [
+              input.errors.length === 0 ? 'success' : 'failure',
+              `Synced ${input.inserted} rates for ${input.targetDate}`,
+              JSON.stringify({
+                targetDate: input.targetDate,
+                providers: input.providers ?? null,
+                inserted: input.inserted,
+                skipped: input.skipped,
+                errors: input.errors,
+              }),
+            ],
+          );
+        },
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Audit reference.exchange_rates_synced ignoré : ` +
+          `${(err as Error).message}`,
+      );
+    }
   }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// HELPERS INTERNES
+// HELPERS
 // ══════════════════════════════════════════════════════════════════════════════
 
-/** Retourne la date du jour au format ISO (YYYY-MM-DD, UTC). */
+/**
+ * Retourne la date du jour au format ISO `YYYY-MM-DD` (UTC).
+ *
+ * ⚠️ **UTC volontaire** — le worker tourne à 6h UTC, la date cible
+ *    est la date UTC du jour. Un run à 6h UTC = date du jour UTC.
+ *    Un rejeu manuel à 23h UTC = même date UTC que le run du matin
+ *    (ce qui est correct : on ne crée pas de taux "demain" avant
+ *    l'heure).
+ */
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
 /**
- * Extrait le code SQLSTATE d'une erreur `pg` (propriété `.code` sur
- * l'objet `DatabaseError`). Retourne `null` si l'erreur n'est pas
- * une erreur PG typée.
- */
-function extractPgCode(err: unknown): string | null {
-  if (typeof err === 'object' && err !== null && 'code' in err) {
-    const code = (err as { code: unknown }).code;
-    return typeof code === 'string' ? code : null;
-  }
-  return null;
-}
-
-/**
  * Retourne le `providerCode` du dernier essai effectué par
- * `RouteExecutor`. `'unknown'` si aucun essai n'a eu lieu (aucune route
- * configurée pour la capability).
+ * `RouteExecutor`. `'unknown'` si aucun essai (aucune route
+ * configurée pour la capability, ou org n'a pas de souscription).
  */
 function lastProviderCode(
   attempts: ReadonlyArray<{ providerCode: string }>,
@@ -436,9 +567,15 @@ function lastProviderCode(
 
 /**
  * Parse le `providerReference` retourné par `RouteExecutor.execute()`
- * comme un tableau de taux FX. Retourne `null` si le JSON est invalide
- * ou ne respecte pas le contrat (tableau d'objets avec les 6 champs
- * requis).
+ * comme un tableau de taux FX. Retourne `null` si :
+ *   - la chaîne est vide / absente
+ *   - le JSON est invalide (pas un tableau)
+ *   - un élément ne respecte pas le contrat (6 champs string requis)
+ *
+ * ⚠️ **Aucune validation sémantique** (rate > 0, rateDate valide,
+ *    source enum) — c'est le rôle de l'adapter (`EcbAdapter`) qui
+ *    garantit le contrat. Le repo et la DB ont leurs propres CHECK
+ *    en défense en profondeur (SQLSTATE 23514 → 409).
  */
 function parseFxPayload(
   providerReference: string | undefined,

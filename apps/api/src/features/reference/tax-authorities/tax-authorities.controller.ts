@@ -53,6 +53,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -200,7 +201,7 @@ export class TaxAuthoritiesController {
   })
   async findById(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TaxAuthorityResponse> {
     return this.svc.findById(ctx, id);
   }
@@ -259,7 +260,7 @@ export class TaxAuthoritiesController {
   @ApiResponse({ status: 404, description: 'Administration introuvable' })
   async update(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateTaxAuthoritySchema))
     body: UpdateTaxAuthorityDto,
   ): Promise<TaxAuthorityResponse> {
@@ -295,7 +296,7 @@ export class TaxAuthoritiesController {
   })
   async delete(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     return this.svc.delete(ctx, id);
   }

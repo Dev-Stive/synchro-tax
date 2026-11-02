@@ -11,8 +11,6 @@
  *      référentiels)
  *    - **`is_fixed` dérivé de `source`** — le caller ne peut pas
  *      passer un `isFixed` incohérent
- *    - **`listLatestForPairs`** utilise `DISTINCT ON` avec
- *      `unnest(...)` pour traiter N paires en 1 requête
  *
  * Stratégie :
  *   - Instanciation directe du repo avec un `TenantContextRunner`
@@ -40,12 +38,6 @@
  *     - pagination : rows > limit → nextCursor encodé base64url
  *     - dernière page : rows ≤ limit → nextCursor = null
  *     - page vide : nextCursor = null
- *   - **listLatestForPairs** :
- *     - pairs vide → early return, aucun appel SQL
- *     - 1 pair → SQL contient unnest + DISTINCT ON
- *     - N pairs → 2 arrays passés en $1, $2 (baseCurrencies,
- *       quoteCurrencies)
- *     - rows mappées telles quelles (pas de pagination)
  *   - **insert** :
  *     - happy path provider : is_fixed=false (source≠fixed_parity)
  *     - happy path fixed_parity : is_fixed=true (dérivé)
@@ -364,91 +356,6 @@ describe('ExchangeRatesRepository', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // listLatestForPairs — sync batch (DISTINCT ON + unnest)
-  // ──────────────────────────────────────────────────────────────────────
-
-  describe('listLatestForPairs', () => {
-    it('pairs vide → early return, aucun appel SQL', async () => {
-      const result = await h.repo.listLatestForPairs(ctx, []);
-
-      expect(result).toEqual([]);
-      expect(h.query).not.toHaveBeenCalled();
-      expect(h.queryOne).not.toHaveBeenCalled();
-    });
-
-    it('1 pair : SQL contient unnest + DISTINCT ON', async () => {
-      const rows = [makeRateRow()];
-      h.query.mockResolvedValue(rows);
-
-      const result = await h.repo.listLatestForPairs(ctx, [
-        { baseCurrency: 'EUR', quoteCurrency: 'XAF' },
-      ]);
-
-      expect(h.query).toHaveBeenCalledTimes(1);
-      const [, sql, params] = h.query.mock.calls[0];
-      expect(sql).toContain('DISTINCT ON (base_currency, quote_currency)');
-      expect(sql).toContain('unnest($1::char(3)[], $2::char(3)[])');
-      expect(sql).toContain('(base_currency, quote_currency) IN');
-      expect(params).toEqual([['EUR'], ['XAF']]);
-      expect(result).toEqual(rows);
-    });
-
-    it('N pairs : 2 arrays passés en $1 et $2 (baseCurrencies, quoteCurrencies)', async () => {
-      h.query.mockResolvedValue([]);
-
-      await h.repo.listLatestForPairs(ctx, [
-        { baseCurrency: 'EUR', quoteCurrency: 'XAF' },
-        { baseCurrency: 'USD', quoteCurrency: 'XAF' },
-        { baseCurrency: 'GBP', quoteCurrency: 'XAF' },
-      ]);
-
-      const [, , params] = h.query.mock.calls[0];
-      expect(params[0]).toEqual(['EUR', 'USD', 'GBP']);
-      expect(params[1]).toEqual(['XAF', 'XAF', 'XAF']);
-    });
-
-    it('ORDER BY inclut le tie-breaker is_fixed + recorded_at', async () => {
-      h.query.mockResolvedValue([]);
-
-      await h.repo.listLatestForPairs(ctx, [
-        { baseCurrency: 'EUR', quoteCurrency: 'XAF' },
-      ]);
-
-      const [, sql] = h.query.mock.calls[0];
-      const orderIdx = sql.indexOf(
-        'ORDER BY base_currency, quote_currency, rate_date DESC',
-      );
-      expect(orderIdx).toBeGreaterThan(-1);
-      const afterOrder = sql.slice(orderIdx);
-      expect(afterOrder).toContain('is_fixed DESC');
-      expect(afterOrder).toContain('recorded_at DESC');
-    });
-
-    it('rows retournées telles quelles (pas de pagination)', async () => {
-      const rows = [
-        makeRateRow({ baseCurrency: 'EUR', quoteCurrency: 'XAF' }),
-        makeRateRow({
-          id: RATE_UUID_2,
-          baseCurrency: 'USD',
-          quoteCurrency: 'XAF',
-          isFixed: false,
-          source: 'provider',
-          rate: '605.12',
-        }),
-      ];
-      h.query.mockResolvedValue(rows);
-
-      const result = await h.repo.listLatestForPairs(ctx, [
-        { baseCurrency: 'EUR', quoteCurrency: 'XAF' },
-        { baseCurrency: 'USD', quoteCurrency: 'XAF' },
-      ]);
-
-      expect(result).toHaveLength(2);
-      expect(result).toEqual(rows);
-    });
-  });
-
-  // ──────────────────────────────────────────────────────────────────────
   // insert — append-only avec is_fixed dérivé
   // ──────────────────────────────────────────────────────────────────────
 
@@ -461,7 +368,7 @@ describe('ExchangeRatesRepository', () => {
       });
       h.queryOne.mockResolvedValue(row);
 
-      const result = await h.repo.insert(ctx, {
+      const result = await h.repo.insert({
         baseCurrency: 'EUR',
         quoteCurrency: 'USD',
         rate: '1.0850000000',
@@ -483,7 +390,7 @@ describe('ExchangeRatesRepository', () => {
     it('fixed_parity : is_fixed=true (dérivé de source)', async () => {
       h.queryOne.mockResolvedValue(makeRateRow());
 
-      await h.repo.insert(ctx, {
+      await h.repo.insert({
         baseCurrency: 'EUR',
         quoteCurrency: 'XAF',
         rate: '655.9570000000',
@@ -508,7 +415,7 @@ describe('ExchangeRatesRepository', () => {
         }),
       );
 
-      await h.repo.insert(ctx, {
+      await h.repo.insert({
         baseCurrency: 'USD',
         quoteCurrency: 'XAF',
         rate: '605.1200000000',
@@ -531,7 +438,7 @@ describe('ExchangeRatesRepository', () => {
         }),
       );
 
-      await h.repo.insert(ctx, {
+      await h.repo.insert({
         baseCurrency: 'GBP',
         quoteCurrency: 'XAF',
         rate: '765.3400000000',
@@ -549,7 +456,7 @@ describe('ExchangeRatesRepository', () => {
     it('recordedBy null accepté (worker / seed)', async () => {
       h.queryOne.mockResolvedValue(makeRateRow({ recordedBy: null }));
 
-      await h.repo.insert(ctx, {
+      await h.repo.insert({
         baseCurrency: 'EUR',
         quoteCurrency: 'XAF',
         rate: '655.9570000000',
@@ -566,7 +473,7 @@ describe('ExchangeRatesRepository', () => {
     it('8 paramètres liés dans l’ordre attendu (base, quote, rate, date, source, ref, isFixed, recordedBy)', async () => {
       h.queryOne.mockResolvedValue(makeRateRow());
 
-      await h.repo.insert(ctx, {
+      await h.repo.insert({
         baseCurrency: 'EUR',
         quoteCurrency: 'XAF',
         rate: '655.9570000000',
@@ -592,7 +499,7 @@ describe('ExchangeRatesRepository', () => {
     it('cast `::numeric` sur rate, `::date` sur rateDate, `::exchange_rate_source` sur source', async () => {
       h.queryOne.mockResolvedValue(makeRateRow());
 
-      await h.repo.insert(ctx, {
+      await h.repo.insert({
         baseCurrency: 'EUR',
         quoteCurrency: 'XAF',
         rate: '655.9570000000',
@@ -611,7 +518,7 @@ describe('ExchangeRatesRepository', () => {
     it('SQL contient INSERT INTO exchange_rates + RETURNING complet', async () => {
       h.queryOne.mockResolvedValue(makeRateRow());
 
-      await h.repo.insert(ctx, {
+      await h.repo.insert({
         baseCurrency: 'EUR',
         quoteCurrency: 'XAF',
         rate: '655.9570000000',
@@ -633,7 +540,7 @@ describe('ExchangeRatesRepository', () => {
       h.queryOne.mockResolvedValue(null);
 
       await expect(
-        h.repo.insert(ctx, {
+        h.repo.insert({
           baseCurrency: 'EUR',
           quoteCurrency: 'XAF',
           rate: '655.9570000000',

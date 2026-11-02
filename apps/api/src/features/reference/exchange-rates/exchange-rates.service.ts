@@ -59,7 +59,12 @@
  *   `0011_row_level_security`
  */
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import type {
@@ -71,10 +76,18 @@ import {
   ExchangeRatesRepository,
   type ExchangeRatesRow,
 } from './exchange-rates.repository';
+import { RouteExecutor } from '../../../integrations/route-executor';
+
+const FX_RATES_FETCH_CAPABILITY = 'fx.rates.fetch';
 
 @Injectable()
 export class ExchangeRatesService {
-  constructor(private readonly repo: ExchangeRatesRepository) {}
+  private readonly logger = new Logger(ExchangeRatesService.name);
+
+  constructor(
+    private readonly repo: ExchangeRatesRepository,
+    private readonly routeExecutor: RouteExecutor,
+  ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
   // LECTURE — LISTE PAGINÉE (HTTP)
@@ -139,8 +152,8 @@ export class ExchangeRatesService {
    *    n’est publié (comportement du repo : `rate_date <= $3`).
    *
    * @param ctx           Contexte tenant
-   * @param baseCurrency  Devise de base (ex. `EUR`)
-   * @param quoteCurrency Devise de cotation (ex. `XAF`)
+   * @param base          Devise de base (ex. `EUR`)
+   * @param quote         Devise de cotation (ex. `XAF`)
    * @param date          Date de référence `YYYY-MM-DD` (borne haute
    *                      inclusive)
    * @returns Le DTO du taux le plus récent ≤ date
@@ -150,14 +163,14 @@ export class ExchangeRatesService {
    */
   async getRate(
     ctx: RequestContext,
-    baseCurrency: string,
-    quoteCurrency: string,
+    base: string,
+    quote: string,
     date: string,
   ): Promise<ExchangeRateResponse> {
     const row = await this.repo.findByCurrencyPairAndDate(
       ctx,
-      baseCurrency,
-      quoteCurrency,
+      base,
+      quote,
       date,
     );
     if (!row) {
@@ -166,12 +179,49 @@ export class ExchangeRatesService {
         title: 'Taux de change introuvable',
         status: 404,
         detail:
-          `Aucun taux pour ${baseCurrency} → ${quoteCurrency} à la ` +
+          `Aucun taux pour ${base} → ${quote} à la ` +
           `date ${date} ou avant. Un administrateur plateforme doit ` +
           `insérer un taux (worker sync ou seed).`,
         code: 'exchange_rates.not_found',
       });
     }
+
+    // Gate : seul fixed_parity est gratuit
+    if (row.source !== 'fixed_parity') {
+      if (!ctx.organizationId) {
+        // Devrait être impossible (SessionGuard + OrganizationGuard)
+        throw new ForbiddenException({
+          type: 'https://guc.cm/errors/forbidden',
+          title: 'Contexte organisation manquant',
+          status: 403,
+          detail: 'Accès aux taux non-fixes impossible sans contexte org.',
+          code: 'reference.organization_context_missing',
+        });
+      }
+      const subs = await this.routeExecutor.getActiveSubscriptions(
+        ctx.organizationId,
+      );
+      const has = subs.some((s) =>
+        s.included_capabilities.includes(FX_RATES_FETCH_CAPABILITY),
+      );
+      if (!has) {
+        this.logger.warn(
+          `Accès taux refusé (gate FX) — org=${ctx.organizationId}, ` +
+            `pair=${base}→${quote}, source=${row.source}`,
+        );
+        throw new ForbiddenException({
+          type: 'https://guc.cm/errors/forbidden',
+          title: 'Souscription FX requise',
+          status: 403,
+          detail:
+            `L’accès au taux ${base}→${quote} (source = "${row.source}") ` +
+            `nécessite une souscription active à "${FX_RATES_FETCH_CAPABILITY}". ` +
+            `Seules les parités fixes restent gratuites.`,
+          code: 'reference.fx_subscription_required',
+        });
+      }
+    }
+
     return this.toResponse(row);
   }
 

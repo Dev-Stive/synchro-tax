@@ -13,9 +13,18 @@
  *        via `exchange_rates_append_only`) — même pour un admin
  *        plateforme. La table est append-only strict.
  *
- * ⚠️ **Pas de méthode `update()` ni `delete()`** — impossible par
- *    design (trigger DB). Une correction = un nouveau taux à une
- *    `rate_date` différente. Documenté dans la JSDoc de `insert()`.
+ * ⚠️ **Append-only strict — pas de `update()` ni `delete()`** —
+ *    impossible par design (trigger DB). Une correction = un nouveau
+ *    taux à une `rate_date` différente.
+ *
+ * ⚠️ **`insert()` — point d'entrée unique d'écriture** — retourne
+ *    `ExchangeRatesRow | null` :
+ *      - Row créée → insert réussi
+ *      - `null` → conflit sur
+ *        `(base_currency, quote_currency, rate_date, source)` →
+ *        idempotence (déjà présent, pas une erreur)
+ *    Utilise `ON CONFLICT DO NOTHING RETURNING` — atomique, pas de
+ *    race entre SELECT check et INSERT.
  *
  * ⚠️ **PK = `id` (UUID)** — pas de `code` (contrairement à 4 autres
  *    référentiels). L'unicité métier est composite :
@@ -45,13 +54,18 @@
  *    `row.rateDate.toISOString().slice(0, 10)`).
  *
  * Dépend de :
- *   - `apps/api/src/database/sql-repository.ts` (`query`, `queryOne`, `execute`)
- *   - `apps/api/src/database/tenant-context.ts` (`TenantContext`, `TenantContextRunner`)
- *   - `./exchange-rates.dto.ts` (`ListExchangeRatesQuery`, `ExchangeRateSource`)
+ *   - `apps/api/src/database/sql-repository.ts` (`query`, `queryOne`)
+ *   - `apps/api/src/database/tenant-context.ts` (`TenantContext`,
+ *     `TenantContextRunner`)
+ *   - `./exchange-rates.dto.ts` (`ListExchangeRatesQuery`,
+ *     `ExchangeRateSource`)
  *
  * Ressources DB touchées : `exchange_rates`.
  *
- * Migrations d'origine : `0004_reference_data`, `0011_row_level_security`
+ * Migrations d'origine :
+ *   - `0004_reference_data` (seed EUR→XAF fixe)
+ *   - `0011_row_level_security`
+ *   - `0014_multicurrency` (XOF, EUR, USD, fonction `fx_rate`)
  */
 
 import { Injectable } from '@nestjs/common';
@@ -98,12 +112,18 @@ export interface ExchangeRatesRow {
  * Input du `insert()`. Contrairement aux autres repos, il n'y a
  * **PAS de `CreateExchangeRateDto`** dans le fichier DTO — la table
  * est append-only et l'insertion passe **exclusivement** par le
- * worker `SyncExchangeRatesUseCase`. Ce type interne reflète
- * l'insertion programmatique.
+ * worker `SyncExchangeRatesUseCase` (ou une opération admin
+ * plateforme V2). Ce type interne reflète l'insertion
+ * programmatique.
  *
- * ⚠️ `isFixed` n'est **PAS** dans ce type — il est dérivé
+ * ⚠️ **`isFixed` n'est PAS dans ce type** — il est dérivé
  *    automatiquement de `source` (fixed_parity → true) par `insert()`.
- *    Un caller ne peut pas passer une valeur incohérente.
+ *    Un caller ne peut pas passer une valeur incohérente (CHECK DB
+ *    `exchange_rates_fixed_source` → SQLSTATE 23514 si tentative).
+ *
+ * ⚠️ **`sourceReference` — CHECK DB non vide** — `char_length(btrim
+ *    (source_reference)) > 0`. Le repo substitue `'auto-sync'` si le
+ *    caller passe une chaîne vide (fallback pour les workers).
  */
 export interface InsertExchangeRateInput {
   baseCurrency: string;
@@ -113,8 +133,10 @@ export interface InsertExchangeRateInput {
   /** 'YYYY-MM-DD'. */
   rateDate: string;
   source: ExchangeRateSource;
+  /** Référence officielle (URL, publication, banque). Fallback =
+   *  `'auto-sync'` si vide. */
   sourceReference: string;
-  /** UUID de l'utilisateur qui enregistre (null si worker/seed). */
+  /** UUID de l'utilisateur qui enregistre (`null` si worker/seed). */
   recordedBy: string | null;
 }
 
@@ -171,7 +193,6 @@ function decodeRateCursor(cursor: string): { rateDate: string; id: string } {
     }
     return { rateDate: parsed.rateDate, id: parsed.id };
   } catch (err) {
-    // Remonter une erreur claire — le filtre global la traduit en 400.
     throw new Error(
       `Curseur de pagination invalide: ${err instanceof Error ? err.message : String(err)}`,
     );
@@ -186,7 +207,7 @@ function decodeRateCursor(cursor: string): { rateDate: string; id: string } {
  * Dépôt SQL de la table `exchange_rates`.
  *
  * Les requêtes utilisent les helpers de `SqlRepository` (query,
- * queryOne, execute) qui posent le contexte RLS via le runner.
+ * queryOne) qui posent le contexte RLS via le runner.
  */
 @Injectable()
 export class ExchangeRatesRepository extends SqlRepository {
@@ -204,18 +225,18 @@ export class ExchangeRatesRepository extends SqlRepository {
 
   /**
    * Cherche le taux **le plus récent** ≤ `date` pour la paire
-   * `(baseCurrency, quoteCurrency)`.
+   * `(base, quote)`.
    *
    * Utilisé par `ConvertAmountUseCase` :
-   *   1. Cherche d'abord `(from, to)` via cette méthode
+   *   1. Cherche d'abord `(from, to)` via cette méthode.
    *   2. Si absent, cherche via pivot EUR :
-   *      `(from, EUR)` et `(EUR, to)` (deux appels supplémentaires)
-   *   3. Si toujours absent → **404** `exchange_rates.not_found`
+   *      `(from, EUR)` et `(EUR, to)` (deux appels supplémentaires).
+   *   3. Si toujours absent → **404** `exchange_rates.not_found`.
    *
    * **Tie-breaker** (plusieurs lignes même `rate_date`) :
    *   - `is_fixed DESC` : parité officielle prioritaire sur taux
-   *     providers (une parité BEAC prime sur un taux OpenExchange)
-   *   - `recorded_at DESC` : la plus récente parmi les mêmes parités
+   *     providers (une parité BEAC prime sur un taux OpenExchange).
+   *   - `recorded_at DESC` : la plus récente parmi les mêmes parités.
    *
    * ⚠️ Le mode `fallback last known` est **intentionnel** — un taux
    *    publié il y a 3 jours reste valide pour convertir aujourd'hui
@@ -223,8 +244,8 @@ export class ExchangeRatesRepository extends SqlRepository {
    *    les parités fixes et les devises peu échangées).
    *
    * @param ctx           Contexte tenant (RLS)
-   * @param baseCurrency  Devise de base (ex. `EUR`)
-   * @param quoteCurrency Devise de cotation (ex. `XAF`)
+   * @param base          Devise de base (ex. `EUR`)
+   * @param quote         Devise de cotation (ex. `XAF`)
    * @param date          Date de référence 'YYYY-MM-DD' (borne haute
    *                      inclusive)
    * @returns La ligne la plus récente ≤ date, ou `null` si aucun taux
@@ -232,8 +253,8 @@ export class ExchangeRatesRepository extends SqlRepository {
    */
   async findByCurrencyPairAndDate(
     ctx: TenantContext,
-    baseCurrency: string,
-    quoteCurrency: string,
+    base: string,
+    quote: string,
     date: string,
   ): Promise<ExchangeRatesRow | null> {
     return this.queryOne<ExchangeRatesRow>(
@@ -245,12 +266,12 @@ export class ExchangeRatesRepository extends SqlRepository {
           AND rate_date <= $3::date
         ORDER BY rate_date DESC, is_fixed DESC, recorded_at DESC
         LIMIT 1`,
-      [baseCurrency, quoteCurrency, date],
+      [base, quote, date],
     );
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // LECTURE — LISTE PAGINÉE
+  // LECTURE — LISTE PAGINÉE (utilisé par ExchangeRatesService)
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -298,7 +319,6 @@ export class ExchangeRatesRepository extends SqlRepository {
       where.push(`source = ${addParam(query.source)}::exchange_rate_source`);
     }
 
-    // Pagination keyset (rate_date, id) DESC — curseur opaque décodé.
     if (query.cursor) {
       const { rateDate, id } = decodeRateCursor(query.cursor);
       const pDate = addParam(rateDate);
@@ -331,124 +351,52 @@ export class ExchangeRatesRepository extends SqlRepository {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // LECTURE — SYNC BATCH (utilisé par SyncExchangeRatesUseCase)
+  // ÉCRITURE — APPEND-ONLY IDEMPOTENT
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Retourne le taux **le plus récent** pour chaque paire fournie, en
-   * **une seule requête** (au lieu de N requêtes).
+   * Insère un taux de change **si absent** (idempotent, append-only).
    *
-   * Utilisé par `SyncExchangeRatesUseCase` pour décider quelles paires
-   * insérer (append-only — on ne remplace pas, on ajoute). Le
-   * use-case compare les `rateDate` retournées avec la `targetDate`
-   * du sync :
-   *   - `rateDate >= targetDate` → skip (déjà présent ou plus récent)
-   *   - sinon → INSERT
+   * ⚠️ **`ON CONFLICT DO NOTHING RETURNING`** — retourne la row créée
+   *    ou `null` si conflit sur
+   *    `(base_currency, quote_currency, rate_date, source)`. Atomique
+   *    (pas de race entre SELECT check et INSERT), pas de try/catch
+   *    sur 23505 côté caller.
    *
-   * Implémentation : `DISTINCT ON (base_currency, quote_currency)`
-   * avec `ORDER BY base_currency, quote_currency, rate_date DESC,
-   * is_fixed DESC, recorded_at DESC` — même tie-breaker que
-   * `findByCurrencyPairAndDate` (parité fixe prioritaire, puis la
-   * plus récente).
+   * ⚠️ **`isFixed` dérivé de `source`** — le caller ne peut PAS
+   *    forcer une incohérence. Si `source = 'fixed_parity'` →
+   *    `is_fixed = true`, sinon `false`. CHECK DB
+   *    `exchange_rates_fixed_source` refuse l'inverse.
    *
-   * Le filtre `(base_currency, quote_currency) IN (SELECT * FROM
-   * unnest($1, $2))` accepte un tableau de paires en une seule
-   * passe — pas de SQL dynamique, pas de N appels.
+   * ⚠️ **`recorded_by = null`** pour un worker/seed. Le CHECK DB
+   *    `exchange_rates_recorded_by_fkey` autorise NULL. Pour un admin
+   *    plateforme V2, passer `recorded_by = ctx.userId`.
    *
-   * ⚠️ **Early return** si `pairs` est vide — pas de round-trip SQL.
+   * ⚠️ **`sourceReference` fallback** — CHECK DB exige
+   *    `char_length(btrim(source_reference)) > 0`. Si le caller passe
+   *    `''` ou `'   '`, on substitue `'auto-sync'` (permet au worker
+   *    de ne pas avoir à connaître la référence exacte du provider).
    *
-   * ⚠️ Retourne les lignes **uniquement** pour les paires qui ont au
-   *    moins un taux. Les paires absentes de la réponse n'ont **aucun**
-   *    taux en base → le use-case doit insérer.
-   *
-   * @param ctx   Contexte tenant (RLS)
-   * @param pairs Paires à rechercher (tableau non vide ou early
-   *              return). Chaque paire est `{ baseCurrency, quoteCurrency }`.
-   * @returns Tableau de rows (au plus `pairs.length` éléments, un par
-   *          paire existante)
-   */
-  async listLatestForPairs(
-    ctx: TenantContext,
-    pairs: ReadonlyArray<{ baseCurrency: string; quoteCurrency: string }>,
-  ): Promise<ExchangeRatesRow[]> {
-    if (pairs.length === 0) return [];
-
-    const baseCurrencies = pairs.map((p) => p.baseCurrency);
-    const quoteCurrencies = pairs.map((p) => p.quoteCurrency);
-
-    return this.query<ExchangeRatesRow>(
-      ctx,
-      `SELECT
-         id,
-         base_currency    AS "baseCurrency",
-         quote_currency   AS "quoteCurrency",
-         rate,
-         rate_date        AS "rateDate",
-         source,
-         source_reference AS "sourceReference",
-         is_fixed         AS "isFixed",
-         recorded_by      AS "recordedBy",
-         recorded_at      AS "recordedAt"
-       FROM (
-         SELECT DISTINCT ON (base_currency, quote_currency) *
-         FROM exchange_rates
-         WHERE (base_currency, quote_currency) IN (
-           SELECT * FROM unnest($1::char(3)[], $2::char(3)[])
-         )
-         ORDER BY base_currency, quote_currency, rate_date DESC, is_fixed DESC, recorded_at DESC
-       ) sub`,
-      [baseCurrencies, quoteCurrencies],
-    );
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // ÉCRITURE — APPEND-ONLY
-  // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * Insère un nouveau taux de change (append-only strict).
-   *
-   * ⚠️ **Seule voie d'écriture** — appelé **exclusivement** par
-   *    `SyncExchangeRatesUseCase` (worker cron) ou par le seed initial.
-   *    Aucun endpoint HTTP n'expose cette méthode — la table est un
-   *    référentiel de confiance, pas une donnée utilisateur.
-   *
-   * ⚠️ **`isFixed` dérivé** — la méthode calcule
-   *    `is_fixed = (source === 'fixed_parity')` avant l'INSERT. Le
-   *    caller ne peut PAS passer un `is_fixed` incohérent.
-   *
-   * ⚠️ **Pas de `update()` ni `delete()`** — la table a un trigger
-   *    `exchange_rates_append_only` qui rejette UPDATE et DELETE
-   *    (même pour un admin plateforme). Une correction = INSERT d'un
-   *    nouveau taux à une `rate_date` différente.
-   *
-   * ⚠️ **Conflits DB** :
-   *    - `(base_currency, quote_currency, rate_date, source)` en
-   *      doublon → SQLSTATE 23505 sur
-   *      `exchange_rates_base_currency_quote_currency_rate_date_sourc_key`
-   *      → **409** via le filtre global
+   * ⚠️ **Conflits DB possibles (autres que UNIQUE)** :
    *    - `base_currency` ou `quote_currency` inexistant dans
-   *      `currencies` → SQLSTATE 23503 → **400/409** via le filtre
-   *    - `base_currency = quote_currency` → SQLSTATE 23514 sur
-   *      `exchange_rates_distinct_currencies` → **409** via le filtre
+   *      `currencies` → SQLSTATE 23503 → 400/409 via filtre.
+   *    - `base_currency = quote_currency` → SQLSTATE 23514 →
+   *      409 via filtre.
+   *    Ces cas n'arrivent qu'avec un caller défectueux (le worker
+   *    parse les codes depuis le provider, normalement valides).
    *
-   * @param ctx   Contexte tenant
-   * @param input Champs validés par le use-case (voir
+   * @param input Champs préparés par le caller (voir
    *              `InsertExchangeRateInput`)
-   * @returns La ligne créée
-   *
-   * @throws Error si INSERT sans RETURNING (ne devrait jamais arriver)
+   * @returns La row créée, ou `null` si conflit UNIQUE (idempotence)
    */
   async insert(
-    ctx: TenantContext,
     input: InsertExchangeRateInput,
-  ): Promise<ExchangeRatesRow> {
+  ): Promise<ExchangeRatesRow | null> {
     // is_fixed est DÉRIVÉ de source (CHECK DB exchange_rates_fixed_source).
-    // Le caller ne peut pas passer un isFixed incohérent.
     const isFixed = input.source === 'fixed_parity';
 
-    const row = await this.queryOne<ExchangeRatesRow>(
-      ctx,
+    return this.queryOne<ExchangeRatesRow>(
+      {} as TenantContext, // table plateforme — RLS = TRUE pour INSERT
       `INSERT INTO exchange_rates (
          base_currency, quote_currency, rate, rate_date,
          source, source_reference, is_fixed, recorded_by
@@ -456,6 +404,8 @@ export class ExchangeRatesRepository extends SqlRepository {
          $1, $2, $3::numeric, $4::date,
          $5::exchange_rate_source, $6, $7, $8
        )
+       ON CONFLICT (base_currency, quote_currency, rate_date, source)
+       DO NOTHING
        RETURNING ${SELECT_COLUMNS}`,
       [
         input.baseCurrency,
@@ -463,12 +413,12 @@ export class ExchangeRatesRepository extends SqlRepository {
         input.rate,
         input.rateDate,
         input.source,
-        input.sourceReference,
+        input.sourceReference.trim() === ''
+          ? 'auto-sync'
+          : input.sourceReference,
         isFixed,
         input.recordedBy,
       ],
     );
-    if (!row) throw new Error('exchange_rates: INSERT sans RETURNING');
-    return row;
   }
 }

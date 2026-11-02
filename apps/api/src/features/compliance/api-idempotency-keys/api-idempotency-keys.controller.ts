@@ -1,4 +1,11 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { SessionGuard } from '../../../common/guards/session.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { ApiIdempotencyKeysService } from './api-idempotency-keys.service';
@@ -15,7 +22,7 @@ export class ApiIdempotencyKeysController {
       Number(limit) || 50,
     );
   }
-  @Get(':id') get(@Param('id') id: string) {
+  @Get(':id') get(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.findById({} as unknown as TenantContext, id);
   }
 }

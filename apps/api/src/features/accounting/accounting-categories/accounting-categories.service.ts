@@ -1,61 +1,268 @@
 /**
- * Rôle : Règles d'application de `accounting_categories` : autorisation, mapping DTO ↔ Row, appel du dépôt, publication d'audit. Les transitions de statut passent OBLIGATOIREMENT par les cas d'usage de accounting/use-cases/. Ne fait aucun SQL — toute requête est déléguée au dépôt.
+ * Rôle : Règles métier HTTP-facing de `accounting_categories` — CRUD du
+ * catalogue de catégories comptables (recettes / dépenses). Aucune
+ * requête SQL ici : tout est délégué à
+ * `AccountingCategoriesRepository`.
+ *
+ * ⚠️ **Pas de use-case pour ce module** — les catégories sont de la
+ *    configuration pure (pas de workflow, pas d'audit trail obligatoire,
+ *    pas de transaction multi-tables). Le service fait le **mapping
+ *    row → DTO** et le **404 mapping**. C'est le seul niveau de
+ *    logique métier nécessaire.
+ *
+ * ⚠️ **Contexte org-scoped** — `ctx.organizationId` est posé par
+ *    `SessionGuard` (depuis `user_sessions.organization_id`). Son
+ *    absence est un bug de câblage (500). Le repo reçoit explicitement
+ *    `organizationId` pour les méthodes `create` ; les autres méthodes
+ *    (`findById`, `list`, `update`, `delete`) utilisent le filtre RLS
+ *    `organization_id = ANY(app_organization_ids())` posé par le
+ *    runner.
+ *
+ * ⚠️ **404 vs 400 vs 409** :
+ *    - 404 → row absente (catégorie inconnue, ou hors périmètre RLS)
+ *    - 400 → contrainte Zod violée (gérée par le `ZodValidationPipe`
+ *      du contrôleur, pas par le service)
+ *    - 409 → conflit DB :
+ *      - `(organization_id, kind, code)` déjà pris → 23505
+ *      - `DELETE` d'une catégorie référencée par une écriture → 23503
+ *      Ces deux cas sont mappés par le filtre global — le service
+ *      laisse passer.
+ *
+ * ⚠️ **`create` — `organizationId` déduit du contexte** — le body
+ *    `CreateAccountingCategoryDto` n'expose PAS `organizationId`
+ *    (Zod `.strict()`). Le service le récupère depuis `ctx`.
  *
  * Dépend de :
- *   - apps/api/src/features/accounting/accounting-categories/accounting-categories.repository.ts
- *   - apps/api/src/features/accounting/accounting-categories/accounting-categories.dto.ts
- *   - apps/api/src/common/interceptors/audit.interceptor.ts
+ *   - `./accounting-categories.repository.ts` (`findById`, `list`,
+ *     `create`, `update`, `delete`, type `AccountingCategoriesRow`)
+ *   - `./accounting-categories.dto.ts` (`AccountingCategoryResponse`,
+ *     `ListAccountingCategoriesResponseDto`,
+ *     `ListAccountingCategoriesQuery`, `CreateAccountingCategoryDto`,
+ *     `UpdateAccountingCategoryDto`)
+ *   - `apps/api/src/common/decorators/current-context.decorator.ts`
+ *     (`RequestContext`)
  *
- * Ressources DB touchées : accounting_categories
+ * Ressources DB touchées : `accounting_categories` (via repo).
  *
- * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<AccountingCategoriesRow | null>
- *   - list(ctx: TenantContext, query: ListAccountingCategoriesQuery): Promise<AccountingCategoriesRow[]>
- *   - create(ctx: TenantContext, dto: CreateAccountingCategoriesDto): Promise<AccountingCategoriesRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateAccountingCategoriesDto): Promise<AccountingCategoriesRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
- *
- * À respecter :
- *   - Vérifier la permission AVANT toute opération (PermissionsGuard).
- *   - Toute écriture doit produire une ligne audit_events.
- *   - Ne jamais écrire le statut directement : utiliser un cas d'usage dédié.
- *   - Injecter le repository via constructor(private readonly repo: ...).
- *   - Erreurs métier : throw new ConflictException() / NotFoundException() / BadRequestException().
- *
- * Migrations d'origine : 0004_accounting
+ * Migrations d'origine :
+ *   - `0004_accounting`
+ *   - `0011_row_level_security`
  */
-import { Injectable, NotFoundException } from '@nestjs/common';
 
 import {
-  AccountingCategoriesRepository,
-  AccountingCategoriesRow,
-} from './accounting-categories.repository';
-import type { TenantContext } from '../../../database/tenant-context';
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 
-/**
- * Service métier de `accounting_categories`.
- * Vérifie les permissions, mappe les DTO, appelle le dépôt.
- */
+import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import type {
+  AccountingCategoryResponse,
+  CreateAccountingCategoryDto,
+  ListAccountingCategoriesQuery,
+  ListAccountingCategoriesResponseDto,
+  UpdateAccountingCategoryDto,
+} from './accounting-categories.dto';
+import {
+  AccountingCategoriesRepository,
+  type AccountingCategoriesRow,
+} from './accounting-categories.repository';
+
 @Injectable()
 export class AccountingCategoriesService {
+  private readonly logger = new Logger(AccountingCategoriesService.name);
+
   constructor(private readonly repo: AccountingCategoriesRepository) {}
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
+
   /**
-   * Retourne une ligne par ID, ou lance NotFoundException.
+   * Retourne une catégorie par son UUID (PK), scopée à l'organisation
+   * courante (RLS).
+   *
+   * Utilisé par :
+   *   - `GET /v1/accounting/categories/:id` — UI admin
+   *   - `RecordEntryUseCase` — validation de `categoryId` (mais via le
+   *     repo directement, pas le service — convention use-case → repo)
+   *
+   * @param ctx Contexte requête (RLS + `organizationId` posé par le
+   *            `SessionGuard`)
+   * @param id  UUID de la catégorie
+   * @returns Le DTO complet
+   *
+   * @throws NotFoundException (404, `accounting_categories.not_found`)
+   *         si introuvable ou hors périmètre RLS
    */
   async findById(
-    ctx: TenantContext,
+    ctx: RequestContext,
     id: string,
-  ): Promise<AccountingCategoriesRow> {
+  ): Promise<AccountingCategoryResponse> {
     const row = await this.repo.findById(ctx, id);
-    if (!row) throw new NotFoundException();
-    return row;
+    if (!row) throw this.notFound();
+    return this.toResponse(row);
   }
 
-  /** Liste paginée. */
-  list(ctx: TenantContext, limit?: number) {
-    return this.repo.list(ctx, limit);
+  /**
+   * Liste paginée avec filtres (`kind`, `isActive`, `q`).
+   *
+   * ⚠️ **Aucun throw** — une page vide est un résultat valide.
+   *    L'appelant affiche « aucune catégorie » côté frontend.
+   *
+   * @param ctx   Contexte requête
+   * @param query Filtres + pagination (validés par Zod côté contrôleur)
+   * @returns `{ items, nextCursor }` — `nextCursor` null si dernière page
+   */
+  async list(
+    ctx: RequestContext,
+    query: ListAccountingCategoriesQuery,
+  ): Promise<ListAccountingCategoriesResponseDto> {
+    const { rows, nextCursor } = await this.repo.list(ctx, query);
+    return {
+      items: rows.map((r) => this.toResponse(r)),
+      nextCursor,
+    };
   }
 
-  // TODO: create/update/delete si exposés
+  // ══════════════════════════════════════════════════════════════════════════
+  // ÉCRITURE
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Crée une nouvelle catégorie comptable dans l'organisation courante.
+   *
+   * ⚠️ **`organizationId` déduit de `ctx`** — le body Zod n'expose PAS
+   *    ce champ (`.strict()` rejette les clés inconnues). Le service le
+   *    passe explicitement au repo.
+   *
+   * ⚠️ **Conflit `(orgId, kind, code)`** — un doublon remonte en
+   *    SQLSTATE 23505 → **409** via le filtre global (aucun pré-check
+   *    applicatif, la DB est la source de vérité — évite un TOCTOU).
+   *
+   * @param ctx   Contexte requête
+   * @param input Body validé par `CreateAccountingCategorySchema`
+   * @returns Le DTO créé
+   *
+   * @throws InternalServerErrorException (500) si `ctx.organizationId`
+   *         absent (bug de câblage — `SessionGuard` manquant)
+   * @throws ConflictException (409) si `code` déjà utilisé dans
+   *         `(orgId, kind)` (23505 mappé par le filtre global)
+   */
+  async create(
+    ctx: RequestContext,
+    input: CreateAccountingCategoryDto,
+  ): Promise<AccountingCategoryResponse> {
+    const organizationId = this.requireOrgId(ctx);
+    const row = await this.repo.create(ctx, organizationId, input);
+    this.logger.log(
+      `Catégorie créée (id=${row.id}, code=${row.code}, ` +
+        `kind=${row.kind}, org=${organizationId})`,
+    );
+    return this.toResponse(row);
+  }
+
+  /**
+   * Patch partiel d'une catégorie (`label`, `isActive` uniquement —
+   * `kind` et `code` sont immuables, exclus du DTO).
+   *
+   * ⚠️ **Body vide accepté** — le repo retourne l'état courant sans
+   *    exécuter d'UPDATE inutile (PATCH idempotent).
+   *
+   * @param ctx  Contexte requête
+   * @param id   UUID de la catégorie
+   * @param dto  Champs validés par `UpdateAccountingCategorySchema`
+   * @returns Le DTO mis à jour
+   *
+   * @throws NotFoundException (404) si la catégorie est introuvable ou
+   *         hors du périmètre RLS
+   */
+  async update(
+    ctx: RequestContext,
+    id: string,
+    dto: UpdateAccountingCategoryDto,
+  ): Promise<AccountingCategoryResponse> {
+    const row = await this.repo.update(ctx, id, dto);
+    if (!row) throw this.notFound();
+    this.logger.log(`Catégorie mise à jour (id=${id})`);
+    return this.toResponse(row);
+  }
+
+  /**
+   * Supprime définitivement une catégorie (hard DELETE).
+   *
+   * ⚠️ **FK bloquante** — si la catégorie est référencée par une
+   *    écriture (`accounting_entries.category_id` — FK composite NO
+   *    ACTION), le DELETE échoue en SQLSTATE 23503 → **409** via le
+   *    filtre global. Le service ne catch PAS — la sémantique 409 est
+   *    correcte (« ressource référencée »). Pour "retirer" la
+   *    catégorie d'usage sans la supprimer : `PATCH { isActive: false }`.
+   *
+   * @param ctx Contexte requête
+   * @param id  UUID de la catégorie
+   * @returns void (204 No Content côté contrôleur)
+   *
+   * @throws NotFoundException (404) si la catégorie est introuvable
+   * @throws ConflictException (409) si la catégorie est référencée par
+   *         au moins une écriture
+   */
+  async delete(ctx: RequestContext, id: string): Promise<void> {
+    const deleted = await this.repo.delete(ctx, id);
+    if (!deleted) throw this.notFound();
+    this.logger.log(`Catégorie supprimée (id=${id})`);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // INTERNES
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Garde défensive : `organizationId` doit être posé par `SessionGuard`
+   * (depuis la session — `user_sessions.organization_id`). Son absence
+   * est un bug de câblage (route sans session) → 500.
+   *
+   * @throws InternalServerErrorException
+   */
+  private requireOrgId(ctx: RequestContext): string {
+    if (!ctx.organizationId) {
+      throw new InternalServerErrorException(
+        'AccountingCategoriesService : organizationId manquant. ' +
+          'Le contrôleur doit être protégé par SessionGuard (session active).',
+      );
+    }
+    return ctx.organizationId;
+  }
+
+  /**
+   * Fabrique une `NotFoundException` uniforme pour les 404 de catégorie.
+   */
+  private notFound(): NotFoundException {
+    return new NotFoundException({
+      type: 'https://guc.cm/errors/not-found',
+      title: 'Catégorie comptable introuvable',
+      status: 404,
+      detail:
+        'Aucune catégorie comptable ne correspond à cet identifiant dans ' +
+        'cette organisation.',
+      code: 'accounting_categories.not_found',
+    });
+  }
+
+  /**
+   * Mapping exhaustif `AccountingCategoriesRow → AccountingCategoryResponse`.
+   *
+   * ⚠️ **Conversion `Date → ISO 8601`** sur `createdAt`.
+   */
+  private toResponse(row: AccountingCategoriesRow): AccountingCategoryResponse {
+    return {
+      id: row.id,
+      organizationId: row.organizationId,
+      kind: row.kind,
+      code: row.code,
+      label: row.label,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
 }

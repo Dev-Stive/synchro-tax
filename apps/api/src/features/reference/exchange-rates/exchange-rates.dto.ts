@@ -31,7 +31,7 @@
  *    HTTP direct. Le contrôleur admin plateforme (Vague 5bis) peut
  *    l'exposer en option (`POST /platform/reference/exchange-rates/sync`).
  *
- * ⚠️ **`z.string().date()` et `z.string().datetime()`** — syntaxe
+ * ⚠️ **`z.iso.date()` et `z.iso.datetime()`** — syntaxe
  *    Zod 3.x, cohérente avec le reste du codebase. **NE PAS** utiliser
  *    `z.iso.date()` (Zod 4.x) qui casserait le runtime.
  *
@@ -106,8 +106,8 @@ export const ListExchangeRatesQuerySchema = z
     cursor: z.string().optional(),
     baseCurrency: z.string().regex(CURRENCY_CODE_REGEX).optional(),
     quoteCurrency: z.string().regex(CURRENCY_CODE_REGEX).optional(),
-    rateDateFrom: z.string().date().optional(),
-    rateDateTo: z.string().date().optional(),
+    rateDateFrom: z.iso.date().optional(),
+    rateDateTo: z.iso.date().optional(),
     source: z.enum(EXCHANGE_RATE_SOURCES).optional(),
   })
   .strict()
@@ -182,7 +182,7 @@ export const ConvertAmountSchema = z
       .number()
       .positive('Le montant doit être strictement positif')
       .describe('Montant à convertir'),
-    date: z.string().date().optional(),
+    date: z.iso.date().optional(),
   })
   .strict();
 
@@ -194,7 +194,7 @@ export type ConvertAmountDto = z.infer<typeof ConvertAmountSchema>;
  * retenu comme unique voie).
  *
  * ⚠️ **Worker only recommandé** — le sync est déclenché par un cron
- *    (`apps/api/src/workers/sync-exchange-rates.ts` à créer en Vague 7).
+ *    (`apps/api/src/workers/sync-exchange-rates.cron.ts` à créer en Vague 7).
  *    Ce schéma existe pour le contrôleur admin optionnel.
  */
 export const SyncExchangeRatesSchema = z

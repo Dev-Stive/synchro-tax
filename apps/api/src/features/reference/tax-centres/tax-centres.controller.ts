@@ -51,6 +51,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -163,7 +164,7 @@ export class TaxCentresController {
   @ApiResponse({ status: 404, description: 'Centre introuvable' })
   async findById(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TaxCentreResponse> {
     return this.svc.findById(ctx, id);
   }
@@ -227,7 +228,7 @@ export class TaxCentresController {
   @ApiResponse({ status: 404, description: 'Centre introuvable' })
   async update(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateTaxCentreSchema))
     body: UpdateTaxCentreDto,
   ): Promise<TaxCentreResponse> {
@@ -262,7 +263,7 @@ export class TaxCentresController {
   })
   async delete(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     return this.svc.delete(ctx, id);
   }
