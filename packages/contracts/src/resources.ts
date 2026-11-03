@@ -290,6 +290,8 @@ export type UpdateImageRequest = S['UpdateImageRequest'];
 // ─────────────────────────────────────────────────────────────
 // MISC — schémas non classés
 // ─────────────────────────────────────────────────────────────
+export type ChangePasswordRequest = S['ChangePasswordRequest'];
+export type ChangePasswordResponse = S['ChangePasswordResponse'];
 export type RefreshSessionResponse = S['RefreshSessionResponse'];
 
 // ═════════════════════════════════════════════════════════════
@@ -1323,12 +1325,33 @@ export type LocalesControllerUpdateResponse =
 // ─────────────────────────────────────────────────────────────
 // MeController
 // ─────────────────────────────────────────────────────────────
+// PATCH /v1/me/password
+export type MeControllerChangePasswordEndpointBody = NonNullable<
+  O['MeController_changePasswordEndpoint']['requestBody']
+>['content']['application/json'];
+export type MeControllerChangePasswordEndpointResponse =
+  O['MeController_changePasswordEndpoint']['responses']['200']['content']['application/json'];
+
+// GET /v1/me/oauth/identities
+export type MeControllerListOAuthIdentitiesQuery = NonNullable<
+  O['MeController_listOAuthIdentities']['parameters']['query']
+>;
+export type MeControllerListOAuthIdentitiesResponse =
+  O['MeController_listOAuthIdentities']['responses']['200']['content']['application/json'];
+
 // GET /v1/me/sessions
 export type MeControllerListSessionsQuery = NonNullable<
   O['MeController_listSessions']['parameters']['query']
 >;
 export type MeControllerListSessionsResponse =
   O['MeController_listSessions']['responses']['200']['content']['application/json'];
+
+// POST /v1/me/oauth/{provider}/authorize
+export type MeControllerOauthAuthorizeJsonPathParams = NonNullable<
+  O['MeController_oauthAuthorizeJson']['parameters']['path']
+>;
+export type MeControllerOauthAuthorizeJsonResponse =
+  O['MeController_oauthAuthorizeJson']['responses']['200']['content']['application/json'];
 
 // GET /v1/me
 export type MeControllerProfileResponse =
@@ -1456,13 +1479,6 @@ export type OAuthControllerLinkBody = NonNullable<
 >['content']['application/json'];
 export type OAuthControllerLinkResponse =
   O['OAuthController_link']['responses']['200']['content']['application/json'];
-
-// GET /v1/me/oauth/identities
-export type OAuthControllerListIdentitiesQuery = NonNullable<
-  O['OAuthController_listIdentities']['parameters']['query']
->;
-export type OAuthControllerListIdentitiesResponse =
-  O['OAuthController_listIdentities']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/auth/oauth/{provider}/unlink
 export type OAuthControllerUnlinkPathParams = NonNullable<

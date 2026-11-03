@@ -156,6 +156,8 @@ import { RefreshSessionUseCase } from './use-cases/refresh-session.use-case';
 import { OAuthCallbackUseCase } from './use-cases/oauth-callback.use-case.js';
 import { OAuthLinkUseCase } from './use-cases/oauth-link.use-case.js';
 import { OAuthUnlinkUseCase } from './use-cases/oauth-unlink.use-case.js';
+import { OAuthAuthorizeUseCase } from './use-cases/oauth-authorize.use-case.js';
+import { ChangePasswordUseCase } from './use-cases/change-password.use-case.js';
 
 /**
  * Module de la feature auth.
@@ -258,6 +260,7 @@ import { OAuthUnlinkUseCase } from './use-cases/oauth-unlink.use-case.js';
     LogoutUseCase,
     VerifyContactUseCase,
     PasswordResetUseCase,
+    ChangePasswordUseCase,
     MfaChallengeUseCase,
     RefreshSessionUseCase,
     MfaEnrollUseCase,
@@ -265,6 +268,7 @@ import { OAuthUnlinkUseCase } from './use-cases/oauth-unlink.use-case.js';
     OAuthCallbackUseCase,
     OAuthLinkUseCase,
     OAuthUnlinkUseCase,
+    OAuthAuthorizeUseCase,
   ],
   exports: [
     // ══════════════════════════════════════════════════════════════════

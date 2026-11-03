@@ -16,3 +16,4 @@ export * from './use-logout';
 export * from './use-refresh';
 export * from './use-verify-contact';
 export * from './use-password-reset';
+export * from './use-change-password';

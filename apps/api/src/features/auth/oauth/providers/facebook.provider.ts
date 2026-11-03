@@ -145,15 +145,15 @@ export class FacebookOAuthProvider extends BaseOAuthProvider {
    *    (`email public_profile`). Contrairement à Google, pas
    *    d'`access_type` ni de `prompt`.
    *
-   * ⚠️ **`public_profile` est implicite** — Facebook l'accorde
-   *    toujours, mais le déclarer dans `scope` ne fait pas de mal
-   *    (documente la demande).
+   * ⚠️ **`redirectUri` override** — si fourni (flow link popup),
+   *    remplace `config.redirectUri` pour cet appel.
    *
-   * @param state State CSRF signé par `OAuthService`.
+   * @param state       State CSRF signé par `OAuthService`.
+   * @param redirectUri Override de `config.redirectUri` (optionnel).
    * @returns URL `https://www.facebook.com/v22.0/dialog/oauth?...`.
    */
-  getAuthorizationUrl(state: string): string {
-    return this.buildAuthorizationUrl(state);
+  getAuthorizationUrl(state: string, redirectUri?: string): string {
+    return this.buildAuthorizationUrl(state, {}, redirectUri);
   }
 
   /**

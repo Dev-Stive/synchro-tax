@@ -221,13 +221,21 @@ export class AppleOAuthProvider extends BaseOAuthProvider {
    *    body. Rejetée car elle nécessiterait un endpoint POST dédié au
    *    callback. `query` fonctionne pour notre architecture.
    *
-   * @param state State CSRF signé par `OAuthService`.
+   * ⚠️ **`redirectUri` override** — si fourni (flow link popup),
+   *    remplace `config.redirectUri` pour cet appel.
+   *
+   * @param state       State CSRF signé par `OAuthService`.
+   * @param redirectUri Override de `config.redirectUri` (optionnel).
    * @returns URL `https://appleid.apple.com/auth/authorize?...`.
    */
-  getAuthorizationUrl(state: string): string {
-    return this.buildAuthorizationUrl(state, {
-      response_mode: 'query',
-    });
+  getAuthorizationUrl(state: string, redirectUri?: string): string {
+    return this.buildAuthorizationUrl(
+      state,
+      {
+        response_mode: 'query',
+      },
+      redirectUri,
+    );
   }
 
   /**

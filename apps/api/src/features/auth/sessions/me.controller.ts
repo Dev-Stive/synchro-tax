@@ -1,40 +1,50 @@
 /**
- * Rôle : Contrôleur self-service `/v1/me` — regroupe les endpoints que
- * l'utilisateur courant appelle sur son propre compte :
- *   - `GET    /v1/me`              → profil (délégué à `UsersService`)
- *   - `PATCH  /v1/me`              → mise à jour du profil
- *   - `GET    /v1/me/sessions`     → liste des sessions
- *   - `DELETE /v1/me/sessions`     → révoquer toutes les AUTRES sessions
- *   - `DELETE /v1/me/sessions/:id` → révoquer une session précise
+ * Rôle : Contrôleur self-service `/v1/me` — endpoints que l'utilisateur
+ * courant appelle sur son propre compte :
+ *   - `GET    /v1/me`                          → profil
+ *   - `PATCH  /v1/me`                          → mise à jour du profil
+ *   - `PATCH  /v1/me/password`                 → changer/définir password
+ *   - `GET    /v1/me/sessions`                 → liste des sessions
+ *   - `DELETE /v1/me/sessions`                 → révoquer les AUTRES sessions
+ *   - `DELETE /v1/me/sessions/:id`             → révoquer une session précise
+ *   - `GET    /v1/me/oauth/identities`         → liste des liens OAuth
+ *   - `POST   /v1/me/oauth/:provider/authorize` → génère URL authorize (link)
  *
- * Le contrôleur est placé dans `features/auth/sessions/` parce
- * qu'il est majoritairement dédié à la gestion des sessions ; il importe
- * `UsersService` pour les deux endpoints profil.
+ * ⚠️ **Toutes les routes exigent une session** — SessionGuard global
+ *    (APP_GUARD) pose `ctx.userId`, `ctx.sessionId`, `ctx.user`. Aucun
+ *    `@Public()` ici.
+ *
+ * ⚠️ **OAuth `/me/*` ici, OAuth `/auth/*` dans `OAuthController`** —
+ *    séparation par préfixe : `/v1/me/oauth/*` (self-service, identités
+ *    liées, authorize link) dans ce contrôleur ; `/v1/auth/oauth/*`
+ *    (flow login public, link, unlink) dans `OAuthController`. Cohérence
+ *    avec la logique de routage REST.
+ *
+ * ⚠️ **`PATCH /v1/me/password` — endpoint critique sécurité** —
+ *    SET (OAuth-only) / CHANGE (password existant), révoque les AUTRES
+ *    sessions. Débloque l'unlink du dernier provider OAuth
+ *    (`oauth.last_auth_method`).
  *
  * Dépend de :
- *   - `apps/api/src/features/auth/sessions/sessions.service.ts`
- *   - `apps/api/src/features/auth/sessions/sessions.dto.ts`
- *   - `apps/api/src/features/auth/users/users.service.ts`
- *   - `apps/api/src/features/auth/users/users.dto.ts`
- *   - `apps/api/src/common/decorators/current-context.decorator.ts`
- *   - `apps/api/src/common/pipes/zod-validation.pipe.ts`
- *   - `apps/api/src/common/guards/session.guard.ts` (global, via APP_GUARD)
+ *   - `./sessions.service.ts`, `./sessions.dto.ts`
+ *   - `../users/users.service.ts`, `../users/users.dto.ts`
+ *   - `../use-cases/change-password.use-case.ts`
+ *   - `../oauth/oauth.service.ts` (listIdentities)
+ *   - `../oauth/use-cases/oauth-authorize.use-case.ts`
+ *     (`OAuthAuthorizeUseCase` — flow link popup)
+ *   - `../oauth/oauth.dto.ts` (`OAuthProvider`, `OAuthProviderParamSchema`,
+ *     `OAuthProviderParam`, `ListOAuthIdentitiesQuery`,
+ *     `ListOAuthIdentitiesQuerySchema`, `ListOAuthIdentitiesResponseDto`,
+ *     `OAuthAuthorizationResponse`)
+ *   - `../auth.dto.ts` (`ChangePasswordRequest`, `ChangePasswordResponse`,
+ *     `ChangePasswordSchema`, `ChangePasswordBody`)
+ *   - `../../../common/decorators/current-context.decorator.ts`
+ *   - `../../../common/pipes/zod-validation.pipe.ts`
  *
- * Ressources DB touchées : `users`, `user_sessions` (via les services).
+ * Ressources DB touchées : `users`, `user_sessions`,
+ *   `user_identity_providers` (via les services et use-cases).
  *
- * À respecter :
- *   - **Aucun `@Public()`** — toutes les routes exigent une session.
- *   - `SessionGuard` (global) s'exécute en premier et pose `ctx.userId`,
- *     `ctx.sessionId`, `ctx.user`.
- *   - Pas de `PlatformRoleGuard` — un utilisateur gère ses propres
- *     sessions, pas besoin de rôle plateforme.
- *   - `ctx.userId` est TOUJOURS non-null ici (garanti par SessionGuard).
- *   - OpenAPI : `@ApiCookieAuth('sessionCookie')`, `@ApiOperation`,
- *     `@ApiResponse`, `@ApiParam`, `@ApiBody`, `@ApiQuery`.
- *   - Les erreurs remontent au `ProblemDetailsFilter` global →
- *     problem+json traduit via `I18nService`.
- *
- * Migration d'origine : 0002_identity
+ * Migrations d'origine : 0002_identity, 0019_channels_security
  */
 
 import {
@@ -42,9 +52,11 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
 } from '@nestjs/common';
 import {
@@ -63,6 +75,24 @@ import {
 } from '../../../common/decorators/current-context.decorator';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
+  ChangePasswordRequest,
+  ChangePasswordResponse,
+  ChangePasswordSchema,
+  type ChangePasswordBody,
+} from '../auth.dto';
+import {
+  ListOAuthIdentitiesQueryDto,
+  ListOAuthIdentitiesQuerySchema,
+  ListOAuthIdentitiesResponseDto,
+  OAuthAuthorizationResponse,
+  OAuthProviderParamSchema,
+  type ListOAuthIdentitiesQuery,
+  type OAuthProviderParam,
+} from '../oauth/oauth.dto';
+import { OAuthAuthorizeUseCase } from '../use-cases/oauth-authorize.use-case';
+import { ChangePasswordUseCase } from '../use-cases/change-password.use-case';
+import { OAuthListIdentitiesUseCase } from '../use-cases/oauth-list-identities.use-case';
+import {
   UpdateUserRequest,
   UpdateUserSchema,
   UserResponse,
@@ -70,13 +100,13 @@ import {
 } from '../users/users.dto';
 import { UsersService } from '../users/users.service';
 import {
+  ListSessionsQueryDto,
   ListSessionsQuerySchema,
   RevokeSessionRequest,
   RevokeSessionSchema,
   SessionResponseDto,
   type ListSessionsQuery,
   type RevokeSessionDto,
-  ListSessionsQueryDto,
 } from './sessions.dto';
 import { SessionsService } from './sessions.service';
 
@@ -87,6 +117,9 @@ export class MeController {
   constructor(
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
+    private readonly changePassword: ChangePasswordUseCase,
+    private readonly oauthListIdentities: OAuthListIdentitiesUseCase,
+    private readonly oauthAuthorize: OAuthAuthorizeUseCase,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -95,12 +128,16 @@ export class MeController {
 
   /**
    * Retourne le profil de l'utilisateur authentifié.
+   *
+   * ⚠️ Aucun champ sensible (`passwordHash`, `failedLoginCount`,
+   *    `lockedUntil`, `identityProvider`, `identitySubject`).
    */
   @Get()
   @ApiOperation({
     summary: "Profil de l'utilisateur courant",
     description:
-      "Retourne la fiche complète (sans champ sensible) de l'utilisateur authentifié.",
+      'Retourne la fiche complète (sans champ sensible) de ' +
+      "l'utilisateur authentifié.",
   })
   @ApiResponse({ status: 200, type: UserResponse })
   @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
@@ -111,11 +148,8 @@ export class MeController {
   /**
    * Met à jour le profil de l'utilisateur authentifié.
    *
-   * Champs modifiables : `fullName`, `email`, `phoneE164`, `locale`.
-   * Le `status` n'est **pas** modifiable en self-service.
-   *
-   * ⚠️ Modifier `email` ou `phoneE164` **efface** la vérification
-   * associée — l'utilisateur devra revalider via `verify-contact`.
+   * ⚠️ Modifier `email` ou `phoneE164` efface la vérification associée
+   *    — l'utilisateur devra revalider via `verify-contact`.
    */
   @Patch()
   @ApiOperation({
@@ -136,21 +170,66 @@ export class MeController {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
+  // PASSWORD
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Change (ou définit) le mot de passe de l'utilisateur courant.
+   *
+   * 2 modes automatiques (SET / CHANGE) — voir `ChangePasswordUseCase`.
+   * Révoque les AUTRES sessions (garde la courante).
+   */
+  @Patch('password')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Changer ou définir son mot de passe',
+    description:
+      'Change (ou définit) le mot de passe de l’utilisateur courant. ' +
+      'Révoque toutes les AUTRES sessions actives. Utilisé notamment ' +
+      'pour débloquer l’unlink du dernier provider OAuth ' +
+      '(`oauth.last_auth_method`).',
+  })
+  @ApiBody({ type: ChangePasswordRequest })
+  @ApiResponse({
+    status: 200,
+    type: ChangePasswordResponse,
+    description: 'Mot de passe changé (ou défini), autres sessions révoquées.',
+  })
+  @ApiResponse({ status: 400, description: 'Politique ou currentPassword KO' })
+  @ApiResponse({ status: 401, description: 'Mot de passe actuel incorrect' })
+  async changePasswordEndpoint(
+    @CurrentContext() ctx: RequestContext,
+    @Body(new ZodValidationPipe(ChangePasswordSchema)) body: ChangePasswordBody,
+  ): Promise<ChangePasswordResponse> {
+    const result = await this.changePassword.execute(
+      ctx,
+      { currentPassword: body.currentPassword, newPassword: body.newPassword },
+      ctx.sessionId,
+    );
+    return {
+      ok: true,
+      wasFirstPassword: result.wasFirstPassword,
+      sessionsRevoked: result.sessionsRevoked,
+    };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
   // SESSIONS
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
    * Liste les sessions de l'utilisateur courant.
    *
-   * Chaque session est marquée `isCurrent=true` si c'est celle qui émet
-   * la requête — le frontend peut ainsi distinguer « cette session ».
+   * Chaque session marquée `isCurrent=true` si c'est la session
+   * courante. `includeRevoked=false` par défaut.
    */
   @Get('sessions')
   @ApiOperation({
     summary: "Liste des sessions de l'utilisateur",
     description:
-      'Retourne les sessions actives (ou toutes avec `includeRevoked=true`). ' +
-      'La session courante porte `isCurrent=true`.',
+      'Retourne les sessions actives (ou toutes avec ' +
+      '`includeRevoked=true`). La session courante porte ' +
+      '`isCurrent=true`.',
   })
   @ApiQuery({ type: ListSessionsQueryDto })
   @ApiResponse({
@@ -168,15 +247,16 @@ export class MeController {
   }
 
   /**
-   * Révoque toutes les sessions de l'utilisateur **sauf la session
-   * courante** — « log out everywhere else ».
+   * Révoque toutes les sessions sauf la courante.
+   *
+   * ⚠️ Idempotent — `{ revoked: 0 }` si aucune autre session.
    */
   @Delete('sessions')
   @ApiOperation({
     summary: 'Déconnecter tous les autres appareils',
     description:
-      "Révoque toutes les sessions actives de l'utilisateur sauf la session " +
-      "courante. Utile après détection d'une compromission.",
+      "Révoque toutes les sessions actives de l'utilisateur sauf la " +
+      'session courante. Utile après détection d’une compromission.',
   })
   @ApiBody({ type: RevokeSessionRequest, required: false })
   @ApiResponse({
@@ -202,17 +282,17 @@ export class MeController {
   }
 
   /**
-   * Révoque une session précise de l'utilisateur.
+   * Révoque une session précise.
    *
-   * Si l'utilisateur révoque sa session courante, elle sera invalide à
-   * la prochaine requête (équivalent d'un logout).
+   * ⚠️ Révoquer sa session courante → invalidée au prochain appel
+   *    (logout). 404 si la session n'appartient pas à l'utilisateur.
    */
   @Delete('sessions/:id')
   @ApiOperation({
     summary: 'Révoquer une session',
     description:
-      'Révoque la session identifiée par `id`. Retourne 404 si la session ' +
-      "n'existe pas ou n'appartient pas à l'utilisateur.",
+      'Révoque la session identifiée par `id`. Retourne 404 si la ' +
+      "session n'existe pas ou n'appartient pas à l'utilisateur.",
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiBody({ type: RevokeSessionRequest, required: false })
@@ -230,5 +310,84 @@ export class MeController {
       body,
       ctx.sessionId,
     );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // OAUTH — IDENTITÉS LIÉES
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Liste les liens OAuth actifs de l'utilisateur courant.
+   *
+   * ⚠️ `subject` jamais exposé (anti-fingerprinting cross-service).
+   * ⚠️ `includeRevoked` — placeholder V2, accepté mais ignoré en V1.
+   */
+  @Get('oauth/identities')
+  @ApiOperation({
+    summary: 'Lister les liens OAuth de l’utilisateur',
+    description:
+      'Retourne les liens OAuth actifs de l’utilisateur (3 max — un ' +
+      'par provider whitelisté). Le champ `subject` n’est jamais ' +
+      'exposé (anti-fingerprinting).',
+  })
+  @ApiQuery({ type: ListOAuthIdentitiesQueryDto })
+  @ApiResponse({
+    status: 200,
+    type: ListOAuthIdentitiesResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  async listOAuthIdentities(
+    @CurrentContext() ctx: RequestContext,
+    @Query(new ZodValidationPipe(ListOAuthIdentitiesQuerySchema))
+    _query: ListOAuthIdentitiesQuery,
+  ): Promise<ListOAuthIdentitiesResponseDto> {
+    return this.oauthListIdentities.execute(ctx);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // OAUTH — AUTHORIZE JSON (flow link popup)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Génère l'URL d'autorisation OAuth + state pour le flow **link**.
+   *
+   * ⚠️ **POST, pas GET** — la génération de state crée un nonce Redis
+   *    (side effect), donc non-idempotent.
+   *
+   * ⚠️ **Différent de `GET /v1/auth/oauth/:provider`** — ce dernier
+   *    (login) est `@Public()` et redirige ou retourne JSON pour le
+   *    **login**. Ici on est session-required et on retourne du JSON
+   *    pour le **link** (state `flow: 'link'` + `userId`).
+   */
+  @Post('oauth/:provider/authorize')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Obtenir l’URL d’autorisation OAuth (link popup)',
+    description:
+      'Génère `{ authorizationUrl, state }` pour lier un provider OAuth ' +
+      'à un compte existant (flow popup). Consomme un nonce Redis ; ' +
+      'state à renvoyer au `POST /v1/auth/oauth/:provider/link`.',
+  })
+  @ApiParam({
+    name: 'provider',
+    enum: ['google', 'facebook', 'apple'],
+    example: 'google',
+  })
+  @ApiResponse({
+    status: 200,
+    type: OAuthAuthorizationResponse,
+    description: 'URL d’autorisation + state générés',
+  })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  @ApiResponse({
+    status: 404,
+    description: 'Provider inconnu ou désactivé',
+  })
+  async oauthAuthorizeJson(
+    @CurrentContext() ctx: RequestContext,
+    @Param(new ZodValidationPipe(OAuthProviderParamSchema))
+    params: OAuthProviderParam,
+  ): Promise<OAuthAuthorizationResponse> {
+    return this.oauthAuthorize.execute(ctx, params.provider);
   }
 }

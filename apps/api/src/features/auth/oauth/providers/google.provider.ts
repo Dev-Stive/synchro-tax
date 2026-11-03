@@ -136,20 +136,27 @@ export class GoogleOAuthProvider extends BaseOAuthProvider {
    * Construit l'URL d'autorisation Google.
    *
    * Paramètres spécifiques :
-   *   - `access_type=online`     — pas de refresh token.
-   *   - `prompt=select_account`  — sélecteur de compte obligatoire.
-   *   - `include_granted_scopes=true` — incrémental auth (V2 si on
-   *     ajoute des scopes).
+   *   - `access_type=online`          — pas de refresh token.
+   *   - `prompt=select_account`       — sélecteur de compte obligatoire.
+   *   - `include_granted_scopes=true` — incrémental auth (V2).
    *
-   * @param state State CSRF signé par `OAuthService`.
+   * ⚠️ **`redirectUri` override** — si fourni (flow link popup),
+   *    remplace `config.redirectUri` pour cet appel.
+   *
+   * @param state       State CSRF signé par `OAuthService`.
+   * @param redirectUri Override de `config.redirectUri` (optionnel).
    * @returns URL `https://accounts.google.com/o/oauth2/v2/auth?...`.
    */
-  getAuthorizationUrl(state: string): string {
-    return this.buildAuthorizationUrl(state, {
-      access_type: 'online',
-      prompt: 'select_account',
-      include_granted_scopes: 'true',
-    });
+  getAuthorizationUrl(state: string, redirectUri?: string): string {
+    return this.buildAuthorizationUrl(
+      state,
+      {
+        access_type: 'online',
+        prompt: 'select_account',
+        include_granted_scopes: 'true',
+      },
+      redirectUri,
+    );
   }
 
   /**

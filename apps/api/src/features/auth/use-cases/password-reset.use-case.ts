@@ -49,25 +49,10 @@ import { UsersRepository } from '../users/users.repository';
 import { VerificationChallengesService } from '../verification-challenges/verification-challenges.service';
 import {
   PasswordResetConfirmBody,
+  PasswordResetConfirmResult,
   PasswordResetRequestBody,
+  PasswordResetRequestResult,
 } from '../auth.dto';
-
-/**
- * Résultat de `executeRequest()`. Volontairement vide — la réponse HTTP
- * est la même que le compte existe ou non (anti-énumération).
- */
-export interface PasswordResetRequestResult {
-  /** Indicateur interne (log only) — jamais retourné au client. */
-  sent: boolean;
-}
-
-/**
- * Résultat de `executeConfirm()`.
- */
-export interface PasswordResetConfirmResult {
-  userId: string;
-  sessionsRevoked: number;
-}
 
 @Injectable()
 export class PasswordResetUseCase {

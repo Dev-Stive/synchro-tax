@@ -4,7 +4,8 @@
  *
  *   1. **Le bon chemin** (BFF ou direct backend) selon que le cookie
  *      httpOnly `guc_session` doit être posé/effacé ou non.
- *   2. **La bonne méthode HTTP** (`http.post`, `http.get`, `http.delete`).
+ *   2. **La bonne méthode HTTP** (`http.post`, `http.get`, `http.patch`,
+ *      `http.delete`).
  *   3. **Le bon type de retour** (schémas `@workspace/contracts`).
  *
  * ⚠️ **Stratégie de routage** (minimisation du BFF) :
@@ -17,17 +18,15 @@
  *
  *    **Direct backend** (`API.url` + `/v1/...`) — endpoints sans
  *    cookie à manipuler :
- *      - `me` / `myOrganizations` (session déjà posée par login,
- *        lecture pure — hydratation post-login côté client) ;
- *      - `mySessions` (liste les sessions actives de l'utilisateur) ;
- *      - `register` / `registerByOrg` (aucun cookie — compte
- *        `pending_verification`) ;
+ *      - `me` / `myOrganizations` / `mySessions` (session déjà posée
+ *        par login, lecture pure — hydratation post-login) ;
+ *      - `changePassword` (session requise, no cookie modifié) ;
+ *      - `register` / `registerByOrg` (aucun cookie) ;
  *      - `verifyContact` (valide OTP, pas de session) ;
- *      - `passwordResetRequest` / `passwordResetConfirm` (pas de
- *        session, backend révoque les sessions serveur) ;
- *      - `oauthLink` / `oauthUnlink` / `listOAuthIdentities` (session
- *        déjà établie) ;
- *      - `oauthAuthorizeUrl` (retourne une URL — browser redirect).
+ *      - `passwordResetRequest` / `passwordResetConfirm` ;
+ *      - `oauthAuthorizeUrl` (retourne une URL — browser redirect) ;
+ *      - `oauthAuthorizeJson` (session requise, popup link) ;
+ *      - `oauthLink` / `oauthUnlink` / `listOAuthIdentities`.
  *
  * ⚠️ **Pas de logique métier** — ce fichier ne fait QUE wrapper les
  *    appels HTTP. Les décisions (redirect MFA, invalidation cache,
@@ -38,18 +37,15 @@
  *    Aucune action nécessaire ici.
  *
  * ⚠️ **Credential cookies automatique** — `http` pose
- *    `credentials: 'include'` sur chaque requête. Le cookie httpOnly
- *    `guc_session` est envoyé automatiquement (same-origin pour BFF,
- *    cross-origin avec CORS pour direct backend).
+ *    `credentials: 'include'` sur chaque requête.
  *
- * ⚠️ **`me()` / `myOrganizations()` — session hydration post-login** —
- *    le backend `login` ne retourne QUE `{ user, session }` (pas
- *    d'organisations). Pour éviter le flash `organizations: []` (voir
- *    `use-login.ts`), les hooks appellent ces 2 endpoints en parallèle
- *    juste après le login, avant `router.refresh()`. Pattern identique
- *    à `getSession()` (`@/lib/auth/session`) côté serveur, mais version
- *    client (`http` cross-origin). L'expiration vient directement de
- *    `session.expiresAt` dans la réponse login.
+ * ⚠️ **2 méthodes OAuth authorize distinctes** :
+ *      - `oauthAuthorizeUrl(provider, opts?)` — **URL absolue** pour
+ *        `window.location.href` (flow login, browser redirect, `@Public`
+ *        endpoint) ;
+ *      - `oauthAuthorizeJson(provider)` — **objet `{ authorizationUrl,
+ *        state }`** pour la popup link (session requise, POST endpoint
+ *        `/v1/me/oauth/:provider/authorize`).
  *
  * Dépend de :
  *   - `@/lib/api/client` (`http`)
@@ -60,37 +56,26 @@
  * Utilisé par (organisation par sous-dossier — voir `hooks/index.ts`) :
  *
  *   **Auth flow** (`hooks/auth/` — 7 hooks) :
- *   - `features/auth/hooks/auth/use-login.ts`      (login + hydration session)
- *   - `features/auth/hooks/auth/use-register.ts`   (register + redirect verify-contact)
- *   - `features/auth/hooks/auth/use-mfa-challenge.ts` (MFA + fetch session)
- *   - `features/auth/hooks/auth/use-verify-contact.ts` (verify OTP + redirect login)
- *   - `features/auth/hooks/auth/use-password-reset.ts` (request + confirm)
- *   - `features/auth/hooks/auth/use-logout.ts`     (logout + wipe cache)
- *   - `features/auth/hooks/auth/use-refresh.ts`    (refresh orchestré multi-onglets)
+ *   - `hooks/auth/use-login.ts`, `use-register.ts`, `use-mfa-challenge.ts`,
+ *     `use-verify-contact.ts`, `use-password-reset.ts`, `use-logout.ts`,
+ *     `use-refresh.ts`, `use-change-password.ts`
  *
  *   **OAuth** (`hooks/oauth/` — 4 hooks) :
- *   - `features/auth/hooks/oauth/use-oauth.ts`       (authorize URL + list identities)
- *   - `features/auth/hooks/oauth/use-oauth-link.ts`  (link provider)
- *   - `features/auth/hooks/oauth/use-oauth-unlink.ts` (unlink provider)
- *   - `features/auth/hooks/oauth/use-apple-sign-in.ts` (Apple ID natif)
+ *   - `hooks/oauth/use-oauth.ts`, `use-oauth-link.ts`,
+ *     `use-oauth-unlink.ts`, `use-apple-sign-in.ts`
  *
  *   **Me** (`hooks/me/` — 5 hooks) :
- *   - `features/auth/hooks/me/use-profile.ts`      (profil détaillé)
- *   - `features/auth/hooks/me/use-sessions.ts`     (liste sessions + révoquer)
- *   - `features/auth/hooks/me/use-devices.ts`      (CRUD devices)
- *   - `features/auth/hooks/me/use-mfa-factors.ts`  (enroll/confirm/revoke)
- *   - `features/auth/hooks/me/use-consents.ts`     (liste + update consents)
+ *   - `hooks/me/use-profile.ts`, `use-sessions.ts`, `use-devices.ts`,
+ *     `use-mfa-factors.ts`, `use-consents.ts`
  *
  *   **Platform** (`hooks/platform/` — 1 hook) :
- *   - `features/auth/hooks/platform/use-users.ts`  (admin users CRUD)
- *
- *   **Components** :
- *   - `features/auth/components/oauth-button.tsx`  (bouton OAuth — utilise `oauthAuthorizeUrl`)
+ *   - `hooks/platform/use-users.ts`
  *
  * Migration d'origine : aucune (façade HTTP pure).
  */
 
 import type {
+  ChangePasswordRequest,
   ListOAuthIdentitiesResponseDto,
   LoginRequest,
   LoginResponse,
@@ -135,6 +120,29 @@ export interface OAuthAuthorizeOptions {
   org?: string;
 }
 
+/**
+ * Réponse JSON de `POST /v1/me/oauth/:provider/authorize` — utilisée
+ * par `oauthAuthorizeJson()`.
+ *
+ * ⚠️ **State à usage unique** — le client DOIT le conserver et le
+ *    renvoyer dans `POST /v1/auth/oauth/:provider/link` avec le `code`.
+ */
+export interface OAuthAuthorizeJsonResponse {
+  /** URL complète d'autorisation du provider. */
+  authorizationUrl: string;
+  /** State opaque signé HMAC (flow='link', TTL ~5-10 min). */
+  state: string;
+}
+
+/**
+ * Réponse de `PATCH /v1/me/password`.
+ */
+export interface ChangePasswordResponse {
+  ok: true;
+  wasFirstPassword: boolean;
+  sessionsRevoked: number;
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // CHEMINS BACKEND (appelés DIRECTEMENT — pas via BFF)
 // ════════════════════════════════════════════════════════════════════════════
@@ -151,13 +159,14 @@ export interface OAuthAuthorizeOptions {
  * ⚠️ **Ne JAMAIS ajouter** un endpoint qui pose/efface `guc_session`
  *    ici — utiliser `BFF.auth.*` (voir `@/lib/constants/routes.ts`).
  *
- * ⚠️ **`me` / `myOrganizations` / `mySessions` — exceptions notables**
- *    — ces endpoints sont protégés par le cookie `guc_session`
- *    (SessionGuard backend)
- *    MAIS ne posent/effacent PAS le cookie. Ils sont donc appelables en
- *    direct depuis le client (le navigateur envoie le cookie via
- *    `credentials: 'include'`). Le BFF n'est PAS nécessaire : le backend
- *    renvoie du JSON pur, pas de `Set-Cookie`.
+ * ⚠️ **`me` / `myOrganizations` / `mySessions` — exceptions** — ces
+ *    endpoints sont protégés par le cookie `guc_session` (SessionGuard
+ *    backend) MAIS ne posent/effacent PAS le cookie. Direct OK.
+ *
+ * ⚠️ **2 clés `oauthAuthorize*` distinctes** :
+ *      - `oauthAuthorize` — flow LOGIN (URL redirect, backend
+ *        `@Public()`) ;
+ *      - `oauthAuthorizeJson` — flow LINK (popup JSON, session requise).
  */
 const AUTH_BACKEND = {
   /** `GET /v1/me` — profil de l'utilisateur courant (session requise). */
@@ -168,6 +177,9 @@ const AUTH_BACKEND = {
 
   /** `GET /v1/me/sessions` — sessions de l'utilisateur courant. */
   mySessions: '/v1/me/sessions',
+
+  /** `PATCH /v1/me/password` — change/définit le mot de passe. */
+  changePassword: '/v1/me/password',
 
   /** `POST /v1/auth/register` — crée un compte `pending_verification`. */
   register: '/v1/auth/register',
@@ -184,8 +196,23 @@ const AUTH_BACKEND = {
   /** `POST /v1/auth/password-reset/confirm` — applique nouveau mdp. */
   passwordResetConfirm: '/v1/auth/password-reset/confirm',
 
-  /** `GET /v1/auth/oauth/:provider` — initiation (302 vers provider). */
+  /**
+   * `GET /v1/auth/oauth/:provider` — initiation **flow login** (302
+   * vers le provider). Consommée par `oauthAuthorizeUrl()` — retourne
+   * une URL absolue que le client utilise dans `window.location.href`.
+   */
   oauthAuthorize: (provider: OAuthIdentityResponseProvider) => `/v1/auth/oauth/${provider}`,
+
+  /**
+   * `POST /v1/me/oauth/:provider/authorize` — génère
+   * `{ authorizationUrl, state }` pour **flow link** (popup SPA).
+   * Session requise.
+   *
+   * ⚠️ **POST** (pas GET) — la génération de state crée un nonce Redis
+   *    (side effect), donc non-idempotent.
+   */
+  oauthAuthorizeJson: (provider: OAuthIdentityResponseProvider) =>
+    `/v1/me/oauth/${provider}/authorize`,
 
   /** `POST /v1/auth/oauth/:provider/link` — lie un compte existant. */
   oauthLink: (provider: OAuthIdentityResponseProvider) => `/v1/auth/oauth/${provider}/link`,
@@ -213,8 +240,7 @@ const AUTH_BACKEND = {
  *    ```
  *
  * ⚠️ **Pas de try/catch ici** — les erreurs `ApiError` remontent
- *    naturellement aux hooks (React Query `onError`). Voir
- *    `@/lib/api/errors` (`getErrorMessage`, `getErrorCode`, etc.).
+ *    naturellement aux hooks (React Query `onError`).
  */
 export const authApi = {
   // ══════════════════════════════════════════════════════════════════════════
@@ -225,21 +251,18 @@ export const authApi = {
    * `POST /api/auth/login` (BFF) — login générique.
    *
    * **Succès (200)** : cookie `guc_session` posé + `{ user, session }`.
+   * **MFA requise (401)** : `ApiError` code `auth.mfa_required` +
+   * `challengeToken` dans `err.problem` → hook `use-login` redirige
+   * vers `/mfa?token=<challengeToken>`.
    *
-   * **MFA requise (401)** : `ApiError` avec `code: 'auth.mfa_required'`
-   * et `challengeToken` dans `err.problem`. Le hook `use-login` doit
-   * détecter ce cas et rediriger vers `/mfa?token=<challengeToken>`.
-   *
-   * ⚠️ **Pas d'organisations dans la réponse** — `LoginResponse` ne
-   *    contient QUE `{ user, session }`. Pour récupérer les orgs,
-   *    appeler `authApi.me()` + `authApi.myOrganizations()` après
-   *    (voir `use-login.ts` → hydratation post-login).
+   * ⚠️ **Pas d'organisations dans la réponse** — appeler `authApi.me()`
+   *    + `authApi.myOrganizations()` après (hydratation post-login).
    *
    * @param body `{ email, password }` ou `{ phoneE164, password }`.
    * @returns `LoginResponse` (`{ user, session }`).
-   * @throws `ApiError` — 401 (`auth.mfa_required` OU
+   * @throws `ApiError` — 401 (`auth.mfa_required` /
    *         `auth.invalid_credentials`), 403 (`auth.user_locked`,
-   *         `auth.user_disabled`), 400, 500, etc.
+   *         `auth.user_disabled`), 400, 500.
    */
   login: (body: LoginRequest): Promise<LoginResponse> =>
     http.post<LoginResponse>(BFF.auth.login, body),
@@ -251,20 +274,14 @@ export const authApi = {
    * `organization_id = <org.id>` + `LoginWithOrganizationResponse`
    * (inclut `organization`, `isStaff`, `isCustomer`, `needsOnboarding`).
    *
-   * **MFA requise (401)** : même comportement que `login()` —
-   * le `challengeToken` porte l'`organizationId` signé HMAC, la session
-   * finale portera le bon contexte.
-   *
-   * ⚠️ **`needsOnboarding`** — `true` si l'utilisateur n'est ni staff
-   *    ni client de l'org. Le hook `use-login` redirige alors vers
-   *    `/me/organizations` au lieu du dashboard.
+   * ⚠️ **`needsOnboarding`** — `true` si ni staff ni client de l'org.
+   *    Le hook `use-login` redirige alors vers `/me/organizations`.
    *
    * @param slug Slug d'organisation (URL-safe).
    * @param body `{ email, password }` ou `{ phoneE164, password }`.
-   * @returns `LoginWithOrganizationResponse` — `LoginResponse` étendu
-   *          avec `organization`, `isStaff`, `isCustomer`, `needsOnboarding`.
+   * @returns `LoginWithOrganizationResponse`.
    * @throws `ApiError` — 404 (`marketplace.organization_not_found`),
-   *         401 (`auth.mfa_required`), 403, etc.
+   *         401 (`auth.mfa_required`), 403.
    */
   loginByOrg: (slug: string, body: LoginRequest): Promise<LoginWithOrganizationResponse> =>
     http.post<LoginWithOrganizationResponse>(BFF.auth.loginByOrg(slug), body),
@@ -276,20 +293,10 @@ export const authApi = {
   /**
    * `GET /v1/me` (direct) — profil de l'utilisateur courant.
    *
-   * ⚠️ **Session requise** — le cookie `guc_session` doit être posé
-   *    (après login ou MFA challenge). Sans cookie → 401
-   *    `auth.session_required`.
+   * ⚠️ **Session requise** — 401 `auth.session_required` sinon.
    *
-   * ⚠️ **Usage principal** — appelé juste après `login()` pour
-   *    récupérer la session complète (`user` + `organizations`) côté
-   *    client sans attendre le round-trip RSC de `router.refresh()`.
-   *    Évite le flash `organizations: []` dans la destination
-   *    post-login. Voir `use-login.ts` (`onSuccess`).
-   *
-   * ⚠️ **Différence avec `getSession()`** — `getSession()`
-   *    (`@/lib/auth/session`) est server-side (RSC, `React.cache`),
-   *    `authApi.me()` est client-side (`http` cross-origin, pas de
-   *    cache, re-fetch à chaque appel). Ne pas les confondre.
+   * ⚠️ **Usage** — appelé juste après `login()` pour hydrater
+   *    `useAuth().user` côté client (évite le flash `organizations: []`).
    *
    * @returns `MeControllerProfileResponse` (= `UserResponse`).
    * @throws `ApiError` — 401 (`auth.session_required`), 500.
@@ -298,18 +305,13 @@ export const authApi = {
     http.get<MeControllerProfileResponse>(AUTH_BACKEND.me),
 
   /**
-   * `GET /v1/me/organizations` (direct) — organisations accessibles
-   * par l'utilisateur courant.
-   *
-   * ⚠️ **Session requise** — comme `me()`.
+   * `GET /v1/me/organizations` (direct) — organisations accessibles.
    *
    * ⚠️ **Un user peut avoir 2 entrées pour la même org** (`kind=staff`
-   *    + `kind=customer`). Utiliser `(id, kind)` comme clé de liste
-   *    si déduplication nécessaire au call site.
+   *    + `kind=customer`). Clé de liste = `(id, kind)`.
    *
-   * ⚠️ **`items` peut être vide** — `[]` si l'utilisateur n'a aucune
-   *    appartenance (compte orphelin, compte fraîchement créé). Cas
-   *    normal, pas une erreur.
+   * ⚠️ **`items` peut être vide** — cas normal (compte orphelin, compte
+   *    fraîchement créé). Pas une erreur.
    *
    * @returns `MyOrganizationsControllerListResponse` (`{ items }`).
    * @throws `ApiError` — 401 (`auth.session_required`), 500.
@@ -318,22 +320,45 @@ export const authApi = {
     http.get<MyOrganizationsControllerListResponse>(AUTH_BACKEND.myOrganizations),
 
   /**
-   * `GET /v1/me/sessions` (direct) — sessions actives de l'utilisateur.
+   * `GET /v1/me/sessions` (direct) — sessions actives.
    *
-   * ⚠️ **La session courante est marquée `isCurrent: true`** — c'est
-   *    elle qui porte l'`expiresAt` à utiliser pour
-   *    `use-refresh.scheduleRefresh()`.
+   * ⚠️ **La session courante est marquée `isCurrent: true`** — porte
+   *    l'`expiresAt` à utiliser pour `use-refresh.scheduleRefresh()`.
    *
-   * ⚠️ **Expiration** — `getSession()` (RSC) appelle le même endpoint
-   *    via `serverRequest` pour récupérer l'`expiresAt` de la session
-   *    courante (le cookie `guc_session` est opaque).
-   *
-   * @returns `SessionResponseDto[]` — liste (courante incluse avec
-   *          `isCurrent: true`).
+   * @returns `SessionResponseDto[]` (courante incluse).
    * @throws `ApiError` — 401 (`auth.session_required`), 500.
    */
   mySessions: (): Promise<SessionResponseDto[]> =>
     http.get<SessionResponseDto[]>(AUTH_BACKEND.mySessions),
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // PASSWORD (direct backend — session requise)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * `PATCH /v1/me/password` (direct) — change ou définit le mot de passe.
+   *
+   * **2 modes automatiques** :
+   *   - **SET** — compte OAuth-only (`password_hash IS NULL`) :
+   *     `currentPassword` OMIS ;
+   *   - **CHANGE** — compte avec password : `currentPassword` REQUIS.
+   *
+   * ⚠️ **Révoque les autres sessions** — la session courante est
+   *    préservée. Sécurité après compromission suspectée.
+   *
+   * ⚠️ **Débloque l'unlink** — un utilisateur OAuth-only qui reçoit
+   *    422 `oauth.last_auth_method` doit d'abord définir un mot de
+   *    passe via cet endpoint.
+   *
+   * @param body `{ currentPassword?, newPassword }`.
+   * @returns `ChangePasswordResponse` — `{ ok, wasFirstPassword,
+   *          sessionsRevoked }`.
+   * @throws `ApiError` — 400 (`auth.password_weak`,
+   *         `auth.password_change_invalid`, `auth.password_change_required`),
+   *         401 (`auth.invalid_credentials`).
+   */
+  changePassword: (body: ChangePasswordRequest): Promise<ChangePasswordResponse> =>
+    http.patch<ChangePasswordResponse>(AUTH_BACKEND.changePassword, body),
 
   // ══════════════════════════════════════════════════════════════════════════
   // REGISTER (direct backend — pas de cookie)
@@ -342,14 +367,13 @@ export const authApi = {
   /**
    * `POST /v1/auth/register` (direct) — inscription générique.
    *
-   * ⚠️ **Pas de cookie** — le compte est créé en
-   *    `pending_verification`. Le client doit `verifyContact` puis
-   *    `login`.
+   * ⚠️ **Pas de cookie** — compte en `pending_verification`. Le client
+   *    doit `verifyContact` puis `login`.
    *
    * @param body `{ fullName, email?, phoneE164?, password, locale, acceptedConsents }`.
    * @returns `RegisterResponse` (`{ user, challenges? }`).
    * @throws `ApiError` — 409 (`auth.email_taken`, `auth.phone_taken`),
-   *         422 (`auth.consent_required`, `auth.password_weak`), etc.
+   *         422 (`auth.consent_required`, `auth.password_weak`).
    */
   register: (body: RegisterRequest): Promise<RegisterResponse> =>
     http.post<RegisterResponse>(AUTH_BACKEND.register, body),
@@ -360,7 +384,7 @@ export const authApi = {
    * Crée le compte + une `business_party` liée à l'org
    * (`is_customer: true`, `signup_source: 'landing'`).
    *
-   * ⚠️ **Pas de cookie** — le compte reste `pending_verification`.
+   * ⚠️ **Pas de cookie** — compte reste `pending_verification`.
    *
    * @param slug Slug d'organisation.
    * @param body Même forme que `register()`.
@@ -380,16 +404,13 @@ export const authApi = {
    * `POST /api/auth/mfa/challenge` (BFF) — finalise le login MFA.
    *
    * Consomme le `challengeToken` (reçu dans le 401 `auth.mfa_required`)
-   * + un code TOTP OU recovery. **Aucune re-validation du mot de passe**
-   * — le challenge token prouve que l'étape 1 a réussi.
+   * + un code TOTP OU recovery. **Aucune re-validation du mot de passe**.
    *
    * **Succès (200)** : cookie `guc_session` posé + `{ session }`.
    *
-   * ⚠️ **Pas d'organisations dans la réponse** — `MfaChallengeResponse`
-   *    ne contient QUE `{ session }`. Pour récupérer le profil +
-   *    les orgs, appeler `authApi.me()` + `authApi.myOrganizations()`
-   *    après (voir `use-mfa-challenge.ts` → `invalidateQueries` +
-   *    `router.refresh()`).
+   * ⚠️ **Pas d'organisations dans la réponse** — appeler `authApi.me()`
+   *    + `authApi.myOrganizations()` après (voir
+   *    `use-mfa-challenge.ts`).
    *
    * @param body `{ challengeToken, totpCode }` OU
    *             `{ challengeToken, recoveryCode }`.
@@ -409,32 +430,16 @@ export const authApi = {
   /**
    * `POST /api/auth/refresh` (BFF) — rotation silencieuse de la session.
    *
-   * **Succès (200)** : cookie `guc_session` ROTÉ (ancien token invalidé
-   * immédiatement) + `RefreshSessionResponse` (`{ session }` avec
-   * `expiresAt` prolongé).
+   * **Succès (200)** : cookie `guc_session` ROTÉ + `RefreshSessionResponse`.
    *
-   * ⚠️ **Rotation du token** — l'ancien cookie devient invalide côté
-   *    backend (`UPDATE user_sessions SET token_hash = <new>`). Le
-   *    navigateur applique automatiquement le nouveau `Set-Cookie`
-   *    posé par le BFF → transparent pour le client.
-   *
-   * ⚠️ **Session requise** — pas de session → 401 `auth.session_required`.
-   *    Le hook `use-refresh` doit rediriger vers `/login` dans ce cas.
+   * ⚠️ **Session requise** — 401 `auth.session_required` sinon. Le
+   *    hook `use-refresh` redirige vers `/login` dans ce cas.
    *
    * ⚠️ **Impact multi-onglets** — la rotation invalide l'ancien token.
-   *    Si un autre onglet fait une requête avec l'ancien cookie pendant
-   *    la fenêtre de course, il reçoit 401. Mitigation côté client :
-   *    orchestrer via leader-election (`localStorage` mutex +
-   *    `BroadcastChannel`) — voir `use-refresh.ts`.
+   *    Orchestrer via leader-election (voir `use-refresh.ts`).
    *
-   * ⚠️ **Pas de body** — le refresh se base uniquement sur le cookie
-   *    (SessionGuard backend valide). Body JSON inutile.
-   *
-   * @returns `RefreshSessionResponse` (`{ session }` — le token brut
-   *          reste dans le cookie, jamais dans le body).
-   * @throws `ApiError` — 401 (`auth.session_required` — session
-   *         expirée/révoquée → redirect `/login`), 502 (backend
-   *         injoignable), 500.
+   * @returns `RefreshSessionResponse` (`{ session }`).
+   * @throws `ApiError` — 401 (`auth.session_required`), 502, 500.
    */
   refresh: (): Promise<RefreshSessionResponse> =>
     http.post<RefreshSessionResponse>(BFF.auth.refresh),
@@ -446,11 +451,10 @@ export const authApi = {
   /**
    * `POST /api/auth/logout` (BFF) — déconnexion.
    *
-   * Révoque la session courante côté backend ET efface le cookie
-   * `guc_session`. **Idempotent** — 200 même si la session était
-   * déjà révoquée (`revoked: false`).
+   * Révoque la session côté backend ET efface le cookie `guc_session`.
+   * **Idempotent** — 200 même si déjà révoquée (`revoked: false`).
    *
-   * @param body `{ reason? }` (optionnel — journalisé pour l'audit).
+   * @param body `{ reason? }` (optionnel — audit).
    * @returns `LogoutResponse` (`{ revoked }`).
    * @throws `ApiError` — 401 (`auth.session_required`).
    */
@@ -467,11 +471,11 @@ export const authApi = {
    * Consomme le challenge `signup` / `contact_change`. **Ne crée PAS de
    * session** — le client doit `login` après.
    *
-   * ⚠️ **Anti-énumération** — un email/téléphone inconnu renvoie la
-   *    même erreur `auth.challenge_invalid` qu'un code faux.
+   * ⚠️ **Anti-énumération** — email/téléphone inconnu → même erreur
+   *    `auth.challenge_invalid` qu'un code faux.
    *
    * @param body `{ email?, phoneE164?, code }` (XOR email/phone).
-   * @returns `VerifyContactResponse` (`{ verified, userId, alreadyActive, channel }`).
+   * @returns `VerifyContactResponse`.
    * @throws `ApiError` — 400 (`auth.challenge_invalid`,
    *         `auth.challenge_expired`, `auth.challenge_attempts_exceeded`,
    *         `auth.challenge_wrong_purpose`).
@@ -486,8 +490,7 @@ export const authApi = {
   /**
    * `POST /v1/auth/password-reset/request` (direct) — demande reset.
    *
-   * **Anti-énumération stricte** — retourne TOUJOURS `200 { ok: true }`,
-   * que le compte existe ou non.
+   * **Anti-énumération stricte** — TOUJOURS `200 { ok: true }`.
    *
    * @param body `{ email?, phoneE164? }` (XOR email/phone).
    * @returns `PasswordResetRequestResponse` (`{ ok: true }`).
@@ -498,9 +501,8 @@ export const authApi = {
   /**
    * `POST /v1/auth/password-reset/confirm` (direct) — applique reset.
    *
-   * Vérifie le code + applique la politique sur `newPassword`.
-   * **Révoque TOUTES les sessions de l'utilisateur** côté backend
-   * (compromission potentielle). Le client devra se reconnecter.
+   * Vérifie le code + politique sur `newPassword`.
+   * **Révoque TOUTES les sessions** côté backend.
    *
    * @param body `{ email?, phoneE164?, code, newPassword }`.
    * @returns `PasswordResetConfirmResponse` (`{ ok: true }`).
@@ -513,21 +515,27 @@ export const authApi = {
     http.post<PasswordResetConfirmResponse>(AUTH_BACKEND.passwordResetConfirm, body),
 
   // ══════════════════════════════════════════════════════════════════════════
-  // OAUTH (mixte — authorize = URL redirect, link/unlink/list = direct)
+  // OAUTH (mixte — URL redirect / JSON popup / direct link-unlink-list)
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Construit l'**URL d'autorisation OAuth** — à passer à
+   * Construit l'**URL d'autorisation OAuth flow LOGIN** — à passer à
    * `window.location.href` (browser redirect, PAS un fetch).
    *
-   * ⚠️ **Ne PAS utiliser `http`** — le flow OAuth est une navigation
-   *    browser (`window.location.assign()`), pas un `fetch()`. Le
-   *    backend redirige vers le provider (302), qui redirige ensuite
-   *    vers le backend callback, qui redirige vers le frontend.
+   * ⚠️ **Ne PAS utiliser `http`** — le flow login est une navigation
+   *    browser (le navigateur suit les 302 du provider et du backend).
+   *    Utiliser `http.get` ne suivrait PAS la redirection comme une
+   *    navigation réelle.
+   *
+   * ⚠️ **Différent de `oauthAuthorizeJson()`** :
+   *      - `oauthAuthorizeUrl()` — URL absolue, redirect plein écran,
+   *        endpoint `@Public()`, flow login ;
+   *      - `oauthAuthorizeJson()` — objet JSON, popup, session
+   *        requise, flow link.
    *
    * @param provider Nom du provider (`'google' | 'facebook' | 'apple'`).
    * @param opts Optionnel — `{ org?: string }` pour login org-scoped.
-   * @returns URL absolue vers le backend (`https://api.guc.cm/v1/auth/oauth/google`).
+   * @returns URL absolue (`https://api.guc.cm/v1/auth/oauth/google`).
    *
    * @example
    *   <button onClick={() => {
@@ -545,12 +553,33 @@ export const authApi = {
   },
 
   /**
+   * `POST /v1/me/oauth/:provider/authorize` (direct) — génère
+   * `{ authorizationUrl, state }` pour le flow **link popup**.
+   *
+   * ⚠️ **Différent de `oauthAuthorizeUrl()`** — celui-ci retourne une
+   *    paire `{ url, state }` que le frontend gère lui-même dans une
+   *    popup (`window.open(url)`) avec postMessage au callback.
+   *
+   * ⚠️ **POST, pas GET** — la génération de state crée un nonce Redis
+   *    (side effect), donc non-idempotent.
+   *
+   * ⚠️ **Session requise** — endpoint `SessionGuard`.
+   *
+   * @param provider Nom du provider cible.
+   * @returns `OAuthAuthorizeJsonResponse` — `{ authorizationUrl, state }`.
+   * @throws `ApiError` — 401 (`auth.session_required`), 404
+   *         (`oauth.provider_unknown`, `oauth.provider_disabled`).
+   */
+  oauthAuthorizeJson: (
+    provider: OAuthIdentityResponseProvider,
+  ): Promise<OAuthAuthorizeJsonResponse> =>
+    http.post<OAuthAuthorizeJsonResponse>(AUTH_BACKEND.oauthAuthorizeJson(provider)),
+
+  /**
    * `POST /v1/auth/oauth/:provider/link` (direct) — lie un provider.
    *
-   * **Session requise** — le client doit être authentifié (cookie
-   * `guc_session` déjà posé). Utilise le flow SPA popup : le frontend
-   * fait sa propre OAuth dance dans une popup, récupère `code` + `state`
-   * dans l'URL de callback de la popup, POST ce body pour finaliser.
+   * **Session requise** — le client doit être authentifié. Utilise le
+   * flow SPA popup (voir `use-oauth-link.ts`).
    *
    * ⚠️ **Anti-CSRF strict** — `state.userId` doit matcher `ctx.userId`.
    *    Refus 403 `oauth.state_user_mismatch` sinon.
@@ -570,7 +599,7 @@ export const authApi = {
   /**
    * `DELETE /v1/auth/oauth/:provider/unlink` (direct) — délie un provider.
    *
-   * **Session requise** — le client doit être authentifié.
+   * **Session requise**.
    *
    * ⚠️ **Anti-lockout** — refuse 422 `oauth.last_auth_method` si c'est
    *    le dernier moyen d'authentification (OAuth-only + 1 lien).

@@ -117,7 +117,6 @@ interface Harness {
       buildState: ReturnType<typeof vi.fn>;
       consumeState: ReturnType<typeof vi.fn>;
     };
-    identities: { findByUserId: ReturnType<typeof vi.fn> };
     callbackUseCase: { execute: ReturnType<typeof vi.fn> };
     linkUseCase: { execute: ReturnType<typeof vi.fn> };
     unlinkUseCase: { execute: ReturnType<typeof vi.fn> };
@@ -164,9 +163,6 @@ function createHarness(): Harness {
         expiresAt: Date.now() + 300_000,
       }),
     },
-    identities: {
-      findByUserId: vi.fn().mockResolvedValue([]),
-    },
     callbackUseCase: { execute: vi.fn() },
     linkUseCase: { execute: vi.fn() },
     unlinkUseCase: { execute: vi.fn() },
@@ -180,7 +176,6 @@ function createHarness(): Harness {
   const service = new OAuthService(
     mocks.config as unknown as ConfigService<AppConfiguration, true>,
     mocks.state as never,
-    mocks.identities as never,
     mocks.callbackUseCase as never,
     mocks.linkUseCase as never,
     mocks.unlinkUseCase as never,
@@ -489,99 +484,6 @@ describe('OAuthService', () => {
         'apple',
         body,
       );
-    });
-  });
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // listIdentities()
-  // ══════════════════════════════════════════════════════════════════════════
-
-  describe('listIdentities', () => {
-    it('happy path — 3 items, ordre canonique préservé', async () => {
-      const rows: UserIdentityProviderRow[] = [
-        makeIdentityRow({ provider: 'google' }),
-        makeIdentityRow({
-          id: 'id-fb',
-          provider: 'facebook',
-          subject: 'fb-sub',
-        }),
-        makeIdentityRow({
-          id: 'id-apple',
-          provider: 'apple',
-          subject: 'apple-sub',
-        }),
-      ];
-      h.mocks.identities.findByUserId.mockResolvedValueOnce(rows);
-
-      const result = await h.service.listIdentities(AUTH_CTX);
-
-      expect(result.items).toHaveLength(3);
-      expect(result.items[0].provider).toBe('google');
-      expect(result.items[1].provider).toBe('facebook');
-      expect(result.items[2].provider).toBe('apple');
-    });
-
-    it('empty list', async () => {
-      h.mocks.identities.findByUserId.mockResolvedValueOnce([]);
-
-      const result = await h.service.listIdentities(AUTH_CTX);
-
-      expect(result.items).toEqual([]);
-    });
-
-    it('401 si ctx.userId absent', async () => {
-      try {
-        await h.service.listIdentities(ANON_CTX);
-        expect.fail('should have thrown');
-      } catch (err) {
-        expect(err).toBeInstanceOf(UnauthorizedException);
-        expect((err as UnauthorizedException).getResponse()).toMatchObject({
-          code: 'auth.session_required',
-        });
-      }
-      expect(h.mocks.identities.findByUserId).not.toHaveBeenCalled();
-    });
-
-    it('subject NON exposé dans le DTO retourné', async () => {
-      h.mocks.identities.findByUserId.mockResolvedValueOnce([
-        makeIdentityRow({ subject: 'super-secret-sub' }),
-      ]);
-
-      const result = await h.service.listIdentities(AUTH_CTX);
-
-      expect(result.items[0]).not.toHaveProperty('subject');
-      // Mais les autres champs sont présents
-      expect(result.items[0]).toHaveProperty('provider', 'google');
-      expect(result.items[0]).toHaveProperty('email', 'amina@example.com');
-      expect(result.items[0]).toHaveProperty('displayName', 'Amina Fotso');
-      expect(result.items[0]).toHaveProperty('linkedAt');
-      expect(result.items[0]).toHaveProperty('lastUsedAt');
-    });
-
-    it('timestamps sérialisés en ISO 8601', async () => {
-      h.mocks.identities.findByUserId.mockResolvedValueOnce([
-        makeIdentityRow({
-          linkedAt: new Date('2026-03-15T10:30:00.000Z'),
-          lastUsedAt: new Date('2026-06-01T14:22:00.000Z'),
-        }),
-      ]);
-
-      const result = await h.service.listIdentities(AUTH_CTX);
-
-      expect(result.items[0].linkedAt).toBe('2026-03-15T10:30:00.000Z');
-      expect(result.items[0].lastUsedAt).toBe('2026-06-01T14:22:00.000Z');
-    });
-
-    it('lastUsedAt null → sérialisé null (pas absent)', async () => {
-      h.mocks.identities.findByUserId.mockResolvedValueOnce([
-        makeIdentityRow({ lastUsedAt: null }),
-      ]);
-
-      const result = await h.service.listIdentities(AUTH_CTX);
-
-      expect(result.items[0].lastUsedAt).toBeNull();
-      // Le champ est présent, avec valeur null
-      expect(result.items[0]).toHaveProperty('lastUsedAt');
     });
   });
 });

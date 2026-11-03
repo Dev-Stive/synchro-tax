@@ -226,13 +226,26 @@ export abstract class BaseOAuthProvider {
    * Construit l'URL d'autorisation vers laquelle rediriger l'utilisateur
    * (ou que le frontend doit ouvrir dans une popup).
    *
-   * @param state State CSRF **déjà signé HMAC** par `OAuthService`.
-   *              L'adapter ne fait que l'URL-encoder — il NE VALIDE PAS
-   *              la signature (c'est le rôle du service au callback).
-   * @returns URL d'autorisation complète (avec `client_id`, `redirect_uri`,
-   *          `scope`, `state`, et tout paramètre spécifique au provider).
+   * @param state       State CSRF **déjà signé HMAC** par
+   *                    `OAuthService` / `OAuthStateService`. L'adapter
+   *                    ne fait que l'URL-encoder — il NE VALIDE PAS la
+   *                    signature (c'est le rôle du service au callback).
+   * @param redirectUri **Optionnel** — URI de retour override.
+   *                    - **Absent** → fallback `config.redirectUri`
+   *                      (URI *login*, backend callback
+   *                      `/v1/auth/oauth/:provider/callback`).
+   *                    - **Fourni** → utilisé tel quel. Cas d'usage :
+   *                      flow **link popup** — l'URI est
+   *                      `<webPublicUrl>/api/auth/oauth/link/callback`
+   *                      (route handler Next.js qui postMessage au
+   *                      opener). **Doit être enregistrée séparément**
+   *                      dans la console du provider, sinon
+   *                      `redirect_uri_mismatch`.
+   * @returns URL d'autorisation complète (avec `client_id`,
+   *          `redirect_uri`, `scope`, `state`, et tout paramètre
+   *          spécifique au provider).
    */
-  abstract getAuthorizationUrl(state: string): string;
+  abstract getAuthorizationUrl(state: string, redirectUri?: string): string;
 
   /**
    * Échange un `code` OAuth contre des `OAuthTokens`.
@@ -295,16 +308,26 @@ export abstract class BaseOAuthProvider {
    *    `encodeURIComponent` sur les valeurs (important pour `state`
    *    qui contient `.`, `-`, `_`).
    *
+   * ⚠️ **`redirectUri` override (flow link)** — si fourni, remplace
+   *    `config.redirectUri` pour CET appel uniquement. Permet au flow
+   *    link (popup SPA) d'utiliser
+   *    `<webPublicUrl>/api/auth/oauth/link/callback` sans dupliquer la
+   *    config par flow. Le flow login garde `config.redirectUri`
+   *    (backend callback).
+   *
+   * @param state       State CSRF signé HMAC.
    * @param extraParams Paramètres supplémentaires (provider-specific) :
    *   - Google : `access_type=online`, `prompt=select_account`,
    *     `include_granted_scopes=true`.
-   *   - Facebook : rien (les scopes sont déjà dans `config.scopes`).
+   *   - Facebook : rien.
    *   - Apple : `response_mode=query`.
+   * @param redirectUri Override de `config.redirectUri` (optionnel).
    * @returns URL complète prête à ouvrir.
    */
   protected buildAuthorizationUrl(
     state: string,
     extraParams: Record<string, string> = {},
+    redirectUri?: string,
   ): string {
     if (!this.config.clientId) {
       throw new BadGatewayException({
@@ -318,7 +341,7 @@ export abstract class BaseOAuthProvider {
 
     const params = new URLSearchParams({
       client_id: this.config.clientId,
-      redirect_uri: this.config.redirectUri,
+      redirect_uri: redirectUri ?? this.config.redirectUri,
       response_type: 'code',
       scope: this.config.scopes.join(' '),
       state,

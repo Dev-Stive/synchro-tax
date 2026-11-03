@@ -306,14 +306,13 @@
     },
     "/v1/auth/oauth/{provider}": {
       "get": {
-        "description": "Redirige l’utilisateur vers le provider OAuth (Google, Facebook, Apple) avec un state CSRF signé HMAC + nonce Redis. Si le client envoie `Accept: application/json`, retourne `200` avec l’URL d’autorisation (SPA popup). Sinon, `302` vers le provider (flow browser direct). Query optionnelle `?org=<slug>` pour un login org-scoped.",
+        "description": "Redirige l’utilisateur vers le provider OAuth (Google, Facebook, Apple) avec un state CSRF signé HMAC + nonce Redis. Si le client envoie `Accept: application/json`, retourne `200` avec l’URL d’autorisation (SPA). Sinon, `302` vers le provider (browser). Query optionnelle `?org=<slug>` pour un login org-scoped.",
         "operationId": "OAuthController_authorize",
         "parameters": [
           {
             "name": "provider",
             "required": true,
             "in": "path",
-            "description": "Nom canonique du provider OAuth",
             "schema": { "enum": ["google", "facebook", "apple"], "type": "string" }
           },
           {
@@ -341,7 +340,7 @@
           },
           "302": { "description": "Redirection vers le provider (Location header)" },
           "404": {
-            "description": "Provider inconnu ou désactivé (`oauth.provider_unknown` / `oauth.provider_disabled`)",
+            "description": "Provider inconnu ou désactivé",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -364,14 +363,13 @@
     },
     "/v1/auth/oauth/{provider}/callback": {
       "get": {
-        "description": "Reçoit le code d’autorisation (ou une erreur `access_denied`) du provider. Pose le cookie `guc_session` et redirige vers `oauth.successRedirectUri` si succès. Sinon redirige vers `/login?oauth_link=...` (compte existant, anti-takeover) ou `/login?oauth_cancelled=...` (utilisateur a refusé).",
+        "description": "Reçoit le code d’autorisation (ou `access_denied`) du provider. Pose le cookie `guc_session` et redirige vers `oauth.successRedirectUri` si succès. Sinon redirige vers `/login?oauth_link=...` (compte existant, anti-takeover) ou `/login?oauth_cancelled=...` (refus utilisateur).",
         "operationId": "OAuthController_callback",
         "parameters": [
           {
             "name": "provider",
             "required": true,
             "in": "path",
-            "description": "Nom canonique du provider OAuth",
             "schema": { "enum": ["google", "facebook", "apple"], "type": "string" }
           },
           {
@@ -413,11 +411,9 @@
           }
         ],
         "responses": {
-          "302": {
-            "description": "Redirection finale : successRedirectUri (session) / login (link_required) / login (cancelled)"
-          },
+          "302": { "description": "Redirection finale (success / login)" },
           "400": {
-            "description": "State invalide/expiré/déjà consommé (`oauth.state_*`) ou flow incohérent",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -425,15 +421,7 @@
             }
           },
           "403": {
-            "description": "Compte désactivé (`auth.user_disabled`)",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
-              }
-            }
-          },
-          "404": {
-            "description": "Provider inconnu/désactivé",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -441,7 +429,7 @@
             }
           },
           "422": {
-            "description": "Email manquant (`oauth.email_missing`) ou non vérifié (`oauth.email_unverified`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -449,7 +437,7 @@
             }
           },
           "502": {
-            "description": "Échec échange token ou fetch userinfo chez le provider (`oauth.exchange_failed` / `oauth.userinfo_failed`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -457,7 +445,7 @@
             }
           },
           "503": {
-            "description": "OAuth globalement désactivé (`oauth.disabled`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -472,14 +460,13 @@
     },
     "/v1/auth/oauth/{provider}/link": {
       "post": {
-        "description": "Finalise une liaison OAuth depuis les paramètres. Le frontend a fait sa propre OAuth dance (popup), POST `{ code, state }` pour rattacher le provider au compte authentifié. Anti-CSRF : `state.userId` doit matcher `ctx.userId`. 409 si le provider est déjà lié OU si l’identité appartient à un autre compte.",
+        "description": "Finalise une liaison OAuth depuis les paramètres. Le frontend a fait sa propre OAuth dance (popup), POST `{ code, state }` pour rattacher le provider au compte authentifié. Anti-CSRF : `state.userId` doit matcher `ctx.userId`.",
         "operationId": "OAuthController_link",
         "parameters": [
           {
             "name": "provider",
             "required": true,
             "in": "path",
-            "description": "Nom canonique du provider OAuth",
             "schema": { "enum": ["google", "facebook", "apple"], "type": "string" }
           }
         ],
@@ -491,13 +478,13 @@
         },
         "responses": {
           "200": {
-            "description": "Provider lié au compte",
+            "description": "Provider lié",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/OAuthLinkResponse" } }
             }
           },
           "400": {
-            "description": "Body invalide ou state KO (`oauth.state_*`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -505,7 +492,7 @@
             }
           },
           "401": {
-            "description": "Session absente (`auth.session_required`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -513,7 +500,7 @@
             }
           },
           "403": {
-            "description": "Anti-CSRF (`oauth.state_user_mismatch`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -521,7 +508,7 @@
             }
           },
           "409": {
-            "description": "Provider déjà lié (`oauth.already_linked`) OU identité liée ailleurs (`oauth.identity_linked_elsewhere`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -529,7 +516,7 @@
             }
           },
           "502": {
-            "description": "Échec exchange/fetch côté provider",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -537,7 +524,7 @@
             }
           },
           "503": {
-            "description": "OAuth désactivé",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -552,14 +539,13 @@
     },
     "/v1/auth/oauth/{provider}/unlink": {
       "delete": {
-        "description": "Retire le lien OAuth du provider pour l’utilisateur courant. Refuse 422 si c’est le dernier moyen d’authentification d’un compte sans password (protection anti-lockout). Retourne 404 si le lien n’existe pas (idempotence stricte — pas de no-op 200).",
+        "description": "Retire le lien OAuth pour l’utilisateur courant. Refuse 422 si c’est le dernier moyen d’authentification (compte sans password). Retourne 404 si le lien n’existe pas.",
         "operationId": "OAuthController_unlink",
         "parameters": [
           {
             "name": "provider",
             "required": true,
             "in": "path",
-            "description": "Nom canonique du provider OAuth",
             "schema": { "enum": ["google", "facebook", "apple"], "type": "string" }
           }
         ],
@@ -579,7 +565,7 @@
             }
           },
           "400": {
-            "description": "Body invalide (motif trop court/long)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -587,7 +573,7 @@
             }
           },
           "401": {
-            "description": "Session absente (`auth.session_required`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -595,7 +581,7 @@
             }
           },
           "404": {
-            "description": "Provider non lié (`oauth.not_linked`) ou inconnu (`oauth.provider_unknown`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -603,7 +589,7 @@
             }
           },
           "422": {
-            "description": "Dernier moyen d’authentification (`oauth.last_auth_method`)",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -611,7 +597,7 @@
             }
           },
           "503": {
-            "description": "OAuth désactivé",
+            "description": "",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
@@ -621,50 +607,6 @@
         },
         "security": [{ "sessionCookie": [] }],
         "summary": "Délie un provider OAuth du compte",
-        "tags": ["auth/oauth"]
-      }
-    },
-    "/v1/me/oauth/identities": {
-      "get": {
-        "description": "Retourne les liens OAuth actifs de l’utilisateur (3 max — un par provider whitelisté). Le champ `subject` n’est jamais exposé (anti-fingerprinting). `includeRevoked` accepté mais ignoré en V1 (placeholder V2).",
-        "operationId": "OAuthController_listIdentities",
-        "parameters": [
-          {
-            "description": "Inclure les liens révoqués (historique). **Placeholder V2** — en V1, `user_identity_providers` n'a pas de colonne `revoked_at` (un unlink supprime la ligne). `true` produit le même résultat que `false` en V1.",
-            "required": false,
-            "name": "includeRevoked",
-            "in": "query",
-            "schema": { "default": "false", "example": "false", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Liens OAuth actifs (ordre canonique)",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ListOAuthIdentitiesResponseDto" }
-              }
-            }
-          },
-          "400": {
-            "description": "Query invalide (`includeRevoked` non booléen)",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
-              }
-            }
-          },
-          "401": {
-            "description": "Session absente (`auth.session_required`)",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/OAuthErrorResponse" }
-              }
-            }
-          }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Liste les liens OAuth de l’utilisateur",
         "tags": ["auth/oauth"]
       }
     },
@@ -711,6 +653,36 @@
         "tags": ["me"]
       }
     },
+    "/v1/me/password": {
+      "patch": {
+        "description": "Change (ou définit) le mot de passe de l’utilisateur courant. Révoque toutes les AUTRES sessions actives. Utilisé notamment pour débloquer l’unlink du dernier provider OAuth (`oauth.last_auth_method`).",
+        "operationId": "MeController_changePasswordEndpoint",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ChangePasswordRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mot de passe changé (ou défini), autres sessions révoquées.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChangePasswordResponse" }
+              }
+            }
+          },
+          "400": { "description": "Politique ou currentPassword KO" },
+          "401": { "description": "Mot de passe actuel incorrect" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Changer ou définir son mot de passe",
+        "tags": ["me"]
+      }
+    },
     "/v1/me/sessions": {
       "get": {
         "description": "Retourne les sessions actives (ou toutes avec `includeRevoked=true`). La session courante porte `isCurrent=true`.",
@@ -743,7 +715,7 @@
         "tags": ["me"]
       },
       "delete": {
-        "description": "Révoque toutes les sessions actives de l'utilisateur sauf la session courante. Utile après détection d'une compromission.",
+        "description": "Révoque toutes les sessions actives de l'utilisateur sauf la session courante. Utile après détection d’une compromission.",
         "operationId": "MeController_revokeAllOtherSessions",
         "parameters": [],
         "requestBody": {
@@ -807,6 +779,64 @@
         },
         "security": [{ "sessionCookie": [] }],
         "summary": "Révoquer une session",
+        "tags": ["me"]
+      }
+    },
+    "/v1/me/oauth/identities": {
+      "get": {
+        "description": "Retourne les liens OAuth actifs de l’utilisateur (3 max — un par provider whitelisté). Le champ `subject` n’est jamais exposé (anti-fingerprinting).",
+        "operationId": "MeController_listOAuthIdentities",
+        "parameters": [
+          {
+            "description": "Inclure les liens révoqués (historique). **Placeholder V2** — en V1, `user_identity_providers` n'a pas de colonne `revoked_at` (un unlink supprime la ligne). `true` produit le même résultat que `false` en V1.",
+            "required": false,
+            "name": "includeRevoked",
+            "in": "query",
+            "schema": { "default": "false", "example": "false", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ListOAuthIdentitiesResponseDto" }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Lister les liens OAuth de l’utilisateur",
+        "tags": ["me"]
+      }
+    },
+    "/v1/me/oauth/{provider}/authorize": {
+      "post": {
+        "description": "Génère `{ authorizationUrl, state }` pour lier un provider OAuth à un compte existant (flow popup). Consomme un nonce Redis ; state à renvoyer au `POST /v1/auth/oauth/:provider/link`.",
+        "operationId": "MeController_oauthAuthorizeJson",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": { "enum": ["google", "facebook", "apple"], "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "URL d’autorisation + state générés",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OAuthAuthorizationResponse" }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" },
+          "404": { "description": "Provider inconnu ou désactivé" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Obtenir l’URL d’autorisation OAuth (link popup)",
         "tags": ["me"]
       }
     },
@@ -8643,17 +8673,6 @@
         },
         "required": ["unlinked", "provider"]
       },
-      "ListOAuthIdentitiesResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "description": "Liens OAuth actifs (ordre canonique : Google, Facebook, Apple).",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/OAuthIdentityResponse" }
-          }
-        },
-        "required": ["items"]
-      },
       "UpdateUserRequest": {
         "type": "object",
         "properties": {
@@ -8685,6 +8704,48 @@
           }
         }
       },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "description": "Mot de passe actuel. **Requis** si le compte a déjà un mot de passe (mode CHANGE). **Omettre** pour définir un mot de passe sur un compte OAuth-only (mode SET).",
+            "minLength": 1,
+            "maxLength": 128,
+            "example": "CorrectHorseBattery&123"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "Nouveau mot de passe. Politique GUC appliquée (12+ chars, uppercase, lowercase, digit, special). Violation → 400 `auth.password_weak` avec la liste exhaustive des règles non respectées.",
+            "minLength": 1,
+            "maxLength": 128,
+            "example": "NewCorrectHorse&456"
+          }
+        },
+        "required": ["newPassword"]
+      },
+      "ChangePasswordResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "Toujours `true` (une erreur est levée sinon).",
+            "example": true,
+            "enum": [true]
+          },
+          "wasFirstPassword": {
+            "type": "boolean",
+            "description": "`true` si c’était le PREMIER mot de passe (compte OAuth-only, `password_hash` était NULL). `false` si c’était un change classique d’un mot de passe existant.",
+            "example": false
+          },
+          "sessionsRevoked": {
+            "type": "number",
+            "description": "Nombre de sessions autres que la courante révoquées. La session courante est préservée (non comptée). `0` si aucune autre session n’était active.",
+            "example": 2
+          }
+        },
+        "required": ["ok", "wasFirstPassword", "sessionsRevoked"]
+      },
       "RevokeSessionRequest": {
         "type": "object",
         "properties": {
@@ -8696,6 +8757,17 @@
             "maxLength": 200
           }
         }
+      },
+      "ListOAuthIdentitiesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Liens OAuth actifs (ordre canonique : Google, Facebook, Apple).",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OAuthIdentityResponse" }
+          }
+        },
+        "required": ["items"]
       },
       "MfaFactorResponseDto": {
         "type": "object",

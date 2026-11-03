@@ -1,104 +1,55 @@
 /**
- * Rôle : Contrôleur HTTP de la **façade OAuth 2.0** — expose **5
- * endpoints** répartis sur 2 préfixes fonctionnels :
+ * Rôle : Contrôleur HTTP de la **façade OAuth 2.0** — expose les
+ * **4 endpoints du flow `/v1/auth/oauth/*`** :
  *
- *    | Verbe  | Route                                            | Auth          | Description |
+ *    | Verbe  | Route                                       | Auth           | Description |
  *    |---|---|---|---|
- *    | `GET`    | `/v1/auth/oauth/:provider`                       | `@Public()`   | Initie le flow — `302` vers le provider OU `200` JSON selon `Accept` |
- *    | `GET`    | `/v1/auth/oauth/:provider/callback`              | `@Public()`   | Callback provider — pose cookie + `302` OU redirige vers login |
- *    | `POST`   | `/v1/auth/oauth/:provider/link`                  | SessionGuard  | Lie un provider à un compte existant — `200` JSON |
- *    | `DELETE` | `/v1/auth/oauth/:provider/unlink`                | SessionGuard  | Délie un provider — `200` JSON |
- *    | `GET`    | `/v1/me/oauth/identities`                        | SessionGuard  | Liste les liens actifs — `200` JSON |
+ *    | `GET`    | `/v1/auth/oauth/:provider`                  | `@Public()`    | Initie le flow login — `302` OU `200` JSON selon `Accept` |
+ *    | `GET`    | `/v1/auth/oauth/:provider/callback`         | `@Public()`    | Callback provider — pose cookie + `302` |
+ *    | `POST`   | `/v1/auth/oauth/:provider/link`             | SessionGuard   | Lie un provider à un compte existant |
+ *    | `DELETE` | `/v1/auth/oauth/:provider/unlink`           | SessionGuard   | Délie un provider |
  *
- * ⚠️ **2 endpoints `@Public()`** — `authorize` et `callback` sont
- *    accessibles SANS session. Justification :
- *      - `authorize` — initie le flow, l'utilisateur n'est pas encore
- *        authentifié (il va consentir chez le provider).
- *      - `callback` — retour du provider, la session est créée DANS le
- *        callback (cookie posé par le controller via `Set-Cookie`).
+ * ⚠️ **Les endpoints `/v1/me/oauth/*` sont dans `MeController`** —
+ *    `GET /v1/me/oauth/identities` et
+ *    `POST /v1/me/oauth/:provider/authorize` vivent dans
+ *    `sessions/me.controller.ts` (cohérence : préfixe `/me/*` →
+ *    me.controller). Ce contrôleur ne gère QUE le flow `/v1/auth/oauth/*`.
  *
- *    ⚠️ Les 3 autres (`link`, `unlink`, `listIdentities`) exigent
- *       `SessionGuard` — pas de `@Public()`. Le guard global
- *       (`APP_GUARD`) rejette 401 `auth.session_required` si absent.
+ * ⚠️ **2 endpoints `@Public()` — authorize + callback** :
+ *      - `authorize` — l'utilisateur n'est PAS authentifié (il va
+ *        consentir chez le provider, session créée au callback).
+ *      - `callback` — retour du provider, session créée DANS le
+ *        handler (cookie posé par le controller).
  *
- * ⚠️ **Aucun `@RequirePermission`** — les endpoints OAuth sont
- *    self-service (l'utilisateur gère SES propres liens). Aucune
- *    permission org-scoped ou plateforme n'est requise.
+ *    ⚠️ `link` / `unlink` exigent SessionGuard — pas de `@Public()`.
  *
- *    ⚠️ **Pas de `OrganizationGuard`** — les routes ne sont pas
- *       org-scoped (pas de `:organizationId` dans le path).
+ * ⚠️ **Content negotiation sur `authorize`** — `Accept: application/json`
+ *    → `200` avec `{ authorizationUrl, state }` (SPA). Sinon → `302`
+ *    vers le provider (browser).
  *
- * ⚠️ **Content negotiation sur `authorize`** — `@Public()` +
- *    `@Res()` raw :
- *      - `Accept: application/json` → `200` avec
- *        `OAuthAuthorizationResponse` (SPA popup flow).
- *      - Sinon (browser direct) → `302` vers `authorizationUrl`.
+ * ⚠️ **Callback — 3 branches** (session / link_required / cancelled).
+ *    Le token de session transite via `Set-Cookie` httpOnly UNIQUEMENT
+ *    (jamais dans l'URL ni le body).
  *
- *    ⚠️ `Cache-Control: no-store` posé sur les 2 réponses.
- *
- * ⚠️ **Callback — 3 branches `switch`** (`@Res()` raw) :
- *      - `kind: 'session'` → `Set-Cookie` + `302` vers
- *        `oauth.successRedirectUri`.
- *      - `kind: 'link_required'` → `302` vers
- *        `<web.publicUrl>/login?oauth_link=<provider>&email=<masked>`.
- *      - `kind: 'cancelled'` → `302` vers
- *        `<web.publicUrl>/login?oauth_cancelled=<errorCode>`.
- *
- *    ⚠️ Aucune réponse JSON — le callback est toujours un redirect
- *       navigateur. Le `token` de session transite via `Set-Cookie`
- *       httpOnly (jamais dans une URL).
- *
- * ⚠️ **Cookie de session** — `guc_session` (config `session.cookieName`) :
- *      - `httpOnly: true` — anti-XSS.
- *      - `secure: <session.cookieSecure>` — `true` en prod.
- *      - `sameSite: 'lax'` — compatible avec le redirect top-level
- *        du callback.
- *      - `maxAge: <session.ttlSeconds> * 1000` — aligné avec le TTL.
- *      - `path: '/'` — dispo sur tous les endpoints.
- *
- * ⚠️ **Ordre des routes — critique pour NestJS** :
- *    - `:provider/callback` (2 segments) — AVANT `:provider` (1
- *      segment) ? NON — segments distincts, pas de collision.
- *    - `:provider/link` / `:provider/unlink` — idem, distincts.
- *    - Pas de `:provider` nu sur POST/DELETE — seule `GET :provider`
- *      existe (authorize), pas de collision avec les sous-routes
- *      POST/DELETE.
- *
- * ⚠️ **Pas de `listProviders`** — l'endpoint `GET /v1/auth/oauth/providers`
- *    (documenté dans `OAuthProviderConfigResponse`) n'est PAS implémenté
- *    dans ce controller. Implémentation future V2 si nécessaire.
- *
- * ⚠️ **Pas d'endpoint `/refresh`** — les tokens OAuth du provider ne
- *    sont PAS utilisés au-delà de la session GUC. Notre session
- *    `guc_session` a son propre cycle de vie (`session.ttlSeconds`)
- *    indépendant du provider.
+ * ⚠️ **Cookie `guc_session`** — `httpOnly`, `secure` (prod),
+ *    `sameSite: 'lax'`, `path: '/'`, `maxAge: <ttl>*1000`.
  *
  * Dépend de :
- *   - `./oauth.service.ts` (`authorize`, `callback`, `link`,
- *     `unlink`, `listIdentities`)
- *   - `./oauth.dto.ts` (schémas Zod, classes OpenAPI, types inférés,
- *     `OAUTH_PROVIDERS`, `OAuthProvider`, `OAuthCallbackResult`)
- *   - `../../../common/decorators/public.decorator.ts` (`Public`)
+ *   - `./oauth.service.ts` (`authorize`, `callback`, `link`, `unlink`)
+ *   - `./oauth.dto.ts` (DTOs Zod + OpenAPI)
+ *   - `../../../common/decorators/public.decorator.ts`
  *   - `../../../common/decorators/current-context.decorator.ts`
- *     (`CurrentContext`, `RequestContext`)
- *   - `../../../common/pipes/zod-validation.pipe.ts` (`ZodValidationPipe`)
- *   - `../../../config/configuration.ts` (`AppConfiguration`)
- *   - `@nestjs/common` (`Body`, `Controller`, `Delete`, `Get`,
- *     `HttpCode`, `HttpStatus`, `Logger`, `Param`, `ParseEnumPipe`,
- *     `Post`, `Query`, `Req`, `Res`)
- *   - `@nestjs/swagger` (`ApiBody`, `ApiCookieAuth`, `ApiOperation`,
- *     `ApiParam`, `ApiQuery`, `ApiResponse`, `ApiTags`)
- *   - `@nestjs/config` (`ConfigService`)
- *   - `express` (`Request`, `Response`)
+ *   - `../../../common/pipes/zod-validation.pipe.ts`
+ *   - `../../../config/configuration.ts`
+ *   - `@nestjs/common`, `@nestjs/swagger`, `@nestjs/config`, `express`
  *
  * Ressources DB touchées : `user_identity_providers`, `users`,
- *   `user_sessions`, `user_consents`, `organizations` (via le service
- *   → use-cases).
+ *   `user_sessions`, `user_consents`, `organizations`.
  *
  * Migrations d'origine :
- *   - `0002_identity` (users, sessions, user_identity_providers)
- *   - `0011_row_level_security` (RLS user-scoped)
- *   - `0024_organization_marketplace` (organizations public read)
+ *   - `0002_identity`
+ *   - `0011_row_level_security`
+ *   - `0024_organization_marketplace`
  */
 
 import {
@@ -134,23 +85,19 @@ import { Public } from '../../../common/decorators/public.decorator';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import type { AppConfiguration } from '../../../config/configuration';
 import {
-  ListOAuthIdentitiesQueryDto,
-  ListOAuthIdentitiesQuerySchema,
-  ListOAuthIdentitiesResponseDto,
   OAuthAuthorizationQueryDto,
   OAuthAuthorizationQuerySchema,
   OAuthAuthorizationResponse,
   OAuthCallbackQueryDto,
   OAuthCallbackQuerySchema,
   OAuthErrorResponse,
-  OAuthLinkRequest,
   OAuthLinkBodySchema,
+  OAuthLinkRequest,
   OAuthLinkResponse,
   OAUTH_PROVIDERS,
-  OAuthUnlinkRequest,
   OAuthUnlinkBodySchema,
+  OAuthUnlinkRequest,
   OAuthUnlinkResponse,
-  type ListOAuthIdentitiesQuery,
   type OAuthAuthorizationQuery,
   type OAuthCallbackQuery,
   type OAuthLinkBody,
@@ -164,14 +111,11 @@ import { OAuthService } from './oauth.service';
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Objet enum pour `ParseEnumPipe` — `{ google: 'google', facebook:
- * 'facebook', apple: 'apple' }`. Nécessaire car `ParseEnumPipe` attend
- * un objet, pas un array (contrairement à `z.enum(array)`).
+ * Enum `{ google, facebook, apple }` pour `ParseEnumPipe`.
  *
  * ⚠️ **Sync avec `OAUTH_PROVIDERS`** — si un provider est ajouté au
- *    DTO, il DOIT être ajouté ici aussi. Un provider dans
- *    `OAUTH_PROVIDERS` mais absent de `OAuthProviderEnum` serait rejeté
- *    400 par `ParseEnumPipe` AVANT le handler.
+ *    DTO, il DOIT être ajouté ici aussi, sinon `ParseEnumPipe` le
+ *    rejette 400 AVANT le handler.
  */
 const OAuthProviderEnum: Record<OAuthProvider, OAuthProvider> = {
   google: 'google',
@@ -184,25 +128,18 @@ const OAuthProviderEnum: Record<OAuthProvider, OAuthProvider> = {
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Contrôleur HTTP de la façade OAuth 2.0.
+ * Contrôleur de la façade OAuth 2.0 — `/v1/auth/oauth/*` uniquement.
  *
- * ⚠️ **Routes réparties sur 2 préfixes** — `auth/oauth/*` (4 endpoints)
- *    et `me/oauth/identities` (1 endpoint). `@Controller()` sans
- *    préfixe, chaque méthode déclare son chemin complet.
+ * ⚠️ **`@Controller()` SANS préfixe** — chaque méthode déclare son
+ *    chemin complet (`auth/oauth/...`). Permet de garder les 4 routes
+ *    sous le même contrôleur malgré un prefix commun `auth/oauth`.
  */
 @ApiTags('auth/oauth')
 @ApiCookieAuth('sessionCookie')
-@Controller()
+@Controller('auth/oauth')
 export class OAuthController {
   private readonly logger = new Logger(OAuthController.name);
 
-  /**
-   * Paramètres de cookie de session — lus une fois au boot depuis
-   * `AppConfiguration.session.*`.
-   *
-   * ⚠️ **Caching au constructeur** — évite un `config.get()` par
-   *    requête (ces valeurs sont immutables au runtime).
-   */
   private readonly cookieName: string;
   private readonly cookieSecure: boolean;
   private readonly cookieMaxAgeMs: number;
@@ -223,39 +160,23 @@ export class OAuthController {
     this.webPublicUrl = config.get('web.publicUrl', { infer: true });
   }
 
-  // ══════════════════════════════════════════════════════════════════════════════
-  // ENDPOINT 1 — GET /v1/auth/oauth/:provider (authorize)
+  // ══════════════════════════════════════════════════════════════════════════
+  // ENDPOINT 1 — GET /v1/auth/oauth/:provider (authorize login)
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Initie un flow OAuth — redirige vers le provider OU retourne l'URL
-   * d'autorisation en JSON (selon `Accept`).
+   * Initie le flow OAuth **login** (utilisateur non authentifié).
    *
-   * ⚠️ **`@Public()` — aucune session requise**.
+   * ⚠️ **`@Public()`** — l'utilisateur n'est pas encore connecté, la
+   *    session sera créée au callback.
    *
-   * ⚠️ **Content negotiation** :
-   *    - `Accept: application/json` → `200` JSON (SPA popup).
-   *    - Sinon → `302` vers `authorizationUrl` (browser direct).
+   * ⚠️ **Content negotiation** : `Accept: application/json` → `200`
+   *    JSON (SPA) ; sinon → `302` vers le provider (browser).
    *
-   *    ⚠️ **Pourquoi `@Res()` raw** — les 2 branches (302/200 JSON)
-   *       ne peuvent pas cohabiter avec le retour standard NestJS.
-   *
-   * ⚠️ **`?org=<slug>` optionnel** — login org-scoped. Le slug est
-   *    embarqué dans le state (HMAC-signé) et résolu au callback.
-   *
-   * ⚠️ **Codes d'erreur** — propagés du service :
-   *    - `503 oauth.disabled`.
-   *    - `404 oauth.provider_unknown` / `oauth.provider_disabled`.
-   *
-   * @param ctx      Contexte tenant `@Public()`.
-   * @param provider Nom canonique du provider (validé par
-   *                 `ParseEnumPipe` — 400 si invalide).
-   * @param query    Query validée par `ZodValidationPipe` — `{ org?: string }`.
-   * @param req      Requête Express (content negotiation).
-   * @param res      Réponse Express (manipulée directement).
-   * @returns        `void` — réponse posée manuellement.
+   * ⚠️ **`?org=<slug>`** — login org-scoped, le slug est embarqué dans
+   *    le state (résolu au callback, fallback silencieux si introuvable).
    */
-  @Get('auth/oauth/:provider')
+  @Get(':provider')
   @Public()
   @ApiOperation({
     summary: 'Initie un flow OAuth (redirection provider)',
@@ -263,13 +184,11 @@ export class OAuthController {
       'Redirige l’utilisateur vers le provider OAuth (Google, Facebook, ' +
       'Apple) avec un state CSRF signé HMAC + nonce Redis. Si le client ' +
       'envoie `Accept: application/json`, retourne `200` avec l’URL ' +
-      'd’autorisation (SPA popup). Sinon, `302` vers le provider (flow ' +
-      'browser direct). Query optionnelle `?org=<slug>` pour un login ' +
-      'org-scoped.',
+      'd’autorisation (SPA). Sinon, `302` vers le provider (browser). ' +
+      'Query optionnelle `?org=<slug>` pour un login org-scoped.',
   })
   @ApiParam({
     name: 'provider',
-    description: 'Nom canonique du provider OAuth',
     enum: OAUTH_PROVIDERS,
     example: 'google',
   })
@@ -286,9 +205,7 @@ export class OAuthController {
   @ApiResponse({
     status: 404,
     type: OAuthErrorResponse,
-    description:
-      'Provider inconnu ou désactivé (`oauth.provider_unknown` / ' +
-      '`oauth.provider_disabled`)',
+    description: 'Provider inconnu ou désactivé',
   })
   @ApiResponse({
     status: 503,
@@ -306,7 +223,6 @@ export class OAuthController {
   ): Promise<void> {
     const result = await this.svc.authorize(ctx, provider, query);
 
-    // Anti-cache : le state est one-shot.
     res.setHeader('Cache-Control', 'no-store');
 
     const accept = req.headers.accept ?? '';
@@ -325,86 +241,40 @@ export class OAuthController {
   /**
    * Callback OAuth 2.0 — reçoit le retour du provider après consentement.
    *
-   * ⚠️ **`@Public()` — aucune session préalable** — la session est
-   *    créée DANS ce handler (cookie posé).
+   * ⚠️ **`@Public()`** — la session est créée DANS ce handler.
    *
-   * ⚠️ **3 branches `switch (result.kind)`** :
-   *    - `'session'` → `Set-Cookie` + `302` vers `successRedirectUri`.
-   *    - `'link_required'` → `302` vers `/login?oauth_link=...`.
-   *    - `'cancelled'` → `302` vers `/login?oauth_cancelled=...`.
+   * ⚠️ **3 branches** : `session` (pose cookie + redirect success),
+   *    `link_required` (redirect `/login?oauth_link=...`),
+   *    `cancelled` (redirect `/login?oauth_cancelled=...`).
    *
-   *    ⚠️ **`token` JAMAIS dans l'URL** — uniquement dans le
-   *    `Set-Cookie` (header httpOnly).
-   *
-   * ⚠️ **`Cache-Control: no-store` sur les 3 branches**.
-   *
-   * @param ctx      Contexte tenant `@Public()`.
-   * @param provider Nom canonique du provider.
-   * @param query    Query validée — XOR `{ code, state }` OU `{ error, ... }`.
-   * @param req      Requête Express (`req.ip`, `req.headers['user-agent']`).
-   * @param res      Réponse Express (posée manuellement).
-   * @returns        `void`.
+   * ⚠️ **Aucun token dans l'URL** — `Set-Cookie` httpOnly uniquement.
    */
-  @Get('auth/oauth/:provider/callback')
+  @Get(':provider/callback')
   @Public()
   @ApiOperation({
     summary: 'Callback OAuth (retour provider)',
     description:
-      'Reçoit le code d’autorisation (ou une erreur `access_denied`) du ' +
-      'provider. Pose le cookie `guc_session` et redirige vers ' +
+      'Reçoit le code d’autorisation (ou `access_denied`) du provider. ' +
+      'Pose le cookie `guc_session` et redirige vers ' +
       '`oauth.successRedirectUri` si succès. Sinon redirige vers ' +
       '`/login?oauth_link=...` (compte existant, anti-takeover) ou ' +
-      '`/login?oauth_cancelled=...` (utilisateur a refusé).',
+      '`/login?oauth_cancelled=...` (refus utilisateur).',
   })
   @ApiParam({
     name: 'provider',
-    description: 'Nom canonique du provider OAuth',
     enum: OAUTH_PROVIDERS,
     example: 'google',
   })
   @ApiQuery({ type: OAuthCallbackQueryDto })
   @ApiResponse({
     status: 302,
-    description:
-      'Redirection finale : successRedirectUri (session) / login ' +
-      '(link_required) / login (cancelled)',
+    description: 'Redirection finale (success / login)',
   })
-  @ApiResponse({
-    status: 400,
-    type: OAuthErrorResponse,
-    description:
-      'State invalide/expiré/déjà consommé (`oauth.state_*`) ou flow ' +
-      'incohérent',
-  })
-  @ApiResponse({
-    status: 403,
-    type: OAuthErrorResponse,
-    description: 'Compte désactivé (`auth.user_disabled`)',
-  })
-  @ApiResponse({
-    status: 404,
-    type: OAuthErrorResponse,
-    description: 'Provider inconnu/désactivé',
-  })
-  @ApiResponse({
-    status: 422,
-    type: OAuthErrorResponse,
-    description:
-      'Email manquant (`oauth.email_missing`) ou non vérifié ' +
-      '(`oauth.email_unverified`)',
-  })
-  @ApiResponse({
-    status: 502,
-    type: OAuthErrorResponse,
-    description:
-      'Échec échange token ou fetch userinfo chez le provider ' +
-      '(`oauth.exchange_failed` / `oauth.userinfo_failed`)',
-  })
-  @ApiResponse({
-    status: 503,
-    type: OAuthErrorResponse,
-    description: 'OAuth globalement désactivé (`oauth.disabled`)',
-  })
+  @ApiResponse({ status: 400, type: OAuthErrorResponse })
+  @ApiResponse({ status: 403, type: OAuthErrorResponse })
+  @ApiResponse({ status: 422, type: OAuthErrorResponse })
+  @ApiResponse({ status: 502, type: OAuthErrorResponse })
+  @ApiResponse({ status: 503, type: OAuthErrorResponse })
   async callback(
     @CurrentContext() ctx: RequestContext,
     @Param('provider', new ParseEnumPipe(OAuthProviderEnum))
@@ -476,28 +346,13 @@ export class OAuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Lie un provider OAuth à un compte existant (utilisateur authentifié
-   * courant).
+   * Lie un provider OAuth à un compte existant.
    *
-   * ⚠️ **Session requise** — `SessionGuard` global.
-   *
-   * ⚠️ **Flow SPA popup** — le frontend a fait sa propre OAuth dance
-   *    (popup), obtenu `code` + `state` dans l'URL de callback, et
-   *    POSTe ce body pour finaliser.
-   *
-   * ⚠️ **Anti-CSRF strict** — `state.userId` doit matcher `ctx.userId`
-   *    (vérifié dans `OAuthLinkUseCase`). Refus 403
-   *    `oauth.state_user_mismatch` sinon.
-   *
-   * ⚠️ **Réponse `200 OK`** (pas 201) — action idempotente qui retourne
-   *    l'état final, pas de création de ressource.
-   *
-   * @param ctx      Contexte tenant (`userId` requis).
-   * @param provider Nom canonique du provider.
-   * @param body     Body validé par `OAuthLinkBodySchema` — `{ code, state }`.
-   * @returns        `OAuthLinkResponse` — `{ linked: true, identity }`.
+   * ⚠️ **Session requise** — SessionGuard.
+   * ⚠️ **Anti-CSRF** — `state.userId === ctx.userId` vérifié par le
+   *    use-case (`oauth.state_user_mismatch` sinon).
    */
-  @Post('auth/oauth/:provider/link')
+  @Post(':provider/link')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Lie un provider OAuth à un compte existant',
@@ -505,12 +360,10 @@ export class OAuthController {
       'Finalise une liaison OAuth depuis les paramètres. Le frontend a ' +
       'fait sa propre OAuth dance (popup), POST `{ code, state }` pour ' +
       'rattacher le provider au compte authentifié. Anti-CSRF : ' +
-      '`state.userId` doit matcher `ctx.userId`. 409 si le provider est ' +
-      'déjà lié OU si l’identité appartient à un autre compte.',
+      '`state.userId` doit matcher `ctx.userId`.',
   })
   @ApiParam({
     name: 'provider',
-    description: 'Nom canonique du provider OAuth',
     enum: OAUTH_PROVIDERS,
     example: 'google',
   })
@@ -518,40 +371,14 @@ export class OAuthController {
   @ApiResponse({
     status: 200,
     type: OAuthLinkResponse,
-    description: 'Provider lié au compte',
+    description: 'Provider lié',
   })
-  @ApiResponse({
-    status: 400,
-    type: OAuthErrorResponse,
-    description: 'Body invalide ou state KO (`oauth.state_*`)',
-  })
-  @ApiResponse({
-    status: 401,
-    type: OAuthErrorResponse,
-    description: 'Session absente (`auth.session_required`)',
-  })
-  @ApiResponse({
-    status: 403,
-    type: OAuthErrorResponse,
-    description: 'Anti-CSRF (`oauth.state_user_mismatch`)',
-  })
-  @ApiResponse({
-    status: 409,
-    type: OAuthErrorResponse,
-    description:
-      'Provider déjà lié (`oauth.already_linked`) OU identité liée ' +
-      'ailleurs (`oauth.identity_linked_elsewhere`)',
-  })
-  @ApiResponse({
-    status: 502,
-    type: OAuthErrorResponse,
-    description: 'Échec exchange/fetch côté provider',
-  })
-  @ApiResponse({
-    status: 503,
-    type: OAuthErrorResponse,
-    description: 'OAuth désactivé',
-  })
+  @ApiResponse({ status: 400, type: OAuthErrorResponse })
+  @ApiResponse({ status: 401, type: OAuthErrorResponse })
+  @ApiResponse({ status: 403, type: OAuthErrorResponse })
+  @ApiResponse({ status: 409, type: OAuthErrorResponse })
+  @ApiResponse({ status: 502, type: OAuthErrorResponse })
+  @ApiResponse({ status: 503, type: OAuthErrorResponse })
   async link(
     @CurrentContext() ctx: RequestContext,
     @Param('provider', new ParseEnumPipe(OAuthProviderEnum))
@@ -567,34 +394,23 @@ export class OAuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Délie un provider OAuth du compte authentifié courant.
+   * Délie un provider OAuth du compte courant.
    *
-   * ⚠️ **Session requise** — `SessionGuard` global.
-   *
-   * ⚠️ **Garde-fou `last_auth_method`** — le use-case refuse 422 si
-   *    c'est le dernier moyen d'authentification (OAuth-only + 1 lien).
-   *
-   * ⚠️ **Idempotence NON garantie** — un second unlink → 404
-   *    `oauth.not_linked`.
-   *
-   * @param ctx      Contexte tenant (`userId` requis).
-   * @param provider Nom canonique du provider.
-   * @param body     Body validé par `OAuthUnlinkBodySchema` — `{ reason? }`.
-   * @returns        `OAuthUnlinkResponse` — `{ unlinked: true, provider }`.
+   * ⚠️ **Session requise** — SessionGuard.
+   * ⚠️ **Garde-fou `last_auth_method`** — refuse 422 si dernier moyen
+   *    d'auth (OAuth-only + 1 lien).
    */
-  @Delete('auth/oauth/:provider/unlink')
+  @Delete(':provider/unlink')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Délie un provider OAuth du compte',
     description:
-      'Retire le lien OAuth du provider pour l’utilisateur courant. ' +
-      'Refuse 422 si c’est le dernier moyen d’authentification d’un ' +
-      'compte sans password (protection anti-lockout). Retourne 404 si ' +
-      'le lien n’existe pas (idempotence stricte — pas de no-op 200).',
+      'Retire le lien OAuth pour l’utilisateur courant. Refuse 422 si ' +
+      'c’est le dernier moyen d’authentification (compte sans password). ' +
+      'Retourne 404 si le lien n’existe pas.',
   })
   @ApiParam({
     name: 'provider',
-    description: 'Nom canonique du provider OAuth',
     enum: OAUTH_PROVIDERS,
     example: 'google',
   })
@@ -604,33 +420,11 @@ export class OAuthController {
     type: OAuthUnlinkResponse,
     description: 'Provider délié',
   })
-  @ApiResponse({
-    status: 400,
-    type: OAuthErrorResponse,
-    description: 'Body invalide (motif trop court/long)',
-  })
-  @ApiResponse({
-    status: 401,
-    type: OAuthErrorResponse,
-    description: 'Session absente (`auth.session_required`)',
-  })
-  @ApiResponse({
-    status: 404,
-    type: OAuthErrorResponse,
-    description:
-      'Provider non lié (`oauth.not_linked`) ou inconnu ' +
-      '(`oauth.provider_unknown`)',
-  })
-  @ApiResponse({
-    status: 422,
-    type: OAuthErrorResponse,
-    description: 'Dernier moyen d’authentification (`oauth.last_auth_method`)',
-  })
-  @ApiResponse({
-    status: 503,
-    type: OAuthErrorResponse,
-    description: 'OAuth désactivé',
-  })
+  @ApiResponse({ status: 400, type: OAuthErrorResponse })
+  @ApiResponse({ status: 401, type: OAuthErrorResponse })
+  @ApiResponse({ status: 404, type: OAuthErrorResponse })
+  @ApiResponse({ status: 422, type: OAuthErrorResponse })
+  @ApiResponse({ status: 503, type: OAuthErrorResponse })
   async unlink(
     @CurrentContext() ctx: RequestContext,
     @Param('provider', new ParseEnumPipe(OAuthProviderEnum))
@@ -639,58 +433,5 @@ export class OAuthController {
     body: OAuthUnlinkBody,
   ): Promise<OAuthUnlinkResponse> {
     return this.svc.unlink(ctx, provider, body);
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // ENDPOINT 5 — GET /v1/me/oauth/identities
-  // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * Liste les liens OAuth actifs de l'utilisateur courant.
-   *
-   * ⚠️ **Session requise** — `SessionGuard` global.
-   *
-   * ⚠️ **Pas de pagination** — 3 liens max (un par provider whitelisté).
-   *
-   * ⚠️ **`subject` JAMAIS exposé** — anti-fingerprinting cross-service.
-   *
-   * ⚠️ **`includeRevoked` — placeholder V2** — accepté mais ignoré en V1.
-   *
-   * @param ctx    Contexte tenant (`userId` requis).
-   * @param _query Query validée par `ZodValidationPipe` (rejette
-   *               `includeRevoked=maybe` → 400). Non utilisée en V1.
-   * @returns      `ListOAuthIdentitiesResponseDto` — `{ items }`.
-   */
-  @Get('me/oauth/identities')
-  @ApiOperation({
-    summary: 'Liste les liens OAuth de l’utilisateur',
-    description:
-      'Retourne les liens OAuth actifs de l’utilisateur (3 max — un par ' +
-      'provider whitelisté). Le champ `subject` n’est jamais exposé ' +
-      '(anti-fingerprinting). `includeRevoked` accepté mais ignoré en ' +
-      'V1 (placeholder V2).',
-  })
-  @ApiQuery({ type: ListOAuthIdentitiesQueryDto })
-  @ApiResponse({
-    status: 200,
-    type: ListOAuthIdentitiesResponseDto,
-    description: 'Liens OAuth actifs (ordre canonique)',
-  })
-  @ApiResponse({
-    status: 400,
-    type: OAuthErrorResponse,
-    description: 'Query invalide (`includeRevoked` non booléen)',
-  })
-  @ApiResponse({
-    status: 401,
-    type: OAuthErrorResponse,
-    description: 'Session absente (`auth.session_required`)',
-  })
-  async listIdentities(
-    @CurrentContext() ctx: RequestContext,
-    @Query(new ZodValidationPipe(ListOAuthIdentitiesQuerySchema))
-    _query: ListOAuthIdentitiesQuery,
-  ): Promise<ListOAuthIdentitiesResponseDto> {
-    return this.svc.listIdentities(ctx);
   }
 }

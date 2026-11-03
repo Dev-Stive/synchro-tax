@@ -336,6 +336,49 @@ export interface RefreshSessionResult {
 }
 
 /**
+ * Résultat de `executeRequest()`. Volontairement vide — la réponse HTTP
+ * est la même que le compte existe ou non (anti-énumération).
+ */
+export interface PasswordResetRequestResult {
+  /** Indicateur interne (log only) — jamais retourné au client. */
+  sent: boolean;
+}
+
+/**
+ * Résultat de `executeConfirm()`.
+ */
+export interface PasswordResetConfirmResult {
+  userId: string;
+  sessionsRevoked: number;
+}
+
+/**
+ * Entrée du use-case — validée par `ChangePasswordSchema` (Zod).
+ *
+ * ⚠️ **`currentPassword` — optionnel** — requis uniquement si un mot
+ *    de passe existe déjà (`user.passwordHash !== null`). Pour un
+ *    compte OAuth-only, laisser `undefined` (SET mode).
+ */
+export interface ChangePasswordInput {
+  /** Mot de passe actuel (requis si `user.passwordHash` non-null). */
+  currentPassword?: string;
+  /** Nouveau mot de passe (politique `PasswordService.validate`). */
+  newPassword: string;
+}
+
+/**
+ * Résultat du use-case — toutes les métriques utiles au controller
+ * (cookie de session courant n'est PAS révoqué, seule la métrique
+ * `sessionsRevoked` est retournée).
+ */
+export interface ChangePasswordResult {
+  /** `true` si c'était le PREMIER password (SET mode). */
+  wasFirstPassword: boolean;
+  /** Nombre de sessions AUTRES que la courante révoquées. */
+  sessionsRevoked: number;
+}
+
+/**
  * Entrée du use-case `LogoutUseCase.execute()`.
  *
  * `sessionId` provient de `ctx.sessionId` (posé par `SessionGuard`),
@@ -579,6 +622,34 @@ export const PasswordResetConfirmSchema = z
 export type PasswordResetConfirmBody = z.infer<
   typeof PasswordResetConfirmSchema
 >;
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CHANGE PASSWORD
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Schéma de changement / définition de mot de passe.
+ *
+ * ⚠️ **`currentPassword` optionnel** — requis uniquement si le compte
+ *    a déjà un mot de passe (`users.password_hash IS NOT NULL`). Pour
+ *    un compte OAuth-only, laisser `undefined` (SET mode).
+ *
+ * ⚠️ **Politique appliquée par `PasswordService.validate()`** — ce
+ *    schéma ne vérifie QUE la forme (non-vide, ≤ 128 chars). La
+ *    politique (12+ chars, uppercase, lowercase, digit, special) est
+ *    appliquée dans le use-case → 400 `auth.password_weak`.
+ */
+export const ChangePasswordSchema = z
+  .object({
+    /** Mot de passe actuel (requis pour un CHANGE, interdit pour un SET). */
+    currentPassword: z.string().min(1).max(128).optional(),
+    /** Nouveau mot de passe (politique appliquée par le use-case). */
+    newPassword: z.string().min(1).max(128),
+  })
+  .strict();
+
+/** Type inféré du body `PATCH /v1/me/password`. */
+export type ChangePasswordBody = z.infer<typeof ChangePasswordSchema>;
 
 /**
  * Corps de `POST /v1/auth/mfa/challenge` — **étape 2 du flow MFA**.
@@ -1011,6 +1082,51 @@ export class PasswordResetConfirmRequest {
 }
 
 /**
+ * Corps OpenAPI de `PATCH /v1/me/password`.
+ */
+export class ChangePasswordRequest {
+  /**
+   * Mot de passe actuel — requis uniquement si le compte a déjà un
+   * mot de passe. Omettre pour définir un mot de passe sur un compte
+   * OAuth-only.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Mot de passe actuel. **Requis** si le compte a déjà un mot de ' +
+      'passe (mode CHANGE). **Omettre** pour définir un mot de passe ' +
+      'sur un compte OAuth-only (mode SET).',
+    minLength: 1,
+    maxLength: 128,
+    example: 'CorrectHorseBattery&123',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  currentPassword?: string;
+
+  /**
+   * Nouveau mot de passe — politique GUC appliquée (12+ chars,
+   * uppercase, lowercase, digit, special). Violation → 400
+   * `auth.password_weak` avec détail par règle.
+   */
+  @ApiProperty({
+    description:
+      'Nouveau mot de passe. Politique GUC appliquée (12+ chars, ' +
+      'uppercase, lowercase, digit, special). Violation → 400 ' +
+      '`auth.password_weak` avec la liste exhaustive des règles non ' +
+      'respectées.',
+    minLength: 1,
+    maxLength: 128,
+    example: 'NewCorrectHorse&456',
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  newPassword!: string;
+}
+
+/**
  * Corps OpenAPI de `POST /v1/auth/mfa/challenge` — **étape 2 du flow MFA**.
  *
  * Utilisé après un 401 `auth.mfa_required` (voir `MfaRequiredResponse`).
@@ -1439,6 +1555,65 @@ export class PasswordResetConfirmResponse {
     example: true,
   })
   ok!: true;
+}
+
+/**
+ * Réponse de `PATCH /v1/me/password` — succès (200).
+ *
+ * **2 modes couverts** (transparents pour le client) :
+ *   - **SET** — compte OAuth-only, `password_hash` était NULL →
+ *     `wasFirstPassword: true`. Le compte débloque désormais l'unlink
+ *     du dernier provider OAuth (`oauth.last_auth_method`).
+ *   - **CHANGE** — compte avec password existant →
+ *     `wasFirstPassword: false`.
+ *
+ * ⚠️ **Révoque les AUTRES sessions** — la session courante est
+ *    préservée (le user reste connecté là où il agit), les autres
+ *    devices (attaquant potentiel) sont tués. Le client doit afficher
+ *    un message du type « Mot de passe mis à jour. N autres sessions
+ *    déconnectée(s). ».
+ *
+ * ⚠️ **Pas de token dans le body** — le cookie httpOnly `guc_session`
+ *    est INCHANGÉ (la session courante n'est pas rotée par ce endpoint,
+ *    elle est juste préservée).
+ */
+export class ChangePasswordResponse {
+  /**
+   * Toujours `true` (une erreur est levée sinon).
+   */
+  @ApiProperty({
+    description: 'Toujours `true` (une erreur est levée sinon).',
+    example: true,
+    enum: [true],
+  })
+  ok!: true;
+
+  /**
+   * `true` si c'était le PREMIER mot de passe (compte OAuth-only).
+   */
+  @ApiProperty({
+    description:
+      '`true` si c’était le PREMIER mot de passe (compte OAuth-only, ' +
+      '`password_hash` était NULL). `false` si c’était un change ' +
+      'classique d’un mot de passe existant.',
+    example: false,
+  })
+  wasFirstPassword!: boolean;
+
+  /**
+   * Nombre de sessions **autres que la courante** révoquées.
+   *
+   * ⚠️ **La session courante n'est PAS comptée** — elle est préservée.
+   *    `0` si aucune autre session n'était active (cas normal mono-device).
+   */
+  @ApiProperty({
+    description:
+      'Nombre de sessions autres que la courante révoquées. La session ' +
+      'courante est préservée (non comptée). `0` si aucune autre ' +
+      'session n’était active.',
+    example: 2,
+  })
+  sessionsRevoked!: number;
 }
 
 /**

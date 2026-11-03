@@ -138,30 +138,22 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import type { AppConfiguration } from '../../../config/configuration';
 import type { TenantContext } from '../../../database/tenant-context';
 import {
-  OAUTH_PROVIDERS,
-  type ListOAuthIdentitiesResponseDto,
   type OAuthAuthorizationQuery,
   type OAuthAuthorizationResponse,
   type OAuthCallbackQuery,
   type OAuthCallbackResult,
-  type OAuthIdentityResponse,
   type OAuthLinkBody,
   type OAuthLinkResponse,
   type OAuthProvider,
   type OAuthUnlinkBody,
   type OAuthUnlinkResponse,
 } from './oauth.dto';
-import {
-  OAuthRepository,
-  type UserIdentityProviderRow,
-} from './oauth.repository';
 import { OAuthStateService } from './oauth-state.service';
 import type { BaseOAuthProvider } from './providers/base.provider';
 import { AppleOAuthProvider } from './providers/apple.provider';
@@ -193,7 +185,6 @@ export class OAuthService {
   constructor(
     private readonly config: ConfigService<AppConfiguration, true>,
     private readonly state: OAuthStateService,
-    private readonly identities: OAuthRepository,
     private readonly callbackUseCase: OAuthCallbackUseCase,
     private readonly linkUseCase: OAuthLinkUseCase,
     private readonly unlinkUseCase: OAuthUnlinkUseCase,
@@ -382,67 +373,6 @@ export class OAuthService {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // ENDPOINT 5 — GET /v1/me/oauth/identities
-  // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * Liste les liens OAuth actifs de l'utilisateur courant.
-   *
-   * **Implémenté ici (pas de use-case)** — simple SELECT + map DTO.
-   * Voir JSDoc de la classe.
-   *
-   * ⚠️ **Projection publique** — chaque lien est mappé vers
-   *    `OAuthIdentityResponse` qui **exclut** `subject` (identifiant
-   *    immuable chez le provider — sa présence côté HTTP permettrait
-   *    de corréler les comptes entre services).
-   *
-   * ⚠️ **Ordre canonique** — `findByUserId` trie par CASE provider
-   *    (google → facebook → apple) via le repo. Le service préserve
-   *    cet ordre.
-   *
-   * ⚠️ **Aucune pagination** — 3 rows max (un par provider whitelisté).
-   *    Cf. `ListOAuthIdentitiesQuerySchema` (placeholder V2
-   *    `includeRevoked` — sans effet en V1).
-   *
-   * ⚠️ **`includeRevoked` ignoré en V1** — le DTO accepte le paramètre
-   *    (contrat API stable), mais `user_identity_providers` n'a PAS
-   *    de colonne `revoked_at` (V1 hard-delete). Le service retourne
-   *    TOUJOURS les liens actifs. Cf. JSDoc du DTO pour la dette V2.
-   *
-   * @param ctx Contexte tenant — `userId` requis (SessionGuard).
-   * @returns   `ListOAuthIdentitiesResponseDto` — `{ items }`.
-   *
-   * @throws UnauthorizedException (401, `auth.session_required`) si
-   *         `ctx.userId` absent (bug câblage SessionGuard).
-   */
-  async listIdentities(
-    ctx: TenantContext,
-  ): Promise<ListOAuthIdentitiesResponseDto> {
-    // ── 1. Garde-fou session ──────────────────────────────────────────
-    if (!ctx.userId) {
-      throw new UnauthorizedException({
-        type: 'https://guc.cm/errors/unauthorized',
-        title: 'Authentification requise',
-        status: 401,
-        detail:
-          'La consultation de vos liens OAuth nécessite une session ' +
-          'authentifiée. Reconnectez-vous puis réessayez.',
-        code: 'auth.session_required',
-      });
-    }
-
-    // ── 2. Lookup (RLS self via le repo) ──────────────────────────────
-    //    Tri canonique (google → facebook → apple) déjà appliqué
-    //    côté SQL. Le service préserve l'ordre.
-    const rows = await this.identities.findByUserId(ctx);
-
-    // ── 3. Map DTO (exclut `subject`) ─────────────────────────────────
-    return {
-      items: rows.map(toIdentityResponse),
-    };
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
   // INTERNES — helpers
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -470,38 +400,4 @@ export class OAuthService {
       });
     }
   }
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
-// HELPERS PRIVÉS (fonctions pures, testables)
-// ══════════════════════════════════════════════════════════════════════════════
-
-/**
- * Mappe `UserIdentityProviderRow` → `OAuthIdentityResponse` (DTO public).
- *
- * ⚠️ **`subject` exclu** — identifiant immuable du provider (`sub`
- *    OIDC ou `id` Facebook). Sa présence côté HTTP permettrait à un
- *    attaquant de corréler les comptes entre services (fuite de
- *    corrélation). Le client utilise uniquement `provider` comme clé
- *    d'affichage et de désliaison (`DELETE /:provider/unlink`).
- *
- * ⚠️ **Timestamps sérialisés en ISO 8601** — `linkedAt` et
- *    `lastUsedAt` (nullable) sont des `Date` côté row, sérialisés en
- *    string côté DTO (contrat JSON standard).
- *
- * ⚠️ **`lastUsedAt` nullable** — `null` si le lien n'a jamais servi
- *    pour un login. Mise à jour par `OAuthCallbackUseCase` au
- *    prochain login via ce provider.
- */
-function toIdentityResponse(
-  row: UserIdentityProviderRow,
-): OAuthIdentityResponse {
-  return {
-    provider: row.provider,
-    email: row.email,
-    displayName: row.displayName,
-    avatarUrl: row.avatarUrl,
-    linkedAt: row.linkedAt.toISOString(),
-    lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
-  };
 }

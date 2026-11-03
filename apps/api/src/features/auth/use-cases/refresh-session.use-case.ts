@@ -75,7 +75,6 @@ import { ConfigService } from '@nestjs/config';
 import { SessionTokenService } from '../../../auth/session-token.service';
 import type { AppConfiguration } from '../../../config/configuration';
 import type { TenantContext } from '../../../database/tenant-context';
-import type { SessionResponseDto } from '../sessions/sessions.dto';
 import { SessionsRepository } from '../sessions/sessions.repository';
 import { RefreshSessionInput, RefreshSessionResult } from '../auth.dto';
 
