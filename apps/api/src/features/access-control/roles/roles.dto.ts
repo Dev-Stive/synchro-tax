@@ -112,7 +112,7 @@ import {
  * ⚠️ **Longueur bornée à 60** — choix applicatif (pas de contrainte
  *    DB) : un code plus long est probablement une erreur de saisie.
  */
-export const ROLE_CODE_REGEX = /^[a-z_]+$/;
+export const ROLE_CODE_REGEX: RegExp = /^[a-z_]+$/;
 
 /**
  * Les **9 codes** des rôles système seedés par `001_reference_data.sql`.
@@ -126,7 +126,17 @@ export const ROLE_CODE_REGEX = /^[a-z_]+$/;
  *    catalogue des permissions vit dans `permissions.dto.ts`
  *    (`PERMISSION_DOMAINS`).
  */
-export const SYSTEM_ROLE_CODES = [
+export const SYSTEM_ROLE_CODES: readonly [
+  'org_owner',
+  'org_admin',
+  'accountant',
+  'preparer',
+  'approver',
+  'viewer',
+  'platform_admin',
+  'rules_validator',
+  'support_agent',
+] = [
   // scope = organization
   'org_owner',
   'org_admin',
@@ -139,6 +149,11 @@ export const SYSTEM_ROLE_CODES = [
   'rules_validator',
   'support_agent',
 ] as const;
+
+/**
+ * Type union des codes de rôle système. Dérivé de `SYSTEM_ROLE_CODES` —
+ * un ajout dans le tuple propage automatiquement le type.
+ */
 export type SystemRoleCode = (typeof SYSTEM_ROLE_CODES)[number];
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -161,18 +176,30 @@ export type SystemRoleCode = (typeof SYSTEM_ROLE_CODES)[number];
  */
 export const ListRolesQuerySchema = z
   .object({
+    /** Nombre max de résultats par page (1–200, défaut 50). */
     limit: z.coerce.number().int().min(1).max(200).default(50),
+    /** Curseur opaque base64url de la page précédente. */
     cursor: z.string().optional(),
+    /** Filtrer par portée (`organization` | `platform`). */
     scopeKind: z.enum(ROLE_SCOPE_KINDS).optional(),
+    /** Filtrer par organisation propriétaire (rôles custom uniquement). */
     organizationId: z.uuid().optional(),
+    /**
+     * Filtrer par nature : `true` (système GUC), `false` (custom).
+     * Accepte `boolean` ou `'true'`/`'false'` (transform → boolean).
+     */
     isSystem: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
       .optional(),
+    /** Recherche ILIKE sur `code` et `label` (1–100 chars). */
     q: z.string().trim().min(1).max(100).optional(),
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/access/roles`.
+ */
 export type ListRolesQuery = z.infer<typeof ListRolesQuerySchema>;
 
 /**
@@ -201,6 +228,11 @@ export type ListRolesQuery = z.infer<typeof ListRolesQuerySchema>;
  */
 export const CreateRoleSchema = z
   .object({
+    /**
+     * Code unique au format snake_case strict (`[a-z_]+`, ≤ 60 chars).
+     * Immuable après création. Convention : préfixer par le domaine
+     * (`billing_viewer`, `report_reader`).
+     */
     code: z
       .string()
       .trim()
@@ -209,9 +241,27 @@ export const CreateRoleSchema = z
         'Code de rôle attendu (snake_case strict : `[a-z_]+`)',
       )
       .max(60),
+    /**
+     * Libellé lisible (2–120 chars). Affiché dans l'UI de gestion des
+     * rôles. Seul champ modifiable via `PATCH`.
+     */
     label: z.string().trim().min(2).max(120),
+    /**
+     * Portée du rôle. `organization` pour org-scoped, `platform` pour
+     * un rôle plateforme (système uniquement, contrainte enforce-side).
+     */
     scopeKind: z.enum(ROLE_SCOPE_KINDS),
+    /**
+     * UUID de l'organisation propriétaire (rôle custom uniquement).
+     * DOIT être `null` si `isSystem=true`. DOIT être non-null si
+     * `isSystem=false` (CHECK DB `roles_custom_needs_organization`).
+     */
     organizationId: z.uuid().nullable().optional(),
+    /**
+     * Créer un rôle système (modèle GUC disponible à toutes les
+     * organisations). Défaut `false` (rôle custom). Un rôle système
+     * ne peut PAS être lié à une organisation.
+     */
     isSystem: z.boolean().default(false),
   })
   .strict()
@@ -250,6 +300,9 @@ export const CreateRoleSchema = z
     }
   });
 
+/**
+ * Type inféré du corps de `POST /v1/access/roles`.
+ */
 export type CreateRoleDto = z.infer<typeof CreateRoleSchema>;
 
 /**
@@ -269,10 +322,17 @@ export type CreateRoleDto = z.infer<typeof CreateRoleSchema>;
  */
 export const UpdateRoleSchema = z
   .object({
+    /**
+     * Nouveau libellé (2–120 chars). Seul champ modifiable. Omis =
+     * pas d'UPDATE.
+     */
     label: z.string().trim().min(2).max(120).optional(),
   })
   .strict();
 
+/**
+ * Type inféré du corps de `PATCH /v1/access/roles/:id`.
+ */
 export type UpdateRoleDto = z.infer<typeof UpdateRoleSchema>;
 
 /**
@@ -302,12 +362,21 @@ export type UpdateRoleDto = z.infer<typeof UpdateRoleSchema>;
  */
 export const SetRolePermissionsSchema = z
   .object({
+    /**
+     * Liste COMPLÈTE des codes de permission à assigner (remplace
+     * l'existant). Chaque code doit matcher `PERMISSION_CODE_REGEX` et
+     * faire ≤ 80 chars. Tableau vide accepté (dépouille le rôle).
+     * Maximum 200 codes (cap défensif).
+     */
     permissionCodes: z
       .array(z.string().trim().regex(PERMISSION_CODE_REGEX).max(80))
       .max(200),
   })
   .strict();
 
+/**
+ * Type inféré du corps de `PUT /v1/access/roles/:id/permissions`.
+ */
 export type SetRolePermissionsDto = z.infer<typeof SetRolePermissionsSchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -316,8 +385,14 @@ export type SetRolePermissionsDto = z.infer<typeof SetRolePermissionsSchema>;
 
 /**
  * Réponse publique d'un rôle.
+ *
+ * Représentation complète d'une ligne `roles` (7 champs) — adaptée à
+ * l'UI de gestion des rôles (catalogue filtrable + fiche détail).
  */
 export class RoleResponse {
+  /**
+   * UUID du rôle (clé primaire).
+   */
   @ApiProperty({
     description: 'UUID du rôle (clé primaire).',
     format: 'uuid',
@@ -325,6 +400,10 @@ export class RoleResponse {
   })
   id!: string;
 
+  /**
+   * Code unique au format snake_case (`[a-z_]+`, ≤ 60 chars). Immuable
+   * après création.
+   */
   @ApiProperty({
     description:
       'Code unique au format snake_case (`[a-z_]+`). Immuable après ' +
@@ -336,6 +415,9 @@ export class RoleResponse {
   })
   code!: string;
 
+  /**
+   * Libellé lisible (2–120 chars). Affiché dans l'UI.
+   */
   @ApiProperty({
     description: 'Libellé lisible (affiché dans l’UI). 2–120 caractères.',
     minLength: 2,
@@ -344,6 +426,10 @@ export class RoleResponse {
   })
   label!: string;
 
+  /**
+   * Portée : `organization` (org-scoped) ou `platform` (plateforme).
+   * Immuable après création.
+   */
   @ApiProperty({
     description:
       'Portée : `organization` (rôle org-scoped) ou `platform` ' +
@@ -353,7 +439,12 @@ export class RoleResponse {
   })
   scopeKind!: RoleScopeKind;
 
+  /**
+   * UUID de l'organisation propriétaire (rôle custom uniquement).
+   * `null` pour un rôle système.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID de l’organisation propriétaire (rôle custom uniquement). ' +
       '`null` pour un rôle système (modèle GUC disponible à toutes les ' +
@@ -364,6 +455,10 @@ export class RoleResponse {
   })
   organizationId!: string | null;
 
+  /**
+   * Vrai si le rôle est fourni par GUC (seedé, immuable, non
+   * supprimable). Faux pour un rôle custom.
+   */
   @ApiProperty({
     description:
       'Vrai si le rôle est fourni par GUC (seedé par migration, ' +
@@ -373,6 +468,9 @@ export class RoleResponse {
   })
   isSystem!: boolean;
 
+  /**
+   * Date et heure de création (UTC, ISO 8601).
+   */
   @ApiProperty({
     description: 'Date et heure de création (UTC).',
     format: 'date-time',
@@ -385,13 +483,21 @@ export class RoleResponse {
  * Réponse paginée de `GET /v1/access/roles`.
  */
 export class ListRolesResponseDto {
+  /**
+   * Liste des rôles de la page courante.
+   */
   @ApiProperty({
     description: 'Liste des rôles de la page courante.',
     type: [RoleResponse],
   })
   items!: RoleResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante, ou `null` si
+   * dernière page. Encodage interne : `{createdAt, id}` (clé composite).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante, ou `null` si ' +
       'dernière page. Encodage interne : `{createdAt, id}` (clé composite).',
@@ -407,12 +513,19 @@ export class ListRolesResponseDto {
  * complète retournée après remplacement atomique.
  */
 export class SetRolePermissionsResponse {
+  /**
+   * UUID du rôle dont les permissions ont été remplacées.
+   */
   @ApiProperty({
     description: 'UUID du rôle dont les permissions ont été remplacées.',
     format: 'uuid',
   })
   roleId!: string;
 
+  /**
+   * Liste complète des codes de permission actuellement assignés au
+   * rôle (après remplacement). Vide si le tableau envoyé était vide.
+   */
   @ApiProperty({
     description:
       'Liste complète des codes de permission actuellement assignés au ' +
@@ -429,8 +542,17 @@ export class SetRolePermissionsResponse {
 
 /**
  * Corps OpenAPI de `POST /v1/access/roles`.
+ *
+ * Miroir de `CreateRoleSchema` pour Swagger. Les décorateurs
+ * class-validator servent UNIQUEMENT à la doc OpenAPI — la validation
+ * runtime est faite par `CreateRoleSchema` via `ZodValidationPipe`.
  */
 export class CreateRoleRequest {
+  /**
+   * Code unique au format snake_case (`[a-z_]+`, ≤ 60 chars).
+   * Convention : préfixer par le domaine (`billing_viewer`,
+   * `report_reader`).
+   */
   @ApiProperty({
     description:
       'Code unique au format snake_case (`[a-z_]+`). Convention : ' +
@@ -447,6 +569,9 @@ export class CreateRoleRequest {
   @MaxLength(60)
   code!: string;
 
+  /**
+   * Libellé lisible (2–120 chars).
+   */
   @ApiProperty({
     description: 'Libellé lisible (2 à 120 caractères).',
     minLength: 2,
@@ -458,6 +583,10 @@ export class CreateRoleRequest {
   @MaxLength(120)
   label!: string;
 
+  /**
+   * Portée du rôle : `organization` (org-scoped) ou `platform`
+   * (plateforme, système uniquement).
+   */
   @ApiProperty({
     description:
       'Portée du rôle. `organization` pour un rôle org-scoped (custom ' +
@@ -469,7 +598,13 @@ export class CreateRoleRequest {
   @IsIn(ROLE_SCOPE_KINDS)
   scopeKind!: RoleScopeKind;
 
+  /**
+   * UUID de l'organisation propriétaire (rôle custom uniquement).
+   * DOIT être `null` si `isSystem=true`. DOIT être non-null si
+   * `isSystem=false` (CHECK DB `roles_custom_needs_organization`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID de l’organisation propriétaire (rôle custom uniquement). ' +
       'DOIT être `null` si `isSystem = true`. `null` interdit si ' +
@@ -481,6 +616,10 @@ export class CreateRoleRequest {
   @IsUUID()
   organizationId?: string | null;
 
+  /**
+   * Créer un rôle système (modèle GUC). Défaut `false` (rôle custom).
+   * Un rôle système ne peut PAS être lié à une organisation.
+   */
   @ApiPropertyOptional({
     description:
       'Créer un rôle système (modèle GUC disponible à toutes les ' +
@@ -496,8 +635,15 @@ export class CreateRoleRequest {
 
 /**
  * Corps OpenAPI de `PATCH /v1/access/roles/:id`.
+ *
+ * Seul `label` est modifiable — `code`, `scopeKind`, `organizationId`,
+ * `isSystem` sont immuables.
  */
 export class UpdateRoleRequest {
+  /**
+   * Nouveau libellé (2–120 chars). Seul champ modifiable. Omis = pas
+   * d'UPDATE.
+   */
   @ApiPropertyOptional({
     description:
       'Nouveau libellé (2 à 120 caractères). Seul champ modifiable — ' +
@@ -515,8 +661,17 @@ export class UpdateRoleRequest {
 
 /**
  * Corps OpenAPI de `PUT /v1/access/roles/:id/permissions`.
+ *
+ * Remplace atomiquement la liste complète des permissions du rôle
+ * (DELETE + INSERT transactionnel). Chaque code DOIT exister dans le
+ * catalogue `permissions.code`.
  */
 export class SetRolePermissionsRequest {
+  /**
+   * Liste COMPLÈTE des codes de permission à assigner au rôle
+   * (remplace l'existant). Tableau vide = retire toutes les
+   * permissions du rôle.
+   */
   @ApiProperty({
     description:
       'Liste COMPLÈTE des codes de permission à assigner au rôle ' +
@@ -535,8 +690,14 @@ export class SetRolePermissionsRequest {
 
 /**
  * Filtres OpenAPI de `GET /v1/access/roles`.
+ *
+ * Tous optionnels — un GET sans query retourne la première page
+ * (limit=50, tri `createdAt DESC, id DESC`).
  */
 export class ListRolesQueryDto {
+  /**
+   * Nombre maximum de résultats par page (1–200, défaut 50).
+   */
   @ApiPropertyOptional({
     description: 'Nombre maximum de résultats par page (1–200).',
     minimum: 1,
@@ -550,6 +711,10 @@ export class ListRolesQueryDto {
   @Max(200)
   limit?: number;
 
+  /**
+   * Curseur opaque base64url de la page précédente. Absent pour la
+   * première page.
+   */
   @ApiPropertyOptional({
     description:
       'Curseur opaque base64url de la page précédente. Absent pour la ' +
@@ -560,6 +725,9 @@ export class ListRolesQueryDto {
   @IsString()
   cursor?: string;
 
+  /**
+   * Filtrer par portée (`organization` | `platform`).
+   */
   @ApiPropertyOptional({
     description: 'Filtrer par portée.',
     enum: ROLE_SCOPE_KINDS,
@@ -569,6 +737,10 @@ export class ListRolesQueryDto {
   @IsIn(ROLE_SCOPE_KINDS)
   scopeKind?: RoleScopeKind;
 
+  /**
+   * Filtrer par organisation propriétaire (rôles custom uniquement).
+   * Les rôles système (`organizationId = null`) ne matchent pas.
+   */
   @ApiPropertyOptional({
     description:
       'Filtrer par organisation propriétaire (rôles custom uniquement). ' +
@@ -579,6 +751,10 @@ export class ListRolesQueryDto {
   @IsUUID()
   organizationId?: string;
 
+  /**
+   * Filtrer par nature : `true` (rôles système GUC uniquement),
+   * `false` (rôles custom uniquement). Absent = tous.
+   */
   @ApiPropertyOptional({
     description:
       'Filtrer par nature : `true` (rôles système GUC uniquement), ' +
@@ -590,6 +766,9 @@ export class ListRolesQueryDto {
   @IsIn(['true', 'false'])
   isSystem?: string;
 
+  /**
+   * Recherche ILIKE sur `code` et `label` (1–100 chars).
+   */
   @ApiPropertyOptional({
     description: 'Recherche ILIKE sur `code` et `label`. 1–100 caractères.',
     minLength: 1,

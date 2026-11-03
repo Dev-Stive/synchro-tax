@@ -102,12 +102,10 @@ export class VerifyContactUseCase {
 
     // 2. Vérification du challenge (consomme en cas de succès)
     //    allowedPurposes = ['signup', 'contact_change'] — voir service
-    const { purpose } = await this.challenges.verifyChallenge(
-      ctx,
-      user.id,
-      input.code,
-      ['signup', 'contact_change'],
-    );
+    const { purpose } = await this.challenges.verify(ctx, user.id, input.code, [
+      'signup',
+      'contact_change',
+    ]);
 
     // 3. Détermine le canal vérifié
     const channel: 'email' | 'phone' = input.email ? 'email' : 'phone';

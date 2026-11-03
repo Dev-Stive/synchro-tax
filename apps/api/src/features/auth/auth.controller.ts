@@ -4,15 +4,22 @@
  * (`./use-cases/`).
  *
  * ⚠️ **Routes couvertes** (7 endpoints) :
- *   - `POST /v1/auth/login`                  → LoginUseCase (retourne 200 + cookie OU 401 mfa_required)
+ *   - `POST /v1/auth/login`                  → LoginUseCase (retourne 200 + cookie OU 401 mfa_required + challengeToken)
  *   - `POST /v1/auth/register`               → RegisterUseCase (201, ne pose PAS de cookie)
  *   - `POST /v1/auth/logout`                 → LogoutUseCase (session requise, 200 + clearCookie)
  *   - `POST /v1/auth/verify-contact`         → VerifyContactUseCase (@Public, active le compte)
  *   - `POST /v1/auth/password-reset/request` → PasswordResetUseCase.executeRequest (anti-énum, toujours 200)
  *   - `POST /v1/auth/password-reset/confirm` → PasswordResetUseCase.executeConfirm
- *   - `POST /v1/auth/mfa/challenge`          → MfaChallengeUseCase (second facteur → cookie)
+ *   - `POST /v1/auth/mfa/challenge`          → MfaChallengeUseCase (challengeToken + code → cookie)
  *
- * ⚠️ **Routes NON couvertes ici** (contrôleurs dédiés, un par domaine self-service) :
+ * ⚠️ **Flow MFA 2 étapes** — `login` ne valide **jamais** de code TOTP :
+ *    il émet un `challengeToken` (HMAC signé, TTL 5 min) dans le 401
+ *    `auth.mfa_required`. Le client appelle ensuite
+ *    `POST /v1/auth/mfa/challenge` avec ce token + `totpCode` OU
+ *    `recoveryCode`. **Aucune re-validation du mot de passe**.
+ *
+ * ⚠️ **Routes NON couvertes ici** (contrôleurs dédiés, un par domaine
+ *    self-service) :
  *   - `/v1/me/mfa/factors/*`        → `mfa-factors.controller.ts`
  *   - `/v1/me/mfa/recovery-codes/*` → `mfa-recovery-codes.controller.ts`
  *   - `/v1/me/devices/*`            → `devices.controller.ts`
@@ -45,15 +52,15 @@
  *     rejette en 401 avant même d'atteindre le handler.
  *   - **`logout` n'est PAS `@Public()`** — SessionGuard doit avoir posé
  *     `ctx.userId` et `ctx.sessionId` sinon 401.
- *   - **Cookie de session** : après `login` / `mfa/challenge` réussi,
- *     poser `Set-Cookie: <cookieName>=<token>; HttpOnly; Secure;
- *     SameSite=Lax; Max-Age=<ttl>; Path=/`. Le `token` n'apparaît
- *     JAMAIS dans le body — un XSS ne peut pas le lire.
+ *   - **Cookie de session** : après `login` (sans MFA) / `mfa/challenge`
+ *     réussi, poser `Set-Cookie: <cookieName>=<token>; HttpOnly;
+ *     Secure; SameSite=Lax; Max-Age=<ttl>; Path=/`. Le `token`
+ *     n'apparaît JAMAIS dans le body — un XSS ne peut pas le lire.
  *   - **`clearCookie`** après `logout` réussi (le jeton est déjà
  *     révoqué côté serveur, on nettoie côté client).
  *   - **`mfa_required`** : `login` retourne 401 avec
- *     `code: 'auth.mfa_required'` + `requiresMfa: true` — le client
- *     re-poste avec `mfaCode` sur le même endpoint.
+ *     `code: 'auth.mfa_required'`, `requiresMfa: true` ET
+ *     `challengeToken`. Le client appelle `mfa/challenge`.
  *   - **Anti-énumération `password-reset/request`** : retourne TOUJOURS
  *     `{ ok: true }` (200), que le compte existe ou non.
  *   - **`register` ne pose PAS de cookie** : le compte est
@@ -80,7 +87,6 @@ import {
   Req,
   Res,
   Param,
-  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -107,8 +113,6 @@ import {
   // Schémas Zod
   LoginSchema,
   RegisterSchema,
-  LoginWithOrgSchema,
-  RegisterForOrgSchema,
   VerifyContactSchema,
   PasswordResetRequestSchema,
   PasswordResetConfirmSchema,
@@ -116,8 +120,6 @@ import {
   LogoutSchema,
   // Classes body (OpenAPI)
   LoginRequest,
-  LoginWithOrgRequest,
-  RegisterForOrgRequest,
   RegisterRequest,
   VerifyContactRequest,
   PasswordResetRequest,
@@ -135,11 +137,10 @@ import {
   PasswordResetConfirmResponse,
   LogoutResponse,
   MfaChallengeResponse,
+  RefreshSessionResponse,
   // Types inférés (signatures)
   type LoginBody,
   type RegisterBody,
-  type LoginWithOrgBody,
-  type RegisterForOrgBody,
   type VerifyContactBody,
   type PasswordResetRequestBody,
   type PasswordResetConfirmBody,
@@ -155,6 +156,7 @@ import { MfaChallengeUseCase } from './use-cases/mfa-challenge.use-case';
 import { PasswordResetUseCase } from './use-cases/password-reset.use-case';
 import { RegisterUseCase } from './use-cases/register.use-case';
 import { VerifyContactUseCase } from './use-cases/verify-contact.use-case';
+import { RefreshSessionUseCase } from './use-cases/refresh-session.use-case';
 
 /**
  * Contrôleur agrégateur `/v1/auth/*`.
@@ -182,6 +184,7 @@ export class AuthController {
     private readonly mfaChallenge: MfaChallengeUseCase,
     private readonly loginByOrg: LoginByOrgUseCase,
     private readonly registerForOrg: RegisterForOrgUseCase,
+    private readonly refresh: RefreshSessionUseCase,
   ) {
     this.cookieName = config.get('session.cookieName', { infer: true });
     this.cookieSecure = config.get('session.cookieSecure', { infer: true });
@@ -193,19 +196,23 @@ export class AuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Connexion — email OU téléphone + mot de passe + (mfaCode optionnel).
+   * Connexion — email OU téléphone + mot de passe.
    *
-   * **Succès (200)** : cookie de session posé + `{ user, session }`.
+   * **Succès (200)** : cookie de session posé + `{ user, session }`
+   * (utilisateur sans TOTP enrôlé).
    *
-   * **Cas MFA (401)** : si un TOTP est enrôlé et que `mfaCode` n'est pas
-   * fourni, lève 401 `auth.mfa_required` avec `requiresMfa: true`. Le
-   * client re-poste sur le même endpoint avec `mfaCode` (re-vérifie le
-   * mot de passe — pas de challenge token à stocker).
+   * **Cas MFA (401)** : si un TOTP est enrôlé, lève 401
+   * `auth.mfa_required` avec `requiresMfa: true` **et `challengeToken`**
+   * (HMAC signé, TTL 5 min). Le client doit appeler
+   * `POST /v1/auth/mfa/challenge` avec ce token + code TOTP/recovery.
+   * **Aucune session n'est créée à cette étape**, et le mot de passe
+   * n'est PAS re-validé à l'étape 2.
    *
    * **Anti-énumération** : email inconnu et mot de passe faux renvoient
-   * 401 `auth.invalid_credentials` identiques (même forme, même code).
+   * 401 `auth.invalid_credentials` identiques.
    *
-   * **Lock-out** : 5 échecs → 403 `auth.user_locked` pendant 15 min.
+   * **Lock-out** : 5 échecs mot de passe → 403 `auth.user_locked`
+   * pendant 15 min.
    */
   @Public()
   @Post('login')
@@ -214,8 +221,9 @@ export class AuthController {
     summary: 'Connexion',
     description:
       'Email OU téléphone + mot de passe. Si un TOTP est enrôlé, ' +
-      'retourne 401 `auth.mfa_required` et le client re-poste avec ' +
-      '`mfaCode`. En cas de succès, pose un cookie httpOnly.',
+      'retourne 401 `auth.mfa_required` + `challengeToken` (le client ' +
+      'appelle `POST /v1/auth/mfa/challenge`). En cas de succès, pose ' +
+      'un cookie httpOnly.',
   })
   @ApiBody({ type: LoginRequest })
   @ApiResponse({
@@ -228,7 +236,7 @@ export class AuthController {
     type: MfaRequiredResponse,
     description:
       'Identifiants invalides OU second facteur requis ' +
-      '(`requiresMfa: true`).',
+      '(`requiresMfa: true` + `challengeToken`).',
   })
   @ApiResponse({
     status: 403,
@@ -245,18 +253,11 @@ export class AuthController {
       email: body.email,
       phoneE164: body.phoneE164,
       password: body.password,
-      mfaCode: body.mfaCode,
       ipAddress: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
       deviceId: null, // Phase 4 : lire `X-Device-Id` header
       ttlSeconds: this.sessionTtlSeconds,
     });
-
-    if (result.kind === 'mfa_required') {
-      // Le use-case a déjà levé 401 côté Nest — ce chemin est unreachable
-      // en pratique (défense de typage).
-      return { user: {}, session: {} };
-    }
 
     res.cookie(this.cookieName, result.token, {
       httpOnly: true,
@@ -282,11 +283,6 @@ export class AuthController {
    * Enregistre les consentements (2 obligatoires), envoie un code par
    * email/SMS. **Ne pose PAS de cookie** — le client doit
    * `verify-contact` puis `login`.
-   *
-   * ⚠️ Les codes de vérification en clair (`challenges[].code`) ne sont
-   * **pas** retournés en production — ils partent par le gateway
-   * SMS/email (Phase 4). Le DTO de réponse expose `challenges?` pour
-   * le debug local.
    */
   @Public()
   @Post('register')
@@ -348,10 +344,16 @@ export class AuthController {
    * Le client arrive depuis `<slug>.guc.cm/login` (sous-domaine résolu
    * par le proxy Next.js) ou `/fr/login/<slug>` (path-based). Ce
    * contrôleur appelle `LoginByOrgUseCase` qui :
-   *   - résout l'org (public RLS)
-   *   - login normal (email/téléphone + mdp + MFA)
-   *   - retourne `needsOnboarding` si ni staff ni client
-   *   - pose le cookie de session avec `organizationId = org.id`
+   *   - résout l'org (public RLS) ;
+   *   - login normal (email/téléphone + mdp) ;
+   *   - **si TOTP enrôlé → 401 `auth.mfa_required` + `challengeToken`**
+   *     (pas de session à cette étape) ;
+   *   - sinon retourne `needsOnboarding` si ni staff ni client.
+   *
+   * ⚠️ **Limitation MFA + org context** — si MFA requis, la session
+   *    créée par `/mfa/challenge` ne porte PAS `organizationId`
+   *    actuellement (le challenge token ne le transporte pas). Fix V2
+   *    recommandé.
    */
   @Public()
   @Post('login/:slug')
@@ -360,11 +362,11 @@ export class AuthController {
     summary: 'Connexion depuis le landing d’une organisation',
     description:
       'Équivalent de `POST /v1/auth/login`, contextualisé par le slug. ' +
-      'La session porte `organization_id = <org.id>`. Retourne ' +
-      '`needsOnboarding = true` si l’utilisateur n’est ni staff ni client.',
+      'Si TOTP enrôlé → 401 `auth.mfa_required` + `challengeToken`. ' +
+      'Retourne `needsOnboarding = true` si ni staff ni client.',
   })
   @ApiParam({ name: 'slug', example: 'acme-cm' })
-  @ApiBody({ type: LoginWithOrgRequest })
+  @ApiBody({ type: LoginRequest })
   @ApiResponse({
     status: 200,
     type: LoginWithOrganizationResponse,
@@ -373,7 +375,9 @@ export class AuthController {
   @ApiResponse({
     status: 401,
     type: MfaRequiredResponse,
-    description: 'Identifiants invalides OU second facteur requis.',
+    description:
+      'Identifiants invalides OU second facteur requis ' +
+      '(`requiresMfa: true` + `challengeToken`).',
   })
   @ApiResponse({
     status: 404,
@@ -381,7 +385,7 @@ export class AuthController {
   })
   async loginByOrgEndpoint(
     @Param('slug') slug: string,
-    @Body(new ZodValidationPipe(LoginWithOrgSchema)) body: LoginWithOrgBody,
+    @Body(new ZodValidationPipe(LoginSchema)) body: LoginBody,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<LoginWithOrganizationResponse> {
@@ -416,12 +420,9 @@ export class AuthController {
   /**
    * Inscription depuis le landing d'une organisation.
    *
-   * Le client consent explicitement à devenir client de l'org (bouton
-   * « Créer un compte » sur le landing). La `business_party` est créée
-   * automatiquement avec `is_customer = true, signup_source = 'landing'`.
-   *
-   * **Pas de cookie** — le compte reste `pending_verification`. Le client
-   * doit `verify-contact` puis `login/:slug`.
+   * Le client consent explicitement à devenir client de l'org. La
+   * `business_party` est créée automatiquement. **Pas de cookie** —
+   * le compte reste `pending_verification`.
    */
   @Public()
   @Post('register/:slug')
@@ -430,11 +431,10 @@ export class AuthController {
     summary: 'Inscription depuis le landing d’une organisation',
     description:
       'Crée un compte `pending_verification` et une `business_party` liée ' +
-      'à l’organisation (`is_customer = true`, `signup_source = landing`). ' +
-      'Ne pose pas de cookie — le client doit vérifier puis se connecter.',
+      'à l’organisation. Ne pose pas de cookie.',
   })
   @ApiParam({ name: 'slug', example: 'acme-cm' })
-  @ApiBody({ type: RegisterForOrgRequest })
+  @ApiBody({ type: RegisterRequest })
   @ApiResponse({
     status: 201,
     type: RegisterForOrgResponse,
@@ -451,7 +451,7 @@ export class AuthController {
   })
   async registerForOrgEndpoint(
     @Param('slug') slug: string,
-    @Body(new ZodValidationPipe(RegisterForOrgSchema)) body: RegisterForOrgBody,
+    @Body(new ZodValidationPipe(RegisterSchema)) body: RegisterBody,
   ): Promise<RegisterForOrgResponse> {
     const ctx: TenantContext = { userId: null, organizationIds: [] };
     return this.registerForOrg.execute(ctx, slug, body);
@@ -465,10 +465,8 @@ export class AuthController {
    * Déconnexion — révoque la session courante et supprime le cookie.
    *
    * **Session requise** (pas de `@Public()`) — `SessionGuard` a déjà
-   * posé `ctx.userId` et `ctx.sessionId`.
-   *
-   * **Idempotent** : `revoked: false` si la session était déjà révoquée
-   * (double-clic, retry réseau). Toujours 200.
+   * posé `ctx.userId` et `ctx.sessionId`. **Idempotent** :
+   * `revoked: false` si la session était déjà révoquée. Toujours 200.
    */
   @Post('logout')
   @HttpCode(HttpStatus.OK)
@@ -508,10 +506,8 @@ export class AuthController {
    *
    * Consomme le challenge `signup` et active le compte si
    * `pending_verification`. **Ne crée PAS de session** — le client doit
-   * appeler `login` après.
-   *
-   * **Anti-énumération** : un email/téléphone inconnu renvoie la même
-   * erreur `auth.challenge_invalid` qu'un code faux.
+   * `login` après. **Anti-énumération** : un email/téléphone inconnu
+   * renvoie la même erreur `auth.challenge_invalid` qu'un code faux.
    */
   @Public()
   @Post('verify-contact')
@@ -554,8 +550,7 @@ export class AuthController {
    * Demande de reset — envoie un code à 6 chiffres si le compte existe.
    *
    * **Anti-énumération stricte** : retourne TOUJOURS `{ ok: true }` (200),
-   * que le compte existe ou non. Un attaquant ne peut pas tester
-   * l'existence d'un email/téléphone via cet endpoint.
+   * que le compte existe ou non.
    */
   @Public()
   @Post('password-reset/request')
@@ -581,7 +576,6 @@ export class AuthController {
       email: body.email,
       phoneE164: body.phoneE164,
     });
-    // Toujours 200, même si `sent: false` (anti-énumération).
     return { ok: true };
   }
 
@@ -591,11 +585,7 @@ export class AuthController {
 
   /**
    * Confirmation de reset — vérifie le code et applique le nouveau mot
-   * de passe.
-   *
-   * Révoque TOUTES les sessions de l'utilisateur (compromission
-   * potentielle — le compte était accessible). Le client devra se
-   * reconnecter.
+   * de passe. Révoque TOUTES les sessions de l'utilisateur.
    */
   @Public()
   @Post('password-reset/confirm')
@@ -637,12 +627,12 @@ export class AuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Second facteur (TOTP OU recovery code).
+   * Second facteur (TOTP OU recovery code) — étape 2 du flow MFA.
    *
-   * Utilisé quand `login` a renvoyé 401 `auth.mfa_required` (avec
-   * `userId`). **Alternative plus sûre** : re-poster `login` avec
-   * `mfaCode` (re-vérifie le mot de passe — un `userId` volé seul ne
-   * suffit pas).
+   * Consomme le **`challengeToken`** reçu dans le 401 `auth.mfa_required`
+   * (émis par `LoginUseCase`), vérifie le code TOTP/recovery, et crée la
+   * session. **Aucune re-validation du mot de passe** — le challenge
+   * token prouve que l'étape 1 a réussi.
    *
    * Un seul de `totpCode` / `recoveryCode` — refus 400 sinon (Zod
    * `refine`).
@@ -653,8 +643,8 @@ export class AuthController {
   @ApiOperation({
     summary: 'Second facteur (TOTP ou recovery code)',
     description:
-      'Vérifie le second facteur. Alternative : re-poster `login` avec ' +
-      '`mfaCode` (re-vérifie le mot de passe).',
+      'Consomme le `challengeToken` du 401 `auth.mfa_required`, vérifie ' +
+      'le code TOTP/recovery, pose le cookie de session.',
   })
   @ApiBody({ type: MfaChallengeRequest })
   @ApiResponse({
@@ -668,7 +658,10 @@ export class AuthController {
   })
   @ApiResponse({
     status: 401,
-    description: 'Code MFA invalide (`auth.mfa_invalid`).',
+    description:
+      'Challenge token invalide/expiré (`auth.mfa_challenge_invalid`, ' +
+      '`auth.mfa_challenge_expired`) OU code MFA invalide ' +
+      '(`auth.mfa_invalid`).',
   })
   async mfaChallengeEndpoint(
     @Body(new ZodValidationPipe(MfaChallengeSchema)) body: MfaChallengeBody,
@@ -677,16 +670,82 @@ export class AuthController {
   ): Promise<MfaChallengeResponse> {
     const ctx: TenantContext = { userId: null, organizationIds: [] };
     const result = await this.mfaChallenge.execute(ctx, {
-      userId: body.userId,
+      challengeToken: body.challengeToken,
       totpCode: body.totpCode,
       recoveryCode: body.recoveryCode,
       ipAddress: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
       deviceId: null,
       ttlSeconds: this.sessionTtlSeconds,
-      organizationId: null,
     });
 
+    res.cookie(this.cookieName, result.token, {
+      httpOnly: true,
+      secure: this.cookieSecure,
+      sameSite: 'lax',
+      maxAge: this.sessionTtlSeconds * 1000,
+      path: '/',
+    });
+
+    return { session: result.session };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // POST /v1/auth/refresh
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Rafraîchit la session courante — rotation du token + extension
+   * du TTL.
+   *
+   * **Session requise** (pas de `@Public()`) — `SessionGuard` a déjà
+   * validé le cookie et posé `ctx.userId` + `ctx.sessionId`.
+   *
+   * ⚠️ **Rotation du token** — l'ancien `guc_session` devient invalide.
+   *    Le client DOIT utiliser le nouveau cookie (retourné dans
+   *    `Set-Cookie`). Côté navigateur c'est transparent (le navigateur
+   *    applique le `Set-Cookie` automatiquement).
+   *
+   * ⚠️ **Multi-onglets** — orchestrer côté client via
+   *    `use-refresh.ts` (leader-election via `localStorage` +
+   *    `BroadcastChannel`) pour éviter que plusieurs onglets tentent
+   *    de refresh en parallèle (le second échouerait avec l'ancien
+   *    token déjà invalidé).
+   *
+   * ⚠️ **Idempotence NON garantie** — 2 refresh consécutifs avec le
+   *    MÊME cookie : le 2ᵉ échoue (token déjà tourné). Le client doit
+   *    n'appeler `refresh` qu'UNE fois par cycle.
+   */
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: 'Rafraîchir la session',
+    description:
+      'Prolonge la durée de vie de la session en ROTANT le token. ' +
+      'L’ancien cookie `guc_session` devient invalide. Session ' +
+      'requise — `SessionGuard` doit avoir validé le cookie.',
+  })
+  @ApiResponse({
+    status: 200,
+    type: RefreshSessionResponse,
+    description: 'Session rafraîchie — nouveau cookie httpOnly posé.',
+  })
+  @ApiResponse({
+    status: 401,
+    description:
+      'Session absente ou expirée (`auth.session_required`). ' +
+      'Le client doit se reconnecter.',
+  })
+  async refreshEndpoint(
+    @CurrentContext() ctx: RequestContext,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RefreshSessionResponse> {
+    const result = await this.refresh.execute(ctx, {
+      sessionId: ctx.sessionId ?? '',
+    });
+
+    // Rotation du cookie — même nom, nouveau token, même config.
     res.cookie(this.cookieName, result.token, {
       httpOnly: true,
       secure: this.cookieSecure,

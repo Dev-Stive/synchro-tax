@@ -21,6 +21,7 @@
 
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { env } from '@/lib/types/env';
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
@@ -30,8 +31,12 @@ const nextConfig: NextConfig = {
   experimental: {
     globalNotFound: true,
   },
+
   images: {
-    remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com' }],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+      { protocol: 'https', hostname: new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname },
+    ],
   },
 };
 

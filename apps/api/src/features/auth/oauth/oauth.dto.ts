@@ -36,15 +36,12 @@
  *       - `POST /v1/auth/oauth/:provider/link`        body `{ code, state }`
  *       Le frontend a déjà fait son propre OAuth dance (popup), reçoit
  *       `code` + `state` dans l'URL de callback, les POST au backend
- *       pour finaliser la liaison. Le backend valide `state` (HMAC +
- *       Redis nonce usage unique) et `code` (échange de token), puis
- *       INSERT `user_identity_providers` (user_id = ctx.userId).
+ *       pour finaliser la liaison.
  *
  *    3. **Unlink** (authentifié) :
  *       - `DELETE /v1/auth/oauth/:provider/unlink`    body `{ reason? }`
  *       Retire le lien. Garde-fou : refuse si c'est le dernier moyen
- *       d'authentification (un user sans mot de passe ne peut PAS
- *       retirer son unique OAuth — sinon compte inaccessible).
+ *       d'authentification.
  *
  * ⚠️ **Un seul lien par (user, provider) et un seul user par (provider,
  *    subject)** — contraintes DB `UNIQUE (user_id, provider)` et
@@ -54,16 +51,12 @@
  *
  * ⚠️ **Le subject n'est JAMAIS exposé dans les réponses publiques** —
  *    identifiant immuable du compte chez le provider (champ `sub`).
- *    Exposer le subject permettrait à un attaquant de corréler les
- *    comptes entre services (fuite de corrélation). Le client
- *    n'utilise QUE `provider` comme clé de liste / désliaison
- *    (`DELETE /:provider/unlink`).
+ *    Le client n'utilise QUE `provider` comme clé de liste / désliaison.
  *
  * ⚠️ **Le `state` est opaque côté client** — HMAC-SHA256 signé par le
  *    backend avec `oauth.stateSecret`, contenu sérialisé `{ nonce,
- *    flow: 'login' | 'link', userId?, expiresAt }` encodé en base64url.
- *    Le client le transporte tel quel (redirect, popup callback, POST).
- *    Validation côté service :
+ *    flow: 'login' | 'link', userId?, orgSlug?, expiresAt }` encodé en
+ *    base64url. Validation côté service :
  *      - signature HMAC valide, sinon 400 `oauth.state_invalid` ;
  *      - nonce présent dans Redis, sinon 400 `oauth.state_expired` ;
  *      - nonce supprimé atomiquement (Redis DEL), sinon 400
@@ -94,6 +87,16 @@
  *        dernier moyen d'authentification d'un compte sans mot de passe
  *      - `oauth.callback_cancelled` (302)    — l'utilisateur a refusé le
  *        consentement chez le provider (`error=access_denied`)
+ *
+ * ⚠️ **`type` explicite sur les champs OpenAPI nullables et complexes** —
+ *    `@nestjs/swagger` ne sait pas inférer `string | null` (produit
+ *    `Record<string, never>` après génération) ni un type complexe
+ *    (classe) sans `type: () => X`. Tous les champs `string | null` de ce
+ *    fichier portent `type: String`, et tous les champs de type classe
+ *    (`UserResponse`, `SessionResponseDto`, `OAuthIdentityResponse`,
+ *    `OAuthOrganizationSummaryDto`) portent `type: () => X` — sinon
+ *    `openapi-typescript` génère `Record<string, never>` côté
+ *    `@workspace/contracts`.
  *
  * Dépend de :
  *   - `zod` (validation runtime — source de vérité)
@@ -147,7 +150,16 @@ import { SessionResponseDto } from '../sessions/sessions.dto';
  *    `ListOAuthProvidersResponseDto` (Google d'abord, Facebook ensuite,
  *    Apple en dernier — ordre UX standard des SaaS B2C).
  */
-export const OAUTH_PROVIDERS = ['google', 'facebook', 'apple'] as const;
+export const OAUTH_PROVIDERS: readonly ['google', 'facebook', 'apple'] = [
+  'google',
+  'facebook',
+  'apple',
+] as const;
+
+/**
+ * Type union des providers OAuth supportés. Dérivé de `OAUTH_PROVIDERS`
+ * — un ajout dans le tuple propage automatiquement le type.
+ */
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 
 /**
@@ -173,35 +185,40 @@ export const OAUTH_PROVIDER_DISPLAY_NAMES: Record<OAuthProvider, string> = {
  * On impose seulement une borne basse (20) pour rejeter les valeurs
  * manifestement invalides (chaîne vide, « abc »).
  */
-export const OAUTH_CODE_MIN = 20;
+export const OAUTH_CODE_MIN: number = 20;
 
 /**
  * Longueur maximale d'un `code` OAuth. Les codes sont bornés par les
  * providers eux-mêmes (< 512 chars), on garde une marge haute pour
  * tolérer les futurs providers sans changer le DTO.
  */
-export const OAUTH_CODE_MAX = 512;
+export const OAUTH_CODE_MAX: number = 512;
 
 /**
  * Longueur minimale d'un `state` OAuth base64url signé. Notre state
- * interne encode `{ nonce, flow, userId?, expiresAt }` → ~120 chars
- * base64url. On impose 32 (borne défensive contre les states vides ou
- * tronqués).
+ * interne encode `{ nonce, flow, userId?, orgSlug?, expiresAt }` →
+ * ~120 chars base64url. On impose 32 (borne défensive contre les
+ * states vides ou tronqués).
  */
-export const OAUTH_STATE_MIN = 32;
+export const OAUTH_STATE_MIN: number = 32;
 
 /**
  * Longueur maximale d'un `state` OAuth. Notre state interne ne dépasse
  * jamais 512 chars — un state plus long signale un payload forgé.
  */
-export const OAUTH_STATE_MAX = 1024;
+export const OAUTH_STATE_MAX: number = 1024;
+
+/**
+ * Longueur minimale du motif de déliaison (`reason`). Cohérent avec les
+ * autres DTOs d'audit (motif ≥ 3 chars après trim).
+ */
+export const UNLINK_REASON_MIN: number = 3;
 
 /**
  * Longueur maximale du motif de déliaison (`reason`). Cohérent avec les
- * autres DTOs d'audit (motif ≤ 500 chars, ≥ 3 chars après trim).
+ * autres DTOs d'audit (motif ≤ 500 chars).
  */
-const UNLINK_REASON_MIN = 3;
-const UNLINK_REASON_MAX = 500;
+export const UNLINK_REASON_MAX: number = 500;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // SCHÉMAS ZOD — PATH PARAMS
@@ -213,11 +230,7 @@ const UNLINK_REASON_MAX = 500;
  * ⚠️ **Validé par `ZodValidationPipe` AVANT le handler** — un
  *    provider inconnu (`github`, `microsoft`, `twitter`) est rejeté
  *    400 `VALIDATION_ERROR` par le pipe Zod (`.enum(OAUTH_PROVIDERS)`)
- *    **AVANT** que le service ne puisse tenter un 404 plus fin. Le
- *    controller peut choisir d'utiliser `ParseEnumPipe` de NestJS à la
- *    place pour un message d'erreur plus natif — mais la validation
- *    Zod reste préférable pour la cohérence du contrat d'erreur
- *    (RFC 7807 `VALIDATION_ERROR`).
+ *    **AVANT** que le service ne puisse tenter un 404 plus fin.
  *
  * ⚠️ **Distinct du 404 `oauth.provider_disabled`** — un provider
  *    whitelisté mais dont le `clientId` est absent dans
@@ -228,10 +241,14 @@ const UNLINK_REASON_MAX = 500;
  */
 export const OAuthProviderParamSchema = z
   .object({
+    /** Nom canonique du provider (whitelist DB). */
     provider: z.enum(OAUTH_PROVIDERS),
   })
   .strict();
 
+/**
+ * Type inféré du path param `:provider`.
+ */
 export type OAuthProviderParam = z.infer<typeof OAuthProviderParamSchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -247,33 +264,20 @@ export type OAuthProviderParam = z.infer<typeof OAuthProviderParamSchema>;
  *   - **erreur** : `?error=...&error_description=...&state=...`
  *
  * ⚠️ **`code` XOR `error` — exactement un des deux** — `.refine()`
- *    impose cette contrainte. Ni les deux, ni aucun des deux. Un
- *    provider qui renvoie les deux est buggé (ou un attaquant tente
- *    une attaque) → 400 `VALIDATION_ERROR`.
+ *    impose cette contrainte. Ni les deux, ni aucun des deux.
  *
  * ⚠️ **`error_description` uniquement valide avec `error`** —
- *    `.refine()` refuse un `error_description` sans `error`. Les
- *    providers ne renvoient ce champ qu'en cas d'erreur — un
- *    `error_description` orphelin est un signal d'attaque.
+ *    `.refine()` refuse un `error_description` sans `error`.
  *
  * ⚠️ **`state` TOUJOURS requis** — même en cas d'erreur. La spec OAuth
- *    exige que le provider renvoie `state` intact. Un `error` sans
- *    `state` est rejeté 400 (le backend ne peut pas valider le CSRF).
- *
- * ⚠️ **`error` — codes RFC 6749 §4.1.2.1** :
- *      - `access_denied`        — l'utilisateur a refusé le consentement.
- *      - `invalid_request`      — paramètre manquant ou invalide.
- *      - `unauthorized_client`  — client_id non autorisé par le provider.
- *      - `unsupported_response_type` — flow non supporté.
- *      - `invalid_scope`        — scope refusé.
- *      - `server_error`         — erreur côté provider.
- *      - `temporarily_unavailable` — provider en maintenance.
- *    On accepte aussi les codes non-standard (Facebook renvoie parfois
- *    `user_cancelled_login` par exemple) — pas de `.enum()` restrictif
- *    sur `error`, juste une borne de longueur.
+ *    exige que le provider renvoie `state` intact.
  */
 export const OAuthCallbackQuerySchema = z
   .object({
+    /**
+     * Code d'autorisation OAuth 2.0 (RFC 6749 §4.1.2). Présent en cas
+     * de succès. Opaque, dépend du provider.
+     */
     code: z
       .string()
       .min(
@@ -282,6 +286,9 @@ export const OAuthCallbackQuerySchema = z
       )
       .max(OAUTH_CODE_MAX, `Code OAuth trop long (max ${OAUTH_CODE_MAX} chars)`)
       .optional(),
+    /**
+     * State opaque signé HMAC. TOUJOURS requis (protection CSRF).
+     */
     state: z
       .string()
       .min(
@@ -292,7 +299,16 @@ export const OAuthCallbackQuerySchema = z
         OAUTH_STATE_MAX,
         `State OAuth trop long (max ${OAUTH_STATE_MAX} chars)`,
       ),
+    /**
+     * Code d'erreur RFC 6749 §4.1.2.1 (`access_denied`, `server_error`,
+     * …) ou code non-standard propre au provider. Présent en cas
+     * d'erreur (XOR avec `code`).
+     */
     error: z.string().trim().min(1).max(80).optional(),
+    /**
+     * Description lisible de l'erreur (fournie par le provider).
+     * Uniquement valide avec `error`.
+     */
     error_description: z.string().trim().min(1).max(500).optional(),
   })
   .strict()
@@ -305,6 +321,9 @@ export const OAuthCallbackQuerySchema = z
     path: ['error_description'],
   });
 
+/**
+ * Type inféré des query params du callback OAuth.
+ */
 export type OAuthCallbackQuery = z.infer<typeof OAuthCallbackQuerySchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -313,55 +332,27 @@ export type OAuthCallbackQuery = z.infer<typeof OAuthCallbackQuerySchema>;
 
 /**
  * Query params de `GET /v1/auth/oauth/:provider` — endpoint d'initiation
- * du flow OAuth (redirection 302 vers le provider ou réponse JSON
- * `OAuthAuthorizationResponse` selon `Accept`).
+ * du flow OAuth.
  *
  * **Rôle de `org` — login OAuth par organisation** :
- *
  *    Par défaut, `GET /v1/auth/oauth/:provider` initie un login OAuth
- *    « direct » (sans contexte org). La session résultante ne porte
- *    aucune organisation dans `user_sessions.organization_id`
- *    (colonne `NULL`).
- *
- *    Si `?org=<slug>` est fourni (login depuis `<slug>.guc.cm/login`
- *    ou `/fr/login/<slug>` sur le frontend), le `state` OAuth est
- *    enrichi avec `orgSlug`. Au callback, le use-case résout
- *    l'organisation par slug et ajoute `organization` +
- *    `isStaff` / `isCustomer` / `needsOnboarding` à la réponse
- *    `OAuthSessionResponse`. C'est le **pendant OAuth** du
- *    `LoginByOrgUseCase` (login password org-scoped).
+ *    « direct » (sans contexte org). Si `?org=<slug>` est fourni (login
+ *    depuis `<slug>.guc.cm/login`), le `state` OAuth est enrichi avec
+ *    `orgSlug`. Au callback, le use-case résout l'organisation par slug
+ *    et ajoute `organization` + `isStaff` / `isCustomer` /
+ *    `needsOnboarding` à la réponse `OAuthSessionResponse`.
  *
  * ⚠️ **Un seul endpoint, deux modes** — PAS de route séparée
  *    `/v1/auth/oauth/:provider/org/:slug`. Le `?org=` est un query
- *    param optionnel qui bascule le comportement du callback. Décision
- *    d'API : un seul point d'entrée pour le flow login, la spécificité
- *    org est portée par le `state` (qui survit au round-trip provider,
- *    contrairement à un path segment qui serait perdu).
+ *    param optionnel qui bascule le comportement du callback.
  *
  * ⚠️ **Fallback silencieux au callback** — si `orgSlug` est fourni ici
  *    mais que l'org est introuvable / dépubliée / fermée au moment du
- *    callback (délai entre initiation et retour provider, admin a
- *    dépublishé entre-temps), le use-case **log un warning** et
- *    retourne une session SANS `organization`. Le login réussit quand
- *    même. Un 404 ferait échouer un flow légitime sur une action que
- *    l'utilisateur ne contrôle pas.
+ *    callback, le use-case log un warning et retourne une session SANS
+ *    `organization`. Le login réussit quand même.
  *
- * ⚠️ **Format slug** — `[a-z0-9-]{1,63}` — aligné sur la contrainte
- *    DB `organizations_slug_check` (migration 0024). Un slug
- *    malformé est rejeté 400 `VALIDATION_ERROR` par le pipe Zod
- *    AVANT que le controller ne tente une résolution (fail-fast, pas
- *    de gaspillage de state).
- *
- * ⚠️ **Pas de résolution ici** — le controller se contente de
- *    transmettre `orgSlug` au `OAuthStateService.buildState()`. La
- *    validation d'existence/publi­cation est différée au callback (le
- *    state expire en 10 min par défaut — fenêtre suffisante pour un
- *    round-trip provider MFA).
- *
- * @example
- *   GET /v1/auth/oauth/google                    → login direct
- *   GET /v1/auth/oauth/google?org=acme-cm        → login org-scoped
- *   GET /v1/auth/oauth/facebook?org=acme-cm      → idem, autre provider
+ * ⚠️ **Format slug** — `[a-z0-9-]{1,63}` — aligné sur la contrainte DB
+ *    `organizations_slug_check` (migration 0024).
  */
 export const OAuthAuthorizationQuerySchema = z
   .object({
@@ -369,11 +360,6 @@ export const OAuthAuthorizationQuerySchema = z
      * Slug d'organisation (optionnel) — présent si le login a été
      * initié depuis le landing d'une organisation
      * (`<slug>.guc.cm/login` ou `/fr/login/<slug>`).
-     *
-     * ⚠️ La résolution `slug → org` a lieu au CALLBACK (pas ici). Un
-     *    slug invalide (org inexistante) n'échoue PAS à l'initiation :
-     *    le `state` est signé avec le slug, le callback retournera
-     *    une session « direct » (sans org) en loggant un warning.
      */
     org: z
       .string()
@@ -387,6 +373,9 @@ export const OAuthAuthorizationQuerySchema = z
   })
   .strict();
 
+/**
+ * Type inféré des query params d'initiation OAuth.
+ */
 export type OAuthAuthorizationQuery = z.infer<
   typeof OAuthAuthorizationQuerySchema
 >;
@@ -399,54 +388,35 @@ export type OAuthAuthorizationQuery = z.infer<
  * Corps de `POST /v1/auth/oauth/:provider/link`.
  *
  * **Flow complet (SPA popup)** :
- *   1. Frontend ouvre un popup vers l'URL d'autorisation du provider
- *      (obtenue via `GET /v1/auth/oauth/:provider` avec `Accept:
- *      application/json` — voir `OAuthAuthorizationResponse`).
+ *   1. Frontend ouvre un popup vers l'URL d'autorisation du provider.
  *   2. L'utilisateur consent chez le provider.
  *   3. Le provider redirect vers `<WEB_PUBLIC_URL>/oauth/link/callback
- *      ?code=...&state=...` (page frontend dédiée).
+ *      ?code=...&state=...`.
  *   4. Le frontend POST ce body (code + state) au backend.
- *   5. Backend : valide `state` (HMAC + Redis nonce), échange `code` →
- *      tokens, lookup userinfo, INSERT `user_identity_providers`
- *      (user_id = `ctx.userId`), retire le nonce Redis (usage unique).
- *   6. Réponse 200 `{ linked: true, identity: {...} }`.
+ *   5. Backend valide state + échange code → tokens + INSERT
+ *      `user_identity_providers`.
  *
- * ⚠️ **`state` obligatoire** — c'est la protection CSRF de la
- *    liaison. Sans state valide, un site attaquant pourrait lier SON
- *    propre compte Google à la session de la victime (account
- *    takeover). Le backend rejette 400 `oauth.state_invalid` si le
- *    HMAC ne correspond pas, `oauth.state_expired` si le nonce Redis a
- *    expiré, `oauth.state_already_used` si le nonce a déjà été
- *    consommé.
+ * ⚠️ **`state` obligatoire** — protection CSRF de la liaison. Sans
+ *    state valide, un site attaquant pourrait lier SON propre compte
+ *    Google à la session de la victime (account takeover).
  *
  * ⚠️ **`state` marqué `flow: 'link'`** — le backend refuse un state
- *    `flow: 'login'` sur ce endpoint (400 `oauth.state_invalid`). Un
- *    state login ne peut être consommé que par le callback login.
+ *    `flow: 'login'` sur ce endpoint (400 `oauth.state_invalid`).
  *
  * ⚠️ **Session requise** — `SessionGuard` global doit avoir posé
- *    `ctx.userId`. Absent → 401 `auth.session_required` (le
- *    `PermissionsGuard` skip, mais le service rejette).
- *
- * ⚠️ **Vérifications métier côté service** (pas dans ce schéma) :
- *    - cet utilisateur n'a pas déjà ce provider lié → 409
- *      `oauth.already_linked` (garde SQL UNIQUE(user_id, provider)) ;
- *    - ce (provider, subject) n'est pas déjà lié à un autre user →
- *      409 `oauth.identity_linked_elsewhere` (garde SQL
- *      UNIQUE(provider, subject)).
+ *    `ctx.userId`. Absent → 401 `auth.session_required`.
  *
  * ⚠️ **Pas de `redirectUrl` dans le body** — l'URL de redirection
- *    post-liaison est fixée par le frontend (`/settings/oauth`). La
- *   isser le client fournir une URL arbitraire créerait une faille
- *    open-redirect (un attaquant pourrait rediriger l'utilisateur vers
- *    `evil.com` après la liaison). Si un besoin légitime émerge (deep
- *    linking vers un écran précis), ajouter un champ **validé contre
- *    une whitelist** de chemins (`/settings/oauth`, `/dashboard`, …).
- *
- * @example
- *   { code: '4/0AX4Xf...', state: 'eyJub25jZSI6Ii4uLiJ9.abc...' }
+ *    post-liaison est fixée par le frontend (`/settings/oauth`).
+ *    Laisser le client fournir une URL arbitraire créerait une faille
+ *    open-redirect.
  */
 export const OAuthLinkBodySchema = z
   .object({
+    /**
+     * Code d'autorisation OAuth 2.0 obtenu par le frontend après sa
+     * propre OAuth dance (popup). Opaque, dépend du provider.
+     */
     code: z
       .string()
       .min(
@@ -457,6 +427,9 @@ export const OAuthLinkBodySchema = z
         OAUTH_CODE_MAX,
         `Code OAuth trop long (max ${OAUTH_CODE_MAX} chars)`,
       ),
+    /**
+     * State opaque signé HMAC. Protection CSRF obligatoire.
+     */
     state: z
       .string()
       .min(
@@ -470,6 +443,9 @@ export const OAuthLinkBodySchema = z
   })
   .strict();
 
+/**
+ * Type inféré du corps de `POST /v1/auth/oauth/:provider/link`.
+ */
 export type OAuthLinkBody = z.infer<typeof OAuthLinkBodySchema>;
 
 /**
@@ -483,29 +459,21 @@ export type OAuthLinkBody = z.infer<typeof OAuthLinkBodySchema>;
  *      NULL`, i.e. compte 100% OAuth) ;
  *    - ET ce provider est son **unique** lien OAuth actif ;
  *    - ET c'est la seule méthode d'authentification disponible.
- *    Sinon l'utilisateur perdrait l'accès à son compte. Message :
- *    « Définissez un mot de passe avant de délier votre dernier moyen
- *    d'authentification. » (code `oauth.last_auth_method`).
  *
  * ⚠️ **`reason` optionnel** — journalisé dans `audit_events.metadata.
- *    reason`. Pas obligatoire côté org admin (l'utilisateur peut
- *    retirer son propre lien sans se justifier). Le motif est
- *    **obligatoire** côté admin plateforme (endpoint séparé, hors
- *    scope V1).
+ *    reason`. Pas obligatoire côté self-service.
  *
  * ⚠️ **Idempotence NON garantie** — un second unlink sur le même
- *    provider → 404 `oauth.not_linked` (le lien a déjà été retiré). Ce
- *    n'est PAS un no-op 200 (contrairement au force-unpublish côté
- *    plateforme) — la décision d'idempotence est volontairement
- *    stricte : le client doit distinguer « lien retiré » de « lien
- *    déjà absent ».
- *
- * ⚠️ **Session requise** — `ctx.userId` nécessaire (SessionGuard). Le
- *    `subject` côté provider est lu depuis `user_identity_providers`
- *    (pas besoin de le connaître côté client).
+ *    provider → 404 `oauth.not_linked` (le lien a déjà été retiré).
+ *    Décision volontairement stricte : le client doit distinguer
+ *    « lien retiré » de « lien déjà absent ».
  */
 export const OAuthUnlinkBodySchema = z
   .object({
+    /**
+     * Motif de la déliaison (3–500 chars). Journalisé dans
+     * `audit_events.metadata.reason`. Optionnel.
+     */
     reason: z
       .string()
       .trim()
@@ -521,6 +489,9 @@ export const OAuthUnlinkBodySchema = z
   })
   .strict();
 
+/**
+ * Type inféré du corps de `DELETE /v1/auth/oauth/:provider/unlink`.
+ */
 export type OAuthUnlinkBody = z.infer<typeof OAuthUnlinkBodySchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -532,21 +503,21 @@ export type OAuthUnlinkBody = z.infer<typeof OAuthUnlinkBodySchema>;
  * OAuth de l'utilisateur courant.
  *
  * ⚠️ **Pas de pagination** — un utilisateur a au plus 3 liens (un par
- *    provider whitelisté : Google + Facebook + Apple). Pas de curseur,
- *    pas de `limit`. Le listing retourne TOUJOURS la liste complète.
+ *    provider whitelisté).
  *
  * ⚠️ **`includeRevoked` défaut `false`** — par défaut, seuls les liens
  *    actifs sont retournés. `true` inclut les liens révoqués
- *    (historique — utile pour l'audit « quels comptes ai-je liés dans
- *    le passé ? »). Note : `user_identity_providers` n'a PAS de
- *    colonne `revoked_at` en V1 (un unlink supprime physiquement la
- *    ligne). `includeRevoked` est donc un **placeholder** pour une V2
- *    qui ajouterait du soft-delete côté OAuth — en V1, `true` produit
- *    le même résultat que `false`. Documenté pour stabiliser le
- *    contrat API.
+ *    (placeholder V2 — `user_identity_providers` n'a pas de colonne
+ *    `revoked_at` en V1).
  */
 export const ListOAuthIdentitiesQuerySchema = z
   .object({
+    /**
+     * Inclure les liens révoqués (historique). **Placeholder V2** — en
+     * V1, `user_identity_providers` n'a pas de colonne `revoked_at`
+     * (un unlink supprime la ligne). `true` produit le même résultat
+     * que `false` en V1. Accepte `boolean` ou `'true'`/`'false'`.
+     */
     includeRevoked: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
@@ -554,6 +525,9 @@ export const ListOAuthIdentitiesQuerySchema = z
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/me/oauth/identities`.
+ */
 export type ListOAuthIdentitiesQuery = z.infer<
   typeof ListOAuthIdentitiesQuerySchema
 >;
@@ -571,6 +545,9 @@ export type ListOAuthIdentitiesQuery = z.infer<
  * `OAuthProviderParamSchema`.
  */
 export class OAuthProviderParamDto {
+  /**
+   * Nom canonique du provider OAuth 2.0 (whitelist DB).
+   */
   @ApiProperty({
     description:
       'Nom du provider OAuth 2.0. Doit être dans la whitelist DB ' +
@@ -587,27 +564,16 @@ export class OAuthProviderParamDto {
  * `OAuthAuthorizationQuerySchema`.
  *
  * ⚠️ **Usage OpenAPI uniquement** — Swagger affiche cette classe pour
- *    documenter le query param optionnel `?org=<slug>` (login
- *    org-scoped). La validation réelle est faite par
- *    `OAuthAuthorizationQuerySchema` (Zod).
+ *    documenter le query param optionnel `?org=<slug>`.
  *
  * ⚠️ **Ne contient PAS `provider`** — le `:provider` est un path param
- *    (voir `OAuthProviderParamDto`). L'utiliser en `@ApiQuery` créait
- *    un doublon fantôme dans Swagger (param `provider` affiché à la
- *    fois comme path ET comme query).
- *
- * ⚠️ **Un seul champ `org?: string`** — slug URL-safe optionnel. Si
- *    absent, login OAuth « direct » (sans contexte org). Si présent,
- *    le `state` HMAC-signé embarque `orgSlug`, résolu au callback
- *    par `OAuthCallbackUseCase` (fallback silencieux si org
- *    introuvable / dépubliée / fermée).
- *
- *    Format `[a-z0-9-]{1,63}` — aligné sur la contrainte DB
- *    `organizations_slug_check` (migration 0024). Un slug malformé
- *    est rejeté 400 `VALIDATION_ERROR` par le `ZodValidationPipe`
- *    AVANT le handler.
+ *    (voir `OAuthProviderParamDto`).
  */
 export class OAuthAuthorizationQueryDto {
+  /**
+   * Slug d'organisation (optionnel). Présent si le login est initié
+   * depuis `<slug>.guc.cm/login` ou `/fr/login/<slug>`.
+   */
   @ApiPropertyOptional({
     description:
       'Slug d’organisation (optionnel). Présent si le login est initié ' +
@@ -639,6 +605,10 @@ export class OAuthAuthorizationQueryDto {
  *    class-validator pur).
  */
 export class OAuthCallbackQueryDto {
+  /**
+   * Code d'autorisation OAuth 2.0 (RFC 6749 §4.1.2). Présent en cas
+   * de succès.
+   */
   @ApiPropertyOptional({
     description:
       "Code d'autorisation OAuth 2.0 (RFC 6749 §4.1.2). Présent en " +
@@ -653,6 +623,9 @@ export class OAuthCallbackQueryDto {
   @MaxLength(OAUTH_CODE_MAX)
   code?: string;
 
+  /**
+   * State opaque signé HMAC. TOUJOURS requis, même en cas d'erreur.
+   */
   @ApiProperty({
     description:
       'State opaque signé HMAC par le backend. TOUJOURS requis, même ' +
@@ -665,6 +638,10 @@ export class OAuthCallbackQueryDto {
   @MaxLength(OAUTH_STATE_MAX)
   state!: string;
 
+  /**
+   * Code d'erreur RFC 6749 §4.1.2.1 ou custom. Présent en cas
+   * d'erreur (XOR avec `code`).
+   */
   @ApiPropertyOptional({
     description:
       "Code d'erreur RFC 6749 §4.1.2.1 (`access_denied`, " +
@@ -678,6 +655,10 @@ export class OAuthCallbackQueryDto {
   @MaxLength(80)
   error?: string;
 
+  /**
+   * Description lisible de l'erreur (fournie par le provider).
+   * Uniquement valide avec `error`.
+   */
   @ApiPropertyOptional({
     description:
       "Description lisible de l'erreur (fournie par le provider). " +
@@ -696,6 +677,10 @@ export class OAuthCallbackQueryDto {
  * `OAuthLinkBodySchema`.
  */
 export class OAuthLinkRequest {
+  /**
+   * Code d'autorisation OAuth 2.0 obtenu par le frontend après sa
+   * propre OAuth dance (popup).
+   */
   @ApiProperty({
     description:
       "Code d'autorisation OAuth 2.0 obtenu par le frontend après sa " +
@@ -709,6 +694,10 @@ export class OAuthLinkRequest {
   @MaxLength(OAUTH_CODE_MAX)
   code!: string;
 
+  /**
+   * State opaque signé HMAC par le backend, obtenu via
+   * `GET /v1/auth/oauth/:provider` (Accept: application/json).
+   */
   @ApiProperty({
     description:
       'State opaque signé HMAC par le backend, obtenu via ' +
@@ -729,6 +718,10 @@ export class OAuthLinkRequest {
  * de `OAuthUnlinkBodySchema`.
  */
 export class OAuthUnlinkRequest {
+  /**
+   * Motif de la déliaison (optionnel, 3–500 chars). Journalisé dans
+   * `audit_events.metadata.reason`.
+   */
   @ApiPropertyOptional({
     description:
       'Motif de la déliaison (optionnel, 3–500 chars). Journalisé dans ' +
@@ -749,6 +742,10 @@ export class OAuthUnlinkRequest {
  * `ListOAuthIdentitiesQuerySchema`.
  */
 export class ListOAuthIdentitiesQueryDto {
+  /**
+   * Inclure les liens révoqués (historique). **Placeholder V2** — en
+   * V1, `user_identity_providers` n'a pas de colonne `revoked_at`.
+   */
   @ApiPropertyOptional({
     description:
       'Inclure les liens révoqués (historique). **Placeholder V2** — ' +
@@ -771,19 +768,30 @@ export class ListOAuthIdentitiesQueryDto {
 // ⚠️ Les réponses ne sont pas validées par Zod au runtime (elles sont
 // produites par les use-cases / le service). Ces classes servent à
 // documenter `@ApiResponse({ type: … })` et à générer le SDK client.
+//
+// ⚠️ **`type: String` sur les champs `string | null`** — indispensable
+//    pour que `@nestjs/swagger` génère `{ type: "string", nullable: true }`
+//    au lieu de `{ nullable: true }` (qui devient `Record<string, never>`
+//    dans `openapi.json` puis dans `@workspace/contracts`).
+//
+// ⚠️ **`type: () => SomeClass` sur les champs de type classe** — sans
+//    ça, `@nestjs/swagger` résout le type TS en `Object` (réflexion
+//    émettrice) → `Record<string, never>` dans `@workspace/contracts`.
+//    L'arrow function diffère l'évaluation et évite les problèmes
+//    d'ordre de déclaration / circular ref.
 
 /**
  * Configuration d'un provider OAuth — telle qu'exposée par
- * `GET /v1/auth/oauth/providers` (endpoint optionnel, à implémenter si
- * le frontend ne peut pas déduire les providers disponibles depuis le
- * code).
+ * `GET /v1/auth/oauth/providers` (endpoint optionnel).
  *
  * ⚠️ **Ne contient AUCUN secret** — pas de `clientId`, pas de
  *    `clientSecret`, pas d'endpoint URLs. Le frontend n'a PAS besoin
- *    de ces valeurs (le backend gère tout). Le client a juste besoin de
- *    savoir quels boutons afficher.
+ *    de ces valeurs (le backend gère tout).
  */
 export class OAuthProviderConfigResponse {
+  /**
+   * Nom canonique du provider.
+   */
   @ApiProperty({
     description: 'Nom canonique du provider.',
     enum: OAUTH_PROVIDERS,
@@ -791,6 +799,9 @@ export class OAuthProviderConfigResponse {
   })
   provider!: OAuthProvider;
 
+  /**
+   * Nom d'affichage pour les boutons (« Google », « Facebook », « Apple »).
+   */
   @ApiProperty({
     description:
       "Nom d'affichage pour les boutons (« Google », « Facebook », " +
@@ -799,6 +810,9 @@ export class OAuthProviderConfigResponse {
   })
   displayName!: string;
 
+  /**
+   * Vrai si ce provider est **utilisable en production**.
+   */
   @ApiProperty({
     description:
       'Vrai si ce provider est **utilisable en production** — c.-à-d. ' +
@@ -817,6 +831,9 @@ export class OAuthProviderConfigResponse {
  * Le frontend affiche un bouton par provider avec `enabled === true`.
  */
 export class ListOAuthProvidersResponseDto {
+  /**
+   * Liste des providers supportés (ordre canonique).
+   */
   @ApiProperty({
     description: 'Liste des providers supportés (ordre canonique).',
     type: [OAuthProviderConfigResponse],
@@ -836,16 +853,17 @@ export class ListOAuthProvidersResponseDto {
  * ⚠️ **Le state est opaque et à usage unique** — le client DOIT le
  *    conserver et le renvoyer au backend (dans le callback login ou
  *    dans le body du `POST /link`). Un state perdu = flow OAuth à
- *    recommencer (le nonce Redis expirera après `stateTtlSeconds`).
+ *    recommencer.
  *
  * ⚠️ **`authorizationUrl` — URL complète à ouvrir** — le client ouvre
  *    cette URL dans une popup (`window.open`) ou redirige le top-level
- *    (`window.location.href`). Le backend ne suit PAS la redirection
- *    dans ce mode (JSON response). Le flow habituel de redirection
- *    (sans `Accept: application/json`) reste disponible et recommandé
- *    pour le login côté web simple.
+ *    (`window.location.href`).
  */
 export class OAuthAuthorizationResponse {
+  /**
+   * URL complète d'autorisation du provider (avec `client_id`,
+   * `redirect_uri`, `scope`, `state` pré-encodés).
+   */
   @ApiProperty({
     description:
       "URL complète d'autorisation du provider (avec `client_id`, " +
@@ -857,6 +875,10 @@ export class OAuthAuthorizationResponse {
   })
   authorizationUrl!: string;
 
+  /**
+   * State opaque signé HMAC. À conserver et à renvoyer au backend
+   * dans le callback (login) ou le `POST /link` (link). Usage unique.
+   */
   @ApiProperty({
     description:
       'State opaque signé HMAC. À conserver et à renvoyer au backend ' +
@@ -875,28 +897,23 @@ export class OAuthAuthorizationResponse {
  * ⚠️ **Le `subject` (champ `sub` du provider) N'EST PAS exposé** —
  *    identifiant immuable du compte chez le provider. L'exposer
  *    permettrait à un attaquant (ou à un autre service) de corréler
- *    les identités entre plateformes. Le client utilise `provider` (et
- *    seulement `provider`) comme clé d'affichage et de désliaison
- *    (`DELETE /:provider/unlink`).
+ *    les identités entre plateformes.
  *
  * ⚠️ **`email` peut être `null`** — cas Facebook (permission `email`
- *    refusée par l'utilisateur) et Apple (`Hide My Email` — Apple ne
- *    retourne PAS d'email réel mais un email relais
- *    `@privaterelay.appleid.com` qui EST retourné si l'utilisateur
- *    l'autorise). Si l'email est totalement absent (Facebook sans
- *    permission), la création du compte a été refusée en amont
- *    (422 `oauth.email_missing`), mais un lien existant peut avoir
- *    perdu son email si l'utilisateur l'a retiré chez le provider —
- *    `null` reste possible.
+ *    refusée par l'utilisateur) et Apple (`Hide My Email`).
  *
- * ⚠️ **`displayName` peut être `null`** — Facebook retourne toujours
- *    `name`, Google aussi, Apple UNIQUEMENT au premier login (les
- *    re-logins ne contiennent pas `name`). Le service persiste le
- *    `displayName` au premier link et ne le met plus à jour — `null`
- *    possible pour un lien Apple créé avant l'ajout de la persistance
- *    (V1 edge case).
+ * ⚠️ **`displayName` peut être `null`** — Apple ne retourne `name`
+ *    qu'au premier login (les re-logins ne contiennent pas `name`).
+ *
+ * ⚠️ **`type: String` sur `email`, `displayName`, `avatarUrl`,
+ *    `lastUsedAt`** — sans ça, `openapi-typescript` génère
+ *    `Record<string, never>` (bug de réflexion `@nestjs/swagger` sur
+ *    `string | null`).
  */
 export class OAuthIdentityResponse {
+  /**
+   * Nom canonique du provider lié.
+   */
   @ApiProperty({
     description: 'Nom canonique du provider lié.',
     enum: OAUTH_PROVIDERS,
@@ -904,37 +921,53 @@ export class OAuthIdentityResponse {
   })
   provider!: OAuthProvider;
 
+  /**
+   * Email retourné par le provider (vérifié si présent). `null` si
+   * absent ou retiré.
+   */
   @ApiPropertyOptional({
     description:
       'Email retourné par le provider (vérifié si présent — voir la ' +
       "politique de chaque provider). `null` si le provider n'a pas " +
       "retourné d'email ou si l'utilisateur l'a retiré.",
     nullable: true,
+    type: String,
     format: 'email',
     example: 'amina.fotso@gmail.com',
   })
   email!: string | null;
 
+  /**
+   * Nom affiché retourné par le provider. `null` si absent.
+   */
   @ApiPropertyOptional({
     description:
       'Nom affiché retourné par le provider (Google `name`, Facebook ' +
       '`name`, Apple `name` — ce dernier uniquement au premier login).',
     nullable: true,
+    type: String,
     example: 'Amina Fotso',
   })
   displayName!: string | null;
 
+  /**
+   * URL HTTPS de l'avatar. `null` si absent ou silhouette par défaut.
+   */
   @ApiPropertyOptional({
     description:
       "URL HTTPS de l'avatar (Google `picture`, Facebook " +
       '`picture.data.url` filtrée sur `is_silhouette=false`, Apple ' +
       "n'en fournit pas). `null` si absent ou silhouette par défaut.",
     nullable: true,
+    type: String,
     format: 'uri',
     example: 'https://lh3.googleusercontent.com/a/...',
   })
   avatarUrl!: string | null;
 
+  /**
+   * Date et heure de la liaison initiale (UTC).
+   */
   @ApiProperty({
     description: 'Date et heure de la liaison initiale (UTC).',
     format: 'date-time',
@@ -942,6 +975,10 @@ export class OAuthIdentityResponse {
   })
   linkedAt!: string;
 
+  /**
+   * Date et heure de la dernière utilisation de ce lien (login réussi
+   * via ce provider). `null` si jamais utilisé pour un login.
+   */
   @ApiPropertyOptional({
     description:
       'Date et heure de la dernière utilisation de ce lien (login ' +
@@ -950,6 +987,7 @@ export class OAuthIdentityResponse {
       'utilisé pour se connecter).',
     format: 'date-time',
     nullable: true,
+    type: String,
     example: '2026-06-01T14:22:00.000Z',
   })
   lastUsedAt!: string | null;
@@ -964,6 +1002,9 @@ export class OAuthIdentityResponse {
  *    (Google → Facebook → Apple).
  */
 export class ListOAuthIdentitiesResponseDto {
+  /**
+   * Liens OAuth actifs (ordre canonique : Google, Facebook, Apple).
+   */
   @ApiProperty({
     description:
       'Liens OAuth actifs (ordre canonique : Google, Facebook, Apple).',
@@ -976,6 +1017,9 @@ export class ListOAuthIdentitiesResponseDto {
  * Réponse de `POST /v1/auth/oauth/:provider/link` — succès.
  */
 export class OAuthLinkResponse {
+  /**
+   * Toujours `true` (une erreur est levée sinon).
+   */
   @ApiProperty({
     description: 'Toujours `true` (une erreur est levée sinon).',
     example: true,
@@ -983,9 +1027,12 @@ export class OAuthLinkResponse {
   })
   linked!: true;
 
+  /**
+   * Le lien créé (projection publique complète).
+   */
   @ApiProperty({
     description: 'Le lien créé (projection publique complète).',
-    type: OAuthIdentityResponse,
+    type: () => OAuthIdentityResponse,
   })
   identity!: OAuthIdentityResponse;
 }
@@ -994,6 +1041,9 @@ export class OAuthLinkResponse {
  * Réponse de `DELETE /v1/auth/oauth/:provider/unlink` — succès.
  */
 export class OAuthUnlinkResponse {
+  /**
+   * Toujours `true` (une erreur est levée sinon).
+   */
   @ApiProperty({
     description: 'Toujours `true` (une erreur est levée sinon).',
     example: true,
@@ -1001,6 +1051,9 @@ export class OAuthUnlinkResponse {
   })
   unlinked!: true;
 
+  /**
+   * Provider dont le lien a été retiré (echo du path).
+   */
   @ApiProperty({
     description: 'Provider dont le lien a été retiré (echo du path).',
     enum: OAUTH_PROVIDERS,
@@ -1020,24 +1073,12 @@ export class OAuthUnlinkResponse {
  *
  * ⚠️ **Le `ProblemDetailsFilter` global produit déjà cette forme** —
  *    cette classe sert à **documenter Swagger** et à générer le SDK
- *    client (typé). Elle n'est PAS instanciée à la main dans les
- *    services (qui lèvent des `HttpException` standard, traduites par
- *    le filtre).
- *
- * ⚠️ **Champs RFC 7807 standards** :
- *    - `type` (URI) — catégorie d'erreur documentée.
- *    - `title` (string) — message court (i18n).
- *    - `status` (number) — code HTTP.
- *    - `detail` (string) — message long (i18n).
- *    - `instance` (URI, optionnel) — chemin de la requête.
- *
- * ⚠️ **Champs custom GUC** :
- *    - `code` (string) — code stable (`oauth.state_invalid`, …),
- *      utilisable côté frontend pour brancher la logique UI.
- *    - `errors` (array, optionnel) — détail des erreurs de validation
- *      (pour `VALIDATION_ERROR` Zod uniquement).
+ *    client (typé).
  */
 export class OAuthErrorResponse {
+  /**
+   * URI de documentation de la catégorie d'erreur.
+   */
   @ApiProperty({
     description: "URI de documentation de la catégorie d'erreur.",
     format: 'uri',
@@ -1045,18 +1086,27 @@ export class OAuthErrorResponse {
   })
   type!: string;
 
+  /**
+   * Message court (i18n).
+   */
   @ApiProperty({
     description: 'Message court (i18n).',
     example: 'State OAuth invalide',
   })
   title!: string;
 
+  /**
+   * Code HTTP standard.
+   */
   @ApiProperty({
     description: 'Code HTTP standard.',
     example: 400,
   })
   status!: number;
 
+  /**
+   * Message détaillé (i18n).
+   */
   @ApiProperty({
     description: 'Message détaillé (i18n).',
     example:
@@ -1066,6 +1116,9 @@ export class OAuthErrorResponse {
   })
   detail!: string;
 
+  /**
+   * Code d'erreur stable pour la logique frontend.
+   */
   @ApiProperty({
     description:
       "Code d'erreur stable pour la logique frontend. Voir la liste " +
@@ -1075,6 +1128,9 @@ export class OAuthErrorResponse {
   })
   code!: string;
 
+  /**
+   * Chemin de la requête ayant produit l'erreur (RFC 7807 §3.1).
+   */
   @ApiPropertyOptional({
     description: "Chemin de la requête ayant produit l'erreur (RFC 7807 §3.1).",
     format: 'uri',
@@ -1096,30 +1152,28 @@ export class OAuthErrorResponse {
 
 /**
  * Résumé minimal d'une organisation dans la réponse de login OAuth
- * org-scoped — projection de 4 champs utiles au frontend pour
- * personnaliser l'UI post-login (`<slug>.guc.cm/dashboard`).
+ * org-scoped — projection de 4 champs utiles au frontend.
  *
  * ⚠️ **Anti-leak strict — 4 champs uniquement** — pas de `legalName`
  *    brut (pour `kind=individual`, c'est une PII), pas d'`address`,
  *    pas de `contactEmail`, pas de `taxAuthorityId`, pas de
- *    `verificationStatus`. Un utilisateur authentifié voit ces
- *    informations via `GET /v1/organizations/:id` (autorisation RLS
- *    normale). Le `OAuthSessionResponse.organization` est une
- *    **projection publique minimale** — équivalente à ce qu'un
- *    visiteur non authentifié verrait sur la marketplace.
+ *    `verificationStatus`.
  *
  * ⚠️ **`displayName` = `COALESCE(tradeName, legalName)`** — cohérent
- *    avec `v_public_organizations` et `LoginByOrgUseCase`. Ne PAS
- *    exposer `legalName` séparément (redondant + anti-leak
- *    `kind=individual`).
+ *    avec `v_public_organizations` et `LoginByOrgUseCase`.
  *
- * ⚠️ **`slug` non-null ici** (contrairement à `OrganizationsRow`) —
- *    l'org a passé le filtre `isMarketplacePublic && closedAt === null`,
- *    ce qui implique `slug !== null` (CHECK DB
- *    `organizations_public_needs_slug`). Le typage `string` (non-null)
- *    reflète cette garantie.
+ * ⚠️ **`slug` non-null ici** — l'org a passé le filtre
+ *    `isMarketplacePublic && closedAt === null`, ce qui implique
+ *    `slug !== null`.
+ *
+ * ⚠️ **`type: String` sur `logoUrl`** — sans ça, `openapi-typescript`
+ *    génère `Record<string, never>` (bug de réflexion
+ *    `@nestjs/swagger` sur `string | null`).
  */
 export class OAuthOrganizationSummaryDto {
+  /**
+   * UUID de l'organisation.
+   */
   @ApiProperty({
     description: 'UUID de l’organisation.',
     format: 'uuid',
@@ -1127,6 +1181,9 @@ export class OAuthOrganizationSummaryDto {
   })
   id!: string;
 
+  /**
+   * Slug URL-safe de l'organisation.
+   */
   @ApiProperty({
     description:
       'Slug URL-safe de l’organisation (unique parmi les orgs publiées ' +
@@ -1136,6 +1193,9 @@ export class OAuthOrganizationSummaryDto {
   })
   slug!: string;
 
+  /**
+   * Nom d'affichage (`COALESCE(tradeName, legalName)`).
+   */
   @ApiProperty({
     description:
       'Nom d’affichage (`COALESCE(tradeName, legalName)`). Nom ' +
@@ -1144,11 +1204,15 @@ export class OAuthOrganizationSummaryDto {
   })
   displayName!: string;
 
+  /**
+   * URL HTTPS du logo (branding org). `null` si aucun logo configuré.
+   */
   @ApiPropertyOptional({
     description:
       'URL HTTPS du logo (branding org). `null` si aucun logo ' +
       'configuré. Le frontend affiche un avatar générique dans ce cas.',
     nullable: true,
+    type: String,
     format: 'uri',
     example: 'https://cdn.guc.cm/orgs/acme/logo.png',
   })
@@ -1161,51 +1225,25 @@ export class OAuthOrganizationSummaryDto {
  *
  * ⚠️ **Le `token` brut n'est PAS dans cette réponse** — le controller
  *    pose le cookie httpOnly `guc_session` et redirige 302 vers
- *    `oauth.successRedirectUri`. Le body JSON de la réponse n'est
- *    JAMAIS rendu au client (le 302 redirige). Cette DTO sert à :
- *      - la documentation OpenAPI (`@ApiResponse({ type: ... })`) ;
- *      - l'éventuel mode `Accept: application/json` (SPA qui pilote
- *        elle-même la redirection — cookie posé via header
- *        `Set-Cookie` sur la réponse JSON).
- *
- *    La séparation `token` / `response` est garantie par le type
- *    `OAuthCallbackResult` (voir plus bas) — le `token` est porté par
- *    la branche `kind: 'session'` en **champ frère**, jamais dans
- *    `response`. Un XSS ne peut PAS lire un cookie httpOnly, mais
- *    lirait un jeton sérialisé dans le body — la séparation est une
- *    défense anti-XSS structurelle.
+ *    `oauth.successRedirectUri`. La séparation `token` / `response`
+ *    est garantie par le type `OAuthCallbackResult` (voir plus bas).
  *
  * ⚠️ **`isNewUser` — signal UX important** — `true` indique un compte
- *    créé à la volée (OAuth-only signup). Le frontend peut alors
- *    afficher un écran de bienvenue (`/welcome`) avec un tour guidé
- *    des fonctionnalités, plutôt que le dashboard standard. `false`
- *    indique un retour d'un compte existant (afficher `/dashboard`
- *    directement).
+ *    créé à la volée (OAuth-only signup).
  *
  * ⚠️ **Champs `organization` / `isStaff` / `isCustomer` /
  *    `needsOnboarding` — TOUS optionnels ensemble** — présents
  *    UNIQUEMENT si `state.orgSlug` a été fourni à l'initiation ET que
- *    l'org était résolvable au callback. Si `state.orgSlug` est
- *    absent → ces 4 champs sont totalement omis (login direct, pas de
- *    `organization: undefined` explicite dans le body — l'objet JSON
- *    n'a pas la clé).
+ *    l'org était résolvable au callback.
  *
- *    ⚠️ **Le typage `?` reflète cette absence**, pas un `undefined`
- *       explicite. Côté sérialisation JSON, `undefined` disparaît
- *       (les clés absentes ne sont pas rendues). Côté validation Zod
- *       des clients, `{ ... }` et `{ ..., organization: undefined }`
- *       sont équivalents. Ne pas s'appuyer sur `'organization' in
- *       response` — utiliser `response.organization !== undefined`.
- *
- * ⚠️ **`needsOnboarding` — calculé au callback** — `true` si
- *    l'utilisateur n'est NI staff NI client de l'org ciblée. Le
- *    frontend propose alors une action explicite (« Devenir client
- *    de cette organisation ») via
- *    `POST /v1/me/business-parties/join` (à venir). **Aucune création
- *    automatique** — rejoindre une org est une action consentie
- *    (RGPD).
+ * ⚠️ **`type: () => X` sur `user`, `session`, `organization`** — sans
+ *    ça, `@nestjs/swagger` résout le type TS en `Object` → `Record<string,
+ *    never>` dans `@workspace/contracts`.
  */
 export class OAuthSessionResponse {
+  /**
+   * Profil de l'utilisateur authentifié (sans champs sensibles).
+   */
   @ApiProperty({
     description:
       'Profil de l’utilisateur authentifié (sans champs sensibles). ' +
@@ -1214,6 +1252,9 @@ export class OAuthSessionResponse {
   })
   user!: UserResponse;
 
+  /**
+   * Session créée (`isCurrent: true`).
+   */
   @ApiProperty({
     description:
       'Session créée (`isCurrent: true`). Structure identique à ' +
@@ -1224,6 +1265,10 @@ export class OAuthSessionResponse {
   })
   session!: SessionResponseDto;
 
+  /**
+   * `true` si le compte vient d'être créé par ce callback (OAuth-only
+   * signup). `false` si le compte existait déjà.
+   */
   @ApiProperty({
     description:
       '`true` si le compte vient d’être créé par ce callback (OAuth-only ' +
@@ -1233,15 +1278,22 @@ export class OAuthSessionResponse {
   })
   isNewUser!: boolean;
 
+  /**
+   * Organisation du login (présent uniquement si `state.orgSlug` a
+   * été fourni à l'initiation ET résolu avec succès au callback).
+   */
   @ApiPropertyOptional({
     description:
       'Organisation du login (présent uniquement si `state.orgSlug` a ' +
       'été fourni à l’initiation ET résolu avec succès au callback). ' +
       'Projection publique minimale (4 champs).',
-    type: OAuthOrganizationSummaryDto,
+    type: () => OAuthOrganizationSummaryDto,
   })
   organization?: OAuthOrganizationSummaryDto;
 
+  /**
+   * `true` si l'utilisateur est membre staff actif de `organization`.
+   */
   @ApiPropertyOptional({
     description:
       '`true` si l’utilisateur est membre staff actif de ' +
@@ -1251,6 +1303,9 @@ export class OAuthSessionResponse {
   })
   isStaff?: boolean;
 
+  /**
+   * `true` si l'utilisateur est client ou fournisseur de `organization`.
+   */
   @ApiPropertyOptional({
     description:
       '`true` si l’utilisateur est client ou fournisseur de ' +
@@ -1260,6 +1315,11 @@ export class OAuthSessionResponse {
   })
   isCustomer?: boolean;
 
+  /**
+   * `true` si l'utilisateur n'a AUCUNE relation (ni staff, ni client)
+   * avec `organization`. Le frontend propose alors une action
+   * explicite d'onboarding.
+   */
   @ApiPropertyOptional({
     description:
       '`true` si l’utilisateur n’a AUCUNE relation (ni staff, ni ' +
@@ -1274,7 +1334,7 @@ export class OAuthSessionResponse {
 /**
  * Type union discriminé retourné par `OAuthCallbackUseCase.execute()`.
  *
- * ⚠️ **Deux branches terminales** :
+ * ⚠️ **Trois branches terminales** :
  *
  *    1. **`kind: 'session'`** — login réussi. Le `token` brut est
  *       porté en **champ frère** de `response` (JAMAIS dans
@@ -1286,35 +1346,23 @@ export class OAuthSessionResponse {
  *       lié. **Anti-takeover** : aucun auto-link. Le controller
  *       redirige 302 vers
  *       `<web.publicUrl>/login?oauth_link=<provider>&email=<masked>`.
- *       L'utilisateur doit se connecter par mot de passe, puis lier
- *       OAuth via `POST /v1/auth/oauth/:provider/link`.
  *
- * ⚠️ **Discriminant `kind`** — permet un `switch` exhaustif côté
- *    controller (TypeScript force la gestion des 2 branches). Ajouter
- *    une 3ᵉ branche (ex. `kind: 'mfa_required'`) exigerait un
- *    breaking change du type union — un `console.warn` de
- *    compilation sur tous les `switch` non exhaustifs.
+ *    3. **`kind: 'cancelled'`** — l'utilisateur a refusé le consentement
+ *       chez le provider (`error=access_denied`). Le controller
+ *       redirige 302 vers
+ *       `<web.publicUrl>/login?oauth_cancelled=<provider>`.
  *
  * ⚠️ **`token` hors de `response`** — décision structurelle. Un
  *    `response.token` serait sérialisable et lisible par un XSS. Un
  *    `result.token` frère de `result.response` permet au controller
- *    de faire :
- *      - `res.cookie('guc_session', result.token, { httpOnly: true, ... })`
- *      - `res.json(result.response)` (sans le token)
+ *    de poser le cookie httpOnly sans exposer le token dans le body.
  *    Le type rend le bug « oubli de supprimer le token du body »
- *    **impossible à compiler** (le token n'est pas dans `response`).
+ *    **impossible à compiler**.
  *
  * ⚠️ **`maskedEmail` — anti-fingerprinting** — `amina@example.com`
  *    devient `am****@example.com`. Assez pour que l'utilisateur
- *    légitime reconnaisse son email, mais pas assez pour qu'un
- *    attaquant puisse confirmer l'existence d'un compte via un flow
- *    OAuth forgé. La logique de masquage vit dans
- *    `OAuthCallbackUseCase.maskEmail` (helper interne).
- *
- * ⚠️ **Pas de `session` / `user` dans `link_required`** — la branche
- *    `link_required` NE crée PAS de session. L'utilisateur n'est pas
- *    authentifié à ce stade. Le controller doit rediriger vers
- *    `/login` (page publique), pas vers le dashboard.
+ *    légitime reconnaisse son email, pas assez pour qu'un attaquant
+ *    puisse confirmer l'existence d'un compte via un flow OAuth forgé.
  */
 export type OAuthCallbackResult =
   | {

@@ -158,14 +158,22 @@ export class MembershipResponse {
   })
   joinedAt!: string;
 
+  /**
+   * Date de révocation (non null ssi `status = revoked`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Date de révocation (non null ssi `status = revoked`).',
     format: 'date-time',
     nullable: true,
   })
   revokedAt!: string | null;
 
+  /**
+   * UUID de l'admin ayant révoqué (non null ssi `status = revoked`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "UUID de l'admin ayant révoqué (non null ssi `status = revoked`).",
     format: 'uuid',
@@ -256,7 +264,11 @@ export class ListMembershipsResponseDto {
   })
   items!: MembershipResponse[];
 
+  /**
+   * Curseur opaque pour la page suivante, ou `null`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Curseur opaque pour la page suivante, ou `null`.',
     nullable: true,
     format: 'uuid',

@@ -152,7 +152,6 @@ Pour **chaque** prestataire (8 au total), 5 fichiers dans l'ordre :
 
 ### 4.1 Configuration
 
-110. `apps/web/env.ts`
 111. `apps/web/.env.example`
 
 ### 4.2 i18n

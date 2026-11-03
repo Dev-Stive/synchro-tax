@@ -61,6 +61,19 @@ export interface ProblemDetail {
   errors?: Array<{ path: string; code: string; message: string }>;
   /** Stack trace — jamais exposée en production. */
   stack?: string;
+  /** ⚠️ Signale que le 401 vient d'un MFA manquant — pas d'identifiants invalides. */
+  requiresMfa?: boolean;
+  /**
+   * Challenge token HMAC signé — présent UNIQUEMENT quand
+   * `code === 'auth.mfa_required'`. À transmettre tel quel à
+   * `POST /v1/auth/mfa/challenge` avec `{ totpCode }` OU
+   * `{ recoveryCode }`. TTL 5 min.
+   *
+   * ⚠️ **Ne PAS logger ni stocker ce token** — il vaut un mot de passe
+   *    temporaire (permet de valider un TOTP sans re-fournir le mot de
+   *    passe pendant 5 min).
+   */
+  challengeToken?: string;
 }
 
 /**

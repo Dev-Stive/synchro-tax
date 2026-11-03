@@ -183,7 +183,7 @@ export class RegisterUseCase {
     const challenges: RegisterResult['challenges'] = [];
 
     if (input.email) {
-      const created = await this.challenges.createChallenge(userCtx, {
+      const created = await this.challenges.create(userCtx, {
         userId: user.id,
         channel: 'email',
         target: input.email,
@@ -197,7 +197,7 @@ export class RegisterUseCase {
       });
     }
     if (input.phoneE164) {
-      const created = await this.challenges.createChallenge(userCtx, {
+      const created = await this.challenges.create(userCtx, {
         userId: user.id,
         channel: 'phone',
         target: input.phoneE164,

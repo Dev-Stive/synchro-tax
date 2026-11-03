@@ -268,7 +268,11 @@ export class InvitationResponse {
   })
   invitationKind!: InvitationKind;
 
+  /**
+   * Email invité (normalisé minuscules). `null` si invitation par téléphone.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Email invité (normalisé minuscules). `null` si invitation par téléphone.',
     nullable: true,
@@ -277,14 +281,22 @@ export class InvitationResponse {
   })
   inviteeEmail!: string | null;
 
+  /**
+   * Téléphone invité (E.164). `null` si invitation par email.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Téléphone invité (E.164). `null` si invitation par email.',
     nullable: true,
     example: '+237655000000',
   })
   inviteePhone!: string | null;
 
+  /**
+   * UUID du rôle cible (FK `roles.id`). Non null ssi `invitationKind = staff`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID du rôle cible (FK `roles.id`). Non null ssi `invitationKind = staff`.',
     format: 'uuid',
@@ -292,7 +304,11 @@ export class InvitationResponse {
   })
   roleId!: string | null;
 
+  /**
+   * Code du rôle (joint depuis `roles.code`). `null` pour customer/supplier.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Code du rôle (joint depuis `roles.code`). `null` pour customer/supplier.',
     nullable: true,
@@ -300,7 +316,12 @@ export class InvitationResponse {
   })
   roleCode!: string | null;
 
+  /**
+   * Début de la période comptable accessible (uniquement pour les invitations staff). `null` = pas de
+   * limite.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Début de la période comptable accessible (uniquement pour les ' +
       'invitations staff). `null` = pas de limite.',
@@ -310,7 +331,11 @@ export class InvitationResponse {
   })
   periodFrom!: string | null;
 
+  /**
+   * Fin de la période comptable accessible. `null` = pas de limite.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Fin de la période comptable accessible. `null` = pas de limite.',
     format: 'date',
@@ -341,21 +366,33 @@ export class InvitationResponse {
   })
   expiresAt!: string;
 
+  /**
+   * Date d'acceptation (non null ssi invitation consommée).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "Date d'acceptation (non null ssi invitation consommée).",
     format: 'date-time',
     nullable: true,
   })
   acceptedAt!: string | null;
 
+  /**
+   * UUID de l'utilisateur qui a accepté (non null ssi acceptée).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "UUID de l'utilisateur qui a accepté (non null ssi acceptée).",
     format: 'uuid',
     nullable: true,
   })
   acceptedBy!: string | null;
 
+  /**
+   * Date de révocation (non null ssi révoquée).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Date de révocation (non null ssi révoquée).',
     format: 'date-time',
     nullable: true,
@@ -393,14 +430,22 @@ export class CreateInvitationResponse {
   })
   kind!: InvitationKind;
 
+  /**
+   * Email destinataire (`null` si invitation par téléphone).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Email destinataire (`null` si invitation par téléphone).',
     nullable: true,
     format: 'email',
   })
   inviteeEmail!: string | null;
 
+  /**
+   * Téléphone destinataire (`null` si invitation par email).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Téléphone destinataire (`null` si invitation par email).',
     nullable: true,
   })
@@ -458,7 +503,12 @@ export class PreviewInvitationResponseDto {
   })
   organizationId!: string;
 
+  /**
+   * Slug URL-safe de l'organisation (utilisable pour construire un lien vers son portail). `null` si
+   * l'org n'a jamais été publiée.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Slug URL-safe de l'organisation (utilisable pour construire un " +
       "lien vers son portail). `null` si l'org n'a jamais été publiée.",
@@ -474,7 +524,11 @@ export class PreviewInvitationResponseDto {
   })
   organizationName!: string;
 
+  /**
+   * URL HTTPS du logo de l'organisation.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS du logo de l'organisation.",
     nullable: true,
     format: 'uri',
@@ -490,14 +544,22 @@ export class PreviewInvitationResponseDto {
   })
   kind!: InvitationKind;
 
+  /**
+   * Code du rôle (uniquement pour `kind = staff`). `null` sinon.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Code du rôle (uniquement pour `kind = staff`). `null` sinon.',
     nullable: true,
     example: 'accountant',
   })
   roleCode!: string | null;
 
+  /**
+   * Email destinataire (`null` si invitation par téléphone).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Email destinataire (`null` si invitation par téléphone).',
     nullable: true,
     format: 'email',
@@ -505,7 +567,11 @@ export class PreviewInvitationResponseDto {
   })
   inviteeEmail!: string | null;
 
+  /**
+   * Téléphone destinataire (`null` si invitation par email).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Téléphone destinataire (`null` si invitation par email).',
     nullable: true,
     example: '+237655000000',
@@ -540,7 +606,12 @@ export class AcceptInvitationResponseDto {
   })
   organizationId!: string;
 
+  /**
+   * Slug de l'organisation (utile pour rediriger vers `/portal/<slug>` après acceptation côté
+   * customer/supplier).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Slug de l'organisation (utile pour rediriger vers `/portal/<slug>` " +
       'après acceptation côté customer/supplier).',
@@ -575,7 +646,11 @@ export class ListInvitationsResponseDto {
   })
   items!: InvitationResponse[];
 
+  /**
+   * Curseur opaque pour la page suivante, ou `null`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Curseur opaque pour la page suivante, ou `null`.',
     nullable: true,
     format: 'uuid',
@@ -635,7 +710,13 @@ export class CreateInvitationRequest {
   @Matches(PHONE_E164_REGEX)
   inviteePhone?: string;
 
+  /**
+   * UUID du rôle cible. **Requis pour `invitationKind = staff`, interdit pour customer/supplier.** Doit
+   * référencer un rôle scope=organization de cette org OU un rôle système (rôle plateforme interdit →
+   * 400).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID du rôle cible. **Requis pour `invitationKind = staff`, ' +
       'interdit pour customer/supplier.** Doit référencer un rôle ' +
@@ -648,7 +729,12 @@ export class CreateInvitationRequest {
   @IsUUID()
   roleId?: string | null;
 
+  /**
+   * Début de la période comptable accessible (uniquement pour `invitationKind = staff`). `null` = pas de
+   * limite.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Début de la période comptable accessible (uniquement pour ' +
       '`invitationKind = staff`). `null` = pas de limite.',
@@ -660,7 +746,12 @@ export class CreateInvitationRequest {
   @IsString()
   periodFrom?: string | null;
 
+  /**
+   * Fin de la période comptable accessible. `null` = pas de limite. Doit être ≥ `periodFrom` si les deux
+   * fournis.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Fin de la période comptable accessible. `null` = pas de limite. ' +
       'Doit être ≥ `periodFrom` si les deux fournis.',
@@ -695,7 +786,11 @@ export class CreateInvitationRequest {
  * modifiables — le reste est immuable.
  */
 export class UpdateInvitationRequest {
+  /**
+   * Nouveau début de période comptable. `null` pour effacer la limite.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Nouveau début de période comptable. `null` pour effacer la limite.',
     format: 'date',
@@ -706,7 +801,11 @@ export class UpdateInvitationRequest {
   @IsString()
   periodFrom?: string | null;
 
+  /**
+   * Nouvelle fin de période comptable. `null` pour effacer la limite.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Nouvelle fin de période comptable. `null` pour effacer la limite.',
     format: 'date',

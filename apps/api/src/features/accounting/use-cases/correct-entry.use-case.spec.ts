@@ -52,7 +52,7 @@ function makeCtx(overrides: Partial<RequestContext> = {}): RequestContext {
 const validInput = {
   reason: 'Erreur de saisie — montant inversé',
   entryDate: '2026-01-20',
-  amount: 150000,
+  amount: '150000.00',
   categoryId: CATEGORY_ID,
   description: 'Achat fournitures bureau (corrigé)',
   paymentMethod: 'mobile_money' as const,
@@ -412,7 +412,7 @@ describe('CorrectEntryUseCase', () => {
           correctsEntryId: ORIGINAL_ID,
           correctionReason: 'Erreur de saisie — montant inversé',
           entryNumber: 'TRX-2026-0043',
-          amount: 150000,
+          amount: '150000.00',
           amountBase: 150000,
           currency: 'XAF',
         }),

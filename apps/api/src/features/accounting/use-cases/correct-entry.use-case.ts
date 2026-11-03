@@ -303,7 +303,7 @@ export class CorrectEntryUseCase {
     // ── 7. Devise + conversion FX ────────────────────────────────────
     const sourceCurrency = input.currency ?? org.baseCurrency;
     const conversion = await this.convertAmount.execute(ctx, {
-      amount: input.amount,
+      amount: Number(input.amount),
       from: sourceCurrency,
       to: org.baseCurrency,
       date: input.entryDate,

@@ -228,7 +228,11 @@ export class IdentifierResponse {
   })
   verificationSource!: VerificationSource | null;
 
+  /**
+   * Date de la vérification (non null ssi `verificationResult = verified`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Date de la vérification (non null ssi `verificationResult = verified`).',
     format: 'date-time',
@@ -353,7 +357,11 @@ export class VerifyIdentifierRequest {
   @IsIn(VERIFICATION_SOURCES)
   source?: VerificationSource | null;
 
+  /**
+   * Référence externe attribuée par l'administration (numéro d'accusé, ID de dossier, etc.).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Référence externe attribuée par l'administration (numéro d'accusé, " +
       'ID de dossier, etc.).',
@@ -431,7 +439,11 @@ export class ListIdentifiersResponseDto {
   })
   items!: IdentifierResponse[];
 
+  /**
+   * Curseur opaque pour la page suivante, ou `null`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Curseur opaque pour la page suivante, ou `null`.',
     nullable: true,
     format: 'uuid',

@@ -177,7 +177,11 @@ export class VerificationResponse {
   })
   source!: VerificationSource;
 
+  /**
+   * Référence externe attribuée par l'administration ou le fournisseur (numéro de dossier, ID d'accusé).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Référence externe attribuée par l'administration ou le fournisseur " +
       "(numéro de dossier, ID d'accusé).",
@@ -186,7 +190,12 @@ export class VerificationResponse {
   })
   externalReference!: string | null;
 
+  /**
+   * UUID de l'admin ayant effectué le contrôle (null pour `integration`). Posé automatiquement par le
+   * use-case à partir de `ctx.userId`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "UUID de l'admin ayant effectué le contrôle (null pour `integration`). " +
       'Posé automatiquement par le use-case à partir de `ctx.userId`.',
@@ -246,7 +255,11 @@ export class CreateVerificationRequest {
   @IsIn(VERIFICATION_SOURCES)
   source!: VerificationSource;
 
+  /**
+   * Référence externe (numéro de dossier, ID d'accusé).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "Référence externe (numéro de dossier, ID d'accusé).",
     nullable: true,
     maxLength: 200,
@@ -317,7 +330,11 @@ export class ListVerificationsResponseDto {
   })
   items!: VerificationResponse[];
 
+  /**
+   * Curseur opaque pour la page suivante, ou `null`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Curseur opaque pour la page suivante, ou `null`.',
     nullable: true,
     format: 'uuid',

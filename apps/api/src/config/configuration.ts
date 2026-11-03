@@ -118,6 +118,19 @@ export function configuration() {
       ttlSeconds: env.SESSION_TTL_SECONDS,
     },
 
+    // ── MFA (second facteur — flux login 2 étapes) ─────────────────────
+    mfa: {
+      /**
+       * Mode strict du fingerprint MFA. Voir `env.ts` → `MFA_STRICT_FINGERPRINT`
+       * pour la sémantique complète.
+       *
+       * - `false` (défaut) → warn only sur changement IP/UA.
+       * - `true` → rejet 401 `auth.mfa_challenge_fingerprint_mismatch` sur
+       *   changement d'UA entre l'étape 1 et l'étape 2.
+       */
+      strictFingerprint: env.MFA_STRICT_FINGERPRINT,
+    },
+
     // ══════════════════════════════════════════════════════════════════════
     // CORS
     // ══════════════════════════════════════════════════════════════════════
@@ -254,7 +267,8 @@ export function configuration() {
        *    `code`).
        */
       successRedirectUri:
-        env.OAUTH_SUCCESS_REDIRECT_URI ?? `${env.WEB_PUBLIC_URL}/auth/callback`,
+        env.OAUTH_SUCCESS_REDIRECT_URI ??
+        `${env.WEB_PUBLIC_URL}/api/auth/callback`,
 
       /**
        * Configuration par provider — un objet immuable par provider

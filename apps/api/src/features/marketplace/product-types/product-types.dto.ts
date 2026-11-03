@@ -421,7 +421,12 @@ export class ProductTypeResponse {
   })
   scope!: ProductTypeScope;
 
+  /**
+   * Nom d'icône (bibliothèque frontend `lucide-react`). Max 60 chars. `null` = pas d'icône spécifique
+   * (le frontend utilise une icône par défaut du scope).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Nom d'icône (bibliothèque frontend `lucide-react`). Max 60 " +
       "chars. `null` = pas d'icône spécifique (le frontend utilise " +

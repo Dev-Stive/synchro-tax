@@ -259,7 +259,15 @@ export class CountryResponse {
   })
   timezone!: string;
 
-  @ApiProperty({ nullable: true, format: 'uri' })
+  /**
+   * URL du logo associé. `null` si aucun logo n’est défini.
+   */
+  @ApiProperty({
+    description: 'URL du logo associé. `null` si aucun logo n’est défini.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   logoUrl!: string | null;
 
   @ApiProperty({ description: 'Pays membre de la CEMAC.', example: true })
@@ -330,7 +338,15 @@ export class CreateCountryRequest {
   @MaxLength(64)
   timezone!: string;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL du logo associé. `null` si aucun logo n’est défini.
+   */
+  @ApiPropertyOptional({
+    description: 'URL du logo associé. `null` si aucun logo n’est défini.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   logoUrl?: string | null;
@@ -401,7 +417,15 @@ export class UpdateCountryRequest {
   @MaxLength(64)
   timezone?: string;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL du logo associé. `null` si aucun logo n’est défini.
+   */
+  @ApiPropertyOptional({
+    description: 'URL du logo associé. `null` si aucun logo n’est défini.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   logoUrl?: string | null;
@@ -430,7 +454,11 @@ export class ListCountriesResponseDto {
   @ApiProperty({ type: [CountryResponse] })
   items!: CountryResponse[];
 
+  /**
+   * Code ISO du dernier pays de la page (curseur keyset). `null` si dernière page.
+   */
   @ApiProperty({
+    type: String,
     description:
       'Code ISO du dernier pays de la page (curseur keyset). `null` si ' +
       'dernière page.',

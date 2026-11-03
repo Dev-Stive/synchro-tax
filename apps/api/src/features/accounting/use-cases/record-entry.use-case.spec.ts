@@ -9,9 +9,8 @@
  *     `ConvertAmountResponse` (`rate` + `converted`, pas `exchangeRate`).
  *     La logique FX interne du module reference n'est PAS testée ici.
  *
- * ⚠️ **`CreateAccountingEntryDto.amount` est `number`** (DTO actuel)
- *    — pas `string`. Le use-case convertit en `string` via
- *    `.toFixed(2)` avant `create()` (colonne NUMERIC(18,2)).
+ * ⚠️ **`CreateAccountingEntryDto.amount` est un `string`** pour
+ *    préserver la précision NUMERIC(18,2) jusqu'à la persistance.
  *
  * ⚠️ **`exchangeRateId: null` en V1** — `ConvertAmountResponse` ne
  *    remonte pas l'id du taux utilisé (cf. dette technique JSDoc du
@@ -36,7 +35,7 @@
  *   - **create** :
  *     - happy path : `create` appelé avec
  *       `CreatePreparedAccountingEntryInput` complet
- *     - `amount` reçoit `.toFixed(2)` du number input
+ *     - `amount` est persisté sans conversion flottante
  *     - status `draft` hardcodé
  *   - **audit** :
  *     - happy : INSERT audit_events action `accounting.entry_created`
@@ -89,13 +88,13 @@ function makeCtx(overrides: Partial<RequestContext> = {}): RequestContext {
 }
 
 /**
- * `amount` est `number` (DTO actuel) — pas string. Le use-case le
- * convertit en string via `.toFixed(2)` pour `create()`.
+ * `amount` reste une chaîne décimale afin d'éviter une perte de
+ * précision avant la persistance NUMERIC(18,2).
  */
 const validInput = {
   kind: 'expense' as const,
   entryDate: '2026-01-15',
-  amount: 150000,
+  amount: '150000.00',
   currency: 'XAF' as const,
   categoryId: CATEGORY_ID,
   description: 'Achat fournitures bureau',
@@ -400,8 +399,8 @@ describe('RecordEntryUseCase', () => {
 
       expect(h.convertAmount.execute).toHaveBeenCalledWith(ctx, {
         amount: 150000,
-        fromCurrency: 'XAF',
-        toCurrency: 'XAF',
+        from: 'XAF',
+        to: 'XAF',
         date: '2026-01-15',
       });
     });
@@ -415,8 +414,8 @@ describe('RecordEntryUseCase', () => {
 
       expect(h.convertAmount.execute).toHaveBeenCalledWith(ctx, {
         amount: 150000,
-        fromCurrency: 'XAF',
-        toCurrency: 'XAF',
+        from: 'XAF',
+        to: 'XAF',
         date: '2026-01-15',
       });
     });
@@ -438,14 +437,14 @@ describe('RecordEntryUseCase', () => {
 
       expect(h.convertAmount.execute).toHaveBeenCalledWith(ctx, {
         amount: 150000,
-        fromCurrency: 'EUR',
-        toCurrency: 'XAF',
+        from: 'EUR',
+        to: 'XAF',
         date: '2026-01-15',
       });
 
       const [, , input] = h.entries.create.mock.calls[0];
       expect(input.exchangeRate).toBe('655.9570000000'); // conversion.rate
-      expect(input.amountBase).toBe('98393550'); // conversion.converted
+      expect(input.amountBase).toBe(98393550); // Number(conversion.converted)
       expect(input.exchangeRateId).toBeNull(); // non fourni par la réponse
       expect(input.currency).toBe('EUR');
     });
@@ -536,7 +535,7 @@ describe('RecordEntryUseCase', () => {
       h.entries.create.mockResolvedValue(validRow);
     });
 
-    it('appelle create avec CreatePreparedAccountingEntryInput complet (amount .toFixed(2))', async () => {
+    it('appelle create avec le montant décimal exact', async () => {
       await h.useCase.execute(ctx, {
         ...validInput,
         partyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -548,14 +547,14 @@ describe('RecordEntryUseCase', () => {
         createdBy: USER_ID,
         kind: 'expense',
         entryDate: '2026-01-15',
-        amount: '150000.00', // ← input.amount.toFixed(2)
+        amount: '150000.00',
         currency: 'XAF',
         categoryId: CATEGORY_ID,
         description: 'Achat fournitures bureau',
         paymentMethod: 'mobile_money',
         partyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         exchangeRate: '1', // ← conversion.rate
-        amountBase: '150000', // ← conversion.converted (XAF = 0 dec)
+        amountBase: 150000, // ← Number(conversion.converted) (XAF = 0 dec)
         exchangeRateId: null, // ← non fourni (V1)
         financialAccountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       });

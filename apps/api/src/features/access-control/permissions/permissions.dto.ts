@@ -108,7 +108,7 @@ import { z } from 'zod';
  *   - `organization-read`      ✗ (tiret au lieu du point)
  *   - `organization.read.extra` ✗ (deux points)
  */
-export const PERMISSION_CODE_REGEX = /^[a-z_]+\.[a-z_]+$/;
+export const PERMISSION_CODE_REGEX: RegExp = /^[a-z_]+\.[a-z_]+$/;
 
 /**
  * Enum PostgreSQL `role_scope_kind` (migration 0003). Utilisé à la fois
@@ -123,7 +123,15 @@ export const PERMISSION_CODE_REGEX = /^[a-z_]+\.[a-z_]+$/;
  *    `platform.` DOIT avoir `scope_kind = 'platform'` (voir JSDoc
  *    en tête de fichier).
  */
-export const ROLE_SCOPE_KINDS = ['organization', 'platform'] as const;
+export const ROLE_SCOPE_KINDS: readonly ['organization', 'platform'] = [
+  'organization',
+  'platform',
+] as const;
+
+/**
+ * Type union des portées possibles. Dérivé de `ROLE_SCOPE_KINDS` — un
+ * ajout dans le tuple propage automatiquement le type.
+ */
 export type RoleScopeKind = (typeof ROLE_SCOPE_KINDS)[number];
 
 /**
@@ -132,8 +140,27 @@ export type RoleScopeKind = (typeof ROLE_SCOPE_KINDS)[number];
  * sans changer le schéma). La liste sert de référence pour les devs qui
  * ajoutent une feature : choisir un domaine existant de préférence,
  * ou en ajouter un nouveau dans la seed + ici.
+ *
+ * ⚠️ **Non utilisé par le Zod** — le `.regex()` de `PERMISSION_CODE_REGEX`
+ *    accepte n'importe quel `domaine.verbe` valide. Ce tuple est exposé
+ *    pour les consommateurs TS qui veulent typer un domaine (ex. UI de
+ *    filtre par domaine) ou pour les seeds.
  */
-export const PERMISSION_DOMAINS = [
+export const PERMISSION_DOMAINS: readonly [
+  'organization',
+  'members',
+  'accounting',
+  'parties',
+  'documents',
+  'invoices',
+  'tax',
+  'declarations',
+  'payments',
+  'audit',
+  'integrations',
+  'payroll',
+  'platform',
+] = [
   'organization',
   'members',
   'accounting',
@@ -148,6 +175,12 @@ export const PERMISSION_DOMAINS = [
   'payroll',
   'platform',
 ] as const;
+
+/**
+ * Type union des domaines canoniques (2026 Q1). Dérivé de
+ * `PERMISSION_DOMAINS` — un ajout dans le tuple propage automatiquement
+ * le type.
+ */
 export type PermissionDomain = (typeof PERMISSION_DOMAINS)[number];
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -165,13 +198,21 @@ export type PermissionDomain = (typeof PERMISSION_DOMAINS)[number];
  */
 export const ListPermissionsQuerySchema = z
   .object({
+    /** Nombre max de résultats par page (1–200, défaut 50). */
     limit: z.coerce.number().int().min(1).max(200).default(50),
+    /** Curseur opaque (dernier `code` de la page précédente). */
     cursor: z.string().optional(),
+    /** Filtrer par portée (`organization` | `platform`). */
     scopeKind: z.enum(ROLE_SCOPE_KINDS).optional(),
+    /** Recherche ILIKE sur `code` + `description` (1–100 chars). */
     q: z.string().trim().min(1).max(100).optional(),
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/access/permissions`.
+ * Utilisé dans les signatures de use-case et le pipe Zod.
+ */
 export type ListPermissionsQuery = z.infer<typeof ListPermissionsQuerySchema>;
 
 /**
@@ -187,6 +228,10 @@ export type ListPermissionsQuery = z.infer<typeof ListPermissionsQuerySchema>;
  */
 export const CreatePermissionSchema = z
   .object({
+    /**
+     * Code unique au format `domaine.verbe` (snake_case). Doit matcher
+     * `PERMISSION_CODE_REGEX` et faire ≤ 80 chars.
+     */
     code: z
       .string()
       .trim()
@@ -195,7 +240,15 @@ export const CreatePermissionSchema = z
         'Format `domaine.verbe` attendu (ex. `organization.read`)',
       )
       .max(80),
+    /**
+     * Portée de la permission. Doit être cohérente avec le préfixe du
+     * code (voir `.refine()` ci-dessous).
+     */
     scopeKind: z.enum(ROLE_SCOPE_KINDS),
+    /**
+     * Description lisible (3–500 chars). Affichée dans l'UI de gestion
+     * des rôles. Seul champ modifiable après création.
+     */
     description: z.string().trim().min(3).max(500),
   })
   .strict()
@@ -213,12 +266,15 @@ export const CreatePermissionSchema = z
     },
   );
 
+/**
+ * Type inféré du corps de `POST /v1/access/permissions`.
+ */
 export type CreatePermissionDto = z.infer<typeof CreatePermissionSchema>;
 
 /**
  * Corps de `PATCH /v1/access/permissions/:code`.
  *
- * ⚠️ **`code` et `scopeKind` immuables** — exclu du schéma par
+ * ⚠️ **`code` et `scopeKind` immuables** — exclus du schéma par
  *    construction. Seul `description` est modifiable.
  *
  * ⚠️ **Body vide accepté** — si aucun champ n'est fourni, le repo
@@ -227,10 +283,17 @@ export type CreatePermissionDto = z.infer<typeof CreatePermissionSchema>;
  */
 export const UpdatePermissionSchema = z
   .object({
+    /**
+     * Nouvelle description (3–500 chars). Seul champ modifiable. Si
+     * absent, le repo retourne l'état courant sans UPDATE.
+     */
     description: z.string().trim().min(3).max(500).optional(),
   })
   .strict();
 
+/**
+ * Type inféré du corps de `PATCH /v1/access/permissions/:code`.
+ */
 export type UpdatePermissionDto = z.infer<typeof UpdatePermissionSchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -264,12 +327,30 @@ export type UpdatePermissionDto = z.infer<typeof UpdatePermissionSchema>;
  */
 export const MyPermissionsQuerySchema = z
   .object({
-    organizationId: z.uuid('UUID organizationId requis'),
+    /**
+     * UUID de l'organisation cible. **Requis** — la résolution des
+     * permissions est toujours org-scoped (la vue
+     * `v_user_effective_permissions` filtre par org).
+     */
+    organizationId: z.uuid({ message: 'UUID organizationId requis' }),
+    /**
+     * Début de la période de données accessible (YYYY-MM-DD). Filtre
+     * les `access_grants` dont `period_from` est postérieur. Omis =
+     * pas de borne basse.
+     */
     periodFrom: z.iso.date().optional(),
+    /**
+     * Fin de la période de données accessible (YYYY-MM-DD). Filtre les
+     * `access_grants` dont `period_to` est antérieur. Omis = pas de
+     * borne haute.
+     */
     periodTo: z.iso.date().optional(),
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/me/permissions`.
+ */
 export type MyPermissionsQuery = z.infer<typeof MyPermissionsQuerySchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -277,9 +358,17 @@ export type MyPermissionsQuery = z.infer<typeof MyPermissionsQuerySchema>;
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Réponse publique d'une permission.
+ * Réponse publique d'une permission — utilisée par
+ * `GET /v1/access/permissions` (items) et `POST /v1/access/permissions`.
+ *
+ * Représentation complète d'une ligne `permissions` (3 champs) —
+ * adaptée à l'UI de gestion des rôles (catalogue filtrable).
  */
 export class PermissionResponse {
+  /**
+   * Code unique de la permission (format `domaine.verbe`). Immuable
+   * après création.
+   */
   @ApiProperty({
     description:
       'Code unique de la permission (format `domaine.verbe`). Immuable ' +
@@ -289,6 +378,10 @@ export class PermissionResponse {
   })
   code!: string;
 
+  /**
+   * Portée de la permission. `organization` = ressource org-scoped,
+   * `platform` = outil plateforme. Immuable après création.
+   */
   @ApiProperty({
     description:
       'Portée de la permission. `organization` = ressource org-scoped, ' +
@@ -298,6 +391,10 @@ export class PermissionResponse {
   })
   scopeKind!: RoleScopeKind;
 
+  /**
+   * Description lisible (affichée dans l'UI de gestion des rôles).
+   * Seul champ modifiable après création.
+   */
   @ApiProperty({
     description:
       'Description lisible (affichée dans l’UI de gestion des rôles). ' +
@@ -311,19 +408,31 @@ export class PermissionResponse {
 
 /**
  * Réponse paginée de `GET /v1/access/permissions`.
+ *
+ * Curseur keyset brut (dernier `code` retourné) — pas d'encodage, pas
+ * d'opacité. Le tri est `code ASC` (clé primaire string), donc le
+ * curseur est directement le dernier code lu.
  */
 export class ListPermissionsResponseDto {
+  /**
+   * Liste des permissions de la page courante.
+   */
   @ApiProperty({
     description: 'Liste des permissions de la page courante.',
     type: [PermissionResponse],
   })
   items!: PermissionResponse[];
 
+  /**
+   * Code de la dernière permission de la page (curseur keyset brut —
+   * non encodé). `null` si dernière page.
+   */
   @ApiPropertyOptional({
     description:
       'Code de la dernière permission de la page (curseur keyset brut — ' +
       'non encodé). `null` si dernière page.',
     nullable: true,
+    type: String,
     example: 'payments.read',
   })
   nextCursor!: string | null;
@@ -335,8 +444,16 @@ export class ListPermissionsResponseDto {
 
 /**
  * Corps OpenAPI de `POST /v1/access/permissions`.
+ *
+ * Les décorateurs class-validator servent UNIQUEMENT à la doc OpenAPI —
+ * la validation runtime est faite par `CreatePermissionSchema` via
+ * `ZodValidationPipe`.
  */
 export class CreatePermissionRequest {
+  /**
+   * Code unique au format `domaine.verbe` (snake_case). Convention :
+   * préfixe `platform.` → scope plateforme, sinon scope organisation.
+   */
   @ApiProperty({
     description:
       'Code unique au format `domaine.verbe` (snake_case). Convention : ' +
@@ -350,6 +467,10 @@ export class CreatePermissionRequest {
   @MaxLength(80)
   code!: string;
 
+  /**
+   * Portée : `organization` (ressource org-scoped) ou `platform` (outil
+   * plateforme). DOIT être cohérente avec le préfixe du code.
+   */
   @ApiProperty({
     description:
       'Portée : `organization` (ressource org-scoped) ou `platform` ' +
@@ -360,6 +481,10 @@ export class CreatePermissionRequest {
   @IsIn(ROLE_SCOPE_KINDS)
   scopeKind!: RoleScopeKind;
 
+  /**
+   * Description lisible (3–500 chars). Affichée dans l'UI de gestion
+   * des rôles.
+   */
   @ApiProperty({
     description:
       'Description lisible (affichée dans l’UI de gestion des rôles). ' +
@@ -376,8 +501,15 @@ export class CreatePermissionRequest {
 
 /**
  * Corps OpenAPI de `PATCH /v1/access/permissions/:code`.
+ *
+ * Seul `description` est modifiable — `code` et `scopeKind` sont
+ * immuables (exclus par construction du schéma `.strict()`).
  */
 export class UpdatePermissionRequest {
+  /**
+   * Nouvelle description (3–500 chars). Seul champ modifiable. Omis =
+   * pas d'UPDATE.
+   */
   @ApiPropertyOptional({
     description:
       'Nouvelle description (3 à 500 caractères). Seul champ modifiable.',
@@ -394,8 +526,14 @@ export class UpdatePermissionRequest {
 
 /**
  * Filtres OpenAPI de `GET /v1/access/permissions`.
+ *
+ * Tous optionnels — un GET sans query retourne la première page
+ * (limit=50, tri `code ASC`).
  */
 export class ListPermissionsQueryDto {
+  /**
+   * Nombre maximum de résultats par page (1–200, défaut 50).
+   */
   @ApiPropertyOptional({
     description: 'Nombre maximum de résultats par page (1–200).',
     minimum: 1,
@@ -409,6 +547,10 @@ export class ListPermissionsQueryDto {
   @Max(200)
   limit?: number;
 
+  /**
+   * Curseur opaque (dernier `code` retourné). Absent pour la première
+   * page.
+   */
   @ApiPropertyOptional({
     description:
       'Curseur opaque de la page précédente (dernier `code` retourné). ' +
@@ -419,6 +561,9 @@ export class ListPermissionsQueryDto {
   @IsString()
   cursor?: string;
 
+  /**
+   * Filtrer par portée (`organization` | `platform`).
+   */
   @ApiPropertyOptional({
     description: 'Filtrer par portée.',
     enum: ROLE_SCOPE_KINDS,
@@ -428,6 +573,9 @@ export class ListPermissionsQueryDto {
   @IsIn(ROLE_SCOPE_KINDS)
   scopeKind?: RoleScopeKind;
 
+  /**
+   * Recherche ILIKE sur `code` et `description` (1–100 chars).
+   */
   @ApiPropertyOptional({
     description:
       'Recherche ILIKE sur `code` et `description`. 1–100 caractères.',
@@ -455,6 +603,12 @@ export class ListPermissionsQueryDto {
  *    (le catalogue entier). Le Set tient dans un payload trivial.
  */
 export class MyPermissionsResponseDto {
+  /**
+   * Codes de permission effectifs pour l'utilisateur dans l'organisation
+   * ciblée. **Triés alphabétiquement**. Peut contenir à la fois des
+   * codes `organization.*` (rôles org) et `platform.*` (rôles
+   * plateforme via fallback). Vide si aucune permission.
+   */
   @ApiProperty({
     description:
       'Codes de permission effectifs pour l’utilisateur dans l’organisation ' +
@@ -474,8 +628,16 @@ export class MyPermissionsResponseDto {
 
 /**
  * Query params OpenAPI de `GET /v1/me/permissions`.
+ *
+ * `organizationId` requis (la vue `v_user_effective_permissions` est
+ * org-scoped). `periodFrom` / `periodTo` optionnels pour les
+ * access-grants restreints.
  */
 export class MyPermissionsQueryDto {
+  /**
+   * UUID de l'organisation cible. **Requis** — la résolution des
+   * permissions est toujours org-scoped.
+   */
   @ApiProperty({
     description:
       'UUID de l’organisation cible. **Requis** — la résolution des ' +
@@ -486,6 +648,11 @@ export class MyPermissionsQueryDto {
   })
   organizationId!: string;
 
+  /**
+   * Début de la période de données accessible (YYYY-MM-DD). Filtre les
+   * `access_grants` dont `period_from` est postérieur. Omis = pas de
+   * borne basse.
+   */
   @ApiPropertyOptional({
     description:
       'Début de la période de données accessible (YYYY-MM-DD). ' +
@@ -496,6 +663,11 @@ export class MyPermissionsQueryDto {
   })
   periodFrom?: string;
 
+  /**
+   * Fin de la période de données accessible (YYYY-MM-DD). Filtre les
+   * `access_grants` dont `period_to` est antérieur. Omis = pas de
+   * borne haute.
+   */
   @ApiPropertyOptional({
     description:
       'Fin de la période de données accessible (YYYY-MM-DD). ' +

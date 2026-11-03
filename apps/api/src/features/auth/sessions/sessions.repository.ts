@@ -38,6 +38,7 @@ import { Injectable } from '@nestjs/common';
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
+import { SessionResponseDto } from './sessions.dto';
 
 /**
  * Row typée d'une session — **sans `token_hash`**.
@@ -216,6 +217,64 @@ export class SessionsRepository extends SqlRepository {
   }
 
   /**
+   * Rotation atomique du token de session + extension du TTL.
+   *
+   * ⚠️ **Équivalent fonctionnel d'un "refresh"** — l'ancien `token_hash`
+   *    devient invalide immédiatement (le client doit utiliser le
+   *    nouveau token retourné dans `Set-Cookie`).
+   *
+   * ⚠️ **`WHERE revoked_at IS NULL`** — si la session a été révoquée
+   *    entre le `SELECT` du `SessionGuard` et cet `UPDATE` (course
+   *    logout/refresh), 0 ligne affectée → le use-case traduit en
+   *    401 `auth.session_required`.
+   *
+   * ⚠️ **`RETURNING` complet** — on renvoie la ligne mise à jour pour
+   *    construire `SessionResponseDto` sans second SELECT (latence
+   *    minimale).
+   *
+   * @param ctx Contexte tenant (RLS — `user_id = app_user_id()`).
+   * @param sessionId UUID de la session à rafraîchir.
+   * @param newTokenHash SHA-256 hex du nouveau token (via
+   *                     `SessionTokenService.generate()`).
+   * @param ttlSeconds Nouveau TTL (`session.ttlSeconds`).
+   * @returns La ligne mise à jour, ou `null` si la session était
+   *          révoquée/absente (race).
+   */
+  async rotateToken(
+    ctx: TenantContext,
+    sessionId: string,
+    newTokenHash: string,
+    ttlSeconds: number,
+  ): Promise<SessionRow | null> {
+    const rows = await this.query<SessionRow>(
+      ctx,
+      `
+      UPDATE user_sessions
+         SET token_hash   = $1,
+             expires_at   = now() + ($2 || ' seconds')::interval,
+             last_seen_at = now()
+       WHERE id = $3
+         AND revoked_at IS NULL
+      RETURNING
+        id,
+        user_id              AS "userId",
+        ip_address           AS "ipAddress",
+        user_agent           AS "userAgent",
+        created_at           AS "createdAt",
+        last_seen_at         AS "lastSeenAt",
+        expires_at           AS "expiresAt",
+        revoked_at           AS "revokedAt",
+        revocation_reason    AS "revocationReason",
+        device_id            AS "deviceId",
+        organization_id      AS "organizationId"
+      `,
+      [newTokenHash, ttlSeconds, sessionId],
+    );
+
+    return rows[0] ?? null;
+  }
+
+  /**
    * Révoque toutes les sessions sauf celle identifiée par `exceptId`.
    *
    * @param ctx       Contexte tenant
@@ -289,5 +348,28 @@ export class SessionsRepository extends SqlRepository {
           AND (revoked_at IS NOT NULL OR expires_at < now())`,
       [before],
     );
+  }
+
+  /**
+   * Mappe une `SessionRow` vers le DTO public `SessionResponseDto`.
+   *
+   * ⚠️ **Ne JAMAIS exposer `token_hash`** — jamais dans la réponse HTTP.
+   *    Aucune ligne de `SessionRow` ne doit contenir ce champ dans le
+   *    DTO retourné (le SELECT l'exclut d'office).
+   */
+  toDto(row: SessionRow): SessionResponseDto {
+    return {
+      id: row.id,
+      ipAddress: row.ipAddress,
+      userAgent: row.userAgent,
+      createdAt: row.createdAt.toISOString(),
+      lastSeenAt: row.lastSeenAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+      revokedAt: row.revokedAt?.toISOString() ?? null,
+      revocationReason: row.revocationReason,
+      deviceId: row.deviceId,
+      organizationId: row.organizationId,
+      isCurrent: true,
+    };
   }
 }

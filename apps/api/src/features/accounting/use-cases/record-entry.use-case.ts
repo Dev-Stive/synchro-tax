@@ -285,7 +285,7 @@ export class RecordEntryUseCase {
     //    same-currency (rate=1, rateId=null) sans accès DB.
     const sourceCurrency = input.currency ?? org.baseCurrency;
     const conversion = await this.convertAmount.execute(ctx, {
-      amount: input.amount,
+      amount: Number(input.amount),
       from: sourceCurrency,
       to: org.baseCurrency,
       date: input.entryDate,

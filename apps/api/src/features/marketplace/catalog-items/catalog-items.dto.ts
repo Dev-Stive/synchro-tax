@@ -554,7 +554,11 @@ export class CatalogItemImageSummary {
   })
   url!: string;
 
+  /**
+   * Texte alternatif (accessibilité, SEO).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Texte alternatif (accessibilité, SEO).',
     nullable: true,
     example: 'T-shirt coton noir vue de face',
@@ -603,7 +607,12 @@ export class CatalogItemResponse {
   })
   kind!: CatalogItemKind;
 
+  /**
+   * SKU — référence unique par organisation quand fourni. `null` autorisé. Un SKU libéré par
+   * soft-disable n'est **pas** réutilisable (unicité permanente).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'SKU — référence unique par organisation quand fourni. `null` ' +
       "autorisé. Un SKU libéré par soft-disable n'est **pas** " +
@@ -622,7 +631,11 @@ export class CatalogItemResponse {
   })
   name!: string;
 
+  /**
+   * Slug URL-safe unique par organisation (pour `/organizations/:slug/catalog-items/:itemSlug`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Slug URL-safe unique par organisation (pour ' +
       '`/organizations/:slug/catalog-items/:itemSlug`).',
@@ -632,13 +645,21 @@ export class CatalogItemResponse {
   })
   slug!: string | null;
 
+  /**
+   * Description libre (max 5000 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Description libre (max 5000 chars).',
     nullable: true,
   })
   description!: string | null;
 
+  /**
+   * Unité de vente (`pièce`, `kg`, `heure`, `forfait`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Unité de vente (`pièce`, `kg`, `heure`, `forfait`).',
     nullable: true,
     example: 'pièce',
@@ -660,7 +681,12 @@ export class CatalogItemResponse {
   })
   currency!: string;
 
+  /**
+   * URL de l'image principale — dénormalisation maintenue par trigger `catalog_item_images_sync`.
+   * Préférer `images[]` (endpoint dédié) pour la galerie complète.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL de l'image principale — dénormalisation maintenue par " +
       'trigger `catalog_item_images_sync`. Préférer `images[]` (endpoint ' +
@@ -671,7 +697,12 @@ export class CatalogItemResponse {
   })
   imageUrl!: string | null;
 
+  /**
+   * Taux de TVA par défaut (0–100, 4 décimales). `null` = pas de taux par défaut (zone non assujettie,
+   * export, exonération).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Taux de TVA par défaut (0–100, 4 décimales). `null` = pas de ' +
       'taux par défaut (zone non assujettie, export, exonération).',
@@ -680,14 +711,22 @@ export class CatalogItemResponse {
   })
   defaultTaxRatePercent!: string | null;
 
+  /**
+   * UUID de la catégorie (FK `product_categories`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'UUID de la catégorie (FK `product_categories`).',
     format: 'uuid',
     nullable: true,
   })
   categoryId!: string | null;
 
+  /**
+   * Code du type de produit (référentiel global `product_types`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Code du type de produit (référentiel global `product_types`).',
     nullable: true,
@@ -776,7 +815,11 @@ export class PublicCatalogItemSummary {
   })
   id!: string;
 
+  /**
+   * Slug URL-safe (permet un lien profond direct vers la fiche).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Slug URL-safe (permet un lien profond direct vers la fiche).',
     nullable: true,
     pattern: CATALOG_SLUG_REGEX.source,
@@ -797,7 +840,11 @@ export class PublicCatalogItemSummary {
   })
   kind!: CatalogItemKind;
 
+  /**
+   * Unité de vente.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Unité de vente.',
     nullable: true,
     example: 'pièce',
@@ -817,21 +864,33 @@ export class PublicCatalogItemSummary {
   })
   currency!: string;
 
+  /**
+   * URL HTTPS de l'image principale.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS de l'image principale.",
     format: 'uri',
     nullable: true,
   })
   primaryImageUrl!: string | null;
 
+  /**
+   * Code de la catégorie principale.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Code de la catégorie principale.',
     nullable: true,
     example: 'vetements',
   })
   categoryCode!: string | null;
 
+  /**
+   * Code du type de produit (référentiel global).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Code du type de produit (référentiel global).',
     nullable: true,
     example: 'tshirt',
@@ -857,13 +916,22 @@ export class PublicCatalogItemSummary {
  * Ajoute galerie, attributs structurés, description longue, stock.
  */
 export class PublicCatalogItemDetails extends PublicCatalogItemSummary {
+  /**
+   * Description marketing (markdown, max 5000 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Description marketing (markdown, max 5000 chars).',
     nullable: true,
   })
   description!: string | null;
 
+  /**
+   * Taux de TVA par défaut (0–100, 4 décimales) — informatif, le taux réellement appliqué dépend de la
+   * facture.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Taux de TVA par défaut (0–100, 4 décimales) — informatif, ' +
       'le taux réellement appliqué dépend de la facture.',
@@ -872,14 +940,22 @@ export class PublicCatalogItemDetails extends PublicCatalogItemSummary {
   })
   defaultTaxRatePercent!: string | null;
 
+  /**
+   * Nom de la catégorie principale.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nom de la catégorie principale.',
     nullable: true,
     example: 'Vêtements',
   })
   categoryName!: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture de la catégorie principale.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL HTTPS de l'image de couverture de la catégorie principale.",
     format: 'uri',
@@ -932,7 +1008,11 @@ export class ListCatalogItemsResponseDto {
   })
   items!: CatalogItemResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante. `null` si dernière page.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
       'dernière page.',
@@ -953,7 +1033,11 @@ export class ListPublicCatalogItemsResponseDto {
   })
   items!: PublicCatalogItemSummary[];
 
+  /**
+   * Curseur opaque pour la page suivante. `null` si dernière page.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque pour la page suivante. `null` si dernière page.',
     nullable: true,
@@ -978,7 +1062,12 @@ export class CreateCatalogItemRequest {
   @IsIn(CATALOG_ITEM_KINDS)
   kind!: CatalogItemKind;
 
+  /**
+   * SKU — référence unique par organisation. Alphanumérique + `.` `_` `-`, 1–40 caractères, insensible à
+   * la casse.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'SKU — référence unique par organisation. Alphanumérique + ' +
       '`.` `_` `-`, 1–40 caractères, insensible à la casse.',
@@ -1004,7 +1093,12 @@ export class CreateCatalogItemRequest {
   @MaxLength(CATALOG_ITEM_NAME_MAX)
   name!: string;
 
+  /**
+   * Slug URL-safe unique par organisation. `null` = pas d'URL courte (fiche accessible par UUID
+   * uniquement).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Slug URL-safe unique par organisation. `null` = pas d'URL " +
       'courte (fiche accessible par UUID uniquement).',
@@ -1017,7 +1111,11 @@ export class CreateCatalogItemRequest {
   @Matches(CATALOG_SLUG_REGEX)
   slug?: string | null;
 
+  /**
+   * Description marketing (max 5000 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Description marketing (max 5000 chars).',
     maxLength: CATALOG_ITEM_DESCRIPTION_MAX,
     nullable: true,
@@ -1027,7 +1125,11 @@ export class CreateCatalogItemRequest {
   @MaxLength(CATALOG_ITEM_DESCRIPTION_MAX)
   description?: string | null;
 
+  /**
+   * Unité de vente (`pièce`, `kg`, `heure`, `forfait`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Unité de vente (`pièce`, `kg`, `heure`, `forfait`).',
     maxLength: CATALOG_ITEM_UNIT_MAX,
     nullable: true,
@@ -1058,7 +1160,11 @@ export class CreateCatalogItemRequest {
   @Matches(CURRENCY_CODE_REGEX)
   currency!: string;
 
+  /**
+   * URL HTTPS de l'image principale (legacy). Préférer l'endpoint `/images` pour gérer la galerie.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL HTTPS de l'image principale (legacy). Préférer l'endpoint " +
       '`/images` pour gérer la galerie.',
@@ -1069,7 +1175,11 @@ export class CreateCatalogItemRequest {
   @IsUrl({ protocols: ['https'] })
   imageUrl?: string | null;
 
+  /**
+   * Taux TVA par défaut (0–100, 4 décimales) — string ou null.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Taux TVA par défaut (0–100, 4 décimales) — string ou null.',
     nullable: true,
     example: '19.2500',
@@ -1079,7 +1189,11 @@ export class CreateCatalogItemRequest {
   @Matches(TAX_RATE_REGEX)
   defaultTaxRatePercent?: string | null;
 
+  /**
+   * UUID de la catégorie (FK `product_categories`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'UUID de la catégorie (FK `product_categories`).',
     format: 'uuid',
     nullable: true,
@@ -1088,7 +1202,11 @@ export class CreateCatalogItemRequest {
   @IsUUID()
   categoryId?: string | null;
 
+  /**
+   * Code du type de produit (référentiel global `product_types`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Code du type de produit (référentiel global `product_types`).',
     nullable: true,
@@ -1161,7 +1279,11 @@ export class CreateCatalogItemRequest {
  * ⚠️ `kind` et `currency` **exclus** — immuables après création.
  */
 export class UpdateCatalogItemRequest {
+  /**
+   * Nouveau SKU (`null` pour retirer). Unicité org si fourni.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouveau SKU (`null` pour retirer). Unicité org si fourni.',
     pattern: SKU_REGEX.source,
     maxLength: SKU_MAX,
@@ -1184,7 +1306,11 @@ export class UpdateCatalogItemRequest {
   @MaxLength(CATALOG_ITEM_NAME_MAX)
   name?: string;
 
+  /**
+   * Nouveau slug (`null` pour retirer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouveau slug (`null` pour retirer).',
     pattern: CATALOG_SLUG_REGEX.source,
     nullable: true,
@@ -1194,7 +1320,11 @@ export class UpdateCatalogItemRequest {
   @Matches(CATALOG_SLUG_REGEX)
   slug?: string | null;
 
+  /**
+   * Nouvelle description (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouvelle description (`null` pour effacer).',
     maxLength: CATALOG_ITEM_DESCRIPTION_MAX,
     nullable: true,
@@ -1204,7 +1334,11 @@ export class UpdateCatalogItemRequest {
   @MaxLength(CATALOG_ITEM_DESCRIPTION_MAX)
   description?: string | null;
 
+  /**
+   * Nouvelle unité (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouvelle unité (`null` pour effacer).',
     maxLength: CATALOG_ITEM_UNIT_MAX,
     nullable: true,
@@ -1222,7 +1356,11 @@ export class UpdateCatalogItemRequest {
   @Matches(UNIT_PRICE_REGEX)
   unitPrice?: string;
 
+  /**
+   * Nouvelle image principale legacy (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouvelle image principale legacy (`null` pour effacer).',
     format: 'uri',
     nullable: true,
@@ -1231,7 +1369,11 @@ export class UpdateCatalogItemRequest {
   @IsUrl({ protocols: ['https'] })
   imageUrl?: string | null;
 
+  /**
+   * Nouveau taux TVA (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouveau taux TVA (`null` pour effacer).',
     nullable: true,
   })
@@ -1240,7 +1382,11 @@ export class UpdateCatalogItemRequest {
   @Matches(TAX_RATE_REGEX)
   defaultTaxRatePercent?: string | null;
 
+  /**
+   * Nouvelle catégorie (`null` pour retirer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouvelle catégorie (`null` pour retirer).',
     format: 'uuid',
     nullable: true,
@@ -1249,7 +1395,11 @@ export class UpdateCatalogItemRequest {
   @IsUUID()
   categoryId?: string | null;
 
+  /**
+   * Nouveau type de produit (`null` pour retirer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouveau type de produit (`null` pour retirer).',
     nullable: true,
   })

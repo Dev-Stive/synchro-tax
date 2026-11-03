@@ -1,72 +1,838 @@
 /**
- * Rôle : Mapping statut → ton visuel (neutral/success/warning/danger/info) + libellé français. Jamais de couleur seule — toujours ton + texte + icône.
+ * Rôle : **Mapping centralisé état métier → ton visuel + libellé + icône**
+ * pour les badges de statut. Source de vérité UNIQUE côté frontend pour
+ * l'affichage des statuts dans les tables, cartes, fiches détail, timelines
+ * et filtres.
  *
- * À implémenter :
- *   - export const STATUS_TONES: Record<string, {tone, label, icon}>
- *   - export function statusTone(status: string): {tone, label, icon}
- */
-/**
- * Mapping statut métier → ton visuel + libellé + icône.
+ * 3 exports principaux :
  *
- * RÈGLE : jamais de couleur seule — toujours ton + libellé + icône
- * (accessibilité daltoniens + WCAG AA).
+ *   1. **`STATUS_TONES`** — map plat `status → définition` (75+ statuts).
+ *      Couvre les statuts génériques et unambiguous (draft, active,
+ *      validated, cancelled, published, etc.).
+ *
+ *   2. **`STATUS_TONES_BY_ENTITY`** — overrides par entité pour les
+ *      statuts AMBIGUS (`open`, `closed`) qui signifient des choses
+ *      différentes selon le contexte (`integration_health.open` ≠
+ *      `organization_obligation.open` ≠ `support_ticket.open`).
+ *
+ *   3. **`statusTone(status)`** et **`statusToneFor(entity, status)`** —
+ *      fonctions d'accès. La première fait un lookup plat avec fallback
+ *      neutre ; la seconde consulte d'abord `STATUS_TONES_BY_ENTITY`,
+ *      puis retombe sur le lookup plat.
+ *
+ * ⚠️ **Jamais de couleur seule** — règle d'accessibilité (WCAG 1.4.1
+ *    « Use of Color ») : un statut doit toujours être communiqué via
+ *    **ton + libellé + icône**, jamais uniquement par la couleur.
+ *    Daltoniens (8 % des hommes) et impression N&B doivent lire le
+ *    statut sans ambiguïté.
+ *
+ * ⚠️ **Traduction obligatoire** — chaque définition expose :
+ *      - `labelKey` — clé i18n (`statuses.<status>` ou
+ *        `statuses.<entity>.<status>`). Le composant consommateur fait
+ *        `t(def.labelKey, { defaultValue: def.label })`.
+ *      - `label` — fallback FR (utilisé si la clé i18n manque dans le
+ *        catalogue de messages, ou si l'app tourne sans next-intl).
+ *    Un composant qui affiche `def.label` directement (sans `t()`)
+ *    viole la règle i18n — utiliser `t()` partout.
+ *
+ * ⚠️ **Icônes hugeicons — indirectes** — les entrées stockent le NOM
+ *    du composant (`'CheckmarkCircle02Icon'`), PAS le composant lui-même.
+ *    Le composant consommateur (`<StatusBadge>`) fait la résolution via
+ *    un mapping explicite (`import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons'`).
+ *    Raison : importer 75 icônes dans ce fichier bundlerait ~100 KB de
+ *    hugeicons alors que chaque page n'en utilise que 3-4.
+ *
+ * ⚠️ **Statuts DB synchronisés** — ce fichier reflète TOUS les enums
+ *    `*_status`, `*_state`, `*_result`, `verification_*`, `scan_status`,
+ *    `match_status` de la base (migrations 0001–0024). Un nouveau statut
+ *    ajouté côté DB DOIT être ajouté ici, sinon il tombe dans le fallback
+ *    neutre (`tone: 'neutral'`, icône `CircleIcon`, label = la valeur
+ *    brute) — visible immédiatement en QA mais pas de crash.
+ *
+ * ⚠️ **Tons Tailwind** — les 5 tons (`neutral`, `info`, `success`,
+ *    `warning`, `danger`) sont mappés à des classes Tailwind par le
+ *    composant `<StatusBadge>` (cf. `components/common/status-badge.tsx`).
+ *    Ce fichier ne contient AUCUNE classe CSS — séparation stricte
+ *    logique (ici) / présentation (composant).
+ *
+ * Dépend de :
+ *   - rien (fichier pur de constantes — pas d'import)
+ *
+ * Utilisé par (liste non exhaustive) :
+ *   - `components/common/status-badge.tsx` — rendu `<StatusBadge />`
+ *   - `features/invoicing/tables/invoices.columns.tsx` — colonne statut
+ *   - `features/accounting/tables/entries.columns.tsx` — colonne statut
+ *   - `features/declarations/tables/cases.columns.tsx` — colonne statut
+ *   - `features/payments/tables/attempts.columns.tsx` — colonne statut
+ *   - `features/organizations/components/verification-badge.tsx` — statut
+ *   - `features/app-platform/components/install-badge.tsx` — statut
+ *   - `features/support/components/ticket-priority.tsx` — priorité
+ *   - `components/layout/notification-item.tsx` — canal (icône)
+ *
+ * Migrations d'origine :
+ *   - `0001_foundation` (user_status, verification_status, verification_result)
+ *   - `0002_identity` (pending_verification, locked, disabled, anonymized)
+ *   - `0003_organizations_access` (membership_status, grant_status)
+ *   - `0004_accounting` (entry_status, entry_kind, period_status)
+ *   - `0006_invoicing` (invoice_status, invoice_doc_type, delivery_status)
+ *   - `0007_tax_declarations` (declaration_status, obligation_status, rule_set_status)
+ *   - `0008_payments_links` (payment_status, invoice_payment_status, advance_status)
+ *   - `0009_platform` (import_status, import_row_status, transaction_match_status)
+ *   - `0018_commerce_payroll` (payroll_run_status, catalog_item_kind)
+ *   - `0020_app_platform` (app lifecycle statuses, webhook statuses)
+ *   - `0021_rls_supabase_hardening` (audit_outcome, actor_type)
+ *   - `0023_addons_marketplace` (integration statuses, api_availability, circuit_state)
+ *   - `0024_organization_marketplace` (marketplace publication state)
  */
 
+// ════════════════════════════════════════════════════════════════════════════
+// TYPES
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Ton visuel sémantique d'un statut — mappé à des classes Tailwind par
+ * `<StatusBadge>`. Cinq valeurs :
+ *
+ *   - `neutral` — état par défaut, brouillon, désactivé, archivé
+ *     (gris).
+ *   - `info` — information, en cours, actionnable côté serveur
+ *     (bleu).
+ *   - `success` — état positif, terminé, validé, actif (vert).
+ *   - `warning` — attention modérée, en attente, à surveiller
+ *     (orange/ambre).
+ *   - `danger` — erreur, échec, annulé, bloqué, expiré (rouge).
+ *
+ * ⚠️ **Ne PAS inventer de ton** — un nouveau ton nécessiterait un
+ *    mapping Tailwind dans `<StatusBadge>` ET une mise à jour du
+ *    design system. Utiliser les 5 existants.
+ */
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
-export interface StatusToneDefinition {
-  tone: StatusTone;
-  label: string;
-  /** Nom d'icône Lucide (ex: 'CheckCircle2'). */
-  icon: string;
-}
-
-const STATUS_TONES: Record<string, StatusToneDefinition> = {
-  // Comptabilité
-  draft: { tone: 'neutral', label: 'Brouillon', icon: 'FileEdit' },
-  validated: { tone: 'success', label: 'Validée', icon: 'CheckCircle2' },
-  corrected: { tone: 'warning', label: 'Corrigée', icon: 'Pencil' },
-  cancelled: { tone: 'danger', label: 'Annulée', icon: 'XCircle' },
-  // Factures
-  issued: { tone: 'info', label: 'Émise', icon: 'Send' },
-  paid: { tone: 'success', label: 'Payée', icon: 'CheckCircle2' },
-  overdue: { tone: 'danger', label: 'En retard', icon: 'AlertTriangle' },
-  // Déclarations
-  prepared: { tone: 'info', label: 'Préparée', icon: 'FileText' },
-  awaiting_review: { tone: 'warning', label: 'En attente de revue', icon: 'Clock' },
-  ready: { tone: 'info', label: 'Prête', icon: 'CheckCheck' },
-  submitting: { tone: 'warning', label: "En cours d'envoi", icon: 'Loader' },
-  submitted: { tone: 'info', label: 'Envoyée', icon: 'Send' },
-  accepted: { tone: 'success', label: 'Acceptée', icon: 'CheckCircle2' },
-  rejected: { tone: 'danger', label: 'Rejetée', icon: 'XCircle' },
-  error: { tone: 'danger', label: 'Erreur', icon: 'AlertCircle' },
-  // Obligations
-  open: { tone: 'warning', label: 'À traiter', icon: 'AlertCircle' },
-  completed: { tone: 'success', label: 'Complétée', icon: 'CheckCircle2' },
-  waived: { tone: 'neutral', label: 'Dispensée', icon: 'MinusCircle' },
-  // Paiements
-  created: { tone: 'neutral', label: 'Créé', icon: 'PlusCircle' },
-  pending: { tone: 'warning', label: 'En attente', icon: 'Clock' },
-  succeeded: { tone: 'success', label: 'Réussi', icon: 'CheckCircle2' },
-  failed: { tone: 'danger', label: 'Échoué', icon: 'XCircle' },
-  expired: { tone: 'neutral', label: 'Expiré', icon: 'Clock' },
-  refunded: { tone: 'info', label: 'Remboursé', icon: 'RotateCcw' },
-};
+/**
+ * Nom d'un composant icône hugeicons (`@hugeicons/core-free-icons`).
+ *
+ * ⚠️ **Type volontairement ouvert (`string`)** — pas d'union stricte
+ *    des 75 noms utilisés. Raison : un nouveau statut peut référencer
+ *    une icône non listée, et le consommateur (`<StatusBadge>`) fait
+ *    une résolution runtime avec fallback (`CircleIcon`) si le nom
+ *    n'existe pas dans son mapping. Une union stricte forcerait à
+ *    modifier deux fichiers à chaque ajout.
+ *
+ * ⚠️ **Convention** — le nom DOIT correspondre à l'export PascalCase
+ *    de `@hugeicons/core-free-icons` (suffixe `Icon`). Ex :
+ *    `CheckmarkCircle02Icon`, `Cancel01Icon`, `Alert02Icon`.
+ */
+export type StatusIconName = string;
 
 /**
- * Retourne le ton visuel pour un statut.
+ * Définition complète d'un ton de statut.
  *
- * @param status Statut métier (ex: 'validated', 'paid')
- * @returns Ton + libellé + icône (fallback neutre si inconnu)
+ * ⚠️ **Utiliser `labelKey` avec `t()`** — le `label` n'est qu'un
+ *    fallback FR :
+ *    ```tsx
+ *    const def = statusTone(status);
+ *    const t = useTranslations();
+ *    const label = t(def.labelKey, { defaultValue: def.label });
+ *    ```
  */
-export function statusTone(status: string): StatusToneDefinition {
-  return (
-    STATUS_TONES[status] ?? {
-      tone: 'neutral',
-      label: status,
-      icon: 'Circle',
-    }
-  );
+export interface StatusToneDefinition {
+  /** Ton visuel sémantique. */
+  tone: StatusTone;
+  /** Libellé FR (fallback si i18n indisponible). */
+  label: string;
+  /**
+   * Clé i18n complète — `statuses.<status>` pour les statuts
+   * génériques, `statuses.<entity>.<status>` pour les entity-specific.
+   */
+  labelKey: string;
+  /** Nom du composant icône hugeicons (`*Icon`). */
+  icon: StatusIconName;
 }
 
-export { STATUS_TONES };
+// ════════════════════════════════════════════════════════════════════════════
+// FALLBACK (statut inconnu)
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Fallback pour un statut absent de la carte — affiche la valeur BRUTE
+ * (celle du backend) avec un ton neutre et l'icône `CircleIcon`.
+ *
+ * ⚠️ **Visible en QA** — un statut non mappé sera immédiatement repéré
+ *    (label = `'some_new_status'` au lieu d'un texte FR). Ne PAS ignorer
+ *    ces cas en production — ajouter l'entrée dans `STATUS_TONES`.
+ */
+const FALLBACK_TONE: Omit<StatusToneDefinition, 'label' | 'labelKey'> = {
+  tone: 'neutral',
+  icon: 'CircleIcon',
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// MAP PLAT — statuts génériques et unambigus
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Table `status → définition` — couvre tous les statuts dont le sens
+ * est IDENTIQUE quel que soit le contexte métier.
+ *
+ * ⚠️ **Ordre alphabétique par groupe** — facilite la revue et la
+ *    comparaison avec les enums DB. Ne PAS dévier.
+ *
+ * ⚠️ **Les ambiguïtés (`open` / `closed`)** — voir
+ *    `STATUS_TONES_BY_ENTITY` ci-dessous. La version plat de `open`
+ *    correspond aux usages « période ouverte » / « ticket ouvert »
+ *    (info, générique).
+ */
+export const STATUS_TONES: Record<string, StatusToneDefinition> = {
+  // ══ Brouillons & workflow éditorial ═════════════════════════════════
+  draft: {
+    tone: 'neutral',
+    label: 'Brouillon',
+    labelKey: 'statuses.draft',
+    icon: 'FileEditIcon',
+  },
+
+  // ══ Validation comptable (accounting_entries.status) ════════════════
+  validated: {
+    tone: 'success',
+    label: 'Validée',
+    labelKey: 'statuses.validated',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  corrected: {
+    tone: 'warning',
+    label: 'Corrigée',
+    labelKey: 'statuses.corrected',
+    icon: 'PencilEdit02Icon',
+  },
+  posted: {
+    tone: 'success',
+    label: 'Comptabilisée',
+    labelKey: 'statuses.posted',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  reversed: {
+    tone: 'danger',
+    label: 'Extournée',
+    labelKey: 'statuses.reversed',
+    icon: 'RefreshIcon',
+  },
+
+  // ══ Facturation (invoices.status + derived) ═════════════════════════
+  issued: {
+    tone: 'info',
+    label: 'Émise',
+    labelKey: 'statuses.issued',
+    icon: 'SentIcon',
+  },
+  paid: {
+    tone: 'success',
+    label: 'Payée',
+    labelKey: 'statuses.paid',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  partially_paid: {
+    tone: 'warning',
+    label: 'Partiellement payée',
+    labelKey: 'statuses.partially_paid',
+    icon: 'Wallet02Icon',
+  },
+  overdue: {
+    tone: 'danger',
+    label: 'En retard',
+    labelKey: 'statuses.overdue',
+    icon: 'Alert02Icon',
+  },
+
+  // ══ Déclarations (declaration_cases.status) ═════════════════════════
+  prepared: {
+    tone: 'info',
+    label: 'Préparée',
+    labelKey: 'statuses.prepared',
+    icon: 'File02Icon',
+  },
+  awaiting_review: {
+    tone: 'warning',
+    label: 'En attente de revue',
+    labelKey: 'statuses.awaiting_review',
+    icon: 'Time04Icon',
+  },
+  ready: {
+    tone: 'info',
+    label: 'Prête',
+    labelKey: 'statuses.ready',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  submitting: {
+    tone: 'warning',
+    label: "En cours d'envoi",
+    labelKey: 'statuses.submitting',
+    icon: 'Loading03Icon',
+  },
+  submitted: {
+    tone: 'info',
+    label: 'Envoyée',
+    labelKey: 'statuses.submitted',
+    icon: 'SentIcon',
+  },
+  accepted: {
+    tone: 'success',
+    label: 'Acceptée',
+    labelKey: 'statuses.accepted',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  rejected: {
+    tone: 'danger',
+    label: 'Rejetée',
+    labelKey: 'statuses.rejected',
+    icon: 'Cancel01Icon',
+  },
+  error: {
+    tone: 'danger',
+    label: 'Erreur',
+    labelKey: 'statuses.error',
+    icon: 'Alert02Icon',
+  },
+
+  // ══ Génériques (période, ticket — voir overrides pour ambiguïtés) ═══
+  open: {
+    tone: 'info',
+    label: 'Ouvert',
+    labelKey: 'statuses.open',
+    icon: 'InformationCircleIcon',
+  },
+  closed: {
+    tone: 'neutral',
+    label: 'Clôturé',
+    labelKey: 'statuses.closed',
+    icon: 'StopIcon',
+  },
+  cancelled: {
+    tone: 'danger',
+    label: 'Annulé',
+    labelKey: 'statuses.cancelled',
+    icon: 'Cancel01Icon',
+  },
+
+  // ══ Utilisateur (users.status) ══════════════════════════════════════
+  pending_verification: {
+    tone: 'warning',
+    label: 'En attente de vérification',
+    labelKey: 'statuses.pending_verification',
+    icon: 'Time04Icon',
+  },
+  active: {
+    tone: 'success',
+    label: 'Actif',
+    labelKey: 'statuses.active',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  locked: {
+    tone: 'danger',
+    label: 'Verrouillé',
+    labelKey: 'statuses.locked',
+    icon: 'LockIcon',
+  },
+  disabled: {
+    tone: 'neutral',
+    label: 'Désactivé',
+    labelKey: 'statuses.disabled',
+    icon: 'CancelCircleIcon',
+  },
+  anonymized: {
+    tone: 'neutral',
+    label: 'Anonymisé',
+    labelKey: 'statuses.anonymized',
+    icon: 'UserRemove01Icon',
+  },
+
+  // ══ Membership & grants ═════════════════════════════════════════════
+  suspended: {
+    tone: 'warning',
+    label: 'Suspendu',
+    labelKey: 'statuses.suspended',
+    icon: 'StopIcon',
+  },
+  revoked: {
+    tone: 'danger',
+    label: 'Révoqué',
+    labelKey: 'statuses.revoked',
+    icon: 'Cancel01Icon',
+  },
+
+  // ══ Vérification (organization.verification_status) ═════════════════
+  to_complete: {
+    tone: 'neutral',
+    label: 'À compléter',
+    labelKey: 'statuses.to_complete',
+    icon: 'FileEditIcon',
+  },
+  in_verification: {
+    tone: 'warning',
+    label: 'En vérification',
+    labelKey: 'statuses.in_verification',
+    icon: 'Time04Icon',
+  },
+  verified: {
+    tone: 'success',
+    label: 'Vérifié',
+    labelKey: 'statuses.verified',
+    icon: 'CheckmarkBadge01Icon',
+  },
+  to_correct: {
+    tone: 'warning',
+    label: 'À corriger',
+    labelKey: 'statuses.to_correct',
+    icon: 'PencilEdit02Icon',
+  },
+  unavailable: {
+    tone: 'neutral',
+    label: 'Indisponible',
+    labelKey: 'statuses.unavailable',
+    icon: 'InformationCircleIcon',
+  },
+
+  // ══ Paiement (payment_attempts.status) ══════════════════════════════
+  created: {
+    tone: 'neutral',
+    label: 'Créé',
+    labelKey: 'statuses.created',
+    icon: 'PlusSignCircleIcon',
+  },
+  pending: {
+    tone: 'warning',
+    label: 'En attente',
+    labelKey: 'statuses.pending',
+    icon: 'Time04Icon',
+  },
+  succeeded: {
+    tone: 'success',
+    label: 'Réussi',
+    labelKey: 'statuses.succeeded',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  failed: {
+    tone: 'danger',
+    label: 'Échoué',
+    labelKey: 'statuses.failed',
+    icon: 'Cancel01Icon',
+  },
+  expired: {
+    tone: 'neutral',
+    label: 'Expiré',
+    labelKey: 'statuses.expired',
+    icon: 'Time04Icon',
+  },
+  refunded: {
+    tone: 'info',
+    label: 'Remboursé',
+    labelKey: 'statuses.refunded',
+    icon: 'RefreshIcon',
+  },
+  pending_confirmation: {
+    tone: 'warning',
+    label: 'En attente de confirmation',
+    labelKey: 'statuses.pending_confirmation',
+    icon: 'Time04Icon',
+  },
+  confirmed: {
+    tone: 'success',
+    label: 'Confirmé',
+    labelKey: 'statuses.confirmed',
+    icon: 'CheckmarkCircle02Icon',
+  },
+
+  // ══ Obligations (génériques) ════════════════════════════════════════
+  completed: {
+    tone: 'success',
+    label: 'Complété',
+    labelKey: 'statuses.completed',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  waived: {
+    tone: 'neutral',
+    label: 'Dispensé',
+    labelKey: 'statuses.waived',
+    icon: 'MinusSignCircleIcon',
+  },
+
+  // ══ Livraison (invoice_deliveries, notification_deliveries) ═════════
+  queued: {
+    tone: 'neutral',
+    label: 'En file',
+    labelKey: 'statuses.queued',
+    icon: 'Time04Icon',
+  },
+  sent: {
+    tone: 'info',
+    label: 'Envoyé',
+    labelKey: 'statuses.sent',
+    icon: 'SentIcon',
+  },
+  delivered: {
+    tone: 'success',
+    label: 'Livré',
+    labelKey: 'statuses.delivered',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  abandoned: {
+    tone: 'danger',
+    label: 'Abandonné',
+    labelKey: 'statuses.abandoned',
+    icon: 'Cancel01Icon',
+  },
+
+  // ══ Import (import_batches, import_rows) ════════════════════════════
+  uploaded: {
+    tone: 'info',
+    label: 'Téléversé',
+    labelKey: 'statuses.uploaded',
+    icon: 'Upload01Icon',
+  },
+  applied: {
+    tone: 'success',
+    label: 'Appliqué',
+    labelKey: 'statuses.applied',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  duplicate: {
+    tone: 'warning',
+    label: 'Doublon',
+    labelKey: 'statuses.duplicate',
+    icon: 'Copy01Icon',
+  },
+
+  // ══ Scan antivirus (documents.scan_status) ══════════════════════════
+  clean: {
+    tone: 'success',
+    label: 'Sain',
+    labelKey: 'statuses.clean',
+    icon: 'Shield01Icon',
+  },
+  infected: {
+    tone: 'danger',
+    label: 'Infecté',
+    labelKey: 'statuses.infected',
+    icon: 'Alert02Icon',
+  },
+
+  // ══ Rapprochement bancaire (account_transactions.match_status) ══════
+  unmatched: {
+    tone: 'warning',
+    label: 'Non rapproché',
+    labelKey: 'statuses.unmatched',
+    icon: 'Alert02Icon',
+  },
+  matched: {
+    tone: 'success',
+    label: 'Rapproché',
+    labelKey: 'statuses.matched',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  ignored: {
+    tone: 'neutral',
+    label: 'Ignoré',
+    labelKey: 'statuses.ignored',
+    icon: 'MinusSignCircleIcon',
+  },
+
+  // ══ Support (support_tickets.status) ════════════════════════════════
+  waiting_user: {
+    tone: 'warning',
+    label: 'En attente du client',
+    labelKey: 'statuses.waiting_user',
+    icon: 'Time04Icon',
+  },
+  resolved: {
+    tone: 'success',
+    label: 'Résolu',
+    labelKey: 'statuses.resolved',
+    icon: 'CheckmarkCircle02Icon',
+  },
+
+  // ══ Demandes RGPD (data_requests.status) ════════════════════════════
+  received: {
+    tone: 'info',
+    label: 'Reçue',
+    labelKey: 'statuses.received',
+    icon: 'Download01Icon',
+  },
+  in_progress: {
+    tone: 'warning',
+    label: 'En cours',
+    labelKey: 'statuses.in_progress',
+    icon: 'Loading03Icon',
+  },
+
+  // ══ Avances client (customer_advances.status) ═══════════════════════
+  exhausted: {
+    tone: 'neutral',
+    label: 'Épuisée',
+    labelKey: 'statuses.exhausted',
+    icon: 'MinusSignCircleIcon',
+  },
+
+  // ══ Jeux de règles (tax_rule_sets.status) ═══════════════════════════
+  in_validation: {
+    tone: 'warning',
+    label: 'En validation',
+    labelKey: 'statuses.in_validation',
+    icon: 'Time04Icon',
+  },
+  retired: {
+    tone: 'neutral',
+    label: 'Retiré',
+    labelKey: 'statuses.retired',
+    icon: 'Archive01Icon',
+  },
+
+  // ══ Cycle de vie application (app_listings, app_versions) ═══════════
+  in_review: {
+    tone: 'warning',
+    label: 'En revue',
+    labelKey: 'statuses.in_review',
+    icon: 'Time04Icon',
+  },
+  published: {
+    tone: 'success',
+    label: 'Publié',
+    labelKey: 'statuses.published',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  deprecated: {
+    tone: 'neutral',
+    label: 'Déprécié',
+    labelKey: 'statuses.deprecated',
+    icon: 'Archive01Icon',
+  },
+  uninstalled: {
+    tone: 'neutral',
+    label: 'Désinstallé',
+    labelKey: 'statuses.uninstalled',
+    icon: 'Delete02Icon',
+  },
+  trialing: {
+    tone: 'info',
+    label: "Période d'essai",
+    labelKey: 'statuses.trialing',
+    icon: 'Time04Icon',
+  },
+
+  // ══ Intégrations (integration_capabilities.mode, health) ════════════
+  live: {
+    tone: 'success',
+    label: 'En production',
+    labelKey: 'statuses.live',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  sandbox: {
+    tone: 'info',
+    label: 'Bac à sable',
+    labelKey: 'statuses.sandbox',
+    icon: 'FlaskConicalIcon',
+  },
+  assisted: {
+    tone: 'warning',
+    label: 'Assisté',
+    labelKey: 'statuses.assisted',
+    icon: 'UserCircleIcon',
+  },
+  half_open: {
+    tone: 'warning',
+    label: 'Disjoncteur semi-ouvert',
+    labelKey: 'statuses.half_open',
+    icon: 'Alert02Icon',
+  },
+
+  // ══ Audit (audit_events.outcome) ════════════════════════════════════
+  success: {
+    tone: 'success',
+    label: 'Succès',
+    labelKey: 'statuses.success',
+    icon: 'CheckmarkCircle02Icon',
+  },
+  denied: {
+    tone: 'danger',
+    label: 'Refusé',
+    labelKey: 'statuses.denied',
+    icon: 'Cancel01Icon',
+  },
+  failure: {
+    tone: 'danger',
+    label: 'Échec',
+    labelKey: 'statuses.failure',
+    icon: 'Cancel01Icon',
+  },
+
+  // ══ Priorité support (support_tickets.priority) ═════════════════════
+  low: {
+    tone: 'neutral',
+    label: 'Basse',
+    labelKey: 'statuses.low',
+    icon: 'ArrowDown01Icon',
+  },
+  normal: {
+    tone: 'info',
+    label: 'Normale',
+    labelKey: 'statuses.normal',
+    icon: 'EqualSignIcon',
+  },
+  high: {
+    tone: 'danger',
+    label: 'Haute',
+    labelKey: 'statuses.high',
+    icon: 'ArrowUp01Icon',
+  },
+
+  // ══ Source de confirmation (declaration_cases.confirmation_source) ══
+  manual_proof: {
+    tone: 'info',
+    label: 'Preuve manuelle',
+    labelKey: 'statuses.manual_proof',
+    icon: 'File02Icon',
+  },
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// MAP PAR ENTITÉ — overrides pour statuts ambigus
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Overrides `entity → status → définition` pour les statuts dont le SENS
+ * dépend de l'entité porteuse.
+ *
+ * ⚠️ **Pourquoi `open` est ambigu** :
+ *      - `fiscal_year.open` / `accounting_period.open` = « Ouvert »
+ *        (info, prêt à recevoir des écritures) ;
+ *      - `organization_obligation.open` = « À traiter » (warning,
+ *        actionnable par l'utilisateur) ;
+ *      - `customer_advance.open` = « Disponible » (info, solde
+ *        utilisable) ;
+ *      - `integration_health.state = 'open'` = « Disjoncteur ouvert »
+ *        (danger, service en panne) ;
+ *      - `support_ticket.open` = « Ouvert » (info, demande active).
+ *
+ *    Idem pour `closed` (`integration_health.closed` = sain, pas fermé).
+ *
+ * ⚠️ **Usage** — `statusToneFor(entity, status)` consulte cette map
+ *    EN PREMIER, puis retombe sur `STATUS_TONES`. Sans `entity`,
+ *    `statusTone(status)` utilise uniquement la map plate.
+ */
+export const STATUS_TONES_BY_ENTITY: Record<string, Record<string, StatusToneDefinition>> = {
+  organization_obligation: {
+    open: {
+      tone: 'warning',
+      label: 'À traiter',
+      labelKey: 'statuses.organization_obligation.open',
+      icon: 'Alert02Icon',
+    },
+  },
+
+  customer_advance: {
+    open: {
+      tone: 'info',
+      label: 'Disponible',
+      labelKey: 'statuses.customer_advance.open',
+      icon: 'Wallet02Icon',
+    },
+  },
+
+  integration_health: {
+    open: {
+      tone: 'danger',
+      label: 'Disjoncteur ouvert',
+      labelKey: 'statuses.integration_health.open',
+      icon: 'Alert02Icon',
+    },
+    closed: {
+      tone: 'success',
+      label: 'Fermé (sain)',
+      labelKey: 'statuses.integration_health.closed',
+      icon: 'CheckmarkCircle02Icon',
+    },
+    half_open: {
+      tone: 'warning',
+      label: 'Disjoncteur semi-ouvert',
+      labelKey: 'statuses.integration_health.half_open',
+      icon: 'Alert02Icon',
+    },
+  },
+
+  support_ticket: {
+    open: {
+      tone: 'info',
+      label: 'Ouvert',
+      labelKey: 'statuses.support_ticket.open',
+      icon: 'Message01Icon',
+    },
+  },
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// ACCESSEURS
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Retourne la définition d'un statut — **lookup plat** (sans contexte
+ * d'entité).
+ *
+ * ⚠️ **Pour les statuts ambigus** (`open`, `closed`), préférer
+ *    `statusToneFor(entity, status)` qui donne une sémantique
+ *    correcte. Cette fonction retourne la version GÉNÉRIQUE de
+ *    `STATUS_TONES`.
+ *
+ * @param status - Valeur de statut (sortie backend, ex. `'draft'`).
+ * @returns La définition (ton, label, labelKey, icon). Fallback neutre
+ *          (`label = status brut`, icône `CircleIcon`) si inconnu.
+ *
+ * @example Server Component — badge sans entité
+ *   ```tsx
+ *   <StatusBadge {...statusTone('paid')} />
+ *   ```
+ */
+export function statusTone(status: string): StatusToneDefinition {
+  const def = STATUS_TONES[status];
+  if (def) return def;
+
+  return {
+    ...FALLBACK_TONE,
+    label: status,
+    labelKey: `statuses.${status}`,
+  };
+}
+
+/**
+ * Retourne la définition d'un statut — **lookup entity-aware**.
+ *
+ * ⚠️ **Ordre de résolution** :
+ *      1. `STATUS_TONES_BY_ENTITY[entity]?.[status]` (override
+ *         entity-specific) ;
+ *      2. `STATUS_TONES[status]` (map plat générique) ;
+ *      3. fallback neutre.
+ *
+ * ⚠️ **`entity` DOIT être le nom de table snake_case** —
+ *    `'organization_obligation'`, `'integration_health'`,
+ *    `'customer_advance'`, `'support_ticket'`. Les autres entités
+ *    n'ont pas d'override (le lookup plat suffit).
+ *
+ * @param entity - Nom de table snake_case (ex. `'support_ticket'`).
+ * @param status - Valeur de statut (ex. `'open'`).
+ * @returns La définition résolue.
+ *
+ * @example Server Component — badge d'obligation
+ *   ```tsx
+ *   <StatusBadge {...statusToneFor('organization_obligation', obligation.status)} />
+ *   // → tone: 'warning', label: 'À traiter'
+ *   ```
+ *
+ * @example Server Component — badge de ticket
+ *   ```tsx
+ *   <StatusBadge {...statusToneFor('support_ticket', ticket.status)} />
+ *   // → tone: 'info', label: 'Ouvert', icône message
+ *   ```
+ */
+export function statusToneFor(entity: string, status: string): StatusToneDefinition {
+  const entityMap = STATUS_TONES_BY_ENTITY[entity];
+  const def = entityMap?.[status];
+  if (def) return def;
+  return statusTone(status);
+}

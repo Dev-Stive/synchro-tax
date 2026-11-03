@@ -118,7 +118,7 @@ export class PasswordResetUseCase {
     const channel = input.email ? 'email' : 'phone';
     const target = input.email ?? input.phoneE164 ?? '';
 
-    const { code } = await this.challenges.createChallenge(userCtx, {
+    const { code } = await this.challenges.create(userCtx, {
       userId: user.id,
       channel,
       target,
@@ -163,9 +163,7 @@ export class PasswordResetUseCase {
     }
 
     // 2. Vérification du challenge (purpose = password_reset uniquement)
-    await this.challenges.verifyChallenge(ctx, user.id, input.code, [
-      'password_reset',
-    ]);
+    await this.challenges.verify(ctx, user.id, input.code, ['password_reset']);
 
     // 3. Politique + hash
     this.password.validate(input.newPassword);

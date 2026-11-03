@@ -125,7 +125,7 @@ export class VerificationChallengesService {
    * @param input Identité cible + purpose
    * @returns `{ challengeId, code }` — le code en clair à envoyer
    */
-  async createChallenge(
+  async create(
     ctx: TenantContext,
     input: CreateChallengeInput,
   ): Promise<{ challengeId: string; code: string }> {
@@ -184,7 +184,7 @@ export class VerificationChallengesService {
    * @param allowedPurposes Purposes acceptées pour cet endpoint
    * @returns `{ purpose }` — la purpose du challenge consommé
    */
-  async verifyChallenge(
+  async verify(
     ctx: TenantContext,
     userId: string,
     code: string,

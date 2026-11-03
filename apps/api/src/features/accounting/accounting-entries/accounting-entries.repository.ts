@@ -171,7 +171,7 @@ export interface CreatePreparedAccountingEntryInput {
   createdBy: string;
   kind: AccountingEntryKind;
   entryDate: string;
-  amount: number;
+  amount: string;
   currency: string;
   categoryId: string;
   description: string;

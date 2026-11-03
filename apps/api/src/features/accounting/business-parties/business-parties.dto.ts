@@ -87,6 +87,15 @@
  *        trigger — le client peut le lire dans la réponse pour
  *        détecter un changement ultérieur.
  *
+ * ⚠️ **`type: String` sur les champs `string | null`** — indispensable
+ *    pour que `@nestjs/swagger` génère `{ type: "string", nullable: true }`
+ *    au lieu de `{ nullable: true }` (qui devient `Record<string, never>`
+ *    dans `openapi.json` puis dans `@workspace/contracts`). Tous les
+ *    champs nullables (`phone`, `email`, `city`, `address`, `logoUrl`,
+ *    `taxIdentifier`, `taxIdentifierScheme`, `countryCode`, `notes`,
+ *    `userId`, `signupSource`, `invitedBy`, `signupAt`, `archivedAt`,
+ *    `nextCursor`) portent explicitement `type: String`.
+ *
  * Dépend de :
  *   - `zod` (validation runtime — source de vérité)
  *   - `@nestjs/swagger` (ApiProperty / ApiPropertyOptional — OpenAPI)
@@ -128,30 +137,35 @@ import { z } from 'zod';
  * `business_parties_signup_source_check` (CHECK DB accepte NULL + ces
  * 5 valeurs).
  */
-export const SIGNUP_SOURCES = [
+export const SIGNUP_SOURCES: readonly [
   'landing',
   'marketplace',
   'invitation',
   'manual',
   'import',
-] as const;
+] = ['landing', 'marketplace', 'invitation', 'manual', 'import'] as const;
+
+/**
+ * Type union des origines de rattachement. Dérivé de `SIGNUP_SOURCES`
+ * — un ajout dans le tuple propage automatiquement le type.
+ */
 export type SignupSource = (typeof SIGNUP_SOURCES)[number];
 
 /**
  * Bornes du `name` — alignées sur `business_parties_name_check`
  * (`char_length(btrim(name)) BETWEEN 1 AND 250`).
  */
-export const BUSINESS_PARTY_NAME_MIN = 1;
-export const BUSINESS_PARTY_NAME_MAX = 250;
+export const BUSINESS_PARTY_NAME_MIN: number = 1;
+export const BUSINESS_PARTY_NAME_MAX: number = 250;
 
 /**
  * Bornes libres pour `city` / `address` / `notes` — pas de contrainte
  * DB (juste `text`), plafonds applicatifs pour éviter les payloads
  * volumineux.
  */
-export const BUSINESS_PARTY_CITY_MAX = 120;
-export const BUSINESS_PARTY_ADDRESS_MAX = 500;
-export const BUSINESS_PARTY_NOTES_MAX = 2000;
+export const BUSINESS_PARTY_CITY_MAX: number = 120;
+export const BUSINESS_PARTY_ADDRESS_MAX: number = 500;
+export const BUSINESS_PARTY_NOTES_MAX: number = 2000;
 
 /**
  * Regex du `tax_identifier` — alignée sur `business_parties_niu_check`
@@ -159,40 +173,48 @@ export const BUSINESS_PARTY_NOTES_MAX = 2000;
  * `^[A-Z0-9]{5,30}$`. Le Zod applique `.toUpperCase()` avant la
  * validation pour accepter n'importe quelle casse côté client.
  */
-export const TAX_IDENTIFIER_REGEX = /^[A-Z0-9]{5,30}$/;
+export const TAX_IDENTIFIER_REGEX: RegExp = /^[A-Z0-9]{5,30}$/;
 
 /**
  * Regex du `phone` — alignée sur `business_parties_phone_check`
  * (`^\+[1-9][0-9]{7,14}$`). Format E.164 strict.
  */
-export const PHONE_E164_REGEX = /^\+[1-9][0-9]{7,14}$/;
+export const PHONE_E164_REGEX: RegExp = /^\+[1-9][0-9]{7,14}$/;
 
 /**
  * Regex d'une URL HTTPS — alignée sur `business_parties_logo_url_check`
  * (`logo_url ~ '^https://'`).
  */
-export const HTTPS_URL_REGEX = /^https:\/\//;
+export const HTTPS_URL_REGEX: RegExp = /^https:\/\//;
 
 /**
  * Regex d'un code pays ISO 3166-1 alpha-2 — alignée sur les CHECKs de
  * `countries.code`.
  */
-export const COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
+export const COUNTRY_CODE_REGEX: RegExp = /^[A-Z]{2}$/;
 
 /**
  * Bornes `country_code` / `tax_identifier_scheme` — vérifiées
  * uniquement via la FK DB ; le Zod fait un `max` pour éviter les
  * payloads volumineux.
  */
-export const COUNTRY_CODE_LENGTH = 2;
-export const SCHEME_CODE_MAX = 60;
+export const COUNTRY_CODE_LENGTH: number = 2;
+export const SCHEME_CODE_MAX: number = 60;
 
 /**
  * Pagination keyset `(created_at DESC, id DESC)`. `limit` borné
  * (plafond global du projet 200).
+ *
+ * ⚠️ **Constante partagée entre schémas** — le `PAGINATION_SCHEMA`
+ *    inline évite de dupliquer les règles `limit`/`cursor` sur chaque
+ *    `List*QuerySchema` de la feature. Si un besoin diverge, créer un
+ *    schéma dédié.
  */
-const PAGINATION_SCHEMA = {
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+const PAGINATION_SCHEMA: {
+  limit: z.ZodDefault<z.ZodNumber>;
+  cursor: z.ZodOptional<z.ZodString>;
+} = {
+  limit: z.number().int().min(1).max(200).default(50),
   cursor: z.string().optional(),
 };
 
@@ -214,29 +236,52 @@ const PAGINATION_SCHEMA = {
  */
 export const ListBusinessPartiesQuerySchema = z
   .object({
+    /** Nombre max de résultats par page (1–200, défaut 50). */
     limit: PAGINATION_SCHEMA.limit,
+    /** Curseur opaque base64url de la page précédente. */
     cursor: PAGINATION_SCHEMA.cursor,
+    /**
+     * Filtrer par rôle client. Accepte `boolean` ou `'true'`/`'false'`
+     * (transform → boolean). Absent = pas de filtre.
+     */
     isCustomer: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
       .optional(),
+    /**
+     * Filtrer par rôle fournisseur. Accepte `boolean` ou
+     * `'true'`/`'false'` (transform → boolean). Absent = pas de filtre.
+     */
     isSupplier: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
       .optional(),
+    /**
+     * Inclure les tiers archivés. Défaut `false` (seuls les tiers
+     * actifs sont listés). Accepte `boolean` ou `'true'`/`'false'`.
+     */
     includeArchived: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
       .optional(),
+    /**
+     * Filtrer par présence d'un compte lié (`userId != null`).
+     * Accepte `boolean` ou `'true'`/`'false'`. Absent = pas de filtre.
+     */
     hasUser: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
       .optional(),
+    /** Recherche ILIKE sur `name` (index trigram activé). 1–100 chars. */
     q: z.string().trim().min(1).max(100).optional(),
+    /** Filtrer par code pays ISO 3166-1 alpha-2 (2 lettres majuscules). */
     countryCode: z.string().regex(COUNTRY_CODE_REGEX).optional(),
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/accounting/business-parties`.
+ */
 export type ListBusinessPartiesQuery = z.infer<
   typeof ListBusinessPartiesQuerySchema
 >;
@@ -262,19 +307,37 @@ export type ListBusinessPartiesQuery = z.infer<
  */
 export const CreateBusinessPartySchema = z
   .object({
+    /**
+     * Nom affiché du tiers (raison sociale, nom commercial ou nom du
+     * contact). 1–250 chars après trim.
+     */
     name: z
       .string()
       .trim()
       .min(BUSINESS_PARTY_NAME_MIN)
       .max(BUSINESS_PARTY_NAME_MAX),
+    /**
+     * Client facturable. Défaut `false`. Au moins un de `isCustomer` /
+     * `isSupplier` doit être vrai (contrainte `business_parties_has_role`).
+     */
     isCustomer: z.boolean().default(false),
+    /**
+     * Fournisseur. Défaut `false`. Au moins un de `isCustomer` /
+     * `isSupplier` doit être vrai.
+     */
     isSupplier: z.boolean().default(false),
+    /**
+     * Téléphone au format E.164. `null` = non renseigné.
+     */
     phone: z
       .string()
       .trim()
       .regex(PHONE_E164_REGEX, 'Format E.164 attendu (ex. +237612345678)')
       .nullable()
       .optional(),
+    /**
+     * Email (forcé en minuscules). `null` = non renseigné.
+     */
     email: z
       .string()
       .trim()
@@ -282,19 +345,33 @@ export const CreateBusinessPartySchema = z
       .pipe(z.string().email())
       .nullable()
       .optional(),
+    /**
+     * Ville. `null` = non renseignée.
+     */
     city: z.string().trim().max(BUSINESS_PARTY_CITY_MAX).nullable().optional(),
+    /**
+     * Adresse postale complète. `null` = non renseignée.
+     */
     address: z
       .string()
       .trim()
       .max(BUSINESS_PARTY_ADDRESS_MAX)
       .nullable()
       .optional(),
+    /**
+     * URL HTTPS du logo du tiers. `null` = pas de logo.
+     */
     logoUrl: z
       .string()
       .trim()
       .regex(HTTPS_URL_REGEX, 'URL HTTPS attendue')
       .nullable()
       .optional(),
+    /**
+     * Identifiant fiscal (NIU ou équivalent). UPPERCASE forcé.
+     * Doit être accompagné de `taxIdentifierScheme` (contrainte
+     * `business_parties_identifier_pair`). `null` = pas d'identifiant.
+     */
     taxIdentifier: z
       .string()
       .trim()
@@ -305,13 +382,23 @@ export const CreateBusinessPartySchema = z
       )
       .nullable()
       .optional(),
+    /**
+     * Schéma d'identifiant fiscal (FK `identifier_schemes.code`).
+     * Requis si `taxIdentifier` est fourni. `null` = pas de schéma.
+     */
     taxIdentifierScheme: z
       .string()
       .trim()
       .max(SCHEME_CODE_MAX)
       .nullable()
       .optional(),
+    /**
+     * Code pays ISO 3166-1 alpha-2. `null` = non renseigné.
+     */
     countryCode: z.string().regex(COUNTRY_CODE_REGEX).nullable().optional(),
+    /**
+     * Notes libres sur le tiers. `null` = pas de notes.
+     */
     notes: z
       .string()
       .trim()
@@ -343,6 +430,9 @@ export const CreateBusinessPartySchema = z
     }
   });
 
+/**
+ * Type inféré du corps de `POST /v1/accounting/business-parties`.
+ */
 export type CreateBusinessPartyDto = z.infer<typeof CreateBusinessPartySchema>;
 
 /**
@@ -370,15 +460,34 @@ export type CreateBusinessPartyDto = z.infer<typeof CreateBusinessPartySchema>;
  */
 export const UpdateBusinessPartySchema = z
   .object({
+    /**
+     * Nouveau nom affiché. 1–250 chars après trim. Omis = pas d'UPDATE.
+     */
     name: z
       .string()
       .trim()
       .min(BUSINESS_PARTY_NAME_MIN)
       .max(BUSINESS_PARTY_NAME_MAX)
       .optional(),
+    /**
+     * Nouveau statut client. Omis = pas d'UPDATE. La combinaison
+     * finale doit rester ≥ 1 vrai entre `isCustomer` / `isSupplier`.
+     */
     isCustomer: z.boolean().optional(),
+    /**
+     * Nouveau statut fournisseur. Omis = pas d'UPDATE. La combinaison
+     * finale doit rester ≥ 1 vrai.
+     */
     isSupplier: z.boolean().optional(),
+    /**
+     * Nouveau téléphone E.164. `null` retire la valeur. Omis = pas
+     * d'UPDATE.
+     */
     phone: z.string().trim().regex(PHONE_E164_REGEX).nullable().optional(),
+    /**
+     * Nouvel email (forcé en minuscules). `null` retire la valeur.
+     * Omis = pas d'UPDATE.
+     */
     email: z
       .string()
       .trim()
@@ -386,14 +495,29 @@ export const UpdateBusinessPartySchema = z
       .pipe(z.string().email())
       .nullable()
       .optional(),
+    /**
+     * Nouvelle ville. `null` retire la valeur. Omis = pas d'UPDATE.
+     */
     city: z.string().trim().max(BUSINESS_PARTY_CITY_MAX).nullable().optional(),
+    /**
+     * Nouvelle adresse. `null` retire la valeur. Omis = pas d'UPDATE.
+     */
     address: z
       .string()
       .trim()
       .max(BUSINESS_PARTY_ADDRESS_MAX)
       .nullable()
       .optional(),
+    /**
+     * Nouvelle URL logo (HTTPS). `null` retire la valeur. Omis = pas
+     * d'UPDATE.
+     */
     logoUrl: z.string().trim().regex(HTTPS_URL_REGEX).nullable().optional(),
+    /**
+     * Nouvel identifiant fiscal (UPPERCASE). `null` retire la valeur
+     * (le schéma doit aussi être null — contrainte DB). Omis = pas
+     * d'UPDATE.
+     */
     taxIdentifier: z
       .string()
       .trim()
@@ -401,23 +525,42 @@ export const UpdateBusinessPartySchema = z
       .regex(TAX_IDENTIFIER_REGEX)
       .nullable()
       .optional(),
+    /**
+     * Nouveau schéma d'identifiant fiscal. `null` retire la valeur.
+     * Omis = pas d'UPDATE.
+     */
     taxIdentifierScheme: z
       .string()
       .trim()
       .max(SCHEME_CODE_MAX)
       .nullable()
       .optional(),
+    /**
+     * Nouveau code pays ISO 3166-1 alpha-2. `null` retire la valeur.
+     * Omis = pas d'UPDATE.
+     */
     countryCode: z.string().regex(COUNTRY_CODE_REGEX).nullable().optional(),
+    /**
+     * Nouvelles notes. `null` retire la valeur. Omis = pas d'UPDATE.
+     */
     notes: z
       .string()
       .trim()
       .max(BUSINESS_PARTY_NOTES_MAX)
       .nullable()
       .optional(),
+    /**
+     * Version attendue de la ligne (verrou optimiste). Si fourni et que
+     * la version ne correspond plus → 409 Conflict. Si omis,
+     * last-write-wins (V1).
+     */
     rowVersion: z.coerce.number().int().min(1).optional(),
   })
   .strict();
 
+/**
+ * Type inféré du corps de `PATCH /v1/accounting/business-parties/:id`.
+ */
 export type UpdateBusinessPartyDto = z.infer<typeof UpdateBusinessPartySchema>;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -427,8 +570,18 @@ export type UpdateBusinessPartyDto = z.infer<typeof UpdateBusinessPartySchema>;
 /**
  * Réponse publique d'un tiers — **complète** (tous champs métier, y
  * compris nullables pour la traçabilité).
+ *
+ * ⚠️ **`type: String` sur chaque champ `string | null`** — sans lui,
+ *    `@nestjs/swagger` (via `emitDecoratorMetadata`) résout le type TS
+ *    `string | null` en `Object`, ce qui produit `{ nullable: true }`
+ *    sans `type` → `openapi-typescript` génère `Record<string, never>`
+ *    → le frontend perd le type `string`. Tous les champs nullables de
+ *    cette classe portent explicitement `type: String`.
  */
 export class BusinessPartyResponse {
+  /**
+   * UUID du tiers.
+   */
   @ApiProperty({
     description: 'UUID du tiers.',
     format: 'uuid',
@@ -436,6 +589,10 @@ export class BusinessPartyResponse {
   })
   id!: string;
 
+  /**
+   * UUID de l'organisation propriétaire. Déduit de
+   * `ctx.organizationId` à la création, immuable.
+   */
   @ApiProperty({
     description:
       'UUID de l’organisation propriétaire. Déduit de ' +
@@ -444,6 +601,10 @@ export class BusinessPartyResponse {
   })
   organizationId!: string;
 
+  /**
+   * Nom affiché du tiers (raison sociale, nom commercial ou nom du
+   * contact). 1–250 chars.
+   */
   @ApiProperty({
     description:
       'Nom affiché du tiers (raison sociale, nom commercial ou nom du contact).',
@@ -453,6 +614,10 @@ export class BusinessPartyResponse {
   })
   name!: string;
 
+  /**
+   * Vrai si le tiers peut être facturé (client). Un tiers peut être à
+   * la fois client et fournisseur.
+   */
   @ApiProperty({
     description:
       'Vrai si le tiers peut être facturé (client). Un tiers peut être ' +
@@ -461,79 +626,125 @@ export class BusinessPartyResponse {
   })
   isCustomer!: boolean;
 
+  /**
+   * Vrai si le tiers est un fournisseur.
+   */
   @ApiProperty({
     description: 'Vrai si le tiers est un fournisseur.',
     example: false,
   })
   isSupplier!: boolean;
 
+  /**
+   * Téléphone au format E.164. `null` = non renseigné.
+   */
   @ApiPropertyOptional({
     description: 'Téléphone au format E.164.',
     nullable: true,
+    type: String,
     example: '+237612345678',
   })
   phone!: string | null;
 
+  /**
+   * Email (forcé en minuscules). `null` = non renseigné.
+   */
   @ApiPropertyOptional({
     description: 'Email (forcé en minuscules).',
     format: 'email',
     nullable: true,
+    type: String,
     example: 'contact@atelier-nguemo.cm',
   })
   email!: string | null;
 
+  /**
+   * Ville. `null` = non renseignée.
+   */
   @ApiPropertyOptional({
     description: 'Ville.',
     nullable: true,
+    type: String,
     example: 'Douala',
   })
   city!: string | null;
 
+  /**
+   * Adresse postale complète. `null` = non renseignée.
+   */
   @ApiPropertyOptional({
     description: 'Adresse postale complète.',
     nullable: true,
+    type: String,
     example: '12 rue de la Réunification, Bonapriso',
   })
   address!: string | null;
 
+  /**
+   * URL HTTPS du logo du tiers. `null` = pas de logo.
+   */
   @ApiPropertyOptional({
     description: 'URL HTTPS du logo du tiers.',
     nullable: true,
+    type: String,
   })
   logoUrl!: string | null;
 
+  /**
+   * Identifiant fiscal (NIU ou équivalent). UPPERCASE. Toujours
+   * accompagné de `taxIdentifierScheme`.
+   */
   @ApiPropertyOptional({
     description:
       'Identifiant fiscal (NIU ou équivalent). UPPERCASE. Toujours ' +
       'accompagné de `taxIdentifierScheme`.',
     nullable: true,
+    type: String,
     pattern: '^[A-Z0-9]{5,30}$',
     example: 'P012345678912M',
   })
   taxIdentifier!: string | null;
 
+  /**
+   * Schéma d'identifiant fiscal (FK `identifier_schemes.code`).
+   * Toujours accompagné de `taxIdentifier`.
+   */
   @ApiPropertyOptional({
     description:
       'Schéma d’identifiant fiscal (FK `identifier_schemes.code`). ' +
       'Toujours accompagné de `taxIdentifier`.',
     nullable: true,
+    type: String,
     example: 'cm_niu',
   })
   taxIdentifierScheme!: string | null;
 
+  /**
+   * Code pays ISO 3166-1 alpha-2. `null` = non renseigné.
+   */
   @ApiPropertyOptional({
     description: 'Code pays ISO 3166-1 alpha-2.',
     nullable: true,
+    type: String,
     example: 'CM',
   })
   countryCode!: string | null;
 
+  /**
+   * Notes libres sur le tiers. `null` = pas de notes.
+   */
   @ApiPropertyOptional({
     description: 'Notes libres sur le tiers.',
     nullable: true,
+    type: String,
   })
   notes!: string | null;
 
+  /**
+   * UUID du compte applicatif lié à ce tiers (portail client /
+   * fournisseur). `null` pour un tiers saisi manuellement par un
+   * admin (aucun compte associé). **Immuable** une fois posé.
+   */
   @ApiPropertyOptional({
     description:
       'UUID du compte applicatif lié à ce tiers (portail client / ' +
@@ -541,9 +752,15 @@ export class BusinessPartyResponse {
       'admin (aucun compte associé). **Immuable** une fois posé.',
     format: 'uuid',
     nullable: true,
+    type: String,
   })
   userId!: string | null;
 
+  /**
+   * Origine du rattachement du compte à ce tiers. `null` si
+   * `userId = null`. Valeurs : `landing`, `marketplace`, `invitation`,
+   * `manual`, `import`.
+   */
   @ApiPropertyOptional({
     description:
       'Origine du rattachement du compte à ce tiers. `null` si ' +
@@ -551,40 +768,62 @@ export class BusinessPartyResponse {
       '`manual`, `import`.',
     enum: SIGNUP_SOURCES,
     nullable: true,
+    type: String,
     example: 'invitation',
   })
   signupSource!: SignupSource | null;
 
+  /**
+   * UUID du staff qui a émis l'invitation, si `signupSource =
+   * 'invitation'`. `null` sinon.
+   */
   @ApiPropertyOptional({
     description:
       'UUID du staff qui a émis l’invitation, si `signupSource = ' +
       'invitation`. `null` sinon.',
     format: 'uuid',
     nullable: true,
+    type: String,
   })
   invitedBy!: string | null;
 
+  /**
+   * Date de liaison du compte à ce tiers (ISO 8601). `null` si
+   * `userId = null`.
+   */
   @ApiPropertyOptional({
     description:
       'Date de liaison du compte à ce tiers (datetime ISO). `null` si ' +
       '`userId = null`.',
     format: 'date-time',
     nullable: true,
+    type: String,
   })
   signupAt!: string | null;
 
+  /**
+   * Date et heure de création (UTC, ISO 8601).
+   */
   @ApiProperty({
     description: 'Date et heure de création (UTC).',
     format: 'date-time',
   })
   createdAt!: string;
 
+  /**
+   * Date et heure de la dernière modification (UTC, ISO 8601).
+   */
   @ApiProperty({
     description: 'Date et heure de la dernière modification (UTC).',
     format: 'date-time',
   })
   updatedAt!: string;
 
+  /**
+   * Date d'archivage (soft-delete). `null` tant que le tiers est actif.
+   * Un tiers archivé reste lisible (factures historiques) mais est
+   * exclu de `list` par défaut.
+   */
   @ApiPropertyOptional({
     description:
       'Date d’archivage (soft-delete). `null` tant que le tiers est ' +
@@ -592,9 +831,14 @@ export class BusinessPartyResponse {
       'mais est exclu de `list` par défaut.',
     format: 'date-time',
     nullable: true,
+    type: String,
   })
   archivedAt!: string | null;
 
+  /**
+   * Version de la ligne, incrémentée à chaque modification (verrou
+   * optimiste — voir `bump_row_version`).
+   */
   @ApiProperty({
     description:
       'Version de la ligne, incrémentée à chaque modification ' +
@@ -609,18 +853,27 @@ export class BusinessPartyResponse {
  * Réponse paginée de `GET /v1/accounting/business-parties`.
  */
 export class ListBusinessPartiesResponseDto {
+  /**
+   * Liste des tiers de la page courante.
+   */
   @ApiProperty({
     description: 'Liste des tiers de la page courante.',
     type: [BusinessPartyResponse],
   })
   items!: BusinessPartyResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante. `null` si dernière
+   * page. Encodage interne : `{c: ISO, i: uuid}` (clé composite
+   * `createdAt` + `id`).
+   */
   @ApiPropertyOptional({
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
       'dernière page. Encodage interne : `{c: ISO, i: uuid}` (clé ' +
       'composite `createdAt` + `id`).',
     nullable: true,
+    type: String,
     example: 'eyJjIjoiMjAyNi0wMS0xNVQwODowMDowMFoiLCJpIjoiLi4uIn0',
   })
   nextCursor!: string | null;
@@ -632,8 +885,19 @@ export class ListBusinessPartiesResponseDto {
 
 /**
  * Corps OpenAPI de `POST /v1/accounting/business-parties`.
+ *
+ * Miroir de `CreateBusinessPartySchema` pour Swagger. Les décorateurs
+ * class-validator servent UNIQUEMENT à la doc OpenAPI — la validation
+ * runtime est faite par le schéma Zod via `ZodValidationPipe`.
+ *
+ * ⚠️ **`type: String` sur chaque champ `string | null`** — même raison
+ *    que pour `BusinessPartyResponse` (voir ce JSDoc). Sans le fix,
+ *    `openapi-typescript` génère `Record<string, never>` côté frontend.
  */
 export class CreateBusinessPartyRequest {
+  /**
+   * Nom affiché du tiers. 1–250 chars après trim.
+   */
   @ApiProperty({
     description: 'Nom affiché du tiers.',
     minLength: BUSINESS_PARTY_NAME_MIN,
@@ -645,6 +909,10 @@ export class CreateBusinessPartyRequest {
   @MaxLength(BUSINESS_PARTY_NAME_MAX)
   name!: string;
 
+  /**
+   * Client facturable. Au moins un de `isCustomer` / `isSupplier` doit
+   * être vrai (défaut `false`).
+   */
   @ApiPropertyOptional({
     description:
       'Client facturable. Au moins un de `isCustomer` / `isSupplier` ' +
@@ -656,6 +924,10 @@ export class CreateBusinessPartyRequest {
   @IsBoolean()
   isCustomer?: boolean;
 
+  /**
+   * Fournisseur. Au moins un de `isCustomer` / `isSupplier` doit être
+   * vrai.
+   */
   @ApiPropertyOptional({
     description:
       'Fournisseur. Au moins un de `isCustomer` / `isSupplier` doit ' +
@@ -667,93 +939,131 @@ export class CreateBusinessPartyRequest {
   @IsBoolean()
   isSupplier?: boolean;
 
+  /**
+   * Téléphone au format E.164. `null` = non renseigné.
+   */
   @ApiPropertyOptional({
     description: 'Téléphone au format E.164.',
     pattern: '^\\+[1-9][0-9]{7,14}$',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(PHONE_E164_REGEX)
   phone?: string | null;
 
+  /**
+   * Email (forcé en minuscules). `null` = non renseigné.
+   */
   @ApiPropertyOptional({
     description: 'Email (forcé en minuscules).',
     format: 'email',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   email?: string | null;
 
+  /**
+   * Ville. `null` = non renseignée.
+   */
   @ApiPropertyOptional({
     description: 'Ville.',
     maxLength: BUSINESS_PARTY_CITY_MAX,
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @MaxLength(BUSINESS_PARTY_CITY_MAX)
   city?: string | null;
 
+  /**
+   * Adresse postale complète. `null` = non renseignée.
+   */
   @ApiPropertyOptional({
     description: 'Adresse postale complète.',
     maxLength: BUSINESS_PARTY_ADDRESS_MAX,
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @MaxLength(BUSINESS_PARTY_ADDRESS_MAX)
   address?: string | null;
 
+  /**
+   * URL HTTPS du logo. `null` = pas de logo.
+   */
   @ApiPropertyOptional({
     description: 'URL HTTPS du logo.',
     pattern: '^https://',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(HTTPS_URL_REGEX)
   logoUrl?: string | null;
 
+  /**
+   * Identifiant fiscal (NIU, RCCM…). UPPERCASE forcé. Doit être
+   * accompagné de `taxIdentifierScheme`. `null` = pas d'identifiant.
+   */
   @ApiPropertyOptional({
     description:
       'Identifiant fiscal (NIU, RCCM…). UPPERCASE forcé. Doit être ' +
       'accompagné de `taxIdentifierScheme`.',
     pattern: '^[A-Z0-9]{5,30}$',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(TAX_IDENTIFIER_REGEX)
   taxIdentifier?: string | null;
 
+  /**
+   * Schéma d'identifiant fiscal (FK `identifier_schemes.code`). Requis
+   * si `taxIdentifier` est fourni. `null` = pas de schéma.
+   */
   @ApiPropertyOptional({
     description:
       'Schéma d’identifiant fiscal (FK `identifier_schemes.code`). ' +
       'Requis si `taxIdentifier` est fourni.',
     maxLength: SCHEME_CODE_MAX,
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @MaxLength(SCHEME_CODE_MAX)
   taxIdentifierScheme?: string | null;
 
+  /**
+   * Code pays ISO 3166-1 alpha-2. `null` = non renseigné.
+   */
   @ApiPropertyOptional({
     description: 'Code pays ISO 3166-1 alpha-2.',
     pattern: '^[A-Z]{2}$',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(COUNTRY_CODE_REGEX)
   countryCode?: string | null;
 
+  /**
+   * Notes libres. `null` = pas de notes.
+   */
   @ApiPropertyOptional({
     description: 'Notes libres.',
     maxLength: BUSINESS_PARTY_NOTES_MAX,
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
@@ -763,8 +1073,14 @@ export class CreateBusinessPartyRequest {
 
 /**
  * Corps OpenAPI de `PATCH /v1/accounting/business-parties/:id`.
+ *
+ * Miroir de `UpdateBusinessPartySchema` pour Swagger. Les champs
+ * `string | null` portent `type: String` (même raison que ci-dessus).
  */
 export class UpdateBusinessPartyRequest {
+  /**
+   * Nouveau nom. 1–250 chars après trim. Omis = pas d'UPDATE.
+   */
   @ApiPropertyOptional({
     description: 'Nouveau nom.',
     minLength: BUSINESS_PARTY_NAME_MIN,
@@ -776,90 +1092,156 @@ export class UpdateBusinessPartyRequest {
   @MaxLength(BUSINESS_PARTY_NAME_MAX)
   name?: string;
 
+  /**
+   * Nouveau statut client. Omis = pas d'UPDATE. La combinaison finale
+   * doit rester ≥ 1 vrai entre `isCustomer` / `isSupplier`.
+   */
   @ApiPropertyOptional({ description: 'Client facturable.' })
   @IsOptional()
   @IsBoolean()
   isCustomer?: boolean;
 
+  /**
+   * Nouveau statut fournisseur. Omis = pas d'UPDATE.
+   */
   @ApiPropertyOptional({ description: 'Fournisseur.' })
   @IsOptional()
   @IsBoolean()
   isSupplier?: boolean;
 
+  /**
+   * Nouveau téléphone E.164. `null` retire la valeur. Omis = pas
+   * d'UPDATE.
+   */
   @ApiPropertyOptional({
     description: 'Nouveau téléphone E.164. `null` pour retirer.',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(PHONE_E164_REGEX)
   phone?: string | null;
 
+  /**
+   * Nouvel email (forcé en minuscules). `null` retire la valeur.
+   * Omis = pas d'UPDATE.
+   */
   @ApiPropertyOptional({
     description: 'Nouvel email. `null` pour retirer.',
     format: 'email',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   email?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  /**
+   * Nouvelle ville. `null` retire la valeur. Omis = pas d'UPDATE.
+   */
+  @ApiPropertyOptional({
+    description: 'Nouvelle ville. `null` pour retirer.',
+    nullable: true,
+    type: String,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(BUSINESS_PARTY_CITY_MAX)
   city?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  /**
+   * Nouvelle adresse. `null` retire la valeur. Omis = pas d'UPDATE.
+   */
+  @ApiPropertyOptional({
+    description: 'Nouvelle adresse. `null` pour retirer.',
+    nullable: true,
+    type: String,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(BUSINESS_PARTY_ADDRESS_MAX)
   address?: string | null;
 
+  /**
+   * Nouvelle URL logo (HTTPS). `null` retire la valeur. Omis = pas
+   * d'UPDATE.
+   */
   @ApiPropertyOptional({
     description: 'Nouvelle URL logo. `null` pour retirer.',
     pattern: '^https://',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(HTTPS_URL_REGEX)
   logoUrl?: string | null;
 
+  /**
+   * Nouvel identifiant fiscal. `null` retire la valeur (le schéma doit
+   * aussi être null). Omis = pas d'UPDATE.
+   */
   @ApiPropertyOptional({
     description:
       'Nouvel identifiant fiscal. `null` pour retirer (le schéma doit ' +
       'aussi être null).',
     pattern: '^[A-Z0-9]{5,30}$',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(TAX_IDENTIFIER_REGEX)
   taxIdentifier?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  /**
+   * Nouveau schéma d'identifiant fiscal. `null` retire la valeur.
+   * Omis = pas d'UPDATE.
+   */
+  @ApiPropertyOptional({
+    description: 'Nouveau schéma d’identifiant fiscal. `null` pour retirer.',
+    nullable: true,
+    type: String,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(SCHEME_CODE_MAX)
   taxIdentifierScheme?: string | null;
 
+  /**
+   * Nouveau code pays ISO. `null` retire la valeur. Omis = pas
+   * d'UPDATE.
+   */
   @ApiPropertyOptional({
-    description: 'Nouveau code pays ISO.',
+    description: 'Nouveau code pays ISO. `null` pour retirer.',
     pattern: '^[A-Z]{2}$',
     nullable: true,
+    type: String,
   })
   @IsOptional()
   @IsString()
   @Matches(COUNTRY_CODE_REGEX)
   countryCode?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  /**
+   * Nouvelles notes. `null` retire la valeur. Omis = pas d'UPDATE.
+   */
+  @ApiPropertyOptional({
+    description: 'Nouvelles notes. `null` pour retirer.',
+    nullable: true,
+    type: String,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(BUSINESS_PARTY_NOTES_MAX)
   notes?: string | null;
 
+  /**
+   * Version attendue de la ligne (verrou optimiste). Si fourni et que
+   * la version ne correspond plus → 409 Conflict. Si omis,
+   * last-write-wins.
+   */
   @ApiPropertyOptional({
     description:
       'Version attendue de la ligne (verrou optimiste). Si fourni et ' +
@@ -875,8 +1257,14 @@ export class UpdateBusinessPartyRequest {
 
 /**
  * Filtres OpenAPI de `GET /v1/accounting/business-parties`.
+ *
+ * Tous optionnels — un GET sans query retourne la première page
+ * (limit=50, tri `created_at DESC, id DESC`).
  */
 export class ListBusinessPartiesQueryDto {
+  /**
+   * Nombre maximum de résultats par page (1–200, défaut 50).
+   */
   @ApiPropertyOptional({
     description: 'Nombre maximum de résultats par page (1–200).',
     minimum: 1,
@@ -889,6 +1277,10 @@ export class ListBusinessPartiesQueryDto {
   @Max(200)
   limit?: number;
 
+  /**
+   * Curseur opaque base64url de la page précédente. Absent pour la
+   * première page.
+   */
   @ApiPropertyOptional({
     description:
       'Curseur opaque base64url de la page précédente. Absent pour la ' +
@@ -899,6 +1291,9 @@ export class ListBusinessPartiesQueryDto {
   @MaxLength(500)
   cursor?: string;
 
+  /**
+   * Filtrer par rôle client.
+   */
   @ApiPropertyOptional({
     description: 'Filtrer par rôle client.',
     enum: ['true', 'false'],
@@ -907,6 +1302,9 @@ export class ListBusinessPartiesQueryDto {
   @IsIn(['true', 'false'])
   isCustomer?: string;
 
+  /**
+   * Filtrer par rôle fournisseur.
+   */
   @ApiPropertyOptional({
     description: 'Filtrer par rôle fournisseur.',
     enum: ['true', 'false'],
@@ -915,6 +1313,10 @@ export class ListBusinessPartiesQueryDto {
   @IsIn(['true', 'false'])
   isSupplier?: string;
 
+  /**
+   * Inclure les tiers archivés. Défaut `false` (seuls les tiers actifs
+   * sont listés).
+   */
   @ApiPropertyOptional({
     description:
       'Inclure les tiers archivés. Défaut `false` (seuls les tiers ' +
@@ -926,6 +1328,10 @@ export class ListBusinessPartiesQueryDto {
   @IsIn(['true', 'false'])
   includeArchived?: string;
 
+  /**
+   * Filtrer par présence d'un compte lié. `true` = uniquement les
+   * tiers avec `userId`, `false` = uniquement les tiers sans compte.
+   */
   @ApiPropertyOptional({
     description:
       'Filtrer par présence d’un compte lié. `true` = uniquement les ' +
@@ -936,6 +1342,9 @@ export class ListBusinessPartiesQueryDto {
   @IsIn(['true', 'false'])
   hasUser?: string;
 
+  /**
+   * Recherche ILIKE sur `name` (index trigram activé). 1–100 chars.
+   */
   @ApiPropertyOptional({
     description:
       'Recherche ILIKE sur `name` (index trigram activé). 1–100 car.',
@@ -947,6 +1356,9 @@ export class ListBusinessPartiesQueryDto {
   @MaxLength(100)
   q?: string;
 
+  /**
+   * Code pays ISO 3166-1 alpha-2 (2 lettres majuscules).
+   */
   @ApiPropertyOptional({
     description: 'Code pays ISO 3166-1 alpha-2.',
     pattern: '^[A-Z]{2}$',

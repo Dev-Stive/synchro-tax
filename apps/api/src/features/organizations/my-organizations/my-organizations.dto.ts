@@ -98,7 +98,12 @@ export class MyOrganizationItemDto {
   })
   id!: string;
 
+  /**
+   * Slug URL-safe de l'organisation. `null` si l'org n'a jamais été publiée sur la marketplace
+   * (obligatoire pour construire un lien `/portal/<slug>` côté customer/supplier).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Slug URL-safe de l'organisation. `null` si l'org n'a jamais été " +
       'publiée sur la marketplace (obligatoire pour construire un lien ' +
@@ -114,7 +119,12 @@ export class MyOrganizationItemDto {
   })
   displayName!: string;
 
+  /**
+   * URL HTTPS du logo de l'organisation (branding 0024). `null` si l'organisation n'a pas téléversé de
+   * logo.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL HTTPS du logo de l'organisation (branding 0024). `null` si " +
       "l'organisation n'a pas téléversé de logo.",
@@ -161,7 +171,13 @@ export class MyOrganizationItemDto {
   })
   joinedAt!: string;
 
+  /**
+   * Code du rôle principal (uniquement pour `kind=staff`). Premier `role.code` parmi les `access_grants`
+   * actifs triés par date d'octroi. `null` pour customer/supplier, ou si le membre staff n'a encore
+   * aucun grant actif (cas transitoire après acceptation d'invitation mais avant attribution du rôle).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Code du rôle principal (uniquement pour `kind=staff`). Premier ' +
       "`role.code` parmi les `access_grants` actifs triés par date d'octroi. " +

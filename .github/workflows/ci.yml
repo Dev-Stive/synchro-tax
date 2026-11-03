@@ -1,3 +1,5 @@
 # Rôle : CI lint + typecheck + test + build sur chaque workspace.
 env:
   HUSKY: 0
+# .github/workflows/ci.yml
+#- run: pnpm contracts:check

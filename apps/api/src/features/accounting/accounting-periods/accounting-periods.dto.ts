@@ -89,21 +89,38 @@ import { z } from 'zod';
  *   open   → closed
  *   closed → ∅ (terminal)
  */
-export const PERIOD_STATUSES = ['open', 'closed'] as const;
+export const PERIOD_STATUSES: readonly ['open', 'closed'] = [
+  'open',
+  'closed',
+] as const;
+
+/**
+ * Type union des statuts de période comptable. Dérivé de
+ * `PERIOD_STATUSES` — un ajout dans le tuple propage automatiquement
+ * le type.
+ */
 export type PeriodStatus = (typeof PERIOD_STATUSES)[number];
 
 /**
  * Regex d'une date calendaire `YYYY-MM-DD`. Utilisée pour valider les
  * bornes `periodFrom` / `periodTo` avant conversion `daterange`.
  */
-export const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_REGEX: RegExp = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Pagination keyset `(lower(period) DESC, id DESC)`. `limit` borné
  * (200 = plafond global du projet).
+ *
+ * ⚠️ **Constante partagée entre schémas** — le `PAGINATION_SCHEMA`
+ *    inline évite de dupliquer les règles `limit`/`cursor` sur chaque
+ *    `List*QuerySchema` de la feature. Si un besoin diverge, créer un
+ *    schéma dédié.
  */
-const PAGINATION_SCHEMA = {
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+const PAGINATION_SCHEMA: {
+  limit: z.ZodDefault<z.ZodNumber>;
+  cursor: z.ZodOptional<z.ZodString>;
+} = {
+  limit: z.number().int().min(1).max(200).default(50),
   cursor: z.string().optional(),
 };
 
@@ -121,12 +138,18 @@ const PAGINATION_SCHEMA = {
  */
 export const ListAccountingPeriodsQuerySchema = z
   .object({
+    /** Nombre max de résultats par page (1–200, défaut 50). */
     limit: PAGINATION_SCHEMA.limit,
+    /** Curseur opaque base64url de la page précédente. */
     cursor: PAGINATION_SCHEMA.cursor,
+    /** Filtrer par statut (`open` | `closed`). Omis = toutes. */
     status: z.enum(PERIOD_STATUSES).optional(),
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/accounting/periods`.
+ */
 export type ListAccountingPeriodsQuery = z.infer<
   typeof ListAccountingPeriodsQuerySchema
 >;
@@ -151,7 +174,16 @@ export type ListAccountingPeriodsQuery = z.infer<
  */
 export const CreateAccountingPeriodSchema = z
   .object({
+    /**
+     * Borne BASSE de la période — INCLUSIVE (YYYY-MM-DD). Convertie
+     * en `lower(period)` à la persistance.
+     */
     periodFrom: z.string().regex(DATE_REGEX, 'Date YYYY-MM-DD attendue'),
+    /**
+     * Borne HAUTE de la période — INCLUSIVE (YYYY-MM-DD). Convertie
+     * en `upper(period) = periodTo + 1 jour` à la persistance (le
+     * `daterange` PostgreSQL est `[lower, upper)`).
+     */
     periodTo: z.string().regex(DATE_REGEX, 'Date YYYY-MM-DD attendue'),
   })
   .strict()
@@ -160,6 +192,9 @@ export const CreateAccountingPeriodSchema = z
     path: ['periodTo'],
   });
 
+/**
+ * Type inféré du corps de `POST /v1/accounting/periods`.
+ */
 export type CreateAccountingPeriodDto = z.infer<
   typeof CreateAccountingPeriodSchema
 >;
@@ -170,8 +205,15 @@ export type CreateAccountingPeriodDto = z.infer<
 
 /**
  * Réponse publique d'une période comptable.
+ *
+ * Représentation complète d'une ligne `accounting_periods` (6 champs,
+ * `period` converti en 2 bornes inclusives) — adaptée à l'UI de
+ * gestion des périodes + au sélecteur du formulaire d'écriture.
  */
 export class AccountingPeriodResponse {
+  /**
+   * UUID de la période.
+   */
   @ApiProperty({
     description: 'UUID de la période.',
     format: 'uuid',
@@ -179,6 +221,10 @@ export class AccountingPeriodResponse {
   })
   id!: string;
 
+  /**
+   * UUID de l'organisation propriétaire. Déduit de
+   * `ctx.organizationId` à la création, immuable.
+   */
   @ApiProperty({
     description:
       'UUID de l’organisation propriétaire. Déduit de ' +
@@ -187,6 +233,10 @@ export class AccountingPeriodResponse {
   })
   organizationId!: string;
 
+  /**
+   * Borne BASSE de la période — INCLUSIVE (YYYY-MM-DD). Correspond à
+   * `lower(period)` en base.
+   */
   @ApiProperty({
     description:
       'Borne BASSE de la période — INCLUSIVE (YYYY-MM-DD). ' +
@@ -196,6 +246,12 @@ export class AccountingPeriodResponse {
   })
   periodFrom!: string;
 
+  /**
+   * Borne HAUTE de la période — INCLUSIVE (YYYY-MM-DD). Correspond à
+   * `(upper(period) - 1 jour)` en base (le `daterange` PostgreSQL est
+   * `[lower, upper)` — la conversion rend la borne haute inclusive
+   * côté client).
+   */
   @ApiProperty({
     description:
       'Borne HAUTE de la période — INCLUSIVE (YYYY-MM-DD). ' +
@@ -207,6 +263,9 @@ export class AccountingPeriodResponse {
   })
   periodTo!: string;
 
+  /**
+   * Statut : `open` (mutable via `close()`) ou `closed` (terminal).
+   */
   @ApiProperty({
     description: 'Statut : `open` (mutable via close) ou `closed` (terminal).',
     enum: PERIOD_STATUSES,
@@ -214,7 +273,11 @@ export class AccountingPeriodResponse {
   })
   status!: PeriodStatus;
 
+  /**
+   * Date et heure de clôture (UTC). `null` tant que `status = open`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Date et heure de clôture (UTC). `null` tant que `status = open`.',
     format: 'date-time',
@@ -222,7 +285,11 @@ export class AccountingPeriodResponse {
   })
   closedAt!: string | null;
 
+  /**
+   * UUID de l'utilisateur qui a clôturé. `null` tant que `status = open`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID de l’utilisateur qui a clôturé. `null` tant que ' +
       '`status = open`.',
@@ -236,13 +303,22 @@ export class AccountingPeriodResponse {
  * Réponse paginée de `GET /v1/accounting/periods`.
  */
 export class ListAccountingPeriodsResponseDto {
+  /**
+   * Liste des périodes de la page courante.
+   */
   @ApiProperty({
     description: 'Liste des périodes de la page courante.',
     type: [AccountingPeriodResponse],
   })
   items!: AccountingPeriodResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante. `null` si dernière
+   * page. Encodage interne : `{d: "YYYY-MM-DD", i: uuid}` (clé
+   * composite `periodFrom` + `id`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
       'dernière page. Encodage interne : `{d: "YYYY-MM-DD", i: uuid}` ' +
@@ -259,8 +335,16 @@ export class ListAccountingPeriodsResponseDto {
 
 /**
  * Corps OpenAPI de `POST /v1/accounting/periods`.
+ *
+ * Miroir de `CreateAccountingPeriodSchema` pour Swagger. Les
+ * décorateurs class-validator servent UNIQUEMENT à la doc OpenAPI —
+ * la validation runtime est faite par le schéma Zod via
+ * `ZodValidationPipe`.
  */
 export class CreateAccountingPeriodRequest {
+  /**
+   * Borne basse de la période — INCLUSIVE (YYYY-MM-DD).
+   */
   @ApiProperty({
     description: 'Borne basse de la période — INCLUSIVE (YYYY-MM-DD).',
     format: 'date',
@@ -270,6 +354,10 @@ export class CreateAccountingPeriodRequest {
   @Matches(DATE_REGEX)
   periodFrom!: string;
 
+  /**
+   * Borne haute de la période — INCLUSIVE (YYYY-MM-DD). Doit être
+   * ≥ `periodFrom`.
+   */
   @ApiProperty({
     description:
       'Borne haute de la période — INCLUSIVE (YYYY-MM-DD). ' +
@@ -284,8 +372,14 @@ export class CreateAccountingPeriodRequest {
 
 /**
  * Filtres OpenAPI de `GET /v1/accounting/periods`.
+ *
+ * Tous optionnels — un GET sans query retourne la première page
+ * (limit=50, tri `periodFrom DESC, id DESC`).
  */
 export class ListAccountingPeriodsQueryDto {
+  /**
+   * Nombre maximum de résultats par page (1–200, défaut 50).
+   */
   @ApiPropertyOptional({
     description: 'Nombre maximum de résultats par page (1–200).',
     minimum: 1,
@@ -299,6 +393,10 @@ export class ListAccountingPeriodsQueryDto {
   @Max(200)
   limit?: number;
 
+  /**
+   * Curseur opaque base64url de la page précédente. Absent pour la
+   * première page.
+   */
   @ApiPropertyOptional({
     description:
       'Curseur opaque base64url de la page précédente. Absent pour la ' +
@@ -310,6 +408,9 @@ export class ListAccountingPeriodsQueryDto {
   @MaxLength(500)
   cursor?: string;
 
+  /**
+   * Filtrer par statut (`open` | `closed`). Absent = toutes.
+   */
   @ApiPropertyOptional({
     description: 'Filtrer par statut.',
     enum: PERIOD_STATUSES,

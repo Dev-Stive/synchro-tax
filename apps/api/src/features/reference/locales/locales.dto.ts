@@ -198,7 +198,11 @@ export class LocaleResponse {
   @ApiProperty({ example: 'Français' })
   name!: string;
 
+  /**
+   * URL HTTPS du logo (drapeau stylisé).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du logo (drapeau stylisé).',
     nullable: true,
     format: 'uri',
@@ -251,7 +255,11 @@ export class CreateLocaleRequest {
   @MaxLength(100)
   name!: string;
 
+  /**
+   * URL HTTPS du logo (drapeau stylisé).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du logo (drapeau stylisé).',
     nullable: true,
     format: 'uri',
@@ -293,7 +301,11 @@ export class UpdateLocaleRequest {
   @MaxLength(100)
   name?: string;
 
+  /**
+   * URL HTTPS du logo. `null` pour retirer le logo.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du logo. `null` pour retirer le logo.',
     nullable: true,
     format: 'uri',
@@ -323,7 +335,11 @@ export class ListLocalesResponseDto {
   @ApiProperty({ type: [LocaleResponse] })
   items!: LocaleResponse[];
 
+  /**
+   * Code ISO du dernier locale de la page (curseur keyset). `null` si dernière page.
+   */
   @ApiProperty({
+    type: String,
     description:
       'Code ISO du dernier locale de la page (curseur keyset). ' +
       '`null` si dernière page.',

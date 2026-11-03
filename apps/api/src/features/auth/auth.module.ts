@@ -150,6 +150,7 @@ import { PasswordResetUseCase } from './use-cases/password-reset.use-case.js';
 import { MfaChallengeUseCase } from './use-cases/mfa-challenge.use-case.js';
 import { MfaEnrollUseCase } from './use-cases/mfa-enroll.use-case.js';
 import { UssdSessionUseCase } from './use-cases/ussd-session.use-case.js';
+import { RefreshSessionUseCase } from './use-cases/refresh-session.use-case';
 
 // ── Use-cases (OAuth) ──────────────────────────────────────────────────
 import { OAuthCallbackUseCase } from './use-cases/oauth-callback.use-case.js';
@@ -258,6 +259,7 @@ import { OAuthUnlinkUseCase } from './use-cases/oauth-unlink.use-case.js';
     VerifyContactUseCase,
     PasswordResetUseCase,
     MfaChallengeUseCase,
+    RefreshSessionUseCase,
     MfaEnrollUseCase,
     UssdSessionUseCase,
     OAuthCallbackUseCase,

@@ -311,16 +311,55 @@ export class UserResponse {
   @ApiProperty({ example: 'Amina Fotso' })
   fullName!: string;
 
-  @ApiProperty({ nullable: true, format: 'email' })
+  /**
+   * Adresse e-mail de l’utilisateur. `null` si le compte a été créé uniquement avec un numéro de
+   * téléphone.
+   */
+  @ApiProperty({
+    description:
+      'Adresse e-mail de l’utilisateur. `null` si le compte a été créé uniquement avec un numéro de téléphone.',
+    type: String,
+    nullable: true,
+    format: 'email',
+  })
   email!: string | null;
 
-  @ApiProperty({ nullable: true, format: 'date-time' })
+  /**
+   * Date et heure de vérification de l’adresse e-mail (UTC). `null` si aucune adresse e-mail n’a été
+   * vérifiée.
+   */
+  @ApiProperty({
+    description:
+      'Date et heure de vérification de l’adresse e-mail (UTC). `null` si aucune adresse e-mail n’a été vérifiée.',
+    type: String,
+    nullable: true,
+    format: 'date-time',
+  })
   emailVerifiedAt!: string | null;
 
-  @ApiProperty({ nullable: true, example: '+237655000000' })
+  /**
+   * Numéro de téléphone de l’utilisateur au format E.164. `null` si le compte a été créé uniquement avec
+   * une adresse e-mail.
+   */
+  @ApiProperty({
+    description:
+      'Numéro de téléphone de l’utilisateur au format E.164. `null` si le compte a été créé uniquement avec une adresse e-mail.',
+    type: String,
+    nullable: true,
+    example: '+237655000000',
+  })
   phoneE164!: string | null;
 
-  @ApiProperty({ nullable: true, format: 'date-time' })
+  /**
+   * Date et heure de vérification du numéro de téléphone (UTC). `null` si aucun numéro n’a été vérifié.
+   */
+  @ApiProperty({
+    description:
+      'Date et heure de vérification du numéro de téléphone (UTC). `null` si aucun numéro n’a été vérifié.',
+    type: String,
+    nullable: true,
+    format: 'date-time',
+  })
   phoneVerifiedAt!: string | null;
 
   @ApiProperty({ enum: USER_STATUSES })
@@ -329,7 +368,17 @@ export class UserResponse {
   @ApiProperty({ example: 'fr' })
   locale!: string;
 
-  @ApiProperty({ nullable: true, format: 'date-time' })
+  /**
+   * Date et heure de la dernière connexion réussie (UTC). `null` si l’utilisateur ne s’est jamais
+   * connecté.
+   */
+  @ApiProperty({
+    description:
+      'Date et heure de la dernière connexion réussie (UTC). `null` si l’utilisateur ne s’est jamais connecté.',
+    type: String,
+    nullable: true,
+    format: 'date-time',
+  })
   lastLoginAt!: string | null;
 
   @ApiProperty({ format: 'date-time' })
@@ -338,6 +387,15 @@ export class UserResponse {
   @ApiProperty({ format: 'date-time' })
   updatedAt!: string;
 
-  @ApiProperty({ nullable: true, format: 'date-time' })
+  /**
+   * Date et heure de l’anonymisation RGPD (UTC). `null` tant que le compte n’a pas été anonymisé.
+   */
+  @ApiProperty({
+    description:
+      'Date et heure de l’anonymisation RGPD (UTC). `null` tant que le compte n’a pas été anonymisé.',
+    type: String,
+    nullable: true,
+    format: 'date-time',
+  })
   anonymizedAt!: string | null;
 }

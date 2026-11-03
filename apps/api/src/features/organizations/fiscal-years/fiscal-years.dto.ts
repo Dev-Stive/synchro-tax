@@ -186,7 +186,11 @@ export class FiscalYearResponse {
   })
   status!: FiscalYearStatus;
 
+  /**
+   * Date de clôture (non null ssi `status = closed`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Date de clôture (non null ssi `status = closed`).',
     format: 'date-time',
     nullable: true,
@@ -194,7 +198,11 @@ export class FiscalYearResponse {
   })
   closedAt!: string | null;
 
+  /**
+   * UUID de l'admin ayant clôturé (non null ssi `status = closed`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "UUID de l'admin ayant clôturé (non null ssi `status = closed`).",
     format: 'uuid',
@@ -322,7 +330,11 @@ export class ListFiscalYearsResponseDto {
   })
   items!: FiscalYearResponse[];
 
+  /**
+   * Curseur opaque pour la page suivante, ou `null`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Curseur opaque pour la page suivante, ou `null`.',
     nullable: true,
     format: 'uuid',

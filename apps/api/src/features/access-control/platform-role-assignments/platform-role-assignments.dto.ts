@@ -97,14 +97,14 @@ import { z } from 'zod';
  * hardcoder `5` — si la contrainte DB change, une seule constante à
  * mettre à jour.
  */
-export const PLATFORM_ROLE_REASON_MIN_LENGTH = 5;
+export const PLATFORM_ROLE_REASON_MIN_LENGTH: number = 5;
 
 /**
  * Longueur maximale du `reason` — choix applicatif (pas de contrainte
  * DB). 500 chars correspond à la longueur d'un motif d'audit lisible
  * (pas un roman).
  */
-export const PLATFORM_ROLE_REASON_MAX_LENGTH = 500;
+export const PLATFORM_ROLE_REASON_MAX_LENGTH: number = 500;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // SCHÉMAS ZOD — SOURCE DE VÉRITÉ RUNTIME
@@ -125,10 +125,19 @@ export const PLATFORM_ROLE_REASON_MAX_LENGTH = 500;
  */
 export const ListPlatformRoleAssignmentsQuerySchema = z
   .object({
+    /** Nombre max de résultats par page (1–200, défaut 50). */
     limit: z.coerce.number().int().min(1).max(200).default(50),
+    /** Curseur opaque base64url de la page précédente. */
     cursor: z.string().optional(),
+    /** Filtrer sur un utilisateur donné (FK `users.id`). */
     userId: z.uuid().optional(),
+    /** Filtrer sur un rôle plateforme donné (FK `roles.id`). */
     roleId: z.uuid().optional(),
+    /**
+     * Filtrer par état : `true` (actives, `revoked_at IS NULL`),
+     * `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes.
+     * Accepte `boolean` ou `'true'`/`'false'` (transform → boolean).
+     */
     isActive: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
@@ -136,6 +145,9 @@ export const ListPlatformRoleAssignmentsQuerySchema = z
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/access/platform-roles`.
+ */
 export type ListPlatformRoleAssignmentsQuery = z.infer<
   typeof ListPlatformRoleAssignmentsQuerySchema
 >;
@@ -163,8 +175,21 @@ export type ListPlatformRoleAssignmentsQuery = z.infer<
  */
 export const CreatePlatformRoleAssignmentSchema = z
   .object({
+    /**
+     * UUID de l'utilisateur à qui le rôle plateforme est attribué.
+     * DOIT correspondre à un utilisateur existant (FK `users.id`).
+     */
     userId: z.uuid(),
+    /**
+     * UUID du rôle plateforme à attribuer. DOIT être un rôle avec
+     * `scope_kind = 'platform'` (vérifié côté service). Un rôle
+     * org-scoped est refusé (400).
+     */
     roleId: z.uuid(),
+    /**
+     * Motif de l'attribution (5–500 chars, persisté en base).
+     * Copié dans `audit_events.reason` par le service.
+     */
     reason: z
       .string()
       .trim()
@@ -176,6 +201,9 @@ export const CreatePlatformRoleAssignmentSchema = z
   })
   .strict();
 
+/**
+ * Type inféré du corps de `POST /v1/access/platform-roles`.
+ */
 export type CreatePlatformRoleAssignmentDto = z.infer<
   typeof CreatePlatformRoleAssignmentSchema
 >;
@@ -203,6 +231,11 @@ export type CreatePlatformRoleAssignmentDto = z.infer<
  */
 export const RevokePlatformRoleAssignmentSchema = z
   .object({
+    /**
+     * Motif de la révocation (5–500 chars). **NON persisté dans la
+     * ligne** (pas de colonne `revocation_reason`) — journalisé dans
+     * `audit_events.reason` par le service.
+     */
     reason: z
       .string()
       .trim()
@@ -214,6 +247,9 @@ export const RevokePlatformRoleAssignmentSchema = z
   })
   .strict();
 
+/**
+ * Type inféré du corps de `DELETE /v1/access/platform-roles/:id`.
+ */
 export type RevokePlatformRoleAssignmentDto = z.infer<
   typeof RevokePlatformRoleAssignmentSchema
 >;
@@ -230,6 +266,9 @@ export type RevokePlatformRoleAssignmentDto = z.infer<
  * ou vérifier qu'un rôle a bien été révoqué).
  */
 export class PlatformRoleAssignmentResponse {
+  /**
+   * UUID de l'assignation (clé primaire).
+   */
   @ApiProperty({
     description: 'UUID de l’assignation (clé primaire).',
     format: 'uuid',
@@ -237,12 +276,18 @@ export class PlatformRoleAssignmentResponse {
   })
   id!: string;
 
+  /**
+   * UUID de l'utilisateur qui porte le rôle (FK `users.id`).
+   */
   @ApiProperty({
     description: 'UUID de l’utilisateur qui porte le rôle (FK `users.id`).',
     format: 'uuid',
   })
   userId!: string;
 
+  /**
+   * UUID du rôle plateforme attribué (FK `roles.id`, `scope_kind = 'platform'`).
+   */
   @ApiProperty({
     description:
       'UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = ' +
@@ -251,6 +296,10 @@ export class PlatformRoleAssignmentResponse {
   })
   roleId!: string;
 
+  /**
+   * Motif de l'attribution (persisté en base). Distinct du motif de
+   * révocation (qui va dans `audit_events`, pas dans la ligne).
+   */
   @ApiProperty({
     description:
       'Motif de l’attribution (persisté en base). Distinct du motif ' +
@@ -261,6 +310,10 @@ export class PlatformRoleAssignmentResponse {
   })
   reason!: string;
 
+  /**
+   * UUID de l'admin plateforme qui a créé l'assignation (déduit de
+   * `ctx.userId` à la création).
+   */
   @ApiProperty({
     description:
       'UUID de l’admin plateforme qui a créé l’assignation (déduit ' +
@@ -269,6 +322,9 @@ export class PlatformRoleAssignmentResponse {
   })
   grantedBy!: string;
 
+  /**
+   * Date et heure d'attribution (UTC, ISO 8601).
+   */
   @ApiProperty({
     description: 'Date et heure d’attribution (UTC).',
     format: 'date-time',
@@ -276,7 +332,12 @@ export class PlatformRoleAssignmentResponse {
   })
   grantedAt!: string;
 
+  /**
+   * Date et heure de révocation (UTC). `null` tant que l'assignation
+   * est active.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Date et heure de révocation (UTC). `null` tant que ' +
       'l’assignation est active.',
@@ -285,7 +346,12 @@ export class PlatformRoleAssignmentResponse {
   })
   revokedAt!: string | null;
 
+  /**
+   * UUID de l'admin plateforme qui a révoqué (déduit de `ctx.userId`
+   * à la révocation). `null` tant que l'assignation est active.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID de l’admin plateforme qui a révoqué (déduit de ' +
       '`ctx.userId` à la révocation). `null` tant que l’assignation ' +
@@ -300,6 +366,10 @@ export class PlatformRoleAssignmentResponse {
  * Réponse paginée de `GET /v1/access/platform-roles`.
  */
 export class ListPlatformRoleAssignmentsResponseDto {
+  /**
+   * Liste des assignations de la page courante (actives ET révoquées,
+   * sauf si `isActive` est filtré).
+   */
   @ApiProperty({
     description:
       'Liste des assignations de la page courante (actives ET ' +
@@ -308,7 +378,12 @@ export class ListPlatformRoleAssignmentsResponseDto {
   })
   items!: PlatformRoleAssignmentResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante, ou `null` si
+   * dernière page. Encodage interne : `{grantedAt, id}` (clé composite).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante, ou `null` si ' +
       'dernière page. Encodage interne : `{grantedAt, id}` (clé ' +
@@ -328,8 +403,15 @@ export class ListPlatformRoleAssignmentsResponseDto {
  * Corps OpenAPI de `POST /v1/access/platform-roles`.
  *
  * Miroir de `CreatePlatformRoleAssignmentSchema` pour Swagger.
+ * Les décorateurs class-validator servent UNIQUEMENT à la doc OpenAPI —
+ * la validation runtime est faite par le schéma Zod via
+ * `ZodValidationPipe`.
  */
 export class CreatePlatformRoleAssignmentRequest {
+  /**
+   * UUID de l'utilisateur à qui le rôle plateforme est attribué.
+   * DOIT correspondre à un utilisateur existant (FK `users.id`).
+   */
   @ApiProperty({
     description:
       'UUID de l’utilisateur à qui le rôle plateforme est attribué. ' +
@@ -339,6 +421,11 @@ export class CreatePlatformRoleAssignmentRequest {
   @IsUUID()
   userId!: string;
 
+  /**
+   * UUID du rôle plateforme à attribuer. DOIT être un rôle avec
+   * `scope_kind = 'platform'` (vérifié côté service). Un rôle
+   * org-scoped est refusé (400).
+   */
   @ApiProperty({
     description:
       'UUID du rôle plateforme à attribuer. DOIT être un rôle avec ' +
@@ -349,6 +436,10 @@ export class CreatePlatformRoleAssignmentRequest {
   @IsUUID()
   roleId!: string;
 
+  /**
+   * Motif de l'attribution (5–500 chars, persisté en base + copié
+   * dans `audit_events.reason`).
+   */
   @ApiProperty({
     description:
       'Motif de l’attribution (5 à 500 caractères, journalisé). ' +
@@ -370,6 +461,10 @@ export class CreatePlatformRoleAssignmentRequest {
  * `reason`** — `revokedBy` et `revokedAt` sont déduits côté serveur.
  */
 export class RevokePlatformRoleAssignmentRequest {
+  /**
+   * Motif de la révocation (5–500 chars). **NON persisté dans la
+   * ligne** — journalisé dans `audit_events.reason` par le service.
+   */
   @ApiProperty({
     description:
       'Motif de la révocation (5 à 500 caractères). **NON persisté ' +
@@ -387,8 +482,14 @@ export class RevokePlatformRoleAssignmentRequest {
 
 /**
  * Filtres OpenAPI de `GET /v1/access/platform-roles`.
+ *
+ * Tous optionnels — un GET sans query retourne la première page
+ * (limit=50, tri `grantedAt DESC, id DESC`).
  */
 export class ListPlatformRoleAssignmentsQueryDto {
+  /**
+   * Nombre maximum de résultats par page (1–200, défaut 50).
+   */
   @ApiPropertyOptional({
     description: 'Nombre maximum de résultats par page (1–200).',
     minimum: 1,
@@ -402,6 +503,10 @@ export class ListPlatformRoleAssignmentsQueryDto {
   @Max(200)
   limit?: number;
 
+  /**
+   * Curseur opaque base64url de la page précédente. Absent pour la
+   * première page.
+   */
   @ApiPropertyOptional({
     description:
       'Curseur opaque base64url de la page précédente. Absent pour la ' +
@@ -412,6 +517,9 @@ export class ListPlatformRoleAssignmentsQueryDto {
   @IsString()
   cursor?: string;
 
+  /**
+   * Filtrer sur un utilisateur donné (FK `users.id`).
+   */
   @ApiPropertyOptional({
     description: 'Filtrer sur un utilisateur donné (FK `users.id`).',
     format: 'uuid',
@@ -420,6 +528,9 @@ export class ListPlatformRoleAssignmentsQueryDto {
   @IsUUID()
   userId?: string;
 
+  /**
+   * Filtrer sur un rôle plateforme donné (FK `roles.id`).
+   */
   @ApiPropertyOptional({
     description: 'Filtrer sur un rôle plateforme donné (FK `roles.id`).',
     format: 'uuid',
@@ -428,6 +539,10 @@ export class ListPlatformRoleAssignmentsQueryDto {
   @IsUUID()
   roleId?: string;
 
+  /**
+   * Filtrer par état : `true` (actives, `revoked_at IS NULL`),
+   * `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes.
+   */
   @ApiPropertyOptional({
     description:
       'Filtrer par état : `true` (actives, `revoked_at IS NULL`), ' +

@@ -298,7 +298,11 @@ export class ListCurrenciesResponseDto {
   @ApiProperty({ type: [CurrencyResponse] })
   items!: CurrencyResponse[];
 
+  /**
+   * Code ISO du dernier currency de la page (curseur keyset). `null` si dernière page.
+   */
   @ApiProperty({
+    type: String,
     description:
       'Code ISO du dernier currency de la page (curseur keyset). ' +
       '`null` si dernière page.',

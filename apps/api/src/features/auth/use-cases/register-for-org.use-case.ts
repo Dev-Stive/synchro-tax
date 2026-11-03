@@ -48,7 +48,11 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { TenantContext } from '../../../database/tenant-context';
 import { BusinessPartiesRepository } from '../../accounting/business-parties/business-parties.repository';
 import { OrganizationsRepository } from '../../organizations/organizations/organizations.repository';
-import type { RegisterForOrgBody, RegisterForOrgResponse } from '../auth.dto';
+import type {
+  RegisterBody,
+  RegisterForOrgResponse,
+  RegisterResponse,
+} from '../auth.dto';
 import { RegisterUseCase } from './register.use-case';
 
 @Injectable()
@@ -75,7 +79,7 @@ export class RegisterForOrgUseCase {
   async execute(
     ctx: TenantContext,
     slug: string,
-    body: RegisterForOrgBody,
+    body: RegisterBody,
   ): Promise<RegisterForOrgResponse> {
     // ── 1. Résolution org ───────────────────────────────────────────────
     const org = await this.orgs.findBySlug(ctx, slug);

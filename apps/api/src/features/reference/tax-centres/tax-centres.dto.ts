@@ -238,14 +238,22 @@ export class TaxCentreResponse {
   })
   name!: string;
 
+  /**
+   * Catégorie libre (ex. `CGE`, `CDI`, `CIME`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Catégorie libre (ex. `CGE`, `CDI`, `CIME`).',
     nullable: true,
     example: 'CGE',
   })
   category!: string | null;
 
+  /**
+   * Ville du centre (donnée personnelle potentielle).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Ville du centre (donnée personnelle potentielle).',
     nullable: true,
     example: 'Douala',
@@ -297,7 +305,11 @@ export class CreateTaxCentreRequest {
   @MaxLength(200)
   name!: string;
 
+  /**
+   * Catégorie libre (`CGE`, `CDI`, `CIME`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Catégorie libre (`CGE`, `CDI`, `CIME`).',
     nullable: true,
     maxLength: 100,
@@ -307,7 +319,16 @@ export class CreateTaxCentreRequest {
   @MaxLength(100)
   category?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 100 })
+  /**
+   * Ville où se trouve le centre des impôts. `null` si aucune ville n’est renseignée.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Ville où se trouve le centre des impôts. `null` si aucune ville n’est renseignée.',
+    type: String,
+    nullable: true,
+    maxLength: 100,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -341,13 +362,32 @@ export class UpdateTaxCentreRequest {
   @MaxLength(200)
   name?: string;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 100 })
+  /**
+   * Catégorie administrative du centre des impôts (ex. `CGE`, `CDI`, `CIME`). `null` si aucune catégorie
+   * n’est renseignée.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Catégorie administrative du centre des impôts (ex. `CGE`, `CDI`, `CIME`). `null` si aucune catégorie n’est renseignée.',
+    type: String,
+    nullable: true,
+    maxLength: 100,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   category?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 100 })
+  /**
+   * Ville où se trouve le centre des impôts. `null` si aucune ville n’est renseignée.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Ville où se trouve le centre des impôts. `null` si aucune ville n’est renseignée.',
+    type: String,
+    nullable: true,
+    maxLength: 100,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)

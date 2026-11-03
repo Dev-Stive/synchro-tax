@@ -22,22 +22,31 @@
  *      httpOnly par le contrôleur ; la `response` est le DTO public
  *      (jamais le jeton en JSON).
  *
- * ⚠️ **Aucune écriture `business_parties` ici** — rejoindre une org est
- *    une action explicite (consentement RGPD). Endpoint séparé :
- *    `POST /v1/me/business-parties/join` (module organizations, à venir).
- *    Le flag `needsOnboarding = true` invite le frontend à proposer
- *    cette action, sans la forcer.
+ * ⚠️ **MFA préservé** — si l'utilisateur a un TOTP enrôlé,
+ *    `LoginUseCase` lève 401 `auth.mfa_required` AVANT toute création
+ *    de session. Le challenge MFA (`POST /v1/auth/mfa/challenge`)
+ *    prend le relais. **Limitation connue** : l'`organizationId` n'est
+ *    actuellement **pas** transporté dans le challenge token — la
+ *    session MFA sera créée avec `organizationId = null`. Fix
+ *    recommandé : embarquer `organizationId` dans le payload du
+ *    challenge token (V2).
  *
- * ⚠️ **Anti-énumération préservée** : slug inconnu → 404 `marketplace.
- *    organization_not_found` **AVANT** tout login — un attaquant ne peut
- *    pas tester d'identifiants sur une org inexistante.
+ * ⚠️ **Aucune écriture `business_parties` ici** — rejoindre une org
+ *    est une action explicite (consentement RGPD). Endpoint séparé :
+ *    `POST /v1/me/business-parties/join` (module organizations, à
+ *    venir). Le flag `needsOnboarding = true` invite le frontend à
+ *    proposer cette action, sans la forcer.
  *
- * ⚠️ **Aucun leak d'identité org** : le DTO retourné expose uniquement
+ * ⚠️ **Anti-énumération préservée** — slug inconnu → 404 `marketplace.
+ *    organization_not_found` **AVANT** tout login — un attaquant ne
+ *    peut pas tester d'identifiants sur une org inexistante.
+ *
+ * ⚠️ **Aucun leak d'identité org** — le DTO retourné expose uniquement
  *    les champs publics (id, slug, displayName, logoUrl) — pas
  *    `contactEmail`, pas `address`.
  *
  * Dépend de :
- *   - `./login.use-case.ts` (vérification mot de passe + MFA)
+ *   - `./login.use-case.ts` (vérification mot de passe + détection MFA)
  *   - `../../organizations/organizations/organizations.repository.ts`
  *   - `../../organizations/organization-memberships/organization-memberships.repository.ts`
  *   - `../../accounting/business-parties/business-parties.repository.ts`
@@ -55,19 +64,17 @@ import type { TenantContext } from '../../../database/tenant-context';
 import { BusinessPartiesRepository } from '../../accounting/business-parties/business-parties.repository';
 import { OrganizationMembershipsRepository } from '../../organizations/organization-memberships/organization-memberships.repository';
 import { OrganizationsRepository } from '../../organizations/organizations/organizations.repository';
-import type {
-  LoginWithOrgBody,
-  LoginWithOrganizationResponse,
-} from '../auth.dto';
+import type { LoginBody, LoginWithOrganizationResponse } from '../auth.dto';
 import { LoginUseCase } from './login.use-case';
 
 /**
- * Résultat de `execute()` — sépare le jeton (posé en cookie httpOnly par
- * le contrôleur) du corps de réponse HTTP.
+ * Résultat de `execute()` — sépare le jeton (posé en cookie httpOnly
+ * par le contrôleur) du corps de réponse HTTP.
  *
- * ⚠️ `token` ne doit **JAMAIS** apparaître dans la réponse JSON — un XSS
- *    ne peut pas lire un cookie `HttpOnly`, mais il lirait un jeton
- *    sérialisé dans le body. Le contrat de ce type garantit la séparation.
+ * ⚠️ `token` ne doit **JAMAIS** apparaître dans la réponse JSON — un
+ *    XSS ne peut pas lire un cookie `HttpOnly`, mais il lirait un
+ *    jeton sérialisé dans le body. Le contrat de ce type garantit la
+ *    séparation.
  */
 export interface LoginByOrgResult {
   /** Jeton brut à poser dans le cookie httpOnly. JAMAIS en JSON. */
@@ -92,22 +99,26 @@ export class LoginByOrgUseCase {
    *
    * @param ctx        Contexte tenant anonyme (`{ userId: null, organizationIds: [] }`)
    * @param slug       Slug d'organisation (URL-safe, format `organizations.slug`)
-   * @param body       Email/téléphone + mot de passe + (mfaCode?)
+   * @param body       Email/téléphone + mot de passe.
    * @param http       `ipAddress` + `userAgent` extraits de la requête HTTP
    * @param ttlSeconds TTL de session (`session.ttlSeconds` de config)
-   * @returns `{ token, response }` — jeton brut + DTO public
-   * @throws NotFoundException (404) si l'org n'existe pas / pas publiée / fermée
-   * @throws UnauthorizedException (401) sur identifiants invalides — voir `LoginUseCase`
-   * @throws ForbiddenException (403) si compte verrouillé/désactivé — voir `LoginUseCase`
+   * @returns `{ token, response }` — jeton brut + DTO public.
+   *
+   * @throws NotFoundException (404) — slug inconnu / non publié / fermé.
+   * @throws UnauthorizedException (401) — voir `LoginUseCase` :
+   *   `auth.invalid_credentials` OU `auth.mfa_required` (challenge token
+   *   dans le payload).
+   * @throws ForbiddenException (403) — compte verrouillé/désactivé, voir
+   *   `LoginUseCase`.
    */
   async execute(
     ctx: TenantContext,
     slug: string,
-    body: LoginWithOrgBody,
+    body: LoginBody,
     http: { ipAddress: string | null; userAgent: string | null },
     ttlSeconds: number,
   ): Promise<LoginByOrgResult> {
-    // ── 1. Résolution de l'organisation (public RLS) ─────────────────────
+    // ── 1. Résolution de l'organisation (public RLS) ────────────────────
     const org = await this.orgs.findBySlug(ctx, slug);
     if (!org || !org.isMarketplacePublic || org.closedAt !== null) {
       throw new NotFoundException({
@@ -120,23 +131,22 @@ export class LoginByOrgUseCase {
     }
 
     // ── 2. Login normal, avec contexte org ──────────────────────────────
+    //
+    // ⚠️ `LoginUseCase` lève 401 `auth.mfa_required` si un TOTP est
+    //    enrôlé — aucune session n'est créée à ce stade. Le challenge
+    //    MFA prendra le relais sur `/v1/auth/mfa/challenge`.
+    //    (Limitation : `organizationId` est perdu dans le challenge —
+    //    cf. JSDoc du fichier.)
     const result = await this.login.execute(ctx, {
       email: body.email,
       phoneE164: body.phoneE164,
       password: body.password,
-      mfaCode: body.mfaCode,
       ipAddress: http.ipAddress,
       userAgent: http.userAgent,
       deviceId: null,
       ttlSeconds,
       organizationId: org.id,
     });
-
-    if (result.kind === 'mfa_required') {
-      // LoginUseCase lève 401 mfa_required avant de retourner — chemin
-      // unreachable en pratique, conservé pour la défense de typage.
-      throw new Error('login-by-org: mfa_required should have thrown');
-    }
 
     // ── 3. Relation staff / client ──────────────────────────────────────
     const [staff, party] = await Promise.all([

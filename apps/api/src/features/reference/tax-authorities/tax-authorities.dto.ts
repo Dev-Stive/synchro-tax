@@ -260,10 +260,27 @@ export class TaxAuthorityResponse {
   })
   kind!: TaxAuthorityKind;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL du logo associé. `null` si aucun logo n’est défini.
+   */
+  @ApiPropertyOptional({
+    description: 'URL du logo associé. `null` si aucun logo n’est défini.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   logoUrl!: string | null;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.
+   */
+  @ApiPropertyOptional({
+    description:
+      'URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   websiteUrl!: string | null;
 
   @ApiProperty({ format: 'date-time' })
@@ -314,12 +331,29 @@ export class CreateTaxAuthorityRequest {
   @IsIn(TAX_AUTHORITY_KINDS)
   kind!: TaxAuthorityKind;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL du logo associé. `null` si aucun logo n’est défini.
+   */
+  @ApiPropertyOptional({
+    description: 'URL du logo associé. `null` si aucun logo n’est défini.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   logoUrl?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.
+   */
+  @ApiPropertyOptional({
+    description:
+      'URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   websiteUrl?: string | null;
@@ -349,12 +383,29 @@ export class UpdateTaxAuthorityRequest {
   @IsIn(TAX_AUTHORITY_KINDS)
   kind?: TaxAuthorityKind;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL du logo associé. `null` si aucun logo n’est défini.
+   */
+  @ApiPropertyOptional({
+    description: 'URL du logo associé. `null` si aucun logo n’est défini.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   logoUrl?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, format: 'uri' })
+  /**
+   * URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.
+   */
+  @ApiPropertyOptional({
+    description:
+      'URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.',
+    type: String,
+    nullable: true,
+    format: 'uri',
+  })
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
   websiteUrl?: string | null;
@@ -364,7 +415,11 @@ export class ListTaxAuthoritiesResponseDto {
   @ApiProperty({ type: [TaxAuthorityResponse] })
   items!: TaxAuthorityResponse[];
 
+  /**
+   * Curseur opaque (base64url) pour la page suivante. `null` si dernière page.
+   */
   @ApiProperty({
+    type: String,
     description:
       'Curseur opaque (base64url) pour la page suivante. `null` si ' +
       'dernière page.',

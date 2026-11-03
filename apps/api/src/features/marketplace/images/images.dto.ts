@@ -365,7 +365,11 @@ export class ImageResponse {
   })
   url!: string;
 
+  /**
+   * Texte alternatif (accessibilité, SEO) — max 200 chars.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Texte alternatif (accessibilité, SEO) — max 200 chars.',
     nullable: true,
     maxLength: MAX_ALT_TEXT_LENGTH,
@@ -456,7 +460,11 @@ export class CreateImageRequest {
   @Matches(HTTPS_URL_REGEX)
   url!: string;
 
+  /**
+   * Texte alternatif (accessibilité, SEO) — max 200 chars.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Texte alternatif (accessibilité, SEO) — max 200 chars.',
     nullable: true,
     maxLength: MAX_ALT_TEXT_LENGTH,
@@ -536,7 +544,11 @@ export class UpdateImageRequest {
   @Matches(HTTPS_URL_REGEX)
   url?: string;
 
+  /**
+   * Nouveau texte alt (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouveau texte alt (`null` pour effacer).',
     nullable: true,
     maxLength: MAX_ALT_TEXT_LENGTH,

@@ -379,7 +379,12 @@ export class SuggestionResponse {
   })
   inputImages!: string[];
 
+  /**
+   * Code du type de produit suggéré par l'IA. `null` si l'IA n'a pas pu classifier (stub, ambiguïté,
+   * erreur). Le client DOIT gérer ce cas (sélection manuelle).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Code du type de produit suggéré par l'IA. `null` si l'IA " +
       "n'a pas pu classifier (stub, ambiguïté, erreur). Le client " +
@@ -402,7 +407,12 @@ export class SuggestionResponse {
   })
   suggestedAttributes!: Record<string, unknown>;
 
+  /**
+   * Score de confiance de l'IA (0.00 à 1.00, 2 décimales) sérialisé en string. `null` si l'IA n'a pas
+   * fourni de score.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Score de confiance de l'IA (0.00 à 1.00, 2 décimales) sérialisé " +
       "en string. `null` si l'IA n'a pas fourni de score.",
@@ -420,7 +430,12 @@ export class SuggestionResponse {
   })
   accepted!: boolean | null;
 
+  /**
+   * Date de la décision (acceptation ou refus). `null` tant que `accepted IS NULL`. Une fois non-null,
+   * la suggestion est terminale.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Date de la décision (acceptation ou refus). `null` tant que ' +
       '`accepted IS NULL`. Une fois non-null, la suggestion est ' +
@@ -455,7 +470,12 @@ export class ListSuggestionsResponseDto {
   })
   items!: SuggestionResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{c:
+   * ISO, i: uuid}` (clé composite `created_at` + `id`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
       'dernière page. Encodage interne : `{c: ISO, i: uuid}` (clé ' +

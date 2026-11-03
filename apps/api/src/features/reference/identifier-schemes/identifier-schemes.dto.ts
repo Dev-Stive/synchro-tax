@@ -293,7 +293,11 @@ export class IdentifierSchemeResponse {
   })
   code!: string;
 
+  /**
+   * Code pays ISO 3166-1 alpha-2. `null` pour un schéma global (applicable à tous les pays, ex. `iban`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Code pays ISO 3166-1 alpha-2. `null` pour un schéma global ' +
       '(applicable à tous les pays, ex. `iban`).',
@@ -319,7 +323,12 @@ export class IdentifierSchemeResponse {
   })
   label!: string;
 
+  /**
+   * Regex de validation du format. **Non null uniquement si `formatConfirmed = true`** (CHECK DB
+   * `identifier_schemes_regex_needs_confirmation`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Regex de validation du format. **Non null uniquement si ' +
       '`formatConfirmed = true`** (CHECK DB ' +
@@ -366,7 +375,11 @@ export class CreateIdentifierSchemeRequest {
   @MaxLength(40)
   code!: string;
 
+  /**
+   * Code pays ISO 3166-1 alpha-2. `null` pour un schéma global.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Code pays ISO 3166-1 alpha-2. `null` pour un schéma global.',
     nullable: true,
     pattern: '^[A-Z]{2}$',
@@ -394,7 +407,11 @@ export class CreateIdentifierSchemeRequest {
   @MaxLength(200)
   label!: string;
 
+  /**
+   * Regex de validation. Nécessite `formatConfirmed = true`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Regex de validation. Nécessite `formatConfirmed = true`.',
     nullable: true,
     maxLength: 500,
@@ -447,7 +464,11 @@ export class UpdateIdentifierSchemeRequest {
   @MaxLength(200)
   label?: string;
 
+  /**
+   * Regex de validation. Si fourni (non null), `formatConfirmed` DOIT être `true` dans le même update.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Regex de validation. Si fourni (non null), `formatConfirmed` ' +
       'DOIT être `true` dans le même update.',
@@ -482,7 +503,11 @@ export class ListIdentifierSchemesResponseDto {
   @ApiProperty({ type: [IdentifierSchemeResponse] })
   items!: IdentifierSchemeResponse[];
 
+  /**
+   * Code technique du dernier schéma de la page (curseur keyset). `null` si dernière page.
+   */
   @ApiProperty({
+    type: String,
     description:
       'Code technique du dernier schéma de la page (curseur keyset). ' +
       '`null` si dernière page.',

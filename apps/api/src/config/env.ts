@@ -299,6 +299,53 @@ const EnvSchema = z
       .default(86_400),
 
     // ══════════════════════════════════════════════════════════════════════
+    // MFA (second facteur — flux login 2 étapes)
+    // ══════════════════════════════════════════════════════════════════════
+    //
+    // ⚠️ **Périmètre** — concerne uniquement `POST /v1/auth/mfa/challenge`
+    //    (étape 2 du flow MFA). N'affecte ni `login` ni les sessions
+    //    déjà établies.
+    //
+    // ⚠️ **Fingerprint** — compare l'IP et le UserAgent entre l'étape 1
+    //    (login password) et l'étape 2 (validation TOTP/recovery). Ces
+    //    informations sont embarquées dans le `challengeToken` (payload
+    //    HMAC signé, voir `MfaChallengeTokenService`), donc non-forgeables
+    //    côté client.
+
+    /**
+     * Mode strict du fingerprint MFA — détermine si un changement
+     * d'appareil entre l'étape 1 et l'étape 2 est **bloquant** ou
+     * seulement **journalisé**.
+     *
+     * - `false` (défaut) → la comparaison IP/UA produit uniquement un
+     *   `logger.warn`. **Ne bloque JAMAIS** la connexion — mobile/VPN
+     *   légitimes peuvent changer d'IP entre les 2 étapes, et certains
+     *   navigateurs envoient un UA légèrement différent entre 2 requêtes
+     *   (rare mais observé).
+     * - `true` → un changement d'**UserAgent** entre l'étape 1 et
+     *   l'étape 2 rejette la validation MFA avec 401
+     *   `auth.mfa_challenge_fingerprint_mismatch`.
+     *
+     * ⚠️ **L'IP n'est JAMAIS bloquante**, même en mode strict — un
+     *    changement d'IP est trop fréquent (mobile 4G/WiFi, VPN,
+     *    load-balancer, NAT). Seul l'UA est stable entre 2 requêtes du
+     *    même navigateur.
+     *
+     * ⚠️ **Recommandation** — laisser `false` en V1 (bruit bénin, zéro
+     *    faux positif). Passer à `true` uniquement si des attaques par
+     *    relais MFA sont observées en production (phishing temps réel :
+     *    l'attaquant relaie le code TOTP en direct vers la victime).
+     *
+     * ⚠️ **Pattern booléen** — `union + transform` (pas `z.coerce.boolean()`
+     *    qui transforme `'false'` en `true` — bug silencieux documenté,
+     *    cf. `SESSION_COOKIE_SECURE` qui utilise déjà le bon pattern).
+     */
+    MFA_STRICT_FINGERPRINT: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .default(false),
+
+    // ══════════════════════════════════════════════════════════════════════
     // CORS
     // ══════════════════════════════════════════════════════════════════════
 
@@ -453,7 +500,10 @@ const EnvSchema = z
      *
      * ⚠️ **Ne consomme PAS de tokens** quand `false`. Coût contrôlé.
      */
-    MARKETPLACE_AI_ENABLED: z.coerce.boolean().default(false),
+    MARKETPLACE_AI_ENABLED: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .default(false),
 
     /**
      * Provider LLM actif. `openai` couvre OpenAI, Azure, Groq, Together,
@@ -536,7 +586,10 @@ const EnvSchema = z
      *    configuré (`.refine()` en fin de schéma), sinon `ZodError` au
      *    boot. Une activation sans provider est une erreur de config.
      */
-    OAUTH_ENABLED: z.coerce.boolean().default(false),
+    OAUTH_ENABLED: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .default(false),
 
     /**
      * Secret HMAC-SHA256 pour signer le `state` CSRF des redirections

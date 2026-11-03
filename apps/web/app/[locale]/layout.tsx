@@ -32,6 +32,7 @@ import { getMessages } from 'next-intl/server';
 
 import { routing } from '@/i18n/routing';
 import { AppProviders } from '@/providers/app-providers';
+import { getSession } from '@/lib/auth/session';
 
 export default async function LocaleLayout({
   children,
@@ -49,6 +50,7 @@ export default async function LocaleLayout({
   // 2. Charge les messages de la locale
   //    (next-intl lit `root-params` en interne — pas besoin de setRequestLocale)
   const messages = await getMessages();
+  const session = await getSession(locale);
 
   // 3. Direction RTL pour l'arabe
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
@@ -57,7 +59,7 @@ export default async function LocaleLayout({
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <AppProviders>{children}</AppProviders>
+          <AppProviders initialSession={session}>{children}</AppProviders>
         </NextIntlClientProvider>
       </body>
     </html>

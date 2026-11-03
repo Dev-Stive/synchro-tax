@@ -1003,7 +1003,11 @@ export class OrganizationResponse {
   })
   legalName!: string;
 
+  /**
+   * Nom commercial (enseigne). Optionnel — `null` si non renseigné. 1 à 250 caractères.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Nom commercial (enseigne). Optionnel — `null` si non renseigné. ' +
       '1 à 250 caractères.',
@@ -1014,7 +1018,11 @@ export class OrganizationResponse {
   })
   tradeName!: string | null;
 
+  /**
+   * Secteur d'activité (texte libre ≤ 120 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "Secteur d'activité (texte libre ≤ 120 chars).",
     nullable: true,
     maxLength: 120,
@@ -1031,7 +1039,11 @@ export class OrganizationResponse {
   })
   countryCode!: string;
 
+  /**
+   * Région administrative (texte libre ≤ 120 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Région administrative (texte libre ≤ 120 chars).',
     nullable: true,
     maxLength: 120,
@@ -1039,7 +1051,11 @@ export class OrganizationResponse {
   })
   region!: string | null;
 
+  /**
+   * Ville (donnée personnelle si `kind=individual`). ≤ 120 chars.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Ville (donnée personnelle si `kind=individual`). ≤ 120 chars.',
     nullable: true,
@@ -1048,7 +1064,11 @@ export class OrganizationResponse {
   })
   city!: string | null;
 
+  /**
+   * Adresse postale complète. ≤ 500 chars. Donnée personnelle.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Adresse postale complète. ≤ 500 chars. Donnée personnelle.',
     nullable: true,
     maxLength: 500,
@@ -1074,7 +1094,11 @@ export class OrganizationResponse {
   })
   verificationStatus!: VerificationStatus;
 
+  /**
+   * Date de la dernière vérification réussie. `null` si jamais vérifié.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Date de la dernière vérification réussie. `null` si jamais vérifié.',
     format: 'date-time',
@@ -1113,7 +1137,11 @@ export class OrganizationResponse {
   })
   updatedAt!: string;
 
+  /**
+   * Date de fermeture logique de l'organisation. `null` si active.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Date de fermeture logique de l'organisation. `null` si active.",
     format: 'date-time',
@@ -1121,28 +1149,45 @@ export class OrganizationResponse {
   })
   closedAt!: string | null;
 
+  /**
+   * UUID de l’utilisateur ayant fermé l’organisation.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'UUID de l’utilisateur ayant fermé l’organisation.',
     format: 'uuid',
     nullable: true,
   })
   closedBy!: string | null;
 
+  /**
+   * Motif de la fermeture (3–500 chars). `null` si active.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Motif de la fermeture (3–500 chars). `null` si active.',
     nullable: true,
     maxLength: 500,
   })
   closedReason!: string | null;
 
+  /**
+   * UUID de l'administration fiscale compétente (DGI, etc.).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "UUID de l'administration fiscale compétente (DGI, etc.).",
     format: 'uuid',
     nullable: true,
   })
   taxAuthorityId!: string | null;
 
+  /**
+   * UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si
+   * `taxAuthorityId` l'est aussi.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID du centre de rattachement fiscal (CDI, CGE, etc.). ' +
       "Ne peut être renseigné que si `taxAuthorityId` l'est aussi.",
@@ -1160,7 +1205,11 @@ export class OrganizationResponse {
   })
   fiscalYearStartMonth!: number;
 
+  /**
+   * UUID du plan comptable de l'organisation. `null` tant qu'aucun plan validé n'a été assigné.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "UUID du plan comptable de l'organisation. `null` tant qu'aucun " +
       "plan validé n'a été assigné.",
@@ -1179,7 +1228,11 @@ export class OrganizationResponse {
 
   // ── Branding & marketplace (migration 0024) ─────────────────────────
 
+  /**
+   * Slug URL-safe unique (marketplace + sous-domaines). Requis si `isMarketplacePublic = true`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Slug URL-safe unique (marketplace + sous-domaines). Requis si ' +
       '`isMarketplacePublic = true`.',
@@ -1189,7 +1242,12 @@ export class OrganizationResponse {
   })
   slug!: string | null;
 
+  /**
+   * URL HTTPS du logo (Supabase Storage). Affiché dans la marketplace et les pages de connexion
+   * personnalisées.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'URL HTTPS du logo (Supabase Storage). Affiché dans la marketplace ' +
       'et les pages de connexion personnalisées.',
@@ -1198,7 +1256,11 @@ export class OrganizationResponse {
   })
   logoUrl!: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture (bannière marketplace + page de connexion).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL HTTPS de l'image de couverture (bannière marketplace + page " +
       'de connexion).',
@@ -1207,14 +1269,23 @@ export class OrganizationResponse {
   })
   coverUrl!: string | null;
 
+  /**
+   * URL HTTPS du site officiel de l'organisation.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS du site officiel de l'organisation.",
     nullable: true,
     format: 'uri',
   })
   websiteUrl!: string | null;
 
+  /**
+   * Email de contact public de l'organisation (commercial, pas personnel au sens RGPD sauf si
+   * `kind=individual`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Email de contact public de l'organisation (commercial, pas " +
       'personnel au sens RGPD sauf si `kind=individual`).',
@@ -1223,14 +1294,22 @@ export class OrganizationResponse {
   })
   contactEmail!: string | null;
 
+  /**
+   * Téléphone de contact public (E.164).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Téléphone de contact public (E.164).',
     nullable: true,
     example: '+237655000000',
   })
   contactPhone!: string | null;
 
+  /**
+   * Accroche marketing (max 200 caractères).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Accroche marketing (max 200 caractères).',
     nullable: true,
     maxLength: 200,
@@ -1238,7 +1317,11 @@ export class OrganizationResponse {
   })
   shortDescription!: string | null;
 
+  /**
+   * Description longue (markdown) affichée sur la page marketplace.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Description longue (markdown) affichée sur la page marketplace.',
     nullable: true,
@@ -1246,7 +1329,11 @@ export class OrganizationResponse {
   })
   longDescription!: string | null;
 
+  /**
+   * Texte d'accroche affiché sur les pages de connexion personnalisées.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Texte d'accroche affiché sur les pages de connexion personnalisées.",
     nullable: true,
@@ -1255,7 +1342,11 @@ export class OrganizationResponse {
   })
   loginHeroText!: string | null;
 
+  /**
+   * URL HTTPS de l'image de fond des pages de connexion/inscription.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL HTTPS de l'image de fond des pages de connexion/inscription.",
     nullable: true,
@@ -1295,7 +1386,12 @@ export class OrganizationResponse {
   })
   sortOrder!: number;
 
+  /**
+   * Date de première publication dans la marketplace. Maintenue automatiquement par le trigger
+   * `organizations_marketplace_publish_guard`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Date de première publication dans la marketplace. Maintenue ' +
       'automatiquement par le trigger `organizations_marketplace_publish_guard`.',
@@ -1361,7 +1457,13 @@ export class MarketplacePublicationStateDto {
   })
   id!: string;
 
+  /**
+   * Slug URL-safe actuel. `null` **uniquement** si l'org a été dépubliée ET que son slug a été effacé
+   * par un admin plateforme (via SQL direct — pas d'endpoint API pour ça en V1). En pratique, toujours
+   * **non-null** après un `publish` réussi.
+   */
   @ApiProperty({
+    type: String,
     description:
       "Slug URL-safe actuel. `null` **uniquement** si l'org a été " +
       'dépubliée ET que son slug a été effacé par un admin plateforme ' +
@@ -1412,7 +1514,13 @@ export class MarketplacePublicationStateDto {
   })
   sortOrder!: number;
 
+  /**
+   * Date de **première** publication dans la marketplace (UTC). Maintenue par le trigger
+   * `organizations_marketplace_publish_guard` via `COALESCE(marketplace_published_at, now())` — **ne
+   * change pas** lors des cycles unpublish → publish. `null` si l'org n'a jamais été publiée.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Date de **première** publication dans la marketplace (UTC). ' +
       'Maintenue par le trigger `organizations_marketplace_publish_guard` ' +
@@ -1461,7 +1569,11 @@ export class PublicOrganizationSummary {
   })
   displayName!: string;
 
+  /**
+   * URL HTTPS du logo.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du logo.',
     format: 'uri',
     nullable: true,
@@ -1469,14 +1581,22 @@ export class PublicOrganizationSummary {
   })
   logoUrl!: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture (bannière).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS de l'image de couverture (bannière).",
     format: 'uri',
     nullable: true,
   })
   coverUrl!: string | null;
 
+  /**
+   * Accroche marketing (max 200 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Accroche marketing (max 200 chars).',
     nullable: true,
     example: 'Leader agroalimentaire au Cameroun depuis 2008.',
@@ -1490,14 +1610,22 @@ export class PublicOrganizationSummary {
   })
   countryCode!: string;
 
+  /**
+   * Région administrative.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Région administrative.',
     nullable: true,
     example: 'Centre',
   })
   region!: string | null;
 
+  /**
+   * Ville.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Ville.',
     nullable: true,
     example: 'Yaoundé',
@@ -1538,7 +1666,11 @@ export class PublicCatalogItemSummary {
   })
   id!: string;
 
+  /**
+   * Slug URL-safe unique par organisation.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Slug URL-safe unique par organisation.',
     nullable: true,
     pattern: ORG_SLUG_REGEX.source,
@@ -1559,7 +1691,11 @@ export class PublicCatalogItemSummary {
   })
   kind!: 'product' | 'service';
 
+  /**
+   * Unité de vente (`pièce`, `kg`, `heure`, `forfait`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Unité de vente (`pièce`, `kg`, `heure`, `forfait`).',
     nullable: true,
     example: 'pièce',
@@ -1580,21 +1716,33 @@ export class PublicCatalogItemSummary {
   })
   currency!: string;
 
+  /**
+   * URL HTTPS de l'image principale (première image primaire).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS de l'image principale (première image primaire).",
     format: 'uri',
     nullable: true,
   })
   primaryImageUrl!: string | null;
 
+  /**
+   * Code de la catégorie principale.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Code de la catégorie principale.',
     nullable: true,
     example: 'vetements',
   })
   categoryCode!: string | null;
 
+  /**
+   * Code du type de produit (référentiel global).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Code du type de produit (référentiel global).',
     nullable: true,
     example: 'tshirt',
@@ -1624,13 +1772,21 @@ export class PublicCatalogItemSummary {
  * d'articles actifs (`catalogItems`).
  */
 export class PublicOrganizationDetails extends PublicOrganizationSummary {
+  /**
+   * Description longue (markdown) affichée sur la marketplace.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Description longue (markdown) affichée sur la marketplace.',
     nullable: true,
   })
   longDescription!: string | null;
 
+  /**
+   * URL HTTPS du site officiel.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du site officiel.',
     format: 'uri',
     nullable: true,
@@ -1638,7 +1794,11 @@ export class PublicOrganizationDetails extends PublicOrganizationSummary {
   })
   websiteUrl!: string | null;
 
+  /**
+   * Email de contact public.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Email de contact public.',
     format: 'email',
     nullable: true,
@@ -1646,7 +1806,11 @@ export class PublicOrganizationDetails extends PublicOrganizationSummary {
   })
   contactEmail!: string | null;
 
+  /**
+   * Téléphone de contact public (E.164).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Téléphone de contact public (E.164).',
     nullable: true,
     example: '+237655000000',
@@ -1662,14 +1826,22 @@ export class PublicOrganizationDetails extends PublicOrganizationSummary {
   })
   theme!: Record<string, unknown>;
 
+  /**
+   * Texte d'accroche de la page de connexion.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "Texte d'accroche de la page de connexion.",
     nullable: true,
     example: 'Bienvenue chez Acme',
   })
   loginHeroText!: string | null;
 
+  /**
+   * URL HTTPS de l'image de fond de la page de connexion.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS de l'image de fond de la page de connexion.",
     format: 'uri',
     nullable: true,
@@ -1729,14 +1901,22 @@ export class PublicOrganizationLookup {
   })
   displayName!: string;
 
+  /**
+   * URL HTTPS du logo.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du logo.',
     format: 'uri',
     nullable: true,
   })
   logoUrl!: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS de l'image de couverture.",
     format: 'uri',
     nullable: true,
@@ -1750,13 +1930,21 @@ export class PublicOrganizationLookup {
   })
   theme!: Record<string, unknown>;
 
+  /**
+   * Texte hero de la page de connexion.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Texte hero de la page de connexion.',
     nullable: true,
   })
   loginHeroText!: string | null;
 
+  /**
+   * URL HTTPS du fond de la page de connexion.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du fond de la page de connexion.',
     format: 'uri',
     nullable: true,
@@ -1784,7 +1972,11 @@ export class ListMarketplaceOrganizationsResponseDto {
   })
   items!: PublicOrganizationSummary[];
 
+  /**
+   * Curseur opaque pour la page suivante, ou `null` si dernière page.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque pour la page suivante, ou `null` si dernière page.',
     nullable: true,
@@ -1825,7 +2017,11 @@ export class CreateOrganizationRequest {
   @MaxLength(250)
   legalName!: string;
 
+  /**
+   * Nom commercial. `null` si non renseigné.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nom commercial. `null` si non renseigné.',
     nullable: true,
     minLength: 1,
@@ -1838,7 +2034,11 @@ export class CreateOrganizationRequest {
   @MaxLength(250)
   tradeName?: string | null;
 
+  /**
+   * Secteur d'activité. `null` si non renseigné.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "Secteur d'activité. `null` si non renseigné.",
     nullable: true,
     maxLength: 120,
@@ -1860,7 +2060,11 @@ export class CreateOrganizationRequest {
   @Matches(COUNTRY_CODE_REGEX)
   countryCode!: string;
 
+  /**
+   * Région administrative. `null` si non renseigné.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Région administrative. `null` si non renseigné.',
     nullable: true,
     maxLength: 120,
@@ -1871,7 +2075,11 @@ export class CreateOrganizationRequest {
   @MaxLength(120)
   region?: string | null;
 
+  /**
+   * Ville. `null` si non renseigné.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Ville. `null` si non renseigné.',
     nullable: true,
     maxLength: 120,
@@ -1882,7 +2090,11 @@ export class CreateOrganizationRequest {
   @MaxLength(120)
   city?: string | null;
 
+  /**
+   * Adresse postale complète. `null` si non renseigné.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Adresse postale complète. `null` si non renseigné.',
     nullable: true,
     maxLength: 500,
@@ -1958,7 +2170,11 @@ export class UpdateOrganizationRequest {
   @MaxLength(250)
   legalName?: string;
 
+  /**
+   * Nom commercial. `null` pour effacer, absent pour conserver. 1–250 caractères.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Nom commercial. `null` pour effacer, absent pour conserver. ' +
       '1–250 caractères.',
@@ -1973,7 +2189,11 @@ export class UpdateOrganizationRequest {
   @MaxLength(250)
   tradeName?: string | null;
 
+  /**
+   * Secteur d'activité. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "Secteur d'activité. `null` pour effacer.",
     nullable: true,
     maxLength: 120,
@@ -1984,7 +2204,11 @@ export class UpdateOrganizationRequest {
   @MaxLength(120)
   sector?: string | null;
 
+  /**
+   * Région administrative. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Région administrative. `null` pour effacer.',
     nullable: true,
     maxLength: 120,
@@ -1995,7 +2219,11 @@ export class UpdateOrganizationRequest {
   @MaxLength(120)
   region?: string | null;
 
+  /**
+   * Ville. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Ville. `null` pour effacer.',
     nullable: true,
     maxLength: 120,
@@ -2006,7 +2234,11 @@ export class UpdateOrganizationRequest {
   @MaxLength(120)
   city?: string | null;
 
+  /**
+   * Adresse postale. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Adresse postale. `null` pour effacer.',
     nullable: true,
     maxLength: 500,
@@ -2038,7 +2270,12 @@ export class UpdateOrganizationRequest {
   @IsBoolean()
   requireDeclarationReview?: boolean;
 
+  /**
+   * UUID de l'administration fiscale compétente. `null` pour effacer (implique d'effacer aussi
+   * `taxCentreId`).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "UUID de l'administration fiscale compétente. `null` pour effacer " +
       "(implique d'effacer aussi `taxCentreId`).",
@@ -2049,7 +2286,11 @@ export class UpdateOrganizationRequest {
   @IsUUID()
   taxAuthorityId?: string | null;
 
+  /**
+   * UUID du centre de rattachement. `null` pour effacer. Nécessite `taxAuthorityId` non null (CHECK DB).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID du centre de rattachement. `null` pour effacer. ' +
       'Nécessite `taxAuthorityId` non null (CHECK DB).',
@@ -2124,7 +2365,11 @@ export class ThemeRequest {
  * Toutes les URLs doivent être HTTPS — vérifié par le CHECK DB + Zod.
  */
 export class UpdateOrganizationBrandingRequest {
+  /**
+   * Slug URL-safe unique. `null` interdit si `isMarketplacePublic = true`. Conflit d'unicité → 409.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Slug URL-safe unique. `null` interdit si `isMarketplacePublic = true`. ' +
       "Conflit d'unicité → 409.",
@@ -2137,7 +2382,11 @@ export class UpdateOrganizationBrandingRequest {
   @Matches(ORG_SLUG_REGEX)
   slug?: string | null;
 
+  /**
+   * URL HTTPS du logo. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du logo. `null` pour effacer.',
     format: 'uri',
     nullable: true,
@@ -2147,7 +2396,11 @@ export class UpdateOrganizationBrandingRequest {
   @IsUrl({ protocols: ['https'] })
   logoUrl?: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS de l'image de couverture. `null` pour effacer.",
     format: 'uri',
     nullable: true,
@@ -2156,7 +2409,11 @@ export class UpdateOrganizationBrandingRequest {
   @IsUrl({ protocols: ['https'] })
   coverUrl?: string | null;
 
+  /**
+   * URL HTTPS du site officiel. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'URL HTTPS du site officiel. `null` pour effacer.',
     format: 'uri',
     nullable: true,
@@ -2166,7 +2423,11 @@ export class UpdateOrganizationBrandingRequest {
   @IsUrl({ protocols: ['https'] })
   websiteUrl?: string | null;
 
+  /**
+   * Email de contact public. Normalisé en minuscules. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Email de contact public. Normalisé en minuscules. `null` pour effacer.',
     format: 'email',
@@ -2177,7 +2438,11 @@ export class UpdateOrganizationBrandingRequest {
   @IsEmail()
   contactEmail?: string | null;
 
+  /**
+   * Téléphone de contact (E.164). `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Téléphone de contact (E.164). `null` pour effacer.',
     nullable: true,
     pattern: ORG_PHONE_E164_REGEX.source,
@@ -2188,7 +2453,11 @@ export class UpdateOrganizationBrandingRequest {
   @Matches(ORG_PHONE_E164_REGEX)
   contactPhone?: string | null;
 
+  /**
+   * Accroche marketing (max 200 chars). `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Accroche marketing (max 200 chars). `null` pour effacer.',
     nullable: true,
     maxLength: 200,
@@ -2198,7 +2467,11 @@ export class UpdateOrganizationBrandingRequest {
   @MaxLength(200)
   shortDescription?: string | null;
 
+  /**
+   * Description longue markdown (max 20 000 chars). `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Description longue markdown (max 20 000 chars). `null` pour effacer.',
     nullable: true,
@@ -2209,7 +2482,11 @@ export class UpdateOrganizationBrandingRequest {
   @MaxLength(20_000)
   longDescription?: string | null;
 
+  /**
+   * Texte d'accroche de la page de connexion (max 300 chars). `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Texte d'accroche de la page de connexion (max 300 chars). " +
       '`null` pour effacer.',
@@ -2221,7 +2498,11 @@ export class UpdateOrganizationBrandingRequest {
   @MaxLength(300)
   loginHeroText?: string | null;
 
+  /**
+   * URL HTTPS de l'image de fond de la page de connexion. `null` pour effacer.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL HTTPS de l'image de fond de la page de connexion. `null` pour effacer.",
     format: 'uri',
@@ -2600,7 +2881,11 @@ export class ListOrganizationsResponseDto {
   })
   items!: OrganizationResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante, ou `null` si dernière page.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante, ou `null` si ' +
       'dernière page.',

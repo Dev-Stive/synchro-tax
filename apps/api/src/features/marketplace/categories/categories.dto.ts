@@ -401,7 +401,12 @@ export class CategoryResponse {
   })
   organizationId!: string;
 
+  /**
+   * UUID de la catégorie parente. `null` = catégorie racine. Toujours dans la même organisation (FK
+   * composite).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID de la catégorie parente. `null` = catégorie racine. ' +
       'Toujours dans la même organisation (FK composite).',
@@ -427,14 +432,23 @@ export class CategoryResponse {
   })
   name!: string;
 
+  /**
+   * Description libre (max 2000 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Description libre (max 2000 chars).',
     nullable: true,
     example: 'Tout ce qui se porte sur le corps.',
   })
   description!: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture (marketplace). Optionnel — le frontend fallback sur l'image du
+   * parent ou une bannière par défaut.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "URL HTTPS de l'image de couverture (marketplace). Optionnel — " +
       "le frontend fallback sur l'image du parent ou une bannière par défaut.",
@@ -444,7 +458,12 @@ export class CategoryResponse {
   })
   imageUrl!: string | null;
 
+  /**
+   * Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). Pas de validation serveur — le
+   * frontend fallback sur une icône par défaut si la clé est inconnue.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). " +
       'Pas de validation serveur — le frontend fallback sur une icône ' +
@@ -519,7 +538,12 @@ export class ListCategoriesResponseDto {
   })
   items!: CategoryResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{so:
+   * sortOrder, n: name, i: id}`.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
       'dernière page. Encodage interne : `{so: sortOrder, n: name, i: id}`.',
@@ -576,7 +600,12 @@ export class CreateCategoryRequest {
   @MaxLength(CATEGORY_NAME_MAX)
   name!: string;
 
+  /**
+   * UUID de la catégorie parente (`null` = racine). Doit appartenir à la même organisation (FK
+   * composite).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'UUID de la catégorie parente (`null` = racine). Doit appartenir ' +
       'à la même organisation (FK composite).',
@@ -587,7 +616,11 @@ export class CreateCategoryRequest {
   @IsUUID()
   parentId?: string | null;
 
+  /**
+   * Description libre (max 2000 chars).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Description libre (max 2000 chars).',
     maxLength: CATEGORY_DESCRIPTION_MAX,
     nullable: true,
@@ -597,7 +630,11 @@ export class CreateCategoryRequest {
   @MaxLength(CATEGORY_DESCRIPTION_MAX)
   description?: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture (marketplace).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: "URL HTTPS de l'image de couverture (marketplace).",
     format: 'uri',
     nullable: true,
@@ -607,7 +644,11 @@ export class CreateCategoryRequest {
   @Matches(HTTPS_URL_REGEX)
   imageUrl?: string | null;
 
+  /**
+   * Nom d'icône (bibliothèque frontend, ex. `shirt`). Max 60 chars.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Nom d'icône (bibliothèque frontend, ex. `shirt`). Max 60 chars.",
     maxLength: CATEGORY_ICON_NAME_MAX,
@@ -662,7 +703,12 @@ export class UpdateCategoryRequest {
   @MaxLength(CATEGORY_NAME_MAX)
   name?: string;
 
+  /**
+   * Nouvelle catégorie parente (`null` = promouvoir en racine). Le service rejette les cycles (422
+   * `categories.cycle_detected`) et le self-parent (CHECK DB → 422).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Nouvelle catégorie parente (`null` = promouvoir en racine). ' +
       'Le service rejette les cycles (422 `categories.cycle_detected`) ' +
@@ -674,7 +720,11 @@ export class UpdateCategoryRequest {
   @IsUUID()
   parentId?: string | null;
 
+  /**
+   * Nouvelle description (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouvelle description (`null` pour effacer).',
     maxLength: CATEGORY_DESCRIPTION_MAX,
     nullable: true,
@@ -684,7 +734,11 @@ export class UpdateCategoryRequest {
   @MaxLength(CATEGORY_DESCRIPTION_MAX)
   description?: string | null;
 
+  /**
+   * Nouvelle image de couverture (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouvelle image de couverture (`null` pour effacer).',
     format: 'uri',
     nullable: true,
@@ -694,7 +748,11 @@ export class UpdateCategoryRequest {
   @Matches(HTTPS_URL_REGEX)
   imageUrl?: string | null;
 
+  /**
+   * Nouvelle icône (`null` pour effacer).
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Nouvelle icône (`null` pour effacer).',
     maxLength: CATEGORY_ICON_NAME_MAX,
     nullable: true,

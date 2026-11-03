@@ -65,7 +65,7 @@ import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
   UpdateUserRequest,
   UpdateUserSchema,
-  UserResponse as UserResponseClass,
+  UserResponse,
   type UpdateUserDto,
 } from '../users/users.dto';
 import { UsersService } from '../users/users.service';
@@ -102,11 +102,9 @@ export class MeController {
     description:
       "Retourne la fiche complète (sans champ sensible) de l'utilisateur authentifié.",
   })
-  @ApiResponse({ status: 200, type: UserResponseClass })
+  @ApiResponse({ status: 200, type: UserResponse })
   @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
-  async profile(
-    @CurrentContext() ctx: RequestContext,
-  ): Promise<UserResponseClass> {
+  async profile(@CurrentContext() ctx: RequestContext): Promise<UserResponse> {
     return this.users.findById(ctx, ctx.userId!);
   }
 
@@ -127,13 +125,13 @@ export class MeController {
       'Modifier l’email ou le téléphone efface leur vérification.',
   })
   @ApiBody({ type: UpdateUserRequest })
-  @ApiResponse({ status: 200, type: UserResponseClass })
+  @ApiResponse({ status: 200, type: UserResponse })
   @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
   @ApiResponse({ status: 409, description: 'Email ou téléphone déjà utilisé' })
   async updateProfile(
     @CurrentContext() ctx: RequestContext,
     @Body(new ZodValidationPipe(UpdateUserSchema)) body: UpdateUserDto,
-  ): Promise<UserResponseClass> {
+  ): Promise<UserResponse> {
     return this.users.update(ctx, ctx.userId!, body);
   }
 

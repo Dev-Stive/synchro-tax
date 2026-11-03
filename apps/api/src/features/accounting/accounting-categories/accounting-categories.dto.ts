@@ -82,7 +82,16 @@ import { z } from 'zod';
  * ⚠️ **Exporté publiquement** — les DTOs de `accounting-entries` doivent
  *    réutiliser cette constante pour rester alignés sur l'enum PG.
  */
-export const ACCOUNTING_ENTRY_KINDS = ['income', 'expense'] as const;
+export const ACCOUNTING_ENTRY_KINDS: readonly ['income', 'expense'] = [
+  'income',
+  'expense',
+] as const;
+
+/**
+ * Type union des natures d'écriture comptable. Dérivé de
+ * `ACCOUNTING_ENTRY_KINDS` — un ajout dans le tuple propage
+ * automatiquement le type.
+ */
 export type AccountingEntryKind = (typeof ACCOUNTING_ENTRY_KINDS)[number];
 
 /**
@@ -97,14 +106,23 @@ export type AccountingEntryKind = (typeof ACCOUNTING_ENTRY_KINDS)[number];
  * Le préfixe dépend du `kind` mais n'est pas vérifié côté DB — c'est une
  * convention de seed/UX.
  */
-export const ACCOUNTING_CATEGORY_CODE_REGEX = /^[a-z0-9_]+$/;
+export const ACCOUNTING_CATEGORY_CODE_REGEX: RegExp = /^[a-z0-9_]+$/;
 
 /**
  * Pagination keyset `(created_at DESC, id DESC)`. `limit` borné pour
  * éviter les abus (max 200 = plafond global du projet).
+ *
+ * ⚠️ **Constante partagée entre schémas** — le `PAGINATION_SCHEMA`
+ *    inline évite de dupliquer les règles `limit`/`cursor` sur chaque
+ *    `List*QuerySchema` de la feature. Si un besoin diverge (ex. une
+ *    route qui autorise `limit=500`), ne PAS modifier cette constante
+ *    — créer un schéma dédié.
  */
-const PAGINATION_SCHEMA = {
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+const PAGINATION_SCHEMA: {
+  limit: z.ZodDefault<z.ZodNumber>;
+  cursor: z.ZodOptional<z.ZodString>;
+} = {
+  limit: z.number().int().min(1).max(200).default(50),
   cursor: z.string().optional(),
 };
 
@@ -124,17 +142,29 @@ const PAGINATION_SCHEMA = {
  */
 export const ListAccountingCategoriesQuerySchema = z
   .object({
+    /** Nombre max de résultats par page (1–200, défaut 50). */
     limit: PAGINATION_SCHEMA.limit,
+    /** Curseur opaque base64url de la page précédente. */
     cursor: PAGINATION_SCHEMA.cursor,
+    /** Filtrer par nature (`income` | `expense`). */
     kind: z.enum(ACCOUNTING_ENTRY_KINDS).optional(),
+    /**
+     * Filtrer par état d'activation. Accepte `boolean` ou
+     * `'true'`/`'false'` (transform → boolean). Absent = toutes
+     * (actives + désactivées).
+     */
     isActive: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
       .optional(),
+    /** Recherche ILIKE sur `label` et `code` (1–100 chars). */
     q: z.string().trim().min(1).max(100).optional(),
   })
   .strict();
 
+/**
+ * Type inféré des query params de `GET /v1/accounting/categories`.
+ */
 export type ListAccountingCategoriesQuery = z.infer<
   typeof ListAccountingCategoriesQuerySchema
 >;
@@ -154,7 +184,16 @@ export type ListAccountingCategoriesQuery = z.infer<
  */
 export const CreateAccountingCategorySchema = z
   .object({
+    /**
+     * Nature de la catégorie : `income` (recette) ou `expense`
+     * (dépense). Immuable après création.
+     */
     kind: z.enum(ACCOUNTING_ENTRY_KINDS),
+    /**
+     * Code technique stable (snake_case `[a-z0-9_]+`, ≤ 60 chars).
+     * Unique par couple `(organizationId, kind)`. Immuable après
+     * création.
+     */
     code: z
       .string()
       .trim()
@@ -163,11 +202,21 @@ export const CreateAccountingCategorySchema = z
         'Code technique attendu (snake_case : `[a-z0-9_]+`)',
       )
       .max(60),
+    /**
+     * Libellé affiché (1–120 chars). Modifiable via `PATCH`.
+     */
     label: z.string().trim().min(1).max(120),
+    /**
+     * Catégorie active dès la création (défaut `true`). Une catégorie
+     * inactive n'est pas proposée dans le formulaire d'écriture.
+     */
     isActive: z.boolean().default(true),
   })
   .strict();
 
+/**
+ * Type inféré du corps de `POST /v1/accounting/categories`.
+ */
 export type CreateAccountingCategoryDto = z.infer<
   typeof CreateAccountingCategorySchema
 >;
@@ -188,11 +237,22 @@ export type CreateAccountingCategoryDto = z.infer<
  */
 export const UpdateAccountingCategorySchema = z
   .object({
+    /**
+     * Nouveau libellé (1–120 chars). Omis = pas d'UPDATE.
+     */
     label: z.string().trim().min(1).max(120).optional(),
+    /**
+     * Activer/désactiver la catégorie. Utiliser `false` pour « retirer »
+     * la catégorie d'usage sans la supprimer (soft-disable). Omis = pas
+     * d'UPDATE.
+     */
     isActive: z.boolean().optional(),
   })
   .strict();
 
+/**
+ * Type inféré du corps de `PATCH /v1/accounting/categories/:id`.
+ */
 export type UpdateAccountingCategoryDto = z.infer<
   typeof UpdateAccountingCategorySchema
 >;
@@ -203,8 +263,15 @@ export type UpdateAccountingCategoryDto = z.infer<
 
 /**
  * Réponse publique d'une catégorie comptable.
+ *
+ * Représentation complète d'une ligne `accounting_categories`
+ * (7 champs) — adaptée à l'UI de gestion des catégories + au
+ * sélecteur du formulaire d'écriture.
  */
 export class AccountingCategoryResponse {
+  /**
+   * UUID de la catégorie.
+   */
   @ApiProperty({
     description: 'UUID de la catégorie.',
     format: 'uuid',
@@ -212,6 +279,10 @@ export class AccountingCategoryResponse {
   })
   id!: string;
 
+  /**
+   * UUID de l'organisation propriétaire. Déduit de
+   * `ctx.organizationId` à la création, immuable.
+   */
   @ApiProperty({
     description:
       'UUID de l’organisation propriétaire. Déduit de ' +
@@ -220,6 +291,10 @@ export class AccountingCategoryResponse {
   })
   organizationId!: string;
 
+  /**
+   * Nature : `income` (recette) ou `expense` (dépense). **Immuable
+   * après création.**
+   */
   @ApiProperty({
     description:
       'Nature : `income` (recette) ou `expense` (dépense). ' +
@@ -229,6 +304,10 @@ export class AccountingCategoryResponse {
   })
   kind!: AccountingEntryKind;
 
+  /**
+   * Code technique stable (snake_case). **Immuable après création.**
+   * Unique par couple `(organizationId, kind)`.
+   */
   @ApiProperty({
     description:
       'Code technique stable (snake_case). **Immuable après création.** ' +
@@ -239,6 +318,9 @@ export class AccountingCategoryResponse {
   })
   code!: string;
 
+  /**
+   * Libellé affiché (1–120 chars). Modifiable via `PATCH`.
+   */
   @ApiProperty({
     description: 'Libellé affiché (1–120 caractères).',
     minLength: 1,
@@ -247,6 +329,10 @@ export class AccountingCategoryResponse {
   })
   label!: string;
 
+  /**
+   * Catégorie active — sélectionnable dans le formulaire d'écriture.
+   * Une catégorie désactivée reste lisible (écritures historiques).
+   */
   @ApiProperty({
     description:
       'Catégorie active — sélectionnable dans le formulaire d’écriture. ' +
@@ -255,6 +341,9 @@ export class AccountingCategoryResponse {
   })
   isActive!: boolean;
 
+  /**
+   * Date et heure de création (UTC, ISO 8601).
+   */
   @ApiProperty({
     description: 'Date et heure de création (UTC).',
     format: 'date-time',
@@ -267,13 +356,21 @@ export class AccountingCategoryResponse {
  * Réponse paginée de `GET /v1/accounting/categories`.
  */
 export class ListAccountingCategoriesResponseDto {
+  /**
+   * Liste des catégories de la page courante.
+   */
   @ApiProperty({
     description: 'Liste des catégories de la page courante.',
     type: [AccountingCategoryResponse],
   })
   items!: AccountingCategoryResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante. `null` si dernière
+   * page. Encodage interne : `{createdAt, id}` (clé composite).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
       'dernière page. Encodage interne : `{createdAt, id}` (clé ' +
@@ -293,9 +390,14 @@ export class ListAccountingCategoriesResponseDto {
  * Corps OpenAPI de `POST /v1/accounting/categories`.
  *
  * Représentation OpenAPI uniquement — voir
- * `CreateAccountingCategorySchema` pour la validation réelle.
+ * `CreateAccountingCategorySchema` pour la validation réelle. Les
+ * décorateurs class-validator servent UNIQUEMENT à la doc Swagger ; le
+ * `ZodValidationPipe` fait la validation runtime.
  */
 export class CreateAccountingCategoryRequest {
+  /**
+   * Nature : `income` (recette) ou `expense` (dépense).
+   */
   @ApiProperty({
     description: 'Nature : `income` (recette) ou `expense` (dépense).',
     enum: ACCOUNTING_ENTRY_KINDS,
@@ -304,6 +406,10 @@ export class CreateAccountingCategoryRequest {
   @IsIn(ACCOUNTING_ENTRY_KINDS)
   kind!: AccountingEntryKind;
 
+  /**
+   * Code technique stable (snake_case, unique par couple
+   * `(kind, code)` dans l'organisation).
+   */
   @ApiProperty({
     description:
       'Code technique (snake_case, unique par couple `(kind, code)` ' +
@@ -317,6 +423,9 @@ export class CreateAccountingCategoryRequest {
   @MaxLength(60)
   code!: string;
 
+  /**
+   * Libellé affiché (1–120 chars).
+   */
   @ApiProperty({
     description: 'Libellé affiché (1–120 caractères).',
     minLength: 1,
@@ -328,6 +437,10 @@ export class CreateAccountingCategoryRequest {
   @MaxLength(120)
   label!: string;
 
+  /**
+   * Catégorie active dès la création (défaut `true`). Une catégorie
+   * inactive n'est pas proposée dans le formulaire d'écriture.
+   */
   @ApiPropertyOptional({
     description:
       'Catégorie active dès la création (défaut : `true`). Une catégorie ' +
@@ -343,9 +456,13 @@ export class CreateAccountingCategoryRequest {
  * Corps OpenAPI de `PATCH /v1/accounting/categories/:id`.
  *
  * Représentation OpenAPI uniquement — voir
- * `UpdateAccountingCategorySchema` pour la validation réelle.
+ * `UpdateAccountingCategorySchema` pour la validation réelle. Seuls
+ * `label` et `isActive` sont modifiables (`kind` et `code` immuables).
  */
 export class UpdateAccountingCategoryRequest {
+  /**
+   * Nouveau libellé (1–120 chars). Omis = pas d'UPDATE.
+   */
   @ApiPropertyOptional({
     description: 'Nouveau libellé (1–120 caractères).',
     minLength: 1,
@@ -358,6 +475,10 @@ export class UpdateAccountingCategoryRequest {
   @MaxLength(120)
   label?: string;
 
+  /**
+   * Activer/désactiver la catégorie. Utiliser `false` pour « retirer »
+   * la catégorie d'usage sans la supprimer (soft-disable).
+   */
   @ApiPropertyOptional({
     description:
       'Activer/désactiver la catégorie. Utiliser `false` pour ' +
@@ -371,8 +492,14 @@ export class UpdateAccountingCategoryRequest {
 
 /**
  * Filtres OpenAPI de `GET /v1/accounting/categories`.
+ *
+ * Tous optionnels — un GET sans query retourne la première page
+ * (limit=50, tri `createdAt DESC, id DESC`).
  */
 export class ListAccountingCategoriesQueryDto {
+  /**
+   * Nombre maximum de résultats par page (1–200, défaut 50).
+   */
   @ApiPropertyOptional({
     description: 'Nombre maximum de résultats par page (1–200).',
     minimum: 1,
@@ -386,6 +513,10 @@ export class ListAccountingCategoriesQueryDto {
   @Max(200)
   limit?: number;
 
+  /**
+   * Curseur opaque base64url de la page précédente. Absent pour la
+   * première page.
+   */
   @ApiPropertyOptional({
     description:
       'Curseur opaque base64url de la page précédente. Absent pour la ' +
@@ -396,6 +527,9 @@ export class ListAccountingCategoriesQueryDto {
   @IsString()
   cursor?: string;
 
+  /**
+   * Filtrer par nature (`income` | `expense`).
+   */
   @ApiPropertyOptional({
     description: 'Filtrer par nature.',
     enum: ACCOUNTING_ENTRY_KINDS,
@@ -405,6 +539,10 @@ export class ListAccountingCategoriesQueryDto {
   @IsIn(ACCOUNTING_ENTRY_KINDS)
   kind?: AccountingEntryKind;
 
+  /**
+   * Filtrer par état d'activation. Absent = toutes (actives +
+   * désactivées).
+   */
   @ApiPropertyOptional({
     description:
       'Filtrer par état d’activation. Absent = toutes (actives + ' +
@@ -416,6 +554,9 @@ export class ListAccountingCategoriesQueryDto {
   @IsIn(['true', 'false'])
   isActive?: string;
 
+  /**
+   * Recherche ILIKE sur `label` et `code` (1–100 chars).
+   */
   @ApiPropertyOptional({
     description: 'Recherche ILIKE sur `label` et `code`. 1–100 caractères.',
     minLength: 1,

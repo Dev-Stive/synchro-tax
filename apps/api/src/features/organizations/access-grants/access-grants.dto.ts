@@ -165,7 +165,12 @@ export class AccessGrantResponse {
   })
   status!: GrantStatus;
 
+  /**
+   * Début de la période comptable accessible. `null` signifie sans
+   * limite basse.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Début de la période comptable accessible. `null` = pas de limite.',
     format: 'date',
@@ -174,7 +179,12 @@ export class AccessGrantResponse {
   })
   periodFrom!: string | null;
 
+  /**
+   * Fin de la période comptable accessible. `null` signifie sans limite
+   * haute.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Fin de la période comptable accessible. `null` = pas de limite.',
     format: 'date',
@@ -183,7 +193,12 @@ export class AccessGrantResponse {
   })
   periodTo!: string | null;
 
+  /**
+   * Date d'expiration de l'accès. `null` signifie qu'il reste valide
+   * jusqu'à révocation.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Date d'expiration de l'accès (indépendante de la période " +
       "de données). `null` = jusqu'à révocation.",
@@ -205,14 +220,23 @@ export class AccessGrantResponse {
   })
   grantedAt!: string;
 
+  /**
+   * Date de révocation. `null` tant que le grant n'est pas révoqué.
+   */
   @ApiPropertyOptional({
+    type: String,
     description: 'Date de révocation (non null ssi `status = revoked`).',
     format: 'date-time',
     nullable: true,
   })
   revokedAt!: string | null;
 
+  /**
+   * UUID de l'administrateur ayant révoqué le grant. `null` tant qu'il
+   * n'est pas révoqué.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "UUID de l'admin ayant révoqué (non null ssi `status = revoked`).",
     format: 'uuid',
@@ -240,7 +264,12 @@ export class CreateAccessGrantRequest {
   @IsUUID()
   roleId!: string;
 
+  /**
+   * Début de la période comptable accessible. `null` signifie sans
+   * limite basse.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Début de la période comptable accessible. `null` = pas de limite.',
     format: 'date',
@@ -251,7 +280,12 @@ export class CreateAccessGrantRequest {
   @IsISO8601({ strict: true })
   periodFrom?: string | null;
 
+  /**
+   * Fin de la période comptable accessible. `null` signifie sans limite
+   * haute.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Fin de la période comptable accessible. `null` = pas de limite. ' +
       'Doit être ≥ `periodFrom` si les deux fournis.',
@@ -263,7 +297,12 @@ export class CreateAccessGrantRequest {
   @IsISO8601({ strict: true })
   periodTo?: string | null;
 
+  /**
+   * Date d'expiration de l'accès. `null` signifie qu'il reste valide
+   * jusqu'à révocation.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       "Date d'expiration de l'accès (datetime ISO 8601). " +
       "`null` = jusqu'à révocation.",
@@ -354,9 +393,14 @@ export class ListAccessGrantsResponseDto {
   })
   items!: AccessGrantResponse[];
 
-  @ApiPropertyOptional({
-    description: 'Curseur opaque pour la page suivante, ou `null`.',
+  /**
+   * Curseur opaque de la page suivante. `null` indique qu’il n’y a plus
+   * de page à parcourir.
+   */
+  @ApiProperty({
+    description: 'Curseur opaques pour la page suivante, ou `null`.',
     nullable: true,
+    type: String,
     format: 'uuid',
   })
   nextCursor!: string | null;

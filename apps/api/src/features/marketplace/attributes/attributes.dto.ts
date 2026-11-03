@@ -629,7 +629,11 @@ export class ListAttributeDefinitionsResponseDto {
   })
   items!: AttributeDefinitionResponse[];
 
+  /**
+   * Curseur opaque base64url pour la page suivante. `null` si dernière page.
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
       'dernière page.',

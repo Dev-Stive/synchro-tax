@@ -41,10 +41,13 @@
 
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { RedisModule } from '../common/redis/redis.module';
 
 import { PasswordService } from './password.service';
 import { SessionTokenService } from './session-token.service';
 import { MfaTotpService } from './mfa-totp.service';
+import { MfaChallengeTokenService } from './mfa-challenge-token.service';
+import { MfaChallengeRateLimiter } from './mfa-challenge-rate-limiter.service';
 
 /**
  * Module global des services d'authentification transverse.
@@ -65,8 +68,22 @@ import { MfaTotpService } from './mfa-totp.service';
     // explicitement pour documenter la dépendance de `SessionTokenService`
     // envers `ConfigService`.
     ConfigModule,
+
+    RedisModule,
   ],
-  providers: [PasswordService, SessionTokenService, MfaTotpService],
-  exports: [PasswordService, SessionTokenService, MfaTotpService],
+  providers: [
+    PasswordService,
+    SessionTokenService,
+    MfaTotpService,
+    MfaChallengeTokenService,
+    MfaChallengeRateLimiter,
+  ],
+  exports: [
+    PasswordService,
+    SessionTokenService,
+    MfaTotpService,
+    MfaChallengeTokenService,
+    MfaChallengeRateLimiter,
+  ],
 })
 export class AuthModule {}

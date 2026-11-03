@@ -266,7 +266,11 @@ export class ExchangeRateResponse {
   })
   isFixed!: boolean;
 
+  /**
+   * Utilisateur qui a enregistré le taux. `null` si enregistré par un automatisme (worker sync, seed).
+   */
   @ApiPropertyOptional({
+    type: String,
     description:
       'Utilisateur qui a enregistré le taux. `null` si enregistré ' +
       'par un automatisme (worker sync, seed).',
@@ -283,7 +287,11 @@ export class ListExchangeRatesResponseDto {
   @ApiProperty({ type: [ExchangeRateResponse] })
   items!: ExchangeRateResponse[];
 
+  /**
+   * Curseur opaque (base64url) pour la page suivante. `null` si dernière page.
+   */
   @ApiProperty({
+    type: String,
     description:
       'Curseur opaque (base64url) pour la page suivante. `null` si ' +
       'dernière page.',
