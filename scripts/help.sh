@@ -83,6 +83,7 @@ c "pnpm contracts:update"     "Régénérer les types TS"
 c "pnpm contracts:all"        "Les deux à la suite"
 c "pnpm contracts:check"      "Vérifier la conformité des contrats"
 
+
 h "🛠️  UTILITAIRES"
 c "pnpm env:check"            "Vérifier la présence de .env"
 c "pnpm precommit"            "Hook precommit (lint-staged)"

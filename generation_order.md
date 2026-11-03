@@ -122,6 +122,19 @@ AppModule
 
 AppModule n'a rien à connaître de CryptoModule — c'est le rôle de CommonModule d'agréger l'infra transverse. C'est cohérent avec DatabaseModule et RedisModule qui sont déjà là.
 
+Réponse — CryptoModule dans CommonModule ✅
+
+Tu as raison. CryptoModule est une infrastructure transverse (utilisable par mfa-factors, integration_connections, webhook_subscriptions en Phase 4). Le pattern existant est clair :
+text
+
+AppModule
+└── CommonModule (@Global)
+├── DatabaseModule (@Global)
+├── RedisModule (@Global)
+└── CryptoModule (@Global) ← AJOUT ICI (pas dans AppModule)
+
+AppModule n'a rien à connaître de CryptoModule — c'est le rôle de CommonModule d'agréger l'infra transverse. C'est cohérent avec DatabaseModule et RedisModule qui sont déjà là.
+
 ### 3.8 Adaptateurs d'intégration (dépendent du `route-executor`)
 
 Pour **chaque** prestataire (8 au total), 5 fichiers dans l'ordre :

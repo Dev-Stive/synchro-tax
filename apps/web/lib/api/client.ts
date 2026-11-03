@@ -238,6 +238,11 @@ function prepareRequest(
     headers.set('Content-Type', 'application/json');
   }
 
+  if (!headers.has('accept-language') && typeof document !== 'undefined') {
+    const locale = document.documentElement.lang.split('-')[0];
+    if (locale) headers.set('accept-language', locale);
+  }
+
   // Accept JSON par défaut (le backend répond toujours en JSON sauf
   // pour les blobs — auquel cas le `Content-Type` du response est
   // détecté côté parse).

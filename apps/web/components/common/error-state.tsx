@@ -22,7 +22,7 @@ export function ErrorState({
 }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-      <h2 className="text-lg font-semibold text-red-700 dark:text-red-400">{title}</h2>
+      <h2 className="text-error text-lg font-semibold">{title}</h2>
       {description && <p className="text-muted-foreground text-sm">{description}</p>}
       {onRetry && (
         <button

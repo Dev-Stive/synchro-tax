@@ -320,6 +320,12 @@ async function executeServerRequest(
   options: ServerRequestOptions,
 ): Promise<Response> {
   const { url, init } = await prepareServerRequest(path, options);
+
+  // if (init.locale && !headers.has('accept-language')) {
+  //  headers.set('accept-language', init.locale);
+
+  //}
+
   try {
     return await fetch(url, init);
   } catch (raw) {

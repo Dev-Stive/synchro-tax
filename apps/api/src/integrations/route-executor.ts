@@ -5,6 +5,12 @@
  * tentative dans `integration_exchanges`, met à jour `integration_health`,
  * et retombe sur un fallback (manuel ou queue) si aucun adaptateur ne
  * réussit.
+ * Rôle : Orchestre l'exécution d'une **route d'intégration** : vérifie la
+ * souscription de l'organisation au provider, essaie les connexions par
+ * ordre de priorité, applique le circuit breaker, journalise chaque
+ * tentative dans `integration_exchanges`, met à jour `integration_health`,
+ * et retombe sur un fallback (manuel ou queue) si aucun adaptateur ne
+ * réussit.
  *
  * ⚠️ **DEUX MODES D'EXÉCUTION** :
  *

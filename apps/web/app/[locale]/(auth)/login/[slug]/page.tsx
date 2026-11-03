@@ -5,24 +5,7 @@
  *
  * Server Component — charge l'organisation via `getPublicOrganization(slug)`
  * avec cache 60s. 404 si le slug n'existe pas ou n'est pas public.
- *13. Update apps/web/app/[locale]/(auth)/login/[slug]/page.tsx
-
-Remplacer le LoginForm par un composant qui poste sur /v1/auth/login/:slug et gère needsOnboarding :
-
-
-Poste sur POST /v1/auth/login/:slug
-
-Si 404 → notFound()
-
-Si 200 + needsOnboarding: true → banner « Vous n'êtes pas encore client de <org>. [Rejoindre] » (bouton appelle POST /v1/me/business-parties/join — module organizations)
-
-Si 200 + needsOnboarding: false → router.push('/portal/' + slug)
-
-Si 401 auth.mfa_required → champ MFA additionnel
-
-Si 401 auth.invalid_credentials → message générique
-
-
+ *
  * Migration d'origine : 0024
  */
 
@@ -71,7 +54,6 @@ export default async function OrgLoginPage({ params }: Props) {
           )}
         </div>
         <LoginForm organizationSlug={slug} />
-        <LoginForm slug={slug} organizationName={org.displayName} />
       </div>
     </div>
   );

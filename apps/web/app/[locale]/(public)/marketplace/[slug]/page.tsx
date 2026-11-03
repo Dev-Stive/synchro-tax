@@ -9,7 +9,7 @@
  */
 
 import { notFound } from 'next/navigation';
-import { Link } from '@/i18n/routing';
+import { Link } from '@/i18n/navigation';
 import { getPublicOrganization } from '@/features/marketplace/api';
 
 interface Props {

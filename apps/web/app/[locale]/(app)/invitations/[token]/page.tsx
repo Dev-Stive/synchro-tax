@@ -81,7 +81,7 @@ export default function InvitationAcceptPage({ params }: Props) {
   }
 
   if (!preview && !error) return <p className="p-10">Chargement…</p>;
-  if (error) return <p className="p-10 text-red-600">{error}</p>;
+  if (error) return <p className="text-error p-10">{error}</p>;
 
   return (
     <div className="container mx-auto max-w-md px-4 py-16 text-center">

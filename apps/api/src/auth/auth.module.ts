@@ -11,6 +11,18 @@
  * ⚠️ **Ne pas confondre avec `features/auth/auth.module.ts`** — la
  * feature auth déclare les tables et les flux (controllers, repositories,
  * use-cases) ; ce module-ci n'est que du calcul crypto.
+ * Rôle : Module **transverse** d'authentification. Fournit les 3 services
+ * d'infrastructure sans état utilisés par les use-cases de la feature
+ * `features/auth/` et, plus largement, par toute feature qui a besoin
+ * de :
+ *
+ *   - hacher un mot de passe (`PasswordService`)
+ *   - signer/vérifier un jeton de session (`SessionTokenService`)
+ *   - enrôler/vérifier un facteur TOTP (`MfaTotpService`)
+ *
+ * ⚠️ **Ne pas confondre avec `features/auth/auth.module.ts`** — la
+ * feature auth déclare les tables et les flux (controllers, repositories,
+ * use-cases) ; ce module-ci n'est que du calcul crypto.
  *
  * Dépend de :
  *   - `@nestjs/config` (ConfigService — `SESSION_SECRET` lu par
@@ -49,6 +61,18 @@ import { MfaTotpService } from './mfa-totp.service';
 import { MfaChallengeTokenService } from './mfa-challenge-token.service';
 import { MfaChallengeRateLimiter } from './mfa-challenge-rate-limiter.service';
 
+/**
+ * Module global des services d'authentification transverse.
+ *
+ * Expose :
+ *   - `PasswordService`      : hachage / vérification argon2id +
+ *                              politique de mot de passe
+ *   - `SessionTokenService`  : jetons de session opaques HMAC-SHA256
+ *   - `MfaTotpService`       : TOTP RFC 6238 (SHA1, 6 chiffres, 30 s)
+ *
+ * Aucun contrôleur, aucune route HTTP.
+ */
+@Global()
 /**
  * Module global des services d'authentification transverse.
  *

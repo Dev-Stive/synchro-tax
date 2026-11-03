@@ -67,7 +67,7 @@ export default function MarketplaceSettingsPage({ params }: Props) {
             className="mt-1 w-32 rounded-md border p-2"
           />
         </label>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-error text-sm">{error}</p>}
         <button
           type="submit"
           disabled={saving}

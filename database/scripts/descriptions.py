@@ -301,6 +301,7 @@ COLUMN_RULES_EXACT = {
     "is_internal": "Vrai pour une note visible du personnel seulement.",
     "is_rtl": "Vrai si la langue s'écrit de droite à gauche.",
     "is_primary": "Vrai pour l'identifiant ou la connexion principale dans son contexte.",
+    "is_primary": "Vrai pour l'identifiant ou la connexion principale dans son contexte.",
     "is_sensitive": "Vrai si la portée donne accès à des données sensibles et exige un consentement renforcé.",
     "is_system": "Vrai pour un rôle fourni par GUC.",
     "is_cemac": "Vrai si le pays appartient à la CEMAC.",
