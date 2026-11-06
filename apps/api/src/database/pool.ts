@@ -10,7 +10,10 @@
  *                   JAMAIS utilisé pour une requête liée à la session
  *                   utilisateur.
  *
- * Dépend de : `apps/api/src/config/env.ts`
+ * Dépend de :
+ *   - `apps/api/src/config/env.ts` (`DATABASE_URL`, `DATABASE_URL_DIRECT`)
+ *   - `apps/api/src/database/sanitize.ts` (`sanitizeDbMessage`) — **feuille**,
+ *     cet import ne crée aucune dépendance circulaire avec `tenant-context.ts`.
  *
  * À respecter :
  *   - Deux instances distinctes, chacune `OnModuleDestroy` (fermeture propre
@@ -20,7 +23,11 @@
  *   - Aucun appel direct à `pool.connect()` hors `TenantContextRunner`.
  *     `AdminPool.connect()` n'est légitime QUE dans `TenantContextRunner.runAsSystem`.
  *   - `statement_timeout` posé en config ET en `SET LOCAL` par transaction.
- *   - Ne jamais exposer la chaîne de connexion dans un log d'erreur.
+ *   - **Ne jamais exposer la chaîne de connexion dans un log d'erreur** —
+ *     tous les messages `'error'` du pool passent par `sanitizeDbMessage`.
+ *   - **Ne PAS importer `tenant-context.ts` ici** — cycle garanti
+ *     (Pool → tenant-context → Pool) qui rend `Pool`/`AdminPool`
+ *     `undefined` à l'injection Nest.
  *
  * Migrations d'origine : 0011_row_level_security, 0021_rls_supabase_hardening
  */
@@ -28,6 +35,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Pool as PgPool, type PoolConfig } from 'pg';
 import { env } from '../config/env';
+import { sanitizeDbMessage } from './sanitize';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // POOL APPLICATIF (rôle guc_api, RLS activée)
@@ -43,6 +51,15 @@ import { env } from '../config/env';
  * ⚠️ `max: 20` — le pooler Supabase (port 6543) sert plusieurs instances
  *    applicatives ; 20 connexions par instance × N instances doit rester
  *    sous le quota du pooler (typiquement 200).
+ *
+ * @example
+ * ```ts
+ * // Injecté par Nest — jamais `new Pool()`
+ * @Injectable()
+ * class FooService {
+ *   constructor(private readonly runner: TenantContextRunner) {}
+ * }
+ * ```
  */
 @Injectable()
 export class Pool extends PgPool implements OnModuleDestroy {
@@ -62,12 +79,19 @@ export class Pool extends PgPool implements OnModuleDestroy {
 
     super(config);
 
+    // ⚠️ Message sanitisé — sinon un `connectionString` présent dans
+    //    `err.message` fuiterait le mot de passe DB dans les logs.
     this.on('error', (err) => {
-      this.logger.error(`Pool error: ${err.message}`, err.stack);
+      this.logger.error(
+        `Pool error: ${sanitizeDbMessage(err.message)}`,
+        sanitizeDbMessage(err.stack ?? ''),
+      );
     });
+
     this.on('connect', () => {
       this.logger.debug('Pool: nouvelle connexion établie');
     });
+
     this.logger.log(
       `Pool initialisé (role=guc_api, max=${config.max}, timeout=${config.connectionTimeoutMillis}ms)`,
     );
@@ -129,8 +153,12 @@ export class AdminPool extends PgPool implements OnModuleDestroy {
     super(config);
 
     this.on('error', (err) => {
-      this.logger.error(`AdminPool error: ${err.message}`, err.stack);
+      this.logger.error(
+        `AdminPool error: ${sanitizeDbMessage(err.message)}`,
+        sanitizeDbMessage(err.stack ?? ''),
+      );
     });
+
     this.logger.log(
       `AdminPool initialisé (role=postgres, max=${config.max}, bypass RLS disponible)`,
     );

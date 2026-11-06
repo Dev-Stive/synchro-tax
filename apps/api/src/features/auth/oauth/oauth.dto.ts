@@ -357,6 +357,11 @@ export type OAuthCallbackQuery = z.infer<typeof OAuthCallbackQuerySchema>;
 export const OAuthAuthorizationQuerySchema = z
   .object({
     /**
+     * Locale frontend à conserver si l'initiation OAuth échoue.
+     * Elle est incluse dans l'URL de redirection vers la page login.
+     */
+    locale: z.enum(['fr', 'en', 'es', 'pt', 'ar', 'sg']).optional(),
+    /**
      * Slug d'organisation (optionnel) — présent si le login a été
      * initié depuis le landing d'une organisation
      * (`<slug>.guc.cm/login` ou `/fr/login/<slug>`).
@@ -564,12 +569,26 @@ export class OAuthProviderParamDto {
  * `OAuthAuthorizationQuerySchema`.
  *
  * ⚠️ **Usage OpenAPI uniquement** — Swagger affiche cette classe pour
- *    documenter le query param optionnel `?org=<slug>`.
+ *    documenter les query params optionnels `?org=<slug>` et `?locale=`.
  *
  * ⚠️ **Ne contient PAS `provider`** — le `:provider` est un path param
  *    (voir `OAuthProviderParamDto`).
  */
 export class OAuthAuthorizationQueryDto {
+  /**
+   * Locale de la page frontend à conserver lors d'une redirection
+   * d'erreur. Optionnelle pour les anciens clients.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Locale frontend à conserver lors de la redirection d’erreur OAuth.',
+    enum: ['fr', 'en', 'es', 'pt', 'ar', 'sg'],
+    example: 'en',
+  })
+  @IsOptional()
+  @IsIn(['fr', 'en', 'es', 'pt', 'ar', 'sg'])
+  locale?: string;
+
   /**
    * Slug d'organisation (optionnel). Présent si le login est initié
    * depuis `<slug>.guc.cm/login` ou `/fr/login/<slug>`.

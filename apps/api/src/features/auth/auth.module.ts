@@ -99,6 +99,7 @@ import { CommonModule } from '../../common/common.module.js';
 import { DatabaseModule } from '../../database/database.module.js';
 import { AccountingModule } from '../accounting/accounting.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
+import { AccessControlModule } from '../access-control/access-control.module.js';
 
 // ── Controllers ────────────────────────────────────────────────────────
 import { AuthController } from './auth.controller.js';
@@ -158,6 +159,7 @@ import { OAuthLinkUseCase } from './use-cases/oauth-link.use-case.js';
 import { OAuthUnlinkUseCase } from './use-cases/oauth-unlink.use-case.js';
 import { OAuthAuthorizeUseCase } from './use-cases/oauth-authorize.use-case.js';
 import { ChangePasswordUseCase } from './use-cases/change-password.use-case.js';
+import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.use-case.js';
 
 /**
  * Module de la feature auth.
@@ -189,6 +191,7 @@ import { ChangePasswordUseCase } from './use-cases/change-password.use-case.js';
     CommonModule,
     OrganizationsModule,
     AccountingModule,
+    AccessControlModule,
   ],
   controllers: [
     // ── Auth core (7 endpoints /v1/auth/*) ──────────────────────────
@@ -269,6 +272,7 @@ import { ChangePasswordUseCase } from './use-cases/change-password.use-case.js';
     OAuthLinkUseCase,
     OAuthUnlinkUseCase,
     OAuthAuthorizeUseCase,
+    OAuthListIdentitiesUseCase,
   ],
   exports: [
     // ══════════════════════════════════════════════════════════════════

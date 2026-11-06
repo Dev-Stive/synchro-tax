@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/verify-contact/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renvoyer un code de vérification de contact
+         * @description Redemande un nouveau code OTP `signup` / `contact_change` pour un contact déjà en attente de vérification. Utilise le même endpoint que `POST /v1/auth/verify-contact` mais SANS le code. Rate-limited : 429 `auth.resend_too_early` si trop tôt. Ancien challenge invalidé — seul le nouveau code est valide.
+         */
+        post: operations["AuthController_verifyContactResendEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/password-reset/request": {
         parameters: {
             query?: never;
@@ -144,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password-reset/resend-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renvoyer un code de reset de mot de passe
+         * @description Étape 1bis du flow password-reset. Redemande un nouveau code OTP `password_reset` pour un contact déjà en attente. **Anti-énumération stricte** : 200 même si le compte est inconnu ou qu’aucun challenge actif n’existe. Rate-limited : 429 `auth.resend_too_early` si trop tôt. Ancien challenge invalidé — seul le nouveau code est valide.
+         */
+        post: operations["AuthController_passwordResetResendEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/password-reset/confirm": {
         parameters: {
             query?: never;
@@ -155,9 +195,29 @@ export interface paths {
         put?: never;
         /**
          * Confirmer un reset de mot de passe
-         * @description Vérifie le code, applique la politique sur le nouveau mot de passe, hashe, et révoque toutes les sessions de l’utilisateur.
+         * @description Étape 3 du flow password-reset (3 étapes). Vérifie le `resetToken` retourné par `/password-reset/verify-code`, applique la politique sur le nouveau mot de passe, hashe, et révoque toutes les sessions de l’utilisateur.
          */
         post: operations["AuthController_passwordResetConfirmEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password-reset/verify-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier un code de reset de mot de passe
+         * @description Étape 2 du flow password-reset (3 étapes). Vérifie le code à 6 chiffres et retourne un `resetToken` (HMAC signé, TTL 10 min) à utiliser dans `POST /v1/auth/password-reset/confirm`. **Ne modifie PAS le mot de passe.** Anti-énumération stricte : compte inconnu et code faux renvoient la même erreur.
+         */
+        post: operations["AuthController_passwordResetVerifyCodeEndpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -326,6 +386,26 @@ export interface paths {
          * @description Change (ou définit) le mot de passe de l’utilisateur courant. Révoque toutes les AUTRES sessions actives. Utilisé notamment pour débloquer l’unlink du dernier provider OAuth (`oauth.last_auth_method`).
          */
         patch: operations["MeController_changePasswordEndpoint"];
+        trace?: never;
+    };
+    "/v1/me/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mes permissions effectives
+         * @description Retourne les codes de permission effectifs de l’utilisateur authentifié dans l’organisation ciblée (filtre par période optionnel). Source de vérité : vue `v_user_effective_permissions`. Renvoie `{ permissions: [] }` si aucune permission (membre suspendu, org inconnue, etc.) — fail-closed, pas de 404.
+         */
+        get: operations["MeController_myPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/me/sessions": {
@@ -2416,26 +2496,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Mes permissions effectives
-         * @description Retourne les codes de permission effectifs de l’utilisateur authentifié dans l’organisation ciblée (filtre par période optionnel). Source de vérité : vue `v_user_effective_permissions`. Renvoie `{ permissions: [] }` si aucune permission (membre suspendu, org inconnue, etc.) — fail-closed, pas de 404.
-         */
-        get: operations["MePermissionsController_myPermissions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/marketplace/{slug}/catalog-items": {
         parameters: {
             query?: never;
@@ -2912,6 +2972,62 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ProblemFieldErrorResponse: {
+            /**
+             * @description Chemin du champ invalide, en notation pointée.
+             * @example email
+             */
+            path: string;
+            /**
+             * @description Code de validation stable.
+             * @example invalid_format
+             */
+            code: string;
+            /**
+             * @description Message de validation traduit dans la langue demandée.
+             * @example Vérifiez le format de la valeur saisie.
+             */
+            message: string;
+        };
+        ProblemDetailsResponse: {
+            /**
+             * @description URI stable identifiant le type d’erreur.
+             * @example https://guc.cm/errors/validation-failed
+             */
+            type: string;
+            /**
+             * @description Titre de l’erreur, traduit selon Accept-Language.
+             * @example Données invalides
+             */
+            title: string;
+            /**
+             * @description Code HTTP.
+             * @example 400
+             */
+            status: number;
+            /**
+             * @description Détail de l’erreur, traduit selon Accept-Language.
+             * @example Un ou plusieurs champs sont invalides.
+             */
+            detail?: string;
+            /**
+             * @description URL de la requête concernée.
+             * @example /v1/auth/register
+             */
+            instance?: string;
+            /**
+             * @description Code métier stable, non traduit.
+             * @example auth.contact_required
+             */
+            code?: string;
+            /**
+             * @description Identifiant de corrélation de la requête.
+             * @example 01a1a933-4d37-7dd6-a78b-0b61abc1f3a7
+             */
+            correlationId?: string;
+            /** @description Détails de validation Zod, un élément par erreur de champ. */
+            errors?: components["schemas"]["ProblemFieldErrorResponse"][];
+        };
         LoginRequest: {
             /**
              * Format: email
@@ -3345,6 +3461,33 @@ export interface components {
              */
             channel: "email" | "phone";
         };
+        VerifyContactResendRequest: {
+            /**
+             * Format: email
+             * @description Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération partielle : 404 `auth.no_active_challenge` si aucun challenge actif n’existe pour ce contact — comportement intentionnel (le user est déjà en train de vérifier SON contact).
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`).
+             * @example +237655000000
+             */
+            phoneE164?: string;
+        };
+        VerifyContactResendResponse: {
+            /**
+             * @description Toujours `true` (une erreur est levée sinon).
+             * @example true
+             * @enum {boolean}
+             */
+            ok: true;
+            /**
+             * Format: date-time
+             * @description ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi est autorisé (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le frontend pilote le countdown du bouton « Renvoyer » avec cette valeur (`useCountdown({ targetIso })`).
+             * @example 2026-06-01T10:01:00.000Z
+             */
+            resendAvailableAt: string;
+        };
         PasswordResetRequest: {
             /**
              * Format: email
@@ -3365,10 +3508,56 @@ export interface components {
              */
             ok: boolean;
         };
-        PasswordResetConfirmRequest: {
+        PasswordResetResendRequest: {
             /**
              * Format: email
-             * @description Email ciblé (exactement un de `email` / `phoneE164`).
+             * @description Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération stricte : 200 même si le compte n’existe pas ou qu’aucun challenge actif n’existe.
+             * @example amina@example.cm
+             */
+            email?: string;
+            /**
+             * @description Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`). Anti-énumération stricte : 200 même si le compte n’existe pas.
+             * @example +237655000000
+             */
+            phoneE164?: string;
+        };
+        PasswordResetResendResponse: {
+            /**
+             * @description Toujours `true` (une erreur est levée sinon).
+             * @example true
+             * @enum {boolean}
+             */
+            ok: true;
+            /**
+             * Format: date-time
+             * @description ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi est autorisé (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le frontend pilote le countdown du bouton « Renvoyer » avec cette valeur.
+             * @example 2026-06-01T10:01:00.000Z
+             */
+            resendAvailableAt: string;
+        };
+        PasswordResetConfirmRequest: {
+            /**
+             * @description Reset token HMAC signé, retourné par `POST /v1/auth/password-reset/verify-code` (champ `resetToken`). Transporte `{ userId, challengeId }` sans exposer de PII. TTL 10 min.
+             * @example eyJwdXJwb3NlIjoicGFzc3dvcmRfcmVzZXQiLCJzdWIiOiIuLi4ifQ.abc123
+             */
+            resetToken: string;
+            /**
+             * @description Nouveau mot de passe. Politique GUC appliquée (12+ chars, uppercase, lowercase, digit, special). Violation → 400 `auth.password_weak` avec la liste exhaustive des règles non respectées. Révoque TOUTES les sessions existantes.
+             * @example NewCorrectHorse&456
+             */
+            newPassword: string;
+        };
+        PasswordResetConfirmResponse: {
+            /**
+             * @description Toujours `true` (mot de passe mis à jour, sessions révoquées).
+             * @example true
+             */
+            ok: boolean;
+        };
+        PasswordResetVerifyCodeRequest: {
+            /**
+             * Format: email
+             * @description Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération : code faux, compte inconnu et challenge expiré renvoient tous 400 `auth.challenge_invalid`.
              * @example amina@example.cm
              */
             email?: string;
@@ -3382,18 +3571,25 @@ export interface components {
              * @example 482913
              */
             code: string;
-            /**
-             * @description Nouveau mot de passe. Politique GUC appliquée. Révoque toutes les sessions existantes (compromission potentielle).
-             * @example NewCorrectHorse&123
-             */
-            newPassword: string;
         };
-        PasswordResetConfirmResponse: {
+        PasswordResetVerifyCodeResponse: {
             /**
-             * @description Toujours `true` (mot de passe mis à jour, sessions révoquées).
+             * @description Toujours `true` (une erreur est levée sinon).
              * @example true
+             * @enum {boolean}
              */
-            ok: boolean;
+            ok: true;
+            /**
+             * @description Reset token HMAC signé — à transmettre à `POST /v1/auth/password-reset/confirm` dans le champ `resetToken`. Transporte `{ userId, challengeId }` sans exposer de PII. TTL 10 min. **Ne PAS logger ni mettre en URL**.
+             * @example eyJwdXJwb3NlIjoicGFzc3dvcmRfcmVzZXQiLCJzdWIiOiIuLi4ifQ.abc123
+             */
+            resetToken: string;
+            /**
+             * Format: date-time
+             * @description Date d’expiration du `resetToken` (ISO 8601). Le client peut afficher un compte à rebours dans l’étape 3.
+             * @example 2026-01-01T00:10:00.000Z
+             */
+            expiresAt: string;
         };
         MfaChallengeRequest: {
             /**
@@ -3616,6 +3812,18 @@ export interface components {
              * @example 2
              */
             sessionsRevoked: number;
+        };
+        MyPermissionsResponseDto: {
+            /**
+             * @description Codes de permission effectifs pour l’utilisateur dans l’organisation ciblée. **Triés alphabétiquement**. Peut contenir à la fois des codes `organization.*` (rôles org) et `platform.*` (rôles plateforme via fallback). Vide si aucune permission.
+             * @example [
+             *       "accounting.read",
+             *       "members.manage",
+             *       "organization.read",
+             *       "platform.manage_users"
+             *     ]
+             */
+            permissions: string[];
         };
         RevokeSessionRequest: {
             /**
@@ -7006,18 +7214,6 @@ export interface components {
              */
             reason: string;
         };
-        MyPermissionsResponseDto: {
-            /**
-             * @description Codes de permission effectifs pour l’utilisateur dans l’organisation ciblée. **Triés alphabétiquement**. Peut contenir à la fois des codes `organization.*` (rôles org) et `platform.*` (rôles plateforme via fallback). Vide si aucune permission.
-             * @example [
-             *       "accounting.read",
-             *       "members.manage",
-             *       "organization.read",
-             *       "platform.manage_users"
-             *     ]
-             */
-            permissions: string[];
-        };
         ListPublicCatalogItemsResponseDto: {
             /** @description Liste des articles de la page courante. */
             items: components["schemas"]["PublicCatalogItemSummary"][];
@@ -8166,26 +8362,32 @@ export interface operations {
                     "application/json": components["schemas"]["RegisterResponse"];
                 };
             };
-            /** @description Aucun contact fourni (`auth.contact_required`). */
+            /** @description Validation Zod (`errors[]`) ou aucun contact fourni (`auth.contact_required`). */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailsResponse"];
+                };
             };
             /** @description Email (`auth.email_taken`) ou téléphone (`auth.phone_taken`) déjà pris. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailsResponse"];
+                };
             };
             /** @description Consentement manquant (`auth.consent_required`) ou mot de passe faible (`auth.password_weak`). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailsResponse"];
+                };
             };
         };
     };
@@ -8255,19 +8457,41 @@ export interface operations {
                     "application/json": components["schemas"]["RegisterForOrgResponse"];
                 };
             };
+            /** @description Validation Zod (`errors[]`) ou aucun contact fourni (`auth.contact_required`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailsResponse"];
+                };
+            };
             /** @description Slug inconnu ou organisation non publiée. */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailsResponse"];
+                };
             };
             /** @description Email/téléphone déjà utilisé, ou party déjà existante. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailsResponse"];
+                };
+            };
+            /** @description Consentement manquant (`auth.consent_required`) ou mot de passe faible (`auth.password_weak`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetailsResponse"];
+                };
             };
         };
     };
@@ -8333,6 +8557,51 @@ export interface operations {
             };
         };
     };
+    AuthController_verifyContactResendEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyContactResendRequest"];
+            };
+        };
+        responses: {
+            /** @description Nouveau code envoyé — `resendAvailableAt` (ISO 8601) pour piloter le countdown du bouton « Renvoyer ». */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyContactResendResponse"];
+                };
+            };
+            /** @description XOR `email` / `phoneE164` non respecté (validation Zod). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte inconnu OU aucun challenge actif `signup`/`contact_change` pour ce contact (`auth.no_active_challenge`). Le user doit refaire `/register`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un renvoi a eu lieu il y a moins de 60 s (`auth.resend_too_early`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AuthController_passwordResetRequestEndpoint: {
         parameters: {
             query?: never;
@@ -8354,6 +8623,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PasswordResetRequestResponse"];
                 };
+            };
+        };
+    };
+    AuthController_passwordResetResendEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetResendRequest"];
+            };
+        };
+        responses: {
+            /** @description Requête acceptée (code envoyé SI le compte existe + challenge actif). `resendAvailableAt` (ISO 8601) pour pilote le countdown du bouton « Renvoyer ». */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetResendResponse"];
+                };
+            };
+            /** @description XOR `email` / `phoneE164` non respecté (validation Zod). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un renvoi a eu lieu il y a moins de 60 s (`auth.resend_too_early`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8379,7 +8686,38 @@ export interface operations {
                     "application/json": components["schemas"]["PasswordResetConfirmResponse"];
                 };
             };
-            /** @description Code invalide/expiré (`auth.challenge_invalid`) ou mot de passe faible (`auth.password_weak`). */
+            /** @description Reset token invalide/expiré (`auth.reset_token_invalid`) ou mot de passe faible (`auth.password_weak`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_passwordResetVerifyCodeEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetVerifyCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Code valide — `resetToken` émis (à transmettre à l’étape 3). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetVerifyCodeResponse"];
+                };
+            };
+            /** @description Code invalide/expiré/compte inconnu (`auth.challenge_invalid`) ou trop de tentatives (`auth.challenge_attempts_exceeded`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8805,6 +9143,47 @@ export interface operations {
                 content?: never;
             };
             /** @description Mot de passe actuel incorrect */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_myPermissions: {
+        parameters: {
+            query: {
+                /** @description UUID de l’organisation cible. **Requis** — la résolution des permissions est toujours org-scoped (la vue `v_user_effective_permissions` filtre par org). */
+                organizationId: string;
+                /** @description Début de la période de données accessible (YYYY-MM-DD). Filtre les `access_grants` dont `period_from` est postérieur. Omis = pas de borne basse. */
+                periodFrom?: string;
+                /** @description Fin de la période de données accessible (YYYY-MM-DD). Filtre les `access_grants` dont `period_to` est antérieur. Omis = pas de borne haute. */
+                periodTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Codes de permission effectifs (triés alphabétiquement) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPermissionsResponseDto"];
+                };
+            };
+            /** @description Query invalide (`organizationId` requis, UUID attendu) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -15391,47 +15770,6 @@ export interface operations {
             };
             /** @description Assignation déjà révoquée (ou race concurrente) */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    MePermissionsController_myPermissions: {
-        parameters: {
-            query: {
-                /** @description UUID de l’organisation cible. **Requis** — la résolution des permissions est toujours org-scoped (la vue `v_user_effective_permissions` filtre par org). */
-                organizationId: string;
-                /** @description Début de la période de données accessible (YYYY-MM-DD). Filtre les `access_grants` dont `period_from` est postérieur. Omis = pas de borne basse. */
-                periodFrom?: string;
-                /** @description Fin de la période de données accessible (YYYY-MM-DD). Filtre les `access_grants` dont `period_to` est antérieur. Omis = pas de borne haute. */
-                periodTo?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Codes de permission effectifs (triés alphabétiquement) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MyPermissionsResponseDto"];
-                };
-            };
-            /** @description Query invalide (`organizationId` requis, UUID attendu) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };

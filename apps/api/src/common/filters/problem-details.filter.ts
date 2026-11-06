@@ -44,6 +44,7 @@ import type { Request, Response } from 'express';
 import type { AppConfiguration } from '../../config/configuration';
 import type { RequestContext } from '../decorators/current-context.decorator';
 import { I18nService } from '../i18n/i18n.service';
+import { sanitizeDbMessage } from '../../database/tenant-context';
 
 /**
  * Structure d'une réponse d'erreur RFC 9457 (problem+json).
@@ -190,6 +191,10 @@ const DEFAULT_DETAILS: ReadonlySet<string> = new Set([
   'Voir les logs serveur pour le détail.',
   'Une erreur interne est survenue.',
   'Un ou plusieurs champs sont invalides.',
+  'Le corps de la requête contient des champs invalides.',
+  'Les paramètres de requête contiennent des champs invalides.',
+  'Les paramètres de route contiennent des champs invalides.',
+  'Fournissez au moins un email ou un téléphone.',
   'Veuillez patienter avant de réessayer.',
 ]);
 
@@ -254,7 +259,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (problem.status >= 500) {
       this.logger.error(
         `[${correlationId}] ${req.method} ${instance} → ${problem.status} (${problem.type}) [locale=${locale}]`,
-        exception instanceof Error ? exception.stack : undefined,
+        exception instanceof Error
+          ? sanitizeDbMessage(exception.stack ?? '')
+          : undefined,
       );
     } else if (problem.status >= 400) {
       this.logger.warn(
@@ -494,6 +501,20 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return problem;
     }
 
+    // 3bis. Erreurs réseau pg (connect timeout, DNS, refus…) — pas de SQLSTATE
+    if (this.isNetworkError(exception)) {
+      const problem = createProblem(
+        HttpStatus.SERVICE_UNAVAILABLE, // 503, pas 500
+        'service-unavailable',
+        'Service indisponible',
+        'Le service est momentanément indisponible. Réessayez plus tard.',
+      );
+      problem.code = 'db.unavailable';
+      problem.instance = instance;
+      problem.correlationId = correlationId;
+      return problem;
+    }
+
     // 4. Error générique
     if (exception instanceof Error) {
       const problem = createProblem(
@@ -502,7 +523,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         'Erreur interne',
         this.nodeEnv === 'production'
           ? 'Une erreur interne est survenue.'
-          : exception.message,
+          : sanitizeDbMessage(exception.message), // ← ajouter sanitize
       );
       problem.instance = instance;
       problem.correlationId = correlationId;
@@ -564,6 +585,29 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       e !== null &&
       typeof (e as { code?: unknown }).code === 'string' &&
       /^[0-9A-Z]{5}$/.test((e as { code: string }).code)
+    );
+  }
+
+  private static readonly NETWORK_CODES = new Set([
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'ECONNREFUSED',
+    'ECONNRESET',
+    'ETIMEDOUT',
+    'EHOSTUNREACH',
+    'ENETUNREACH',
+    'EPIPE',
+    '28P01',
+    '3D000',
+    '57P03', // auth/db indispo — aussi pertinents
+  ]);
+
+  private isNetworkError(e: unknown): e is { code: string; message: string } {
+    return (
+      typeof e === 'object' &&
+      e !== null &&
+      typeof (e as { code?: unknown }).code === 'string' &&
+      ProblemDetailsFilter.NETWORK_CODES.has((e as { code: string }).code)
     );
   }
 }

@@ -83,11 +83,17 @@ export type PasswordResetConfirmRequest = S['PasswordResetConfirmRequest'];
 export type PasswordResetConfirmResponse = S['PasswordResetConfirmResponse'];
 export type PasswordResetRequest = S['PasswordResetRequest'];
 export type PasswordResetRequestResponse = S['PasswordResetRequestResponse'];
+export type PasswordResetResendRequest = S['PasswordResetResendRequest'];
+export type PasswordResetResendResponse = S['PasswordResetResendResponse'];
+export type PasswordResetVerifyCodeRequest = S['PasswordResetVerifyCodeRequest'];
+export type PasswordResetVerifyCodeResponse = S['PasswordResetVerifyCodeResponse'];
 export type RegisterForOrgResponse = S['RegisterForOrgResponse'];
 export type RegisterRequest = S['RegisterRequest'];
 export type RegisterResponse = S['RegisterResponse'];
 export type RegisterUserDto = S['RegisterUserDto'];
 export type VerifyContactRequest = S['VerifyContactRequest'];
+export type VerifyContactResendRequest = S['VerifyContactResendRequest'];
+export type VerifyContactResendResponse = S['VerifyContactResendResponse'];
 export type VerifyContactResponse = S['VerifyContactResponse'];
 
 // ─────────────────────────────────────────────────────────────
@@ -292,6 +298,8 @@ export type UpdateImageRequest = S['UpdateImageRequest'];
 // ─────────────────────────────────────────────────────────────
 export type ChangePasswordRequest = S['ChangePasswordRequest'];
 export type ChangePasswordResponse = S['ChangePasswordResponse'];
+export type ProblemDetailsResponse = S['ProblemDetailsResponse'];
+export type ProblemFieldErrorResponse = S['ProblemFieldErrorResponse'];
 export type RefreshSessionResponse = S['RefreshSessionResponse'];
 
 // ═════════════════════════════════════════════════════════════
@@ -728,6 +736,20 @@ export type AuthControllerPasswordResetRequestEndpointBody = NonNullable<
 export type AuthControllerPasswordResetRequestEndpointResponse =
   O['AuthController_passwordResetRequestEndpoint']['responses']['200']['content']['application/json'];
 
+// POST /v1/auth/password-reset/resend-code
+export type AuthControllerPasswordResetResendEndpointBody = NonNullable<
+  O['AuthController_passwordResetResendEndpoint']['requestBody']
+>['content']['application/json'];
+export type AuthControllerPasswordResetResendEndpointResponse =
+  O['AuthController_passwordResetResendEndpoint']['responses']['200']['content']['application/json'];
+
+// POST /v1/auth/password-reset/verify-code
+export type AuthControllerPasswordResetVerifyCodeEndpointBody = NonNullable<
+  O['AuthController_passwordResetVerifyCodeEndpoint']['requestBody']
+>['content']['application/json'];
+export type AuthControllerPasswordResetVerifyCodeEndpointResponse =
+  O['AuthController_passwordResetVerifyCodeEndpoint']['responses']['200']['content']['application/json'];
+
 // POST /v1/auth/refresh
 export type AuthControllerRefreshEndpointResponse =
   O['AuthController_refreshEndpoint']['responses']['200']['content']['application/json'];
@@ -755,6 +777,13 @@ export type AuthControllerVerifyContactEndpointBody = NonNullable<
 >['content']['application/json'];
 export type AuthControllerVerifyContactEndpointResponse =
   O['AuthController_verifyContactEndpoint']['responses']['200']['content']['application/json'];
+
+// POST /v1/auth/verify-contact/resend
+export type AuthControllerVerifyContactResendEndpointBody = NonNullable<
+  O['AuthController_verifyContactResendEndpoint']['requestBody']
+>['content']['application/json'];
+export type AuthControllerVerifyContactResendEndpointResponse =
+  O['AuthController_verifyContactResendEndpoint']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // BusinessPartiesController
@@ -1346,6 +1375,13 @@ export type MeControllerListSessionsQuery = NonNullable<
 export type MeControllerListSessionsResponse =
   O['MeController_listSessions']['responses']['200']['content']['application/json'];
 
+// GET /v1/me/permissions
+export type MeControllerMyPermissionsQuery = NonNullable<
+  O['MeController_myPermissions']['parameters']['query']
+>;
+export type MeControllerMyPermissionsResponse =
+  O['MeController_myPermissions']['responses']['200']['content']['application/json'];
+
 // POST /v1/me/oauth/{provider}/authorize
 export type MeControllerOauthAuthorizeJsonPathParams = NonNullable<
   O['MeController_oauthAuthorizeJson']['parameters']['path']
@@ -1380,16 +1416,6 @@ export type MeControllerUpdateProfileBody = NonNullable<
 >['content']['application/json'];
 export type MeControllerUpdateProfileResponse =
   O['MeController_updateProfile']['responses']['200']['content']['application/json'];
-
-// ─────────────────────────────────────────────────────────────
-// MePermissionsController
-// ─────────────────────────────────────────────────────────────
-// GET /v1/me/permissions
-export type MePermissionsControllerMyPermissionsQuery = NonNullable<
-  O['MePermissionsController_myPermissions']['parameters']['query']
->;
-export type MePermissionsControllerMyPermissionsResponse =
-  O['MePermissionsController_myPermissions']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // MfaFactorsController

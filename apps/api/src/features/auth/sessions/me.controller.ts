@@ -53,6 +53,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  InternalServerErrorException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -109,6 +110,13 @@ import {
   type RevokeSessionDto,
 } from './sessions.dto';
 import { SessionsService } from './sessions.service';
+import { ResolvePermissionsUseCase } from '../../access-control/use-cases/resolve-permissions.use-case';
+import {
+  type MyPermissionsQuery,
+  MyPermissionsQueryDto,
+  MyPermissionsQuerySchema,
+  MyPermissionsResponseDto,
+} from '../../access-control/permissions/permissions.dto';
 
 @ApiTags('me')
 @ApiCookieAuth('sessionCookie')
@@ -120,6 +128,7 @@ export class MeController {
     private readonly changePassword: ChangePasswordUseCase,
     private readonly oauthListIdentities: OAuthListIdentitiesUseCase,
     private readonly oauthAuthorize: OAuthAuthorizeUseCase,
+    private readonly resolvePermissions: ResolvePermissionsUseCase,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -211,6 +220,83 @@ export class MeController {
       wasFirstPassword: result.wasFirstPassword,
       sessionsRevoked: result.sessionsRevoked,
     };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // Permissions
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Retourne les permissions effectives de l'utilisateur authentifié
+   * dans l'organisation ciblée.
+   *
+   * Le endpoint agrège :
+   *   - les permissions **org-scoped** (via `access_grants` actifs,
+   *     filtrées par la vue `v_user_effective_permissions`) ;
+   *   - en **fallback** les permissions **plateforme** (`platform.*`)
+   *     si le set org est vide — voir JSDoc de
+   *     `ResolvePermissionsUseCase` pour la justification.
+   *
+   * ⚠️ **Un utilisateur peut avoir 0 permission** dans l'org ciblée
+   *    (membre `suspended`, `revoked`, ou jamais eu de grant). Le
+   *    résultat `{ permissions: [] }` est **valide** — pas 404.
+   *
+   * ⚠️ **`periodFrom` / `periodTo` optionnels** — permettent de
+   *    filtrer les permissions à une période de données (utile pour
+   *    les comptables avec un grant restreint).
+   *
+   * @param ctx   Contexte tenant — `userId` posé par `SessionGuard`
+   * @param query Query validé (`organizationId` requis)
+   * @returns `{ permissions: string[] }` (triés alphabétiquement)
+   *
+   * @throws InternalServerErrorException (500) si `ctx.userId` absent
+   *         (SessionGuard manquant — bug de câblage)
+   * @throws BadRequestException (400) si `organizationId` absent ou
+   *         invalide (validation Zod)
+   */
+  @Get('permissions')
+  @ApiOperation({
+    summary: 'Mes permissions effectives',
+    description:
+      'Retourne les codes de permission effectifs de l’utilisateur ' +
+      'authentifié dans l’organisation ciblée (filtre par période ' +
+      'optionnel). Source de vérité : vue `v_user_effective_permissions`. ' +
+      'Renvoie `{ permissions: [] }` si aucune permission (membre ' +
+      'suspendu, org inconnue, etc.) — fail-closed, pas de 404.',
+  })
+  @ApiQuery({ type: MyPermissionsQueryDto })
+  @ApiResponse({
+    status: 200,
+    type: MyPermissionsResponseDto,
+    description: 'Codes de permission effectifs (triés alphabétiquement)',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Query invalide (`organizationId` requis, UUID attendu)',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Session absente ou expirée',
+  })
+  async myPermissions(
+    @CurrentContext() ctx: RequestContext,
+    @Query(new ZodValidationPipe(MyPermissionsQuerySchema))
+    query: MyPermissionsQuery,
+  ): Promise<MyPermissionsResponseDto> {
+    if (!ctx.userId) {
+      throw new InternalServerErrorException(
+        'MePermissionsController : userId manquant (SessionGuard ?)',
+      );
+    }
+
+    const set = await this.resolvePermissions.execute(ctx, {
+      userId: ctx.userId,
+      organizationId: query.organizationId,
+      periodFrom: query.periodFrom,
+      periodTo: query.periodTo,
+    });
+
+    return { permissions: [...set].sort() };
   }
 
   // ══════════════════════════════════════════════════════════════════════════

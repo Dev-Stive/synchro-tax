@@ -270,7 +270,7 @@ describe('OAuthController (HTTP)', () => {
       expect(res.body.code).toBe('oauth.provider_disabled');
     });
 
-    it('propage 503 oauth.disabled du service', async () => {
+    it('redirige vers la locale demandée si OAuth est désactivé', async () => {
       h.svc.authorize.mockRejectedValueOnce(
         new ServiceUnavailableException({
           code: 'oauth.disabled',
@@ -278,8 +278,13 @@ describe('OAuthController (HTTP)', () => {
       );
 
       await request(h.app.getHttpServer())
-        .get('/v1/auth/oauth/google')
-        .expect(503);
+        .get('/v1/auth/oauth/google?locale=en')
+        .set('Accept', 'text/html')
+        .expect(302)
+        .expect(
+          'Location',
+          'http://localhost:3000/en/login?oauth_error=oauth_disabled',
+        );
     });
   });
 

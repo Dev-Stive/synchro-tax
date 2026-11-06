@@ -9,6 +9,17 @@
 -- =============================================================================
 SET LOCAL search_path = public, extensions;
 
+-- Rôle applicatif (NOLOGIN) — utilisé par les migrations 0011/0021 et par
+-- les GRANT de cette migration. Créé idempotemment ici pour que les GRANT
+-- de 0003 fonctionnent AVANT la migration 0011 (où il est aussi déclaré).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'guc_app') THEN
+    CREATE ROLE guc_app NOLOGIN;
+  END IF;
+END
+$$;
+
 -- Devises autorisées. Seule XAF est chargée (D-019 : FCFA uniquement au lancement).
 CREATE TABLE currencies (
   code char(3) PRIMARY KEY CHECK (code ~ '^[A-Z]{3}$'),

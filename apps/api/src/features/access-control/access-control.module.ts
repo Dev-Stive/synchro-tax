@@ -12,7 +12,6 @@
  *    - `RolesController`                    → `/v1/access/roles/*` (CRUD + PUT permissions)
  *    - `RolePermissionsController`          → `GET /v1/access/roles/:roleId/permissions` (lecture seule)
  *    - `PlatformRoleAssignmentsController`  → `/v1/access/platform-roles/*` (plateforme-only)
- *    - `MePermissionsController`            → `GET /v1/me/permissions` (self-service)
  *
  * ⚠️ **Duplication cross-feature (temporaire)** :
  *    `UsersRepository` (features/auth) — injecté par
@@ -98,7 +97,6 @@ import { UsersRepository } from '../auth/users/users.repository';
 
 // ── Controllers (5) ────────────────────────────────────────────────────
 import { PermissionsController } from './permissions/permissions.controller';
-import { MePermissionsController } from './permissions/me-permissions.controller';
 import { RolesController } from './roles/roles.controller';
 import { RolePermissionsController } from './role-permissions/role-permissions.controller';
 import { PlatformRoleAssignmentsController } from './platform-role-assignments/platform-role-assignments.controller';
@@ -123,8 +121,7 @@ import { ResolvePermissionsUseCase } from './use-cases/resolve-permissions.use-c
  * Module NestJS de la feature `access-control`.
  *
  * Déclare **5 contrôleurs** (admin plateforme `/v1/access/*`,
- * self-service `/v1/me/permissions`, plateforme-only
- * `/v1/access/platform-roles/*`), **4 repositories**, **4 services**,
+ * plateforme-only `/v1/access/platform-roles/*`), **4 repositories**, **4 services**,
  * **2 use-cases**, et **`UsersRepository`** (dupliqué pour éviter le
  * cycle avec `AuthFeatureModule` — voir JSDoc du fichier).
  */
@@ -172,18 +169,6 @@ import { ResolvePermissionsUseCase } from './use-cases/resolve-permissions.use-c
     //   - POST   /v1/access/platform-roles           → PlatformRoleGuard
     //   - DELETE /v1/access/platform-roles/:id       → PlatformRoleGuard, 200
     PlatformRoleAssignmentsController,
-
-    // ══════════════════════════════════════════════════════════════════
-    // SELF-SERVICE — `/v1/me/permissions`
-    // ══════════════════════════════════════════════════════════════════
-    //
-    // MePermissionsController :
-    //   - GET    /v1/me/permissions?organizationId=... → SessionGuard-only
-    //
-    // Résout les permissions effectives de l'utilisateur authentifié
-    // dans l'org ciblée via `ResolvePermissionsUseCase` (lit
-    // `v_user_effective_permissions` + fallback plateforme).
-    MePermissionsController,
   ],
 
   providers: [

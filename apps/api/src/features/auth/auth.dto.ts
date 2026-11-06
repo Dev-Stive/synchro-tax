@@ -151,17 +151,6 @@ export const AUTH_RECOVERY_CODE_REGEX: RegExp =
   /^[A-HJ-KM-NP-Z2-9]{5}-[A-HJ-KM-NP-Z2-9]{5}$/i;
 
 /**
- * Slug d'organisation — même format que `organizations.slug`
- * (migration 0024). Utilisé dans les routes `/v1/auth/login/:slug` et
- * `/v1/auth/register/:slug`.
- *
- * ⚠️ Le slug est validé côté serveur (`ZodValidationPipe` sur le path
- *    param) : un slug inconnu ou non publié retourne 404
- *    `marketplace.organization_not_found`.
- */
-const ORG_SLUG_REGEX: RegExp = /^[a-z0-9][a-z0-9-]{1,60}[a-z0-9]$/;
-
-/**
  * Types de consentement — alignés sur `CREATE TYPE consent_type`
  * (migration 0001). Les 2 doivent être acceptés à l'inscription.
  *
@@ -189,6 +178,40 @@ export type ConsentType = (typeof CONSENT_TYPES)[number];
  *    connecter avec un ancien mot de passe faible).
  */
 export const AUTH_MAX_PASSWORD_LENGTH: number = 200;
+
+/**
+ * TTL du `resetToken` (secondes) — fenêtre entre la vérification du
+ * code (étape 2) et l'application du nouveau mot de passe (étape 3).
+ *
+ * ⚠️ **Pourquoi 10 min (vs 5 min MFA)** — entre le moment où
+ *    l'utilisateur tape son code et celui où il choisit son nouveau
+ *    mot de passe, il peut hésiter, activer son gestionnaire de
+ *    mots de passe, etc. 5 min est trop court pour cette étape
+ *    interactive ; 10 min reste acceptable pour la fenêtre d'attaque.
+ *
+ * ⚠️ **Indépendant du TTL du challenge** — le challenge `password_reset`
+ *    (code à 6 chiffres) expire à 10 min côté `verification_challenges`,
+ *    mais le `resetToken` repart à zéro une fois le code validé —
+ *    l'utilisateur NE DOIT PAS être pénalisé par le temps passé à
+ *    taper le code.
+ */
+export const AUTH_PASSWORD_RESET_TOKEN_TTL_SECONDS = 600;
+
+/**
+ * Cooldown minimum entre deux renvois de code OTP (secondes).
+ *
+ * ⚠️ **Réplique de la règle backend** — le backend applique ce cooldown
+ *    en dur (retourne 429 `auth.resend_too_early` si trop tôt) ET le
+ *    frontend pilote le countdown du bouton « Renvoyer » via
+ *    `resendAvailableAt`. Changer cette valeur ICI ne change PAS la
+ *    règle côté backend — les deux doivent être alignés manuellement.
+ *
+ * ⚠️ **Pourquoi 60 s** — équilibre entre « l'utilisateur peut réessayer
+ *    rapidement si le code n'est pas arrivé » et « protection contre le
+ *    spam SMS/email + coût opérateur ». Les gateways SMS facturent par
+ *    envoi — 60 s = 60 renvois max par heure par utilisateur.
+ */
+export const AUTH_RESEND_COOLDOWN_SECONDS = 60;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // SCHÉMAS ZOD — SOURCE DE VÉRITÉ RUNTIME
@@ -420,30 +443,40 @@ export const RegisterSchema = z
       .max(200, 'Nom trop long (max 200 caractères)'),
 
     /**
-     * Email (au moins un des deux contacts requis). Normalisé
+     * Email (au moins un des deux contacts requis). Une chaîne vide
+     * est traitée comme absente, puis la valeur est normalisée
      * `toLowerCase().trim()`.
      *
      * ⚠️ Unicité vérifiée côté DB (`users_email_key`) — un email
      *    existant renvoie 409 `auth.email_taken`.
      */
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(AUTH_EMAIL_REGEX, 'Format email invalide')
-      .optional(),
+    email: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(AUTH_EMAIL_REGEX, 'Format email invalide')
+        .optional(),
+    ),
 
     /**
-     * Téléphone E.164 (au moins un des deux contacts requis).
+     * Téléphone E.164 (au moins un des deux contacts requis). Une
+     * chaîne vide est traitée comme absente.
      *
      * ⚠️ Unicité vérifiée côté DB (`users_phone_key`) — un téléphone
      *    existant renvoie 409 `auth.phone_taken`.
      */
-    phoneE164: z
-      .string()
-      .trim()
-      .regex(AUTH_PHONE_E164_REGEX, 'Format E.164 requis')
-      .optional(),
+    phoneE164: z.preprocess(
+      (value) =>
+        typeof value === 'string' && value.trim() === '' ? undefined : value,
+      z
+        .string()
+        .trim()
+        .regex(AUTH_PHONE_E164_REGEX, 'Format E.164 requis')
+        .optional(),
+    ),
 
     /**
      * Mot de passe en clair. **Politique GUC appliquée** par
@@ -477,11 +510,7 @@ export const RegisterSchema = z
       .min(2, 'Les 2 consentements obligatoires doivent être acceptés')
       .max(2, 'Trop de consentements — exactement 2 attendus'),
   })
-  .strict()
-  .refine((d) => Boolean(d.email) || Boolean(d.phoneE164), {
-    message: 'Au moins un email ou un téléphone est requis',
-    path: ['email'],
-  });
+  .strict();
 
 /**
  * Type inféré du body de register.
@@ -538,6 +567,62 @@ export const VerifyContactSchema = z
 export type VerifyContactBody = z.infer<typeof VerifyContactSchema>;
 
 /**
+ * Corps de `POST /v1/auth/verify-contact/resend` — redemande un nouveau
+ * code OTP `signup` / `contact_change` **sans refaire l'inscription
+ * complète**.
+ *
+ * ⚠️ **Anti-énumération PLUS FAIBLE que `password-reset/resend-code`** —
+ *    cet endpoint retourne 404 `auth.no_active_challenge` si aucun
+ *    challenge n'existe. C'est intentionnel : le user est déjà en train
+ *    de vérifier SON contact (il vient de s'inscrire), donc l'existence
+ *    du compte est déjà connue. Un attaquant qui tente un email
+ *    aléatoire reçoit 404 — mais ça ne lui apprend rien de plus que
+ *    `POST /register` (qui renvoie 409 `auth.email_taken` pour un
+ *    email existant).
+ *
+ * ⚠️ **XOR email/phone** — exactement UN des deux. Le serveur utilise
+ *    la même résolution que `verify-contact` (`findByEmail` /
+ *    `findByPhone`).
+ *
+ * ⚠️ **Cooldown 60 s** — 429 `auth.resend_too_early` si trop tôt. Le
+ *    client affiche le compteur avant d'appeler.
+ *
+ * @example
+ *   ```json
+ *   { "email": "amina@example.cm" }
+ *   // OU
+ *   { "phoneE164": "+237655000000" }
+ *   ```
+ */
+export const VerifyContactResendSchema = z
+  .object({
+    /** Email ciblé (exactement un de email/phoneE164). */
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(AUTH_EMAIL_REGEX, 'Format email invalide')
+      .optional(),
+
+    /** Téléphone E.164 ciblé (exactement un de email/phoneE164). */
+    phoneE164: z
+      .string()
+      .trim()
+      .regex(AUTH_PHONE_E164_REGEX, 'Format E.164 requis')
+      .optional(),
+  })
+  .strict()
+  .refine((d) => Boolean(d.email) !== Boolean(d.phoneE164), {
+    message: 'Fournir exactement un des deux : email OU phoneE164',
+    path: ['email'],
+  });
+
+/**
+ * Type inféré du body `POST /v1/auth/verify-contact/resend`.
+ */
+export type VerifyContactResendBody = z.infer<typeof VerifyContactResendSchema>;
+
+/**
  * Corps de `POST /v1/auth/password-reset/request`.
  *
  * **Anti-énumération** : la réponse est TOUJOURS `200 { ok: true }`,
@@ -574,14 +659,37 @@ export type PasswordResetRequestBody = z.infer<
   typeof PasswordResetRequestSchema
 >;
 
+// ══════════════════════════════════════════════════════════════════════════════
+// PASSWORD RESET — ÉTAPE 2 : VÉRIFICATION DU CODE
+// ══════════════════════════════════════════════════════════════════════════════
+
 /**
- * Corps de `POST /v1/auth/password-reset/confirm`.
+ * Corps de `POST /v1/auth/password-reset/verify-code` — **étape 2 du
+ * flow password-reset (3 étapes)**.
  *
- * Vérifie le code à 6 chiffres, applique la politique sur `newPassword`,
- * hashe, et révoque TOUTES les sessions de l'utilisateur (compromission
- * potentielle — le compte était accessible).
+ * Vérifie le code à 6 chiffres reçu à l'étape 1 (`request`) SANS
+ * toucher au mot de passe. En cas de succès, retourne un `resetToken`
+ * (HMAC signé, TTL 10 min) que le client transmet à l'étape 3
+ * (`confirm`).
+ *
+ * ⚠️ **Anti-énumération** — email/téléphone inconnu, challenge absent,
+ *    code faux et challenge expiré renvoient tous 400
+ *    `auth.challenge_invalid` (même forme, même code). Ne PAS exposer
+ *    « compte introuvable » ni « code expiré ».
+ *
+ * ⚠️ **XOR email/phone** — exactement UN des deux. Le serveur utilise
+ *    la même résolution que `request` (`findByEmail` / `findByPhone`).
+ *
+ * ⚠️ **Le challenge est CONSOMMÉ** à cette étape (idempotence : une
+ *    2ᵉ tentative avec le même code échoue). Le `resetToken` retourné
+ *    est le seul billet pour `confirm`.
+ *
+ * @example
+ *   ```json
+ *   { "email": "amina@example.cm", "code": "482913" }
+ *   ```
  */
-export const PasswordResetConfirmSchema = z
+export const PasswordResetVerifyCodeSchema = z
   .object({
     /** Email ciblé (exactement un de email/phoneE164). */
     email: z
@@ -598,17 +706,11 @@ export const PasswordResetConfirmSchema = z
       .regex(AUTH_PHONE_E164_REGEX, 'Format E.164 requis')
       .optional(),
 
-    /** Code à 6 chiffres reçu par email/SMS. */
+    /** Code à 6 chiffres reçu par email/SMS à l'étape 1. */
     code: z
       .string()
       .trim()
       .regex(AUTH_CODE_6_DIGITS_REGEX, 'Code à 6 chiffres requis'),
-
-    /**
-     * Nouveau mot de passe. Politique GUC appliquée par
-     * `PasswordService.validate`.
-     */
-    newPassword: z.string().min(1).max(AUTH_MAX_PASSWORD_LENGTH),
   })
   .strict()
   .refine((d) => Boolean(d.email) !== Boolean(d.phoneE164), {
@@ -617,7 +719,122 @@ export const PasswordResetConfirmSchema = z
   });
 
 /**
- * Type inféré du body de password-reset/confirm.
+ * Type inféré du body `POST /v1/auth/password-reset/verify-code`.
+ */
+export type PasswordResetVerifyCodeBody = z.infer<
+  typeof PasswordResetVerifyCodeSchema
+>;
+
+/**
+ * Corps de `POST /v1/auth/password-reset/resend-code` — redemande un
+ * nouveau code OTP `password_reset` **sans refaire l'étape 1 complète**
+ * (`/password-reset/request`).
+ *
+ * ⚠️ **Anti-énumération STRICTE** — le backend retourne TOUJOURS
+ *    `200 { ok: true, resendAvailableAt }`, **que le compte existe ou
+ *    non** ET **qu'un challenge actif existe ou non**. Cohérent avec
+ *    `POST /password-reset/request` (même philosophie).
+ *
+ *    Un attaquant ne peut PAS distinguer « compte existe + code
+ *    envoyé » de « compte inconnu, rien envoyé ». Le client affiche
+ *    « Si un compte existe… » (jamais « Code envoyé »).
+ *
+ * ⚠️ **XOR email/phone** — exactement UN des deux.
+ *
+ * ⚠️ **Cooldown 60 s** — 429 `auth.resend_too_early` si trop tôt. Note :
+ *    contrairement à la stricte anti-énum, ce 429 EST révélateur — si
+ *    un attaquant reçoit 429, c'est qu'un challenge existe (donc le
+ *    compte existe). Mais le cooldown est appliqué APRÈS la vérification
+ *    anti-énum, donc un attaquant ne peut apprendre qu'après avoir
+ *    réussi à déclencher un premier envoi (qui est silencieux). Le 429
+ *    est un faux positif accepté.
+ *
+ * @example
+ *   ```json
+ *   { "email": "amina@example.cm" }
+ *   ```
+ */
+export const PasswordResetResendSchema = z
+  .object({
+    /** Email ciblé (exactement un de email/phoneE164). */
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(AUTH_EMAIL_REGEX, 'Format email invalide')
+      .optional(),
+
+    /** Téléphone E.164 ciblé (exactement un de email/phoneE164). */
+    phoneE164: z
+      .string()
+      .trim()
+      .regex(AUTH_PHONE_E164_REGEX, 'Format E.164 requis')
+      .optional(),
+  })
+  .strict()
+  .refine((d) => Boolean(d.email) !== Boolean(d.phoneE164), {
+    message: 'Fournir exactement un des deux : email OU phoneE164',
+    path: ['email'],
+  });
+
+/**
+ * Type inféré du body `POST /v1/auth/password-reset/resend-code`.
+ */
+export type PasswordResetResendBody = z.infer<typeof PasswordResetResendSchema>;
+
+/**
+ * Corps de `POST /v1/auth/password-reset/confirm` — **étape 3 du flow
+ * password-reset (3 étapes)**.
+ *
+ * Applique le nouveau mot de passe après vérification du `resetToken`
+ * retourné à l'étape 2. **Pas de `code` ici** — le code a déjà été
+ * consommé à l'étape 2, le token HMAC le remplace.
+ *
+ * ⚠️ **Aucune PII dans le body** — `resetToken` transporte
+ *    `{ userId, challengeId }` signés HMAC. Ni email ni téléphone
+ *    ne sont nécessaires (le serveur les retrouve via `userId`).
+ *
+ * ⚠️ **Politique de mot de passe** appliquée par
+ *    `PasswordService.validate()` — violation → 400
+ *    `auth.password_weak` avec détail par règle.
+ *
+ * ⚠️ **Révoque TOUTES les sessions** de l'utilisateur (compromission
+ *    potentielle — l'attaquant avait le code). La session courante
+ *    n'existe pas (endpoint `@Public`), donc pas de cas particulier.
+ *
+ * @example
+ *   ```json
+ *   {
+ *     "resetToken": "eyJwdXJwb3NlIjoicGFzc3dvcmRfcmVzZXQiLCJzdWIiOiIuLi4ifQ.abc123",
+ *     "newPassword": "NewCorrectHorse&456"
+ *   }
+ *   ```
+ */
+export const PasswordResetConfirmSchema = z
+  .object({
+    /**
+     * Reset token HMAC signé — retourné par `POST
+     * /v1/auth/password-reset/verify-code`. TTL 10 min.
+     *
+     * ⚠️ **Ne PAS logger ni stocker** ce token — il vaut un mot de
+     *    passe temporaire (permet de changer le mot de passe pendant
+     *    10 min sans re-prouver l'identité).
+     */
+    resetToken: z
+      .string()
+      .min(1, 'resetToken requis')
+      .max(2048, 'resetToken trop long'),
+
+    /**
+     * Nouveau mot de passe (politique GUC appliquée par
+     * `PasswordService.validate`).
+     */
+    newPassword: z.string().min(1).max(AUTH_MAX_PASSWORD_LENGTH),
+  })
+  .strict();
+
+/**
+ * Type inféré du body `POST /v1/auth/password-reset/confirm`.
  */
 export type PasswordResetConfirmBody = z.infer<
   typeof PasswordResetConfirmSchema
@@ -989,6 +1206,48 @@ export class VerifyContactRequest {
 }
 
 /**
+ * Corps OpenAPI de `POST /v1/auth/verify-contact/resend`.
+ *
+ * Voir `VerifyContactResendSchema` (Zod) pour la validation runtime.
+ * Cette classe sert UNIQUEMENT à documenter OpenAPI (Swagger UI +
+ * contrats SDK auto-générés).
+ *
+ * ⚠️ **XOR email/phoneE164** — exactement un des deux. Le backend
+ *    rejette 400 si les deux ou aucun ne sont fournis.
+ */
+export class VerifyContactResendRequest {
+  /**
+   * Email ciblé (exactement un de email/phoneE164).
+   */
+  @ApiPropertyOptional({
+    description:
+      'Email ciblé (exactement un de `email` / `phoneE164`). ' +
+      'Anti-énumération partielle : 404 `auth.no_active_challenge` si ' +
+      'aucun challenge actif n’existe pour ce contact — comportement ' +
+      'intentionnel (le user est déjà en train de vérifier SON contact).',
+    format: 'email',
+    example: 'amina@example.cm',
+  })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  /**
+   * Téléphone E.164 ciblé (exactement un de email/phoneE164).
+   */
+  @ApiPropertyOptional({
+    description:
+      'Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`).',
+    example: '+237655000000',
+    pattern: '^\\+[1-9][0-9]{7,14}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AUTH_PHONE_E164_REGEX)
+  phoneE164?: string;
+}
+
+/**
  * Corps OpenAPI de `POST /v1/auth/password-reset/request`.
  */
 export class PasswordResetRequest {
@@ -1023,14 +1282,68 @@ export class PasswordResetRequest {
 }
 
 /**
- * Corps OpenAPI de `POST /v1/auth/password-reset/confirm`.
+ * Corps OpenAPI de `POST /v1/auth/password-reset/resend-code`.
+ *
+ * Voir `PasswordResetResendSchema` (Zod) pour la validation runtime.
+ * Cette classe sert UNIQUEMENT à documenter OpenAPI.
+ *
+ * ⚠️ **Anti-énumération STRICTE** — le backend retourne 200
+ *    `{ ok: true, resendAvailableAt }` MÊME SI le compte est inconnu.
+ *    Ne PAS promettre au client qu'un code a été envoyé.
  */
-export class PasswordResetConfirmRequest {
+export class PasswordResetResendRequest {
   /**
    * Email ciblé (exactement un de email/phoneE164).
    */
   @ApiPropertyOptional({
-    description: 'Email ciblé (exactement un de `email` / `phoneE164`).',
+    description:
+      'Email ciblé (exactement un de `email` / `phoneE164`). ' +
+      'Anti-énumération stricte : 200 même si le compte n’existe pas ' +
+      'ou qu’aucun challenge actif n’existe.',
+    format: 'email',
+    example: 'amina@example.cm',
+  })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  /**
+   * Téléphone E.164 ciblé (exactement un de email/phoneE164).
+   */
+  @ApiPropertyOptional({
+    description:
+      'Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`). ' +
+      'Anti-énumération stricte : 200 même si le compte n’existe pas.',
+    example: '+237655000000',
+    pattern: '^\\+[1-9][0-9]{7,14}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AUTH_PHONE_E164_REGEX)
+  phoneE164?: string;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PASSWORD RESET — ÉTAPE 2 : VÉRIFICATION DU CODE (OpenAPI)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Corps OpenAPI de `POST /v1/auth/password-reset/verify-code` —
+ * **étape 2 du flow password-reset**.
+ *
+ * Vérifie le code à 6 chiffres et retourne un `resetToken` à utiliser
+ * dans `POST /v1/auth/password-reset/confirm`. **Le mot de passe n'est
+ * PAS modifié à cette étape** — la modification se fait à l'étape 3.
+ */
+export class PasswordResetVerifyCodeRequest {
+  /**
+   * Email ciblé (exactement un de email/phoneE164).
+   */
+  @ApiPropertyOptional({
+    description:
+      'Email ciblé (exactement un de `email` / `phoneE164`). ' +
+      'Anti-énumération : code faux, compte inconnu et challenge ' +
+      'expiré renvoient tous 400 `auth.challenge_invalid`.',
     format: 'email',
     example: 'amina@example.cm',
   })
@@ -1053,7 +1366,7 @@ export class PasswordResetConfirmRequest {
   phoneE164?: string;
 
   /**
-   * Code à 6 chiffres reçu par email/SMS.
+   * Code à 6 chiffres reçu par email/SMS à l'étape 1.
    */
   @ApiProperty({
     description: 'Code à 6 chiffres reçu par email ou SMS.',
@@ -1063,15 +1376,95 @@ export class PasswordResetConfirmRequest {
   @IsString()
   @Matches(AUTH_CODE_6_DIGITS_REGEX)
   code!: string;
+}
+
+/**
+ * Réponse de `POST /v1/auth/password-reset/verify-code` — succès (200).
+ *
+ * ⚠️ **Le `resetToken` n'est PAS un secret à long terme** — il expire
+ *    en 10 min et ne peut être utilisé qu'UNE fois (challenge déjà
+ *    consommé). Le client DOIT le transmettre à `confirm` et NE PAS
+ *    le mettre en URL (Referer leak, browser history).
+ */
+export class PasswordResetVerifyCodeResponse {
+  /**
+   * Toujours `true` — une erreur est levée sinon.
+   */
+  @ApiProperty({
+    description: 'Toujours `true` (une erreur est levée sinon).',
+    example: true,
+    enum: [true],
+  })
+  ok!: true;
 
   /**
-   * Nouveau mot de passe (politique GUC).
+   * Reset token HMAC signé — à transmettre à l'étape 3.
+   * Format `<base64url(payload)>.<base64url(hmac)>`. Transporte
+   * `{ userId, challengeId }` sans exposer de PII.
    */
   @ApiProperty({
     description:
-      'Nouveau mot de passe. Politique GUC appliquée. Révoque toutes ' +
-      'les sessions existantes (compromission potentielle).',
-    example: 'NewCorrectHorse&123',
+      'Reset token HMAC signé — à transmettre à `POST ' +
+      '/v1/auth/password-reset/confirm` dans le champ `resetToken`. ' +
+      'Transporte `{ userId, challengeId }` sans exposer de PII. ' +
+      'TTL 10 min. **Ne PAS logger ni mettre en URL**.',
+    example: 'eyJwdXJwb3NlIjoicGFzc3dvcmRfcmVzZXQiLCJzdWIiOiIuLi4ifQ.abc123',
+    minLength: 1,
+    maxLength: 2048,
+  })
+  resetToken!: string;
+
+  /**
+   * Date d'expiration du `resetToken` (ISO 8601). Le client peut
+   * afficher un countdown dans l'étape 3 pour prévenir l'utilisateur.
+   */
+  @ApiProperty({
+    description:
+      'Date d’expiration du `resetToken` (ISO 8601). Le client peut ' +
+      'afficher un compte à rebours dans l’étape 3.',
+    format: 'date-time',
+    example: '2026-01-01T00:10:00.000Z',
+  })
+  expiresAt!: string;
+}
+
+/**
+ * Corps OpenAPI de `POST /v1/auth/password-reset/confirm` —
+ * **étape 3 du flow password-reset**.
+ *
+ * Applique le nouveau mot de passe après vérification du `resetToken`
+ * retourné à l'étape 2. **Pas de `code` ici** — le code a déjà été
+ * consommé à l'étape 2, le token HMAC le remplace.
+ */
+export class PasswordResetConfirmRequest {
+  /**
+   * Reset token HMAC signé (retourné par `verify-code`).
+   */
+  @ApiProperty({
+    description:
+      'Reset token HMAC signé, retourné par `POST ' +
+      '/v1/auth/password-reset/verify-code` (champ `resetToken`). ' +
+      'Transporte `{ userId, challengeId }` sans exposer de PII. ' +
+      'TTL 10 min.',
+    example: 'eyJwdXJwb3NlIjoicGFzc3dvcmRfcmVzZXQiLCJzdWIiOiIuLi4ifQ.abc123',
+    minLength: 1,
+    maxLength: 2048,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2048)
+  resetToken!: string;
+
+  /**
+   * Nouveau mot de passe (politique GUC appliquée).
+   */
+  @ApiProperty({
+    description:
+      'Nouveau mot de passe. Politique GUC appliquée (12+ chars, ' +
+      'uppercase, lowercase, digit, special). Violation → 400 ' +
+      '`auth.password_weak` avec la liste exhaustive des règles non ' +
+      'respectées. Révoque TOUTES les sessions existantes.',
+    example: 'NewCorrectHorse&456',
     minLength: 1,
     maxLength: AUTH_MAX_PASSWORD_LENGTH,
   })
@@ -1352,6 +1745,124 @@ export class MfaRequiredResponse {
 }
 
 /**
+ * Réponse de `POST /v1/auth/login` — quand le compte existe ET le mot
+ * de passe est valide, MAIS le compte est encore en
+ * `pending_verification` (utilisateur n'a pas validé son email/téléphone
+ * depuis `POST /v1/auth/register`).
+ *
+ * Le client doit rediriger l'utilisateur vers `/verify-contact` avec
+ * les infos de contact + `resendAvailableAt`, pour qu'il saisisse le
+ * code reçu. **Aucune session n'est créée** — le cookie n'est PAS
+ * posé.
+ *
+ * ⚠️ **Un code est TOUJOURS valide à la réception** — le backend a
+ *    soit réutilisé le challenge `signup` encore actif (code envoyé à
+ *    `register`), soit créé un NOUVEAU challenge (code envoyé à cet
+ *    instant). Le client peut donc afficher « Entrez le code que vous
+ *    venez de recevoir » sans ambiguïté.
+ *
+ * ⚠️ **Anti-énumération** — cette réponse n'est émise QUE si le mot
+ *    de passe est correct. Un attaquant ne peut PAS sonder l'état
+ *    `pending` d'un email sans fournir un mot de passe valide.
+ */
+export class PendingVerificationResponse {
+  /** URI identifiant le type d'erreur (RFC 9457). */
+  @ApiProperty({
+    description: 'URI identifiant le type d’erreur (RFC 9457).',
+    example: 'https://guc.cm/errors/auth-pending-verification',
+  })
+  type!: string;
+
+  /** Titre court lisible (traduit). */
+  @ApiProperty({
+    description: 'Titre court lisible (traduit).',
+    example: 'Activation requise',
+  })
+  title!: string;
+
+  /** Code HTTP (toujours 403). */
+  @ApiProperty({
+    description: 'Code HTTP (toujours 403 pour ce cas).',
+    example: 403,
+  })
+  status!: number;
+
+  /** Instruction pour le client. */
+  @ApiProperty({
+    description:
+      'Instruction pour le client (rediriger vers `/verify-contact` ' +
+      'pour saisir le code reçu).',
+    example: 'Votre compte n’est pas activé. Vérifiez votre email.',
+  })
+  detail!: string;
+
+  /** Code applicatif stable (`auth.pending_verification`). */
+  @ApiProperty({
+    description: 'Code applicatif stable (utilisable pour le branchement).',
+    example: 'auth.pending_verification',
+  })
+  code!: string;
+
+  /** Indicateur client : le compte doit être vérifié avant login. */
+  @ApiProperty({
+    description:
+      'Indicateur client : le compte est en attente de vérification. ' +
+      'Équivalent à `code === "auth.pending_verification"` mais plus ' +
+      'rapide à tester.',
+    example: true,
+  })
+  requiresVerification!: true;
+
+  /**
+   * Email du compte (peut être null si inscrit uniquement par téléphone).
+   * Utilisé par le frontend pour pré-remplir `/verify-contact`.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Email du compte (peut être `null` si l’utilisateur s’est ' +
+      'inscrit uniquement par téléphone). Utilisé par le frontend ' +
+      'pour pré-remplir `/verify-contact`.',
+    nullable: true,
+    type: String,
+    format: 'email',
+    example: 'amina@example.cm',
+  })
+  email!: string | null;
+
+  /**
+   * Téléphone E.164 (peut être null si inscrit uniquement par email).
+   */
+  @ApiPropertyOptional({
+    description:
+      'Téléphone E.164 (peut être `null` si l’utilisateur s’est ' +
+      'inscrit uniquement par email).',
+    nullable: true,
+    type: String,
+    example: '+237655000000',
+  })
+  phoneE164!: string | null;
+
+  /**
+   * ISO 8601 — timestamp à partir duquel un nouveau code peut être
+   * demandé (bouton « Renvoyer » activé).
+   *
+   * ⚠️ **Un code est TOUJOURS valide** — `resendAvailableAt` est
+   *    purement UX (contrôle du bouton), pas un indicateur de validité
+   *    du code. Le code reste utilisable jusqu'à la consommation
+   *    (verify-contact réussi) ou l'expiration (10 min).
+   */
+  @ApiProperty({
+    description:
+      'ISO 8601 — timestamp à partir duquel un nouveau code peut être ' +
+      'demandé (bouton « Renvoyer » activé). Le code actuel reste ' +
+      'valide indépendamment de cette valeur.',
+    format: 'date-time',
+    example: '2026-06-01T10:01:00.000Z',
+  })
+  resendAvailableAt!: string;
+}
+
+/**
  * Forme minimale de l'utilisateur retourné par `POST /v1/auth/register`
  * et `POST /v1/auth/register/:slug`.
  *
@@ -1524,6 +2035,50 @@ export class VerifyContactResponse {
 }
 
 /**
+ * Réponse de `POST /v1/auth/verify-contact/resend` — succès (200).
+ *
+ * ⚠️ **Le backend a CONSOMMÉ l'ancien challenge et créé un NOUVEAU** —
+ *    l'ancien code envoyé par email/SMS est invalide. L'utilisateur
+ *    doit utiliser le NOUVEAU code.
+ *
+ * ⚠️ **`resendAvailableAt` — pilote le countdown frontend** — le
+ *    frontend affiche `Renvoyer dans Ns` jusqu'à ce timestamp. Le
+ *    composant appelant doit mettre à jour son state (`resendAvailableAt`
+ *    côté session storage + `useCountdown({ targetIso })`).
+ *
+ * ⚠️ **Pas de `expiresAt` dans la réponse** — le frontend calcule
+ *    localement `Date.now() + DEFAULT_CHALLENGE_TTL_SECONDS` (constante
+ *    partagée = 10 min). Si le backend change le TTL, mettre à jour
+ *    la constante côté frontend aussi.
+ */
+export class VerifyContactResendResponse {
+  /**
+   * Toujours `true` — une erreur est levée sinon.
+   */
+  @ApiProperty({
+    description: 'Toujours `true` (une erreur est levée sinon).',
+    example: true,
+    enum: [true],
+  })
+  ok!: true;
+
+  /**
+   * ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi
+   * est autorisé (cooldown 60 s appliqué par le backend).
+   */
+  @ApiProperty({
+    description:
+      'ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi ' +
+      'est autorisé (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le ' +
+      'frontend pilote le countdown du bouton « Renvoyer » avec cette ' +
+      'valeur (`useCountdown({ targetIso })`).',
+    format: 'date-time',
+    example: '2026-06-01T10:01:00.000Z',
+  })
+  resendAvailableAt!: string;
+}
+
+/**
  * Réponse de `POST /v1/auth/password-reset/request` — succès (200).
  *
  * Toujours `{ ok: true }` — anti-énumération (ne révèle pas si le
@@ -1540,6 +2095,45 @@ export class PasswordResetRequestResponse {
     example: true,
   })
   ok!: true;
+}
+
+/**
+ * Réponse de `POST /v1/auth/password-reset/resend-code` — succès (200).
+ *
+ * ⚠️ **Anti-énumération stricte** — le backend retourne TOUJOURS
+ *    `{ ok: true, resendAvailableAt }`, que le compte existe ou non
+ *    ET qu'un challenge actif existe ou non. Le client NE DOIT PAS
+ *    afficher « Code envoyé » (sous-entendrait que le compte existe)
+ *    → afficher « Si un compte existe… ».
+ *
+ * ⚠️ **`resendAvailableAt` — pilote le countdown frontend** — le
+ *    frontend affiche `Renvoyer dans Ns` jusqu'à ce timestamp.
+ */
+export class PasswordResetResendResponse {
+  /**
+   * Toujours `true` — une erreur est levée sinon (sauf 429 cooldown).
+   */
+  @ApiProperty({
+    description: 'Toujours `true` (une erreur est levée sinon).',
+    example: true,
+    enum: [true],
+  })
+  ok!: true;
+
+  /**
+   * ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi
+   * est autorisé (cooldown 60 s appliqué par le backend).
+   */
+  @ApiProperty({
+    description:
+      'ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi ' +
+      'est autorisé (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le ' +
+      'frontend pilote le countdown du bouton « Renvoyer » avec cette ' +
+      'valeur.',
+    format: 'date-time',
+    example: '2026-06-01T10:01:00.000Z',
+  })
+  resendAvailableAt!: string;
 }
 
 /**

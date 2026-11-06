@@ -17,8 +17,6 @@
  *        de modération (`GET /v1/platform/organizations`,
  *        `PATCH /:id/marketplace/feature`, `POST /:id/marketplace/unpublish`)
  *        vivent maintenant sous `platform/organizations`.
- *      - Le tag `me/permissions` a été **AJOUTÉ** (`MePermissionsController`
- *        existait mais son tag n'était pas déclaré).
  *
  * ⚠️ **Un tag = un contrôleur** (granularité fine), pas une feature
  *    entière. Cette granularité reflète le découpage réel des
@@ -87,9 +85,6 @@ import type { AppConfiguration } from '../../config/configuration';
  *    routes sont maintenant absorbées par `organizations` et
  *    `platform/organizations` respectivement (consolidation refonte).
  *
- * ⚠️ **`me/permissions` a été AJOUTÉ** — `MePermissionsController`
- *    existait mais son tag n'était pas déclaré → endpoints sans
- *    description Swagger.
  *
  * ⚠️ **`payment-providers` conservé en PREP V2** — aucun module Payments
  *    n'est importé dans `AppModule` à ce jour. Le tag ne s'affichera
@@ -357,22 +352,6 @@ const TAGS: Array<{ name: string; description: string }> = [
       '(un compte humain a rarement plus de 50 orgs — perf acceptable ' +
       'en un seul SELECT). Pas de filtre (retourne TOUTES les orgs du ' +
       'user). SessionGuard-only — pas org-scoped.',
-  },
-  {
-    name: 'me/permissions',
-    description:
-      'Permissions effectives du compte authentifié dans l’organisation ' +
-      'courante (`GET /v1/me/permissions`) — lit ' +
-      '`v_user_effective_permissions` (vue qui filtre déjà les ' +
-      '`access_grants` révoqués, expirés, ou hors période comptable). ' +
-      'Retourne `{ permissions: string[], roles: RoleSummary[] }` — les ' +
-      'deux listes sont calculées en une seule requête (agrégation). ' +
-      '**Utilisé par le frontend** pour masquer les boutons / menus ' +
-      'non autorisés AVANT que `PermissionsGuard` ne rejette la requête ' +
-      'côté serveur (UX — la vraie sécurité est côté API). SessionGuard-only. ' +
-      'Un compte sans membership actif dans `ctx.organizationIds` ' +
-      'retourne `{ permissions: [], roles: [] }` (pas d’erreur — ' +
-      'sémantique « aucune permission »).',
   },
   {
     name: 'ussd',

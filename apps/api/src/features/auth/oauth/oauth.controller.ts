@@ -53,6 +53,7 @@
  */
 
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -60,12 +61,14 @@ import {
   HttpCode,
   HttpStatus,
   Logger,
+  NotFoundException,
   Param,
   ParseEnumPipe,
   Post,
   Query,
   Req,
   Res,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   ApiBody,
@@ -221,17 +224,41 @@ export class OAuthController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    const result = await this.svc.authorize(ctx, provider, query);
+    const accept = req.headers.accept ?? '';
+    const isJsonMode = accept.includes('application/json');
 
+    // ⚠️ **`Cache-Control: no-store` posé AVANT** — la redirection
+    //    d'erreur (ci-dessous) doit aussi être non-cacheable.
     res.setHeader('Cache-Control', 'no-store');
 
-    const accept = req.headers.accept ?? '';
-    if (accept.includes('application/json')) {
-      res.status(HttpStatus.OK).json(result);
-      return;
-    }
+    try {
+      const result = await this.svc.authorize(ctx, provider, query);
 
-    res.redirect(HttpStatus.FOUND, result.authorizationUrl);
+      if (isJsonMode) {
+        res.status(HttpStatus.OK).json(result);
+        return;
+      }
+
+      res.redirect(HttpStatus.FOUND, result.authorizationUrl);
+    } catch (err) {
+      // ── Mode JSON (SPA) → laisser propager au ProblemDetailsFilter ──
+      if (isJsonMode) throw err;
+
+      // ── Mode browser → REDIRECT vers le frontend ────────────────────
+      //
+      // ⚠️ **JAMAIS de JSON** — `window.location.href` afficherait le
+      //    body brut. On redirige vers `/login?oauth_error=<code>`, la
+      //    page login affiche la bannière correspondante.
+      const code = this.mapOAuthErrorToCode(err);
+      this.logger.warn(
+        `[oauth/authorize] provider=${provider} → redirect erreur=${code}`,
+        err instanceof Error ? err.message : err,
+      );
+      res.redirect(
+        HttpStatus.FOUND,
+        this.buildFrontendErrorRedirect(req, code, query.locale),
+      );
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -284,12 +311,28 @@ export class OAuthController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    const result = await this.svc.callback(ctx, provider, query, {
-      ipAddress: req.ip ?? null,
-      userAgent: req.headers['user-agent'] ?? null,
-    });
-
     res.setHeader('Cache-Control', 'no-store');
+
+    let result: Awaited<ReturnType<typeof this.svc.callback>>;
+    try {
+      result = await this.svc.callback(ctx, provider, query, {
+        ipAddress: req.ip ?? null,
+        userAgent: req.headers['user-agent'] ?? null,
+      });
+    } catch (err) {
+      // ⚠️ **Toujours rediriger** — le callback est une navigation
+      //    browser (retour du provider). Un JSON brut serait affiché.
+      const code = this.mapOAuthErrorToCode(err);
+      this.logger.warn(
+        `[oauth/callback] provider=${provider} → redirect erreur=${code}`,
+        err instanceof Error ? err.message : err,
+      );
+      res.redirect(
+        HttpStatus.FOUND,
+        this.buildFrontendErrorRedirect(req, code),
+      );
+      return;
+    }
 
     switch (result.kind) {
       case 'session': {
@@ -433,5 +476,74 @@ export class OAuthController {
     body: OAuthUnlinkBody,
   ): Promise<OAuthUnlinkResponse> {
     return this.svc.unlink(ctx, provider, body);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // HELPERS PRIVÉS — mapping erreur OAuth + redirect frontend
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Mappe une exception OAuth vers un code stable consommé par le
+   * frontend (`?oauth_error=<code>`).
+   *
+   * ⚠️ **Doit matcher `OAUTH_ERROR_KEYS`** de
+   *    `features/auth/flows/oauth-flow.tsx`. Un code inconnu côté
+   *    frontend n'affiche AUCUN message (fail-silencieux).
+   */
+  private mapOAuthErrorToCode(err: unknown): string {
+    // ── 503 — OAuth globalement désactivé ou provider désactivé ────
+    if (err instanceof ServiceUnavailableException) {
+      const body = err.getResponse() as { code?: string };
+      if (body.code === 'oauth.disabled') return 'oauth_disabled';
+      return 'backend_error';
+    }
+
+    // ── 404 — provider inconnu / désactivé ─────────────────────────
+    if (err instanceof NotFoundException) return 'provider_unknown';
+
+    // ── 400 — query/state invalide (rare côté authorize) ───────────
+    if (err instanceof BadRequestException) return 'unexpected';
+
+    // ── Autre (5xx, network, etc.) ─────────────────────────────────
+    return 'backend_error';
+  }
+
+  /**
+   * Construit l'URL absolue de redirection frontend en cas d'erreur OAuth.
+   *
+   * Format : `<webPublicUrl>/<locale>/login?oauth_error=<code>`
+   *
+   * ⚠️ **Locale explicite prioritaire** — le frontend passe sa locale
+   *    dans la query OAuth. `Accept-Language` reste le fallback des
+   *    anciens clients, puis `fr`.
+   */
+  private buildFrontendErrorRedirect(
+    req: Request,
+    code: string,
+    requestedLocale?: string,
+  ): string {
+    const locale = requestedLocale ?? this.resolveLocale(req);
+    const base = this.webPublicUrl.replace(/\/+$/, ''); // trim trailing /
+    return `${base}/${locale}/login?oauth_error=${encodeURIComponent(code)}`;
+  }
+
+  /**
+   * Extrait la première locale frontend supportée depuis `Accept-Language`.
+   *
+   * ⚠️ **Fallback `fr`** — cohérent avec `routing.defaultLocale` de
+   *    `next-intl`. Si l'utilisateur envoie `en-US,en;q=0.9`, retourne
+   *    `en`. Si aucune locale reconnue, `fr`.
+   */
+  private resolveLocale(req: Request): string {
+    const accept = req.headers['accept-language'];
+    if (typeof accept !== 'string' || accept.length === 0) return 'fr';
+
+    const SUPPORTED = new Set(['fr', 'en', 'es', 'pt', 'ar', 'sg']);
+    const first = accept
+      .split(',')
+      .map((e) => e.trim().split(';')[0]?.split('-')[0]?.toLowerCase())
+      .find((tag) => tag && SUPPORTED.has(tag));
+
+    return first ?? 'fr';
   }
 }

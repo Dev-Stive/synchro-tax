@@ -1,8 +1,8 @@
 /**
  * Rôle : Orchestrateur du flux de connexion (email/téléphone + mot de
- * passe → session OU challenge MFA).
+ * passe → session OU challenge MFA OU pending_verification).
  *
- * Le flow est en 2 étapes :
+ * Le flow est en 2 étapes pour les comptes actifs :
  *   1. `POST /v1/auth/login` (ce use-case) — vérifie le mot de passe.
  *      Si TOTP enrôlé → lève **401 `auth.mfa_required` + `challengeToken`**
  *      (HMAC signé, TTL 5 min). **Aucune session n'est créée** à cette
@@ -11,6 +11,41 @@
  *      le `challengeToken`, vérifie le code TOTP/recovery, crée la
  *      session.
  *
+ * **3 branches de sortie** :
+ *   - **Succès** — session créée, cookie posé (mot de passe OK, pas de MFA).
+ *   - **MFA requise** — 401 `auth.mfa_required` + `challengeToken`.
+ *   - **Compte non activé** — 403 `auth.pending_verification` +
+ *     `email` / `phoneE164` / `resendAvailableAt` (voir section 4bis).
+ *
+ * ⚠️ **Compte `pending_verification`** — un utilisateur qui a créé un
+ *    compte via `POST /v1/auth/register` mais n'a pas encore validé
+ *    son code de vérification ne peut PAS se connecter. Le login
+ *    détecte ce statut APRÈS avoir validé le mot de passe (pour
+ *    éviter l'énumération d'états sans credentials), puis :
+ *      - cherche un challenge `signup` **actif et non consommé** via
+ *        `challenges.findActiveByPurpose(ctx, userId, 'signup')` ;
+ *      - s'il existe → retourne `resendAvailableAt` calculé depuis
+ *        `challenge.createdAt + AUTH_RESEND_COOLDOWN_SECONDS` (le
+ *        code envoyé à l'inscription est toujours valide) ;
+ *      - s'il n'existe pas (expiré, consommé, jamais créé) → crée un
+ *        NOUVEAU challenge `signup` via `challenges.create()` et
+ *        envoie un NOUVEAU code (Phase 4 :
+ *        `NotificationService`, en attendant log dev-only) ;
+ *      - retourne 403 `auth.pending_verification` avec `email`,
+ *        `phoneE164`, `resendAvailableAt` et `requiresVerification:
+ *        true`.
+ *    Le frontend redirige alors l'utilisateur vers
+ *    `/verify-contact?email=...&phone=...&org=...&resend_at=...&from=login`
+ *    pour qu'il saisisse le code reçu.
+ *
+ * ⚠️ **Signature `findActiveByPurpose`** — la méthode prend 3
+ *    arguments (`ctx`, `userId`, `purpose`), PAS 2. Le `ctx` doit
+ *    porter `userId = user.id` (RLS + scope de la requête), ET
+ *    `userId` doit être passé explicitement (le service utilise
+ *    `userId` pour construire le `WHERE user_id = $1`). Les deux
+ *    DOIVENT correspondre — un mismatch renverrait `null` même si
+ *    le challenge existe (la RLS filtre par `ctx.userId`, la query
+ *    filtre par `userId`).
  *
  * ⚠️ **Anti-énumération** — email inconnu et mot de passe faux
  *    renvoient la même erreur `auth.invalid_credentials` (401), même
@@ -18,31 +53,49 @@
  *    vérifié sur email inconnu pour garder le temps de réponse
  *    constant (anti-timing).
  *
+ * ⚠️ **Ordre des contrôles** — l'ordre importe pour la sécurité :
+ *    1. Résolution user (fake hash si inconnu)
+ *    2. Statut `disabled` / `locked` / `anonymized`
+ *    3. Vérification mot de passe (record failed si KO)
+ *    4. Reset compteur + rehash
+ *    5. **Pending verification** ← ICI, après mot de passe OK
+ *    6. Détection MFA → 401
+ *    7. Création session
+ *
+ *    Placer le pending check APRÈS le password empêche un attaquant
+ *    d'énumérer les comptes en attente SANS credentials. Il doit
+ *    fournir le bon mot de passe pour découvrir que le compte est
+ *    pending.
+ *
  * ⚠️ **Lock-out progressif** — après `MAX_FAILED_ATTEMPTS` (5) échecs
- *    **consécutifs sur le mot de passe**, le compte passe `locked`
- *    pour `LOCK_SECONDS` (900 s = 15 min). Le compteur est
- *    **réinitialisé dès que le mot de passe est correct** (avant la
- *    détection MFA) — les échecs MFA ne sont pas comptés ici (voir
- *    `MfaChallengeUseCase` pour la stratégie de rate-limiting MFA, à
- *    ajouter en V2).
+ *    consécutifs sur le mot de passe, le compte passe `locked` pour
+ *    `LOCK_SECONDS` (900 s = 15 min). Le compteur est réinitialisé
+ *    dès que le mot de passe est correct (AVANT la détection MFA ou
+ *    pending).
  *
  * ⚠️ **Rehash silencieux** — si `password.needsRehash(hash)` est vrai,
- *    on rehashe avec les paramètres argon2 courants et on met à jour
- *    `users.password_hash` (migration transparente, zéro downtime).
+ *    on rehashe et on met à jour `users.password_hash` (migration
+ *    transparente).
  *
- * ⚠️ **`touchLastLogin` uniquement sur la branche "pas de MFA"** —
- *    ce use-case met à jour `last_login_at` **seulement** s'il crée
- *    la session (utilisateur sans TOTP). Pour les utilisateurs avec
- *    MFA, `last_login_at` est mis à jour par `MfaChallengeUseCase`
- *    après validation du code (voir ce fichier).
+ * ⚠️ **`touchLastLogin` uniquement sur succès complet** — ce use-case
+ *    met à jour `last_login_at` SEULEMENT s'il crée la session. Pour
+ *    MFA / pending, `last_login_at` n'est PAS touché (ce n'est pas
+ *    un login effectif).
  *
- * ✅ **Org context préservé** — `input.organizationId` est embarqué
- *    dans le payload du challenge token (signé HMAC). La session
- *    créée par `MfaChallengeUseCase` portera le bon `organizationId`
- *    (`user_sessions.organization_id`). Aucun risque de forge côté
- *    client — le payload est couvert par la signature HMAC-SHA256
- *    (même secret que `session.secret`, domaine séparé par
- *    `purpose: 'mfa_challenge'`).
+ * ⚠️ **Org context préservé** — `input.organizationId` est embarqué
+ *    dans le payload du challenge token MFA (signé HMAC). La session
+ *    créée par `MfaChallengeUseCase` portera le bon `organizationId`.
+ *    Pour pending_verification, le frontend récupère `orgSlug` depuis
+ *    ses propres `variables` (le hook le sait), donc pas besoin de
+ *    le faire passer dans le problem details.
+ *
+ * ⚠️ **Code OTP en clair — JAMAIS loggé en prod** — la branche
+ *    `pending` crée parfois un nouveau challenge et logue le code
+ *    avec un préfixe `[DEV]` à niveau `debug`. En production, le
+ *    niveau `debug` est désactivé, ET le code sera envoyé par
+ *    `NotificationService` (Phase 4) — le log sera supprimé à ce
+ *    moment-là. Ne PAS remonter le niveau de ce log à `info` ou
+ *    `warn` en attendant.
  *
  * Dépend de :
  *   - `../users/users.repository.ts` (`findByEmail`, `findByPhone`,
@@ -50,13 +103,15 @@
  *     `updatePasswordHash`)
  *   - `../sessions/sessions.service.ts` (`createForUser`)
  *   - `../mfa-factors/mfa-factors.service.ts` (`hasConfirmedTotp`)
+ *   - `../verification-challenges/verification-challenges.service.ts`
+ *     (`findActiveByPurpose(ctx, userId, purpose)`, `create()`)
  *   - `./mfa-challenge-token.service.ts` (`generate`)
  *   - `../../../auth/password.service.ts` (`verify`, `hash`,
  *     `needsRehash`)
  *   - `../../../database/tenant-context.ts` (`TenantContext`)
  *
- * Ressources DB touchées : `users`, `user_sessions`, `mfa_factors`
- * (via les services/repositories).
+ * Ressources DB touchées : `users`, `user_sessions`, `mfa_factors`,
+ *   `verification_challenges` (via services/repositories).
  *
  * Migration d'origine : 0002_identity, 0019_channels_security
  */
@@ -70,84 +125,259 @@ import {
 
 import { PasswordService } from '../../../auth/password.service';
 import type { TenantContext } from '../../../database/tenant-context';
-import type { LoginUseCaseInput } from '../auth.dto';
+import {
+  AUTH_RESEND_COOLDOWN_SECONDS,
+  type LoginUseCaseInput,
+} from '../auth.dto';
 import { MfaFactorsService } from '../mfa-factors/mfa-factors.service';
 import type { SessionResponseDto } from '../sessions/sessions.dto';
 import { SessionsService } from '../sessions/sessions.service';
 import type { UserResponse } from '../users/users.service';
 import { UsersRepository, type UserRow } from '../users/users.repository';
+import type { ChallengeChannel } from '../verification-challenges/verification-challenges.dto';
+import { VerificationChallengesService } from '../verification-challenges/verification-challenges.service';
 import { MfaChallengeTokenService } from '../../../auth/mfa-challenge-token.service';
 
-/** Nombre d'échecs avant verrouillage. */
+// ══════════════════════════════════════════════════════════════════════════════
+// CONSTANTES INTERNES
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Nombre d'échecs mot de passe consécutifs avant verrouillage du compte.
+ *
+ * ⚠️ **Compteur REMIS À ZÉRO à chaque password OK** (avant détection
+ *    MFA / pending) — voir étape 4 de `execute()`. Un échec MFA ou un
+ *    état pending n'accumule PAS de compteur (ce n'est pas un échec
+ *    d'authentification).
+ *
+ * ⚠️ **Compteur stocké côté DB** (`users.failed_login_count`) —
+ *    incrémenté de manière atomique via
+ *    `UsersRepository.recordFailedLogin` (UPDATE `SET failed_login_count
+ *    = failed_login_count + 1 WHERE id = $1`). Résiste au restart
+ *    serveur et au multi-instance.
+ */
 const MAX_FAILED_ATTEMPTS = 5;
 
-/** Durée du verrouillage automatique (secondes). */
+/**
+ * Durée du verrouillage automatique après `MAX_FAILED_ATTEMPTS` échecs
+ * (secondes) — 15 min.
+ *
+ * ⚠️ **Stocké en DB** (`users.locked_until`) — un restart serveur ne
+ *    lève PAS le verrou. Seul un admin (via endpoint dédié) ou le
+ *    passage du temps peut le lever.
+ */
 const LOCK_SECONDS = 900;
 
 /**
- * Résultat de `execute()` — **uniquement** le succès (session créée).
+ * Hash argon2id factice pour timing-safe anti-énumération.
  *
- * ⚠️ Le cas MFA est signalé par une **exception** `UnauthorizedException`
- *    (401) avec `code: 'auth.mfa_required'`, `requiresMfa: true` et
- *    `challengeToken` — **pas** par un variant de `LoginResult`. Le
- *    controller n'a donc qu'à gérer la branche `session`, le MFA
- *    remonte déjà en 401 via le `ProblemDetailsFilter`.
+ * Généré une fois avec les paramètres OWASP 2023 (`m=19456,t=2,p=1`).
+ * `argon2.verify()` sur ce hash échoue toujours mais prend le même
+ * temps qu'un vrai hash — un attaquant ne peut pas distinguer
+ * « email inconnu » de « mot de passe faux » par le timing.
+ *
+ * ⚠️ **Ne PAS régénérer** — le hash n'a pas besoin de correspondre à
+ *    un mot de passe réel. Il sert uniquement à consommer du CPU
+ *    argon2 pour l'anti-timing. Un hash écrit à la main (`DUMMY_HASH
+ *    = '$argon2id$...'`) est acceptable puisque `argon2.verify()` ne
+ *    valide QUE la structure du hash, pas son contenu.
+ */
+const DUMMY_HASH =
+  '$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$' +
+  'wJ8+8K9YhTT6gKK0W3nMjJHvWL4gT5U8IyJ6vXBsY1E';
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TYPES
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Résultat de `LoginUseCase.execute()` en cas de succès.
+ *
+ * **Discriminant `kind: 'session'`** — le type est une union fermée à
+ * une seule variante pour l'instant. Si un jour un nouveau flow
+ * (ex. `kind: 'mfa_challenge'` retourné au lieu d'une exception)
+ * doit être introduit, l'union sera étendue ici. En attendant, la
+ * présence de `kind` documente l'intention et rend impossible la
+ * confusion avec les branches d'erreur (qui sont des exceptions).
+ *
+ * ⚠️ **Les cas MFA et pending_verification NE SONT PAS des variants**
+ *    de `LoginResult` — ils remontent en exception (401 / 403) avec
+ *    un `code` spécifique. Le controller n'a qu'à gérer la branche
+ *    `session`, les autres cas passent par `ProblemDetailsFilter`.
+ *    Ce choix évite d'exposer au controller des types internes au
+ *    use-case et garde la signature de retour simple
+ *    (`Promise<LoginResult>`).
  */
 export type LoginResult = {
+  /**
+   * Discriminant de succès — toujours `'session'` dans cette version.
+   * Si un futur variant est ajouté, le type deviendra
+   * `LoginResult = { kind: 'session', ... } | { kind: '...', ... }`
+   * et le controller fera un `switch (result.kind)`.
+   */
   kind: 'session';
-  /** Jeton brut à poser dans le cookie httpOnly côté controller. */
+
+  /**
+   * Jeton de session brut (32 bytes base64url). **À poser dans le
+   * cookie httpOnly par le controller** — ne JAMAIS retourner dans
+   * le body JSON (fuite XSS).
+   *
+   * ⚠️ **Source de vérité** — c'est ce token qui est stocké hashé en
+   *    DB (`user_sessions.token_hash`). Le client ne le voit
+   *    qu'une fois (Set-Cookie). Une rotation (`POST /v1/auth/refresh`)
+   *    génère un nouveau token et invalide l'ancien.
+   */
   token: string;
+
+  /**
+   * Métadonnées de session sérialisées — `id`, `createdAt`,
+   * `expiresAt`, `lastSeenAt`, `isCurrent: true`.
+   *
+   * ⚠️ **Pas de `token`** — voir JSDoc de `SessionResponseDto`. Le
+   *    token voyage UNIQUEMENT dans `token` ci-dessus (Set-Cookie).
+   */
   session: SessionResponseDto;
+
+  /**
+   * Profil utilisateur — projection publique (`UserResponse`) qui
+   * retire `passwordHash`, `failedLoginCount`, `lockedUntil`,
+   * `identityProvider`, `identitySubject`.
+   *
+   * ⚠️ **Ne PAS retourner `UserRow` directement** — fuite de hash
+   *    password / compteur / verrou. Le mapper `toUserResponse()`
+   *    ci-dessous fait la projection.
+   */
   user: UserResponse;
 };
 
+// ══════════════════════════════════════════════════════════════════════════════
+// USE-CASE
+// ══════════════════════════════════════════════════════════════════════════════
+
 @Injectable()
 export class LoginUseCase {
+  /**
+   * Logger NestJS scopé à la classe — préfixe automatique dans les
+   * logs (`[LoginUseCase]`).
+   */
   private readonly logger = new Logger(LoginUseCase.name);
 
   constructor(
+    /**
+     * Accès SQL à `users` (findByEmail, findByPhone,
+     * recordFailedLogin, resetFailedLogin, touchLastLogin,
+     * updatePasswordHash).
+     */
     private readonly users: UsersRepository,
+
+    /**
+     * Création de session en DB (`user_sessions`) + retour du token
+     * brut. Le service fait : INSERT + `argon2`-like hash du token
+     * (HMAC-SHA256 en réalité) + retour du token en clair.
+     */
     private readonly sessions: SessionsService,
+
+    /**
+     * Détection MFA (`hasConfirmedTotp`) — vérifie si l'utilisateur a
+     * au moins un facteur TOTP `confirmed_at IS NOT NULL`.
+     *
+     * ⚠️ **N'EXÉCUTE PAS de code TOTP** — la validation se fait dans
+     *    `MfaChallengeUseCase`. Ici, on ne fait QUE détecter.
+     */
     private readonly mfa: MfaFactorsService,
+
+    /**
+     * Hash + vérification + rehash des mots de passe. Politique de
+     * robustesse appliquée via `validate()` (mais PAS ici — `login`
+     * n'applique pas la politique, il accepte les anciens mots de
+     * passe faibles).
+     */
     private readonly password: PasswordService,
+
+    /**
+     * Émission et vérification de tokens HMAC signés pour les
+     * challenges MFA.
+     *
+     * ⚠️ **Utilisé UNIQUEMENT pour `generate()`** — la vérification
+     *    du token (côté `MfaChallengeUseCase`) utilise `verify()`.
+     *    Un login ne consomme jamais de challenge MFA token, il en
+     *    émet un.
+     */
     private readonly challengeToken: MfaChallengeTokenService,
+
+    /**
+     * Gestion des challenges de vérification OTP (`signup`,
+     * `password_reset`, `contact_change`, `mfa_recovery`).
+     *
+     * ⚠️ **Utilisé UNIQUEMENT dans la branche pending_verification**
+     *    (étape 4bis) — `findActiveByPurpose()` pour détecter un
+     *    challenge `signup` actif, `create()` pour en émettre un
+     *    nouveau si nécessaire. Aucun autre flow ne fait appel à ce
+     *    service.
+     */
+    private readonly challenges: VerificationChallengesService,
   ) {}
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // EXECUTE
+  // ══════════════════════════════════════════════════════════════════════════
 
   /**
    * Exécute le flux de login.
    *
-   * @param ctx   Contexte tenant (anonyme : `userId = null`).
-   * @param input Email/téléphone + password + métadonnées HTTP
-   *              (ip, ua, deviceId, ttl, organizationId).
-   * @returns `LoginResult` — session créée (utilisateur sans TOTP).
+   * @param ctx   Contexte tenant (anonyme : `userId = null`,
+   *              `organizationIds = []`). RLS : les SELECT sur
+   *              `users`/`mfa_factors`/`verification_challenges`
+   *              sont anonymes (policies permissives sur ces tables
+   *              pour le flux login). Le `ctx.userId` est posé à
+   *              `user.id` UNIQUEMENT après résolution, pour les
+   *              opérations qui en ont besoin (`resetFailedLogin`,
+   *              `findActiveByPurpose`, `createForUser`).
    *
-   * @throws UnauthorizedException (401) :
+   * @param input Body + métadonnées HTTP (IP, UA, deviceId, ttl,
+   *              organizationId). Voir `LoginUseCaseInput`.
+   *
+   * @returns `LoginResult` — session créée (utilisateur actif sans MFA).
+   *
+   * @throws `UnauthorizedException` (401) :
    *   - `auth.invalid_credentials` — email/téléphone inconnu, mot de
    *     passe faux, ou compte anonymisé ;
    *   - `auth.mfa_required` — mot de passe OK + TOTP enrôlé → le
    *     client doit appeler `POST /v1/auth/mfa/challenge` avec
    *     `challengeToken` + code.
    *
-   * @throws ForbiddenException (403) — compte désactivé
-   *         (`auth.user_disabled`) ou verrouillé (`auth.user_locked`).
+   * @throws `ForbiddenException` (403) :
+   *   - `auth.user_disabled` — compte désactivé ;
+   *   - `auth.user_locked` — compte verrouillé (5 échecs) ;
+   *   - `auth.pending_verification` — mot de passe OK mais compte
+   *     non encore activé (email/téléphone à vérifier). La réponse
+   *     contient `email`, `phoneE164`, `resendAvailableAt`,
+   *     `requiresVerification: true` pour le frontend.
    */
   async execute(
     ctx: TenantContext,
     input: LoginUseCaseInput,
   ): Promise<LoginResult> {
     // ── 1. Résolution de l'utilisateur ──────────────────────────────────
+    //
+    // ⚠️ **Résolution AVANT le password check** — un email inconnu
+    //    doit passer par le même chemin (fake hash + rejection) qu'un
+    //    mot de passe faux pour l'anti-timing.
     const user = input.email
       ? await this.users.findByEmail(ctx, input.email)
       : await this.users.findByPhone(ctx, input.phoneE164 ?? '');
 
     if (!user) {
-      // Anti-énumération : on simule un hash pour ne pas révéler l'absence
-      // de compte via un timing plus rapide.
       await this.password.verify(input.password, DUMMY_HASH);
       throw this.invalidCredentials();
     }
 
     // ── 2. Contrôle du statut du compte ────────────────────────────────
+    //
+    // ⚠️ **AVANT le password** — économie CPU (pas de vérif argon2
+    //    sur un compte disabled) ET cohérence : un compte disabled
+    //    doit renvoyer 403 même si le mot de passe est correct
+    //    (sinon un attaquant apprend que le password est bon).
     if (user.status === 'disabled') {
       throw new ForbiddenException({
         type: 'https://guc.cm/errors/auth-user-disabled',
@@ -177,8 +407,8 @@ export class LoginUseCase {
 
     // ── 3. Vérification du mot de passe ────────────────────────────────
     if (!user.passwordHash) {
-      // Compte OAuth-only (identity_provider non null) → pas de login
-      // par mot de passe. On simule un échec pour ne pas révéler.
+      // Compte OAuth-only — pas de login par mot de passe possible.
+      // Fake verify pour le timing, puis rejection générique.
       await this.password.verify(input.password, DUMMY_HASH);
       throw this.invalidCredentials();
     }
@@ -209,10 +439,11 @@ export class LoginUseCase {
 
     // ── 4. Mot de passe OK — reset compteurs + rehash ──────────────────
     //
-    // ⚠️ Reset AVANT la détection MFA : le compteur protège uniquement
-    //    contre le bruteforce du mot de passe. Un utilisateur qui
-    //    connaît son mot de passe mais rate son TOTP ne doit pas
-    //    accumuler un lockout sur le mot de passe.
+    // ⚠️ Reset AVANT la détection MFA / pending : le compteur protège
+    //    uniquement contre le bruteforce du mot de passe. Un
+    //    utilisateur qui connaît son mot de passe mais rate son TOTP
+    //    (ou n'a pas encore activé son compte) ne doit PAS accumuler
+    //    un lockout sur le mot de passe.
     await this.users.resetFailedLogin(ctx, user.id);
 
     if (this.password.needsRehash(user.passwordHash)) {
@@ -221,17 +452,138 @@ export class LoginUseCase {
       this.logger.log(`Rehash silencieux (user=${user.id})`);
     }
 
+    // ── 4bis. Pending verification → retour à /verify-contact ──────────
+    //
+    // ⚠️ **Placement APRÈS le password** — voir le JSDoc d'en-tête.
+    //    Un attaquant doit connaître le mot de passe pour découvrir
+    //    que le compte est pending (anti-énumération d'états).
+    //
+    // ⚠️ **Signature `findActiveByPurpose`** — 3 arguments OBLIGATOIRES :
+    //      `(ctx, userId, purpose)`. Passer `(ctx, purpose)` seul
+    //      ferait passer `purpose` comme `userId` et `undefined`
+    //      comme `purpose` → la requête ne matcherait rien
+    //      (`purpose::text = NULL` → NULL) et retournerait toujours
+    //      `null` (création systématique d'un nouveau challenge,
+    //      écrasement de l'ancien potentiellement valide).
+    if (user.status === 'pending_verification') {
+      // ⚠️ `ctx.userId` DOIT être posé pour que la RLS
+      //    (`verification_challenges.user_id = app.user_id`) autorise
+      //    la lecture/écriture. On construit un sous-contexte dédié
+      //    pour ne PAS polluer le `ctx` du reste du flux.
+      const userCtx: TenantContext = { ...ctx, userId: user.id };
+
+      const active = await this.challenges.findActiveByPurpose(
+        userCtx,
+        user.id, // ← ARG 2 : identifiant du propriétaire
+        'signup', // ← ARG 3 : purpose recherchée
+      );
+
+      /**
+       * Timestamp à partir duquel le bouton « Renvoyer » du frontend
+       * doit être activé. Format ISO 8601 (UTC).
+       *
+       * ⚠️ **Peut être dans le passé** — si le challenge existant a
+       *    été créé il y a > 60 s, `createdAt + cooldown` est déjà
+       *    passé, donc le bouton est immédiatement actif. C'est
+       *    correct : l'utilisateur n'a pas à attendre pour renvoyer
+       *    s'il a déjà attendu à l'inscription.
+       */
+      let resendAvailableAt: string;
+
+      if (active) {
+        // ── Cas A — Challenge encore valide ────────────────────────────
+        //
+        // Le code OTP envoyé à register est TOUJOURS valide (le
+        // challenge est actif et non consommé). On réutilise
+        // `createdAt` pour calculer quand un NOUVEAU renvoi est
+        // autorisé (cooldown partagé avec `POST /verify-contact/resend`).
+        resendAvailableAt = new Date(
+          active.createdAt.getTime() + AUTH_RESEND_COOLDOWN_SECONDS * 1000,
+        ).toISOString();
+
+        this.logger.debug(
+          `Login pending_verification, challenge actif ` +
+            `(user=${user.id}, challenge=${active.id}, ` +
+            `created=${active.createdAt.toISOString()}, ` +
+            `expires=${active.expiresAt.toISOString()})`,
+        );
+      } else {
+        // ── Cas B — Aucun challenge actif (expiré, consommé, jamais créé)
+        //
+        // On en crée un NOUVEAU et on l'envoie immédiatement. Le
+        // cooldown repart de zéro (le frontend verra
+        // `resendAvailableAt = now + 60s`).
+        //
+        // ⚠️ **Canal préféré = email** si présent, sinon phone.
+        //    Un utilisateur inscrit via email + phone verra le code
+        //    envoyé sur son EMAIL (canal principal de vérification).
+        //    Si l'email est null (inscription téléphone uniquement),
+        //    on utilise le phone.
+        const channel: ChallengeChannel = user.email ? 'email' : 'phone';
+
+        // ⚠️ **Non-null assertion** — à ce stade, l'utilisateur a
+        //    forcément au moins un des deux contacts (`RegisterSchema`
+        //    Zod l'impose). Si `user.email` ET `user.phoneE164` sont
+        //    null, c'est un bug DB à corriger, pas un cas à gérer
+        //    ici. Le `!` documente cette invariant.
+        const target = (user.email ?? user.phoneE164)!;
+
+        const created = await this.challenges.create(userCtx, {
+          userId: user.id,
+          channel,
+          target,
+          purpose: 'signup',
+        });
+
+        // ⚠️ **TODO Phase 4** — envoyer `created.code` via
+        //    `NotificationService` (SMS + email gateway).
+        //
+        //    En dev : on log le code pour tests manuels. En prod :
+        //    niveau `debug` désactivé + à supprimer dès que le
+        //    service de notification existe. NE JAMAIS remonter à
+        //    `info` / `warn` (fuite de code OTP en clair).
+        this.logger.debug(
+          `[DEV] Nouveau code signup envoyé sur ${channel}:${target} ` +
+            `(user=${user.id}, challenge=${created.challengeId}, ` +
+            `code=${created.code})`,
+        );
+
+        resendAvailableAt = new Date(
+          Date.now() + AUTH_RESEND_COOLDOWN_SECONDS * 1000,
+        ).toISOString();
+      }
+
+      // ── 403 avec tout ce qu'il faut pour rediriger ────────────────
+      //
+      // ⚠️ **Le code OTP n'est JAMAIS dans la réponse** — le client
+      //    ne peut pas le lire, il doit attendre le SMS/email. La
+      //    seule info exposée est `resendAvailableAt` (UX du bouton).
+      throw new ForbiddenException({
+        type: 'https://guc.cm/errors/auth-pending-verification',
+        title: 'Activation requise',
+        status: 403,
+        detail: user.email
+          ? 'Votre compte n’est pas activé. Vérifiez votre email.'
+          : 'Votre compte n’est pas activé. Vérifiez votre téléphone.',
+        code: 'auth.pending_verification',
+        requiresVerification: true,
+        email: user.email,
+        phoneE164: user.phoneE164,
+        resendAvailableAt,
+      });
+    }
+
     // ── 5. Détection MFA — TOTP enrôlé ? ───────────────────────────────
     //
     // ⚠️ Le use-case ne valide JAMAIS de code TOTP. Il émet juste un
-    //    challenge token signé (HMAC, TTL 5 min) qui transporte l'userId
-    //    ET l'organizationId (si login org-scoped) au client pour
-    //    l'étape 2 (`POST /v1/auth/mfa/challenge`).
+    //    challenge token signé (HMAC, TTL 5 min) qui transporte
+    //    l'userId ET l'organizationId (si login org-scoped) au client
+    //    pour l'étape 2 (`POST /v1/auth/mfa/challenge`).
     //
-    // ✅ L'`organizationId` est embarqué dans le payload SIGNÉ — il ne
-    //    peut pas être forgé par le client, et `MfaChallengeUseCase`
-    //    l'utilisera pour créer la session avec le bon contexte.
-    // ── 5. Détection MFA — TOTP enrôlé ? ───────────────────────────────
+    // ✅ L'`organizationId` est embarqué dans le payload SIGNÉ — il
+    //    ne peut pas être forgé par le client, et
+    //    `MfaChallengeUseCase` l'utilisera pour créer la session avec
+    //    le bon contexte.
     const hasTotp = await this.mfa.hasConfirmedTotp(ctx, user.id);
     if (hasTotp) {
       throw new UnauthorizedException({
@@ -264,6 +616,10 @@ export class LoginUseCase {
     });
 
     // ── 7. Touch last_login (uniquement sur succès complet) ────────────
+    //
+    // ⚠️ **Placement APRÈS création session** — si `createForUser`
+    //    échoue (DB down), on ne veut PAS avoir marqué
+    //    `last_login_at` (ce serait un login raté compté comme réussi).
     await this.users.touchLastLogin(ctx, user.id);
 
     this.logger.log(`Login réussi (user=${user.id}, session=${session.id})`);
@@ -282,8 +638,17 @@ export class LoginUseCase {
 
   /**
    * Construit l'exception générique anti-énumération.
-   * Le même code et la même forme pour email inconnu / mot de passe faux
-   * / compte anonymisé.
+   *
+   * **Le même code et la même forme** pour :
+   *   - email/téléphone inconnu ;
+   *   - mot de passe faux ;
+   *   - compte anonymisé ;
+   *   - compte OAuth-only sans password.
+   *
+   * ⚠️ **Ne PAS personnaliser le `detail`** selon le cas — la moindre
+   *    différence ouvre une énumération. Le message est figé.
+   *
+   * @internal
    */
   private invalidCredentials(): UnauthorizedException {
     return new UnauthorizedException({
@@ -296,36 +661,53 @@ export class LoginUseCase {
   }
 
   /**
-   * Mappe `UserRow` → `UserResponse` (retire `passwordHash`,
-   * `failedLoginCount`, `lockedUntil`, `identityProvider`,
-   * `identitySubject`).
+   * Mappe `UserRow` (row DB complète) → `UserResponse` (projection
+   * publique pour la réponse HTTP).
+   *
+   * **Champs retirés** : `passwordHash`, `failedLoginCount`,
+   * `lockedUntil`, `identityProvider`, `identitySubject`. Ces champs
+   * ne doivent JAMAIS sortir du serveur (fuite hash / compteur /
+   * verrou exploitable par un attaquant).
+   *
+   * **Champs `Date` sérialisés** — `.toISOString()` sur tous les
+   * `Date | null` pour garantir un JSON cohérent (les `Date` JS sont
+   * sérialisés en ISO 8601 par `JSON.stringify`, mais on le fait
+   * EXPLICITEMENT pour typer correctement le retour).
+   *
+   * @internal
    */
   private toUserResponse(row: UserRow): UserResponse {
     return {
+      /** UUID du compte (immuable, jamais réutilisé). */
       id: row.id,
+      /** Nom complet affiché (header, factures, cartes de membre). */
       fullName: row.fullName,
+      /** Email (peut être `null` si inscription téléphone uniquement). */
       email: row.email,
+      /** Timestamp ISO 8601 de vérification email, ou `null` si pending. */
       emailVerifiedAt: row.emailVerifiedAt?.toISOString() ?? null,
+      /** Téléphone E.164 (peut être `null` si inscription email uniquement). */
       phoneE164: row.phoneE164,
+      /** Timestamp ISO 8601 de vérification téléphone, ou `null` si pending. */
       phoneVerifiedAt: row.phoneVerifiedAt?.toISOString() ?? null,
+      /** Statut du compte — `active` après ce login (sinon on aurait rejecté). */
       status: row.status,
+      /** Locale préférée (`fr`, `en`, `es`, `pt`, `ar`). */
       locale: row.locale,
+      /**
+       * Timestamp ISO 8601 du dernier login réussi avant celui-ci.
+       * `null` si premier login.
+       */
       lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
+      /** Timestamp ISO 8601 de création du compte. */
       createdAt: row.createdAt.toISOString(),
+      /** Timestamp ISO 8601 de dernière mise à jour (profil, password…). */
       updatedAt: row.updatedAt.toISOString(),
+      /**
+       * Timestamp ISO 8601 de l'anonymisation RGPD. Toujours `null`
+       * ici (les comptes anonymisés sont rejetés en amont).
+       */
       anonymizedAt: row.anonymizedAt?.toISOString() ?? null,
     };
   }
 }
-
-/**
- * Hash argon2id factice pour timing-safe anti-énumération.
- *
- * Généré une fois avec les paramètres OWASP 2023
- * (`m=19456,t=2,p=1`). `argon2.verify()` sur ce hash échoue toujours
- * mais prend le même temps qu'un vrai hash — un attaquant ne peut pas
- * distinguer « email inconnu » de « mot de passe faux » par le timing.
- */
-const DUMMY_HASH =
-  '$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$' +
-  'wJ8+8K9YhTT6gKK0W3nMjJHvWL4gT5U8IyJ6vXBsY1E';
