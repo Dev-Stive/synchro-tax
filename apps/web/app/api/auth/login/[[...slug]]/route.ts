@@ -27,6 +27,9 @@
  *      redirige vers `/mfa?token=<challengeToken>` (hook `use-login`).
  *   3. **Erreur backend** (4xx/5xx) — relaie tel quel, AUCUN cookie.
  *
+ * ⚠️ **Locale** — relaie l'en-tête `Accept-Language` du navigateur au
+ *    backend pour que ses problem-details utilisent la langue de la page.
+ *
  * ⚠️ **Optional catch-all `[[...slug]]`** — 1 fichier gère les 2 routes :
  *      - `/api/auth/login`          → `params.slug === undefined`
  *      - `/api/auth/login/acme-cm`  → `params.slug === ['acme-cm']`
@@ -214,12 +217,14 @@ export async function POST(
   //    un slug `../admin` deviendrait `..%2Fadmin` côté backend (404
   //    au lieu d'une remontée de hiérarchie).
   const backendPath = slug ? `/v1/auth/login/${encodeURIComponent(slug)}` : '/v1/auth/login';
+  const acceptLanguage = request.headers.get('accept-language');
 
   let backendRes: Response;
   try {
     backendRes = await serverFetchRaw(backendPath, {
       method: 'POST',
       body,
+      headers: acceptLanguage ? { 'Accept-Language': acceptLanguage } : undefined,
     });
   } catch {
     return problemResponse({

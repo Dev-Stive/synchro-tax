@@ -15,6 +15,10 @@
 import type { ReactNode } from 'react';
 
 /** Layout `(app)` — squelette à spécialiser. */
-export default function AppLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+
+// app/[locale]/(app)/layout.tsx
+import { AppShell } from '@/components/layout/app-shell';
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return <AppShell>{children}</AppShell>;
 }

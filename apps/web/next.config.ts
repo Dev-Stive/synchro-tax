@@ -25,11 +25,23 @@ import { env } from '@/lib/types/env';
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
+const REFERENCE_COUNTRIES_SOURCE =
+  'https://raw.githubusercontent.com/mledoze/countries/master/countries.json';
+
 const nextConfig: NextConfig = {
   transpilePackages: ['@workspace/ui'],
   turbopack: {},
   experimental: {
     globalNotFound: true,
+  },
+
+  async rewrites() {
+    return [
+      {
+        source: '/api/reference/countries',
+        destination: REFERENCE_COUNTRIES_SOURCE,
+      },
+    ];
   },
 
   images: {

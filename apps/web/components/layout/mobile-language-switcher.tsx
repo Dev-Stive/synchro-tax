@@ -12,7 +12,7 @@ type SwitchablePath =
   | '/support'
   | '/login'
   | '/register'
-  | '/reset-password';
+  | '/password/reset';
 
 function LocaleLinks({ href, mobile = false }: { href: SwitchablePath; mobile?: boolean }) {
   const locale = useLocale();

@@ -86,7 +86,7 @@ export const authPaths = {
   /** Vérification OTP (email/téléphone). */
   verify: '/verify',
   /** Demande de reset mot de passe. */
-  resetPassword: '/reset-password',
+  resetPassword: '/password/reset',
   /** Confirmation reset (token en query). */
   resetPasswordConfirm: '/reset-password/confirm',
   /** Second facteur (TOTP ou recovery code). */
@@ -389,6 +389,14 @@ export const platformPaths = {
  *    commandes marketplace, etc.
  */
 export const publicPaths = {
+  /** Landing principale. */
+  home: '/',
+  /** Présentation du GUC. */
+  about: '/about',
+  /** Fonctionnalités de la plateforme. */
+  features: '/features',
+  /** Centre d'assistance public. */
+  support: '/support',
   /** Landing marketplace (liste des orgs publiées). */
   marketplace: '/marketplace',
   /** Page publique d'une org (`GET /v1/organizations/marketplace/:slug`). */
@@ -422,7 +430,7 @@ export const publicPaths = {
  *
  * ⚠️ **NON-BFF — appels DIRECTS client → backend** via `lib/api/client.ts`
  *    (pas de cookie à manipuler) :
- *      - `POST /v1/auth/verify-contact`     — valide un OTP, pas de session ;
+ *      - `POST /v1/auth/verify`     — valide un OTP, pas de session ;
  *      - `POST /v1/auth/password-reset/*`   — flow reset, pas de session.
  *    Ces endpoints vivent dans `features/auth/api/api.ts` (constantes
  *    backend), **PAS dans `BFF`**. Le client fetch `API.url/v1/auth/...`

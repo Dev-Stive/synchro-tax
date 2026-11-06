@@ -83,6 +83,7 @@ import type {
   LogoutRequest,
   LogoutResponse,
   MeControllerProfileResponse,
+  MeControllerMyPermissionsResponse,
   MfaChallengeRequest,
   MfaChallengeResponse,
   MyOrganizationsControllerListResponse,
@@ -92,16 +93,31 @@ import type {
   OAuthUnlinkRequest,
   OAuthUnlinkResponse,
   PasswordResetConfirmRequest,
+  PasswordResetVerifyCodeRequest,
+  PasswordResetVerifyCodeResponse,
   PasswordResetConfirmResponse,
   PasswordResetRequest,
   PasswordResetRequestResponse,
+  PasswordResetResendResponse,
   RefreshSessionResponse,
   RegisterForOrgResponse,
   RegisterRequest,
   RegisterResponse,
   SessionResponseDto,
   VerifyContactRequest,
+  VerifyContactResendRequest,
+  VerifyContactResendResponse,
   VerifyContactResponse,
+  ConfirmTotpRequest,
+  EnrollTotpRequest,
+  EnrollTotpResponseDto,
+  MfaFactorResponseDto,
+  RecoveryCodesListResponseDto,
+  RegenerateRecoveryCodesRequest,
+  RegenerateRecoveryCodesResponseDto,
+  RevokeMfaFactorRequest,
+  ChangePasswordResponse,
+  OAuthAuthorizationResponse,
 } from '@workspace/contracts';
 
 import { http } from '@/lib/api/client';
@@ -114,33 +130,15 @@ import { BFF } from '@/lib/constants/routes';
 
 /**
  * Options de `oauthAuthorizeUrl()`.
+ *
+ * `locale` est ajoutée au query param de l'endpoint OAuth afin que
+ * l'API conserve la langue de la page si elle doit rediriger en erreur.
  */
 export interface OAuthAuthorizeOptions {
   /** Slug d'organisation (login org-scoped via `<slug>.guc.cm`). */
   org?: string;
-}
-
-/**
- * Réponse JSON de `POST /v1/me/oauth/:provider/authorize` — utilisée
- * par `oauthAuthorizeJson()`.
- *
- * ⚠️ **State à usage unique** — le client DOIT le conserver et le
- *    renvoyer dans `POST /v1/auth/oauth/:provider/link` avec le `code`.
- */
-export interface OAuthAuthorizeJsonResponse {
-  /** URL complète d'autorisation du provider. */
-  authorizationUrl: string;
-  /** State opaque signé HMAC (flow='link', TTL ~5-10 min). */
-  state: string;
-}
-
-/**
- * Réponse de `PATCH /v1/me/password`.
- */
-export interface ChangePasswordResponse {
-  ok: true;
-  wasFirstPassword: boolean;
-  sessionsRevoked: number;
+  /** Locale active du frontend, conservée dans les redirects d'erreur. */
+  locale?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -181,17 +179,106 @@ const AUTH_BACKEND = {
   /** `PATCH /v1/me/password` — change/définit le mot de passe. */
   changePassword: '/v1/me/password',
 
+  /**
+   * `GET /v1/me/permissions?organizationId=X` — permissions effectives
+   * dans UNE organisation (`v_user_effective_permissions`, fallback
+   * plateforme).
+   *
+   * ⚠️ **`?organizationId=` REQUIS** — la résolution est org-scoped.
+   *    Sans query → `400 Zod`. C'est pour cette raison que `use-login`
+   *    et `use-mfa-challenge` itèrent par org (un user peut appartenir
+   *    à N orgs) — voir leurs `onSuccess`.
+   *
+   * ⚠️ **Fail-closed sur org inconnue** — `200 { permissions: [] }`,
+   *    pas de 404 (ne pas révéler l'existence d'une org tierce).
+   *
+   * ⚠️ **Réponse = `{ permissions: string[] }`** — PAS `{ items }`.
+   *    Filtrage `isPermission()` côté appelant.
+   */
+  myPermissions: '/v1/me/permissions',
+
+  // ── MFA factors (user-scoped, session requise) ─────────────────────
+  /**
+   * `GET /v1/me/mfa/factors` — liste les facteurs MFA du user
+   * (confirmed + pending). Self-service, session requise.
+   */
+  mfaFactors: '/v1/me/mfa/factors',
+
+  /**
+   * `POST /v1/me/mfa/factors` — enrôle un nouveau facteur TOTP en
+   * statut `pending`. Retourne `{ id, secret, otpauthUrl, qrCodeUrl? }`.
+   *
+   * ⚠️ **Le facteur est PENDING jusqu'à `mfaConfirm`** — pas utilisable
+   *    pour login tant que non confirmé. Un facteur pending orphelin
+   *    (jamais confirmé) peut être nettoyé via un cron backend.
+   */
+  mfaEnroll: '/v1/me/mfa/factors',
+
+  /** `POST /v1/me/mfa/factors/:id/confirm` — valide le TOTP + active le facteur + émet les recovery codes. */
+  mfaConfirm: (id: string) => `/v1/me/mfa/factors/${encodeURIComponent(id)}/confirm`,
+
+  /** `DELETE /v1/me/mfa/factors/:id` — révoque un facteur (confirmé ou pending). */
+  revokeMfaFactor: (id: string) => `/v1/me/mfa/factors/${encodeURIComponent(id)}`,
+
+  /**
+   * `GET /v1/me/mfa/recovery-codes` — métadonnées des codes de secours
+   * (count, lastRegeneratedAt — PAS les codes eux-mêmes, hashed en DB).
+   */
+  recoveryCodes: '/v1/me/mfa/recovery-codes',
+
+  /**
+   * `POST /v1/me/mfa/recovery-codes` — régénère les codes de secours.
+   * ⚠️ **Invalide les anciens codes** — l'utilisateur doit re-sauvegarder.
+   */
+  regenerateRecoveryCodes: '/v1/me/mfa/recovery-codes',
+
   /** `POST /v1/auth/register` — crée un compte `pending_verification`. */
   register: '/v1/auth/register',
 
   /** `POST /v1/auth/register/:slug` — inscription org-scoped. */
   registerByOrg: (slug: string) => `/v1/auth/register/${encodeURIComponent(slug)}`,
 
-  /** `POST /v1/auth/verify-contact` — valide un code OTP. */
-  verifyContact: '/v1/auth/verify-contact',
+  /** `POST /v1/auth/verify` — valide un code OTP. */
+  verifyContact: '/v1/auth/verify',
+
+  /**
+   * `POST /v1/auth/verify/resend` — renvoie un code OTP
+   * `signup` pour un contact déjà en attente de vérification.
+   *
+   * ⚠️ **Endpoint à implémenter côté backend** — le frontend est prêt
+   *    (voir `authApi.verifyContactResend`), le backend doit :
+   *      - vérifier qu'un challenge `signup` actif existe pour le contact ;
+   *      - respecter un cooldown 60 s (refus 429 `auth.resend_too_early`) ;
+   *      - régénérer le code (`challenge` recréé) ;
+   *      - envoyer via gateway SMS/email.
+   */
+  verifyContactResend: '/v1/auth/verify/resend',
 
   /** `POST /v1/auth/password-reset/request` — demande reset (anti-énum). */
   passwordResetRequest: '/v1/auth/password-reset/request',
+
+  /**
+   * `POST /v1/auth/password-reset/resend-code` — renvoie un code
+   * `password_reset` pour un contact déjà en attente.
+   *
+   * ⚠️ **Endpoint à implémenter côté backend** — le frontend est prêt.
+   *    Anti-énumération : doit retourner 200 `{ ok: true }` même si
+   *    aucun challenge actif n'existe (idempotent au `request`).
+   *    Cooldown 60 s → 429 `auth.resend_too_early`.
+   */
+  passwordResetResend: '/v1/auth/password-reset/resend-code',
+
+  /**
+   * `POST /v1/auth/password-reset/verify-code` — **étape 2** du flow
+   * reset (3 étapes). Vérifie le code à 6 chiffres et retourne un
+   * `resetToken` HMAC (TTL 10 min) à utiliser à l'étape 3.
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un 2ᵉ appel avec le même code
+   *    échoue (`auth.challenge_invalid`).
+   *
+   * ⚠️ **Aucun cookie, aucune session** — `@Public`.
+   */
+  passwordResetVerifyCode: '/v1/auth/password-reset/verify-code',
 
   /** `POST /v1/auth/password-reset/confirm` — applique nouveau mdp. */
   passwordResetConfirm: '/v1/auth/password-reset/confirm',
@@ -332,6 +419,37 @@ export const authApi = {
     http.get<SessionResponseDto[]>(AUTH_BACKEND.mySessions),
 
   // ══════════════════════════════════════════════════════════════════════════
+  // ME / PROFILE (direct backend — session déjà posée par login)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * `GET /v1/me/permissions?organizationId=X` (direct) — permissions
+   * effectives dans une organisation ciblée.
+   *
+   * **Session requise** — 401 `auth.session_required` sinon.
+   *
+   * ⚠️ **`organizationId` OBLIGATOIRE** — sans lui, 400 Zod. Un
+   *    utilisateur peut appartenir à N orgs → N appels (voir
+   *    `use-login` / `use-mfa-challenge` qui agrègent l'union).
+   *
+   * ⚠️ **Fail-closed** — org inconnue / fermée / hors périmètre RLS →
+   *    `200 { permissions: [] }` (PAS 404). Ne pas révéler l'existence
+   *    d'une org tierce.
+   *
+   * ⚠️ **Réponse = `{ permissions: string[] }`** — filtrer via
+   *    `isPermission()` avant d'alimenter un `Set<PermissionCode>`.
+   *
+   * @param organizationId - UUID de l'organisation cible.
+   * @returns `{ permissions: string[] }` — `[]` si aucune perm.
+   * @throws `ApiError` — 400 (query invalide), 401
+   *         (`auth.session_required`), 500.
+   */
+  myPermissions: (organizationId: string): Promise<MeControllerMyPermissionsResponse> =>
+    http.get<MeControllerMyPermissionsResponse>(
+      `${AUTH_BACKEND.myPermissions}?organizationId=${encodeURIComponent(organizationId)}`,
+    ),
+
+  // ══════════════════════════════════════════════════════════════════════════
   // PASSWORD (direct backend — session requise)
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -395,6 +513,105 @@ export const authApi = {
    */
   registerByOrg: (slug: string, body: RegisterRequest): Promise<RegisterForOrgResponse> =>
     http.post<RegisterForOrgResponse>(AUTH_BACKEND.registerByOrg(slug), body),
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // MFA FACTORS (direct backend — session requise)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * `GET /v1/me/mfa/factors` (direct) — liste les facteurs MFA.
+   *
+   * ⚠️ **`kind: 'totp'` uniquement aujourd'hui** — les champs `sms`,
+   *    `email`, `webauthn` sont réservés au contrat mais pas encore
+   *    implémentés côté backend. Filtrer si besoin.
+   *
+   * @returns `MfaFactorResponseDto[]` — `[]` si aucun facteur.
+   * @throws `ApiError` — 401 (`auth.session_required`).
+   */
+  mfaFactors: (): Promise<MfaFactorResponseDto[]> =>
+    http.get<MfaFactorResponseDto[]>(AUTH_BACKEND.mfaFactors),
+
+  /**
+   * `POST /v1/me/mfa/factors` (direct) — enrôle un facteur TOTP en
+   * statut `pending`. Retourne `{ id, secret, otpauthUrl, qrCodeUrl? }`.
+   *
+   * ⚠️ **Facteur PENDING** — pas encore actif pour login. Confirmer
+   *    via `mfaConfirm(id, { code })` avec un code TOTP généré par
+   *    l'authenticator.
+   *
+   * @param body `{ friendlyName? }` (optionnel — label user-facing).
+   * @returns `EnrollTotpResponseDto`.
+   * @throws `ApiError` — 401, 409 (`mfa.already_enrolled` si 1 TOTP
+   *         actif max), 500.
+   */
+  mfaEnroll: (body: EnrollTotpRequest = {}): Promise<EnrollTotpResponseDto> =>
+    http.post<EnrollTotpResponseDto>(AUTH_BACKEND.mfaEnroll, body),
+
+  /**
+   * `POST /v1/me/mfa/factors/:id/confirm` (direct) — valide le premier
+   * code TOTP + active le facteur. **Émet les recovery codes one-time**
+   * (affichés une seule fois, hashed en DB après).
+   *
+   * ⚠️ **`recoveryCodes` — one-time display** — à transmettre à
+   *    l'utilisateur MAINTENANT. Ne PAS les stocker en cache TanStack
+   *    (invalidés immédiatement). Le flow `mfa-enroll-flow` les garde
+   *    en state local uniquement.
+   *
+   * @param id UUID du facteur à confirmer.
+   * @param body `{ code }` (code TOTP à 6 chiffres).
+   * @returns `{ ok: true, recoveryCodes: string[] }`.
+   * @throws `ApiError` — 400 (`mfa.invalid_code`), 401, 404
+   *         (`mfa.factor_not_found`), 409 (`mfa.already_confirmed`).
+   */
+  mfaConfirm: (id: string, body: ConfirmTotpRequest): Promise<MfaFactorResponseDto> =>
+    http.post<MfaFactorResponseDto>(AUTH_BACKEND.mfaConfirm(id), body),
+
+  /**
+   * `DELETE /v1/me/mfa/factors/:id` (direct) — révoque un facteur
+   * MFA. **Idempotent** — 200 si déjà révoqué (`revoked: false`).
+   *
+   * ⚠️ **Anti-lockout** — refuse 422 `mfa.last_factor` si c'est le
+   *    SEUL facteur et que le compte n'a pas de mot de passe (OAuth-only).
+   *
+   * @param id UUID du facteur à révoquer.
+   * @param body `{ reason? }` (optionnel — audit).
+   * @returns `{ ok: true, revoked: boolean }`.
+   * @throws `ApiError` — 401, 404 (`mfa.factor_not_found`), 422
+   *         (`mfa.last_factor`).
+   */
+  revokeMfaFactor: (id: string, body: RevokeMfaFactorRequest = {}): Promise<MfaFactorResponseDto> =>
+    http.delete<MfaFactorResponseDto>(AUTH_BACKEND.revokeMfaFactor(id), {
+      body,
+    }),
+
+  /**
+   * `GET /v1/me/mfa/recovery-codes` (direct) — métadonnées des codes
+   * de secours (count, lastRegeneratedAt) — **PAS les codes eux-mêmes**
+   * (hashed en DB).
+   *
+   * @returns `RecoveryCodesListResponseDto`.
+   * @throws `ApiError` — 401, 404 (`mfa.no_recovery_codes`).
+   */
+  listRecoveryCodes: (): Promise<RecoveryCodesListResponseDto> =>
+    http.get<RecoveryCodesListResponseDto>(AUTH_BACKEND.recoveryCodes),
+
+  /**
+   * `POST /v1/me/mfa/recovery-codes` (direct) — régénère les codes
+   * de secours (10 codes par défaut, TTL configurable).
+   *
+   * ⚠️ **Invalide les ANCIENS codes** — l'utilisateur DOIT re-sauvegarder
+   *    les nouveaux. Le backend ne renvoie les codes EN CLAIR qu'UNE
+   *    SEULE FOIS (cette réponse).
+   *
+   * @param body `{ reason? }` (optionnel — audit).
+   * @returns `RegenerateRecoveryCodesResponseDto` — `{ codes: string[] }`.
+   * @throws `ApiError` — 401, 422 (`mfa.not_enrolled` si aucun TOTP
+   *         confirmé).
+   */
+  regenerateRecoveryCodes: (
+    body: RegenerateRecoveryCodesRequest = {},
+  ): Promise<RegenerateRecoveryCodesResponseDto> =>
+    http.post<RegenerateRecoveryCodesResponseDto>(AUTH_BACKEND.regenerateRecoveryCodes, body),
 
   // ══════════════════════════════════════════════════════════════════════════
   // MFA CHALLENGE (BFF — pose cookie)
@@ -466,7 +683,7 @@ export const authApi = {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * `POST /v1/auth/verify-contact` (direct) — valide un code OTP.
+   * `POST /v1/auth/verify` (direct) — valide un code OTP.
    *
    * Consomme le challenge `signup` / `contact_change`. **Ne crée PAS de
    * session** — le client doit `login` après.
@@ -483,6 +700,24 @@ export const authApi = {
   verifyContact: (body: VerifyContactRequest): Promise<VerifyContactResponse> =>
     http.post<VerifyContactResponse>(AUTH_BACKEND.verifyContact, body),
 
+  /**
+   * `POST /v1/auth/verify/resend` — renvoie un nouveau code
+   * `signup` pour un contact en attente.
+   *
+   * **Backend à implémenter** (voir JSDoc `AUTH_BACKEND.verifyContactResend`).
+   * En attendant, le hook `useVerifyContactResend` (à créer côté
+   * hooks) retournera 501/404 — le bouton "Renvoyer" du form
+   * affichera une erreur claire.
+   *
+   * @param body `{ email? , phoneE164? }` (XOR).
+   * @returns `{ ok: true, resendAvailableAt: string }` — nouvelle
+   *          valeur du cooldown.
+   * @throws `ApiError` — 400 (XOR), 404 (`auth.no_active_challenge`),
+   *         429 (`auth.resend_too_early`), 5xx.
+   */
+  verifyContactResend: (body: VerifyContactResendRequest): Promise<VerifyContactResendResponse> =>
+    http.post<VerifyContactResendResponse>(AUTH_BACKEND.verifyContactResend, body),
+
   // ══════════════════════════════════════════════════════════════════════════
   // PASSWORD RESET (direct backend — pas de cookie)
   // ══════════════════════════════════════════════════════════════════════════
@@ -497,6 +732,48 @@ export const authApi = {
    */
   passwordResetRequest: (body: PasswordResetRequest): Promise<PasswordResetRequestResponse> =>
     http.post<PasswordResetRequestResponse>(AUTH_BACKEND.passwordResetRequest, body),
+
+  /**
+   * `POST /v1/auth/password-reset/resend-code` — renvoie un nouveau
+   * code `password_reset`.
+   *
+   * **Backend à implémenter** (voir JSDoc `AUTH_BACKEND.passwordResetResend`).
+   * Anti-énumération : 200 `{ ok: true }` même si aucun challenge
+   * actif n'existe.
+   *
+   * @param body `{ email? , phoneE164? }` (XOR).
+   * @returns `{ ok: true, resendAvailableAt: string }`.
+   * @throws `ApiError` — 400 (XOR), 429 (`auth.resend_too_early`), 5xx.
+   */
+  passwordResetResend: (body: PasswordResetRequest): Promise<PasswordResetResendResponse> =>
+    http.post<PasswordResetResendResponse>(AUTH_BACKEND.passwordResetResend, body),
+
+  /**
+   * `POST /v1/auth/password-reset/verify-code` (direct) — **étape 2**
+   * du flow reset.
+   *
+   * Vérifie le code à 6 chiffres reçu à l'étape 1 et retourne un
+   * `resetToken` (HMAC signé, TTL 10 min). **Ne modifie PAS le mot
+   * de passe** — la modification est l'affaire de `passwordResetConfirm`
+   * (étape 3).
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un 2ᵉ appel avec le même code
+   *    échoue. Le client DOIT conserver le `resetToken` retourné.
+   *
+   * ⚠️ **Anti-énumération stricte** — compte inconnu, code faux,
+   *    challenge expiré/composé renvoient tous
+   *    `400 auth.challenge_invalid` (même forme).
+   *
+   * @param body `{ email?, phoneE164?, code }` (XOR email/phone).
+   * @returns `{ ok: true, resetToken, expiresAt }`.
+   * @throws `ApiError` — 400 (`auth.challenge_invalid`,
+   *         `auth.challenge_attempts_exceeded`,
+   *         `auth.challenge_wrong_purpose`), 5xx.
+   */
+  passwordResetVerifyCode: (
+    body: PasswordResetVerifyCodeRequest,
+  ): Promise<PasswordResetVerifyCodeResponse> =>
+    http.post<PasswordResetVerifyCodeResponse>(AUTH_BACKEND.passwordResetVerifyCode, body),
 
   /**
    * `POST /v1/auth/password-reset/confirm` (direct) — applique reset.
@@ -549,7 +826,11 @@ export const authApi = {
     opts: OAuthAuthorizeOptions = {},
   ): string => {
     const path = `${API.url}${AUTH_BACKEND.oauthAuthorize(provider)}`;
-    return opts.org ? `${path}?org=${encodeURIComponent(opts.org)}` : path;
+    const query = new URLSearchParams();
+    if (opts.org) query.set('org', opts.org);
+    if (opts.locale) query.set('locale', opts.locale);
+    const search = query.toString();
+    return search ? `${path}?${search}` : path;
   },
 
   /**
@@ -572,8 +853,8 @@ export const authApi = {
    */
   oauthAuthorizeJson: (
     provider: OAuthIdentityResponseProvider,
-  ): Promise<OAuthAuthorizeJsonResponse> =>
-    http.post<OAuthAuthorizeJsonResponse>(AUTH_BACKEND.oauthAuthorizeJson(provider)),
+  ): Promise<OAuthAuthorizationResponse> =>
+    http.post<OAuthAuthorizationResponse>(AUTH_BACKEND.oauthAuthorizeJson(provider)),
 
   /**
    * `POST /v1/auth/oauth/:provider/link` (direct) — lie un provider.

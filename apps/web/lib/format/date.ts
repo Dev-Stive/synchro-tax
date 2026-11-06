@@ -165,6 +165,21 @@ export function formatTime(
 }
 
 /**
+ * Formate un nombre de secondes en `MM:SS` (padding 2 chiffres).
+ *
+ * @example
+ *   formatTime(90)   // → '1:30'
+ *   formatTime(5)    // → '0:05'
+ *   formatTime(600)  // → '10:00'
+ */
+export function formatTimeSeconds(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/**
  * Formate mois + année (`novembre 2026`).
  *
  * @example

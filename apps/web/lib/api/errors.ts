@@ -19,7 +19,8 @@
  *      `isTimeoutError`, `isNextControlFlowError`.
  *
  *   4. **Extracteurs** — `getFieldErrors`, `getErrorCode`,
- *      `getErrorSlug`, `getErrorMessage`, `getErrorCorrelationId`.
+ *      `getErrorSlug`, `getErrorMessage`, `getErrorCorrelationId`,
+ *      `getProblemMessage`.
  *
  *   5. **Normalisation** — `toApiError(e)` convertit N'IMPORTE QUELLE
  *      erreur (ApiError, AbortError, TypeError fetch, inconnu) en
@@ -109,19 +110,6 @@ export interface ProblemFieldError {
   message: string;
 }
 
-/** Returns the user-facing text from an RFC 9457 error response. */
-export function getProblemMessage(value: unknown): string | null {
-  if (typeof value !== 'object' || value === null) return null;
-
-  if ('detail' in value && typeof value.detail === 'string' && value.detail.trim()) {
-    return value.detail;
-  }
-  if ('title' in value && typeof value.title === 'string' && value.title.trim()) {
-    return value.title;
-  }
-  return null;
-}
-
 /**
  * Corps d'une réponse `application/problem+json` (RFC 9457) — format
  * STANDARD produit par `ProblemDetailsFilter` (backend) et par les
@@ -169,6 +157,37 @@ export interface ProblemDetail {
    *    passe pendant 5 min).
    */
   challengeToken?: string;
+}
+
+/**
+ * Extrait un message UTILISATEUR d'un corps problem+json quelconque
+ * (déjà typé `ProblemDetail`, ou payload brut après `response.json()`).
+ *
+ * ⚠️ **Fallback `detail` → `title`** — `detail` est plus précis (peut
+ *    être un message métier custom), `title` est plus générique mais
+ *    TOUJOURS présent.
+ *
+ * ⚠️ **Retourne `null`** si l'input n'est pas un objet exploitable —
+ *    le caller décide du fallback final.
+ *
+ * ⚠️ **Différence avec `getErrorMessage(e)`** — `getErrorMessage` prend
+ *    une erreur (ApiError/Error/unknown), celle-ci prend un corps JSON
+ *    déjà parsé. Utile dans le BFF (`problemResponse`) quand on a
+ *    `data: unknown` en main.
+ *
+ * @param value Objet brut (`data` d'un `response.json()`).
+ * @returns `detail` (trimmed), sinon `title` (trimmed), sinon `null`.
+ */
+export function getProblemMessage(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null) return null;
+
+  if ('detail' in value && typeof value.detail === 'string' && value.detail.trim()) {
+    return value.detail;
+  }
+  if ('title' in value && typeof value.title === 'string' && value.title.trim()) {
+    return value.title;
+  }
+  return null;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -459,6 +478,53 @@ export function getErrorMessage(
 }
 
 /**
+ * Donne une clé de traduction aux titres HTTP génériques, qui ne sont
+ * pas destinés à être affichés tels quels (« Bad Request », etc.).
+ */
+export type HttpErrorMessageKey =
+  'requestNotProcessed' | 'notFound' | 'conflict' | 'rateLimited' | 'serviceUnavailable';
+
+export function getHttpErrorMessageKey(error: unknown): HttpErrorMessageKey | null {
+  if (isApiError(error)) {
+    if ([400, 405, 408, 413, 415, 422].includes(error.status)) {
+      return 'requestNotProcessed';
+    }
+    if (error.status === 404) return 'notFound';
+    if (error.status === 409) return 'conflict';
+    if (error.status === 429) return 'rateLimited';
+    if (error.status >= 500) return 'serviceUnavailable';
+    return null;
+  }
+
+  const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
+  const title = message.trim().toLowerCase().replace(/[.!]$/, '');
+
+  if (['bad request', 'validation failed', 'request rejected'].includes(title)) {
+    return 'requestNotProcessed';
+  }
+  if (title === 'not found') return 'notFound';
+  if (title === 'conflict') return 'conflict';
+  if (['too many requests', 'rate limit exceeded'].includes(title)) {
+    return 'rateLimited';
+  }
+  if (
+    [
+      'internal server error',
+      'bad gateway',
+      'service unavailable',
+      'gateway timeout',
+      'http 500',
+      'http 502',
+      'http 503',
+      'http 504',
+    ].includes(title)
+  ) {
+    return 'serviceUnavailable';
+  }
+  return null;
+}
+
+/**
  * Extrait l'identifiant de corrélation backend (`problem.correlationId`).
  *
  * ⚠️ **Usage** — inclure dans les rapports Sentry/bug report pour
@@ -641,19 +707,42 @@ export type KnownErrorSlug = (typeof ErrorSlug)[keyof typeof ErrorSlug];
  *    (`errors.<domain>.<action>.title`, `errors.<domain>.<action>.detail`).
  */
 export const ErrorCode = {
-  // ── Auth ──
+  // ── Auth — Login ──
   AUTH_INVALID_CREDENTIALS: 'auth.invalid_credentials',
   AUTH_USER_DISABLED: 'auth.user_disabled',
   AUTH_USER_LOCKED: 'auth.user_locked',
+  AUTH_USER_NOT_FOUND: 'auth.user_not_found',
   AUTH_SESSION_REQUIRED: 'auth.session_required',
+  AUTH_SESSION_NOT_FOUND: 'auth.session_not_found',
+  AUTH_SESSION_CONTEXT_MISSING: 'auth.session_context_missing',
+
+  // ── Auth — MFA ──
   AUTH_MFA_REQUIRED: 'auth.mfa_required',
+  AUTH_PENDING_VERIFICATION: 'auth.pending_verification',
   AUTH_MFA_INVALID: 'auth.mfa_invalid',
   AUTH_MFA_CHALLENGE_INVALID: 'auth.mfa_challenge_invalid',
   AUTH_MFA_CHALLENGE_EXPIRED: 'auth.mfa_challenge_expired',
-  AUTH_MFA_ALREADY_ENROLLED: 'auth.mfa_already_enrolled',
-
   AUTH_MFA_CHALLENGE_TOO_MANY_ATTEMPTS: 'auth.mfa_challenge_too_many_attempts',
   AUTH_MFA_CHALLENGE_FINGERPRINT_MISMATCH: 'auth.mfa_challenge_fingerprint_mismatch',
+  AUTH_MFA_ALREADY_ENROLLED: 'auth.mfa_already_enrolled',
+
+  // ── Auth — Register ──
+  AUTH_EMAIL_TAKEN: 'auth.email_taken',
+  AUTH_PHONE_TAKEN: 'auth.phone_taken',
+  AUTH_CONTACT_REQUIRED: 'auth.contact_required',
+  AUTH_CONSENT_REQUIRED: 'auth.consent_required',
+  AUTH_CONSENT_OUTDATED: 'auth.consent_outdated',
+  AUTH_PASSWORD_WEAK: 'auth.password_weak',
+
+  // ── Auth — Verification challenges (OTP) ──
+  AUTH_CHALLENGE_INVALID: 'auth.challenge_invalid',
+  AUTH_CHALLENGE_EXPIRED: 'auth.challenge_expired',
+  AUTH_CHALLENGE_ATTEMPTS_EXCEEDED: 'auth.challenge_attempts_exceeded',
+  AUTH_CHALLENGE_WRONG_PURPOSE: 'auth.challenge_wrong_purpose',
+
+  // ── Auth — Password change ──
+  AUTH_PASSWORD_CHANGE_INVALID: 'auth.password_change_invalid',
+  AUTH_PASSWORD_CHANGE_REQUIRED: 'auth.password_change_required',
 
   // ── OAuth ──
   OAUTH_DISABLED: 'oauth.disabled',
@@ -671,6 +760,9 @@ export const ErrorCode = {
   OAUTH_IDENTITY_LINKED_ELSEWHERE: 'oauth.identity_linked_elsewhere',
   OAUTH_LAST_AUTH_METHOD: 'oauth.last_auth_method',
   OAUTH_NOT_LINKED: 'oauth.not_linked',
+
+  // ── Marketplace ──
+  MARKETPLACE_ORGANIZATION_NOT_FOUND: 'marketplace.organization_not_found',
 
   // ── BFF (route handlers Next.js) ──
   BFF_INVALID_JSON: 'bff.invalid_json',

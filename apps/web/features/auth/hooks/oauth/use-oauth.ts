@@ -88,7 +88,8 @@
 'use client';
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { useLocale } from 'next-intl';
 
 import type {
   ListOAuthIdentitiesResponseDto,
@@ -141,6 +142,10 @@ export type OAuthSignInFn = (provider: OAuthProvider, opts?: OAuthAuthorizeOptio
  *    entre le clic et la navigation (`onClick={() => { setLoading(true); signIn('google'); }}`),
  *    mais le déchargement de page arrive en général en < 50ms.
  *
+ * ⚠️ **Locale propagée** — la locale active de `next-intl` est ajoutée
+ *    à l'URL OAuth pour que les redirects d'erreur reviennent sur la
+ *    même version localisée de la page.
+ *
  * ⚠️ **`opts.org` optionnel** — pour OAuth org-scoped (landing
  *    `<slug>.guc.cm/login`), passer `{ org: 'acme-cm' }`. Le backend
  *    résout l'org et l'inclut dans le state OAuth → la session
@@ -187,27 +192,127 @@ export type OAuthSignInFn = (provider: OAuthProvider, opts?: OAuthAuthorizeOptio
  *   ```
  */
 export function useOAuthSignIn(): OAuthSignInFn {
-  return useCallback<OAuthSignInFn>((provider, opts) => {
-    // ⚠️ **`authApi.oauthAuthorizeUrl` au lieu de construire
-    //    l'URL manuellement** — centralise le path
-    //    (`/v1/auth/oauth/:provider`) + l'encodage du slug `org`.
-    //    Un renommage de route ne touche QUE `routes.ts` + `api.ts`.
-    //
-    // ⚠️ **`window.location.href` (pas `assign` / `replace`)** —
-    //    `href` = navigation standard (l'utilisateur peut revenir
-    //    via le bouton back). `replace` casserait l'historique
-    //    (l'utilisateur ne pourrait PAS annuler l'OAuth en
-    //    revenant en arrière). `assign` est équivalent à `href`
-    //    mais `href` est plus concis et plus lisible.
-    //
-    // ⚠️ **PAS de `router.push`** — Next.js `router.push` fait une
-    //    navigation CLIENT-SIDE (App Router fetch les RSC payloads
-    //    des routes internes). Or l'URL OAuth est EXTERNE
-    //    (`api.guc.cm/v1/auth/oauth/...`) — une navigation
-    //    client-side ne fonctionnerait pas (route inconnue côté
-    //    Next.js). Il FAUT une navigation pleine page.
-    window.location.href = authApi.oauthAuthorizeUrl(provider, opts);
-  }, []);
+  const locale = useLocale();
+
+  return useCallback<OAuthSignInFn>(
+    (provider, opts) => {
+      // ⚠️ **`authApi.oauthAuthorizeUrl` au lieu de construire
+      //    l'URL manuellement** — centralise le path
+      //    (`/v1/auth/oauth/:provider`) + l'encodage du slug `org`.
+      //    Un renommage de route ne touche QUE `routes.ts` + `api.ts`.
+      //
+      // ⚠️ **`window.location.href` (pas `assign` / `replace`)** —
+      //    `href` = navigation standard (l'utilisateur peut revenir
+      //    via le bouton back). `replace` casserait l'historique
+      //    (l'utilisateur ne pourrait PAS annuler l'OAuth en
+      //    revenant en arrière). `assign` est équivalent à `href`
+      //    mais `href` est plus concis et plus lisible.
+      //
+      // ⚠️ **PAS de `router.push`** — Next.js `router.push` fait une
+      //    navigation CLIENT-SIDE (App Router fetch les RSC payloads
+      //    des routes internes). Or l'URL OAuth est EXTERNE
+      //    (`api.guc.cm/v1/auth/oauth/...`) — une navigation
+      //    client-side ne fonctionnerait pas (route inconnue côté
+      //    Next.js). Il FAUT une navigation pleine page.
+      window.location.href = authApi.oauthAuthorizeUrl(provider, {
+        ...opts,
+        locale,
+      });
+    },
+    [locale],
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// HOOK 3 — SIGN-IN AVEC PENDING STATE (V1.2)
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Retour de `useOAuthSignInWithState()`.
+ */
+export interface UseOAuthSignInWithStateResult {
+  /**
+   * Navigation browser vers l'URL d'autorisation du provider.
+   * Comportement identique à `useOAuthSignIn()` — la différence est
+   * que `pendingProvider` est set AVANT la navigation.
+   */
+  signIn: OAuthSignInFn;
+
+  /**
+   * Provider actuellement en cours de navigation (`null` si aucun).
+   *
+   * ⚠️ **Reset automatique après 4s** — si la navigation est bloquée
+   *    (CSP, popup blocker, offline, redirect cassé), on remet le
+   *    state à `null` pour ne pas laisser un spinner infini.
+   *
+   * ⚠️ **Reset sur unmount** — pas nécessaire ici (le cleanup du
+   *    `setTimeout` est fait dans `signInWithState` ; le unmount
+   *    décharge le composant, donc le state disparaît).
+   */
+  pendingProvider: OAuthProvider | null;
+}
+
+/**
+ * Variante stateful de `useOAuthSignIn()` — expose un
+ * `pendingProvider` pour afficher un spinner sur le bouton cliqué.
+ *
+ * **Comportement** :
+ *   1. `signIn('google')` → `pendingProvider = 'google'` immédiatement.
+ *   2. `window.location.href = …` démarre la navigation (~200-500ms).
+ *   3. Le navigateur décharge la page → spinner devient invisible.
+ *   4. Si la navigation échoue (CSP, offline, redirect cassé) →
+ *      reset après 4s (safety timeout).
+ *
+ * ⚠️ **Quand utiliser** — dans `OAuthFlow` (le seul consommateur qui
+ *    affiche des boutons avec retour visuel). Pour un usage isolé
+ *    (bouton unique, `<a href>` custom), préférer `useOAuthSignIn()`
+ *    qui n'ajoute aucune dépendance d'état.
+ *
+ * ⚠️ **`pendingProvider` — passer à `OAuthButtons`** — le composant
+ *    présentationnel est prêt à recevoir cette prop. Sans elle,
+ *    aucun spinner n'est affiché (comportement actuel buggé).
+ *
+ * @returns `{ signIn, pendingProvider }`.
+ *
+ * @example Bouton OAuth avec spinner pendant la navigation
+ *   ```tsx
+ *   const { signIn, pendingProvider } = useOAuthSignInWithState();
+ *
+ *   return (
+ *     <OAuthButtons
+ *       pendingProvider={pendingProvider ?? undefined}
+ *       onProviderClick={(provider) => signIn(provider)}
+ *     />
+ *   );
+ *   // → clic Google : spinner sur Google, autres boutons disabled
+ *   //   jusqu'à la navigation pleine page
+ *   ```
+ */
+export function useOAuthSignInWithState(): UseOAuthSignInWithStateResult {
+  const signIn = useOAuthSignIn();
+  const [pendingProvider, setPendingProvider] = useState<OAuthProvider | null>(null);
+
+  const signInWithState = useCallback<OAuthSignInFn>(
+    (provider, opts) => {
+      setPendingProvider(provider);
+
+      // Navigation browser — la page va se décharger en < 500ms.
+      signIn(provider, opts);
+
+      // ⚠️ **Safety reset** — si la navigation est bloquée (CSP bloque
+      //    api.guc.cm, popup blocker, offline, redirect cassé), le
+      //    state reste bloqué sur le spinner. On remet à `null` après
+      //    4s pour permettre à l'utilisateur de réessayer.
+      //
+      // ⚠️ **4s** — compromis : assez long pour couvrir 99 % des
+      //    navigations réussies (le déchargement arrive avant), assez
+      //    court pour libérer l'UI si ça casse (pas 30s d'attente).
+      window.setTimeout(() => setPendingProvider(null), 4_000);
+    },
+    [signIn],
+  );
+
+  return { signIn: signInWithState, pendingProvider };
 }
 
 // ════════════════════════════════════════════════════════════════════════════

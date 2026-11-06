@@ -30,3 +30,19 @@ export default async function ListPage({
     </main>
   );
 }
+// app/[locale]/(app)/me/sessions/page.tsx
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+
+export default async function SessionsPage() {
+  return (
+    <PageContainer size="default">
+      <PageHeader
+        eyebrow="Sécurité"
+        title="Mes sessions actives"
+        description="Toutes les sessions ouvertes sur votre compte."
+      />
+      <SessionsTable />
+    </PageContainer>
+  );
+}

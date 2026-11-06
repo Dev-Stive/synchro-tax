@@ -43,7 +43,7 @@
  *   - `./number` (`formatNumber`, `formatCompact`)
  *
  * Utilisé par :
- *   - `components/__/money-display.tsx` — affichage standard
+ *   - `components/__/money-amount.tsx` — affichage standard
  *   - `components/__/metric-card.tsx` — `formatMoneyCompact` pour KPI
  *   - `features/__/tables/*.tsx` — colonnes de montants
  *   - `features/__/pdf/*.tsx` — factures, reçus (via `formatMoney`)

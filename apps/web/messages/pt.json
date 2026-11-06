@@ -1,1 +1,112 @@
-{ "common": { "appName": "GUC" } }
+{
+  "common": {
+    "appName": "GUC",
+    "passwordInput": {
+      "showPassword": "Mostrar senha",
+      "hidePassword": "Ocultar senha",
+      "strengthLabel": "Força da senha: {level}",
+      "strengthLevels": {
+        "weak": "Fraca",
+        "medium": "Média",
+        "strong": "Forte"
+      },
+      "rules": {
+        "minimumLength": "Pelo menos 12 caracteres",
+        "uppercase": "Uma letra maiúscula",
+        "lowercase": "Uma letra minúscula",
+        "number": "Um número",
+        "specialCharacter": "Um caractere especial"
+      }
+    },
+    "theme": {
+      "light": "Claro",
+      "dark": "Escuro",
+      "system": "Sistema"
+    },
+    "notifications": {
+      "title": "Notificações",
+      "empty": "Nenhuma notificação",
+      "emptyDescription": "Você receberá um aviso quando houver novidades.",
+      "viewAll": "Ver todas as notificações"
+    },
+    "userMenu": {
+      "loading": "Carregando…",
+      "myProfile": "Meu perfil",
+      "preferences": "Preferências",
+      "security": "Segurança",
+      "logout": "Sair",
+      "logoutTitle": "Sair?",
+      "logoutDescription": "Você será desconectado deste dispositivo. Entre novamente para acessar seus dados.",
+      "cancel": "Cancelar"
+    },
+    "newsletter": {
+      "title": "Fique por dentro",
+      "description": "Receba atualizações regulamentares, novidades e alertas fiscais diretamente no seu e-mail.",
+      "emailPlaceholder": "voce@email.cm",
+      "subscribe": "Inscrever-se",
+      "sending": "Enviando…",
+      "comingSoon": "Em breve",
+      "successTitle": "Obrigado!",
+      "successDescription": "Sua inscrição foi registrada.",
+      "frequency": "Boletim informativo · Mensal",
+      "submitError": "Não foi possível concluir a inscrição. Tente novamente.",
+      "trust": {
+        "noSpam": "Sem spam",
+        "unsubscribe": "Cancelar em um clique",
+        "compliance": "Em conformidade com o RGPD"
+      }
+    },
+    "footer": {
+      "sections": {
+        "navigation": "Navegação",
+        "userSpace": "Área do usuário",
+        "support": "Atendimento",
+        "legal": "Informações legais"
+      },
+      "links": {
+        "home": "Início",
+        "about": "Sobre",
+        "features": "Funcionalidades",
+        "marketplace": "Marketplace",
+        "profile": "Meu perfil",
+        "organizations": "Minhas organizações",
+        "consents": "Meus consentimentos",
+        "preferences": "Preferências",
+        "register": "Criar uma conta",
+        "login": "Entrar",
+        "resetPassword": "Esqueci minha senha",
+        "help": "Central de ajuda",
+        "documentation": "Documentação",
+        "serviceStatus": "Status do serviço",
+        "contact": "Falar com o suporte",
+        "taxSupport": "Informações fiscais",
+        "terms": "Termos de uso",
+        "privacy": "Privacidade"
+      },
+      "brandDescription": "Guichet Unique du Contribuable — plataforma nacional sob a autoridade do MINFI e da Direção-Geral dos Impostos dos Camarões.",
+      "taxCodeBadge": "CGI 2025",
+      "securityBadge": "ANTIC SECURED",
+      "contactTitle": "Atendimento MINFI",
+      "freePhone": "8200 (gratuito)",
+      "nationalIdentity": "República dos Camarões · CEMAC"
+    }
+  },
+  "organizations": {
+    "workspaces": "Espaços de trabalho",
+    "clientSpaces": "Espaços de clientes",
+    "createOrganization": "Criar uma organização"
+  },
+  "apiErrors": {
+    "requestNotProcessed": "Não foi possível processar a solicitação. Confira os dados e tente novamente.",
+    "notFound": "O recurso solicitado não foi encontrado.",
+    "conflict": "Esta ação não pode ser concluída no estado atual.",
+    "rateLimited": "Solicitações em excesso. Aguarde antes de tentar novamente.",
+    "serviceUnavailable": "O serviço está temporariamente indisponível. Tente novamente mais tarde."
+  },
+  "auth": {
+    "errors": {
+      "invalidEmailCredentials": "O e-mail ou a senha estão incorretos.",
+      "invalidPhoneCredentials": "O número de telefone ou a senha estão incorretos."
+    }
+  }
+}

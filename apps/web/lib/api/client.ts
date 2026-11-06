@@ -470,21 +470,8 @@ export async function httpRequest<T>(path: string, options: HttpRequestOptions =
   }
 
   // ── Erreurs HTTP ──────────────────────────────────────────────────────
-  await throwIfNotOk(
-    // Reconstruit un Response minimal pour throwIfNotOk (body déjà consommé
-    // par le parse au-dessus). On préfère ce pattern plutôt que dupliquer
-    // la logique de parse (DRY).
-    new Response(undefined, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers,
-    }),
-  );
-
-  // Note : `throwIfNotOk` ci-dessus ne parse PAS le body (il est déjà
-  // consommé) — il ne throw que si le body n'est pas déjà un
-  // problem+json valide. Pour ce cas (body 4xx non-problem), on a déjà
-  // `data` ci-dessus. Utilisons-le pour construire un ApiError précis :
+  // Le corps a déjà été consommé : construire l'erreur depuis `data`
+  // directement, sans repasser par throwIfNotOk avec une réponse vide.
   if (!response.ok) {
     if (
       typeof data === 'object' &&

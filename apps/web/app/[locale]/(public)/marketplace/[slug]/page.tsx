@@ -11,6 +11,9 @@
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { getPublicOrganization } from '@/features/marketplace/api';
+import { PageContainer } from '@/components/layout/page-container';
+import { OrganizationNotFound } from '@/components/common/organization-not-found';
+import { Button } from '@workspace/ui/components/button';
 
 interface Props {
   params: Promise<{ locale: string; slug: string }>;
@@ -20,6 +23,23 @@ export default async function OrganizationMarketplacePage({ params }: Props) {
   const { slug } = await params;
   const org = await getPublicOrganization(slug);
   if (!org) notFound();
+
+  if (!org) {
+    return (
+      <PageContainer size="default">
+        <OrganizationNotFound
+          slug={slug}
+          backHref="/marketplace"
+          backLabel="Retour au marketplace"
+          action={
+            <Button render={<Link href="/support" />} variant="outline">
+              Contacter le support
+            </Button>
+          }
+        />
+      </PageContainer>
+    );
+  }
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-10">

@@ -138,9 +138,12 @@ export type QueryValue = string | number | boolean | undefined | null;
  *    serveur (le cookie est transmis par header `Cookie`, pas par
  *    `credentials: 'include'`).
  *
- * ⚠️ **`locale` + `redirectOn401`** — uniquement pour
- *    `serverRequest<T>`. `serverFetchRaw` ignore ces options (retourne
- *    la Response brute sans rediriger).
+ * ⚠️ **`locale`** — transmis au backend dans `Accept-Language` ;
+ *    utilisé aussi par `serverRequest<T>` pour la redirection 401.
+ *    `serverFetchRaw` conserve la locale, mais ne redirige jamais.
+ *
+ * ⚠️ **`redirectOn401`** — uniquement pour `serverRequest<T>`.
+ *    `serverFetchRaw` retourne la réponse brute sans rediriger.
  */
 export interface ServerRequestOptions extends Omit<RequestInit, 'body' | 'method' | 'credentials'> {
   /** Body — auto-sérialisé (JSON si objet, raw si FormData/Blob/string). */
@@ -154,8 +157,8 @@ export interface ServerRequestOptions extends Omit<RequestInit, 'body' | 'method
   /** Timeout en ms (défaut : 15 000). Ignoré si `signal` fourni. */
   timeoutMs?: number;
   /**
-   * Locale pour la redirection 401. Défaut : `routing.defaultLocale`.
-   * Ignoré par `serverFetchRaw` (pas de redirection).
+   * Locale de la page courante, transmise au backend via
+   * `Accept-Language`. Utilisée aussi pour la redirection 401.
    */
   locale?: Locale;
   /**
@@ -265,6 +268,10 @@ async function prepareServerRequest(
     headers.set('Cookie', `${COOKIE.sessionName}=${sessionToken}`);
   }
 
+  if (options.locale && !headers.has('Accept-Language')) {
+    headers.set('Accept-Language', options.locale);
+  }
+
   // Content-Type : seulement pour body objet non-raw (JSON).
   const rawBody = options.body !== undefined && isRawBody(options.body);
   if (options.body !== undefined && !rawBody && !headers.has('Content-Type')) {
@@ -320,11 +327,6 @@ async function executeServerRequest(
   options: ServerRequestOptions,
 ): Promise<Response> {
   const { url, init } = await prepareServerRequest(path, options);
-
-  // if (init.locale && !headers.has('accept-language')) {
-  //  headers.set('accept-language', init.locale);
-
-  //}
 
   try {
     return await fetch(url, init);
@@ -520,7 +522,8 @@ export async function serverRequest<T>(
  *
  * @param path - Chemin relatif (`/v1/...`) ou URL absolue.
  * @param options - Options HTTP (body, query, method, timeoutMs…).
- *                  `locale` et `redirectOn401` sont ignorés.
+ *                  `locale` est transmis dans `Accept-Language` ;
+ *                  `redirectOn401` est ignoré.
  *
  * @returns Le `Response` brut (statut, headers, body non consommé).
  *

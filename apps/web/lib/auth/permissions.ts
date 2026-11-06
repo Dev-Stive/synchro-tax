@@ -1,114 +1,134 @@
 /**
- * Rôle : **Helpers de vérification de permissions** côté UI — fonctions
- * pures et helpers session-aware. **Jamais frontière de sécurité** — le
- * vrai contrôle est fait côté backend (RLS PostgreSQL + guards NestJS).
- * Ces helpers servent UNIQUEMENT à :
- *
- *   - filtrer l'affichage (cacher les boutons/liens non autorisés) ;
- *   - router vers la bonne page (redirect si permission manquante) ;
- *   - typesafety (`PermissionCode` union partout).
+ * Rôle : **Helpers de vérification de permissions** — source UNIQUE de la
+ * logique d'autorisation côté UI. Fonctions pures (`has*`), normalisation
+ * (`toPermissionSet`), et helpers session-aware (`hasOrgPermission`,
+ * `isStaffInOrg`…). **Jamais frontière de sécurité** — le vrai contrôle
+ * est fait côté backend (RLS PostgreSQL + guards NestJS).
  *
  * ⚠️ **Ne JAMAIS s'appuyer sur ces helpers pour l'autorisation réelle** —
  *    un utilisateur malveillant peut appeler l'API directement en
  *    contournant le frontend. Le backend DOIT refuser (403) ce que le
  *    frontend masque. Règle : **« cacher n'est pas protéger »**.
  *
- * ⚠️ **Set<PermissionCode> vs Set<string>** — on type fortement avec
- *    `PermissionCode` (union littérale) pour :
- *      - l'autocomplete dans `hasPermission(perms, 'accounting.write')` ;
- *      - le refus au compile-time d'un code invalide (`'accnting.wrte'`
- *        → erreur TS) ;
- *      - la robustesse au refactor (`PERMISSION.ACCOUNTING_WRITE` →
- *        renommage propagé partout).
+ * ⚠️ **`Session.permissions` est déjà un `Set<PermissionCode>`** — la
+ *    session agrégée (voir `session.ts`) filtre via `isPermission()`
+ *    et fournit l'union des permissions de toutes les orgs. Les helpers
+ *    purs n'ont donc PAS à re-filtrer (sauf `toPermissionSet` qui sert
+ *    aux sources non typées, ex. `{ permissions: string[] }`).
  *
- * ⚠️ **Filtrage runtime** — `session.getOrgPermissions` filtre déjà
- *    les codes backend via `isPermission()`. Ces helpers n'ont PAS à
- *    re-filtrer (Set est déjà typé `PermissionCode`).
+ * ⚠️ **Gating org-scoped** — `Session.permissions` est l'UNION de toutes
+ *    les orgs. Pour gater DANS une org (`/o/:orgId/…`), utiliser
+ *    `getOrgPermissions(orgId)` (cached, filtré) et non la session.
  *
- * ⚠️ **`hasOrgPermission` — async + cache** — cette fonction fait un
- *    appel backend (via `getOrgPermissions` cache) si la session ne
- *    contient pas déjà les perms. Préférer `getOrgPermissions` + checks
- *    synchrones quand plusieurs permissions sont testées sur la même
- *    page (1 seul fetch backend au lieu de N).
+ * ⚠️ **`hasOrgPermission` — async + cached** — fait un appel backend si
+ *    pas déjà en cache. Préférer `getOrgPermissions` + checks synchrones
+ *    quand plusieurs permissions sont testées sur la même page :
+ *
+ *    ```ts
+ *    const perms = await getOrgPermissions(orgId); // 1 fetch
+ *    if (hasPermission(perms, PERMISSION.INVOICES_WRITE)) { … }
+ *    if (hasPermission(perms, PERMISSION.INVOICES_ISSUE)) { … }
+ *    ```
  *
  * Dépend de :
- *   - `@/lib/constants/permissions` (`PermissionCode`)
+ *   - `@/lib/constants/permissions` (`PermissionCode`, `isPermission`)
  *   - `@/lib/auth/session` (`Session`, `getOrgPermissions`)
  *
  * Utilisé par :
- *   - `components/common/permission-gate.tsx` — `<PermissionGate permission={…}>`
+ *   - `components/common/permission-gate.tsx` — `<PermissionGate>`
  *   - `components/layout/app-sidebar.tsx` — filtrer les items de menu
- *   - `app/[locale]/(app)/o/[organizationId]/`**`/page.tsx` — guards inline
- *   - `features/*/ `hooks`; /*.ts` — conditions de fetch (désactiver si pas
- *     la perm)
+ *   - `app/[locale]/(app)/o/[organizationId]/**\/page.tsx` — guards inline
  *   - `hooks/use-permissions.ts` — Context de permissions côté client
  *
- * Migrations d'origine : aucune (helpers purs — les données viennent
- * des tables `permissions`, `role_permissions`, `access_grants`).
+ * Migrations d'origine : aucune (helpers purs — données issues de
+ * `permissions`, `role_permissions`, `access_grants`).
  */
 
-import { type PermissionCode } from '@/lib/constants/permissions';
+import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
 
 import { getOrgPermissions, type Session } from './session';
 
 // ════════════════════════════════════════════════════════════════════════════
-// PURE HELPERS (synchrones)
+// TYPES
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Ensemble de permissions validées (`PermissionCode` uniquement).
+ *
+ * Alias de `ReadonlySet<PermissionCode>` — utilisé partout pour que la
+ * signature des helpers soit plus courte et le refactor centralisé.
+ */
+export type PermissionSet = ReadonlySet<PermissionCode>;
+
+/**
+ * Type union des `kind` d'appartenance à une organisation.
+ * Alias de `SessionOrganization['kind']` (dérivé du contrat backend).
+ */
+export type SessionOrganizationKind = Session['organizations'][number]['kind'];
+
+// ════════════════════════════════════════════════════════════════════════════
+// NORMALISATION
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Normalise une source de permissions (`string[]` ou `ReadonlySet`) en
+ * `ReadonlySet<PermissionCode>` **filtrée**.
+ *
+ * ⚠️ **Filtre toujours `isPermission`** — un code inconnu (backend en
+ *    avance sur frontend) est ignoré. **Fail-safe** : un code inconnu
+ *    ne peut pas matcher `hasPermission()` (qui est typé
+ *    `PermissionCode`), donc filtrer ou non est équivalent pour les
+ *    helpers. En revanche, un code inconnu exposé tel quel serait un
+ *    mensonge de type — on préfère le supprimer.
+ *
+ * ⚠️ **Coût** — O(n) par appel. Sur `Session.permissions` (déjà
+ *    `Set<PermissionCode>`, donc filtré), c'est un re-filtrage inutile
+ *    mais négligeable (< 1µs pour 100 perms).
+ *
+ * @example
+ *   ```ts
+ *   toPermissionSet(['invoice.write', 'foo.bar']);  // Set { 'invoice.write' }
+ *   toPermissionSet(session.permissions);           // Set { … } (re-filtré)
+ *   ```
+ */
+export function toPermissionSet(
+  raw: readonly string[] | ReadonlySet<PermissionCode>,
+): PermissionSet {
+  const out = new Set<PermissionCode>();
+  for (const code of raw as Iterable<string>) {
+    if (isPermission(code)) out.add(code);
+  }
+  return out;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// HELPERS PURS (synchrones)
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
  * Vérifie qu'UNE permission est accordée.
  *
- * @param perms - Set de permissions effectives (`getOrgPermissions`).
- * @param code - Code de permission (`PERMISSION.INVOICES_WRITE`).
- *
  * @example
+ *   ```ts
  *   const perms = await getOrgPermissions(orgId);
- *   if (hasPermission(perms, PERMISSION.INVOICES_WRITE)) {
- *     return <NewInvoiceButton />;
- *   }
- *   return null;
+ *   if (hasPermission(perms, PERMISSION.INVOICES_WRITE)) return <NewInvoiceButton />;
+ *   ```
  */
-export function hasPermission(perms: ReadonlySet<PermissionCode>, code: PermissionCode): boolean {
+export function hasPermission(perms: PermissionSet, code: PermissionCode): boolean {
   return perms.has(code);
 }
 
 /**
  * Vérifie qu'AU MOINS UNE permission est accordée (OU logique).
- *
- * @param perms - Set de permissions.
- * @param codes - Liste de codes à tester.
- *
- * @example
- *   // Afficher le bouton si user a write OU issue
- *   const canMutateInvoices = hasAnyPermission(perms, [
- *     PERMISSION.INVOICES_WRITE,
- *     PERMISSION.INVOICES_ISSUE,
- *   ]);
  */
-export function hasAnyPermission(
-  perms: ReadonlySet<PermissionCode>,
-  codes: readonly PermissionCode[],
-): boolean {
+export function hasAnyPermission(perms: PermissionSet, codes: readonly PermissionCode[]): boolean {
   return codes.some((c) => perms.has(c));
 }
 
 /**
  * Vérifie que TOUTES les permissions sont accordées (ET logique).
- *
- * @param perms - Set de permissions.
- * @param codes - Liste de codes à tester.
- *
- * @example
- *   // Le bouton "Publier" exige write ET publish
- *   const canPublish = hasAllPermissions(perms, [
- *     PERMISSION.MARKETPLACE_WRITE,
- *     PERMISSION.MARKETPLACE_PUBLISH,
- *   ]);
  */
-export function hasAllPermissions(
-  perms: ReadonlySet<PermissionCode>,
-  codes: readonly PermissionCode[],
-): boolean {
+export function hasAllPermissions(perms: PermissionSet, codes: readonly PermissionCode[]): boolean {
   return codes.every((c) => perms.has(c));
 }
 
@@ -122,23 +142,20 @@ export function hasAllPermissions(
  *
  * ⚠️ **Async + cache** — utilise `getOrgPermissions` (cached par
  *    `(orgId, locale)`). Si la même page appelle `hasOrgPermission`
- *    pour 3 permissions, 3 appels `getOrgPermissions` → 1 seul HTTP
- *    (déduplication `React.cache`). Mais préférer :
+ *    pour 3 permissions, 3 appels → 1 seul HTTP (déduplication
+ *    `React.cache`). Préférer la version synchrone quand plusieurs
+ *    checks portent sur la même org :
  *
  *    ```ts
  *    const perms = await getOrgPermissions(orgId); // 1 fetch
- *    const a = hasPermission(perms, 'accounting.write'); // sync
- *    const b = hasPermission(perms, 'accounting.read');  // sync
+ *    hasPermission(perms, PERMISSION.INVOICES_WRITE); // sync
+ *    hasPermission(perms, PERMISSION.INVOICES_ISSUE); // sync
  *    ```
- *
- * @param organizationId - UUID de l'organisation.
- * @param code - Code de permission.
- * @param locale - Locale d'affichage.
  *
  * @example Guard inline dans une Server Action
  *   ```ts
+ *   'use server';
  *   export async function createInvoice(data: CreateInvoiceInput) {
- *     'use server';
  *     const ok = await hasOrgPermission(data.organizationId, PERMISSION.INVOICES_WRITE);
  *     if (!ok) throw new Error('Forbidden');
  *     return serverRequest('/v1/invoicing/invoices', { method: 'POST', body: data });
@@ -159,30 +176,18 @@ export async function hasOrgPermission(
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Type union des `kind` d'appartenance à une organisation.
- * Alias local de `SessionOrganization['kind']` pour la lisibilité.
- */
-export type SessionOrganizationKind = Session['organizations'][number]['kind'];
-
-/**
  * Vérifie que l'utilisateur est **staff** (membre backoffice) d'une org.
  *
- * ⚠️ **Utile pour router** — un user staff accède à `/o/:id/dashboard`,
- *    un customer/supplier accède à `/portal/:slug`. Utiliser ce helper
- *    dans le sélecteur d'org pour rediriger au bon endroit.
- *
  * ⚠️ **Un user peut être staff ET customer** de la même org (rare mais
- *    possible). Le helper retourne `true` si AU MOINS une entrée `staff`
- *    existe.
+ *    possible). Retourne `true` si AU MOINS une entrée `staff` existe.
  *
- * @param session - Session chargée (`getSession` / `requireSession`).
- * @param organizationId - UUID de l'organisation.
- *
- * @example
+ * @example Router post-login
+ *   ```ts
  *   const session = await requireSession(locale);
- *   const redirect = isStaffInOrg(session, orgId)
+ *   const target = isStaffInOrg(session, orgId)
  *     ? orgPaths(orgId).dashboard
- *     : publicPaths.portalOrg(session.organizations.find(o => o.id === orgId)!.slug);
+ *     : portalPaths.organization(orgId);
+ *   ```
  */
 export function isStaffInOrg(session: Session, organizationId: string): boolean {
   return session.organizations.some((o) => o.id === organizationId && o.kind === 'staff');
@@ -190,9 +195,6 @@ export function isStaffInOrg(session: Session, organizationId: string): boolean 
 
 /**
  * Vérifie que l'utilisateur est **client ou fournisseur** d'une org.
- *
- * @param session - Session chargée.
- * @param organizationId - UUID de l'organisation.
  */
 export function isCustomerInOrg(session: Session, organizationId: string): boolean {
   return session.organizations.some(
@@ -201,20 +203,17 @@ export function isCustomerInOrg(session: Session, organizationId: string): boole
 }
 
 /**
- * Retourne tous les `kind` d'appartenance pour une org donnée.
- *
- * ⚠️ **Retourne un tableau** — un user peut avoir plusieurs entrées
- *    (`staff` + `customer` + `supplier`). Dédupliqué par `Set` interne.
+ * Retourne tous les `kind` d'appartenance pour une org (dédupliqués).
  *
  * @example
+ *   ```ts
  *   getOrgKinds(session, orgId); // ['staff'] ou ['staff', 'customer']
+ *   ```
  */
 export function getOrgKinds(session: Session, organizationId: string): SessionOrganizationKind[] {
   const kinds = new Set<SessionOrganizationKind>();
   for (const o of session.organizations) {
-    if (o.id === organizationId) {
-      kinds.add(o.kind);
-    }
+    if (o.id === organizationId) kinds.add(o.kind);
   }
   return [...kinds];
 }

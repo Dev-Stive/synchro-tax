@@ -9,7 +9,7 @@
  *        - il a envoyé un code OTP (email ou SMS) ;
  *        - la réponse contient `{ user, challenges? }` (`challenges`
  *          est dev-only, absent en production) ;
- *        - redirect vers `/verify-contact?email=<email>&org=<slug>`
+ *        - redirect vers `/verify?email=<email>&org=<slug>`
  *          (ou `phone=<phone>` si l'utilisateur s'est inscrit par
  *          téléphone) — la page `verify-contact` pré-remplit le
  *          formulaire et l'utilisateur tape le code reçu.
@@ -30,10 +30,10 @@
  * ⚠️ **Flow complet (3 étapes post-register)** :
  *      1. `POST /v1/auth/register` → user en `pending_verification`
  *         (cette mutation).
- *      2. `POST /v1/auth/verify-contact` (`use-verify-contact`) →
+ *      2. `POST /v1/auth/verify` (`use-verify-contact`) →
  *         active le compte (`status: 'active'`).
  *      3. `POST /api/auth/login` (`use-login`) → cookie + session.
- *    La destination après register est donc `/verify-contact`, PAS
+ *    La destination après register est donc `/verify`, PAS
  *    `/` (l'utilisateur n'est pas encore authentifié).
  *
  * ⚠️ **`needsOnboarding` N'EXISTE PAS** sur la réponse register — ce
@@ -54,7 +54,7 @@
  *    navigateur d'un tiers).
  *
  * ⚠️ **Contact dans l'URL — sécurité/UX** — `email` ou `phone` passé
- *    en query string à `/verify-contact` est le SEUL moyen simple de
+ *    en query string à `/verify` est le SEUL moyen simple de
  *    pré-remplir le formulaire sans state global. L'email/téléphone
  *    n'est PAS un secret (l'utilisateur vient de le taper), mais il
  *    reste dans l'historique du navigateur et les logs serveur.
@@ -65,7 +65,7 @@
  *
  * ⚠️ **`orgSlug` préservé jusqu'à verify** — si l'utilisateur s'est
  *    inscrit via `/register/<slug>`, le slug est passé à
- *    `/verify-contact?org=<slug>`. La page verify le relit et
+ *    `/verify?org=<slug>`. La page verify le relit et
  *    redirige vers `/login/<slug>` après activation. Sans ça, le
  *    contexte org serait perdu entre register et login.
  *
@@ -141,7 +141,7 @@ export interface RegisterVariables extends RegisterRequest {
  * Callbacks optionnels passés par le composant appelant.
  */
 export interface UseRegisterOptions {
-  /** Appelé sur succès, AVANT la redirection vers `/verify-contact`. */
+  /** Appelé sur succès, AVANT la redirection vers `/verify`. */
   onSuccess?: (data: RegisterResponse | RegisterForOrgResponse) => void;
   /** Appelé sur erreur, AVANT que le composant n'affiche un toast. */
   onError?: (error: unknown) => void;
@@ -162,7 +162,7 @@ type RegisterSuccessResponse = RegisterResponse | RegisterForOrgResponse;
  *
  * ⚠️ **PAS de session set, PAS de cache, PAS de refresh RSC** — le
  *    compte est en `pending_verification`, le user n'est pas
- *    authentifié. Le `router.push('/verify-contact?...')` suffit : la
+ *    authentifié. Le `router.push('/verify?...')` suffit : la
  *    page de verify est un nouveau render RSC, elle verra `getSession()`
  *    renvoyer `null` (pas de cookie posé) et affichera le formulaire.
  *
@@ -209,7 +209,7 @@ type RegisterSuccessResponse = RegisterResponse | RegisterForOrgResponse;
  *   });
  *   // → POST /v1/auth/register/acme-cm
  *   // → response: RegisterForOrgResponse (avec organization + businessPartyId)
- *   // → redirect: /verify-contact?email=...&org=acme-cm
+ *   // → redirect: /verify?email=...&org=acme-cm
  *   ```
  *
  * @example Feedback contextuel (org-scoped)
@@ -247,13 +247,13 @@ export function useRegister(options: UseRegisterOptions = {}) {
     },
 
     // ══════════════════════════════════════════════════════════════════════
-    // ON SUCCESS — redirect vers `/verify-contact` avec contact + org
+    // ON SUCCESS — redirect vers `/verify` avec contact + org
     // ══════════════════════════════════════════════════════════════════════
 
     onSuccess: (data, variables) => {
       options.onSuccess?.(data);
 
-      // ── 1. Construire les query params pour `/verify-contact` ───────
+      // ── 1. Construire les query params pour `/verify` ───────
       //
       // ⚠️ **`URLSearchParams` plutôt que string manuelle** — encode
       //    automatiquement `@`, `.`, `+` (téléphone), etc. Un email
@@ -280,7 +280,7 @@ export function useRegister(options: UseRegisterOptions = {}) {
 
       // ── 2. Redirect vers la page de vérification OTP ───────────────
       //
-      // ⚠️ **`/verify-contact` — destination unique** (pas `/` : user
+      // ⚠️ **`/verify` — destination unique** (pas `/` : user
       //    pas authentifié, pas `/login` direct : OTP pas encore saisi).
       //
       // ⚠️ **Fallback sans query** — si les 2 contact fields sont null
@@ -288,7 +288,7 @@ export function useRegister(options: UseRegisterOptions = {}) {
       //    navigue sans params ; la page verify affichera un formulaire
       //    vide à remplir manuellement. Défense en profondeur.
       const qs = params.toString();
-      router.push(qs ? `/verify-contact?${qs}` : '/verify-contact');
+      router.push(qs ? `/verify?${qs}` : '/verify');
 
       // ⚠️ **PAS de `router.refresh()`** — le verify page est un
       //    nouveau render RSC (pas un refresh d'une page existante).
