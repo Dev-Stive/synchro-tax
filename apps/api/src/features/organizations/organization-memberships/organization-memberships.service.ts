@@ -1,61 +1,187 @@
 /**
- * Rôle : Règles d'application de `organization_memberships` : autorisation, mapping DTO ↔ Row, appel du dépôt, publication d'audit. Les transitions de statut passent OBLIGATOIREMENT par les cas d'usage de organizations/use-cases/. Ne fait aucun SQL — toute requête est déléguée au dépôt.
+ * Rôle : Règles métier de `organization_memberships`. **Aucune méthode
+ * `create`** — la création d'un membership passe exclusivement par
+ * `AcceptInvitationUseCase` (flux d'invitation obligatoire, consentement
+ * RGPD).
+ *
+ * ⚠️ **Transitions de statut** validées en JS avant l'UPDATE :
+ *
+ *      active    ↔ suspended   (réversible)
+ *      active    → revoked     (terminal)
+ *      suspended → revoked     (terminal)
+ *      revoked   → ∅           (aucune)
+ *
+ * ⚠️ **Dernier org_owner** : la révocation du dernier propriétaire est
+ *    rejetée par le trigger DB `organization_memberships_keep_owner`
+ *    (SQLSTATE 23514) → mappé 409 par le filtre global. Pas de
+ *    pré-check applicatif pour éviter les race conditions.
  *
  * Dépend de :
- *   - apps/api/src/features/organizations/organization-memberships/organization-memberships.repository.ts
- *   - apps/api/src/features/organizations/organization-memberships/organization-memberships.dto.ts
- *   - apps/api/src/common/interceptors/audit.interceptor.ts
+ *   - `./organization-memberships.repository.ts`
+ *   - `./organization-memberships.dto.ts`
  *
- * Ressources DB touchées : organization_memberships
- *
- * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<OrganizationMembershipsRow | null>
- *   - list(ctx: TenantContext, query: ListOrganizationMembershipsQuery): Promise<OrganizationMembershipsRow[]>
- *   - create(ctx: TenantContext, dto: CreateOrganizationMembershipsDto): Promise<OrganizationMembershipsRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateOrganizationMembershipsDto): Promise<OrganizationMembershipsRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
- *
- * À respecter :
- *   - Vérifier la permission AVANT toute opération (PermissionsGuard).
- *   - Toute écriture doit produire une ligne audit_events.
- *   - Ne jamais écrire le statut directement : utiliser un cas d'usage dédié.
- *   - Injecter le repository via constructor(private readonly repo: ...).
- *   - Erreurs métier : throw new ConflictException() / NotFoundException() / BadRequestException().
- *
- * Migrations d'origine : 0003_organizations_access
+ * Migrations d'origine : `0003_organizations_access`
  */
-import { Injectable, NotFoundException } from '@nestjs/common';
 
 import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+
+import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import type {
+  ListMembershipsQuery,
+  ListMembershipsResponseDto,
+  MembershipResponse,
+  MembershipStatus,
+  UpdateMembershipStatusDto,
+} from './organization-memberships.dto';
+import {
   OrganizationMembershipsRepository,
-  OrganizationMembershipsRow,
+  type OrganizationMembershipsRow,
 } from './organization-memberships.repository';
-import type { TenantContext } from '../../../database/tenant-context';
 
 /**
- * Service métier de `organization_memberships`.
- * Vérifie les permissions, mappe les DTO, appelle le dépôt.
+ * Table de transitions autorisées. Une cible absente = transition
+ * refusée (400). `revoked` est **terminal** — pas de résurrection.
  */
+const MEMBERSHIP_TRANSITIONS: Record<
+  MembershipStatus,
+  ReadonlySet<MembershipStatus>
+> = {
+  active: new Set(['suspended', 'revoked']),
+  suspended: new Set(['active', 'revoked']),
+  revoked: new Set([]),
+};
+
 @Injectable()
 export class OrganizationMembershipsService {
+  private readonly logger = new Logger(OrganizationMembershipsService.name);
+
   constructor(private readonly repo: OrganizationMembershipsRepository) {}
 
   /**
-   * Retourne une ligne par ID, ou lance NotFoundException.
+   * Liste paginée des memberships de l'organisation courante.
+   * Par défaut, retourne TOUS les statuts (y compris suspendus/révoqués).
    */
-  async findById(
-    ctx: TenantContext,
+  async list(
+    ctx: RequestContext,
+    query: ListMembershipsQuery,
+  ): Promise<ListMembershipsResponseDto> {
+    const orgId = this.requireOrgId(ctx);
+    const { rows, nextCursor } = await this.repo.listByOrganization(
+      ctx,
+      orgId,
+      query,
+    );
+    return {
+      items: rows.map((r) => this.toResponse(r)),
+      nextCursor,
+    };
+  }
+
+  /**
+   * Bascule le statut (suspend / réactive). Utiliser `revoke()` pour
+   * une révocation terminale.
+   *
+   * @throws NotFoundException (404) si le membership est introuvable
+   * @throws BadRequestException (400) si la transition n'est pas dans
+   *         `MEMBERSHIP_TRANSITIONS`
+   * @throws ConflictException (409) si la cible est déjà `revoked`
+   *         (garde-fou SQL du repo)
+   */
+  async updateStatus(
+    ctx: RequestContext,
     id: string,
-  ): Promise<OrganizationMembershipsRow> {
-    const row = await this.repo.findById(ctx, id);
-    if (!row) throw new NotFoundException();
-    return row;
+    dto: UpdateMembershipStatusDto,
+  ): Promise<MembershipResponse> {
+    this.requireOrgId(ctx);
+
+    const existing = await this.repo.findById(ctx, id);
+    if (!existing) throw this.notFound();
+
+    const allowed = MEMBERSHIP_TRANSITIONS[existing.status];
+    if (!allowed.has(dto.status)) {
+      throw new BadRequestException({
+        type: 'https://guc.cm/errors/bad-request',
+        title: 'Transition de statut invalide',
+        status: 400,
+        detail: `Transition ${existing.status} → ${dto.status} interdite.`,
+        code: 'memberships.invalid_transition',
+      });
+    }
+
+    const row = await this.repo.updateStatus(ctx, id, dto.status);
+    if (!row) throw this.notFound('modifié entre-temps');
+    this.logger.log(
+      `Membership ${existing.status} → ${dto.status} (id=${id}, org=${ctx.organizationId})`,
+    );
+    return this.toResponse(row);
   }
 
-  /** Liste paginée. */
-  list(ctx: TenantContext, limit?: number) {
-    return this.repo.list(ctx, limit);
+  /**
+   * Révoque un membership (terminal).
+   *
+   * ⚠️ **Le dernier `org_owner` actif ne peut pas être révoqué** — le
+   *    trigger DB `organization_memberships_keep_owner` lève 23514 →
+   *    mappé 409.
+   *
+   * @throws NotFoundException (404) si introuvable ou déjà révoqué
+   * @throws ConflictException (409) si l'org perdrait son dernier owner
+   */
+  async revoke(ctx: RequestContext, id: string): Promise<MembershipResponse> {
+    this.requireOrgId(ctx);
+    if (!ctx.userId) {
+      throw new InternalServerErrorException(
+        'OrganizationMembershipsService : userId manquant (SessionGuard ?)',
+      );
+    }
+
+    const row = await this.repo.revoke(ctx, id, ctx.userId);
+    if (!row) throw this.notFound('déjà révoqué ou introuvable');
+    this.logger.log(
+      `Membership révoqué (id=${id}, org=${ctx.organizationId}, by=${ctx.userId})`,
+    );
+    return this.toResponse(row);
   }
 
-  // TODO: create/update/delete si exposés
+  // ══════════════════════════════════════════════════════════════════════════
+  // INTERNES
+  // ══════════════════════════════════════════════════════════════════════════
+
+  private requireOrgId(ctx: RequestContext): string {
+    if (!ctx.organizationId) {
+      throw new InternalServerErrorException(
+        'OrganizationMembershipsService : organizationId manquant. ' +
+          'Le contrôleur doit être protégé par @UseGuards(OrganizationGuard).',
+      );
+    }
+    return ctx.organizationId;
+  }
+
+  private notFound(reason = 'introuvable'): NotFoundException {
+    return new NotFoundException({
+      type: 'https://guc.cm/errors/not-found',
+      title: 'Membership introuvable',
+      status: 404,
+      detail: `Aucun membership ne correspond à cet ID (${reason}).`,
+      code: 'memberships.not_found',
+    });
+  }
+
+  private toResponse(row: OrganizationMembershipsRow): MembershipResponse {
+    return {
+      id: row.id,
+      organizationId: row.organizationId,
+      userId: row.userId,
+      status: row.status,
+      joinedAt: row.joinedAt.toISOString(),
+      revokedAt: row.revokedAt?.toISOString() ?? null,
+      revokedBy: row.revokedBy,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
 }

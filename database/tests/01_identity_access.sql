@@ -34,10 +34,10 @@ SELECT pg_temp.expect_ok('an OHADA-wide scheme works in any country', $q$INSERT 
 SELECT pg_temp.expect_error('an unknown country is refused', $q$UPDATE organizations SET country_code = 'ZZ' WHERE id = '00000000-0000-0000-0000-00000000000b'$q$, '23503');
 UPDATE organizations SET country_code = 'CM' WHERE id = '00000000-0000-0000-0000-00000000000b';
 SELECT pg_temp.expect_ok('closing an organization releases its identifiers', $q$
-  UPDATE organizations SET closed_at = now() WHERE id = '00000000-0000-0000-0000-00000000000a';
+  UPDATE organizations SET closed_at = now(), closed_by = '00000000-0000-0000-0000-0000000000a1' WHERE id = '00000000-0000-0000-0000-00000000000a';
   INSERT INTO organization_identifiers (organization_id, scheme_code, value) VALUES ('00000000-0000-0000-0000-00000000000b', 'cm_niu', 'M051812839210B');
 $q$);
-UPDATE organizations SET closed_at = NULL WHERE id = '00000000-0000-0000-0000-00000000000a';
+UPDATE organizations SET closed_at = NULL, closed_by = NULL WHERE id = '00000000-0000-0000-0000-00000000000a';
 SELECT pg_temp.expect_error('verified needs a date', $q$UPDATE organizations SET verification_status = 'verified' WHERE id = '00000000-0000-0000-0000-00000000000b'$q$, '23514');
 SELECT pg_temp.expect_error('verification skips a step', $q$UPDATE organizations SET verification_status = 'verified', verified_at = now() WHERE id = '00000000-0000-0000-0000-00000000000b'$q$, '23514');
 SELECT pg_temp.expect_ok('verification follows the machine', $q$

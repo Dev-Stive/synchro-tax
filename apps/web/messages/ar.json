@@ -1,1 +1,112 @@
-{ "common": { "appName": "GUC" } }
+{
+  "common": {
+    "appName": "GUC",
+    "passwordInput": {
+      "showPassword": "إظهار كلمة المرور",
+      "hidePassword": "إخفاء كلمة المرور",
+      "strengthLabel": "قوة كلمة المرور: {level}",
+      "strengthLevels": {
+        "weak": "ضعيفة",
+        "medium": "متوسطة",
+        "strong": "قوية"
+      },
+      "rules": {
+        "minimumLength": "12 حرفًا على الأقل",
+        "uppercase": "حرف كبير واحد",
+        "lowercase": "حرف صغير واحد",
+        "number": "رقم واحد",
+        "specialCharacter": "رمز خاص واحد"
+      }
+    },
+    "theme": {
+      "light": "فاتح",
+      "dark": "داكن",
+      "system": "النظام"
+    },
+    "notifications": {
+      "title": "الإشعارات",
+      "empty": "لا توجد إشعارات",
+      "emptyDescription": "ستتلقى إشعارًا عند ورود جديد.",
+      "viewAll": "عرض كل الإشعارات"
+    },
+    "userMenu": {
+      "loading": "جارٍ التحميل…",
+      "myProfile": "ملفي الشخصي",
+      "preferences": "التفضيلات",
+      "security": "الأمان",
+      "logout": "تسجيل الخروج",
+      "logoutTitle": "تسجيل الخروج؟",
+      "logoutDescription": "سيتم تسجيل خروجك من هذا الجهاز. سجّل الدخول مجددًا للوصول إلى بياناتك.",
+      "cancel": "إلغاء"
+    },
+    "newsletter": {
+      "title": "ابقَ على اطلاع",
+      "description": "احصل على التحديثات التنظيمية والميزات الجديدة والتنبيهات الضريبية مباشرةً في بريدك الإلكتروني.",
+      "emailPlaceholder": "you@email.cm",
+      "subscribe": "اشترك",
+      "sending": "جارٍ الإرسال…",
+      "comingSoon": "قريبًا",
+      "successTitle": "شكرًا لك!",
+      "successDescription": "تم تسجيل اشتراكك.",
+      "frequency": "النشرة الإخبارية · شهريًا",
+      "submitError": "تعذّر إكمال الاشتراك. يُرجى المحاولة مرة أخرى.",
+      "trust": {
+        "noSpam": "بلا رسائل مزعجة",
+        "unsubscribe": "إلغاء الاشتراك بنقرة واحدة",
+        "compliance": "متوافق مع اللائحة العامة لحماية البيانات"
+      }
+    },
+    "footer": {
+      "sections": {
+        "navigation": "التنقل",
+        "userSpace": "مساحة المستخدم",
+        "support": "الدعم",
+        "legal": "المعلومات القانونية"
+      },
+      "links": {
+        "home": "الرئيسية",
+        "about": "نبذة عنا",
+        "features": "الميزات",
+        "marketplace": "السوق",
+        "profile": "ملفي الشخصي",
+        "organizations": "مؤسساتي",
+        "consents": "موافقاتي",
+        "preferences": "التفضيلات",
+        "register": "إنشاء حساب",
+        "login": "تسجيل الدخول",
+        "resetPassword": "نسيت كلمة المرور",
+        "help": "مركز المساعدة",
+        "documentation": "التوثيق",
+        "serviceStatus": "حالة الخدمة",
+        "contact": "الاتصال بالدعم",
+        "taxSupport": "المعلومات الضريبية",
+        "terms": "شروط الاستخدام",
+        "privacy": "الخصوصية"
+      },
+      "brandDescription": "Guichet Unique du Contribuable — المنصة الوطنية لدافعي الضرائب تحت إشراف وزارة المالية والمديرية العامة للضرائب في الكاميرون.",
+      "taxCodeBadge": "CGI 2025",
+      "securityBadge": "ANTIC SECURED",
+      "contactTitle": "دعم وزارة المالية",
+      "freePhone": "8200 (مجاني)",
+      "nationalIdentity": "جمهورية الكاميرون · سيماك"
+    }
+  },
+  "organizations": {
+    "workspaces": "مساحات العمل",
+    "clientSpaces": "مساحات العملاء",
+    "createOrganization": "إنشاء مؤسسة"
+  },
+  "apiErrors": {
+    "requestNotProcessed": "تعذّر معالجة الطلب. تحقق من المعلومات وحاول مرة أخرى.",
+    "notFound": "المورد المطلوب غير موجود.",
+    "conflict": "لا يمكن إكمال هذا الإجراء في الحالة الحالية.",
+    "rateLimited": "طلبات كثيرة جدًا. يُرجى الانتظار قبل إعادة المحاولة.",
+    "serviceUnavailable": "الخدمة غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا."
+  },
+  "auth": {
+    "errors": {
+      "invalidEmailCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "invalidPhoneCredentials": "رقم الهاتف أو كلمة المرور غير صحيح."
+    }
+  }
+}

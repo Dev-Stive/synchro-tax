@@ -1,87 +1,121 @@
+/**
+ * Rôle : Page d'inscription **générique** (`/register`). Server
+ * Component — vérifie la session, redirige si connecté, puis rend
+ * `<AuthSplitLayout variant="register">` contenant `<RegisterFlow>` +
+ * `<OAuthFlow>`.
+ *
+ * **Sources d'erreurs initiales** :
+ *
+ *   - **`?oauth_error=<code>`** — code d'erreur du callback OAuth.
+ *     Le callback (déclenché par `<OAuthFlow>` sur cette même page)
+ *     redirige vers `/register?oauth_error=<code>` sur échec.
+ *     Passé à `<OAuthFlow oauthError={code} />`.
+ *
+ * **Metadata** — générée par `generateAuthMetadata({ locale, page:
+ * 'register' })` :
+ *   - `title: 'Inscription — GUC'`
+ *   - `description` — lue depuis `auth.register.metadata.description`
+ *   - `robots: { index: false }` — pas d'indexation SEO
+ *
+ * ⚠️ **Layout — `AuthSplitLayout variant="register"`** — même
+ *    structure visuelle que `/login` (split card + carousel droit),
+ *    cohérence UX entre les deux pages auth. Le layout gère le
+ *    `bg-muted/30`, `rounded-2xl`, le padding et le carousel — la
+ *    page est VIDE en chrome (un `bg-card` ici créerait une double
+ *    card).
+ *
+ * ⚠️ **Pas de `<Suspense>`** — `searchParams` est une prop Server
+ *    Component, résolue au rendu. Pas de `useSearchParams()` client.
+ *
+ * ⚠️ **Session déjà active → redirect** — avant même de lire
+ *    `searchParams`.
+ *
+ * ⚠️ **Layout — 2 flows empilés** — `<RegisterFlow>` (form) +
+ *    `<OAuthFlow>` (boutons providers), séparés par `space-y-8`
+ *    (le split n'a pas de gap natif entre children).
+ *
+ * Dépend de :
+ *   - `next/navigation` (`redirect`)
+ *   - `next` (`Metadata`)
+ *   - `@/lib/auth/session` (`getSession`)
+ *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
+ *   - `@/i18n/routing` (`Locale`)
+ *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
+ *   - `@/features/auth/flows/{register-flow,oauth-flow}`
+ *
+ * Migrations d'origine :
+ *   - `0002_identity` (users, user_sessions, user_consents)
+ *   - `0024_organization_marketplace` (register org-scoped)
+ */
+
 import type { Metadata } from 'next';
-import { hasLocale } from 'next-intl';
-import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
-import { ArrowRight, BadgeInfo, UserRound } from 'lucide-react';
+import { redirect } from 'next/navigation';
 
-import { RegisterForm, RegistrationAside } from '@/components/auth/register-form';
-import { PublicSiteHeader } from '@/components/layout/public-site-header';
-import { Link } from '@/i18n/navigation';
-import { routing } from '@/i18n/routing';
+import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
+import { RegisterFlow } from '@/features/auth/flows/register-flow';
+import { OAuthFlow } from '@/features/auth/flows/oauth-flow';
+import { getSession } from '@/lib/auth/session';
+import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
+import type { Locale } from '@/i18n/routing';
 
+// ════════════════════════════════════════════════════════════════════════════
+// TYPES
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Props des fonctions Next.js de cette page.
+ */
+interface PageProps {
+  /** `{ locale }` — segment `[locale]` de l'URL. */
+  params: Promise<{ locale: string }>;
+  /** Query string de l'URL (`?oauth_error=`). */
+  searchParams: Promise<{
+    /** Code d'erreur OAuth retourné par le callback BFF. */
+    oauth_error?: string;
+  }>;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// METADATA
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Metadata de la page `/register` — titre « Inscription — GUC », pas
+ * d'indexation SEO.
+ */
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) notFound();
-  const t = await getTranslations({ locale, namespace: 'auth.registerPage' });
-  return { title: `${t('title')} — GUC`, description: t('description') };
+  return generateAuthMetadata({
+    locale: locale as Locale,
+    page: 'register',
+  });
 }
 
-export default async function RegisterPage({ params }: { params: Promise<{ locale: string }> }) {
+// ════════════════════════════════════════════════════════════════════════════
+// PAGE
+// ════════════════════════════════════════════════════════════════════════════
+
+export default async function RegisterPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) notFound();
-  const t = await getTranslations({ locale, namespace: 'auth.registerPage' });
+  const { oauth_error } = await searchParams;
 
+  // ── Session déjà active → redirect ────────────────────────────────
+  const session = await getSession(locale);
+  if (session) {
+    redirect(`/${locale}`);
+  }
+
+  // ── Rendu ─────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#f8f9ff] text-[#0b1c30]">
-      <PublicSiteHeader currentPath="/register" locale={locale} />
-
-      <section className="bg-[#002546] text-white">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-8 md:flex-row md:items-end md:justify-between md:px-6 md:py-10">
-          <div className="max-w-3xl">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#a6c9f9]">
-              <UserRound aria-hidden="true" className="size-4" />
-              {t('eyebrow')}
-            </p>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#d3e4ff]">{t('description')}</p>
-          </div>
-          <div className="flex max-w-sm items-start gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-xs leading-5 text-[#e1ebf8]">
-            <BadgeInfo aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#a6c9f9]" />
-            {t('prototypeNotice')}
-          </div>
-        </div>
-      </section>
-
-      <main className="mx-auto grid w-full min-w-0 max-w-[1440px] items-start gap-5 px-4 py-6 md:px-6 md:py-8 lg:grid-cols-12">
-        <div className="min-w-0 space-y-5 lg:col-span-8">
-          <section className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_1px_3px_rgba(18,59,99,0.04)] sm:p-6">
-            <RegisterForm />
-          </section>
-
-          <section className="grid gap-3 sm:grid-cols-3">
-            {[
-              [t('privacyTitle'), t('privacyDescription')],
-              [t('verificationTitle'), t('verificationDescription')],
-              [t('journeyTitle'), t('journeyDescription')],
-            ].map(([title, description]) => (
-              <div className="rounded-xl border border-[#e2e8f0] bg-[#eff4ff] p-4" key={title}>
-                <h2 className="text-sm font-semibold text-[#002546]">{title}</h2>
-                <p className="mt-1 text-xs leading-5 text-[#64748b]">{description}</p>
-              </div>
-            ))}
-          </section>
-        </div>
-
-        <div className="min-w-0 lg:col-span-4">
-          <RegistrationAside />
-        </div>
-      </main>
-
-      <footer className="border-t border-[#e2e8f0] bg-white">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 py-5 text-xs text-[#64748b] sm:flex-row sm:items-center sm:justify-between md:px-6">
-          <span>{t('footer')}</span>
-          <Link
-            className="inline-flex items-center gap-1 font-medium text-[#00629f] hover:underline"
-            href="/support"
-          >
-            {t('supportLink')} <ArrowRight aria-hidden="true" className="size-3.5" />
-          </Link>
-        </div>
-      </footer>
-    </div>
+    <AuthSplitLayout variant="register">
+      <div className="space-y-8">
+        <RegisterFlow />
+        <OAuthFlow oauthError={oauth_error ?? null} />
+      </div>
+    </AuthSplitLayout>
   );
 }

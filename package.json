@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@11.13.1",
+  "type": "module",
   "engines": {
     "node": ">=22",
     "pnpm": ">=9"
@@ -82,6 +83,7 @@
     "contracts:generate": "bash scripts/contracts.sh",
     "contracts:update": "bash scripts/contracts.sh --no-fetch",
     "contracts:all": "bash scripts/contracts.sh",
+    "contracts:check": "pnpm exec tsx packages/contracts/scripts/generate.ts --check",
     "// ═══ QUALITÉ / HOOKS ═══": "",
     "prepare": "husky",
     "precommit": "lint-staged",
@@ -96,6 +98,7 @@
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.6.14",
+    "tsx": "^4.23.15",
     "turbo": "^2.11.10",
     "typescript": "^5.9.3"
   }

@@ -1,6 +1,23 @@
 {
   "common": {
     "appName": "GUC",
+    "passwordInput": {
+      "showPassword": "Afficher le mot de passe",
+      "hidePassword": "Masquer le mot de passe",
+      "strengthLabel": "Force du mot de passe : {level}",
+      "strengthLevels": {
+        "weak": "Faible",
+        "medium": "Moyen",
+        "strong": "Fort"
+      },
+      "rules": {
+        "minimumLength": "Au moins 12 caractères",
+        "uppercase": "Une majuscule",
+        "lowercase": "Une minuscule",
+        "number": "Un chiffre",
+        "specialCharacter": "Un caractère spécial"
+      }
+    },
     "actions": {
       "add": "Ajouter",
       "back": "Retour",
@@ -47,7 +64,86 @@
       "mainNavigation": "Navigation principale",
       "openMenu": "Ouvrir le menu",
       "skipToContent": "Aller au contenu"
+    },
+    "theme": {
+      "light": "Clair",
+      "dark": "Sombre",
+      "system": "Système"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "empty": "Aucune notification",
+      "emptyDescription": "Vous serez averti lorsqu’une nouveauté sera disponible.",
+      "viewAll": "Voir toutes les notifications"
+    },
+    "userMenu": {
+      "loading": "Chargement…",
+      "myProfile": "Mon profil",
+      "preferences": "Préférences",
+      "security": "Sécurité",
+      "logout": "Se déconnecter",
+      "logoutTitle": "Se déconnecter ?",
+      "logoutDescription": "Vous serez déconnecté de cet appareil. Reconnectez-vous pour accéder à vos données.",
+      "cancel": "Annuler"
+    },
+    "newsletter": {
+      "title": "Restez informé",
+      "description": "Recevez les mises à jour réglementaires, les nouvelles fonctionnalités et les alertes fiscales directement dans votre boîte mail.",
+      "emailPlaceholder": "votre@email.cm",
+      "subscribe": "S'abonner",
+      "sending": "Envoi…",
+      "comingSoon": "Bientôt disponible",
+      "successTitle": "Merci !",
+      "successDescription": "Votre inscription a bien été enregistrée.",
+      "frequency": "Lettre d'information · Mensuelle",
+      "submitError": "Impossible de traiter l'inscription. Réessayez.",
+      "trust": {
+        "noSpam": "Pas de spam",
+        "unsubscribe": "Désabonnement en 1 clic",
+        "compliance": "Conforme au RGPD"
+      }
+    },
+    "footer": {
+      "sections": {
+        "navigation": "Navigation",
+        "userSpace": "Espace usagers",
+        "support": "Assistance",
+        "legal": "Cadre légal"
+      },
+      "links": {
+        "home": "Accueil",
+        "about": "À propos",
+        "features": "Fonctionnalités",
+        "marketplace": "Marketplace",
+        "profile": "Mon profil",
+        "organizations": "Mes organisations",
+        "consents": "Mes consentements",
+        "preferences": "Préférences",
+        "register": "Créer un compte",
+        "login": "Se connecter",
+        "resetPassword": "Mot de passe oublié",
+        "help": "Centre d'aide",
+        "documentation": "Documentation",
+        "serviceStatus": "État du service",
+        "contact": "Contacter l'assistance",
+        "taxSupport": "Informations fiscales",
+        "terms": "Conditions d'utilisation",
+        "privacy": "Confidentialité"
+      },
+      "brandDescription": "Guichet Unique du Contribuable — plateforme nationale sous tutelle du MINFI et de la Direction Générale des Impôts du Cameroun.",
+      "taxCodeBadge": "CGI 2025",
+      "securityBadge": "ANTIC SECURED",
+      "contactTitle": "Assistance MINFI",
+      "freePhone": "8200 (gratuit)",
+      "nationalIdentity": "République du Cameroun · CEMAC"
     }
+  },
+  "apiErrors": {
+    "requestNotProcessed": "La demande n’a pas pu être traitée. Vérifiez les informations puis réessayez.",
+    "notFound": "La ressource demandée est introuvable.",
+    "conflict": "Cette action ne peut pas être effectuée dans l’état actuel.",
+    "rateLimited": "Trop de demandes. Patientez avant de réessayer.",
+    "serviceUnavailable": "Le service est momentanément indisponible. Réessayez plus tard."
   },
   "navigation": {
     "home": "Accueil",
@@ -83,276 +179,406 @@
     }
   },
   "auth": {
-    "loginPage": {
-      "brand": "Guichet Unique du Contribuable",
-      "title": "Connectez-vous à votre espace",
-      "lead": "Utilisez l’adresse e-mail ou le numéro de téléphone associé à votre compte.",
-      "accountAccess": "Accès à votre compte",
-      "welcome": "Bienvenue",
-      "instructions": "Renseignez vos identifiants pour continuer.",
-      "securityNotice": "Pour votre sécurité, ne partagez jamais votre mot de passe ni vos codes de vérification.",
-      "workspace": "Votre espace GUC",
-      "workspaceTitle": "Retrouvez vos services au même endroit.",
-      "workspaceDescription": "Connectez-vous pour accéder aux fonctionnalités disponibles pour votre compte.",
-      "services": "Démarches et documents",
-      "servicesDescription": "Consultez les services accessibles depuis votre espace.",
-      "activity": "Suivi de votre activité",
-      "activityDescription": "Retrouvez les informations liées à votre compte.",
-      "help": "Besoin d’aide ?",
-      "helpDescription": "Consultez les réponses aux questions fréquentes ou contactez l’assistance.",
-      "helpLink": "Accéder à l’assistance",
-      "footer": "GUC · Guichet Unique du Contribuable",
-      "supportLink": "Assistance et contact"
-    },
-    "registerPage": {
-      "eyebrow": "Création de compte",
-      "title": "Créer votre espace GUC",
-      "description": "Prévisualisez le parcours de création de compte et les informations qui pourront être demandées.",
-      "prototypeNotice": "Maquette interactive : le formulaire ne crée pas de compte et n’envoie aucune donnée.",
-      "privacyTitle": "Confidentialité",
-      "privacyDescription": "Les données saisies restent dans votre navigateur.",
-      "verificationTitle": "Vérification",
-      "verificationDescription": "Le contrôle NIU et le code OTP sont simulés par la maquette.",
-      "journeyTitle": "Parcours",
-      "journeyDescription": "La création du compte réel reste à raccorder au service.",
-      "footer": "GUC · Guichet Unique du Contribuable",
-      "supportLink": "Assistance et contact"
-    },
-    "resetPage": {
-      "eyebrow": "Récupération sécurisée du compte",
-      "title": "Réinitialiser votre mot de passe",
-      "description": "Confirmez votre identité avec l’adresse e-mail ou le téléphone associé au compte, puis choisissez un nouveau mot de passe.",
-      "protectionTitle": "Protection de votre compte",
-      "privacy": "Réponse identique pour tout contact",
-      "formLabel": "Formulaire de réinitialisation",
-      "footer": "GUC · Récupération de compte",
-      "securityNotice": "Ne communiquez jamais votre code de vérification."
-    },
-    "registration": {
-      "profileTypes": {
-        "company": {
-          "title": "Grande Entreprise & PME",
-          "description": "Sociétés, filiales et entreprises.",
-          "detail": "RCCM & NIU"
-        },
-        "independent": {
-          "title": "Professionnel indépendant",
-          "description": "Professions libérales et entrepreneurs.",
-          "detail": "Profil individuel"
-        },
-        "agent": {
-          "title": "Mandataire",
-          "description": "Cabinet ou représentant autorisé.",
-          "detail": "Profil mandataire"
-        }
-      },
-      "passwordRules": {
-        "length": "8 caractères minimum",
-        "uppercase": "Une majuscule",
-        "digit": "Un chiffre",
-        "symbol": "Un symbole"
-      },
-      "benefits": {
-        "privacyTitle": "Protection des données",
-        "privacyDescription": "Aucun envoi depuis ce prototype.",
-        "demoTitle": "Formulaire de démonstration",
-        "demoDescription": "Les champs servent à la prévisualisation.",
-        "servicesTitle": "Services à connecter",
-        "servicesDescription": "NIU, OTP et création de compte restent à intégrer."
-      },
-      "step": "Étape 1 sur 4",
-      "selectProfile": "Sélectionnez votre profil fiscal",
-      "legalIds": "Identifiants légaux",
-      "registrationData": "Données d’immatriculation",
-      "requiredFields": "* Champs requis",
-      "fullName": "Nom complet",
-      "companyName": "Raison sociale ou nom commercial",
-      "namePlaceholder": "Ex. Amina Fotso",
-      "companyPlaceholder": "Ex. Société camerounaise d'ingénierie",
-      "nameHint": "Saisissez le nom à associer à votre profil.",
-      "taxId": "Numéro d’Identifiant Unique (NIU)",
-      "taxIdHint": "Exemple de format uniquement ; aucune vérification du registre n’est effectuée.",
-      "registryNumber": "Numéro RCCM",
-      "registryHint": "Format indicatif pour cette maquette.",
-      "legalForm": "Forme juridique",
-      "chooseLegalForm": "Choisir une forme juridique",
-      "legalForms": {
-        "sa": "Société Anonyme (SA)",
-        "sarl": "Société à Responsabilité Limitée (SARL / SARLU)",
-        "sas": "Société par Actions Simplifiée (SAS)",
-        "branch": "Succursale ou représentation commerciale",
-        "gie": "Groupement d’Intérêt Économique (GIE)",
-        "individual": "Entreprise individuelle"
-      },
-      "exchangeSecurity": "Sécurité des échanges",
-      "contactAndAccess": "Coordonnées et accès au compte",
-      "email": "Adresse e-mail",
-      "emailPlaceholder": "nom@exemple.cm",
-      "mobile": "Téléphone mobile",
-      "phonePlaceholder": "6XX XX XX XX",
-      "password": "Mot de passe",
-      "confirmPassword": "Confirmer le mot de passe",
-      "passwordStrength": "Robustesse du mot de passe",
-      "toComplete": "À compléter",
-      "allCriteriaMet": "Tous les critères respectés",
-      "criteriaCount": "{count}/4 critères",
-      "prototypeAcknowledgement": "Je comprends que cette page est une maquette interactive : mes données ne sont ni envoyées ni enregistrées.",
-      "passwordCriteriaNotice": "Choisissez un mot de passe qui respecte les quatre critères affichés.",
-      "passwordMismatch": "Les deux mots de passe ne correspondent pas.",
-      "prototypeResult": "Prototype uniquement : aucune donnée n’a été envoyée et aucun compte n’a été créé. La vérification NIU et le code OTP ne sont pas connectés.",
-      "alreadyAccount": "Déjà un compte ?",
-      "signIn": "Se connecter",
-      "preview": "Prévisualiser le parcours",
-      "journey": "Parcours du compte",
-      "journeyTitle": "Étapes de création",
-      "journeySteps": {
-        "information": {
-          "title": "Saisie des informations",
-          "description": "Choisissez un profil et renseignez vos coordonnées."
-        },
-        "verification": {
-          "title": "Vérification du contact",
-          "description": "Une étape de validation est prévue dans le parcours."
-        },
-        "details": {
-          "title": "Informations complémentaires",
-          "description": "Complétez votre espace après sa mise en place."
-        },
-        "access": {
-          "title": "Accès à votre espace",
-          "description": "Retrouvez vos services depuis votre compte."
-        }
-      },
-      "noIntegrations": "Cette maquette ne communique pas avec les services d’immatriculation ou d’envoi de codes.",
-      "illustrationLabel": "Illustration d’un bâtiment administratif à Yaoundé",
-      "illustrationCaption": "Illustration du design",
-      "illustrationTitle": "Bâtiment administratif à Yaoundé",
-      "imageNotice": "L’image est reprise depuis la maquette Stitch. Les mentions d’agrément et de certification de la maquette ne sont pas reproduites comme des faits vérifiés.",
-      "passwordVisibility": {
-        "show": "Afficher le mot de passe",
-        "hide": "Masquer le mot de passe"
-      }
-    },
-    "resetForm": {
-      "accountRecovery": "Récupération du compte",
-      "heading": "Réinitialiser votre mot de passe",
-      "accountInstructions": "Saisissez l’e-mail ou le téléphone déjà associé à votre compte. Pour protéger votre compte, la réponse ne révélera pas si ces coordonnées sont enregistrées.",
-      "chooseChannel": "Choisissez un canal de contact",
-      "oneContactRequired": "Une seule coordonnée requise",
-      "phone": "Numéro de téléphone",
-      "useRegisteredPhone": "Utilisez le numéro enregistré sur votre compte, au format international.",
-      "email": "Adresse e-mail",
-      "useRegisteredEmail": "Utilisez l’adresse e-mail enregistrée sur votre compte.",
-      "phonePlaceholder": "+2376XXXXXXXX",
-      "emailPlaceholder": "nom@exemple.cm",
-      "contactHint": "La réinitialisation est liée à l’e-mail ou au téléphone du compte. Le NIU seul ne peut pas être utilisé pour cette demande.",
-      "sending": "Envoi de la demande…",
-      "requestReset": "Demander la réinitialisation",
-      "requestPrivacy": "Une fois la demande acceptée, un code est requis pour définir un nouveau mot de passe. La réponse reste identique que le compte existe ou non.",
-      "step2": "Étape 2 sur 3 · Vérification et nouveau mot de passe",
-      "enterCode": "Saisissez le code de vérification",
-      "requestRecordedEmail": "Demande enregistrée pour cette adresse e-mail. Si un code vous a été transmis, saisissez-le ci-dessous.",
-      "requestRecordedPhone": "Demande enregistrée pour ce numéro. Si un code vous a été transmis, saisissez-le ci-dessous.",
-      "deliveryUnavailable": "La passerelle d’envoi des codes (SMS/e-mail) n’est pas encore configurée côté serveur. Aucun code n’est donc envoyé par cette version de l’application.",
-      "codeLabel": "Code à 6 chiffres",
-      "newPassword": "Nouveau mot de passe",
-      "confirmNewPassword": "Confirmer le nouveau mot de passe",
-      "changeContact": "Modifier mes coordonnées",
-      "updating": "Mise à jour…",
-      "setNewPassword": "Définir le nouveau mot de passe",
-      "passwordUpdated": "Mot de passe mis à jour",
-      "accessReset": "Votre accès est réinitialisé",
-      "sessionsRevoked": "Les sessions précédentes ont été révoquées. Connectez-vous avec votre nouveau mot de passe.",
-      "backToLogin": "Retour à la connexion",
-      "steps": {
-        "identify": "Identifier le compte",
-        "contact": "Adresse e-mail ou téléphone",
-        "verify": "Vérifier le code",
-        "identity": "Confirmer votre identité",
-        "password": "Nouveau mot de passe",
-        "choosePassword": "Choisir un nouvel accès"
-      },
-      "guidance": {
-        "specialCase": "Cas particulier",
-        "noContactAccess": "Vous n’avez plus accès à ces coordonnées ?",
-        "contactRecovery": "La demande doit être faite avec l’adresse e-mail ou le numéro déjà associé au compte. Si ces coordonnées ne sont plus accessibles, contactez l’assistance pour connaître la procédure de mise à jour.",
-        "prepareRequest": "À préparer pour votre demande",
-        "documentOne": "Une pièce permettant de retrouver le compte concerné.",
-        "documentTwo": "Un justificatif de votre lien avec ce compte.",
-        "notVerified": "Aucun NIU, contact ou statut de certification n’est vérifié depuis cette page.",
-        "securityTitle": "Conseils de sécurité",
-        "securityOne": "Ne communiquez votre code de vérification à personne.",
-        "securityTwo": "Choisissez un mot de passe unique et difficile à deviner.",
-        "contact": "Contacter l’assistance"
-      },
-      "passwordRules": {
-        "length": "12 caractères minimum",
-        "case": "Une majuscule et une minuscule",
-        "digit": "Un chiffre",
-        "special": "Un caractère spécial"
-      },
-      "incomplete": "À compléter",
-      "criteriaCount": "{count}/4 critères",
-      "passwordStrength": "Sécurité du nouveau mot de passe",
-      "criteriaLabel": "Critères du nouveau mot de passe"
-    },
     "login": {
-      "title": "Se connecter",
-      "welcome": "Bienvenue",
+      "metadata": {
+        "title": "Connexion",
+        "description": "Connectez-vous à votre espace GUC pour accéder à vos services fiscaux, comptables et de facturation."
+      },
+      "eyebrow": "Connexion sécurisée",
+      "title": "Bienvenue",
       "description": "Renseignez vos identifiants pour continuer.",
-      "identifier": "Adresse e-mail ou numéro de téléphone",
-      "password": "Mot de passe",
+      "channelHint": "Connectez-vous avec l’adresse e-mail ou le numéro de téléphone utilisé lors de la création de votre compte.",
+      "resetSuccess": "Votre mot de passe a été mis à jour. Veuillez vous connecter avec vos nouvelles identifiants.",
+      "signingInto": "Vous vous connectez à",
+      "channels": {
+        "label": "Méthode de connexion",
+        "email": "E-mail",
+        "phone": "Téléphone"
+      },
+      "email": {
+        "label": "Adresse e-mail",
+        "placeholder": "nom@exemple.cm"
+      },
+      "phone": {
+        "label": "Numéro de téléphone",
+        "placeholder": "6XX XX XX XX"
+      },
+      "password": {
+        "label": "Mot de passe",
+        "placeholder": "••••••••"
+      },
       "forgotPassword": "Mot de passe oublié ?",
       "submit": "Se connecter",
-      "noAccount": "Vous n’avez pas encore de compte ?",
-      "securityNotice": "Ne partagez jamais votre mot de passe ni vos codes de vérification.",
-      "identifierPlaceholder": "nom@exemple.cm ou +237...",
       "submitting": "Connexion en cours…",
-      "verifyAndSignIn": "Vérifier et se connecter"
+      "noAccount": "Vous n'avez pas encore de compte ?",
+      "signUp": "Créer un compte",
+      "securityNotice": "Ne partagez jamais votre mot de passe ni vos codes de vérification."
     },
+    "split": {
+      "testimonialsLabel": "Témoignages clients",
+      "testimonialsEyebrow": "Ils nous font confiance",
+      "officialPortal": "Portail officiel",
+      "secureAccess": "Accès sécurisé",
+      "secureSignIn": "Connexion sécurisée par GUC · MINFI · DGI",
+      "testimonials": {
+        "first": {
+          "quote": "La fin des retards de déclaration et une visibilité parfaite sur nos quitus fiscaux. Notre direction financière pilote désormais les déclarations de quatre filiales depuis un seul tableau de bord.",
+          "role": "Directeur Administratif et Financier"
+        },
+        "second": {
+          "quote": "Le télépaiement direct BEAC nous a fait économiser des heures de démarches. La génération de l’Attestation de Non-Redevance en ligne est un vrai atout.",
+          "role": "Directrice Générale"
+        },
+        "third": {
+          "quote": "La facturation normalisée avec QR code SIF et le raccordement avec NovaBooks sont devenus indispensables pour notre PME.",
+          "role": "Fondateur"
+        }
+      }
+    },
+
     "register": {
-      "title": "Créer votre espace GUC",
-      "description": "Créez un compte pour accéder aux services du GUC.",
-      "hasAccount": "Vous avez déjà un compte ?",
+      "metadata": {
+        "title": "Inscription",
+        "description": "Créez votre compte GUC en quelques minutes pour gérer votre activité fiscale et comptable en toute sécurité."
+      },
+      "eyebrow": "Création de compte",
+      "title": "Rejoignez GUC",
+      "description": "Quelques informations suffisent pour commencer.",
+      "signingUpTo": "Vous créez votre compte chez",
+      "sections": {
+        "identity": {
+          "eyebrow": "Identité",
+          "title": "Vos informations",
+          "description": "Nom, contact et mot de passe."
+        },
+        "consents": {
+          "eyebrow": "Obligatoire",
+          "title": "Vos consentements",
+          "description": "Les deux documents suivants sont obligatoires pour créer votre compte."
+        }
+      },
+      "fullName": {
+        "label": "Nom complet",
+        "placeholder": "Ex. Amina Fotso"
+      },
+      "email": {
+        "label": "Adresse e-mail",
+        "placeholder": "nom@exemple.cm",
+        "hint": "Sert d'identifiant pour la connexion et la récupération de compte."
+      },
+      "phone": {
+        "label": "Numéro de téléphone",
+        "placeholder": "6XX XX XX XX",
+        "hint": "Utilisé pour recevoir les codes de vérification et les alertes."
+      },
+      "password": {
+        "label": "Mot de passe",
+        "placeholder": "••••••••"
+      },
+      "consents": {
+        "legend": "Consentements obligatoires",
+        "terms": "J'accepte les Conditions Générales d'Utilisation",
+        "privacy": "J'accepte la Politique de Traitement des Données Personnelles",
+        "readDocument": "Lire le document"
+      },
+      "submit": "Créer mon compte",
+      "submitting": "Création en cours…",
+      "alreadyAccount": "Vous avez déjà un compte ?",
       "signIn": "Se connecter",
-      "prototypeNotice": "Maquette interactive : le formulaire ne crée pas de compte et n’envoie aucune donnée."
+      "securityNotice": "Vos données sont chiffrées et ne seront jamais partagées sans consentement."
     },
-    "passwordReset": {
-      "title": "Réinitialiser votre mot de passe",
-      "description": "Confirmez votre identité, puis choisissez un nouveau mot de passe.",
-      "requestCode": "Recevoir un code de vérification",
-      "verifyCode": "Vérifier le code",
-      "newPassword": "Nouveau mot de passe",
-      "confirmPassword": "Confirmer le mot de passe",
-      "success": "Votre mot de passe a été réinitialisé."
+    "verify": {
+      "eyebrow": "Verification",
+      "title": "Enter the code",
+      "eyebrowFromLogin": "Activation requise",
+      "titleFromLogin": "Activez votre compte",
+      "description": "A 6-digit code has been sent to you.",
+      "descriptionEmail": "A 6-digit code has been sent to {email}.",
+      "descriptionPhone": "A 6-digit code has been sent to {phone}.",
+      "channels": {
+        "label": "Contact to verify",
+        "email": "Email",
+        "phone": "Phone"
+      },
+      "codeLabel": "Verification code",
+      "submit": "Verify",
+      "submitting": "Verifying…",
+      "wrongContact": "Wrong contact?",
+      "backToRegister": "Back to sign-up",
+      "restartButton": "Restart sign-up",
+      "securityNotice": "Never share this code with anyone.",
+      "countdown": {
+        "remaining": "Expires in {time}",
+        "expired": "Code expired"
+      },
+      "resend": {
+        "button": "Resend code",
+        "cooldown": "Resend in {seconds}s",
+        "sending": "Sending…"
+      }
     },
-    "verification": {
-      "title": "Vérifier votre identité",
-      "code": "Code de vérification",
-      "resendCode": "Renvoyer le code"
+    "verifyContact": {
+      "metadata": {
+        "title": "Vérification du contact",
+        "description": "Saisissez le code à 6 chiffres reçu par e-mail ou SMS pour activer votre compte GUC."
+      }
     },
+    "mfa": {
+      "metadata": {
+        "title": "Vérification en 2 étapes",
+        "description": "Confirmez votre identité avec votre application d'authentification à deux facteurs."
+      },
+      "eyebrow": "Vérification en 2 étapes",
+      "title": "Confirmez votre identité",
+      "description": "Entrez le code à 6 chiffres affiché dans votre application d'authentification.",
+      "codeLabel": "Code de vérification",
+      "submit": "Vérifier",
+      "submitting": "Vérification…",
+      "lostAccess": "Code perdu ?",
+      "backToLogin": "Retour à la connexion",
+      "securityNotice": "Le code change toutes les 30 secondes. Ne le partagez jamais.",
+      "countdown": {
+        "remaining": "Expire dans {time}",
+        "expired": "Code expiré"
+      }
+    },
+    "oauth": {
+      "orContinue": "ou continuer avec",
+      "providers": {
+        "google": "Google",
+        "facebook": "Facebook",
+        "apple": "Apple"
+      },
+      "providersLong": {
+        "google": "Continuer avec Google",
+        "facebook": "Continuer avec Facebook",
+        "apple": "Continuer avec Apple"
+      },
+      "errors": {
+        "noSession": "La session OAuth n'a pas pu être établie. Réessayez.",
+        "sessionInvalid": "Votre session a expiré. Réessayez.",
+        "backendError": "Le service est momentanément indisponible. Réessayez plus tard.",
+        "unexpected": "Une erreur est survenue lors de la connexion. Réessayez.",
+        "disabled": "L’authentification via fournisseurs externes est désactivée. Utilisez email + mot de passe.",
+        "providerUnknown": "Ce fournisseur d’authentification n’est pas disponible."
+      }
+    },
+
+    "forgotPassword": {
+      "metadata": {
+        "title": "Mot de passe oublié",
+        "description": "Réinitialisez votre mot de passe GUC. Recevez un code de vérification par e-mail ou par SMS."
+      },
+      "eyebrow": "Mot de passe oublié",
+      "title": "Récupérez votre compte",
+      "description": "Saisissez l'e-mail ou le numéro associé à votre compte. Nous vous enverrons un code de vérification.",
+      "loading": "Chargement…",
+      "steps": {
+        "request": "Demande",
+        "verify": "Vérification",
+        "newPassword": "Nouveau mot de passe"
+      },
+      "channels": {
+        "label": "Méthode de contact",
+        "email": "E-mail",
+        "phone": "Téléphone"
+      },
+      "email": {
+        "label": "Adresse e-mail",
+        "placeholder": "nom@exemple.cm"
+      },
+      "phone": {
+        "label": "Numéro de téléphone",
+        "placeholder": "6XX XX XX XX"
+      },
+      "submit": "Envoyer le code",
+      "submitting": "Envoi en cours…",
+      "backToLoginPrompt": "Vous vous souvenez ?",
+      "backToLogin": "Retour à la connexion",
+      "securityNotice": "Si un compte correspond, vous recevrez un code. Nous ne confirmons jamais si un compte existe.",
+      "sent": {
+        "eyebrow": "Code envoyé",
+        "title": "Vérifiez votre contact",
+        "descriptionEmail": "Si un compte correspond à {email}, un code de vérification vient d'être envoyé.",
+        "descriptionPhone": "Si un compte correspond au {phone}, un code de vérification vient d'être envoyé.",
+        "enterCode": "Saisir le code",
+        "changeContact": "Changer de contact"
+      }
+    },
+
+    "resetPassword": {
+      "metadata": {
+        "title": "Vérification du code",
+        "description": "Saisissez le code de vérification reçu par e-mail ou SMS pour continuer la réinitialisation de votre mot de passe."
+      },
+      "eyebrow": "Nouveau mot de passe",
+      "title": "Choisissez un nouveau mot de passe",
+      "description": "Choisissez un mot de passe robuste et confirmez-le.",
+      "steps": {
+        "request": "Demande",
+        "verify": "Vérification",
+        "newPassword": "Nouveau mot de passe"
+      },
+      "newPassword": {
+        "label": "Nouveau mot de passe",
+        "placeholder": "••••••••"
+      },
+      "confirmPassword": {
+        "label": "Confirmer le mot de passe",
+        "placeholder": "••••••••",
+        "mismatch": "Les deux mots de passe ne correspondent pas."
+      },
+      "submit": "Réinitialiser",
+      "submitting": "Mise à jour…",
+      "backToLogin": "Retour à la connexion",
+      "securityNotice": "Une fois réinitialisé, toutes vos sessions actives seront déconnectées."
+    },
+    "newPassword": {
+      "metadata": {
+        "title": "Nouveau mot de passe",
+        "description": "Choisissez un nouveau mot de passe sécurisé pour votre compte GUC."
+      }
+    },
+
+    "verifyResetCode": {
+      "eyebrow": "Vérification",
+      "title": "Saisissez le code",
+      "description": "Saisissez le code à 6 chiffres que vous avez reçu.",
+      "steps": {
+        "request": "Demande",
+        "verify": "Vérification",
+        "newPassword": "Nouveau mot de passe"
+      },
+      "descriptionEmail": "Un code à 6 chiffres a été envoyé à {email}.",
+      "descriptionPhone": "Un code à 6 chiffres a été envoyé au {phone}.",
+      "codeLabel": "Code de vérification",
+      "submit": "Vérifier le code",
+      "submitting": "Vérification…",
+      "backToLogin": "Retour à la connexion",
+      "restartButton": "Recommencer la demande",
+      "securityNotice": "Ne partagez jamais ce code avec personne.",
+      "countdown": {
+        "remaining": "Expire dans {time}",
+        "expired": "Code expiré"
+      },
+      "resend": {
+        "button": "Renvoyer le code",
+        "cooldown": "Renvoyer dans {seconds}s",
+        "sending": "Envoi…"
+      }
+    },
+
+    "changePassword": {
+      "eyebrow": "Sécurité",
+      "title": "Changer le mot de passe",
+      "description": "Mettez à jour votre mot de passe. Vos autres sessions actives seront automatiquement déconnectées après validation.",
+      "currentPassword": {
+        "label": "Mot de passe actuel",
+        "placeholder": "••••••••"
+      },
+      "newPassword": {
+        "label": "Nouveau mot de passe",
+        "placeholder": "••••••••"
+      },
+      "confirmPassword": {
+        "label": "Confirmer le nouveau mot de passe",
+        "placeholder": "••••••••",
+        "mismatch": "Les deux mots de passe ne correspondent pas."
+      },
+      "submit": {
+        "change": "Changer le mot de passe",
+        "set": "Définir le mot de passe"
+      },
+      "submitting": "Enregistrement…",
+      "modeSwitch": {
+        "toSet": "Vous n'avez pas encore de mot de passe ?",
+        "toSetAction": "En définir un",
+        "toChange": "Vous avez déjà un mot de passe ?",
+        "toChangeAction": "Le modifier",
+        "autoDetectedSet": "Ce compte n'a pas encore de mot de passe. Définissez-en un ci-dessous.",
+        "autoDetectedChange": "Ce compte a déjà un mot de passe. Saisissez votre mot de passe actuel pour le modifier."
+      },
+      "success": {
+        "firstPassword": "Mot de passe défini. Toutes vos autres sessions ont été déconnectées.",
+        "changed": "Mot de passe modifié. {count, plural, =0 {Aucune autre session déconnectée.} one {1 autre session déconnectée.} other {# autres sessions déconnectées.}}"
+      },
+      "securityNotice": "Choisissez un mot de passe unique que vous n'utilisez nulle part ailleurs."
+    },
+
+    "mfaEnroll": {
+      "page": {
+        "eyebrow": "Sécurité",
+        "title": "Authentification à deux facteurs",
+        "description": "Renforcez la sécurité de votre compte avec un second facteur d'authentification."
+      },
+      "intro": {
+        "eyebrow": "Activer la MFA",
+        "title": "Protégez votre compte",
+        "description": "Utilisez une application d'authentification (Google Authenticator, 1Password, Authy…) pour générer un code à 6 chiffres à chaque connexion.",
+        "benefitTitle": "Pourquoi activer la MFA ?",
+        "benefitDescription": "Même si votre mot de passe est compromis, un attaquant ne pourra pas se connecter sans le code temporaire de votre téléphone.",
+        "start": "Activer la MFA",
+        "starting": "Initialisation…"
+      },
+      "eyebrow": "Configuration MFA",
+      "title": "Scannez le QR code",
+      "description": "Ouvrez votre application d'authentification et scannez le QR code ci-dessous. Vous pouvez aussi saisir le secret manuellement.",
+      "qrAlt": "QR code à scanner avec votre application d'authentification",
+      "manualEntryHint": "Vous ne pouvez pas scanner ? Saisissez ce secret dans votre application :",
+      "codeLabel": "Code à 6 chiffres",
+      "submit": "Vérifier le code",
+      "submitting": "Vérification…",
+      "cancel": "Annuler",
+      "securityNotice": "Une fois la MFA activée, chaque connexion nécessitera un code temporaire.",
+      "done": {
+        "eyebrow": "MFA activée",
+        "title": "Conservez vos codes de secours",
+        "description": "Ces codes à usage unique vous permettront de vous connecter si vous perdez votre téléphone. Chaque code ne peut être utilisé qu'UNE seule fois.",
+        "codesWarning": "Sauvegardez ces codes MAINTENANT. Ils ne seront plus jamais affichés.",
+        "copyAll": "Tout copier",
+        "finish": "J'ai sauvegardé mes codes"
+      }
+    },
+
+    "logout": {
+      "confirmTitle": "Confirmer la déconnexion",
+      "confirmDescription": "Vous serez déconnecté de cet appareil. Vous devrez vous reconnecter pour accéder à votre espace.",
+      "confirmButton": "Se déconnecter",
+      "cancelButton": "Annuler"
+    },
+
     "errors": {
       "invalidCredentials": "Adresse e-mail, téléphone ou mot de passe incorrect.",
+      "invalidEmailCredentials": "Adresse e-mail ou mot de passe incorrect.",
+      "invalidPhoneCredentials": "Numéro de téléphone ou mot de passe incorrect.",
       "requiredField": "Ce champ est obligatoire.",
       "invalidEmail": "Saisissez une adresse e-mail valide.",
+      "invalidPhone": "Saisissez le numéro associé au compte au format international, par exemple +2376XXXXXXXX.",
       "passwordMismatch": "Les mots de passe ne correspondent pas.",
+      "passwordsMismatch": "Les deux mots de passe ne correspondent pas.",
       "invalidLoginIdentifier": "Saisissez un e-mail ou un numéro de téléphone au format international (ex. +237...).",
       "invalidVerificationCode": "Code de vérification invalide. Vérifiez le code puis réessayez.",
       "verificationCodeRequired": "Un code de vérification est requis pour terminer la connexion.",
+      "verificationCodeInvalid": "Code incorrect ou expiré. Vérifiez-le puis réessayez.",
       "tooManyLoginAttempts": "Trop de tentatives. Veuillez patienter avant de réessayer.",
+      "tooManyVerificationAttempts": "Trop de tentatives de vérification. Patientez puis réessayez.",
+      "tooManyResetRequests": "Trop de demandes. Patientez avant de réessayer.",
       "accountUnavailable": "Ce compte est temporairement indisponible. Contactez l’assistance si besoin.",
       "loginFailed": "Connexion impossible. Vérifiez vos identifiants puis réessayez.",
       "serviceUnavailable": "Le service est momentanément indisponible. Réessayez plus tard.",
-      "invalidPhone": "Saisissez le numéro associé au compte au format international, par exemple +2376XXXXXXXX.",
-      "tooManyResetRequests": "Trop de demandes. Patientez avant de réessayer.",
       "requestNotProcessed": "La demande n’a pas pu être traitée. Vérifiez le format puis réessayez.",
       "passwordRequirements": "Le nouveau mot de passe ne respecte pas encore tous les critères.",
-      "passwordsMismatch": "Les deux mots de passe ne correspondent pas.",
-      "tooManyVerificationAttempts": "Trop de tentatives de vérification. Patientez puis réessayez.",
       "passwordWeak": "Le mot de passe ne respecte pas la politique de sécurité.",
-      "verificationCodeInvalid": "Code incorrect ou expiré. Vérifiez-le puis réessayez."
+      "emailTaken": "Cette adresse e-mail est déjà utilisée.",
+      "phoneTaken": "Ce numéro de téléphone est déjà utilisé.",
+      "contactRequired": "Renseignez au moins un e-mail ou un numéro de téléphone.",
+      "fullNameRequired": "Renseignez votre nom complet (2 caractères minimum).",
+      "consentRequired": "Vous devez accepter les deux documents pour créer votre compte.",
+      "consentOutdated": "Une nouvelle version d’un document a été publiée. Relisez et acceptez-la.",
+      "registrationFailed": "La création du compte a échoué. Vérifiez vos informations puis réessayez."
     }
   },
+
   "user": {
     "profile": {
       "title": "Mon profil",
@@ -381,6 +607,9 @@
     "title": "Organisations",
     "switch": "Changer d’organisation",
     "create": "Créer une organisation",
+    "workspaces": "Espaces de travail",
+    "clientSpaces": "Espaces clients",
+    "createOrganization": "Créer une organisation",
     "members": "Membres",
     "invitations": "Invitations",
     "settings": "Paramètres de l’organisation",

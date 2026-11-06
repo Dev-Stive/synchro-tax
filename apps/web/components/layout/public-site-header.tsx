@@ -12,7 +12,7 @@ export async function PublicSiteHeader({
   currentPath = '/',
 }: {
   locale: string;
-  currentPath?: '/login' | '/register' | '/reset-password' | '/';
+  currentPath?: '/login' | '/register' | '/password/reset' | '/';
 }) {
   const t = await getTranslations('navigation');
   const accessibility = await getTranslations('common.accessibility');

@@ -63,7 +63,7 @@ const PERMISSION_CODE_REGEX = /^[a-z_]+\.[a-z_]+$/;
  * create() {}
  *
  * // Au niveau classe (défaut pour toutes les méthodes)
- * @Controller('v1/invoices')
+ * @Controller('invoices')
  * @RequirePermission('invoices.read')
  * export class InvoiceController {
  *   @Get() list() {}                                  // → invoices.read

@@ -156,7 +156,11 @@ export class ConsentStatusItemDto {
   })
   currentVersion!: string;
 
+  /**
+   * Dernière version effectivement acceptée. `null` si aucune acceptation n’a été enregistrée.
+   */
   @ApiPropertyOptional({
+    type: String,
     nullable: true,
     example: '1.0',
     description:
@@ -165,7 +169,17 @@ export class ConsentStatusItemDto {
   })
   latestAcceptedVersion!: string | null;
 
-  @ApiPropertyOptional({ nullable: true, format: 'date-time' })
+  /**
+   * Date et heure de la dernière acceptation enregistrée (UTC). `null` si aucun consentement n’a encore
+   * été accepté.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Date et heure de la dernière acceptation enregistrée (UTC). `null` si aucun consentement n’a encore été accepté.',
+    type: String,
+    nullable: true,
+    format: 'date-time',
+  })
   latestAcceptedAt!: string | null;
 
   @ApiProperty({

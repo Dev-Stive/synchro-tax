@@ -23,11 +23,19 @@
  *   - Ne jamais renvoyer le message PostgreSQL brut au client.
  *   - @Post() exige Idempotency-Key (via IdempotencyInterceptor).
  *   - Pagination : ?limit=50&cursor=xxx, max 200.
- *   - Le organizationId est extrait du path via @Param, jamais du body.
+ *   - Le organizationId est extrait du path via @Param,
+ParseUUIDPipe, jamais du body.
  *
  * Migrations d'origine : 0009_platform
  */
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 
 import { SupportTicketMessagesService } from './support-ticket-messages.service';
@@ -40,7 +48,7 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('support/support-ticket-messages')
-@Controller('v1/support/support-ticket-messages')
+@Controller('support/support-ticket-messages')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class SupportTicketMessagesController {
   constructor(private readonly svc: SupportTicketMessagesService) {}
@@ -55,7 +63,7 @@ export class SupportTicketMessagesController {
   /** Détail par ID. */
   @Get(':id')
   @ApiOperation({ summary: 'Détail' })
-  async get(@Param('id') id: string) {
+  async get(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.findById({} as never, id);
   }
 }

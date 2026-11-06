@@ -1,0 +1,112 @@
+{
+  "common": {
+    "appName": "GUC",
+    "passwordInput": {
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "strengthLabel": "Password strength: {level}",
+      "strengthLevels": {
+        "weak": "Weak",
+        "medium": "Medium",
+        "strong": "Strong"
+      },
+      "rules": {
+        "minimumLength": "At least 12 characters",
+        "uppercase": "One uppercase letter",
+        "lowercase": "One lowercase letter",
+        "number": "One number",
+        "specialCharacter": "One special character"
+      }
+    },
+    "theme": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "empty": "No notifications",
+      "emptyDescription": "You'll be notified when something new arrives.",
+      "viewAll": "View all notifications"
+    },
+    "userMenu": {
+      "loading": "Loading…",
+      "myProfile": "My profile",
+      "preferences": "Preferences",
+      "security": "Security",
+      "logout": "Sign out",
+      "logoutTitle": "Sign out?",
+      "logoutDescription": "You will be signed out of this device. Sign in again to access your data.",
+      "cancel": "Cancel"
+    },
+    "newsletter": {
+      "title": "Stay informed",
+      "description": "Get regulatory updates, new features, and tax alerts delivered directly to your inbox.",
+      "emailPlaceholder": "you@email.cm",
+      "subscribe": "Subscribe",
+      "sending": "Sending…",
+      "comingSoon": "Coming soon",
+      "successTitle": "Thank you!",
+      "successDescription": "Your subscription has been received.",
+      "frequency": "Newsletter · Monthly",
+      "submitError": "We couldn't complete your subscription. Please try again.",
+      "trust": {
+        "noSpam": "No spam",
+        "unsubscribe": "Unsubscribe in one click",
+        "compliance": "GDPR compliant"
+      }
+    },
+    "footer": {
+      "sections": {
+        "navigation": "Navigation",
+        "userSpace": "User space",
+        "support": "Support",
+        "legal": "Legal"
+      },
+      "links": {
+        "home": "Home",
+        "about": "About us",
+        "features": "Features",
+        "marketplace": "Marketplace",
+        "profile": "My profile",
+        "organizations": "My organizations",
+        "consents": "My consents",
+        "preferences": "Preferences",
+        "register": "Create an account",
+        "login": "Sign in",
+        "resetPassword": "Forgot password",
+        "help": "Help center",
+        "documentation": "Documentation",
+        "serviceStatus": "Service status",
+        "contact": "Contact support",
+        "taxSupport": "Tax information",
+        "terms": "Terms of use",
+        "privacy": "Privacy"
+      },
+      "brandDescription": "Guichet Unique du Contribuable — the national taxpayer platform under the authority of MINFI and the Directorate General of Taxation of Cameroon.",
+      "taxCodeBadge": "CGI 2025",
+      "securityBadge": "ANTIC SECURED",
+      "contactTitle": "MINFI assistance",
+      "freePhone": "8200 (toll-free)",
+      "nationalIdentity": "Republic of Cameroon · CEMAC"
+    }
+  },
+  "organizations": {
+    "workspaces": "Workspaces",
+    "clientSpaces": "Client spaces",
+    "createOrganization": "Create an organization"
+  },
+  "apiErrors": {
+    "requestNotProcessed": "The request could not be processed. Check the information and try again.",
+    "notFound": "The requested resource could not be found.",
+    "conflict": "This action cannot be completed in the current state.",
+    "rateLimited": "Too many requests. Please wait before trying again.",
+    "serviceUnavailable": "The service is temporarily unavailable. Please try again later."
+  },
+  "auth": {
+    "errors": {
+      "invalidEmailCredentials": "Incorrect email address or password.",
+      "invalidPhoneCredentials": "Incorrect phone number or password."
+    }
+  }
+}

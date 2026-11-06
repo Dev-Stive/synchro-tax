@@ -1,18 +1,217 @@
+/**
+ * Rôle : **Dialog de confirmation** — wrapper de `AlertDialog` shadcn
+ * pour les actions destructives ou irréversibles (suppression, logout,
+ * révocation de session, désinstallation). Force l'utilisateur à
+ * confirmer AVANT d'exécuter l'action.
+ *
+ * **2 variantes de ton** :
+ *
+ *   1. **`variant="default"`** — action neutre / positive (confirmer
+ *      une publication, valider une écriture). Bouton primaire bleu.
+ *
+ *   2. **`variant="destructive"`** — action destructrice (supprimer,
+ *      révoquer, désactiver). Bouton rouge `destructive` + icône
+ *      alerte. À utiliser SYSTÉMATIQUEMENT pour les actions qui
+ *      suppriment des données ou révoquent des accès.
+ *
+ * ⚠️ **`isPending` gèle les boutons** — pendant que la mutation
+ *    s'exécute, les deux boutons sont `disabled` et le bouton
+ *    primaire affiche un spinner. Évite le double-submit.
+ *
+ * ⚠️ **Le dialog ne ferme PAS automatiquement** — la décision de
+ *    fermer appartient au caller (`onConfirm` async → fermer dans
+ *    `onSuccess`). Sinon un échec backend fermerait le dialog et
+ *    l'utilisateur ne saurait pas que l'action a échoué. Pattern :
+ *    ```tsx
+ *    const [open, setOpen] = useState(false);
+ *    const delete = useDelete();
+ *    <ConfirmDialog
+ *      open={open}
+ *      onOpenChange={setOpen}
+ *      onConfirm={() => delete.mutate(id, { onSuccess: () => setOpen(false) })}
+ *      isPending={delete.isPending}
+ *      title="Supprimer cet élément ?"
+ *      description="Cette action est irréversible."
+ *      variant="destructive"
+ *    />
+ *    ```
+ *
+ * ⚠️ **`confirmLabel` — action-spécifique** — ne PAS laisser
+ *    « Confirmer » par défaut. Passer le verbe de l'action
+ *    (« Supprimer », « Révoquer », « Déconnecter »). Améliore la
+ *    sécurité perçue et réduit les erreurs.
+ *
+ * ⚠️ **Accessibilité** — `AlertDialog` shadcn gère `role="alertdialog"`,
+ *    `aria-labelledby`, `aria-describedby`, piège de focus, `Escape`
+ *    et clic hors dialog. **Ne PAS réimplémenter** — utiliser
+ *    `AlertDialog` + cette wrapper.
+ *
+ * Dépend de :
+ *   - `@workspace/ui/components/alert-dialog` (`AlertDialog`,
+ *     `AlertDialogContent`, `AlertDialogHeader`, `AlertDialogTitle`,
+ *     `AlertDialogDescription`, `AlertDialogFooter`,
+ *     `AlertDialogCancel`, `AlertDialogAction`)
+ *   - `@hugeicons/react` (`HugeiconsIcon`) + `@hugeicons/core-free-icons`
+ *     (`Alert02Icon`, `Loading03Icon`)
+ *   - `@workspace/ui/components/button` (`Button`)
+ *   - `@workspace/ui/lib/utils` (`cn`)
+ *
+ * Utilisé par :
+ *   - `features/auth/components/unlink-oauth-button.tsx` — délier provider
+ *   - `features/auth/components/revoke-session-button.tsx` — révoquer session
+ *   - `features/auth/components/logout-button.tsx` — confirmer logout
+ *   - `features/invoicing/components/delete-invoice-button.tsx`
+ *   - Toute action destructive du projet
+ *
+ * Migrations d'origine : aucune (composant UI pur).
+ */
+
 'use client';
 
-/**
- * Rôle : Dialog de confirmation pour actions sensibles.
- *
- * À implémenter :
- *   - export function ConfirmDialog({ open, onConfirm, onCancel, title, description })
- */
+import { Alert02Icon, Loading03Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import type { ReactNode } from 'react';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@workspace/ui/components/alert-dialog';
+import { cn } from '@workspace/ui/lib/utils';
+
+// ════════════════════════════════════════════════════════════════════════════
+// TYPES
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Ton visuel de l'action. */
+export type ConfirmDialogVariant = 'default' | 'destructive';
+
+/**
+ * Props du `<ConfirmDialog>`.
+ */
 export interface ConfirmDialogProps {
-  children?: ReactNode;
+  /** Contrôle l'ouverture (controlled). */
+  open: boolean;
+  /** Callback d'ouverture/fermeture (Escape, clic hors dialog, X). */
+  onOpenChange: (open: boolean) => void;
+  /** Callback du bouton « Confirmer ». Retourne une Promise (async). */
+  onConfirm: () => void | Promise<void>;
+  /** Titre principal (obligatoire — `aria-labelledby`). */
+  title: string;
+  /** Description optionnelle — conséquence de l'action. */
+  description?: ReactNode;
+  /** Libellé du bouton primaire (défaut `'Confirmer'`). */
+  confirmLabel?: string;
+  /** Libellé du bouton secondaire (défaut `'Annuler'`). */
+  cancelLabel?: string;
+  /** Ton visuel (défaut `'default'`). */
+  variant?: ConfirmDialogVariant;
+  /** `true` pendant la mutation — désactive les boutons + spinner. */
+  isPending?: boolean;
+  /** Classe CSS additionnelle sur `AlertDialogContent`. */
+  className?: string;
 }
 
-/** Composant ConfirmDialog — squelette à compléter. */
-export function ConfirmDialog({ children }: ConfirmDialogProps) {
-  return <div data-component="confirm-dialog">{children}</div>;
+// ════════════════════════════════════════════════════════════════════════════
+// COMPOSANT
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Dialog de confirmation pour actions destructives.
+ *
+ * @example Supprimer une session
+ *   ```tsx
+ *   const [open, setOpen] = useState(false);
+ *   const revoke = useRevokeSession();
+ *   <Button variant="destructive" onClick={() => setOpen(true)}>
+ *     Révoquer
+ *   </Button>
+ *   <ConfirmDialog
+ *     open={open}
+ *     onOpenChange={setOpen}
+ *     onConfirm={() => revoke.mutate(id, { onSuccess: () => setOpen(false) })}
+ *     isPending={revoke.isPending}
+ *     title="Révoquer cette session ?"
+ *     description="L'appareil sera déconnecté immédiatement."
+ *     confirmLabel="Révoquer"
+ *     variant="destructive"
+ *   />
+ *   ```
+ *
+ * @example Confirmer une action positive
+ *   ```tsx
+ *   <ConfirmDialog
+ *     open={open}
+ *     onOpenChange={setOpen}
+ *     onConfirm={handlePublish}
+ *     title="Publier cette facture ?"
+ *     description="Elle sera visible par le client et ne pourra plus être modifiée."
+ *     confirmLabel="Publier"
+ *     variant="default"
+ *   />
+ *   ```
+ */
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+  title,
+  description,
+  confirmLabel = 'Confirmer',
+  cancelLabel = 'Annuler',
+  variant = 'default',
+  isPending = false,
+  className,
+}: ConfirmDialogProps) {
+  const isDestructive = variant === 'destructive';
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent className={cn(className)}>
+        <AlertDialogHeader>
+          {isDestructive && (
+            <div
+              className="bg-destructive/10 text-destructive mb-2 flex size-10 items-center justify-center rounded-full"
+              aria-hidden="true"
+            >
+              <HugeiconsIcon icon={Alert02Icon} className="size-5" />
+            </div>
+          )}
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isPending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={(e) => {
+              // Empêche la fermeture automatique — le caller décide
+              // (onConfirm peut échouer, on veut garder le dialog ouvert).
+              e.preventDefault();
+              void onConfirm();
+            }}
+            disabled={isPending}
+            className={cn(
+              isDestructive && 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+            )}
+          >
+            {isPending && (
+              <HugeiconsIcon
+                icon={Loading03Icon}
+                className="size-4 motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+            )}
+            {confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }
+
+ConfirmDialog.displayName = 'ConfirmDialog';

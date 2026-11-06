@@ -5,17 +5,26 @@
  *
  * Dépend de :
  *   - apps/api/src/config/configuration.ts (namespace `observability`)
- *   - apps/api/src/common/i18n/i18n.service.ts (`errors.<slug>.title`
- *     et `errors.<slug>.detail` dans `messages/*.json`)
+ *   - apps/api/src/common/i18n/i18n.service.ts (`errors.<slug>.title`,
+ *     `errors.<code>.title`, `errors.<code>.detail`,
+ *     `errors.validation.<code>.detail` dans `messages/*.json`)
  *   - apps/api/src/common/decorators/current-context.decorator.ts
  *     (type `RequestContext` pour lire `user.locale`)
  *
  * À respecter :
  *   - Type URI : https://guc.cm/errors/<slug> (stable, non traduit).
  *   - `code` : identifiant stable, non traduit (le frontend peut mapper).
- *   - `title` : traduit via `errors.<slug>.title` (fallback hardcodé).
- *   - `detail` : traduit par code métier lorsqu'une clé existe, sinon
- *     par type/statut HTTP afin de ne pas exposer un texte d'une autre langue.
+ *   - `title` : traduit dans l'ordre code → slug → statut HTTP
+ *     (fallback hardcodé du `ProblemDetail` fourni par l'exception).
+ *   - `detail` : traduit dans l'ordre code → slug → statut HTTP
+ *     **UNIQUEMENT si le `detail` courant est générique** (undefined,
+ *     `DEFAULT_DETAILS`, ou texte HTTP anglais). Un message métier
+ *     spécifique (ex. « Le code saisi est incorrect ») est **préservé** —
+ *     c'est le use-case qui doit fournir un `code` traduisible pour
+ *     que le filtre le remplace.
+ *   - Field errors (`errors[]`) : chaque `message` est traduit via
+ *     `errors.validation.<code>.detail` (fallback
+ *     `errors.validation.invalid-field.detail`).
  *   - Stack en dev uniquement (`observability.nodeEnv !== 'production'`).
  *   - Enregistré via `APP_FILTER` (voir `CommonModule`).
  */
@@ -35,6 +44,7 @@ import type { Request, Response } from 'express';
 import type { AppConfiguration } from '../../config/configuration';
 import type { RequestContext } from '../decorators/current-context.decorator';
 import { I18nService } from '../i18n/i18n.service';
+import { sanitizeDbMessage } from '../../database/tenant-context';
 
 /**
  * Structure d'une réponse d'erreur RFC 9457 (problem+json).
@@ -60,6 +70,19 @@ export interface ProblemDetail {
   errors?: Array<{ path: string; code: string; message: string }>;
   /** Stack trace — jamais exposée en production. */
   stack?: string;
+  /** ⚠️ Signale que le 401 vient d'un MFA manquant — pas d'identifiants invalides. */
+  requiresMfa?: boolean;
+  /**
+   * Challenge token HMAC signé — présent UNIQUEMENT quand
+   * `code === 'auth.mfa_required'`. À transmettre tel quel à
+   * `POST /v1/auth/mfa/challenge` avec `{ totpCode }` OU
+   * `{ recoveryCode }`. TTL 5 min.
+   *
+   * ⚠️ **Ne PAS logger ni stocker ce token** — il vaut un mot de passe
+   *    temporaire (permet de valider un TOTP sans re-fournir le mot de
+   *    passe pendant 5 min).
+   */
+  challengeToken?: string;
 }
 
 /**
@@ -131,6 +154,12 @@ export const SQLSTATE_TO_HTTP: Record<
   },
 };
 
+/**
+ * Slug par défaut dérivé du code HTTP — utilisé comme fallback
+ * intermédiaire quand ni `code` ni `slug` (du `type`) ne fournit de
+ * traduction. Évite de dupliquer la table dans `localizeProblem` et
+ * `fromHttpResponse`.
+ */
 const ERROR_SLUG_BY_STATUS: Readonly<Record<number, string>> = {
   400: 'bad-request',
   401: 'unauthorized',
@@ -146,6 +175,28 @@ const ERROR_SLUG_BY_STATUS: Readonly<Record<number, string>> = {
   500: 'internal-error',
   503: 'service-unavailable',
 };
+
+/**
+ * Détails par défaut utilisés quand un `ProblemDetail` est construit
+ * sans message spécifique. Ces textes sont **traduits** via
+ * `errors.<slug>.detail` (ou `errors.<code>.detail` si `code` fourni).
+ *
+ * ⚠️ La détection se fait par valeur exacte : un `detail` qui n'est
+ *    pas dans ce set **N'EST PAS** remplacé par la traduction du statut
+ *    — c'est la garantie qu'un message métier custom (ex. « Le code
+ *    saisi est incorrect ou expiré. ») n'est jamais écrasé par un
+ *    fallback générique.
+ */
+const DEFAULT_DETAILS: ReadonlySet<string> = new Set([
+  'Voir les logs serveur pour le détail.',
+  'Une erreur interne est survenue.',
+  'Un ou plusieurs champs sont invalides.',
+  'Le corps de la requête contient des champs invalides.',
+  'Les paramètres de requête contiennent des champs invalides.',
+  'Les paramètres de route contiennent des champs invalides.',
+  'Fournissez au moins un email ou un téléphone.',
+  'Veuillez patienter avant de réessayer.',
+]);
 
 /** Génère l'URL de type RFC 9457 pour un slug donné. */
 export function problemType(slug: string): string {
@@ -173,7 +224,7 @@ export function createProblem(
  *   3. Error + code  → SQLSTATE mappé via SQLSTATE_TO_HTTP
  *   4. Autre Error   → 500 (message générique en production)
  *   5. Unknown       → 500
- *   6. Localisation  → `title` et `detail` traduits via `I18nService`
+ *   6. Localisation  → `title`, `detail`, et `errors[].message` traduits
  *
  * ⚠️ Injecté via `APP_FILTER` dans `CommonModule` — jamais instancié
  * manuellement dans `main.ts`.
@@ -182,11 +233,7 @@ export function createProblem(
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
-
-  /** Environnement d'exécution (contrôle stack trace et detail 500). */
   private readonly nodeEnv: 'development' | 'test' | 'production';
-
-  /** Locale de fallback si aucune information n'est disponible. */
   private readonly defaultLocale: string;
 
   constructor(
@@ -205,18 +252,16 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const correlationId = this.resolveCorrelationId(req);
     const instance = req.originalUrl || req.url;
 
-    // 1. Construire le ProblemDetail (textes par défaut en français)
     const problem = this.toProblem(exception, instance, correlationId);
-
-    // 2. Localiser `title` et `detail` selon la locale de l'utilisateur
     const locale = this.resolveLocale(req);
     this.localizeProblem(problem, locale);
 
-    // 3. Logger (5xx ERROR, 4xx WARN) — le message PG brut reste ici
     if (problem.status >= 500) {
       this.logger.error(
         `[${correlationId}] ${req.method} ${instance} → ${problem.status} (${problem.type}) [locale=${locale}]`,
-        exception instanceof Error ? exception.stack : undefined,
+        exception instanceof Error
+          ? sanitizeDbMessage(exception.stack ?? '')
+          : undefined,
       );
     } else if (problem.status >= 400) {
       this.logger.warn(
@@ -224,7 +269,6 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       );
     }
 
-    // 4. Stack en dev uniquement
     if (this.nodeEnv !== 'production' && exception instanceof Error) {
       problem.stack = exception.stack;
     }
@@ -237,21 +281,29 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Résout la locale de l'utilisateur pour cette requête.
+   * Résout la locale de l'utilisateur.
    *
-   * Ordre de priorité :
-   *   1. `Accept-Language` — reflète la langue de la page courante.
-   *   2. `request.context.user.locale` — préférence du compte si aucun
-   *      en-tête valide n'est fourni.
-   *   3. `DEFAULT_LOCALE` (`fr`) — fallback final.
+   * Priorité :
+   *   1. `Accept-Language` — parsing complet avec q-values, validé contre
+   *      `i18n.getSupportedLocales()`. Reflète la langue de la page
+   *      courante (ce que le frontend envoie réellement).
+   *   2. `request.context.user.locale` — préférence du compte, si l'en-tête
+   *      ne matche aucune locale supportée.
+   *   3. `defaultLocale` (`fr`) — fallback final.
    *
-   * ⚠️ Ne fait AUCUN appel DB : `user.locale` est déjà dans le contexte
-   * posé par `SessionGuard`. Un filtre ne doit jamais déclencher de I/O.
+   * ⚠️ **Pourquoi Accept-Language d'abord** — le header est envoyé par
+   *    le navigateur pour chaque requête ; il reflète la langue dans
+   *    laquelle l'UI est RÉELLEMENT affichée. `user.locale` est la
+   *    préférence stockée du compte, mais peut différer si l'utilisateur
+   *    utilise un autre appareil/langue temporairement.
+   *
+   * ⚠️ Aucun appel DB — `context.user.locale` est déjà chargé par
+   *    `SessionGuard`. Un filtre ne doit jamais déclencher de I/O.
    */
   private resolveLocale(req: Request): string {
     const accept = req.headers['accept-language'];
     if (typeof accept === 'string' && accept.length > 0) {
-      const supportedLocales = this.i18n.getSupportedLocales();
+      const supported = this.i18n.getSupportedLocales();
       const preferred = accept
         .split(',')
         .map((entry, index) => {
@@ -264,9 +316,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         .filter(({ tag, q }) => tag.length > 0 && q > 0 && q <= 1)
         .sort((a, b) => b.q - a.q || a.index - b.index)
         .map(({ tag }) => tag.split('-')[0]?.toLowerCase())
-        .find((locale) =>
-          supportedLocales.some((supported) => supported === locale),
-        );
+        .find((locale) => supported.some((s) => s === locale));
       if (preferred) return preferred;
     }
 
@@ -281,16 +331,22 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 
   /**
-   * Localise le titre et le détail avec le code métier, puis le type ou
-   * statut HTTP comme fallback. Les codes et chemins restent inchangés.
+   * Localise `title`, `detail`, et chaque `errors[].message`.
    *
-   * Clés i18n attendues (à ajouter dans `messages/*.json`) :
-   *   - `errors.<slug>.title`  (string)
-   *   - `errors.<slug>.detail` (string)
+   * **Title** — ordre : `code` → `slug` → statut HTTP → fallback hardcodé.
+   *   Ex. : `code: 'auth.email_taken'` → `errors.auth.email_taken.title`
+   *   si présent, sinon `errors.unique-violation.title` (slug), sinon
+   *   `errors.conflict.title` (status), sinon le title de l'exception.
    *
-   * Les détails métier non traduits sont remplacés par le détail générique
-   * du statut HTTP. Les messages avec une clé stable utilisent
-   * `errors.<code>.title/detail`.
+   * **Detail** — n'est remplacé QUE si le détail courant est générique
+   * (undefined, `DEFAULT_DETAILS`, ou texte HTTP anglais). Un message
+   * métier custom (« Le code saisi est incorrect ») est préservé —
+   * l'override silencieux était un bug dans la version partenaire.
+   *   Ordre de remplacement : `code` → `slug` → statut HTTP.
+   *
+   * **Field errors** — chaque `message` est traduit via
+   * `errors.validation.<code>.detail`, fallback
+   * `errors.validation.invalid-field.detail`.
    */
   private localizeProblem(problem: ProblemDetail, locale: string): void {
     const slug = this.slugFromType(problem.type);
@@ -300,39 +356,41 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         ? `errors.${problem.code}`
         : null;
 
+    // ── Title — ordre code → slug → statut → fallback ─────────────────
     const codeTitle = codeKey
       ? this.i18n.translateOrNull(`${codeKey}.title`, locale)
       : null;
     const slugTitle = slug
       ? this.i18n.translateOrNull(`errors.${slug}.title`, locale)
       : null;
-    const statusTitle = statusSlug
-      ? this.i18n.translateOrNull(`errors.${statusSlug}.title`, locale)
-      : null;
+    const statusTitle = this.i18n.translateOrNull(
+      `errors.${statusSlug}.title`,
+      locale,
+    );
     problem.title = codeTitle ?? slugTitle ?? statusTitle ?? problem.title;
 
-    const codeDetail = codeKey
-      ? this.i18n.translateOrNull(`${codeKey}.detail`, locale)
-      : null;
-    const keyedDetail =
-      problem.detail && /^[a-z][a-z0-9_.]+$/.test(problem.detail)
-        ? this.i18n.translateOrNull(`errors.${problem.detail}`, locale)
-        : null;
-    const statusDetail = statusSlug
-      ? this.i18n.translateOrNull(`errors.${statusSlug}.detail`, locale)
-      : null;
-    const slugDetail = slug
-      ? this.i18n.translateOrNull(`errors.${slug}.detail`, locale)
-      : null;
+    // ── Detail — override UNIQUEMENT si courant est générique ─────────
+    const isGenericDetail =
+      problem.detail === undefined ||
+      DEFAULT_DETAILS.has(problem.detail) ||
+      problem.detail === HttpStatus[problem.status];
 
-    if (codeDetail !== null) {
-      problem.detail = codeDetail;
-    } else if (keyedDetail !== null) {
-      problem.detail = keyedDetail;
-    } else {
-      problem.detail = slugDetail ?? statusDetail ?? problem.detail;
+    if (isGenericDetail) {
+      const codeDetail = codeKey
+        ? this.i18n.translateOrNull(`${codeKey}.detail`, locale)
+        : null;
+      const slugDetail = slug
+        ? this.i18n.translateOrNull(`errors.${slug}.detail`, locale)
+        : null;
+      const statusDetail = this.i18n.translateOrNull(
+        `errors.${statusSlug}.detail`,
+        locale,
+      );
+      problem.detail =
+        codeDetail ?? slugDetail ?? statusDetail ?? problem.detail;
     }
 
+    // ── Field errors — traduction individuelle ────────────────────────
     for (const fieldError of problem.errors ?? []) {
       const localizedMessage =
         this.i18n.translateOrNull(
@@ -364,7 +422,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // CONSTRUCTION DU PROBLEMDETAIL (inchangé sauf indent)
+  // CONSTRUCTION DU PROBLEMDETAIL
   // ══════════════════════════════════════════════════════════════════════════
 
   /** Extrait un identifiant de corrélation stable (header ou généré). */
@@ -443,6 +501,20 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return problem;
     }
 
+    // 3bis. Erreurs réseau pg (connect timeout, DNS, refus…) — pas de SQLSTATE
+    if (this.isNetworkError(exception)) {
+      const problem = createProblem(
+        HttpStatus.SERVICE_UNAVAILABLE, // 503, pas 500
+        'service-unavailable',
+        'Service indisponible',
+        'Le service est momentanément indisponible. Réessayez plus tard.',
+      );
+      problem.code = 'db.unavailable';
+      problem.instance = instance;
+      problem.correlationId = correlationId;
+      return problem;
+    }
+
     // 4. Error générique
     if (exception instanceof Error) {
       const problem = createProblem(
@@ -451,7 +523,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         'Erreur interne',
         this.nodeEnv === 'production'
           ? 'Une erreur interne est survenue.'
-          : exception.message,
+          : sanitizeDbMessage(exception.message), // ← ajouter sanitize
       );
       problem.instance = instance;
       problem.correlationId = correlationId;
@@ -513,6 +585,29 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       e !== null &&
       typeof (e as { code?: unknown }).code === 'string' &&
       /^[0-9A-Z]{5}$/.test((e as { code: string }).code)
+    );
+  }
+
+  private static readonly NETWORK_CODES = new Set([
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'ECONNREFUSED',
+    'ECONNRESET',
+    'ETIMEDOUT',
+    'EHOSTUNREACH',
+    'ENETUNREACH',
+    'EPIPE',
+    '28P01',
+    '3D000',
+    '57P03', // auth/db indispo — aussi pertinents
+  ]);
+
+  private isNetworkError(e: unknown): e is { code: string; message: string } {
+    return (
+      typeof e === 'object' &&
+      e !== null &&
+      typeof (e as { code?: unknown }).code === 'string' &&
+      ProblemDetailsFilter.NETWORK_CODES.has((e as { code: string }).code)
     );
   }
 }

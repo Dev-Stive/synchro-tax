@@ -55,6 +55,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -215,7 +216,7 @@ export class PlatformUsersController {
   @ApiResponse({ status: 404, description: 'Utilisateur introuvable' })
   async get(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<UserResponseClass> {
     return this.users.findById(ctx, id);
   }
@@ -249,7 +250,7 @@ export class PlatformUsersController {
   @ApiResponse({ status: 409, description: 'Email ou téléphone déjà utilisé' })
   async update(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateUserSchema)) body: UpdateUserDto,
   ): Promise<UserResponseClass> {
     return this.users.update(ctx, id, body);
@@ -284,7 +285,7 @@ export class PlatformUsersController {
   @ApiResponse({ status: 404, description: 'Utilisateur introuvable' })
   async changeStatus(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(ChangeUserStatusSchema))
     body: ChangeUserStatusDto,
   ): Promise<UserResponseClass> {
@@ -315,7 +316,7 @@ export class PlatformUsersController {
   @ApiResponse({ status: 404, description: 'Utilisateur introuvable' })
   async anonymize(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(AnonymizeUserSchema)) body: AnonymizeUserDto,
   ): Promise<UserResponseClass> {
     return this.users.anonymize(ctx, id, body);

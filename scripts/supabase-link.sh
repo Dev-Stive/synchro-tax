@@ -17,18 +17,20 @@ if [ -z "$REF" ] && [ -f database/.env ]; then
 fi
 [ -n "$REF" ] || { echo "✗ SUPABASE_PROJECT_REF manquant dans .env" >&2; exit 1; }
 
-cd database
+echo "[supabase] export des migrations vers infrastructure/supabase..."
+if [ -x database/scripts/export_supabase.sh ]; then
+  bash database/scripts/export_supabase.sh
+fi
+
+cd infrastructure/supabase
 
 echo "[supabase] lien vers le projet $REF..."
 supabase link --project-ref "$REF"
 
-echo "[supabase] export des migrations vers infrastructure/supabase..."
-if [ -x scripts/export_supabase.sh ]; then
-  bash scripts/export_supabase.sh
-fi
+
 
 echo "[supabase] push des migrations..."
-supabase db push
+supabase db push --remote --include-all
 
 cat <<EOF
 

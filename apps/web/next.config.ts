@@ -21,8 +21,12 @@
 
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { env } from '@/lib/types/env';
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
+
+const REFERENCE_COUNTRIES_SOURCE =
+  'https://raw.githubusercontent.com/mledoze/countries/master/countries.json';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@workspace/ui'],
@@ -30,8 +34,21 @@ const nextConfig: NextConfig = {
   experimental: {
     globalNotFound: true,
   },
+
+  async rewrites() {
+    return [
+      {
+        source: '/api/reference/countries',
+        destination: REFERENCE_COUNTRIES_SOURCE,
+      },
+    ];
+  },
+
   images: {
-    remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com' }],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+      { protocol: 'https', hostname: new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname },
+    ],
   },
 };
 

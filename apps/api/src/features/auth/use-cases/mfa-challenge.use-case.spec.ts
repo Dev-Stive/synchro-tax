@@ -59,6 +59,7 @@ describe('MfaChallengeUseCase', () => {
     userAgent: 'Mozilla/5.0',
     deviceId: null,
     ttlSeconds: 86_400,
+    organizationId: null,
   };
 
   it('aucun code → 400', async () => {

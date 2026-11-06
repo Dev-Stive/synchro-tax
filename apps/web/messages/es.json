@@ -1,1 +1,112 @@
-{ "common": { "appName": "GUC" } }
+{
+  "common": {
+    "appName": "GUC",
+    "passwordInput": {
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
+      "strengthLabel": "Seguridad de la contraseña: {level}",
+      "strengthLevels": {
+        "weak": "Débil",
+        "medium": "Media",
+        "strong": "Fuerte"
+      },
+      "rules": {
+        "minimumLength": "Al menos 12 caracteres",
+        "uppercase": "Una letra mayúscula",
+        "lowercase": "Una letra minúscula",
+        "number": "Un número",
+        "specialCharacter": "Un carácter especial"
+      }
+    },
+    "theme": {
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Sistema"
+    },
+    "notifications": {
+      "title": "Notificaciones",
+      "empty": "No hay notificaciones",
+      "emptyDescription": "Recibirás un aviso cuando haya novedades.",
+      "viewAll": "Ver todas las notificaciones"
+    },
+    "userMenu": {
+      "loading": "Cargando…",
+      "myProfile": "Mi perfil",
+      "preferences": "Preferencias",
+      "security": "Seguridad",
+      "logout": "Cerrar sesión",
+      "logoutTitle": "¿Cerrar sesión?",
+      "logoutDescription": "Se cerrará tu sesión en este dispositivo. Vuelve a iniciarla para acceder a tus datos.",
+      "cancel": "Cancelar"
+    },
+    "newsletter": {
+      "title": "Mantente al día",
+      "description": "Recibe novedades normativas, nuevas funciones y alertas fiscales directamente en tu correo.",
+      "emailPlaceholder": "tu@email.cm",
+      "subscribe": "Suscribirse",
+      "sending": "Enviando…",
+      "comingSoon": "Próximamente",
+      "successTitle": "¡Gracias!",
+      "successDescription": "Tu suscripción se ha registrado.",
+      "frequency": "Boletín · Mensual",
+      "submitError": "No se pudo completar la suscripción. Inténtalo de nuevo.",
+      "trust": {
+        "noSpam": "Sin correo no deseado",
+        "unsubscribe": "Cancelar en un clic",
+        "compliance": "Conforme al RGPD"
+      }
+    },
+    "footer": {
+      "sections": {
+        "navigation": "Navegación",
+        "userSpace": "Espacio de usuarios",
+        "support": "Asistencia",
+        "legal": "Información legal"
+      },
+      "links": {
+        "home": "Inicio",
+        "about": "Acerca de",
+        "features": "Funciones",
+        "marketplace": "Marketplace",
+        "profile": "Mi perfil",
+        "organizations": "Mis organizaciones",
+        "consents": "Mis consentimientos",
+        "preferences": "Preferencias",
+        "register": "Crear una cuenta",
+        "login": "Iniciar sesión",
+        "resetPassword": "Olvidé mi contraseña",
+        "help": "Centro de ayuda",
+        "documentation": "Documentación",
+        "serviceStatus": "Estado del servicio",
+        "contact": "Contactar con asistencia",
+        "taxSupport": "Información fiscal",
+        "terms": "Condiciones de uso",
+        "privacy": "Privacidad"
+      },
+      "brandDescription": "Guichet Unique du Contribuable — plataforma nacional bajo la autoridad del MINFI y de la Dirección General de Impuestos de Camerún.",
+      "taxCodeBadge": "CGI 2025",
+      "securityBadge": "ANTIC SECURED",
+      "contactTitle": "Asistencia MINFI",
+      "freePhone": "8200 (gratuito)",
+      "nationalIdentity": "República de Camerún · CEMAC"
+    }
+  },
+  "organizations": {
+    "workspaces": "Espacios de trabajo",
+    "clientSpaces": "Espacios de clientes",
+    "createOrganization": "Crear una organización"
+  },
+  "apiErrors": {
+    "requestNotProcessed": "No se pudo procesar la solicitud. Compruebe los datos e inténtelo de nuevo.",
+    "notFound": "No se encontró el recurso solicitado.",
+    "conflict": "No se puede completar esta acción en el estado actual.",
+    "rateLimited": "Demasiadas solicitudes. Espere antes de volver a intentarlo.",
+    "serviceUnavailable": "El servicio no está disponible temporalmente. Inténtelo más tarde."
+  },
+  "auth": {
+    "errors": {
+      "invalidEmailCredentials": "El correo electrónico o la contraseña son incorrectos.",
+      "invalidPhoneCredentials": "El número de teléfono o la contraseña son incorrectos."
+    }
+  }
+}

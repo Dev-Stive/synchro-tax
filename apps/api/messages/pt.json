@@ -110,6 +110,46 @@
     "statement-timeout": {
       "title": "Consulta cancelada (tempo excedido)",
       "detail": "A consulta excedeu o tempo máximo de execução permitido na base de dados. Reduza o volume tratado ou contacte o suporte se a consulta tiver de ser concluída."
+    },
+    "auth": {
+      "contact_required": {
+        "title": "É necessário um contacto",
+        "detail": "Forneça pelo menos um endereço de e-mail ou um número de telefone."
+      }
+    },
+    "validation": {
+      "invalid-field": {
+        "title": "Campo inválido",
+        "detail": "Verifique o valor introduzido."
+      },
+      "invalid_type": {
+        "title": "Tipo de valor inválido",
+        "detail": "Verifique o tipo de valor esperado."
+      },
+      "invalid_format": {
+        "title": "Formato inválido",
+        "detail": "Verifique o formato do valor introduzido."
+      },
+      "invalid_value": {
+        "title": "Valor inválido",
+        "detail": "Escolha um valor permitido."
+      },
+      "too_small": {
+        "title": "Valor demasiado pequeno",
+        "detail": "O valor introduzido é inferior ao mínimo permitido."
+      },
+      "too_big": {
+        "title": "Valor demasiado grande",
+        "detail": "O valor introduzido excede o máximo permitido."
+      },
+      "unrecognized_keys": {
+        "title": "Campo não reconhecido",
+        "detail": "Remova os campos que não são aceites."
+      },
+      "custom": {
+        "title": "Valor inválido",
+        "detail": "Verifique os requisitos de preenchimento."
+      }
     }
   }
 }

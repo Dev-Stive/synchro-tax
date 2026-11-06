@@ -88,4 +88,29 @@ export class MyOrganizationsRepository extends SqlRepository {
       [userId],
     );
   }
+
+  /**
+   * Charge les IDs des organisations accessibles à l'utilisateur (staff
+   * ou client/fournisseur), SANS joindre `organizations` — donc RLS-safe
+   * même avec `ctx.organizationIds = []` :
+   *   - `organization_memberships` : policy `user_id = app.user_id`
+   *   - `business_parties` : policy `user_id = app.user_id`
+   *
+   * Utilisé par `MyOrganizationsService.list()` pour peupler
+   * `ctx.organizationIds` avant le JOIN dans `listForUser()`.
+   */
+  async listUserOrgIds(ctx: TenantContext, userId: string): Promise<string[]> {
+    const rows = await this.query<{ organizationId: string }>(
+      ctx,
+      `SELECT DISTINCT organization_id AS "organizationId"
+         FROM organization_memberships
+        WHERE user_id = $1 AND status = 'active'
+       UNION
+       SELECT DISTINCT organization_id AS "organizationId"
+         FROM business_parties
+        WHERE user_id = $1 AND archived_at IS NULL`,
+      [userId],
+    );
+    return rows.map((r) => r.organizationId);
+  }
 }

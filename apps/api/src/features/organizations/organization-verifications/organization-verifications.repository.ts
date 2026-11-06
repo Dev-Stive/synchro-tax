@@ -1,93 +1,205 @@
 /**
- * Rôle : Dépôt SQL de la table `organization_verifications` (feature organizations). Seul point d'accès à la table depuis l'API. Toutes les requêtes passent par TenantContextRunner pour que la RLS isole les données entre organisations. Colonnes protégées en écriture : id, organization_id, created_at, created_by, row_version. Retourne des rows typés (jamais de SELECT * non filtré).
+ * Rôle : Dépôt SQL de la table `organization_verifications`. Seul point
+ * d'accès SQL à la table depuis l'API.
+ *
+ * ⚠️ **Table append-only** — trigger
+ *    `organization_verifications_append_only` (migration 0003) rejette
+ *    UPDATE et DELETE. Ce dépôt n'a **que 3 méthodes** : `listByOrganization`,
+ *    `create`, `findLatestByType`. Pas de méthode `update` ou `delete`.
+ *
+ * ⚠️ **`checked_by` nullable** — CHECK `organization_verifications_actor`
+ *    impose : `source='integration'` ⟺ `checked_by IS NULL`. Le
+ *    use-case positionne `checked_by` à `ctx.userId` pour
+ *    `source='manual_review'`, `null` sinon.
+ *
+ * ⚠️ **`details`** : JSONB borné (≤ 20 000 chars sérialisés). Contient
+ *    uniquement les champs utiles au support (provider, httpStatus,
+ *    errorCode) — JAMAIS le payload complet d'un fournisseur externe.
  *
  * Dépend de :
- *   - apps/api/src/database/sql-repository.ts
- *   - apps/api/src/database/tenant-context.ts
+ *   - `apps/api/src/database/sql-repository.ts`
+ *   - `apps/api/src/database/tenant-context.ts`
+ *   - `apps/api/src/common/pagination/cursor.ts`
+ *   - `./organization-verifications.dto.ts`
  *
- * Ressources DB touchées : organization_verifications
+ * Ressources DB touchées : `organization_verifications`.
  *
- * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<OrganizationVerificationsRow | null>
- *   - list(ctx: TenantContext, limit = 50, cursor?: string): Promise<{rows: OrganizationVerificationsRow[], nextCursor: string | null}>
- *   - create(ctx: TenantContext, dto: CreateOrganizationVerificationsDto): Promise<OrganizationVerificationsRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateOrganizationVerificationsDto, rowVersion: number): Promise<OrganizationVerificationsRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
- *
- * À respecter :
- *   - SELECT/INSERT/UPDATE/DELETE toujours paramétrés ($1, $2) — jamais d'interpolation.
- *   - Verrou optimiste : UPDATE ... WHERE id = $1 AND row_version = $2, échec → 409.
- *   - RLS appliquée par la base — set_config('app.organization_ids') fait par TenantContextRunner.
- *   - Pagination par curseur (clé composite created_at DESC, id) — pas OFFSET.
- *   - Mappe les codes SQLSTATE via pgErrorToHttp() — jamais de message PG brut remonté.
- *
- * Migrations d'origine : 0003_organizations_access
+ * Migrations d'origine : `0003_organizations_access`
  */
+
 import { Injectable } from '@nestjs/common';
 
+import {
+  buildCursorClause,
+  encodeCursor,
+} from '../../../common/pagination/cursor';
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
-
-/** Row typé de la table organization_verifications. */
-export interface OrganizationVerificationsRow {
-  id: string;
-  organization_id: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
-}
+import type {
+  CreateVerificationDto,
+  ListVerificationsQuery,
+  VerificationCheckType,
+} from './organization-verifications.dto';
+import type {
+  VerificationResult,
+  VerificationSource,
+} from '../organization-identifiers/organization-identifiers.dto';
 
 /**
- * Dépôt SQL de la table `organization_verifications`.
- * Les requêtes utilisent les helpers de SqlRepository et son runner RLS.
+ * Row typée d'une ligne de vérification.
  */
+export interface OrganizationVerificationsRow {
+  id: string;
+  organizationId: string;
+  checkType: VerificationCheckType;
+  result: VerificationResult;
+  source: VerificationSource;
+  externalReference: string | null;
+  checkedBy: string | null;
+  checkedAt: Date;
+  details: Record<string, unknown>;
+}
+
+/** Colonnes sélectionnées par les SELECT du dépôt. */
+const SELECT_COLUMNS = `
+  id,
+  organization_id       AS "organizationId",
+  check_type            AS "checkType",
+  result::text          AS result,
+  source::text          AS source,
+  external_reference    AS "externalReference",
+  checked_by            AS "checkedBy",
+  checked_at            AS "checkedAt",
+  details
+`;
+
 @Injectable()
 export class OrganizationVerificationsRepository extends SqlRepository {
-  /**
-   * Injecte le runner transactionnel partagé par le module base de données.
-   *
-   * @param runner Exécuteur utilisant le pool PostgreSQL Nest partagé
-   */
   constructor(runner: TenantContextRunner) {
     super(runner);
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
+
   /**
-   * Cherche une ligne par identifiant.
-   *
-   * @param ctx Contexte tenant (RLS)
-   * @param id UUID de la ligne
-   * @returns La ligne trouvée, ou null
+   * Liste paginée des vérifications d'une organisation. Tri
+   * `(checked_at DESC, id DESC)`.
    */
-  async findById(
+  async listByOrganization(
     ctx: TenantContext,
-    id: string,
+    organizationId: string,
+    query: ListVerificationsQuery,
+  ): Promise<{
+    rows: OrganizationVerificationsRow[];
+    nextCursor: string | null;
+  }> {
+    const where: string[] = ['organization_id = $1'];
+    const params: unknown[] = [organizationId];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.checkType) {
+      where.push(`check_type = ${addParam(query.checkType)}`);
+    }
+    if (query.result) {
+      where.push(`result = ${addParam(query.result)}::verification_result`);
+    }
+
+    const cursorClause = buildCursorClause(query.cursor, params.length + 1);
+    if (cursorClause) {
+      where.push(cursorClause.where);
+      params.push(...cursorClause.params);
+    }
+
+    const limitParam = addParam(query.limit + 1);
+
+    const rows = await this.query<OrganizationVerificationsRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS}
+         FROM organization_verifications
+        WHERE ${where.join(' AND ')}
+        ORDER BY checked_at DESC, id DESC
+        LIMIT ${limitParam}`,
+      params,
+    );
+
+    const hasMore = rows.length > query.limit;
+    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? encodeCursor({ createdAt: last.checkedAt, id: last.id })
+        : null;
+
+    return { rows: pageRows, nextCursor };
+  }
+
+  /**
+   * Cherche la dernière vérification d'un type donné (utile pour
+   * l'UI : "dernière vérification NIU : il y a 3 jours").
+   */
+  async findLatestByType(
+    ctx: TenantContext,
+    organizationId: string,
+    checkType: VerificationCheckType,
   ): Promise<OrganizationVerificationsRow | null> {
     return this.queryOne<OrganizationVerificationsRow>(
       ctx,
-      'SELECT * FROM organization_verifications WHERE id = $1',
-      [id],
+      `SELECT ${SELECT_COLUMNS}
+         FROM organization_verifications
+        WHERE organization_id = $1
+          AND check_type = $2
+        ORDER BY checked_at DESC
+        LIMIT 1`,
+      [organizationId, checkType],
     );
   }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ÉCRITURE
+  // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Liste paginée.
+   * Insère une ligne de vérification (append-only).
    *
-   * @param ctx Contexte tenant
-   * @param limit Nombre max (défaut 50, max 200)
+   * ⚠️ `checkedBy` positionné par le use-case :
+   *    - `ctx.userId` pour `source='manual_review'`
+   *    - `null` pour `source='integration'`
+   *
+   * @throws Error si INSERT sans RETURNING
    */
-  async list(
+  async create(
     ctx: TenantContext,
-    limit = 50,
-  ): Promise<OrganizationVerificationsRow[]> {
-    return this.query<OrganizationVerificationsRow>(
+    organizationId: string,
+    checkedBy: string | null,
+    dto: CreateVerificationDto,
+  ): Promise<OrganizationVerificationsRow> {
+    const row = await this.queryOne<OrganizationVerificationsRow>(
       ctx,
-      'SELECT * FROM organization_verifications ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `INSERT INTO organization_verifications
+         (organization_id, check_type, result, source, external_reference,
+          checked_by, details)
+       VALUES ($1, $2, $3::verification_result, $4::verification_source,
+               $5, $6, $7::jsonb)
+       RETURNING ${SELECT_COLUMNS}`,
+      [
+        organizationId,
+        dto.checkType,
+        dto.result,
+        dto.source,
+        dto.externalReference ?? null,
+        checkedBy,
+        JSON.stringify(dto.details ?? {}),
+      ],
     );
+    if (!row) {
+      throw new Error('organization_verifications: INSERT sans RETURNING');
+    }
+    return row;
   }
-
-  // TODO: create/update/delete selon caps de la feature
 }

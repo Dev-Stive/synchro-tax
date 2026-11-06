@@ -52,12 +52,12 @@ import { ConfigModule } from '@nestjs/config';
 import { RouteExecutor } from '../../integrations/route-executor.js';
 
 // ════════════════════════════════════════════════════════════════════════════
-// PHASE 3.8 — TOKENS D'AGRÉGATION (décommenter avec le 1er adaptateur)
+// PHASE 3.8 — TOKENS D'AGRÉGATION
 // ════════════════════════════════════════════════════════════════════════════
-// import {
-//   INTEGRATION_ADAPTERS,
-//   type IntegrationAdapter,
-// } from '../../integrations/integration-adapter.js';
+import {
+  INTEGRATION_ADAPTERS,
+  type IntegrationAdapter,
+} from '../../integrations/integration-adapter.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PHASE 3.8 — IMPORTS DES ADAPTATEURS
@@ -74,7 +74,16 @@ import { RouteExecutor } from '../../integrations/route-executor.js';
 // import { SmsGatewayAdapter }        from '../../integrations/sms-gateway/sms-gateway.client.js';
 // import { EmailGatewayAdapter }      from '../../integrations/email-gateway/email-gateway.client.js';
 // import { WhatsappGatewayAdapter }   from '../../integrations/whatsapp-gateway/whatsapp-gateway.client.js';
-// import { FxRatesProviderAdapter }   from '../../integrations/fx-rates-provider/fx-rates-provider.client.js';
+
+// ── MODULE FX (fournit les 3 adaptateurs) ────────────────────────────
+import { FxRatesProviderModule } from '../../integrations/fx-rates-provider/fx-rates-provider.module.js';
+
+// ── ADAPTERS FX (pour le token + le type) ────────────────────────────
+import {
+  BeacAdapter,
+  EcbAdapter,
+  OpenExchangeAdapter,
+} from '../../integrations/fx-rates-provider/fx-rates-provider.client.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PHASE 3.6 — IMPORTS CRUD (repositories, services, use-cases)
@@ -133,7 +142,7 @@ import { RouteExecutor } from '../../integrations/route-executor.js';
  *   - `NotificationsModule` → use-case `dispatch-notifications`
  *     (messaging.sms.send / email.send / whatsapp.send)
  *   - `WorkersModule` (Phase 3.7) → `payment-reconciler.worker`,
- *     `notification-dispatcher.worker`, `exchange-rate-sync.worker`
+ *     `notification-dispatcher.worker`, `sync-exchange-rates.worker`
  */
 @Module({
   imports: [
@@ -160,7 +169,7 @@ import { RouteExecutor } from '../../integrations/route-executor.js';
     // SmsGatewayModule,
     // EmailGatewayModule,
     // WhatsappGatewayModule,
-    // FxRatesProviderModule,
+    FxRatesProviderModule,
   ],
 
   controllers: [
@@ -240,7 +249,6 @@ import { RouteExecutor } from '../../integrations/route-executor.js';
     // SmsGatewayAdapter,
     // EmailGatewayAdapter,
     // WhatsappGatewayAdapter,
-    // FxRatesProviderAdapter,
 
     // ══════════════════════════════════════════════════════════════════════
     // PHASE 3.8 — Agrégateur INTEGRATION_ADAPTERS
@@ -305,38 +313,47 @@ import { RouteExecutor } from '../../integrations/route-executor.js';
      * },
      * ```
      */
-    // {
-    //   provide: INTEGRATION_ADAPTERS,
-    //   useFactory: (
-    //     notch: NotchPayAdapter,
-    //     mtn: MtnMomoAdapter,
-    //     orange: OrangeMoneyAdapter,
-    //     dgi: CmDgiAtomAdapter,
-    //     sms: SmsGatewayAdapter,
-    //     email: EmailGatewayAdapter,
-    //     whatsapp: WhatsappGatewayAdapter,
-    //     fx: FxRatesProviderAdapter,
-    //   ): IntegrationAdapter[] => [
-    //     notch,
-    //     mtn,
-    //     orange,
-    //     dgi,
-    //     sms,
-    //     email,
-    //     whatsapp,
-    //     fx,
-    //   ],
-    //   inject: [
-    //     NotchPayAdapter,
-    //     MtnMomoAdapter,
-    //     OrangeMoneyAdapter,
-    //     CmDgiAtomAdapter,
-    //     SmsGatewayAdapter,
-    //     EmailGatewayAdapter,
-    //     WhatsappGatewayAdapter,
-    //     FxRatesProviderAdapter,
-    //   ],
-    // },
+    {
+      provide: INTEGRATION_ADAPTERS,
+      useFactory: (
+        //     notch: NotchPayAdapter,
+        //     mtn: MtnMomoAdapter,
+        //     orange: OrangeMoneyAdapter,
+        //     dgi: CmDgiAtomAdapter,
+        //     sms: SmsGatewayAdapter,
+        //     email: EmailGatewayAdapter,
+        //     whatsapp: WhatsappGatewayAdapter,
+
+        ecb: EcbAdapter,
+        oex: OpenExchangeAdapter,
+        beac: BeacAdapter,
+      ): IntegrationAdapter[] => [
+        //     notch,
+        //     mtn,
+        //     orange,
+        //     dgi,
+        //     sms,
+        //     email,
+        //     whatsapp,
+        //     fx,
+        ecb,
+        oex,
+        beac,
+      ],
+      inject: [
+        //     NotchPayAdapter,
+        //     MtnMomoAdapter,
+        //     OrangeMoneyAdapter,
+        //     CmDgiAtomAdapter,
+        //     SmsGatewayAdapter,
+        //     EmailGatewayAdapter,
+        //     WhatsappGatewayAdapter,
+        //     FxRatesProviderAdapter,
+        EcbAdapter,
+        OpenExchangeAdapter,
+        BeacAdapter,
+      ],
+    },
   ],
 
   exports: [
@@ -350,8 +367,8 @@ import { RouteExecutor } from '../../integrations/route-executor.js';
      *
      * **Consommateurs** :
      * - **Phase 3.7 — Workers** (`WorkersModule` à créer) :
-     *   `payment-reconciler.worker.ts`, `notification-dispatcher.worker.ts`,
-     *   `exchange-rate-sync.worker.ts`.
+     *   `payment-reconciler.cron.ts`, `notification-dispatcher.cron.ts`,
+     *   `sync-exchange-rates.cron.ts`.
      * - **Phase 3.6 — Features métier** :
      *   `PaymentsModule` (initiate-payment, reconcile-pending),
      *   `TaxModule` (submit-declaration, check-declaration-status),

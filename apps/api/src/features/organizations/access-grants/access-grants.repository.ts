@@ -1,65 +1,98 @@
 /**
- * Rôle : Dépôt SQL de la table `access_grants` (feature organizations). Seul point d'accès à la table depuis l'API. Toutes les requêtes passent par TenantContextRunner pour que la RLS isole les données entre organisations. Colonnes protégées en écriture : id, organization_id, created_at, created_by, row_version. Retourne des rows typés (jamais de SELECT * non filtré).
+ * Rôle : Dépôt SQL de la table `access_grants`. Seul point d'accès SQL à
+ * `access_grants` depuis l'API.
+ *
+ * ⚠️ **Idempotence stricte** : index unique partiel
+ *    `access_grants_active_key`
+ *    `(membership_id, role_id, COALESCE(period_from, '-infinity'),
+ *    COALESCE(period_to, 'infinity'))`
+ *    WHERE status='active'. Un doublon exact → SQLSTATE 23505 → 409.
+ *
+ * ⚠️ **Trigger `access_grants_keep_owner`** — refuse la révocation du
+ *    dernier `org_owner` actif. Vérifier en amont via
+ *    `countActiveOwners` avant `revoke`.
+ *
+ * ⚠️ **Trigger `access_grants_scope`** — valide que le `role_id`
+ *    référencé est compatible avec le scope organization (rôle système
+ *    ou custom de l'org). Un rôle `platform` → 23514 CHECK violation.
  *
  * Dépend de :
- *   - apps/api/src/database/sql-repository.ts
- *   - apps/api/src/database/tenant-context.ts
+ *   - `apps/api/src/database/sql-repository.ts`
+ *   - `apps/api/src/database/tenant-context.ts`
  *
- * Ressources DB touchées : access_grants
- *
- * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<AccessGrantsRow | null>
- *   - list(ctx: TenantContext, limit = 50, cursor?: string): Promise<{rows: AccessGrantsRow[], nextCursor: string | null}>
- *   - create(ctx: TenantContext, dto: CreateAccessGrantsDto): Promise<AccessGrantsRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateAccessGrantsDto, rowVersion: number): Promise<AccessGrantsRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
+ * Ressources DB touchées : `access_grants`, `organization_memberships`
+ *   (jointure pour `countActiveOwners`), `roles` (jointure pour la
+ *   lookup `findActiveRoleInOrg`).
  *
  * À respecter :
- *   - SELECT/INSERT/UPDATE/DELETE toujours paramétrés ($1, $2) — jamais d'interpolation.
- *   - Verrou optimiste : UPDATE ... WHERE id = $1 AND row_version = $2, échec → 409.
- *   - RLS appliquée par la base — set_config('app.organization_ids') fait par TenantContextRunner.
- *   - Pagination par curseur (clé composite created_at DESC, id) — pas OFFSET.
- *   - Mappe les codes SQLSTATE via pgErrorToHttp() — jamais de message PG brut remonté.
+ *   - Jamais d'interpolation : `$1`, `$2`, …
+ *   - `SELECT` explicite des colonnes.
+ *   - Un `UPDATE` ne touche qu'un grant (`WHERE id = $n`).
+ *   - `status='revoked'` posé avec `revoked_at` + `revoked_by` ensemble
+ *     (CHECK `access_grants_revocation`).
  *
- * Migrations d'origine : 0003_organizations_access
+ * Migrations d'origine : `0003_organizations_access`
  */
+
 import { Injectable } from '@nestjs/common';
 
+import {
+  buildCursorClause,
+  encodeCursor,
+} from '../../../common/pagination/cursor';
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
-
-/** Row typé de la table access_grants. */
-export interface AccessGrantsRow {
-  id: string;
-  organization_id: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
-}
+import type {
+  CreateAccessGrantDto,
+  GrantStatus,
+  ListAccessGrantsQuery,
+} from './access-grants.dto';
 
 /**
- * Dépôt SQL de la table `access_grants`.
- * Les requêtes utilisent les helpers de SqlRepository et son runner RLS.
+ * Row typée d'un access grant.
  */
+export interface AccessGrantsRow {
+  id: string;
+  membershipId: string;
+  roleId: string;
+  status: GrantStatus;
+  periodFrom: string | null;
+  periodTo: string | null;
+  validUntil: Date | null;
+  grantedBy: string;
+  grantedAt: Date;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+}
+
+/** Colonnes sélectionnées par les SELECT du dépôt. */
+const SELECT_COLUMNS = `
+  id,
+  membership_id     AS "membershipId",
+  role_id           AS "roleId",
+  status::text      AS status,
+  period_from::text AS "periodFrom",
+  period_to::text   AS "periodTo",
+  valid_until       AS "validUntil",
+  granted_by        AS "grantedBy",
+  granted_at        AS "grantedAt",
+  revoked_at        AS "revokedAt",
+  revoked_by        AS "revokedBy"
+`;
+
 @Injectable()
 export class AccessGrantsRepository extends SqlRepository {
-  /**
-   * Injecte le runner transactionnel partagé par le module base de données.
-   *
-   * @param runner Exécuteur utilisant le pool PostgreSQL Nest partagé
-   */
   constructor(runner: TenantContextRunner) {
     super(runner);
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE
+  // ══════════════════════════════════════════════════════════════════════════
+
   /**
-   * Cherche une ligne par identifiant.
-   *
-   * @param ctx Contexte tenant (RLS)
-   * @param id UUID de la ligne
-   * @returns La ligne trouvée, ou null
+   * Cherche un grant par ID.
    */
   async findById(
     ctx: TenantContext,
@@ -67,24 +100,180 @@ export class AccessGrantsRepository extends SqlRepository {
   ): Promise<AccessGrantsRow | null> {
     return this.queryOne<AccessGrantsRow>(
       ctx,
-      'SELECT * FROM access_grants WHERE id = $1',
+      `SELECT ${SELECT_COLUMNS} FROM access_grants WHERE id = $1`,
       [id],
     );
   }
 
   /**
-   * Liste paginée.
+   * Vérifie qu'un rôle est utilisable par une organisation donnée.
    *
-   * @param ctx Contexte tenant
-   * @param limit Nombre max (défaut 50, max 200)
+   * Un rôle est valide s'il est :
+   *   - **système** (`organization_id IS NULL`, `is_system = TRUE`) —
+   *     rôles fournis par seed (org_owner, accountant, etc.)
+   *   - **custom** de cette organisation (`organization_id = $organizationId`)
+   *
+   * ⚠️ Refuse les rôles custom d'une AUTRE organisation (protection
+   *    contre l'attribution croisée de rôles entre tenants).
+   *
+   * @returns `{ id, code, scopeKind }` si valide, `null` sinon
    */
-  async list(ctx: TenantContext, limit = 50): Promise<AccessGrantsRow[]> {
-    return this.query<AccessGrantsRow>(
+  async findActiveRoleInOrg(
+    ctx: TenantContext,
+    roleId: string,
+    organizationId: string,
+  ): Promise<{
+    id: string;
+    code: string;
+    scopeKind: 'organization' | 'platform';
+  } | null> {
+    return this.queryOne<{
+      id: string;
+      code: string;
+      scopeKind: 'organization' | 'platform';
+    }>(
       ctx,
-      'SELECT * FROM access_grants ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `SELECT id, code, scope_kind::text AS "scopeKind"
+         FROM roles
+        WHERE id = $1
+          AND (organization_id = $2 OR (organization_id IS NULL AND is_system = TRUE))`,
+      [roleId, organizationId],
     );
   }
 
-  // TODO: create/update/delete selon caps de la feature
+  /**
+   * Liste paginée des grants d'une organisation (optionnellement
+   * filtrés par membership et/ou rôle).
+   *
+   * ⚠️ La RLS d'`access_grants` filtre via `membership_id IN (...)` →
+   *    il faut que `ctx.organizationIds` contienne l'org cible.
+   *
+   * @returns `{ rows, nextCursor }`
+   */
+  async listByOrganization(
+    ctx: TenantContext,
+    organizationId: string,
+    query: ListAccessGrantsQuery,
+  ): Promise<{ rows: AccessGrantsRow[]; nextCursor: string | null }> {
+    const where: string[] = [
+      `membership_id IN (
+         SELECT id FROM organization_memberships
+          WHERE organization_id = $1
+       )`,
+    ];
+    const params: unknown[] = [organizationId];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.membershipId) {
+      where.push(`membership_id = ${addParam(query.membershipId)}`);
+    }
+    if (query.roleId) {
+      where.push(`role_id = ${addParam(query.roleId)}`);
+    }
+    if (query.status) {
+      where.push(`status = ${addParam(query.status)}::grant_status`);
+    }
+
+    const cursorClause = buildCursorClause(query.cursor, params.length + 1);
+    if (cursorClause) {
+      where.push(cursorClause.where);
+      params.push(...cursorClause.params);
+    }
+
+    const limitParam = addParam(query.limit + 1);
+
+    const rows = await this.query<AccessGrantsRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS}
+         FROM access_grants
+        WHERE ${where.join(' AND ')}
+        ORDER BY granted_at DESC, id DESC
+        LIMIT ${limitParam}`,
+      params,
+    );
+
+    const hasMore = rows.length > query.limit;
+    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? encodeCursor({ createdAt: last.grantedAt, id: last.id })
+        : null;
+
+    return { rows: pageRows, nextCursor };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ÉCRITURE
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Crée un grant `active` (utilisé par `AcceptInvitationUseCase` staff
+   * et par `AccessGrantsService.create`).
+   *
+   * ⚠️ Contrainte `access_grants_active_key` : doublon exact
+   *    `(membership_id, role_id, period)` → SQLSTATE 23505 → 409.
+   *
+   * @throws Error si INSERT sans RETURNING
+   */
+  async create(
+    ctx: TenantContext,
+    input: {
+      membershipId: string;
+      roleId: string;
+      periodFrom: string | null;
+      periodTo: string | null;
+      validUntil: Date | null;
+      grantedBy: string;
+    },
+  ): Promise<AccessGrantsRow> {
+    const row = await this.queryOne<AccessGrantsRow>(
+      ctx,
+      `INSERT INTO access_grants
+         (membership_id, role_id, period_from, period_to, valid_until, granted_by)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING ${SELECT_COLUMNS}`,
+      [
+        input.membershipId,
+        input.roleId,
+        input.periodFrom,
+        input.periodTo,
+        input.validUntil,
+        input.grantedBy,
+      ],
+    );
+    if (!row) {
+      throw new Error('access_grants: INSERT sans RETURNING');
+    }
+    return row;
+  }
+
+  /**
+   * Révoque un grant actif (idempotent).
+   *
+   * ⚠️ Trigger `access_grants_keep_owner` refuse la révocation du
+   *    dernier `org_owner` actif → 23514 → 409.
+   *
+   * @returns La row révoquée, ou `null` si introuvable ou déjà révoquée
+   */
+  async revoke(
+    ctx: TenantContext,
+    id: string,
+    revokedBy: string,
+  ): Promise<AccessGrantsRow | null> {
+    return this.queryOne<AccessGrantsRow>(
+      ctx,
+      `UPDATE access_grants
+          SET status = 'revoked'::grant_status,
+              revoked_at = now(),
+              revoked_by = $1
+        WHERE id = $2
+          AND status = 'active'::grant_status
+        RETURNING ${SELECT_COLUMNS}`,
+      [revokedBy, id],
+    );
+  }
 }

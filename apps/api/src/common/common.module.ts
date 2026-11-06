@@ -63,6 +63,8 @@ import { TokenBucketService } from './rate-limit/token-bucket.service';
 import { SessionGuard } from './guards/session.guard';
 import { OrganizationGuard } from './guards/organization.guard';
 import { PermissionsGuard } from './guards/permissions.guard';
+import { PlatformRoleGuard } from './guards/platform-role.guard';
+import { AppTokenGuard } from './guards/app-token.guard';
 
 // ── Interceptors globaux ───────────────────────────────────────────────
 import { CorrelationIdInterceptor } from './interceptors/correlation-id.interceptor';
@@ -74,7 +76,7 @@ import { AuditInterceptor } from './interceptors/audit.interceptor';
 // ── Controllers transverses ────────────────────────────────────────────
 import { HealthController } from './health/health.controller';
 import { MetricsController } from './metrics/metrics.controller';
-
+import { LlmModule } from './llm/llm.module';
 /**
  * Module global des providers transverses.
  *
@@ -109,6 +111,8 @@ import { MetricsController } from './metrics/metrics.controller';
     // REDIS_CLIENT + RedisService — @Global(), requis par
     // TokenBucketService (via RedisService.getClient()).
     RedisModule,
+
+    LlmModule,
   ],
   controllers: [
     // ── Sondes de santé ──────────────────────────────────────────────
@@ -219,7 +223,7 @@ import { MetricsController } from './metrics/metrics.controller';
     //    import { UseGuards } from '@nestjs/common';
     //    import { AppTokenGuard } from '@/common/guards/app-token.guard';
     //
-    //    @Controller('v1/app/invoices')
+    //    @Controller('app/invoices')
     //    @UseGuards(AppTokenGuard)   // ← local, pas APP_GUARD
     //    export class AppInvoiceController {}
     //    ```
@@ -245,6 +249,7 @@ import { MetricsController } from './metrics/metrics.controller';
     //    → **Recommandation** : marquer les controllers `/v1/app/*`
     //      avec `@Public()` pour que SessionGuard/OrganizationGuard
     //      soient bypassés, puis appliquer AppTokenGuard localement.
+    AppTokenGuard,
 
     // ── PlatformRoleGuard (NON GLOBAL — voir alertes ci-dessous) ──────
     // ⚠️⚠️⚠️ NE JAMAIS enregistrer via `APP_GUARD` ⚠️⚠️⚠️
@@ -262,7 +267,7 @@ import { MetricsController } from './metrics/metrics.controller';
     //    import { UseGuards } from '@nestjs/common';
     //    import { PlatformRoleGuard } from '@/common/guards/platform-role.guard';
     //
-    //    @Controller('v1/platform/users')
+    //    @Controller('platform/users')
     //    @UseGuards(PlatformRoleGuard)   // ← local
     //    export class PlatformUsersController {}
     //    ```
@@ -270,6 +275,7 @@ import { MetricsController } from './metrics/metrics.controller';
     // ⚠️ Ne PAS marquer ces controllers avec `@Public()` : SessionGuard
     //    DOIT s'exécuter pour charger `ctx.userId` (requis par
     //    PlatformRoleGuard pour la lookup `platform_role_assignments`).
+    PlatformRoleGuard,
 
     // ══════════════════════════════════════════════════════════════════
     // INTERCEPTORS GLOBAUX (ordre d'exécution strict)
@@ -347,6 +353,18 @@ import { MetricsController } from './metrics/metrics.controller';
 
     /** Token-bucket — utile aux use-cases programmatiques (`rate-limit`). */
     TokenBucketService,
+
+    /* Ré-export du MODULE (pas du provider) — règle NestJS.
+     *
+     * ⚠️ `LlmService` appartient à `LlmModule` (importé ci-dessus).
+     *    Nest refuse d'exporter un provider qui n'est pas dans les
+     *    `providers` du module courant (`UnknownExportException`).
+     *
+     *    En ré-exportant `LlmModule`, tous ses exports
+     *    (`LlmService`) deviennent disponibles pour les consommateurs
+     *    de `CommonModule` — et via `@Global()`, partout dans l'app.
+     */
+    LlmModule,
   ],
 })
 export class CommonModule {}

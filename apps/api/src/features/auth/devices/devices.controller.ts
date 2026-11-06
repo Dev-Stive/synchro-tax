@@ -39,6 +39,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -78,6 +79,7 @@ import {
   type RevokeAllExceptCurrentDto,
   type RevokeDeviceDto,
   type UpdateDeviceDto,
+  ListDevicesQueryDto,
 } from './devices.dto';
 import { DevicesService } from './devices.service';
 
@@ -106,18 +108,7 @@ export class DevicesController {
       'fourni). Chaque device est enrichi : `isCurrent` (session ' +
       'courante), `activeSessionsCount`, `ageInDays`, `pushEnabled`.',
   })
-  @ApiQuery({
-    name: 'includeRevoked',
-    required: false,
-    type: Boolean,
-    description: 'Inclure l’historique des appareils révoqués.',
-  })
-  @ApiQuery({
-    name: 'platform',
-    required: false,
-    enum: ['web', 'android', 'ios', 'desktop'],
-    description: 'Filtrer par plateforme.',
-  })
+  @ApiQuery({ type: ListDevicesQueryDto })
   @ApiResponse({
     status: 200,
     type: DeviceResponseDto,
@@ -190,7 +181,7 @@ export class DevicesController {
   @ApiResponse({ status: 404, description: 'Appareil introuvable' })
   async update(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(UpdateDeviceSchema))
     body: UpdateDeviceDto,
   ): Promise<DeviceResponseDto> {
@@ -218,7 +209,7 @@ export class DevicesController {
   @ApiResponse({ status: 404, description: 'Appareil introuvable' })
   async heartbeat(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(HeartbeatDeviceSchema))
     body: HeartbeatDeviceDto,
   ): Promise<DeviceResponseDto> {
@@ -248,7 +239,7 @@ export class DevicesController {
   @ApiResponse({ status: 404, description: 'Appareil introuvable' })
   async revoke(
     @CurrentContext() ctx: RequestContext,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(RevokeDeviceSchema))
     body: RevokeDeviceDto,
   ): Promise<DeviceResponseDto> {

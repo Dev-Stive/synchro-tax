@@ -125,7 +125,7 @@ export class VerificationChallengesService {
    * @param input Identité cible + purpose
    * @returns `{ challengeId, code }` — le code en clair à envoyer
    */
-  async createChallenge(
+  async create(
     ctx: TenantContext,
     input: CreateChallengeInput,
   ): Promise<{ challengeId: string; code: string }> {
@@ -182,14 +182,16 @@ export class VerificationChallengesService {
    * @param userId          UUID de l'utilisateur (déjà résolu par l'appelant)
    * @param code            Code à 6 chiffres fourni par le client
    * @param allowedPurposes Purposes acceptées pour cet endpoint
-   * @returns `{ purpose }` — la purpose du challenge consommé
+   * @returns `{ purpose, challengeId }` — purpose du challenge consommé
+   *          et son id (utile pour signer un token de continuation, ex.
+   *          `resetToken` du flow password-reset).
    */
-  async verifyChallenge(
+  async verify(
     ctx: TenantContext,
     userId: string,
     code: string,
     allowedPurposes: readonly ChallengePurpose[],
-  ): Promise<{ purpose: ChallengePurpose }> {
+  ): Promise<{ purpose: ChallengePurpose; challengeId: string }> {
     // 1. Charge tous les challenges actifs.
     const challenges = await this.repo.findAllActiveByUser(ctx, userId);
 
@@ -271,7 +273,7 @@ export class VerificationChallengesService {
       `Challenge vérifié et consommé (user=${userId}, purpose=${match.purpose}, id=${match.id})`,
     );
 
-    return { purpose: match.purpose };
+    return { purpose: match.purpose, challengeId: match.id };
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -284,6 +286,38 @@ export class VerificationChallengesService {
    */
   async deleteExpired(ctx: TenantContext, before: Date): Promise<number> {
     return this.repo.deleteExpired(ctx, before);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // LECTURE ACTIVE (helper pour les use-cases resend)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Retourne le challenge actif d'un utilisateur pour une purpose
+   * donnée, ou `null` s'il n'en existe aucun.
+   *
+   * ⚠️ **Utilisé par les endpoints resend** — pour vérifier le
+   *    cooldown (`existing.createdAt`) avant de créer un nouveau
+   *    challenge. Ne consomme PAS le challenge (contrairement à
+   *    `verify`).
+   *
+   * ⚠️ **Un seul challenge actif par (user, purpose)** — la règle est
+   *    garantie par `create()` qui supprime l'ancien. Si 2 challenges
+   *    existaient par erreur (race, bug), on retourne le premier
+   *    trouvé (le comportement reste correct car `create()` nettoie).
+   *
+   * @param ctx     Contexte tenant.
+   * @param userId  UUID de l'utilisateur cible.
+   * @param purpose Purpose attendue (`signup`, `password_reset`, etc.).
+   * @returns `ChallengeRow` si un challenge actif existe, `null` sinon.
+   */
+  async findActiveByPurpose(
+    ctx: TenantContext,
+    userId: string,
+    purpose: ChallengePurpose,
+  ): Promise<ChallengeRow | null> {
+    const all = await this.repo.findAllActiveByUser(ctx, userId);
+    return all.find((c) => c.purpose === purpose) ?? null;
   }
 
   // ══════════════════════════════════════════════════════════════════════════

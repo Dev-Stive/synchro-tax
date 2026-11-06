@@ -1,552 +1,485 @@
+/**
+ * Rôle : **Formulaire d'inscription — présentation pure**. Transparent
+ * (aucun fond, aucune bordure, aucun padding externe) — le layout
+ * `(auth)/layout.tsx` rend la card et le hero.
+ *
+ * **Champs — STRICTEMENT le contrat `RegisterSchema`** :
+ *   - `fullName` — nom complet, min 2 chars après trim ;
+ *   - `email` **ET** `phoneE164` — les deux affichés simultanément,
+ *     tous les deux requis par l'UI (le backend accepte au moins un
+ *     des deux, l'UI exige les deux pour une meilleure UX de
+ *     vérification / récupération de compte) ;
+ *   - `password` — politique GUC (12 chars + complexité) ;
+ *   - `acceptedConsents` — 2 checkboxes (CGU + politique de
+ *     confidentialité).
+ *
+ * **Pas de NIU / RCCM / legalForm** — hors scope du contrat
+ * `RegisterSchema` (viendront dans un formulaire d'enrichissement
+ * post-login, `KYC` / `business_party` setup).
+ *
+ * **Pas de switch Email ⇄ Téléphone** — les DEUX canaux sont affichés
+ * simultanément dans la section « Identité ». Le user renseigne tout
+ * en une passe (email **et** téléphone). L'email est l'identifiant
+ * principal, le téléphone l'identifiant secondaire + canal OTP
+ * préféré.
+ *
+ * **Layout — 4 blocs verticaux** (`gap-8` entre eux) :
+ *
+ *   1. **Header LEFT-ALIGNED** (brandé si `organization`) — eyebrow
+ *      uppercase + titre `text-3xl` + description.
+ *   2. **Section « Identité »** — eyebrow + titre + description,
+ *      puis fullName / email + phone (2-col) / password.
+ *   3. **Section « Consentements »** — séparateur `border-t`, eyebrow
+ *      + titre + description, puis 2 checkboxes obligatoires.
+ *   4. **Actions** — CTA `h-12 rounded-md` avec icône check +
+ *      lien « Déjà un compte ? » en dessous.
+ *
+ * ⚠️ **Sections avec séparateurs visuels** — pattern repris du
+ *    register-form du collègue (`border-t border-border pt-6`
+ *    entre sections). Adapté aux tokens Tailwind, sans hex
+ *    hardcodés.
+ *
+ * ⚠️ **`canSubmit` strict** — bouton disabled tant que :
+ *      - `fullName.trim().length >= 2` ;
+ *      - `passwordScore === 5` (toutes les règles `PASSWORD_RULES`
+ *        passent — 12 chars + maj + min + chiffre + spécial) ;
+ *      - `email.trim().length > 0` ;
+ *      - `phone.length > 0` (E.164 complet) ;
+ *      - les 2 consentements sont cochés.
+ *    Évite les 400/422 évitables.
+ *
+ * ⚠️ **PasswordInput — force + checklist activés** — contrairement
+ *    au login (user connaît déjà son password), le register guide
+ *    la création. `showStrength` + `showChecklist` affichent la
+ *    barre colorée et les 5 règles avec ✓/✗.
+ *
+ * ⚠️ **Consentements — structure `Label htmlFor + Link séparé`** —
+ *    cliquer sur le texte du label toggle le checkbox. Le lien
+ *    « Lire le document » est VISUELLEMENT séparé (ligne en
+ *    dessous), donc cliquer dessus n'ouvre PAS le toggle —
+ *    comportement attendu.
+ *
+ * ⚠️ **`organization` — `PublicOrganizationLookup`** — si fourni :
+ *      - header brandé (logo + displayName + loginHeroText) ;
+ *      - lien « Se connecter » pointe vers `/login/<slug>` ;
+ *      - `defaultCountry` du `<PhoneInput>` utilise `countryCode`.
+ *
+ * ⚠️ **Redirection post-succès — HORS FORM** — `useRegister` (côté
+ *    flow) redirige vers `/verify?email=...&phone=...&org=...`
+ *    sur succès. Le form n'a AUCUNE logique de navigation.
+ *
+ * Dépend de :
+ *   - `next-intl` (`useTranslations`)
+ *   - `@/i18n/navigation` (`Link`)
+ *   - `@/components/form/{email,phone,password}-input`
+ *   - `@/components/form/{form-field,form-actions,form-error}`
+ *   - `@/components/form/password-input` (`PASSWORD_RULES`)
+ *   - `@/lib/constants/consents` (`CONSENT_METADATA`,
+ *     `CONSENT_ORDER`, `CURRENT_CONSENT_VERSIONS`, `ConsentType`)
+ *   - `@workspace/ui/components/input-group` (`InputGroup`,
+ *     `InputGroupAddon`, `InputGroupInput`)
+ *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`,
+ *     `UserIcon`)
+ *   - `@hugeicons/react` (`HugeiconsIcon`)
+ *   - `@workspace/contracts` (`PublicOrganizationLookup`)
+ *   - `@workspace/ui/lib/utils` (`cn`)
+ *
+ * Utilisé par :
+ *   - `features/auth/flows/register-flow.tsx`
+ *   - `app/[locale]/(auth)/register/page.tsx` (via flow)
+ *   - `app/[locale]/(auth)/register/[slug]/page.tsx` (via flow)
+ */
+
 'use client';
 
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import {
-  ArrowRight,
-  BadgeCheck,
-  Building2,
-  Check,
-  CircleHelp,
-  FileCheck2,
-  Gavel,
-  KeyRound,
-  Landmark,
-  Mail,
-  Network,
-  Phone,
-  Shield,
-  UserRound,
-  Eye,
-  EyeOff,
-  type LucideIcon,
-} from 'lucide-react';
+import { CheckmarkCircle02Icon, UserIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 
+import type { PublicOrganizationLookup } from '@workspace/contracts';
+
+import { EmailInput } from '@/components/form/email-input';
+import { FormActions } from '@/components/form/form-actions';
+import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormField } from '@/components/form/form-field';
+import { PASSWORD_RULES, PasswordInput } from '@/components/form/password-input';
+import { PhoneInput } from '@/components/form/phone-input';
 import { Link } from '@/i18n/navigation';
+import {
+  CONSENT_METADATA,
+  CONSENT_ORDER,
+  CURRENT_CONSENT_VERSIONS,
+  type ConsentType,
+} from '@/lib/constants/consents';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@workspace/ui/components/input-group';
+import { cn } from '@workspace/ui/lib/utils';
+import { AnimatePresence } from 'framer-motion';
 
-const PROFILE_TYPES = [
-  {
-    id: 'company',
-    icon: Building2,
-  },
-  {
-    id: 'independent',
-    icon: UserRound,
-  },
-  {
-    id: 'agent',
-    icon: Gavel,
-  },
-] as const;
+// ════════════════════════════════════════════════════════════════════════════
+// TYPES
+// ════════════════════════════════════════════════════════════════════════════
 
-const IMAGE_URL =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuDvRrDesdD5zK6BXtQGSMrA-Wl0xut_pHv1wsL0OB9MhaYlBihTLt8sfodHk5kZTbcQ6YqsAWDqWxvnQTyGbKPyy5lgHslf1TTpY8ngUT2dav_w-EN5LNYGBZUr8H8JXfXNWLdc7Au4pe4WYM2Gg8EoRLEbGyGtByjGU6YGsTW4dVQ21jLOwHCWiQF_IJsGan5OSJ2YcY2WjtB3U4V0rkSEI_RzlpNNsW65GQAtnKfBR8HVDez86DF8';
+/**
+ * Valeurs remontées par `onSubmit` au flow.
+ *
+ * ⚠️ **`email` ET `phoneE164` — tous deux requis** — le register
+ *    affiche les deux canaux simultanément et exige les deux. Le
+ *    backend accepte au moins un, mais l'UX impose les deux pour
+ *    faciliter la vérification et la récupération de compte.
+ *
+ * ⚠️ **`acceptedConsents` — déjà formaté contrat** — le form
+ *    construit l'array complet (`{ consent, documentVersion }[]`)
+ *    à partir des 2 booléens + `CURRENT_CONSENT_VERSIONS`. Le flow
+ *    n'a PAS à reformater.
+ */
+export interface RegisterFormValues {
+  /** Nom complet (min 2 chars). */
+  fullName: string;
+  /** Email (obligatoire — identifiant principal). */
+  email: string;
+  /** Téléphone E.164 complet (obligatoire — identifiant secondaire). */
+  phoneE164: string;
+  /** Mot de passe (respecte les 5 règles). */
+  password: string;
+  /** Consentements formatés contrat (exactement 2 entrées). */
+  acceptedConsents: Array<{
+    consent: ConsentType;
+    documentVersion: string;
+  }>;
+}
 
-const PASSWORD_RULES = [
-  { key: 'length', test: (value: string) => value.length >= 8 },
-  { key: 'uppercase', test: (value: string) => /[A-Z]/.test(value) },
-  { key: 'digit', test: (value: string) => /\d/.test(value) },
-  { key: 'symbol', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
-] as const;
+/**
+ * Props du `<RegisterForm>`.
+ */
+export interface RegisterFormProps {
+  /** Organisation cible (branding + `defaultCountry` + lien login). */
+  organization?: PublicOrganizationLookup;
+  /** Callback de soumission. */
+  onSubmit: (values: RegisterFormValues) => void;
+  /** Pendant la mutation — désactive inputs + CTA. */
+  isPending?: boolean;
+  /** Erreur backend complète pour afficher titre et détails de validation. */
+  error?: FormErrorValue;
+  /** Callback qui efface l'erreur affichée. */
+  onDismiss?: () => void;
+  /** Classe CSS additionnelle sur le `<form>`. */
+  className?: string;
+}
 
-const DEMO_BENEFITS: { icon: LucideIcon; key: 'privacy' | 'demo' | 'services' }[] = [
-  {
-    icon: Shield,
-    key: 'privacy',
-  },
-  {
-    icon: FileCheck2,
-    key: 'demo',
-  },
-  {
-    icon: Network,
-    key: 'services',
-  },
-];
+// ════════════════════════════════════════════════════════════════════════════
+// COMPOSANT
+// ════════════════════════════════════════════════════════════════════════════
 
-export function RegisterForm() {
-  const t = useTranslations('auth.registration');
-  const [profile, setProfile] = useState<(typeof PROFILE_TYPES)[number]['id']>('company');
+/**
+ * Formulaire d'inscription — sections identité + consentements, email
+ * et téléphone affichés ensemble.
+ *
+ * @example Register générique
+ *   ```tsx
+ *   <RegisterForm
+ *     onSubmit={(values) => register.mutate({ ...values, locale: 'fr' })}
+ *     isPending={register.isPending}
+ *     error={error}
+ *   />
+ *   ```
+ *
+ * @example Register org-scoped
+ *   ```tsx
+ *   <RegisterForm
+ *     organization={orgLookup}
+ *     onSubmit={(values) => register.mutate({ ...values, locale: 'fr', orgSlug: orgLookup.slug })}
+ *     isPending={register.isPending}
+ *     error={error}
+ *   />
+ *   ```
+ */
+export function RegisterForm({
+  organization,
+  onSubmit,
+  isPending = false,
+  error,
+  onDismiss,
+  className,
+}: RegisterFormProps) {
+  const t = useTranslations('auth.register');
+  const errorsT = useTranslations('auth.errors');
+
+  // ── Résolution du message d'erreur ────────────────────────────────
+  const errorMessage =
+    typeof error === 'string' && errorsT.has(error as Parameters<typeof errorsT>[0])
+      ? errorsT(error as Parameters<typeof errorsT>[0])
+      : error;
+
+  // ── State contrôlé localement ──────────────────────────────────────
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
 
-  const passwordScore = PASSWORD_RULES.filter((rule) => rule.test(password)).length;
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setNotice(null);
+  // ── Validation côté client ────────────────────────────────────────
+  const passwordScore = PASSWORD_RULES.filter((r) => r.test(password)).length;
+  const passwordValid = passwordScore === PASSWORD_RULES.length;
 
-    if (passwordScore < PASSWORD_RULES.length) {
-      setNotice(t('passwordCriteriaNotice'));
-      return;
-    }
+  const canSubmit =
+    fullName.trim().length >= 2 &&
+    passwordValid &&
+    email.trim().length > 0 &&
+    phone.length > 0 &&
+    acceptTerms &&
+    acceptPrivacy;
 
-    if (password !== confirmation) {
-      setNotice(t('passwordMismatch'));
-      return;
-    }
+  // ── Soumission ────────────────────────────────────────────────────
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!canSubmit || isPending) return;
 
-    setNotice(t('prototypeResult'));
-  }
+    // Format contrat — 2 entrées, versions courantes.
+    const acceptedConsents: RegisterFormValues['acceptedConsents'] = CONSENT_ORDER.map(
+      (consent) => ({
+        consent,
+        documentVersion: CURRENT_CONSENT_VERSIONS[consent],
+      }),
+    );
+
+    onSubmit({
+      fullName: fullName.trim(),
+      email: email.trim(),
+      phoneE164: phone,
+      password,
+      acceptedConsents,
+    });
+  };
+
+  // ── Lien « Se connecter » (org-scoped ou générique) ────────────────
+  const signInHref = organization ? (`/login/${organization.slug}` as const) : ('/login' as const);
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit}>
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#00629f]">
-            {t('step')}
-          </p>
-          <h2 className="mt-1 text-lg font-semibold text-[#002546]">{t('selectProfile')}</h2>
-        </div>
-        <Building2 aria-hidden="true" className="size-5 text-[#00629f]" />
-      </div>
+    <form onSubmit={handleSubmit} className={cn('flex flex-col gap-8', className)} noValidate>
+      {/* ════════════════════════════════════════════════════════════════
+       *  HEADER — LEFT-ALIGNED (brandé ou générique)
+       * ════════════════════════════════════════════════════════════════ */}
+      <header className="space-y-3 text-left">
+        {organization ? (
+          <>
+            {organization.logoUrl && (
+              <img
+                src={organization.logoUrl}
+                alt={organization.displayName}
+                className="ring-border size-14 rounded-full object-cover ring-2"
+                loading="eager"
+              />
+            )}
+            <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
+              {t('signingUpTo')}
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight">{organization.displayName}</h1>
+            {organization.loginHeroText && (
+              <p className="text-muted-foreground max-w-sm text-sm">{organization.loginHeroText}</p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
+              {t('eyebrow')}
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
+            <p className="text-muted-foreground max-w-sm text-sm">{t('description')}</p>
+          </>
+        )}
+      </header>
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        {PROFILE_TYPES.map((item) => {
-          const Icon = item.icon;
-          const isSelected = item.id === profile;
-          return (
-            <button
-              aria-pressed={isSelected}
-              className={`rounded-lg border p-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629f] ${
-                isSelected
-                  ? 'border-[#00629f] bg-[#eff4ff] shadow-sm'
-                  : 'border-[#e2e8f0] bg-white hover:border-[#9acbff]'
-              }`}
-              key={item.id}
-              onClick={() => setProfile(item.id)}
-              type="button"
-            >
-              <span className="flex items-center justify-between">
-                <span className="flex size-8 items-center justify-center rounded-md bg-[#dce9ff] text-[#123b63]">
-                  <Icon aria-hidden="true" className="size-4" />
-                </span>
-                <span
-                  className={`flex size-4 items-center justify-center rounded-full border ${
-                    isSelected ? 'border-[#002546] bg-[#002546]' : 'border-[#cbd5e1]'
-                  }`}
-                >
-                  {isSelected && <span className="size-1.5 rounded-full bg-white" />}
-                </span>
-              </span>
-              <span className="mt-2 block text-sm font-semibold text-[#002546]">
-                {t(`profileTypes.${item.id}.title`)}
-              </span>
-              <span className="mt-1 block min-h-9 text-xs leading-4 text-[#64748b]">
-                {t(`profileTypes.${item.id}.description`)}
-              </span>
-              <span className="mt-2 inline-flex items-center gap-1 rounded bg-[#dce9ff] px-2 py-1 text-[10px] font-medium text-[#123b63]">
-                <Shield aria-hidden="true" className="size-3" />
-                {t(`profileTypes.${item.id}.detail`)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* ── Erreur inline ────────────────────────────────────────────── */}
+      <AnimatePresence initial={false}>
+        {errorMessage && <FormError error={errorMessage} onDismiss={onDismiss} />}
+      </AnimatePresence>
 
-      <section className="space-y-4 border-t border-[#e2e8f0] pt-5">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#00629f]">
-            {t('legalIds')}
+      {/* ════════════════════════════════════════════════════════════════
+       *  SECTION 1 — IDENTITÉ (fullName + email + phone + password)
+       * ════════════════════════════════════════════════════════════════ */}
+      <section className="space-y-5">
+        <div className="space-y-1">
+          <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
+            {t('sections.identity.eyebrow')}
           </p>
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-[#002546]">{t('registrationData')}</h2>
-            <span className="text-xs text-red-700">{t('requiredFields')}</span>
-          </div>
+          <h2 className="text-foreground text-lg font-semibold">{t('sections.identity.title')}</h2>
+          {t.has('sections.identity.description') && (
+            <p className="text-muted-foreground text-sm">{t('sections.identity.description')}</p>
+          )}
         </div>
 
-        <div>
-          <label
-            className="mb-1.5 block text-sm font-medium text-[#1b2939]"
-            htmlFor="register-name"
+        {/* FullName — inline InputGroup avec icône User */}
+        <FormField id="register-fullName" label={t('fullName.label')} required>
+          <InputGroup
+            className={cn(
+              'border-input bg-background shadow-xs h-12 rounded-md px-1 transition-shadow',
+              'has-[[data-slot=input-group-control]:focus-visible]:border-ring',
+              'has-[[data-slot=input-group-control]:focus-visible]:ring-2',
+              'has-[[data-slot=input-group-control]:focus-visible]:ring-ring/20',
+              'focus-within:shadow-md',
+            )}
           >
-            {profile === 'independent' ? t('fullName') : t('companyName')} *
-          </label>
-          <div className="relative">
-            <Building2
-              aria-hidden="true"
-              className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#64748b]"
-            />
-            <input
+            <InputGroupAddon align="inline-start" className="pl-3">
+              <HugeiconsIcon
+                icon={UserIcon}
+                className="text-muted-foreground size-4"
+                aria-hidden="true"
+              />
+            </InputGroupAddon>
+            <InputGroupInput
+              id="register-fullName"
+              name="fullName"
+              type="text"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder={t('fullName.placeholder')}
               autoComplete="name"
-              className="w-full rounded-lg border border-[#dce3ed] bg-[#eff4ff] py-2.5 pl-10 pr-3 text-sm text-[#0b1c30] outline-none focus:border-[#00629f] focus:bg-white focus:ring-2 focus:ring-[#00629f]/15"
-              id="register-name"
-              maxLength={200}
-              placeholder={
-                profile === 'independent' ? t('namePlaceholder') : t('companyPlaceholder')
-              }
               required
+              disabled={isPending}
+              className="h-12 text-sm"
             />
-          </div>
-          <p className="mt-1 text-xs text-[#64748b]">{t('nameHint')}</p>
-        </div>
+          </InputGroup>
+        </FormField>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <label
-              className="mb-1.5 block text-sm font-medium text-[#1b2939]"
-              htmlFor="register-niu"
-            >
-              {t('taxId')} *
-            </label>
-            <div className="relative">
-              <Landmark
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#64748b]"
-              />
-              <input
-                autoComplete="off"
-                className="w-full rounded-lg border border-[#dce3ed] bg-[#eff4ff] py-2.5 pl-10 pr-3 text-sm uppercase text-[#0b1c30] outline-none focus:border-[#00629f] focus:bg-white focus:ring-2 focus:ring-[#00629f]/15"
-                id="register-niu"
-                maxLength={14}
-                placeholder="M012345678901A"
-                required
-              />
-            </div>
-            <p className="mt-1 text-xs text-[#64748b]">{t('taxIdHint')}</p>
-          </div>
-          <div>
-            <label
-              className="mb-1.5 block text-sm font-medium text-[#1b2939]"
-              htmlFor="register-rccm"
-            >
-              {t('registryNumber')} *
-            </label>
-            <div className="relative">
-              <Gavel
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#64748b]"
-              />
-              <input
-                autoComplete="off"
-                className="w-full rounded-lg border border-[#dce3ed] bg-[#eff4ff] py-2.5 pl-10 pr-3 text-sm uppercase text-[#0b1c30] outline-none focus:border-[#00629f] focus:bg-white focus:ring-2 focus:ring-[#00629f]/15"
-                id="register-rccm"
-                placeholder="RC/DLA/2021/B/1842"
-                required
-              />
-            </div>
-            <p className="mt-1 text-xs text-[#64748b]">{t('registryHint')}</p>
-          </div>
-        </div>
-
-        <div>
-          <label
-            className="mb-1.5 block text-sm font-medium text-[#1b2939]"
-            htmlFor="register-legal-form"
-          >
-            {t('legalForm')} *
-          </label>
-          <select
-            className="w-full rounded-lg border border-[#dce3ed] bg-[#eff4ff] px-3 py-2.5 text-sm text-[#0b1c30] outline-none focus:border-[#00629f] focus:bg-white focus:ring-2 focus:ring-[#00629f]/15"
-            id="register-legal-form"
-            required
-          >
-            <option value="">{t('chooseLegalForm')}</option>
-            <option value="sa">{t('legalForms.sa')}</option>
-            <option value="sarl">{t('legalForms.sarl')}</option>
-            <option value="sas">{t('legalForms.sas')}</option>
-            <option value="branch">{t('legalForms.branch')}</option>
-            <option value="gie">{t('legalForms.gie')}</option>
-            <option value="individual">{t('legalForms.individual')}</option>
-          </select>
-        </div>
-      </section>
-
-      <section className="space-y-4 border-t border-[#e2e8f0] pt-5">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#00629f]">
-            {t('exchangeSecurity')}
-          </p>
-          <h2 className="mt-1 text-lg font-semibold text-[#002546]">{t('contactAndAccess')}</h2>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <label
-              className="mb-1.5 block text-sm font-medium text-[#1b2939]"
-              htmlFor="register-email"
-            >
-              {t('email')} *
-            </label>
-            <div className="relative">
-              <Mail
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#64748b]"
-              />
-              <input
-                autoComplete="email"
-                className="w-full rounded-lg border border-[#dce3ed] bg-[#eff4ff] py-2.5 pl-10 pr-3 text-sm text-[#0b1c30] outline-none focus:border-[#00629f] focus:bg-white focus:ring-2 focus:ring-[#00629f]/15"
-                id="register-email"
-                placeholder={t('emailPlaceholder')}
-                required
-                type="email"
-              />
-            </div>
-          </div>
-          <div>
-            <label
-              className="mb-1.5 block text-sm font-medium text-[#1b2939]"
-              htmlFor="register-phone"
-            >
-              {t('mobile')} *
-            </label>
-            <div className="flex overflow-hidden rounded-lg border border-[#dce3ed] bg-[#eff4ff] focus-within:border-[#00629f] focus-within:ring-2 focus-within:ring-[#00629f]/15">
-              <span className="flex items-center gap-1 border-r border-[#dce3ed] bg-[#dce9ff] px-3 text-sm font-semibold text-[#123b63]">
-                <Phone aria-hidden="true" className="size-4" /> +237
-              </span>
-              <input
-                autoComplete="tel-national"
-                className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-[#0b1c30] outline-none"
-                id="register-phone"
-                inputMode="tel"
-                placeholder={t('phonePlaceholder')}
-                required
-                type="tel"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <PasswordField
-            id="register-password"
-            label={t('password')}
-            onChange={setPassword}
-            show={showPassword}
-            onToggle={() => setShowPassword((value) => !value)}
-            value={password}
-          />
-          <PasswordField
-            id="register-password-confirm"
-            label={t('confirmPassword')}
-            onChange={setConfirmation}
-            show={showConfirmation}
-            onToggle={() => setShowConfirmation((value) => !value)}
-            value={confirmation}
-          />
-        </div>
-
-        <div className="rounded-lg bg-[#eff4ff] p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
-              {t('passwordStrength')}
-            </span>
-            <span className="text-xs font-semibold text-[#00629f]">
-              {password.length === 0
-                ? t('toComplete')
-                : passwordScore === 4
-                  ? t('allCriteriaMet')
-                  : t('criteriaCount', { count: passwordScore })}
-            </span>
-          </div>
-          <div aria-hidden="true" className="mt-2 grid grid-cols-4 gap-1">
-            {PASSWORD_RULES.map((rule, index) => (
-              <span
-                className={`h-1 rounded-full ${index < passwordScore ? 'bg-[#00629f]' : 'bg-[#cbd5e1]'}`}
-                key={rule.key}
-              />
-            ))}
-          </div>
-          <ul className="mt-2 grid grid-cols-2 gap-1 text-xs text-[#526174]">
-            {PASSWORD_RULES.map((rule) => (
-              <li className="flex items-center gap-1.5" key={rule.key}>
-                <Check
-                  aria-hidden="true"
-                  className={`size-3.5 ${rule.test(password) ? 'text-emerald-700' : 'text-[#94a3b8]'}`}
-                />
-                {t(`passwordRules.${rule.key}`)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <label className="flex cursor-pointer scroll-mt-24 items-start gap-3 rounded-lg bg-[#eff4ff] p-3 text-xs leading-5 text-[#475569]">
-        <input
-          className="mt-0.5 size-4 shrink-0 scroll-mt-24 accent-[#00629f]"
-          name="prototypeAcknowledgement"
+        {/* Email + Phone — les deux affichés, 2-col sur desktop */}
+        <FormField
+          id="register-email"
+          label={t('email.label')}
+          description={t('email.hint')}
           required
-          type="checkbox"
-        />
-        <span>{t('prototypeAcknowledgement')}</span>
-      </label>
-
-      {notice && (
-        <p
-          aria-live="polite"
-          className="rounded-lg border border-[#9acbff] bg-[#eff4ff] px-3 py-2.5 text-sm leading-5 text-[#123b63]"
-          role="status"
         >
-          {notice}
-        </p>
-      )}
+          <EmailInput
+            id="register-email"
+            value={email}
+            onChange={setEmail}
+            placeholder={t('email.placeholder')}
+            autoComplete="email"
+            disabled={isPending}
+            required
+          />
+        </FormField>
 
-      <div className="flex flex-col-reverse gap-3 border-t border-[#e2e8f0] pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-[#526174]">
+        <FormField
+          id="register-phone"
+          label={t('phone.label')}
+          description={t('phone.hint')}
+          required
+        >
+          <PhoneInput
+            id="register-phone"
+            value={phone}
+            onChange={setPhone}
+            defaultCountry={organization?.countryCode ?? 'CM'}
+            placeholder={t('phone.placeholder')}
+            disabled={isPending}
+            required
+          />
+        </FormField>
+
+        {/* Password — force + checklist activés */}
+        <FormField id="register-password" label={t('password.label')} required>
+          <PasswordInput
+            id="register-password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="new-password"
+            placeholder={t('password.placeholder')}
+            disabled={isPending}
+            showStrength
+            showChecklist
+          />
+        </FormField>
+      </section>
+
+      {/* ════════════════════════════════════════════════════════════════
+       *  SECTION 2 — CONSENTEMENTS (séparateur visuel border-t)
+       * ════════════════════════════════════════════════════════════════ */}
+      <section className="border-border space-y-5 border-t pt-6">
+        <div className="space-y-1">
+          <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
+            {t('sections.consents.eyebrow')}
+          </p>
+          <h2 className="text-foreground text-lg font-semibold">{t('sections.consents.title')}</h2>
+          {t.has('sections.consents.description') && (
+            <p className="text-muted-foreground text-sm">{t('sections.consents.description')}</p>
+          )}
+        </div>
+
+        <fieldset className="space-y-3">
+          <legend className="sr-only">{t('consents.legend')}</legend>
+
+          {CONSENT_ORDER.map((consent) => {
+            const meta = CONSENT_METADATA[consent];
+            const checked = consent === 'terms_of_use' ? acceptTerms : acceptPrivacy;
+            const onCheckedChange = consent === 'terms_of_use' ? setAcceptTerms : setAcceptPrivacy;
+            const id = `register-consent-${consent}`;
+            const labelKey = meta.labelKey as Parameters<typeof t>[0];
+            const documentLinkKey = meta.documentLinkKey as Parameters<typeof t>[0];
+
+            return (
+              <div key={consent} className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id={id}
+                  checked={checked}
+                  onChange={(e) => onCheckedChange(e.target.checked)}
+                  disabled={isPending}
+                  className="accent-primary mt-0.5 size-4 shrink-0 cursor-pointer rounded"
+                />
+
+                <div className="flex-1 space-y-1">
+                  <label htmlFor={id} className="block cursor-pointer text-sm leading-snug">
+                    {t.has(labelKey) ? t(labelKey) : meta.labelFallback}
+                  </label>
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <Link
+                      href={meta.documentHref}
+                      target="_blank"
+                      className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
+                    >
+                      {t.has(documentLinkKey) ? t(documentLinkKey) : 'Lire le document'}
+                    </Link>
+                    <span aria-hidden="true" className="text-muted-foreground/50">
+                      ·
+                    </span>
+                    <span className="text-muted-foreground font-mono">
+                      v{CURRENT_CONSENT_VERSIONS[consent]}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </fieldset>
+      </section>
+
+      {/* ── Actions — CTA + lien « Déjà un compte ? » ───────────────── */}
+      <FormActions
+        submitLabel={t('submit')}
+        pendingLabel={t('submitting')}
+        isPending={isPending}
+        disabled={!canSubmit}
+        fullWidth
+        submitIcon={CheckmarkCircle02Icon}
+        submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
+      >
+        <p className="text-muted-foreground text-center text-sm">
           {t('alreadyAccount')}{' '}
-          <Link className="font-semibold text-[#00629f] hover:underline" href="/login">
+          <Link
+            href={signInHref}
+            className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
+          >
             {t('signIn')}
           </Link>
         </p>
-        <button
-          className="inline-flex scroll-mt-24 items-center justify-center gap-2 rounded-lg bg-[#00629f] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#004a79] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00629f]"
-          type="submit"
-        >
-          {t('preview')}
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </button>
-      </div>
+      </FormActions>
+
+      {/* ── Footnote sécurité ───────────────────────────────────────── */}
+      <p className="text-muted-foreground/70 text-center text-xs">{t('securityNotice')}</p>
     </form>
   );
 }
 
-function PasswordField({
-  id,
-  label,
-  onChange,
-  onToggle,
-  show,
-  value,
-}: {
-  id: string;
-  label: string;
-  onChange: (value: string) => void;
-  onToggle: () => void;
-  show: boolean;
-  value: string;
-}) {
-  const t = useTranslations('auth.registration');
-
-  return (
-    <div>
-      <label className="mb-1.5 block text-sm font-medium text-[#1b2939]" htmlFor={id}>
-        {label} *
-      </label>
-      <div className="relative">
-        <KeyRound
-          aria-hidden="true"
-          className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#64748b]"
-        />
-        <input
-          autoComplete="new-password"
-          className="w-full rounded-lg border border-[#dce3ed] bg-[#eff4ff] py-2.5 pl-10 pr-11 text-sm text-[#0b1c30] outline-none focus:border-[#00629f] focus:bg-white focus:ring-2 focus:ring-[#00629f]/15"
-          id={id}
-          maxLength={200}
-          onChange={(event) => onChange(event.target.value)}
-          required
-          type={show ? 'text' : 'password'}
-          value={value}
-        />
-        <button
-          aria-label={show ? t('passwordVisibility.hide') : t('passwordVisibility.show')}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#002546]"
-          onClick={onToggle}
-          type="button"
-        >
-          {show ? (
-            <EyeOff aria-hidden="true" className="size-4" />
-          ) : (
-            <Eye aria-hidden="true" className="size-4" />
-          )}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function RegistrationAside() {
-  const t = useTranslations('auth.registration');
-
-  return (
-    <aside className="space-y-4">
-      <section className="rounded-xl border border-[#e2e8f0] bg-white p-5 shadow-[0_1px_3px_rgba(18,59,99,0.04)]">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#00629f]">
-              {t('journey')}
-            </p>
-            <h2 className="mt-1 text-base font-semibold text-[#002546]">{t('journeyTitle')}</h2>
-          </div>
-          <CircleHelp aria-hidden="true" className="size-5 text-[#00629f]" />
-        </div>
-
-        <ol className="mt-5 space-y-4">
-          {(['information', 'verification', 'details', 'access'] as const).map((key, index) => (
-            <li className="relative flex gap-3" key={key}>
-              {index < 3 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-3 top-7 h-full border-l border-[#dce9ff]"
-                />
-              )}
-              <span
-                className={`z-10 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                  index === 0 ? 'bg-[#002546] text-white' : 'bg-[#dce9ff] text-[#123b63]'
-                }`}
-              >
-                {index + 1}
-              </span>
-              <span>
-                <span className="block text-sm font-medium text-[#1b2939]">
-                  {t(`journeySteps.${key}.title`)}
-                </span>
-                <span className="mt-0.5 block text-xs leading-5 text-[#64748b]">
-                  {t(`journeySteps.${key}.description`)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-5 rounded-lg bg-[#eff4ff] p-3 text-xs leading-5 text-[#475569]">
-          {t('noIntegrations')}
-        </p>
-      </section>
-
-      <section className="overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-[0_1px_3px_rgba(18,59,99,0.04)]">
-        <div
-          aria-label={t('illustrationLabel')}
-          className="relative h-48 bg-cover bg-center"
-          role="img"
-          style={{ backgroundImage: `url("${IMAGE_URL}")` }}
-        >
-          <div className="absolute inset-0 bg-gradient-to-t from-[#002546]/90 via-[#002546]/25 to-transparent" />
-          <div className="absolute bottom-4 left-4 right-4 text-white">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#d3e4ff]">
-              {t('illustrationCaption')}
-            </span>
-            <p className="mt-1 text-sm font-medium">{t('illustrationTitle')}</p>
-          </div>
-        </div>
-        <div className="flex items-start gap-3 p-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#eff4ff] text-[#00629f]">
-            <BadgeCheck aria-hidden="true" className="size-5" />
-          </span>
-          <p className="text-xs leading-5 text-[#64748b]">{t('imageNotice')}</p>
-        </div>
-      </section>
-
-      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-        {DEMO_BENEFITS.map(({ icon: Icon, key }) => (
-          <div
-            className="flex items-start gap-3 rounded-xl border border-[#e2e8f0] bg-white p-4"
-            key={key}
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#eff4ff] text-[#123b63]">
-              <Icon aria-hidden="true" className="size-4" />
-            </span>
-            <span>
-              <span className="block text-sm font-medium text-[#1b2939]">
-                {t(`benefits.${key}Title`)}
-              </span>
-              <span className="mt-0.5 block text-xs leading-5 text-[#64748b]">
-                {t(`benefits.${key}Description`)}
-              </span>
-            </span>
-          </div>
-        ))}
-      </section>
-    </aside>
-  );
-}
+RegisterForm.displayName = 'RegisterForm';

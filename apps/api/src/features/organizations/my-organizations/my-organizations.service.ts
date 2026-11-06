@@ -1,26 +1,59 @@
 /**
- * Rôle : Agrégat « mes organisations » — projection + sérialisation.
+ * Rôle : Agrégat « mes organisations » — projection + sérialisation
+ * (staff + client + fournisseur).
  *
- * Migration d'origine : 0024
+ * ⚠️ **Fix RLS sur `/v1/me/*`** : `OrganizationGuard` est no-op (pas de
+ *    `:organizationId` dans le path), donc `ctx.organizationIds = []`.
+ *    Le JOIN `organizations × organization_memberships` retournerait
+ *    0 ligne (RLS bloque tout sauf les orgs publiées).
+ *
+ *    Solution : pré-charger les IDs d'orgs accessibles via
+ *    `repo.listUserOrgIds(ctx, userId)` (RLS-safe : policies
+ *    `user_id = app_user_id()` sur memberships + business_parties),
+ *    puis construire un `TenantContext` scopé pour `listForUser`.
+ *
+ * ⚠️ **Ne PAS construire un `RequestContext` complet** — le repo
+ *    consomme `TenantContext`, pas la surface complète (`permissions`,
+ *    `organizationId`, etc. n'ont pas de sens ici).
+ *
+ * ⚠️ **Un user peut apparaître DEUX FOIS** pour la même org (staff ET
+ *    client). Le frontend doit router selon `kind`.
+ *
+ * Dépend de :
+ *   - `./my-organizations.repository.ts`
+ *   - `./my-organizations.dto.ts`
+ *
+ * Migrations d'origine :
+ *   - `0003_organizations_access`
+ *   - `0024_organization_marketplace`
  */
 
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+
 import type { TenantContext } from '../../../database/tenant-context';
 import type {
   ListMyOrganizationsResponseDto,
   MyOrganizationItemDto,
 } from './my-organizations.dto';
-import { MyOrganizationsRepository } from './my-organizations.repository';
+import {
+  MyOrganizationsRepository,
+  type MyOrganizationRow,
+} from './my-organizations.repository';
 
 @Injectable()
 export class MyOrganizationsService {
+  private readonly logger = new Logger(MyOrganizationsService.name);
+
   constructor(private readonly repo: MyOrganizationsRepository) {}
 
   /**
-   * Liste les organisations du compte authentifié.
+   * Liste toutes les organisations accessibles au compte authentifié
+   * (staff + client + fournisseur).
    *
-   * @param ctx Contexte tenant (requiert `ctx.userId`)
-   * @throws UnauthorizedException (401) si `ctx.userId` est null
+   * ⚠️ Le tri est appliqué par le repo (`joinedAt DESC, displayName ASC`).
+   *
+   * @param ctx Contexte tenant self-service (`{ userId, organizationIds: [] }`)
+   * @throws UnauthorizedException (401) si `ctx.userId` absent
    */
   async list(ctx: TenantContext): Promise<ListMyOrganizationsResponseDto> {
     if (!ctx.userId) {
@@ -31,19 +64,44 @@ export class MyOrganizationsService {
         code: 'auth.required',
       });
     }
-    const rows = await this.repo.listForUser(ctx, ctx.userId);
+
+    // 1. Charge les IDs d'orgs accessibles (RLS-safe)
+    const orgIds = await this.repo.listUserOrgIds(ctx, ctx.userId);
+
+    // 2. Contexte scopé pour le JOIN sur `organizations`
+    const scopedCtx: TenantContext = {
+      userId: ctx.userId,
+      organizationIds: orgIds,
+    };
+
+    // 3. Liste agrégée staff + client + fournisseur
+    const rows = await this.repo.listForUser(scopedCtx, ctx.userId);
+
+    this.logger.debug(
+      `Mes organisations (user=${ctx.userId}, ${rows.length} entrées, ` +
+        `${orgIds.length} orgs distinctes)`,
+    );
+
     return {
-      items: rows.map<MyOrganizationItemDto>((r) => ({
-        id: r.id,
-        slug: r.slug,
-        displayName: r.displayName,
-        logoUrl: r.logoUrl,
-        countryCode: r.countryCode,
-        kind: r.kind,
-        status: r.status,
-        joinedAt: r.joinedAt.toISOString(),
-        roleCode: r.roleCode,
-      })),
+      items: rows.map((r) => this.toItem(r)),
+    };
+  }
+
+  /**
+   * Mapping `MyOrganizationRow → MyOrganizationItemDto`.
+   * `joinedAt` converti en ISO string.
+   */
+  private toItem(row: MyOrganizationRow): MyOrganizationItemDto {
+    return {
+      id: row.id,
+      slug: row.slug,
+      displayName: row.displayName,
+      logoUrl: row.logoUrl,
+      countryCode: row.countryCode,
+      kind: row.kind,
+      status: row.status,
+      joinedAt: row.joinedAt.toISOString(),
+      roleCode: row.roleCode,
     };
   }
 }

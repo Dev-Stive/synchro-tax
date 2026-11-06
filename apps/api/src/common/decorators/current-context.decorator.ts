@@ -55,6 +55,15 @@ export interface AuthenticatedUser {
    * échecs. `disabled` = désactivé par un administrateur.
    */
   readonly status: 'active' | 'locked' | 'disabled';
+
+  /**
+   * URL HTTPS de l'avatar de l'utilisateur (`users.avatar_url`).
+   *
+   * `null` quand l'utilisateur n'a pas téléversé d'avatar — le frontend
+   * affiche les initiales à la place (jamais un placeholder distant, pour
+   * éviter les requêtes vers des tiers).
+   */
+  readonly avatarUrl: string | null;
 }
 
 /**
