@@ -32,6 +32,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@workspace/ui'],
   turbopack: {},
   experimental: {
+    agentUpgrade: 'security',
     globalNotFound: true,
   },
 
