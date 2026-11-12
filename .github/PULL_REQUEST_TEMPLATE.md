@@ -134,7 +134,7 @@
 ### Secrets & PII
 
 - [ ] Aucun secret en clair dans le code (jetons, clés, mots de passe)
-- [ ] Secrets sensibles chiffrés via `SecretEncryptionService` avant stockage (`mfa_factors.secret_reference`, `integration_connections`, `webhook_subscriptions`)
+- [ ] Secrets sensibles stockés dans Supabase Vault; les colonnes métier contiennent uniquement des références `vault://<uuid>`
 - [ ] MSISDN / téléphone hashés en HMAC-SHA256 (`msisdn_hash`) — jamais le numéro brut
 - [ ] Aucun PII (email, téléphone, nom complet) dans les logs — masqué ou `debug` uniquement
 - [ ] Aucun PII dans les messages d'erreur exposés au client (RFC 9457 `detail`)
@@ -146,7 +146,7 @@
 - [ ] Toutes les requêtes SQL sont paramétrées (`$1`, `$2`, …) — **jamais d'interpolation**
 - [ ] Aucun `eval`, `Function(...)`, `innerHTML` avec input utilisateur
 - [ ] Cookies `httpOnly` + `Secure` (prod) + `SameSite=Lax`
-- [ ] Anti-énumération respectée sur les endpoints sensibles (`login`, `password-reset`, `verify-contact`)
+- [ ] Anti-énumération respectée sur les endpoints sensibles (`login`, `password-reset`, `verify`)
 
 ---
 

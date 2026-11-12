@@ -24,6 +24,19 @@
  * mutation success) — pas de dérivation implicite depuis les
  * données. Plus lisible et testable.
  *
+ * ⚠️ **Animation de la bannière d'erreur — même pattern que
+ *    `login-form`** — la bannière `<FormAlert>` (uniquement sur l'étape
+ *    `intro`) est wrappée dans un `<motion.div>` qui anime `height` +
+ *    `marginBottom` + `opacity` + `y`. Le `marginBottom` négatif
+ *    (`-2rem`) sur l'exit compense le `gap-8` du parent flex : quand
+ *    l'alerte collapse à `height: 0`, elle disparaît **sans faire
+ *    sauter** le reste du contenu. Le contenu remonte progressivement
+ *    au lieu de "téléporter" à la fin du fade.
+ *
+ *    **Étapes `scanning` et `done`** — délèguent à `<MfaEnrollForm>`
+ *    (qui a sa propre bannière animée) ou n'ont pas d'erreur
+ *    (étape `done`). Aucune duplication.
+ *
  * ⚠️ **Pas de redirect au mount** — l'utilisateur arrive sur
  *    `/me/security/mfa` avec sa session active. Il choisit explicitement
  *    de démarrer l'enrôlement. Un enroll forcé au mount créerait des
@@ -33,36 +46,41 @@
  *
  * ⚠️ **`factorId` — opaque au form** — le form ne connaît PAS
  *    l'ID (c'est un UUID backend). Le flow le garde en state
- *    (`enrollData.id`) et l'injecte dans `confirm.mutate()`.
+ *    (`enrollData.factorId`) et l'injecte dans `confirm.mutate()`.
  *
  * ⚠️ **`recoveryCodes` — one-time display** — affichés en étape
- *    `done`. Passés en prop au composant `<RecoveryCodesDisplay>`.
- *    L'utilisateur doit les copier/sauvegarder AVANT de quitter.
- *    Un garde-fou visuel (bouton « J'ai sauvegardé ») est
- *    recommandé avant le redirect final.
+ *    `done`. Set par `useMfaConfirm.onSuccess` (le backend génère
+ *    les codes APRÈS confirmation du TOTP — pas à la création du
+ *    facteur pending). Passés en prop à `<RecoveryCodesDisplay>`
+ *    inline. L'utilisateur doit les copier/sauvegarder AVANT de
+ *    quitter.
  *
- * ⚠️ **`error` reset à chaque étape** — `setError(null)` avant
+ * ⚠️ **`error` reset à chaque transition** — `setError(null)` avant
  *    chaque transition (enroll, confirm). Évite qu'un ancien
  *    message reste affiché.
  *
  * ⚠️ **Redirect final** — après confirmation + sauvegarde des
- *    codes, `router.push('/me/security')` + `router.refresh()`
- *    (re-fetch RSC pour refléter le nouveau facteur dans la liste).
+ *    codes, le flow revient à la destination qui l'a ouvert. En mode
+ *    facultatif post-inscription, l'utilisateur peut aussi passer
+ *    l'étape avant de créer un facteur.
  *
  * ⚠️ **`organization` absent** — MFA est user-scoped (pas
  *    org-scoped). Le branding d'une éventuelle org active est
  *    géré par le layout `(app)/layout.tsx` — pas dans ce flow.
  *
  * Dépend de :
+ *   - `framer-motion` (`AnimatePresence`, `motion` — bannière animée)
  *   - `next/navigation` (`useRouter`)
  *   - `next-intl` (`useTranslations`)
  *   - `react` (`useCallback`, `useState`)
  *   - `@/components/auth/mfa-enroll-form` (`MfaEnrollForm`,
  *     `MfaEnrollFormValues`)
  *   - `@/components/common/copy-button` (`CopyButton`)
+ *   - `@/components/form/form-alert` (`FormAlert`, `FormAlertValue`)
+ *   - `@/components/form/form-submit-button` (`FormSubmitButton`)
  *   - `@/features/auth/hooks/me/use-mfa-factors`
  *     (`useMfaEnroll`, `useMfaConfirm`)
- *   - `@/lib/api/errors` (`toApiError`, `getErrorMessage`)
+ *   - `@/lib/api/errors` (`toApiError`)
  *   - `@hugeicons/core-free-icons` (`Shield01Icon`,
  *     `CheckmarkCircle02Icon`, `Alert02Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
@@ -79,14 +97,16 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Alert02Icon, CheckmarkCircle02Icon, Shield01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { MfaEnrollForm, type MfaEnrollFormValues } from '@/components/auth/mfa-enroll-form';
 import { CopyButton } from '@/components/common/copy-button';
+import { FormSubmitButton } from '@/components/form/form-submit-button';
 import { useMfaConfirm, useMfaEnroll } from '@/features/auth/hooks/me/use-mfa-factors';
 import { Button } from '@workspace/ui/components/button';
 import { toApiError } from '@/lib/api/errors';
@@ -110,6 +130,11 @@ type EnrollStep = 'intro' | 'scanning' | 'done';
  *
  * ⚠️ **`factorId`** — UUID backend, jamais exposé au form. Le flow
  *    le garde en state et l'injecte dans `useMfaConfirm.mutate()`.
+ *
+ * ⚠️ **Pas de `recoveryCodes` ici** — les codes de secours sont
+ *    générés à la CONFIRMATION (pas à la création du facteur
+ *    pending). Ils vivent dans un state séparé (`recoveryCodes`),
+ *    set par `useMfaConfirm.onSuccess`.
  */
 interface EnrollData {
   /** UUID du facteur TOTP créé (pending confirmation). */
@@ -123,11 +148,16 @@ interface EnrollData {
 /**
  * Props du `<MfaEnrollFlow>`.
  *
- * ⚠️ **Aucune prop** — le flow est autonome (l'utilisateur est déjà
- *    authentifié via le layout `(app)/layout.tsx`). Pas d'org
- *    context (MFA user-scoped).
+ * ⚠️ **Props facultatives** — `optional` active l'offre post-login;
+ *    `returnTo` conserve la destination initiale. Pas d'org context
+ *    (MFA user-scoped).
  */
-export type MfaEnrollFlowProps = Record<string, never>;
+export interface MfaEnrollFlowProps {
+  /** Affiche l'action « Passer » pour le parcours post-inscription. */
+  optional?: boolean;
+  /** Destination de l'utilisateur après la configuration ou son abandon. */
+  returnTo?: '/' | '/dashboard';
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
@@ -142,7 +172,7 @@ export type MfaEnrollFlowProps = Record<string, never>;
  *   <MfaEnrollFlow />
  *   ```
  */
-export function MfaEnrollFlow() {
+export function MfaEnrollFlow({ optional = false, returnTo = '/' }: MfaEnrollFlowProps) {
   const t = useTranslations('auth.mfaEnroll');
   const router = useRouter();
 
@@ -150,7 +180,7 @@ export function MfaEnrollFlow() {
   const [step, setStep] = useState<EnrollStep>('intro');
   const [enrollData, setEnrollData] = useState<EnrollData | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const [error, setError] = useState<FormErrorValue>(null);
+  const [error, setError] = useState<FormAlertValue>(null);
 
   // ══════════════════════════════════════════════════════════════════════════
   // HOOKS — useMfaEnroll + useMfaConfirm
@@ -158,7 +188,8 @@ export function MfaEnrollFlow() {
 
   /**
    * Enrôlement — crée un facteur TOTP en `pending`. Retourne
-   * `{ factorId, secret, otpauthUrl, qrCodeUrl? }`.
+   * `{ factorId, secret, otpauthUrl, qrCodeUrl? }`. Les recovery codes
+   * ne sont PAS retournés ici (ils le seront à `confirm`).
    */
   const enroll = useMfaEnroll({
     onSuccess: (data) => {
@@ -167,7 +198,6 @@ export function MfaEnrollFlow() {
         secret: data.secret,
         otpauthUrl: data.otpauthUri,
       });
-      setRecoveryCodes(data.recoveryCodes);
       setError(null);
       setStep('scanning');
     },
@@ -180,9 +210,14 @@ export function MfaEnrollFlow() {
   /**
    * Confirmation — valide le code TOTP saisi. Retourne les recovery
    * codes (one-time). Sur succès → `step='done'`.
+   *
+   * ⚠️ **`setRecoveryCodes` ici** — les codes sont générés par le
+   *    backend à la CONFIRMATION du TOTP (pas à la création du
+   *    facteur pending). Cohérent avec le JSDoc en-tête.
    */
   const confirm = useMfaConfirm({
     onSuccess: (data) => {
+      setRecoveryCodes(data.recoveryCodes);
       setError(null);
       setStep('done');
     },
@@ -224,12 +259,18 @@ export function MfaEnrollFlow() {
 
   /**
    * Termine le flow — clic sur « J'ai sauvegardé mes codes » (step
-   * done). Redirige vers la page sécurité + refresh RSC.
+   * done). Revient à la destination d'origine en mode facultatif,
+   * sinon à la page sécurité, puis rafraîchit le rendu serveur.
    */
   const handleFinish = useCallback(() => {
-    router.push('/me/security');
+    router.push(optional ? returnTo : '/me/security');
     router.refresh();
-  }, [router]);
+  }, [optional, returnTo, router]);
+
+  const handleSkip = useCallback(() => {
+    router.push(returnTo);
+    router.refresh();
+  }, [returnTo, router]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // RENDER — Étape 1 : INTRO
@@ -243,10 +284,37 @@ export function MfaEnrollFlow() {
             {t('intro.eyebrow')}
           </p>
           <h1 className="text-3xl font-semibold tracking-tight">{t('intro.title')}</h1>
-          <p className="text-muted-foreground max-w-sm text-sm">{t('intro.description')}</p>
+          <p className="text-muted-foreground max-w-sm text-sm">
+            {t(optional ? 'intro.optionalDescription' : 'intro.description')}
+          </p>
         </header>
 
-        {error && <FormError error={error} onDismiss={() => setError(null)} />}
+        {/* ════════════════════════════════════════════════════════════════
+         *  BANNIÈRE ERREUR ANIMÉE — même pattern que login-form
+         *
+         *  ⚠️ `height: 0 → 'auto'` + `marginBottom: 0 → -2rem` (exit) —
+         *     le `-2rem` compense le `gap-8` du parent flex. Sans ça,
+         *     le contenu sauterait de 32 px vers le haut à la fin du fade.
+         * ════════════════════════════════════════════════════════════════ */}
+        <AnimatePresence initial={false}>
+          {error && (
+            <motion.div
+              key="error"
+              initial={{ height: 0, opacity: 0, y: -6 }}
+              animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+              exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-2rem' }}
+              transition={{
+                height: { duration: 0.24, ease: 'easeInOut' },
+                marginBottom: { duration: 0.24, ease: 'easeInOut' },
+                opacity: { duration: 0.16, ease: 'easeOut' },
+                y: { duration: 0.2, ease: 'easeOut' },
+              }}
+              className="overflow-hidden"
+            >
+              <FormAlert alert={error} onDismiss={() => setError(null)} />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="border-border bg-muted/30 flex items-start gap-3 rounded-md border p-4">
           <HugeiconsIcon
@@ -260,14 +328,26 @@ export function MfaEnrollFlow() {
           </div>
         </div>
 
-        <Button
+        <FormSubmitButton
           type="button"
+          isPending={enroll.isPending}
+          pendingLabel={t('intro.starting')}
           onClick={handleStartEnroll}
-          disabled={enroll.isPending}
           className="h-12 w-full rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
         >
-          {enroll.isPending ? t('intro.starting') : t('intro.start')}
-        </Button>
+          {t('intro.start')}
+        </FormSubmitButton>
+        {optional && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={handleSkip}
+            disabled={enroll.isPending}
+            className="w-full"
+          >
+            {t('intro.skip')}
+          </Button>
+        )}
       </div>
     );
   }

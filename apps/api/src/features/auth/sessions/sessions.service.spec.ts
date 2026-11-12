@@ -17,7 +17,11 @@
  * Migrations d'origine : 0002_identity
  */
 
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TenantContext } from '../../../database/tenant-context';
@@ -41,6 +45,7 @@ function makeSession(overrides: Partial<SessionRow> = {}): SessionRow {
     revokedAt: null,
     revocationReason: null,
     deviceId: null,
+    organizationId: null,
     ...overrides,
   };
 }
@@ -48,11 +53,14 @@ function makeSession(overrides: Partial<SessionRow> = {}): SessionRow {
 describe('SessionsService', () => {
   let repo: ReturnType<typeof makeRepo>;
   let tokenService: ReturnType<typeof makeTokenService>;
+  let organizations: { list: ReturnType<typeof vi.fn> };
   let service: SessionsService;
 
   function makeRepo() {
     return {
       listForUser: vi.fn(),
+      setCurrentOrganization: vi.fn(),
+      findLatestOrganizationForDevice: vi.fn(),
       findByIdForUser: vi.fn(),
       create: vi.fn(),
       revoke: vi.fn(),
@@ -72,7 +80,15 @@ describe('SessionsService', () => {
   beforeEach(() => {
     repo = makeRepo();
     tokenService = makeTokenService();
-    service = new SessionsService(repo as never, tokenService as never);
+    organizations = { list: vi.fn() };
+    organizations.list.mockResolvedValue({
+      items: [{ id: 'organization-uuid' }],
+    });
+    service = new SessionsService(
+      repo as never,
+      tokenService as never,
+      organizations as never,
+    );
   });
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -126,6 +142,105 @@ describe('SessionsService', () => {
         'user-uuid',
         true,
       );
+    });
+  });
+
+  describe('setCurrentOrganization', () => {
+    it('sauvegarde l’organisation dans la session courante', async () => {
+      repo.setCurrentOrganization.mockResolvedValue(
+        makeSession({ organizationId: 'organization-uuid' }),
+      );
+
+      const result = await service.setCurrentOrganization(
+        makeCtx(),
+        'user-uuid',
+        'session-uuid',
+        { organizationId: 'organization-uuid' },
+      );
+
+      expect(result.organizationId).toBe('organization-uuid');
+      expect(result.isCurrent).toBe(true);
+      expect(repo.setCurrentOrganization).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-uuid',
+        'session-uuid',
+        'organization-uuid',
+      );
+    });
+
+    it('refuse sans session courante', async () => {
+      await expect(
+        service.setCurrentOrganization(makeCtx(), 'user-uuid', null, {
+          organizationId: 'organization-uuid',
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(repo.setCurrentOrganization).not.toHaveBeenCalled();
+    });
+
+    it('retourne 404 si la session n’est plus active', async () => {
+      repo.setCurrentOrganization.mockResolvedValue(null);
+
+      await expect(
+        service.setCurrentOrganization(makeCtx(), 'user-uuid', 'session-uuid', {
+          organizationId: 'organization-uuid',
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refuse une organisation qui n’est pas accessible à l’utilisateur', async () => {
+      organizations.list.mockResolvedValue({ items: [] });
+
+      await expect(
+        service.setCurrentOrganization(makeCtx(), 'user-uuid', 'session-uuid', {
+          organizationId: 'organization-uuid',
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(repo.setCurrentOrganization).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findLatestOrganizationForDevice', () => {
+    it('retourne la dernière organisation enregistrée pour cet appareil', async () => {
+      repo.findLatestOrganizationForDevice.mockResolvedValue(
+        'organization-uuid',
+      );
+
+      await expect(
+        service.findLatestOrganizationForDevice(
+          makeCtx(),
+          'user-uuid',
+          'device-uuid',
+        ),
+      ).resolves.toBe('organization-uuid');
+      expect(repo.findLatestOrganizationForDevice).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-uuid',
+        'device-uuid',
+      );
+      expect(organizations.list).toHaveBeenCalledWith(makeCtx());
+    });
+
+    it('ignore une préférence si l’utilisateur n’a plus accès à l’organisation', async () => {
+      repo.findLatestOrganizationForDevice.mockResolvedValue(
+        'organization-uuid',
+      );
+      organizations.list.mockResolvedValue({ items: [] });
+
+      await expect(
+        service.findLatestOrganizationForDevice(
+          makeCtx(),
+          'user-uuid',
+          'device-uuid',
+        ),
+      ).resolves.toBeNull();
+    });
+
+    it('ne cherche pas de préférence si aucun appareil n’est associé', async () => {
+      await expect(
+        service.findLatestOrganizationForDevice(makeCtx(), 'user-uuid', null),
+      ).resolves.toBeNull();
+      expect(repo.findLatestOrganizationForDevice).not.toHaveBeenCalled();
     });
   });
 

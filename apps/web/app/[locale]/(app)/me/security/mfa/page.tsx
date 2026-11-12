@@ -45,6 +45,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { MfaEnrollFlow } from '@/features/auth/flows/mfa-enroll-flow';
 import { requireSession } from '@/lib/auth/session';
+import { dashboardPaths } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -52,14 +53,22 @@ import { requireSession } from '@/lib/auth/session';
 
 interface PageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{
+    /** Active l'offre MFA facultative après la connexion post-inscription. */
+    optional?: string;
+    /** Destination interne; seules les routes connues sont conservées. */
+    returnTo?: string;
+  }>;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
 // PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
-export default async function MfaSecurityPage({ params }: PageProps) {
-  const { locale } = await params;
+export default async function MfaSecurityPage({ params, searchParams }: PageProps) {
+  const [{ locale }, query] = await Promise.all([params, searchParams]);
+  const optional = query.optional === '1';
+  const returnTo = query.returnTo === dashboardPaths.home ? dashboardPaths.home : '/';
 
   // ── Garde défensive — redirige vers /login si 401/403 ─────────────
   await requireSession(locale);
@@ -84,7 +93,7 @@ export default async function MfaSecurityPage({ params }: PageProps) {
        *  CARD — le flow est transparent, la page fournit la chrome
        * ══════════════════════════════════════════════════════════════ */}
       <div className="bg-card shadow-xs rounded-xl border p-6">
-        <MfaEnrollFlow />
+        <MfaEnrollFlow optional={optional} returnTo={returnTo} />
       </div>
     </div>
   );

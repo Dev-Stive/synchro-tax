@@ -1,12 +1,12 @@
 /**
  * Rôle : **Palette de commandes (Cmd+K / Ctrl+K)** — navigation
- * rapide type Linear / Vercel / Notion. Un seul point d'entrée
- * clavier qui ouvre un `<CommandDialog>` centré, avec :
+ * rapide dans le shell. Un seul point d'entrée clavier ouvre un
+ * dialogue composé de `Dialog` et `Command`, avec :
  *   - **recherche fuzzy** (`CommandInput` filtre côté client) sur
  *     label + description + keywords ;
- *   - **groupes catégorisés** (Navigation, Mon compte, Plateforme,
+ *   - **groupes catégorisés** (Navigation, Mon compte, Administration,
  *     Assistance, Actions) ;
- *   - **icônes colorées** par groupe (chip `bg-primary/10`) ;
+ *   - **icône par commande** dans un chip `bg-primary/10` ;
  *   - **shortcuts** monospace à droite (`⌘D`, `⌘1`…).
  *
  * **3 exports** :
@@ -20,8 +20,8 @@
  *      le header (style `search input` avec `⌘K` hint). Ouvre le
  *      dialog via contexte.
  *
- *   3. **`useCommandMenu()`** — hook interne exposé si besoin
- *      (contrôle programmatique `open()` / `close()`).
+ *   3. **`useCommandMenu()`** — hook interne au fichier, utilisé par
+ *      le trigger pour ouvrir la palette.
  *
  * ⚠️ **Provider pattern** — `CommandMenu` DOIT wrapper les
  *    consommateurs (typiquement `app-shell.tsx`). Sans lui,
@@ -34,23 +34,21 @@
  *    `e.preventDefault()` bloque le raccourci natif du navigateur
  *    (Cmd+K = barre de recherche Firefox). Cleanup au unmount.
  *
- * ⚠️ **Groupes dynamiques par contexte** — les items sont construits
- *    à CHAQUE ouverture via `useMemo` sur `session` + `pathname` :
+ * ⚠️ **Groupes dynamiques par contexte** — les items sont reconstruits
+ *    quand la session ou le chemin change :
  *      - **Navigation** — dashboard, factures, comptabilité,
  *        déclarations, paiements, marketplace. URLs org-scoped
  *        (`/o/:orgId/...`), `orgId` extrait du pathname OU de
  *        `session.organizations[0].id` ;
  *      - **Mon compte** — profil, sessions, appareils, MFA,
  *        organisations, préférences, consentements OAuth ;
- *      - **Plateforme** (gated) — organisations, utilisateurs,
- *        access control, conformité. Affiché UNIQUEMENT si
- *        l'utilisateur a la permission (`hasPermission`) ;
+ *      - **Administration** — affichée dans les chemins `/admin` ;
  *      - **Assistance** — support, marketplace publique ;
- *      - **Actions** — toggle thème (cycle light→dark→system),
+ *      - **Actions** — toggle thème clair/sombre,
  *        déconnexion (via `useLogout`).
  *
- * ⚠️ **Permissions gating** — `isItemAllowed()` filtre les items
- *    via `hasPermission` / `hasAnyPermission` AVANT le rendu. Un
+ * ⚠️ **Permissions gating** — `allowed()` filtre les commandes
+ *    qui déclarent une permission via `hasPermission` AVANT le rendu. Un
  *    groupe entièrement interdit n'est pas rendu (pas de
  *    `CommandGroup` vide).
  *
@@ -63,18 +61,27 @@
  *    (locale-aware). PAS de `<Link>` car `CommandItem.onSelect`
  *    doit fermer le dialog AVANT la navigation (sinon flash).
  *
- * ⚠️ **Base-ui** — `<Dialog>` + `<Command>` composés manuellement
- *    (PAS `CommandDialog` qui fige le `max-w-lg` + `p-0` par
- *    défaut). On veut `max-w-2xl` + `top-[12%]` + input `h-14`
- *    (design ultra-mega professionnel).
+ * ⚠️ **Dialog centré** — la palette est une boîte de dialogue
+ *    compacte et centrée, pas une page plein écran : largeur plafonnée
+ *    sur desktop, largeur presque complète et hauteur bornée sur mobile.
+ *    La liste défile indépendamment sans agrandir la fenêtre au-delà
+ *    de l'espace disponible. Le fond assombri maintient le contexte de
+ *    la page, comme les palettes de commande usuelles des dashboards.
  *
- * ⚠️ **DialogTitle sr-only** — Radix Dialog exige un `<DialogTitle>`
- *    pour l'a11y (sinon warning). On le rend `sr-only` — pas de
- *    header visible (le design Linear-style n'affiche que l'input).
+ * ⚠️ **Base-ui** — `<Dialog>` + `<Command>` composés manuellement
+ *    pour conserver ce dimensionnement responsive et le design du
+ *    projet. `CommandInput` et `CommandList` restent impérativement
+ *    enfants du même `<Command>` (le champ utilise le store cmdk fourni
+ *    par ce contexte).
+ *
+ * ⚠️ **DialogTitle accessible** — Base UI Dialog exige un
+ *    `<DialogTitle>` pour l'a11y. Il est visuellement masqué, tandis
+ *    qu'un en-tête éditorial et un rappel des raccourcis structurent
+ *    le dialogue.
  *
  * ⚠️ **RSC-safe** — `'use client'` obligatoire (state, effect,
  *    listeners). Le dialog est portaled hors du DOM tree via
- *    `Radix Portal` — pas de conflit avec le layout.
+ *    portail du Dialog — pas de conflit avec le layout.
  *
  * Dépend de :
  *   - `react` (`createContext`, `useContext`, `useEffect`,
@@ -86,7 +93,7 @@
  *   - `@/lib/auth/permissions` (`hasPermission`, `hasAnyPermission`)
  *   - `@/lib/constants/permissions` (`PermissionCode`)
  *   - `@/lib/constants/routes` (`mePaths`, `orgPaths`,
- *     `platformPaths`, `publicPaths`)
+ *     `adminPaths`, `publicPaths`)
  *   - `@/features/auth/hooks/auth/use-logout` (`useLogout`)
  *   - `@workspace/ui/components/command` (`Command`,
  *     `CommandEmpty`, `CommandGroup`, `CommandInput`,
@@ -100,7 +107,7 @@
  *     `Wallet02Icon`, `Store01Icon`, `UserCircleIcon`,
  *     `ComputerIcon`, `SmartPhone01Icon`, `Shield01Icon`,
  *     `Building03Icon`, `Settings01Icon`, `UserMultiple02Icon`,
- *     `HelpCircleIcon`, `Sun03Icon`, `Moon02Icon`, `LogOutIcon`,
+ *     `HelpCircleIcon`, `Sun03Icon`, `LogOutIcon`,
  *     `ArrowRight01Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`, `IconSvgElement`)
  *   - `@workspace/ui/lib/utils` (`cn`)
@@ -137,7 +144,6 @@ import {
   HelpCircleIcon,
   Home01Icon,
   LogOutIcon,
-  Moon02Icon,
   Search01Icon,
   Settings01Icon,
   Shield01Icon,
@@ -153,7 +159,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { useLogout } from '@/features/auth/hooks/auth/use-logout';
 import { hasPermission } from '@/lib/auth/permissions';
 import type { PermissionCode } from '@/lib/constants/permissions';
-import { mePaths, orgPaths, platformPaths, publicPaths } from '@/lib/constants/routes';
+import { adminPaths, dashboardPaths, mePaths, orgPaths, publicPaths } from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
 import { Button } from '@workspace/ui/components/button';
 import {
@@ -287,7 +293,13 @@ function buildCommandGroups({
   const perms = session?.permissions ?? new Set<PermissionCode>();
 
   const allowed = (item: CommandMenuItem): boolean => {
-    if (item.permission) return hasPermission(perms, item.permission);
+    if (item.permission && !hasPermission(perms, item.permission)) return false;
+    if (
+      item.anyPermission &&
+      !item.anyPermission.some((permission) => hasPermission(perms, permission))
+    ) {
+      return false;
+    }
     return true;
   };
 
@@ -391,10 +403,10 @@ function buildCommandGroups({
       },
       {
         id: 'me-orgs',
-        label: 'Mes organisations',
+        label: 'Organisations',
         description: 'Espaces de travail et clients',
         icon: Building03Icon,
-        href: mePaths.organizations,
+        href: dashboardPaths.home,
         keywords: ['organisations', 'orgs', 'workspaces'],
       },
       {
@@ -413,47 +425,47 @@ function buildCommandGroups({
     });
   }
 
-  // ── Groupe : Plateforme (gated) ───────────────────────────────────
-  const platform: CommandMenuItem[] = [
-    {
-      id: 'platform-orgs',
-      label: 'Organisations',
-      description: 'Administration des organisations',
-      icon: Building03Icon,
-      href: platformPaths.organizations,
-      permission: 'platform.manage_organizations' as PermissionCode,
-    },
-    {
-      id: 'platform-users',
-      label: 'Utilisateurs',
-      description: 'Gestion des comptes',
-      icon: UserMultiple02Icon,
-      href: platformPaths.users,
-      permission: 'platform.manage_users' as PermissionCode,
-    },
-    {
-      id: 'platform-access',
-      label: 'Contrôle d’accès',
-      description: 'Rôles et permissions',
-      icon: Shield01Icon,
-      href: platformPaths.accessControl,
-      permission: 'platform.manage_roles' as PermissionCode,
-    },
-    {
-      id: 'platform-compliance',
-      label: 'Conformité & audit',
-      description: 'Logs, anomalies, RGPD',
-      icon: File02Icon,
-      href: platformPaths.compliance,
-      permission: 'platform.audit_read' as PermissionCode,
-    },
-  ].filter(allowed);
-
-  if (platform.length > 0) {
+  if (pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`)) {
     groups.push({
-      key: 'platform',
-      label: 'Plateforme',
-      items: platform,
+      key: 'admin',
+      label: 'Administration',
+      items: [
+        {
+          id: 'admin-dashboard',
+          label: 'Tableau de bord',
+          description: 'Vue générale de l’administration GUC',
+          icon: Home01Icon,
+          href: adminPaths.home,
+        },
+        {
+          id: 'admin-organizations',
+          label: 'Organisations',
+          description: 'Administration des organisations',
+          icon: Building03Icon,
+          href: adminPaths.organizations,
+        },
+        {
+          id: 'admin-users',
+          label: 'Utilisateurs',
+          description: 'Gestion des comptes',
+          icon: UserMultiple02Icon,
+          href: adminPaths.users,
+        },
+        {
+          id: 'admin-access',
+          label: 'Contrôle d’accès',
+          description: 'Rôles et permissions',
+          icon: Shield01Icon,
+          href: adminPaths.accessControl,
+        },
+        {
+          id: 'admin-compliance',
+          label: 'Conformité & audit',
+          description: 'Logs, anomalies, RGPD',
+          icon: File02Icon,
+          href: adminPaths.compliance,
+        },
+      ],
     });
   }
 
@@ -588,10 +600,10 @@ export function CommandMenuTrigger({
       variant="outline"
       onClick={() => setOpen(true)}
       className={cn(
-        'text-muted-foreground hover:text-foreground h-9 w-full justify-start gap-2 px-3 text-sm font-normal transition-colors',
+        'text-muted-foreground hover:text-foreground border-border/70 bg-background/70 hover:bg-muted/60 rounded-full! h-9 w-full justify-start gap-2 px-3 text-sm font-normal shadow-none transition-colors',
         className,
       )}
-      aria-label="Ouvrir la palette de commandes (Ctrl+K)"
+      aria-label="Ouvrir la palette de commandes (Ctrl+K ou Cmd+K)"
     >
       <HugeiconsIcon icon={Search01Icon} className="size-4 shrink-0" aria-hidden />
       <span className="flex-1 truncate text-left">{placeholder}</span>
@@ -612,8 +624,9 @@ CommandMenuTrigger.displayName = 'CommandMenuTrigger';
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Dialog de la palette — Command + Dialog composés manuellement pour
- * contrôle total du design (max-w-2xl, top-12%, input h-14).
+ * Dialog centré de la palette — Command + Dialog composés manuellement.
+ * La fenêtre conserve une largeur de dashboard, une hauteur maximale
+ * responsive et une liste déroulante indépendante.
  *
  * @internal
  */
@@ -655,16 +668,39 @@ function CommandMenuDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[12%] max-w-2xl translate-y-0 gap-0 overflow-hidden p-0">
+      <DialogContent className="max-h-[min(82dvh,44rem)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 text-sm sm:max-w-2xl">
         <DialogTitle className="sr-only">Menu de commandes</DialogTitle>
-        <Command className="rounded-xl">
-          <CommandInput
-            placeholder="Rechercher une page, une action, une organisation…"
-            className="h-14 text-base"
-          />
-          <CommandList className="max-h-[60vh] overflow-y-auto px-2 pb-2">
-            <CommandEmpty className="text-muted-foreground py-12 text-center text-sm">
-              Aucun résultat pour cette recherche.
+        <div className="border-border/60 bg-muted/15 flex min-h-16 items-center gap-4 border-b px-4 py-3 pr-12 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+              <HugeiconsIcon icon={Search01Icon} className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-foreground text-base font-semibold">Navigation rapide</p>
+              <p className="text-muted-foreground truncate text-xs sm:text-sm">
+                Pages, espaces et actions disponibles pour votre compte
+              </p>
+            </div>
+          </div>
+        </div>
+        <Command className="min-h-0 rounded-none p-0">
+          <div className="border-border/60 border-b px-3 py-2 sm:px-4">
+            <CommandInput
+              placeholder="Rechercher une page, une action, une organisation…"
+              className="h-10 px-3 text-sm sm:text-base"
+            />
+          </div>
+          <CommandList className="max-h-[min(58dvh,34rem)] min-h-0 overflow-y-auto px-3 pb-3 sm:px-4">
+            <CommandEmpty className="flex min-h-40 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
+              <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-xl">
+                <HugeiconsIcon icon={Search01Icon} className="size-5" aria-hidden />
+              </span>
+              <span className="text-foreground text-base font-medium">
+                Aucun résultat pour cette recherche.
+              </span>
+              <span className="text-muted-foreground text-sm">
+                Essayez un nom de page, d’organisation ou une action.
+              </span>
             </CommandEmpty>
             {groups.map((group, idx) => (
               <Fragment key={group.key}>
@@ -680,7 +716,7 @@ function CommandMenuDialog({
                         ' ',
                       )}
                       onSelect={() => handleSelect(item)}
-                      className="data-[selected=true]:bg-muted/60 flex cursor-pointer items-center gap-3 rounded-md px-2 py-3"
+                      className="data-[selected=true]:bg-muted/65 data-[selected=true]:text-foreground flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition-colors"
                     >
                       <div
                         className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg"
@@ -693,7 +729,7 @@ function CommandMenuDialog({
                           {item.label}
                         </span>
                         {item.description && (
-                          <span className="text-muted-foreground truncate text-xs">
+                          <span className="text-muted-foreground line-clamp-1 text-xs">
                             {item.description}
                           </span>
                         )}
@@ -716,6 +752,25 @@ function CommandMenuDialog({
             ))}
           </CommandList>
         </Command>
+        <div className="border-border/60 bg-muted/15 text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-2.5 text-xs sm:px-5">
+          <span className="hidden sm:inline">
+            Utilisez les flèches pour parcourir les résultats.
+          </span>
+          <span className="flex items-center gap-3 sm:ms-auto">
+            <span>
+              <kbd className="border-border bg-background rounded border px-1 py-0.5 font-mono">
+                ↵
+              </kbd>{' '}
+              ouvrir
+            </span>
+            <span>
+              <kbd className="border-border bg-background rounded border px-1 py-0.5 font-mono">
+                Esc
+              </kbd>{' '}
+              fermer
+            </span>
+          </span>
+        </div>
       </DialogContent>
     </Dialog>
   );

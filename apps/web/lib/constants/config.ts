@@ -136,7 +136,7 @@ export const API = {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Configuration du cookie de session (SYNC-BACKEND).
+ * Configuration des cookies d’authentification.
  *
  * ⚠️ **`sessionName` DOIT être identique à `SESSION_COOKIE_NAME` du
  *    backend** (`apps/api/src/config/env.ts`, défaut `guc_session`).
@@ -159,6 +159,12 @@ export const API = {
 export const COOKIE = {
   /** Nom du cookie de session. Sync avec `SESSION_COOKIE_NAME` backend. */
   sessionName: 'guc_session',
+  /**
+   * Identifiant persistant de navigateur pour les BFF login/MFA.
+   * Ce cookie n'est pas une preuve d'authentification et n'est pas partagé
+   * entre les devices/clients installés.
+   */
+  deviceIdName: 'guc_device_id',
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -11,34 +11,6 @@
 -- =============================================================================
 SET LOCAL search_path = public, extensions;
 
--- ---------------------------------------------------------------------------
--- Connexions d'intégration par organisation
--- Le jeton d'accès à une API fiscale est propre à chaque contribuable : une connexion
--- peut donc appartenir à une organisation (organization_id) ou à la plateforme (NULL).
--- ---------------------------------------------------------------------------
-ALTER TABLE integration_connections ADD COLUMN organization_id uuid REFERENCES organizations (id);
-CREATE INDEX integration_connections_org_idx ON integration_connections (organization_id) WHERE organization_id IS NOT NULL;
-
--- Une route correspond à son type de capacité et respecte la propriété de la connexion.
-CREATE OR REPLACE FUNCTION integration_route_guard() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-  v_code text;
-  v_conn_org uuid;
-BEGIN
-  IF NEW.capability_id IS NOT NULL THEN
-    SELECT cap.capability_code, c.organization_id INTO v_code, v_conn_org
-    FROM integration_capabilities cap JOIN integration_connections c ON c.id = cap.connection_id
-    WHERE cap.id = NEW.capability_id;
-    IF v_code IS DISTINCT FROM NEW.capability_code THEN
-      RAISE EXCEPTION 'the route capability does not match the capability type' USING ERRCODE = '23514';
-    END IF;
-    IF v_conn_org IS NOT NULL AND NEW.organization_id IS DISTINCT FROM v_conn_org THEN
-      RAISE EXCEPTION 'a connection owned by an organization is routable only for that organization' USING ERRCODE = '23514';
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$;
 
 -- ---------------------------------------------------------------------------
 -- Catalogue des portées d'accès (équivalent des access scopes de Shopify)

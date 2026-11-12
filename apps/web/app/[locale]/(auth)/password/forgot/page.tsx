@@ -37,7 +37,7 @@
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- *   - `@/lib/auth/session` (`getSession`)
+ * - `@/lib/auth/session` (`getAuthenticatedHomePath`)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -54,7 +54,7 @@ import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { ForgotPasswordFlow } from '@/features/auth/flows/forgot-password-flow';
-import { getSession } from '@/lib/auth/session';
+import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -98,9 +98,9 @@ export default async function ForgotPasswordPage({ params }: PageProps) {
   const { locale } = await params;
 
   // ── Session déjà active → redirect (pas de reset nécessaire) ─────
-  const session = await getSession(locale);
-  if (session) {
-    redirect(`/${locale}`);
+  const homePath = await getAuthenticatedHomePath(locale);
+  if (homePath) {
+    redirect(`/${locale}${homePath}`);
   }
 
   // ── Rendu ─────────────────────────────────────────────────────────

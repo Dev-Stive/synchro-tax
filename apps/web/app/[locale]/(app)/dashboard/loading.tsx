@@ -1,13 +1,5 @@
-import { Loading } from '@/components/common/loading';
+import { RouteLoadingState } from '@/components/layout/route-loading-state';
 
 export default function DashboardLoading() {
-  return (
-    <main
-      aria-busy="true"
-      aria-live="polite"
-      className="flex flex-1 items-center justify-center px-4 py-12"
-    >
-      <Loading variant="spinner" size="lg" label="Chargement…" />
-    </main>
-  );
+  return <RouteLoadingState />;
 }

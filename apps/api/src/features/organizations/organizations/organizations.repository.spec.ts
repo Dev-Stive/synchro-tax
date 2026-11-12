@@ -953,8 +953,11 @@ describe('OrganizationsRepository', () => {
         expect(sql).toContain('INSERT INTO organizations');
         expect(sql).toContain('$1::organization_kind');
         // Ordre : kind, legalName, tradeName, sector, countryCode,
-        //         region, city, address, baseCurrency, createdBy,
-        //         fiscalYearStartMonth
+        //         region, city, address, slug, websiteUrl, contactEmail,
+        //         contactPhone, shortDescription, longDescription, logoUrl,
+        //         coverUrl, loginHeroText, loginBackgroundUrl, theme,
+        //         baseCurrency, createdBy, fiscalYearStartMonth,
+        //         requireDeclarationReview
         expect(params).toEqual([
           'legal_entity',
           'Acme SARL',
@@ -964,9 +967,21 @@ describe('OrganizationsRepository', () => {
           null,
           null,
           null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          '{}',
           'XAF',
           USER_ID,
           1, // défaut fiscalYearStartMonth
+          false, // défaut requireDeclarationReview
         ]);
       });
 
@@ -982,7 +997,58 @@ describe('OrganizationsRepository', () => {
           fiscalYearStartMonth: 4,
         });
 
-        expect(h.queryOne.mock.calls[0][2][10]).toBe(4);
+        expect(h.queryOne.mock.calls[0][2][21]).toBe(4);
+      });
+
+      it('persiste le slug, le branding, le thème et le contrôle de déclaration', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.create(makeAdminCtx(), {
+          kind: 'legal_entity',
+          legalName: 'Acme SARL',
+          countryCode: 'CM',
+          baseCurrency: 'XAF',
+          createdBy: USER_ID,
+          slug: 'acme-cm',
+          logoUrl: 'https://cdn.example.cm/acme/logo.png',
+          coverUrl: 'https://cdn.example.cm/acme/cover.jpg',
+          longDescription: 'Description détaillée.',
+          loginHeroText: 'Bienvenue chez Acme.',
+          loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
+          theme: { primaryColor: '#2563eb' },
+          requireDeclarationReview: true,
+        });
+
+        const [ctx, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('slug, website_url');
+        expect(sql).toContain('long_description, logo_url, cover_url');
+        expect(sql).toContain('theme, base_currency');
+        expect(params).toEqual([
+          'legal_entity',
+          'Acme SARL',
+          null,
+          null,
+          'CM',
+          null,
+          null,
+          null,
+          'acme-cm',
+          null,
+          null,
+          null,
+          null,
+          'Description détaillée.',
+          'https://cdn.example.cm/acme/logo.png',
+          'https://cdn.example.cm/acme/cover.jpg',
+          'Bienvenue chez Acme.',
+          'https://cdn.example.cm/acme/login.jpg',
+          JSON.stringify({ primaryColor: '#2563eb' }),
+          'XAF',
+          USER_ID,
+          1,
+          true,
+        ]);
+        expect(ctx).toEqual(makeAdminCtx());
       });
 
       it('RETURNING vide → throws "INSERT sans RETURNING"', async () => {

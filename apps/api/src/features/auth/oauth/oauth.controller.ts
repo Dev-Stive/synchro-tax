@@ -32,7 +32,7 @@
  *    (jamais dans l'URL ni le body).
  *
  * ⚠️ **Cookie `guc_session`** — `httpOnly`, `secure` (prod),
- *    `sameSite: 'lax'`, `path: '/'`, `maxAge: <ttl>*1000`.
+ *    `sameSite: 'lax'`, `path: '/'`, `maxAge: (<ttl> + 7 jours)*1000`.
  *
  * Dépend de :
  *   - `./oauth.service.ts` (`authorize`, `callback`, `link`, `unlink`)
@@ -55,6 +55,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -73,6 +74,7 @@ import {
 import {
   ApiBody,
   ApiCookieAuth,
+  ApiHeader,
   ApiOperation,
   ApiParam,
   ApiQuery,
@@ -86,6 +88,7 @@ import { CurrentContext } from '../../../common/decorators/current-context.decor
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
+import { SESSION_REFRESH_GRACE_SECONDS } from '../../../auth/session-policy';
 import type { AppConfiguration } from '../../../config/configuration';
 import {
   OAuthAuthorizationQueryDto,
@@ -126,6 +129,9 @@ const OAuthProviderEnum: Record<OAuthProvider, OAuthProvider> = {
   apple: 'apple',
 };
 
+const DEVICE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 // ══════════════════════════════════════════════════════════════════════════════
 // CONTROLLER
 // ══════════════════════════════════════════════════════════════════════════════
@@ -156,7 +162,9 @@ export class OAuthController {
     this.cookieName = config.get('session.cookieName', { infer: true });
     this.cookieSecure = config.get('session.cookieSecure', { infer: true });
     this.cookieMaxAgeMs =
-      config.get('session.ttlSeconds', { infer: true }) * 1000;
+      (config.get('session.ttlSeconds', { infer: true }) +
+        SESSION_REFRESH_GRACE_SECONDS) *
+      1000;
     this.successRedirectUri = config.get('oauth.successRedirectUri', {
       infer: true,
     });
@@ -196,6 +204,14 @@ export class OAuthController {
     example: 'google',
   })
   @ApiQuery({ type: OAuthAuthorizationQueryDto })
+  @ApiHeader({
+    name: 'X-Device-Id',
+    required: false,
+    description:
+      'UUID opaque du navigateur transmis par le BFF. Il est lié au state ' +
+      'côté serveur et ne constitue pas une preuve d’authentification.',
+    schema: { type: 'string', format: 'uuid' },
+  })
   @ApiResponse({
     status: 302,
     description: 'Redirection vers le provider (Location header)',
@@ -232,7 +248,25 @@ export class OAuthController {
     res.setHeader('Cache-Control', 'no-store');
 
     try {
-      const result = await this.svc.authorize(ctx, provider, query);
+      const rawDeviceId = req.headers['x-device-id'];
+      if (
+        rawDeviceId !== undefined &&
+        (typeof rawDeviceId !== 'string' ||
+          !DEVICE_ID_PATTERN.test(rawDeviceId))
+      ) {
+        throw new BadRequestException({
+          type: 'https://guc.cm/errors/auth-device-id-invalid',
+          status: 400,
+          code: 'auth.device_id_invalid',
+        });
+      }
+
+      const result = await this.svc.authorize(
+        ctx,
+        provider,
+        query,
+        rawDeviceId ?? null,
+      );
 
       if (isJsonMode) {
         res.status(HttpStatus.OK).json(result);
@@ -491,6 +525,18 @@ export class OAuthController {
    *    frontend n'affiche AUCUN message (fail-silencieux).
    */
   private mapOAuthErrorToCode(err: unknown): string {
+    if (err instanceof ConflictException) {
+      const body = err.getResponse();
+      if (
+        typeof body === 'object' &&
+        body !== null &&
+        'code' in body &&
+        body.code === 'auth.device_limit_reached'
+      ) {
+        return 'device_limit_reached';
+      }
+    }
+
     // ── 503 — OAuth globalement désactivé ou provider désactivé ────
     if (err instanceof ServiceUnavailableException) {
       const body = err.getResponse() as { code?: string };

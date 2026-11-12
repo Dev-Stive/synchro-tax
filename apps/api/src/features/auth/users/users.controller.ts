@@ -234,7 +234,7 @@ export class PlatformUsersController {
    *
    * ⚠️ Modifier `email` ou `phoneE164` **efface** la vérification
    * associée (`email_verified_at`/`phone_verified_at` → NULL) : la
-   * nouvelle valeur doit être re-vérifiée via `verify-contact.use-case`.
+   * nouvelle valeur doit être re-vérifiée via `verify.use-case`.
    */
   @Patch(':id')
   @ApiOperation({

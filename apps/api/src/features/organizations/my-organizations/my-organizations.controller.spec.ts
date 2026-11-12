@@ -106,6 +106,13 @@ function makeItem(
     status: 'active',
     joinedAt: '2026-01-01T00:00:00.000Z',
     roleCode: 'accountant',
+    details: null,
+    overview: {
+      members: null,
+      pendingInvitations: null,
+      fiscalYears: null,
+      alerts: { unreadNotificationsCount: 0, verificationNeedsAction: null },
+    },
     ...overrides,
   };
 }

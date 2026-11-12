@@ -1,6 +1,25 @@
 {
   "common": {
     "appName": "GUC",
+    "authTransitions": {
+      "loginSuccess": "Login realizado. Preparando seu espaço…",
+      "mfaRequired": "A autenticação de dois fatores é necessária. Abrindo a verificação…",
+      "accountActivationRequired": "É necessário ativar a conta. Abrindo a verificação…",
+      "accountCreated": "Conta criada. Abrindo a verificação…",
+      "contactVerified": "Contato verificado. Redirecionando para o login…",
+      "resetCodeVerified": "Código verificado. Continuando…",
+      "passwordUpdated": "Senha atualizada. Redirecionando para o login…",
+      "redirectingToSignIn": "Redirecionando para o login…",
+      "redirectingToPasswordReset": "Voltando à solicitação de redefinição de senha…"
+    },
+    "stepForm": {
+      "overallLabel": "Assistente passo a passo",
+      "stepOf": "Etapa {current} de {total}",
+      "back": "Voltar",
+      "next": "Continuar",
+      "finish": "Concluir",
+      "submitting": "Salvando…"
+    },
     "passwordInput": {
       "showPassword": "Mostrar senha",
       "hidePassword": "Ocultar senha",
@@ -11,7 +30,7 @@
         "strong": "Forte"
       },
       "rules": {
-        "minimumLength": "Pelo menos 12 caracteres",
+        "minimumLength": "Pelo menos 8 caracteres",
         "uppercase": "Uma letra maiúscula",
         "lowercase": "Uma letra minúscula",
         "number": "Um número",
@@ -19,6 +38,7 @@
       }
     },
     "theme": {
+      "label": "Tema",
       "light": "Claro",
       "dark": "Escuro",
       "system": "Sistema"
@@ -69,7 +89,8 @@
         "features": "Funcionalidades",
         "marketplace": "Marketplace",
         "profile": "Meu perfil",
-        "organizations": "Minhas organizações",
+        "organizations": "Organizações",
+        "users": "Usuários",
         "consents": "Meus consentimentos",
         "preferences": "Preferências",
         "register": "Criar uma conta",
@@ -89,12 +110,433 @@
       "contactTitle": "Atendimento MINFI",
       "freePhone": "8200 (gratuito)",
       "nationalIdentity": "República dos Camarões · CEMAC"
+    },
+    "actions": {
+      "add": "Adicionar",
+      "back": "Voltar",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "confirm": "Confirmar",
+      "continue": "Continuar",
+      "create": "Criar",
+      "delete": "Excluir",
+      "edit": "Editar",
+      "filter": "Filtrar",
+      "next": "Próximo",
+      "refresh": "Atualizar",
+      "reset": "Redefinir",
+      "save": "Salvar",
+      "search": "Pesquisar",
+      "submit": "Enviar",
+      "view": "Visualizar"
+    },
+    "fields": {
+      "email": "Endereço de e-mail",
+      "name": "Nome",
+      "phone": "Número de telefone",
+      "required": "Obrigatório"
+    },
+    "states": {
+      "empty": "Nenhum resultado",
+      "error": "Ocorreu um erro.",
+      "loading": "Carregando…",
+      "notAvailable": "Indisponível",
+      "success": "Operação concluída."
+    },
+    "table": {
+      "actions": "Ações",
+      "itemsPerPage": "Itens por página",
+      "noResults": "Nenhum item para exibir.",
+      "page": "Página {current} de {total}",
+      "pagination": "Paginação",
+      "rowsSelected": "{count, plural, one {# item selecionado} other {# itens selecionados}}"
+    },
+    "accessibility": {
+      "close": "Fechar",
+      "language": "Selecionar idioma",
+      "mainNavigation": "Navegação principal",
+      "openMenu": "Abrir menu",
+      "skipToContent": "Ir para o conteúdo"
     }
   },
   "organizations": {
+    "selectOrganization": "Abrir o espaço de trabalho de {organization}",
+    "viewer": {
+      "sectionLabel": "Lista de organizações",
+      "viewGroupLabel": "Modo de visualização das organizações",
+      "viewGrid": "Mostrar as organizações em grelha",
+      "viewGridShort": "Grelha",
+      "viewTable": "Mostrar as organizações em lista",
+      "viewTableShort": "Lista",
+      "searchPlaceholder": "Pesquisar organizações…",
+      "searchLabel": "Pesquisar organizações",
+      "refresh": "Atualizar a lista de organizações",
+      "noResults": "Sem resultados",
+      "noResultsDescription": "Nenhuma organização corresponde a «{query}».",
+      "clearSearch": "Limpar pesquisa",
+      "group": {
+        "staff": "Interna",
+        "customer": "Cliente",
+        "supplier": "Fornecedor"
+      }
+    },
+    "welcome": {
+      "sectionLabel": "Resumo das organizações",
+      "eyebrowOnboarding": "Primeiro passo",
+      "eyebrowDashboard": "Espaço de trabalho",
+      "greeting": "{count, plural, =0 {As suas organizações} =1 {A sua organização} other {As suas # organizações}}",
+      "emptyTitle": "Bem-vindo ao seu espaço do contribuinte",
+      "emptySubtitle": "Crie a sua organização para começar a gerir as suas atividades e aceder ao seu espaço.",
+      "subtitle": "Estas são as organizações às quais tem acesso.",
+      "stats": {
+        "staff": "Interna",
+        "customer": "Cliente",
+        "supplier": "Fornecedor"
+      },
+      "ctaCreateAria": "Criar uma nova organização",
+      "ctaCreate": "Criar uma organização"
+    },
+    "dashboard": {
+      "eyebrow": "Espaço de trabalho",
+      "subtitle": "{count, plural, =0 {Nenhuma organização} =1 {1 organização acessível} other {# organizações acessíveis}}",
+      "initialLoading": "A carregar os seus espaços…",
+      "initialLoadingDescription": "Estamos a verificar os seus acessos e a preparar o painel.",
+      "longLoading": "O carregamento está a demorar mais do que o esperado",
+      "retryingConnection": "Estamos a tentar contactar o serviço automaticamente. Mantenha esta página aberta enquanto tentamos novamente.",
+      "connectionHint": "Verifique a sua ligação à Internet e tente novamente. Se o problema persistir, o serviço poderá estar temporariamente indisponível.",
+      "loadErrorTitle": "Os seus espaços ainda não estão disponíveis",
+      "loadErrorDescription": "Não foi possível contactar o serviço agora. Verifique a sua ligação e tente novamente.",
+      "retryLoad": "Tentar novamente",
+      "retrying": "A tentar novamente…",
+      "stats": {
+        "total": "Total",
+        "staff": "Interna",
+        "customer": "Cliente",
+        "supplier": "Fornecedor"
+      },
+      "searchPlaceholder": "Pesquisar organizações…",
+      "viewToggleLabel": "Alterar visualização",
+      "viewGrid": "Grelha",
+      "viewTable": "Lista",
+      "refreshLabel": "Atualizar",
+      "refreshing": "A atualizar…",
+      "openOrganization": "Abrir",
+      "searchEmptyTitle": "Sem resultados",
+      "searchEmptyDescription": "Nenhuma organização corresponde a «{query}».",
+      "searchClear": "Limpar pesquisa",
+      "activity": {
+        "title": "Atividade",
+        "joinedOrg": "Aderiu a {name}",
+        "eyebrow": "Atividade recente",
+        "description": "Histórico de acesso aos seus espaços."
+      },
+      "accessEyebrow": "Os seus espaços",
+      "moreOrganizations": "+ mais {count}",
+      "workspaceAccess": "Espaço de trabalho acessível",
+      "card": {
+        "country": "País",
+        "joined": "Acesso desde",
+        "sector": "Setor",
+        "verification": "Verificação",
+        "activeMembers": "Membros ativos",
+        "suspendedMembers": "Membros suspensos",
+        "invitations": "Convites pendentes",
+        "fiscalYear": "Exercício atual",
+        "openFiscalYears": "Exercícios abertos",
+        "notifications": "Notificações por ler",
+        "legalName": "Nome legal",
+        "address": "Endereço",
+        "email": "E-mail de contacto",
+        "phone": "Telefone de contacto",
+        "website": "Site",
+        "currency": "Moeda base",
+        "marketplace": "Perfil do marketplace",
+        "publicProfile": "Público",
+        "privateProfile": "Privado",
+        "declarationReview": "Revisão de declarações",
+        "fiscalStart": "Início do exercício",
+        "verifiedAt": "Verificada em",
+        "required": "Ativada",
+        "notRequired": "Desativada",
+        "statuses": {
+          "toComplete": "Por completar",
+          "inVerification": "Em verificação",
+          "verified": "Verificada",
+          "toCorrect": "Por corrigir",
+          "suspended": "Suspensa"
+        }
+      },
+      "carousel": {
+        "label": "Visão geral dos serviços",
+        "eyebrow": "Serviços do portal",
+        "progressLabel": "Progresso dos serviços",
+        "goToSlide": "Ver diapositivo {number}"
+      }
+    },
     "workspaces": "Espaços de trabalho",
     "clientSpaces": "Espaços de clientes",
-    "createOrganization": "Criar uma organização"
+    "createOrganization": "Criar uma organização",
+    "title": "Organizações",
+    "loadingOrganization": "Carregando o espaço de {organization}…",
+    "switch": "Trocar de organização",
+    "create": "Criar uma organização",
+    "members": "Membros",
+    "invitations": "Convites",
+    "settings": "Configurações da organização",
+    "empty": "Nenhuma organização para exibir.",
+    "inviteSuccess": "O convite foi enviado.",
+    "roles": {
+      "staff": "Equipe",
+      "customer": "Cliente",
+      "supplier": "Fornecedor"
+    },
+    "onboarding": {
+      "features": {
+        "fiscal": {
+          "title": "Fiscalidade",
+          "description": "Prepare as suas declarações e acompanhe as obrigações fiscais num só lugar. Consulte os principais cálculos de IVA e imposto sobre sociedades, em conformidade com o quadro da OHADA."
+        },
+        "accounting": {
+          "title": "Contabilidade",
+          "description": "Organize a contabilidade com um plano de contas estruturado, diários e balancete. Mantenha os lançamentos e os exercícios fiscais num espaço coerente."
+        },
+        "marketplace": {
+          "title": "Marketplace",
+          "description": "Apresente os seus produtos e serviços numa vitrine acessível aos clientes. Aumente a visibilidade e dê a conhecer a sua atividade a novos clientes nos Camarões."
+        }
+      },
+      "emptyTitle": "Bem-vindo ao seu espaço do contribuinte",
+      "emptyDescription": "Crie a sua organização para começar a gerir as suas atividades e aceder ao seu espaço.",
+      "eyebrow": "Primeiro passo",
+      "setupHint": "Configuração guiada em alguns passos",
+      "workspaceIntroTitle": "Um espaço à sua medida, pronto para crescer",
+      "workspaceIntroDescription": "Adicione as informações essenciais da sua organização. O percurso orienta-o passo a passo, guarda o seu progresso e prepara um espaço adaptado às suas atividades.",
+      "workspaceBenefitGuided": "Etapas claras",
+      "workspaceBenefitSaved": "Progresso guardado",
+      "workspaceBenefitReady": "Um espaço flexível",
+      "journeyLabel": "Etapas de criação da organização",
+      "stepLabel": "Etapa {number}",
+      "createTitle": "Criar a sua organização",
+      "createDescription": "Estas informações criam o seu espaço de trabalho e o primeiro exercício fiscal.",
+      "restoringDraft": "A restaurar o seu progresso…",
+      "restoringDraftSubtitle": "Estamos a recuperar os dados e as imagens guardados nesta sessão.",
+      "creating": "A criar a sua organização…",
+      "creatingSubtitle": "Estamos a guardar os seus dados e a preparar o seu espaço.",
+      "uploadImage": "Clique para carregar",
+      "removeImage": "Remover imagem",
+      "replaceImage": "Alterar imagem",
+      "retryUpload": "Tentar novamente",
+      "cancelUpload": "Cancelar o carregamento",
+      "kindLabel": "Tipo de organização",
+      "legalEntity": "Empresa ou pessoa coletiva",
+      "individual": "Pessoa singular",
+      "legalNameLabel": "Denominação legal",
+      "legalNamePlaceholder": "Nome legal da organização",
+      "legalNameMinLength": "Informe uma denominação legal com pelo menos 2 caracteres.",
+      "tradeNameLabel": "Nome comercial (opcional)",
+      "tradeNamePlaceholder": "Nome utilizado na atividade",
+      "sectorLabel": "Setor de atividade",
+      "sectorPlaceholder": "Ex.: comércio, agricultura, serviços",
+      "sectorSearchPlaceholder": "Pesquisar ou inserir um setor…",
+      "sectorSearchEmpty": "Nenhum setor correspondente.",
+      "sectorAddCustom": "Adicionar «{value}» como setor",
+      "sectorRemoveValue": "Remover {value}",
+      "sectorSelectedCount": "{count, plural, =1 {1 setor selecionado} other {# setores selecionados}}",
+      "sectorSelectedList": "Setores selecionados",
+      "sectorOptionAgriculture": "Agricultura e pecuária",
+      "sectorOptionCommerce": "Comércio e distribuição",
+      "sectorOptionServices": "Serviços",
+      "sectorOptionIndustry": "Indústria e fabricação",
+      "sectorOptionTransport": "Transporte e logística",
+      "sectorOptionConstruction": "Construção e imobiliário",
+      "sectorOptionFinance": "Finanças e seguros",
+      "sectorOptionHealth": "Saúde",
+      "sectorOptionEducation": "Educação e formação",
+      "sectorOptionTechnology": "Tecnologia e digital",
+      "sectorOptionForestry": "Silvicultura e exploração florestal",
+      "sectorOptionFishing": "Pesca e aquicultura",
+      "sectorOptionMining": "Mineração e pedreiras",
+      "sectorOptionEnergy": "Energia, água e serviços públicos",
+      "sectorOptionFood": "Indústria alimentar e bebidas",
+      "sectorOptionHospitality": "Hotelaria, restauração e turismo",
+      "sectorOptionRealEstate": "Imobiliário e gestão de propriedades",
+      "sectorOptionProfessionalServices": "Consultoria e serviços profissionais",
+      "sectorOptionLegalAccounting": "Serviços jurídicos e contabilísticos",
+      "sectorOptionMarketingMedia": "Marketing, comunicação e media",
+      "sectorOptionTelecommunications": "Telecomunicações e redes",
+      "sectorOptionCrafts": "Artesanato e ofícios de fabricação",
+      "sectorOptionAutomotive": "Automóvel e reparação",
+      "sectorOptionPersonalCare": "Beleza, bem-estar e cuidados pessoais",
+      "sectorOptionEnvironment": "Ambiente, reciclagem e saneamento",
+      "sectorOptionSecurity": "Segurança e vigilância",
+      "sectorOptionImportExport": "Importação, exportação e comércio internacional",
+      "sectorOptionNonprofit": "Associações, ONG e economia social",
+      "sectorOptionArtsCulture": "Artes, cultura e entretenimento",
+      "sectorOptionSportsLeisure": "Desporto, lazer e recreação",
+      "sectorOptionHouseholdServices": "Serviços pessoais e domésticos",
+      "countryLabel": "País",
+      "regionLabel": "Região",
+      "cityLabel": "Cidade",
+      "addressLabel": "Endereço da organização",
+      "websiteLabel": "Site (HTTPS)",
+      "contactEmailLabel": "E-mail de contato",
+      "contactPhoneLabel": "Telefone de contato (formato internacional)",
+      "shortDescriptionLabel": "Breve descrição",
+      "identityStep": "Identidade e atividade",
+      "identityStepDescription": "Defina a natureza jurídica, o nome oficial e o setor de atuação da organização.",
+      "contactStep": "Dados de contato",
+      "contactStepDescription": "Adicione o site, o e-mail de contato e o telefone da organização.",
+      "brandingStep": "Perfil público",
+      "brandingStepDescription": "Configure o slug e as informações que apresentam a organização aos visitantes.",
+      "contactValidationHint": "Verifique os formatos de contato e use uma URL HTTPS.",
+      "brandingValidationHint": "Verifique o slug, os formatos das imagens e os limites dos campos.",
+      "logoUrlHint": "Envie o logotipo em formato PNG, JPEG (JPG) ou WebP.",
+      "logoUrlValidationHint": "Escolha uma imagem PNG, JPEG (JPG) ou WebP válida.",
+      "coverUrlValidationHint": "Escolha uma imagem PNG, JPEG (JPG) ou WebP válida.",
+      "loginBackgroundUrlValidationHint": "Escolha uma imagem PNG, JPEG (JPG) ou WebP válida.",
+      "slugValidationHint": "Use 3 a 62 caracteres minúsculos, números ou hífenes.",
+      "kindHint": "Escolha a natureza jurídica correspondente à organização.",
+      "countryHint": "Selecione o país onde a organização está estabelecida.",
+      "slugDescription": "Este endereço identifica o perfil público da organização.",
+      "websiteValidationHint": "Introduza um URL HTTPS válido.",
+      "emailValidationHint": "Introduza um endereço de e-mail válido.",
+      "phoneValidationHint": "Introduza um número internacional, por exemplo +237612345678.",
+      "regionPlaceholder": "Ex.: Litoral",
+      "cityPlaceholder": "Ex.: Douala",
+      "locationSuggestionsLoading": "A carregar sugestões…",
+      "locationSuggestionsUnavailable": "As sugestões estão indisponíveis; pode inserir o valor manualmente.",
+      "addressPlaceholder": "Rua, edifício e informações adicionais",
+      "contactEmailHint": "Informe o e-mail de contato da organização.",
+      "contactEmailPlaceholder": "contacto@exemplo.cm",
+      "contactPhoneHint": "Informe o telefone no formato internacional.",
+      "contactPhonePlaceholder": "612 345 678",
+      "shortDescriptionPlaceholder": "Descreva brevemente a sua atividade.",
+      "longDescriptionPlaceholder": "Descreva a sua organização e as suas atividades.",
+      "loginHeroTextHint": "Adicione uma mensagem de boas-vindas para a página de login.",
+      "loginHeroTextPlaceholder": "Bem-vindo à nossa organização",
+      "primaryColorHint": "Defina a cor principal do espaço de trabalho no formato hexadecimal.",
+      "primaryColorValidationHint": "Introduza uma cor no formato #RRGGBB.",
+      "fiscalYearStartMonthHint": "Selecione o mês de início do exercício fiscal.",
+      "slugLabel": "Identificador de URL pública",
+      "slugPlaceholder": "acme-cm",
+      "slugRegenerate": "Gerar endereço novamente",
+      "longDescriptionLabel": "Descrição detalhada",
+      "logoUrlLabel": "Logotipo",
+      "coverUrlLabel": "Imagem de capa",
+      "loginHeroTextLabel": "Texto de boas-vindas da página de login",
+      "loginBackgroundUrlLabel": "Fundo da página de login",
+      "primaryColorLabel": "Cor principal (hexadecimal)",
+      "secondaryColorLabel": "Cor secundária (hexadecimal)",
+      "accentColorLabel": "Cor de destaque (hexadecimal)",
+      "fontFamilyLabel": "Família tipográfica",
+      "borderRadiusLabel": "Arredondamento dos cantos",
+      "themeDefaultLabel": "Predefinido",
+      "colorChooseLabel": "Escolher uma cor",
+      "colorTonesLabel": "Tons do mais intenso ao mais claro",
+      "colorResetLabel": "Usar o padrão",
+      "fontPreviewHeading": "Boas-vindas ao seu espaço",
+      "fontPreviewParagraph": "Uma tipografia legível facilita a consulta das informações da organização.",
+      "borderRadiusPreviewTitle": "Pré-visualização do arredondamento",
+      "borderRadiusPreviewButton": "Botão de exemplo",
+      "borderRadiusNone": "Nenhum",
+      "borderRadiusSmall": "Pequeno",
+      "borderRadiusMedium": "Médio",
+      "borderRadiusLarge": "Grande",
+      "borderRadiusFull": "Completamente arredondado",
+      "requireDeclarationReviewLabel": "Exigir uma segunda revisão das declarações",
+      "requireDeclarationReviewDescription": "Uma segunda pessoa deverá aprovar cada declaração antes do envio.",
+      "fiscalYearStartMonthLabel": "Mês de início do exercício fiscal",
+      "submit": "Criar organização",
+      "submitting": "A criar…",
+      "backToOrganizations": "Voltar às organizações",
+      "draftStorageError": "Não foi possível guardar o rascunho temporário. Verifique o armazenamento do navegador antes de sair desta página.",
+      "unsupportedCountry": "Selecione um país válido.",
+      "kindHelp": "Esta opção define a natureza jurídica da organização. Ela não pode ser alterada após a criação.",
+      "kindExample": "Empresa ou pessoa física",
+      "fieldHelpButtonLabel": "Ver ajuda do campo",
+      "fieldHelpExampleLabel": "Exemplo",
+      "legalNameHelp": "Informe o nome oficial usado nos documentos legais. Ele deve ter pelo menos 2 caracteres.",
+      "legalNameHint": "Informe a razão social ou o nome jurídico oficial.",
+      "legalNameExample": "Cooperativa Agrícola do Litoral",
+      "tradeNameHelp": "Este nome é opcional e identifica a organização para o público. Ele pode ser diferente do nome jurídico oficial e ter até 250 caracteres.",
+      "tradeNameHint": "Informe o nome público se for diferente do nome jurídico.",
+      "tradeNameExample": "Jardins do Wouri",
+      "sectorHelp": "O setor identifica a área de atuação da organização. Ele ajuda a descrever o perfil e pode ficar em branco se nenhuma opção se aplicar.",
+      "sectorHint": "Informe o principal setor de atuação da organização.",
+      "sectorSelectionCount": "{count}/4 setores selecionados",
+      "sectorValidationHint": "Pode selecionar até 4 setores.",
+      "sectorExample": "Agricultura",
+      "countryHelp": "O país determina as regras fiscais aplicadas à organização. Ele não pode ser alterado após a criação.",
+      "countryExample": "Camarões",
+      "regionHelp": "A região identifica a divisão administrativa onde a organização está localizada. Este campo aceita até 120 caracteres.",
+      "regionHint": "Informe a região ou divisão administrativa.",
+      "regionExample": "Litoral",
+      "cityHelp": "A cidade identifica a localidade da organização. Este campo aceita até 120 caracteres.",
+      "cityHint": "Informe a cidade onde a organização está estabelecida.",
+      "cityExample": "Douala",
+      "addressHelp": "O endereço completo ajuda a localizar a organização. Este campo aceita até 500 caracteres.",
+      "addressHint": "Informe o endereço físico da organização.",
+      "addressExample": "Rua Joss, Akwa, Douala",
+      "slugHelp": "Este identificador curto forma a parte personalizável do URL público do perfil da organização. É sugerido a partir do nome comercial ou do nome legal e também pode ser editado manualmente. A regeneração usa o nome da organização e acrescenta um sufixo numérico nas tentativas seguintes. Só o servidor pode confirmar a disponibilidade global ao criar a organização.",
+      "slugHint": "Endereço curto do perfil público. Pode editá-lo ou regenerá-lo a partir do nome da organização.",
+      "slugExample": "jardins-do-wouri",
+      "websiteHelp": "O site permite que as pessoas acessem a página da organização. É opcional e deve usar HTTPS.",
+      "websiteHint": "Adicione o site da organização com um endereço HTTPS.",
+      "websiteExample": "https://jardinswouri.cm",
+      "contactEmailHelp": "Este endereço é exibido como e-mail de contato da organização. É opcional e deve ter um formato válido de e-mail.",
+      "contactEmailExample": "contato@jardinswouri.cm",
+      "contactPhoneHelp": "Este número permite entrar em contato com a organização. É opcional e deve usar o formato internacional E.164.",
+      "contactPhoneExample": "+237612345678",
+      "shortDescriptionHelp": "Esta frase resume a atividade no perfil público da organização. É opcional e não pode ultrapassar 200 caracteres.",
+      "shortDescriptionHint": "Resuma a atividade em até 200 caracteres.",
+      "shortDescriptionExample": "Cooperativa de produtores de cacau do Litoral.",
+      "longDescriptionHelp": "Esta descrição apresenta com mais detalhes a organização e suas atividades no perfil público. É opcional e não pode ultrapassar 20.000 caracteres.",
+      "longDescriptionHint": "Descreva as atividades em até 20.000 caracteres.",
+      "longDescriptionExample": "Apoiamos produtores locais no cultivo e na comercialização do cacau.",
+      "logoUrlHelp": "O logotipo identifica visualmente a organização no espaço de trabalho e no perfil. Use uma imagem PNG, JPEG (JPG) ou WebP de até 5 MB.",
+      "logoUrlExample": "logotipo-jardins-wouri.png",
+      "coverUrlHelp": "A imagem de capa decora o cabeçalho do perfil da organização. São aceitos os formatos PNG, JPEG (JPG) e WebP.",
+      "coverUrlHint": "Escolha uma imagem para a capa do perfil.",
+      "coverUrlExample": "plantacao-cacau.jpg",
+      "loginHeroTextHelp": "Este texto aparece na página de login personalizada da organização. É opcional e limitado a 300 caracteres.",
+      "loginHeroTextExample": "Bem-vindo aos Jardins do Wouri",
+      "loginBackgroundUrlHelp": "Esta imagem é usada como fundo da página de login personalizada. Use um arquivo PNG, JPEG (JPG) ou WebP.",
+      "loginBackgroundUrlHint": "Escolha uma imagem de fundo para a página de login.",
+      "loginBackgroundUrlExample": "fundo-login.webp",
+      "primaryColorHelp": "A cor principal define a tonalidade dominante do espaço de trabalho da organização. Qualquer valor informado deve usar o formato hexadecimal #RRGGBB.",
+      "primaryColorExample": "#2563EB",
+      "secondaryColorHelp": "A cor secundária complementa a paleta visual do espaço de trabalho. É opcional e deve usar o formato #RRGGBB.",
+      "secondaryColorHint": "Adicione uma cor secundária no formato #RRGGBB.",
+      "secondaryColorExample": "#1E40AF",
+      "accentColorHelp": "A cor de destaque realça alguns elementos da interface da organização. É opcional e deve usar o formato #RRGGBB.",
+      "accentColorHint": "Escolha uma cor de destaque no formato #RRGGBB.",
+      "accentColorExample": "#10B981",
+      "fontFamilyHelp": "A fonte selecionada é usada na tipografia do espaço de trabalho. Somente as fontes disponíveis na lista podem ser escolhidas.",
+      "fontFamilyHint": "Escolha uma fonte entre as opções disponíveis.",
+      "fontFamilyExample": "Inter",
+      "borderRadiusHelp": "Esta configuração controla o arredondamento dos cantos dos elementos da interface. Escolha none, sm, md, lg ou full, ou mantenha o padrão.",
+      "borderRadiusHint": "Defina o arredondamento dos cantos da interface.",
+      "borderRadiusExample": "Arredondamento médio (md)",
+      "fiscalYearStartMonthHelp": "Este mês marca o início do exercício fiscal e é usado para preparar o primeiro exercício da organização. Selecione um mês de 1 a 12.",
+      "fiscalYearStartMonthExample": "Janeiro (1)",
+      "requireDeclarationReviewHelp": "Esta opção exige que uma segunda pessoa aprove cada declaração fiscal. Quando desativada, essa revisão adicional não é necessária.",
+      "requireDeclarationReviewHint": "Ative esta opção para exigir uma segunda aprovação das declarações.",
+      "requireDeclarationReviewExample": "Ativada: aprovação por outro membro",
+      "locationStep": "Localização",
+      "locationStepDescription": "Informe o país e o endereço físico da organização.",
+      "imagesStep": "Imagens",
+      "imagesStepDescription": "Adicione o logotipo e as imagens de capa e de login da organização.",
+      "appearanceStep": "Aparência",
+      "appearanceStepDescription": "Personalize as cores, a fonte e o arredondamento dos cantos do espaço de trabalho.",
+      "preferencesStep": "Preferências",
+      "preferencesStepDescription": "Defina o início do exercício fiscal e os requisitos de revisão das declarações.",
+      "tradeNameValidationHint": "O nome comercial não pode ultrapassar 250 caracteres.",
+      "shortDescriptionValidationHint": "A descrição curta não pode ultrapassar 200 caracteres.",
+      "longDescriptionValidationHint": "A descrição detalhada não pode ultrapassar 20.000 caracteres.",
+      "loginHeroTextValidationHint": "O texto de boas-vindas não pode ultrapassar 300 caracteres.",
+      "secondaryColorValidationHint": "Informe uma cor hexadecimal no formato #RRGGBB.",
+      "accentColorValidationHint": "Informe uma cor hexadecimal no formato #RRGGBB."
+    }
   },
   "apiErrors": {
     "requestNotProcessed": "Não foi possível processar a solicitação. Confira os dados e tente novamente.",
@@ -104,9 +546,692 @@
     "serviceUnavailable": "O serviço está temporariamente indisponível. Tente novamente mais tarde."
   },
   "auth": {
+    "verify": {
+      "eyebrow": "Verificação",
+      "title": "Digite o código",
+      "eyebrowFromLogin": "Ativação necessária",
+      "titleFromLogin": "Ative sua conta",
+      "description": "Enviamos um código de 6 dígitos.",
+      "descriptionEmail": "Enviamos um código de 6 dígitos para {email}.",
+      "descriptionPhone": "Enviamos um código de 6 dígitos para {phone}.",
+      "deliveryQueuedEmail": "Registramos sua solicitação de código para {email}. Confira sua caixa de entrada em alguns instantes; se não chegar, você poderá pedir outro código.",
+      "deliveryQueuedPhone": "Registramos sua solicitação de código para {phone}. Confira suas mensagens em alguns instantes; se não chegar, você poderá pedir outro código.",
+      "deliveryFailed": "Não foi possível entregar o código. Você poderá solicitar outro quando terminar o intervalo de segurança.",
+      "channels": {
+        "label": "Contato a verificar",
+        "email": "E-mail",
+        "phone": "Telefone"
+      },
+      "codeLabel": "Código de verificação",
+      "submit": "Verificar",
+      "submitting": "Verificando…",
+      "wrongContact": "Contato incorreto?",
+      "backToRegister": "Voltar ao cadastro",
+      "restartButton": "Reiniciar cadastro",
+      "securityNotice": "Nunca compartilhe este código.",
+      "countdown": {
+        "remaining": "Expira em {time}",
+        "expired": "Código expirado"
+      },
+      "resend": {
+        "button": "Reenviar código",
+        "cooldown": "Reenviar em {seconds}s",
+        "sending": "Enviando…"
+      },
+      "metadata": {
+        "title": "Verificação de contato",
+        "description": "Digite o código de 6 dígitos recebido por e-mail ou SMS para ativar sua conta GUC."
+      },
+      "passwordResetNotice": "Verifique este contato primeiro. Após a confirmação, retomaremos sua solicitação de redefinição de senha.",
+      "help": {
+        "title": "Não recebeu o código?",
+        "intro": "Faça estas verificações antes de solicitar outro código.",
+        "checkContact": "Confira se o e-mail ou número de telefone está correto e se você tem acesso a ele.",
+        "checkEmailFolders": "No caso de e-mail, confira as pastas de spam e lixo eletrônico, além da aba Promoções.",
+        "checkPhoneReception": "No caso de SMS, confira o sinal da rede e se o telefone pode receber mensagens.",
+        "waitAndResend": "Aguarde alguns minutos. Se ainda não chegar, use «Reenviar código» após o fim do intervalo.",
+        "privacy": "O contato pode estar incorreto ou não estar associado a uma conta. Para proteger sua privacidade, não podemos confirmar se existe uma conta com base nesta solicitação.",
+        "editContact": "Alterar contato",
+        "contactSupport": "Falar com o suporte"
+      }
+    },
+    "login": {
+      "metadata": {
+        "title": "Entrar",
+        "description": "Entre no seu espaço GUC para acessar serviços tributários, contábeis e de faturamento."
+      },
+      "eyebrow": "Acesso seguro",
+      "title": "Boas-vindas",
+      "description": "Informe suas credenciais para continuar.",
+      "channelHint": "Use o e-mail ou telefone associado à sua conta. Se você a criou com um provedor externo, escolha essa opção de acesso.",
+      "lastUsed": "Usado por último",
+      "resetSuccess": "Sua senha foi atualizada. Entre com as novas credenciais.",
+      "verifiedNotice": "Sua conta foi ativada. Entre para continuar.",
+      "contactChangedNotice": "Seu {channel, select, email {endereço de e-mail} phone {número de telefone} other {contato}} foi alterado. Entre com o novo contato.",
+      "channelChangedEmail": "Seu endereço de e-mail foi alterado. Entre com o novo endereço.",
+      "channelChangedPhone": "Seu número de telefone foi alterado. Entre com o novo número.",
+      "signingInto": "Você está entrando em",
+      "channels": {
+        "label": "Método de acesso",
+        "email": "E-mail",
+        "phone": "Telefone"
+      },
+      "email": {
+        "label": "Endereço de e-mail",
+        "placeholder": "nome@exemplo.cm"
+      },
+      "phone": {
+        "label": "Número de telefone",
+        "placeholder": "6XX XX XX XX"
+      },
+      "password": {
+        "label": "Senha",
+        "placeholder": "••••••••"
+      },
+      "forgotPassword": "Esqueceu a senha?",
+      "submit": "Entrar",
+      "submitting": "Entrando…",
+      "longWait": "O início de sessão está demorando mais do que o esperado. Mantenha esta página aberta enquanto aguardamos a resposta do serviço de verificação.",
+      "noAccount": "Ainda não tem uma conta?",
+      "signUp": "Criar uma conta",
+      "securityNotice": "Nunca compartilhe sua senha nem seus códigos de verificação."
+    },
+    "forgotPassword": {
+      "metadata": {
+        "title": "Esqueci a senha",
+        "description": "Redefina sua senha GUC. Receba um código de verificação por e-mail ou SMS."
+      },
+      "eyebrow": "Esqueci a senha",
+      "title": "Recupere sua conta",
+      "description": "Informe o e-mail ou número de telefone associado à sua conta. Enviaremos um código de verificação.",
+      "loading": "Carregando…",
+      "steps": {
+        "request": "Solicitação",
+        "verify": "Verificação",
+        "newPassword": "Nova senha"
+      },
+      "channels": {
+        "label": "Método de contato",
+        "email": "E-mail",
+        "phone": "Telefone"
+      },
+      "email": {
+        "label": "Endereço de e-mail",
+        "placeholder": "nome@exemplo.cm"
+      },
+      "phone": {
+        "label": "Número de telefone",
+        "placeholder": "6XX XX XX XX"
+      },
+      "submit": "Enviar código",
+      "submitting": "Enviando…",
+      "backToLoginPrompt": "Lembrou a senha?",
+      "backToLogin": "Voltar para o login",
+      "securityNotice": "Se houver uma conta correspondente, você receberá um código. Nunca confirmamos se uma conta existe.",
+      "sent": {
+        "eyebrow": "Solicitação recebida",
+        "title": "Verifique seu contato",
+        "descriptionEmail": "Se houver uma conta associada a {email}, um código poderá ser enviado. Se a conta ainda não estiver verificada, o código verificará primeiro esse contato; depois você poderá escolher uma nova senha.",
+        "descriptionPhone": "Se houver uma conta associada a {phone}, um código poderá ser enviado. Se a conta ainda não estiver verificada, o código verificará primeiro esse contato; depois você poderá escolher uma nova senha.",
+        "verifiedEyebrow": "Contato verificado",
+        "verifiedTitle": "Sua solicitação foi registrada",
+        "verifiedDescription": "Seu contato foi verificado e a solicitação de redefinição de senha foi registrada. Verifique sua caixa de entrada em alguns instantes; se o código não chegar, você poderá solicitar outro.",
+        "enterCode": "Inserir o código",
+        "changeContact": "Alterar contato"
+      }
+    },
+    "resetPassword": {
+      "metadata": {
+        "title": "Código de verificação",
+        "description": "Informe o código recebido por e-mail ou SMS para continuar redefinindo sua senha."
+      },
+      "eyebrow": "Nova senha",
+      "title": "Escolha uma nova senha",
+      "description": "Informe uma senha forte e confirme-a.",
+      "steps": {
+        "request": "Solicitação",
+        "verify": "Verificação",
+        "newPassword": "Nova senha"
+      },
+      "contextFromLink": "Você abriu um link seguro. Escolha sua nova senha.",
+      "contextFromCode": "Escolha sua nova senha.",
+      "newPassword": {
+        "label": "Nova senha",
+        "placeholder": "••••••••"
+      },
+      "confirmPassword": {
+        "label": "Confirmar senha",
+        "placeholder": "••••••••",
+        "mismatch": "As senhas não correspondem."
+      },
+      "submit": "Redefinir",
+      "submitting": "Atualizando…",
+      "backToLogin": "Voltar para o login",
+      "securityNotice": "Após redefinir a senha, todas as sessões ativas serão encerradas."
+    },
+    "verifyResetCode": {
+      "eyebrow": "Verificação",
+      "title": "Informe o código",
+      "description": "Informe o código de 6 dígitos recebido. Em uma conta não verificada, o código verificará primeiro seu contato para que você possa escolher uma nova senha.",
+      "linkValidated": "O link foi verificado em outro dispositivo. Um novo código está sendo solicitado para você continuar aqui.",
+      "steps": {
+        "request": "Solicitação",
+        "verify": "Verificação",
+        "newPassword": "Nova senha"
+      },
+      "descriptionEmail": "Se houver uma conta associada a {email}, um código pode ter sido enviado. Informe-o se você o recebeu; ele pode verificar a conta antes da redefinição da senha.",
+      "descriptionPhone": "Se houver uma conta associada a {phone}, um código pode ter sido enviado. Informe-o se você o recebeu; ele pode verificar a conta antes da redefinição da senha.",
+      "invalidCode": "O código está incorreto ou expirou. Confira e tente novamente.",
+      "tooManyAttempts": "Muitas tentativas. Solicite um novo código para continuar.",
+      "codeLabel": "Código de verificação",
+      "submit": "Verificar código",
+      "submitting": "Verificando…",
+      "backToLogin": "Voltar para o login",
+      "restartButton": "Reiniciar solicitação",
+      "securityNotice": "Nunca compartilhe este código com ninguém.",
+      "help": {
+        "title": "Não recebeu o código?",
+        "intro": "Confira estes pontos antes de solicitar outro código.",
+        "checkContact": "Verifique se o e-mail ou número de telefone está correto e se você consegue acessá-lo.",
+        "checkEmailFolders": "Para e-mail, confira também as pastas de spam, lixo eletrônico e Promoções.",
+        "checkPhoneReception": "Para SMS, verifique o sinal da rede e se o telefone pode receber mensagens.",
+        "waitAndResend": "Aguarde alguns minutos. Se ainda não chegar, use “Reenviar código” após o fim do intervalo.",
+        "privacy": "O contato pode estar incorreto ou não estar associado a uma conta. Para proteger sua privacidade, não podemos confirmar a existência de uma conta com base nesta solicitação.",
+        "editContact": "Alterar contato",
+        "contactSupport": "Falar com o suporte"
+      },
+      "countdown": {
+        "remaining": "Expira em {time}",
+        "expired": "Código expirado"
+      },
+      "resend": {
+        "button": "Reenviar código",
+        "cooldown": "Reenviar em {seconds}s",
+        "sending": "Enviando…"
+      }
+    },
+    "newPassword": {
+      "metadata": {
+        "title": "Nova senha",
+        "description": "Escolha uma nova senha segura para sua conta GUC."
+      }
+    },
+    "verifyLink": {
+      "eyebrow": "Verificação",
+      "title": "Verifique sua conta",
+      "description": "Estamos confirmando seu endereço. Isso levará apenas um instante.",
+      "verifying": "Verificando…",
+      "errorEyebrow": "Erro",
+      "errorTitle": "Link inválido ou expirado",
+      "errorDescription": "Este link de verificação não é mais válido. Ele pode ter expirado ou já ter sido usado.",
+      "missingToken": "O link de verificação está incompleto.",
+      "backToLogin": "Voltar para o login",
+      "backToForgot": "Voltar à redefinição de senha",
+      "contactSupport": "Se você acredita que isso é um erro, entre em contato com o suporte."
+    },
+    "changeContact": {
+      "flow": {
+        "serviceUnavailable": "O serviço está temporariamente indisponível. Tente novamente mais tarde."
+      },
+      "request": {
+        "steps": {
+          "request": "Solicitação",
+          "verify": "Verificação"
+        },
+        "eyebrow": {
+          "email": "Alterar endereço de email",
+          "phone": "Alterar número de telefone"
+        },
+        "title": {
+          "email": "Novo endereço de email",
+          "phone": "Novo número de telefone"
+        },
+        "description": {
+          "email": "Um código de verificação será enviado para o seu novo endereço de email.",
+          "phone": "Um código de verificação será enviado para o seu novo número."
+        },
+        "currentLabel": {
+          "email": "Endereço de email atual",
+          "phone": "Número atual"
+        },
+        "new": {
+          "email": {
+            "label": "Novo endereço de email",
+            "hint": "É necessário confirmar este endereço antes de utilizá-lo.",
+            "placeholder": "nome@exemplo.cm"
+          },
+          "phone": {
+            "label": "Novo número de telefone",
+            "hint": "Introduza o número no formato internacional.",
+            "placeholder": "+237 6XX XX XX XX"
+          }
+        },
+        "currentPassword": {
+          "label": "Palavra-passe atual",
+          "hint": "Confirme a sua identidade para proteger a conta.",
+          "placeholder": "A sua palavra-passe atual"
+        },
+        "noPasswordNote": {
+          "email": "Será enviado um código para o novo endereço de email para confirmar a alteração.",
+          "phone": "Será enviado um código para o novo número para confirmar a alteração."
+        },
+        "submit": "Enviar código",
+        "submitting": "A enviar…",
+        "backToSecurity": "Voltar à segurança",
+        "securityNotice": "O contacto atual só será alterado depois de confirmar o código."
+      },
+      "verify": {
+        "steps": {
+          "request": "Solicitação",
+          "verify": "Verificação"
+        },
+        "eyebrow": "Verificar novo contacto",
+        "title": "Confirme a alteração",
+        "description": "O pedido de verificação foi registado. Introduza o código de 6 dígitos quando o receber.",
+        "sentTo": {
+          "email": "Código solicitado para este endereço",
+          "phone": "Código solicitado para este número"
+        },
+        "code": {
+          "label": "Código de verificação"
+        },
+        "didntReceive": "Não recebeu o código?",
+        "resending": "A enviar…",
+        "resend": "Reenviar código",
+        "submit": "Confirmar alteração",
+        "submitting": "A verificar…",
+        "changeContact": "Alterar contacto",
+        "securityNotice": "Nunca partilhe este código. O contacto antigo permanece ativo até à confirmação."
+      },
+      "verifyToken": {
+        "eyebrow": "Verificação",
+        "title": "Verificação em andamento",
+        "description": "Estamos confirmando a alteração do seu contato. Isso levará apenas um instante.",
+        "verifying": "Verificando…",
+        "errorEyebrow": "Erro",
+        "errorTitle": "Link inválido ou expirado",
+        "errorDescription": "Este link de verificação não é mais válido. Ele pode ter expirado ou já ter sido usado.",
+        "backToLogin": "Voltar para o login",
+        "contactSupport": "Se você acredita que isso é um erro, entre em contato com o suporte.",
+        "missingToken": "O link de verificação está incompleto."
+      },
+      "cancel": {
+        "eyebrow": "Segurança",
+        "title": "Cancelar a alteração?",
+        "description": "Você recebeu esta página porque há uma alteração de contato em andamento na sua conta GUC.",
+        "callout": {
+          "title": "Se você não solicitou esta alteração",
+          "body": "Clique em «Cancelar a alteração» abaixo. A alteração será bloqueada imediatamente e sua conta continuará segura."
+        },
+        "cancelButton": "Cancelar a alteração",
+        "ignoreButton": "Ignorar e entrar",
+        "cancelling": "Cancelando…",
+        "cancellingHint": "A alteração será cancelada e sua conta permanecerá segura.",
+        "securityNotice": "Esta ação é idempotente — você pode clicar mais de uma vez sem risco.",
+        "cancelled": {
+          "title": "Alteração cancelada",
+          "description": "A alteração de contato foi cancelada com sucesso. Sua conta continua segura com o contato atual.",
+          "securityNote": "Nenhuma outra ação é necessária."
+        },
+        "noop": {
+          "title": "Nenhuma alteração pendente",
+          "description": "Não há solicitação de alteração em andamento. Ela pode já ter sido confirmada, cancelada ou expirada."
+        },
+        "error": {
+          "title": "Link inválido ou expirado",
+          "description": "Este link de cancelamento não é mais válido. Ele pode ter expirado ou já ter sido usado.",
+          "supportNote": "Se você acredita que alguém tentou alterar sua conta, entre em contato com o suporte imediatamente."
+        },
+        "missingToken": "O link de cancelamento está incompleto.",
+        "backToLogin": "Voltar para o login"
+      }
+    },
+    "oauth": {
+      "orContinue": "ou continue com",
+      "providers": {
+        "google": "Google",
+        "facebook": "Facebook",
+        "apple": "Apple"
+      },
+      "providersLong": {
+        "google": "Continuar com Google",
+        "facebook": "Continuar com Facebook",
+        "apple": "Continuar com Apple"
+      },
+      "lastUsed": "Usado por último",
+      "unknownProvider": "desconhecido",
+      "errors": {
+        "noSession": "Não foi possível estabelecer a sessão OAuth. Tente novamente.",
+        "sessionInvalid": "A sua sessão expirou. Tente novamente.",
+        "backendError": "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
+        "unexpected": "Ocorreu um erro ao iniciar sessão. Tente novamente.",
+        "disabled": "O início de sessão por fornecedores externos está desativado. Utilize email e palavra-passe.",
+        "providerUnknown": "O início de sessão com {provider} não está disponível.",
+        "deviceLimitReached": "Esta conta atingiu o limite de dispositivos. Inicie sessão num dispositivo reconhecido e revogue um para continuar."
+      }
+    },
     "errors": {
       "invalidEmailCredentials": "O e-mail ou a senha estão incorretos.",
-      "invalidPhoneCredentials": "O número de telefone ou a senha estão incorretos."
+      "invalidPhoneCredentials": "O número de telefone ou a senha estão incorretos.",
+      "accountUnavailable": "Esta conta está temporariamente indisponível. Entre em contato com o suporte, se necessário.",
+      "passwordLoginUnavailable": "Não é possível iniciar sessão nesta conta com uma palavra-passe. Se normalmente utiliza um fornecedor externo, experimente essa opção.",
+      "passwordResetUnavailable": "Esta conta não tem uma senha para redefinir. Entre com seu provedor externo e depois adicione uma senha nas configurações da conta.",
+      "invalidCredentials": "E-mail, telefone ou senha incorretos.",
+      "requiredField": "Este campo é obrigatório.",
+      "invalidEmail": "Informe um endereço de e-mail válido.",
+      "invalidPhone": "Informe o número associado à conta no formato internacional, por exemplo, +2376XXXXXXXX.",
+      "passwordMismatch": "As senhas não correspondem.",
+      "passwordsMismatch": "As duas senhas não correspondem.",
+      "invalidLoginIdentifier": "Informe um e-mail ou número de telefone no formato internacional (por exemplo, +237...).",
+      "invalidVerificationCode": "Código de verificação inválido. Confira o código e tente novamente.",
+      "verificationCodeRequired": "É necessário informar um código de verificação para concluir o acesso.",
+      "verificationCodeInvalid": "Código incorreto ou expirado. Confira e tente novamente.",
+      "tooManyLoginAttempts": "Muitas tentativas. Aguarde um pouco antes de tentar novamente.",
+      "tooManyVerificationAttempts": "Muitas tentativas de verificação. Aguarde um pouco e tente novamente.",
+      "tooManyResetRequests": "Muitas solicitações. Aguarde um pouco antes de tentar novamente.",
+      "loginFailed": "Não foi possível entrar. Confira suas credenciais e tente novamente.",
+      "serviceUnavailable": "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
+      "requestNotProcessed": "Não foi possível processar a solicitação. Confira o formato e tente novamente.",
+      "passwordRequirements": "A nova senha ainda não atende a todos os requisitos.",
+      "passwordWeak": "A senha não atende à política de segurança.",
+      "emailTaken": "Este endereço de e-mail já está em uso.",
+      "phoneTaken": "Este número de telefone já está em uso.",
+      "contactRequired": "Informe pelo menos um endereço de e-mail ou número de telefone.",
+      "fullNameRequired": "Informe seu nome completo (mínimo de 2 caracteres).",
+      "consentRequired": "Você precisa aceitar os dois documentos para criar sua conta.",
+      "consentOutdated": "Uma nova versão de um documento foi publicada. Leia e aceite-a.",
+      "registrationFailed": "Não foi possível criar a conta. Confira seus dados e tente novamente."
+    },
+    "passwordResetLink": {
+      "eyebrow": "Verificação",
+      "title": "Verificar link",
+      "description": "Estamos verificando seu link de redefinição de senha. Isso levará apenas um instante.",
+      "verifying": "Verificando…",
+      "errorEyebrow": "Erro",
+      "errorTitle": "Link inválido ou expirado",
+      "errorDescription": "Este link de redefinição de senha não é mais válido. Ele pode ter expirado ou já ter sido usado.",
+      "missingToken": "O link de redefinição de senha está incompleto.",
+      "backToForgot": "Fazer uma nova solicitação",
+      "backToLogin": "Voltar para o acesso",
+      "contactSupport": "Se você acredita que isso é um erro, entre em contato com o suporte."
+    },
+    "split": {
+      "testimonialsLabel": "Depoimentos de clientes",
+      "testimonialsEyebrow": "Eles confiam em nós",
+      "officialPortal": "Portal oficial",
+      "secureAccess": "Acesso seguro",
+      "secureSignIn": "Acesso seguro por GUC · MINFI · DGI",
+      "testimonials": {
+        "first": {
+          "quote": "Chega de atrasos nas declarações e agora temos visibilidade total sobre nossas certidões fiscais. Nossa diretoria financeira gerencia as declarações de quatro filiais em um único painel.",
+          "role": "Diretor administrativo e financeiro"
+        },
+        "second": {
+          "quote": "O pagamento direto pela BEAC nos poupou horas de burocracia. A emissão online da Certidão de Não Devedor é uma grande vantagem.",
+          "role": "Diretora-geral"
+        },
+        "third": {
+          "quote": "A emissão de faturas padronizadas com QR Code SIF e a integração com o NovaBooks se tornaram indispensáveis para nossa pequena e média empresa.",
+          "role": "Fundador"
+        }
+      }
+    },
+    "register": {
+      "metadata": {
+        "title": "Cadastro",
+        "description": "Crie sua conta GUC em poucos minutos para gerenciar suas atividades fiscais e contábeis com segurança."
+      },
+      "eyebrow": "Criação de conta",
+      "title": "Faça parte da GUC",
+      "description": "Você só precisa de algumas informações para começar.",
+      "signingUpTo": "Você está criando sua conta em",
+      "sections": {
+        "identity": {
+          "eyebrow": "Identificação",
+          "title": "Suas informações",
+          "description": "Nome, contato e senha."
+        },
+        "consents": {
+          "eyebrow": "Obrigatório",
+          "title": "Seus consentimentos",
+          "description": "Os dois documentos a seguir são obrigatórios para criar sua conta."
+        }
+      },
+      "fullName": {
+        "label": "Nome completo",
+        "placeholder": "Ex.: Amina Fotso"
+      },
+      "email": {
+        "label": "Endereço de e-mail",
+        "placeholder": "nome@exemplo.cm",
+        "hint": "Usado como identificador para acessar e recuperar sua conta."
+      },
+      "phone": {
+        "label": "Número de telefone",
+        "placeholder": "6XX XX XX XX",
+        "hint": "Usado para receber códigos de verificação e alertas."
+      },
+      "password": {
+        "label": "Senha",
+        "placeholder": "••••••••"
+      },
+      "consents": {
+        "legend": "Consentimentos obrigatórios",
+        "terms": "Aceito os Termos e Condições de Uso",
+        "privacy": "Aceito a Política de Tratamento de Dados Pessoais",
+        "readDocument": "Ler o documento"
+      },
+      "submit": "Criar minha conta",
+      "submitting": "Criando…",
+      "alreadyAccount": "Já tem uma conta?",
+      "signIn": "Entrar",
+      "securityNotice": "Seus dados são criptografados e nunca serão compartilhados sem seu consentimento."
+    },
+    "mfa": {
+      "metadata": {
+        "title": "Verificação em duas etapas",
+        "description": "Confirme sua identidade com o aplicativo de autenticação de dois fatores."
+      },
+      "eyebrow": "Verificação em duas etapas",
+      "title": "Confirme sua identidade",
+      "description": "Digite o código de 6 dígitos exibido no seu aplicativo de autenticação.",
+      "codeLabel": "Código de verificação",
+      "submit": "Verificar",
+      "submitting": "Verificando…",
+      "lostAccess": "Perdeu o código?",
+      "backToLogin": "Voltar para o acesso",
+      "securityNotice": "O código muda a cada 30 segundos. Nunca o compartilhe.",
+      "countdown": {
+        "remaining": "Expira em {time}",
+        "expired": "Código expirado"
+      }
+    },
+    "changePassword": {
+      "eyebrow": "Segurança",
+      "title": "Alterar senha",
+      "description": "Atualize sua senha. Após a confirmação, todas as outras sessões ativas serão encerradas automaticamente.",
+      "currentPassword": {
+        "label": "Senha atual",
+        "placeholder": "••••••••"
+      },
+      "newPassword": {
+        "label": "Nova senha",
+        "placeholder": "••••••••"
+      },
+      "confirmPassword": {
+        "label": "Confirmar nova senha",
+        "placeholder": "••••••••",
+        "mismatch": "As duas senhas não correspondem."
+      },
+      "submit": {
+        "change": "Alterar senha",
+        "set": "Definir senha"
+      },
+      "submitting": "Salvando…",
+      "modeSwitch": {
+        "toSet": "Ainda não tem uma senha?",
+        "toSetAction": "Definir uma senha",
+        "toChange": "Já tem uma senha?",
+        "toChangeAction": "Alterar senha",
+        "autoDetectedSet": "Esta conta ainda não tem uma senha. Defina uma abaixo.",
+        "autoDetectedChange": "Esta conta já tem uma senha. Informe sua senha atual para alterá-la."
+      },
+      "success": {
+        "firstPassword": "Senha definida. Todas as outras sessões foram encerradas.",
+        "changed": "Senha alterada. {count, plural, =0 {Nenhuma outra sessão foi encerrada.} one {Mais 1 sessão foi encerrada.} other {Mais # sessões foram encerradas.}}"
+      },
+      "securityNotice": "Escolha uma senha exclusiva, que você não use em nenhum outro lugar."
+    },
+    "mfaEnroll": {
+      "page": {
+        "eyebrow": "Segurança",
+        "title": "Autenticação de dois fatores",
+        "description": "Reforce a segurança da sua conta com um segundo fator de autenticação."
+      },
+      "intro": {
+        "eyebrow": "Ativar MFA",
+        "title": "Proteja sua conta",
+        "description": "Use um aplicativo autenticador (Google Authenticator, 1Password, Authy...) para gerar um código de 6 dígitos a cada acesso.",
+        "benefitTitle": "Por que ativar MFA?",
+        "benefitDescription": "Mesmo que alguém descubra sua senha, não poderá entrar sem o código temporário do seu telefone.",
+        "start": "Ativar MFA",
+        "starting": "Inicializando...",
+        "optionalDescription": "Sua conta está ativa. Configure agora um aplicativo autenticador para proteger seus próximos acessos, ou pule esta etapa e ative-o mais tarde nas configurações de segurança.",
+        "skip": "Pular por enquanto"
+      },
+      "eyebrow": "Configuração de MFA",
+      "title": "Escaneie o código QR",
+      "description": "Abra seu aplicativo autenticador e escaneie o código QR abaixo. Você também pode inserir o segredo manualmente.",
+      "qrAlt": "Código QR para escanear com seu aplicativo autenticador",
+      "manualEntryHint": "Não consegue escanear? Insira este segredo no aplicativo:",
+      "codeLabel": "Código de 6 dígitos",
+      "submit": "Verificar código",
+      "submitting": "Verificando...",
+      "cancel": "Cancelar",
+      "securityNotice": "Depois de ativar o MFA, cada acesso exigirá um código temporário.",
+      "done": {
+        "eyebrow": "MFA ativado",
+        "title": "Guarde seus códigos de recuperação",
+        "description": "Esses códigos de uso único permitem acessar sua conta se você perder o telefone. Cada código pode ser usado apenas UMA vez.",
+        "codesWarning": "Guarde estes códigos AGORA. Eles não serão exibidos novamente.",
+        "copyAll": "Copiar todos",
+        "finish": "Guardei meus códigos"
+      }
+    },
+    "logout": {
+      "confirmTitle": "Confirmar saída",
+      "confirmDescription": "Você será desconectado deste dispositivo. Será necessário entrar novamente para acessar seu espaço.",
+      "confirmButton": "Sair",
+      "cancelButton": "Cancelar"
     }
+  },
+  "navigation": {
+    "home": "Início",
+    "about": "Sobre",
+    "features": "Recursos",
+    "marketplace": "Marketplace",
+    "support": "Suporte",
+    "language": "Idioma",
+    "dashboard": "Painel",
+    "accounting": "Contabilidade",
+    "invoicing": "Faturamento",
+    "tax": "Tributação",
+    "organizations": "Organizações",
+    "users": "Usuários",
+    "newOrganization": "Nova organização",
+    "mobileMenu": "Menu",
+    "settings": "Configurações",
+    "profile": "Meu perfil",
+    "signIn": "Entrar",
+    "signOut": "Sair",
+    "register": "Criar conta"
+  },
+  "admin": {
+    "dashboard": {
+      "eyebrow": "Administração GUC",
+      "title": "Administração",
+      "description": "Gerencie os recursos globais da plataforma. O acesso é reservado a usuários com uma função de administrador ativa.",
+      "empty": "Nenhuma organização para exibir.",
+      "sectionsLabel": "Áreas de administração",
+      "sections": {
+        "users": "Usuários",
+        "organizations": "Organizações",
+        "accessControl": "Controle de acesso",
+        "reference": "Dados de referência",
+        "compliance": "Conformidade e auditoria",
+        "integrations": "Integrações",
+        "appPlatform": "Aplicativos e API",
+        "ledger": "Contabilidade da plataforma",
+        "payments": "Pagamentos",
+        "tax": "Tributação",
+        "support": "Suporte",
+        "notifications": "Notificações"
+      }
+    }
+  },
+  "public": {
+    "home": {
+      "title": "Guichet Unique du Contribuable",
+      "description": "Acesse seus serviços e procedimentos fiscais em um só lugar.",
+      "getStarted": "Acessar meu espaço"
+    },
+    "about": {
+      "title": "Sobre a GUC",
+      "description": "Conheça a missão e os serviços da Guichet Unique du Contribuable."
+    },
+    "features": {
+      "title": "Recursos da GUC",
+      "description": "Conheça os serviços disponíveis na plataforma."
+    }
+  },
+  "user": {
+    "profile": {
+      "title": "Meu perfil",
+      "personalInformation": "Informações pessoais",
+      "updateSuccess": "Seu perfil foi atualizado."
+    },
+    "preferences": {
+      "title": "Minhas preferências",
+      "language": "Idioma",
+      "notifications": "Preferências de notificação",
+      "saveSuccess": "Suas preferências foram salvas."
+    },
+    "sessions": {
+      "title": "Minhas sessões",
+      "current": "Sessão atual",
+      "revoke": "Encerrar esta sessão",
+      "revokeSuccess": "A sessão foi encerrada."
+    },
+    "notifications": {
+      "title": "Minhas notificações",
+      "markAsRead": "Marcar como lida",
+      "empty": "Você não tem notificações."
+    }
+  },
+  "marketplace": {
+    "title": "Marketplace",
+    "description": "Conheça as soluções e os serviços disponíveis.",
+    "searchPlaceholder": "Pesquisar uma solução…",
+    "allCategories": "Todas as categorias",
+    "details": "Ver detalhes",
+    "featured": "Em destaque",
+    "empty": "Nenhuma solução corresponde à sua pesquisa."
+  },
+  "support": {
+    "title": "Suporte e contato",
+    "description": "Encontre respostas para suas dúvidas ou entre em contato com o suporte.",
+    "faq": "Perguntas frequentes",
+    "searchPlaceholder": "Pesquisar nas perguntas frequentes…",
+    "noResults": "Nenhum resultado. Tente outros termos.",
+    "contact": "Falar com o suporte"
+  },
+  "administration": {
+    "title": "Administração",
+    "users": "Usuários",
+    "roles": "Funções",
+    "permissions": "Permissões",
+    "audit": "Registro de auditoria",
+    "platformSettings": "Configurações da plataforma",
+    "accessDenied": "Você não tem as permissões necessárias para acessar esta página."
   }
 }

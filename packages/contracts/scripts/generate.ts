@@ -45,9 +45,47 @@ function toPascal(s: string): string {
 
 function renderJSDoc(desc: string | undefined): string {
   if (!desc) return '';
-  const first = desc.split('\n')[0]?.trim().replace(/\*\//g, '*\\/') ?? '';
-  if (!first) return '';
-  return `/** ${first} */`;
+  const lines = desc.trim().replace(/\*\//g, '*\\/').split('\n');
+  if (!lines.some((line) => line.trim())) return '';
+  return ['/**', ...lines.map((line) => (line.trim() ? ` * ${line.trimEnd()}` : ' *')), ' */'].join(
+    '\n',
+  );
+}
+
+function renderSchemaJSDoc(name: string, schema: JsonObject): string {
+  const required = new Set<string>(Array.isArray(schema.required) ? schema.required : []);
+  const properties = Object.entries(schema.properties ?? {}).map(([propertyName, rawProperty]) => {
+    const property = rawProperty as JsonObject;
+    const details = [
+      property.description,
+      property.format && `format: ${property.format}`,
+      property.type && `type: ${property.type}`,
+      property.nullable && 'nullable',
+      Array.isArray(property.enum) && `values: ${property.enum.join(', ')}`,
+    ]
+      .filter((part): part is string => Boolean(part))
+      .join('; ');
+    return `- \`${propertyName}\` (${required.has(propertyName) ? 'obligatoire' : 'facultative'})${details ? ` : ${details}` : ''}`;
+  });
+  const description = [
+    schema.description as string | undefined,
+    properties.length ? `Propriétés :\n${properties.join('\n')}` : `Schéma OpenAPI ${name}.`,
+  ]
+    .filter((part): part is string => Boolean(part?.trim()))
+    .join('\n\n');
+  return renderJSDoc(description);
+}
+
+function renderOperationJSDoc(op: OpInfo, resource: string, resourceDescription?: string): string {
+  const description = [
+    `${resource} de ${op.method.toUpperCase()} ${op.path}.`,
+    op.summary,
+    op.description,
+    resourceDescription,
+  ]
+    .filter((part): part is string => Boolean(part?.trim()))
+    .join('\n\n');
+  return renderJSDoc(description);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -63,7 +101,7 @@ const GROUPS: Array<{ title: string; match: RegExp }> = [
   {
     title: 'AUTH — inscription, connexion, MFA, OAuth, mots de passe',
     match:
-      /^(Login|Logout|Register|Mfa|AcceptedConsent|OrganizationContext|PasswordReset|VerifyContact|OAuth|ListOAuth)/,
+      /^(Login|Logout|Register|Mfa|AcceptedConsent|OrganizationContext|PasswordReset|Verify|OAuth|ListOAuth)/,
   },
 
   {
@@ -203,6 +241,9 @@ type OpInfo = {
   path: string;
   controller: string;
   summary?: string;
+  description?: string;
+  requestDescription?: string;
+  successDescription?: string;
   hasQuery: boolean;
   hasPath: boolean;
   hasHeader: boolean;
@@ -237,6 +278,7 @@ function collectOperations(): OpInfo[] {
       const operationId = op.operationId as string;
       const controller = operationId.split('_')[0] ?? 'Other';
       const responses: JsonObject = op.responses ?? {};
+      const successCode = pickSuccessCode(responses);
 
       ops.push({
         operationId,
@@ -244,11 +286,16 @@ function collectOperations(): OpInfo[] {
         path: pathUrl,
         controller,
         summary: op.summary as string | undefined,
+        description: op.description as string | undefined,
+        requestDescription: op.requestBody?.description as string | undefined,
+        successDescription: successCode
+          ? (responses[successCode]?.description as string | undefined)
+          : undefined,
         hasQuery: params.some((p) => p.in === 'query'),
         hasPath: params.some((p) => p.in === 'path'),
         hasHeader: params.some((p) => p.in === 'header'),
         hasBody: !!op.requestBody?.content?.['application/json'],
-        successCode: pickSuccessCode(responses),
+        successCode,
       });
     }
   }
@@ -312,7 +359,7 @@ for (const [title, names] of schemaBuckets) {
   for (const name of names) {
     const schema = schemas[name];
     if (!schema) throw new Error(`Schéma introuvable : ${name}`);
-    const jsdoc = renderJSDoc(schema.description as string | undefined);
+    const jsdoc = renderSchemaJSDoc(name, schema);
     if (jsdoc) out.push(jsdoc);
     out.push(`export type ${name} = S['${name}'];`);
     totalSchemas++;
@@ -373,30 +420,37 @@ for (const [controller, list] of opsByController) {
     out.push(`// ${op.method.toUpperCase()} ${op.path}`);
 
     if (op.hasQuery) {
+      out.push(renderOperationJSDoc(op, 'Paramètres de requête'));
       out.push(
         `export type ${base}Query = NonNullable<O['${op.operationId}']['parameters']['query']>;`,
       );
       totalOpTypes++;
     }
     if (op.hasPath) {
+      out.push(renderOperationJSDoc(op, 'Paramètres de chemin'));
       out.push(
         `export type ${base}PathParams = NonNullable<O['${op.operationId}']['parameters']['path']>;`,
       );
       totalOpTypes++;
     }
     if (op.hasHeader) {
+      out.push(renderOperationJSDoc(op, 'En-têtes de requête'));
       out.push(
         `export type ${base}Header = NonNullable<O['${op.operationId}']['parameters']['header']>;`,
       );
       totalOpTypes++;
     }
     if (op.hasBody) {
+      out.push(renderOperationJSDoc(op, 'Corps JSON de la requête', op.requestDescription));
       out.push(
         `export type ${base}Body = NonNullable<O['${op.operationId}']['requestBody']>['content']['application/json'];`,
       );
       totalOpTypes++;
     }
     if (op.successCode) {
+      out.push(
+        renderOperationJSDoc(op, `Réponse JSON HTTP ${op.successCode}`, op.successDescription),
+      );
       out.push(
         `export type ${base}Response = O['${op.operationId}']['responses']['${op.successCode}']['content']['application/json'];`,
       );

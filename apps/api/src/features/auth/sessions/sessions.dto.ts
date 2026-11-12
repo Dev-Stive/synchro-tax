@@ -150,6 +150,19 @@ export const RevokeSessionSchema = z
  */
 export type RevokeSessionDto = z.infer<typeof RevokeSessionSchema>;
 
+/**
+ * Sélection de l'organisation active pour la session courante.
+ */
+export const SetCurrentOrganizationSchema = z
+  .object({
+    organizationId: z.uuid(),
+  })
+  .strict();
+
+export type SetCurrentOrganizationDto = z.infer<
+  typeof SetCurrentOrganizationSchema
+>;
+
 // ══════════════════════════════════════════════════════════════════════════════
 // CLASS-VALIDATOR DTOs (OpenAPI uniquement)
 // ══════════════════════════════════════════════════════════════════════════════
@@ -352,6 +365,15 @@ export class RevokeSessionRequest {
   @MinLength(SESSION_REVOKE_REASON_MIN)
   @MaxLength(SESSION_REVOKE_REASON_MAX)
   reason?: string;
+}
+
+export class SetCurrentOrganizationRequest {
+  @ApiProperty({
+    description: 'UUID de l’organisation à associer à la session courante.',
+    format: 'uuid',
+    example: '11111111-1111-4111-8111-111111111111',
+  })
+  organizationId!: string;
 }
 
 /**

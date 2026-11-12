@@ -1,6 +1,6 @@
 /**
- * Rôle : Purge quotidienne des lignes expirées (sessions, tokens,
- * tentatives de login obsolètes). Tâche admin — pas de logique métier
+ * Rôle : Purge quotidienne des lignes expirées (sessions et challenges).
+ * Tâche admin — pas de logique métier
  * (pas de use-case dédié : `TenantContextRunner` + SQL direct).
  *
  * ⚠️ **Pourquoi pas de use-case** — les purgers sont des DELETE
@@ -9,9 +9,9 @@
  *    notifications) ONT un use-case parce qu'ils orchestrent plusieurs
  *    tables + audit.
  *
- * ⚠️ **Rétention** — 30 jours pour `user_sessions` (audit trail),
- *    0 jour pour `password_reset_tokens` (usage unique), 90 jours pour
- *    `login_attempts` (détection brute-force).
+ * ⚠️ **Rétention** — 30 jours après expiration pour `user_sessions`
+ *    (audit trail) et 7 jours après expiration pour
+ *    `verification_challenges` (diagnostic et support).
  */
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -37,31 +37,20 @@ export class ExpiryPurgerCron {
             `DELETE FROM user_sessions
               WHERE expires_at < now() - INTERVAL '30 days'`,
           );
-          const resetTokens = await q.query(
-            `DELETE FROM password_reset_tokens
-              WHERE expires_at < now() OR used_at IS NOT NULL AND used_at < now() - INTERVAL '7 days'`,
-          );
-          const verifyTokens = await q.query(
-            `DELETE FROM email_verification_tokens
-              WHERE expires_at < now()`,
-          );
-          const attempts = await q.query(
-            `DELETE FROM login_attempts
-              WHERE created_at < now() - INTERVAL '90 days'`,
+          const challenges = await q.query(
+            `DELETE FROM verification_challenges
+              WHERE expires_at < now() - INTERVAL '7 days'`,
           );
           return {
             sessions: sessions.rowCount ?? 0,
-            resetTokens: resetTokens.rowCount ?? 0,
-            verifyTokens: verifyTokens.rowCount ?? 0,
-            attempts: attempts.rowCount ?? 0,
+            challenges: challenges.rowCount ?? 0,
           };
         },
       );
 
       this.logger.log(
         `Expiry purger terminé en ${Date.now() - startedAt}ms — ` +
-          `sessions=${stats.sessions}, resetTokens=${stats.resetTokens}, ` +
-          `verifyTokens=${stats.verifyTokens}, attempts=${stats.attempts}`,
+          `sessions=${stats.sessions}, challenges=${stats.challenges}`,
       );
     } catch (err) {
       this.logger.error(

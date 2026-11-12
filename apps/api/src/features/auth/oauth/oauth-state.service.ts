@@ -9,13 +9,16 @@
  *
  *     `<base64url(JSON payload)>.<base64url(HMAC-SHA256 signature)>`
  *
- *     payload = {
+ *     signed payload = {
  *       flow:      'login' | 'link',
  *       nonce:     string (32 chars base64url, 192 bits d'entropie),
  *       userId?:   string (UUID — flow='link' uniquement),
  *       orgSlug?:  string (slug org — login org-scoped),
  *       expiresAt: number (Unix epoch ms — double-check applicatif)
  *     }
+ *
+ * L'identifiant de navigateur est stocké avec le nonce dans Redis et
+ * n'est jamais inclus dans le state transmis au fournisseur.
  *
  * **Cycle de vie** :
  *
@@ -111,14 +114,14 @@ import type { AppConfiguration } from '../../../config/configuration';
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Payload du state OAuth — contenu **signé** et transporté à travers le
- * provider. Le client le reçoit en clair (base64url), mais ne peut PAS
- * le forger (la signature HMAC-SHA256 dépend d'un secret serveur).
+ * Payload du state OAuth — les claims signés sont transportés à travers
+ * le provider. Le client les reçoit en clair (base64url), mais ne peut
+ * pas les forger (signature HMAC-SHA256).
  *
- * ⚠️ **Le payload est PUBLIC en pratique** (base64url est décodable
- *    trivialement) — ne JAMAIS y mettre de données sensibles. Seul
- *    `userId` / `orgSlug` / `nonce` / timestamps — aucun token, aucun
- *    secret.
+ * ⚠️ **Le state encodé est public en pratique** — ne jamais y mettre
+ *    de donnée sensible. `clientDeviceId`, présent dans le résultat
+ *    de `consumeState`, est conservé uniquement dans Redis et n'est
+ *    pas inclus dans les claims transmis au provider.
  *
  * ⚠️ **`userId` optionnel** — présent uniquement pour `flow='link'`
  *    (l'utilisateur est déjà authentifié à l'initiation via
@@ -141,6 +144,8 @@ export interface OAuthStatePayload {
   orgSlug?: string;
   /** Timestamp d'expiration (Unix epoch ms) — vérifié en défense. */
   expiresAt: number;
+  /** Device navigateur conservé uniquement dans Redis, jamais dans le state public. */
+  clientDeviceId?: string;
 }
 
 /**
@@ -158,6 +163,8 @@ export interface OAuthStateBuildInput {
   userId?: string;
   /** Slug org — optionnel, présent si login depuis `<slug>.guc.cm/login`. */
   orgSlug?: string;
+  /** Identifiant navigateur BFF, lié au nonce en stockage serveur uniquement. */
+  clientDeviceId?: string | null;
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -177,6 +184,8 @@ const REDIS_KEY_PREFIX = 'oauth:state:';
  * bound à ~2^96 pour 1 % de collision). 32 chars base64url.
  */
 const NONCE_BYTES = 24;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
  * Longueur attendue d'un state signé bien formé. `<payload>.<sig>` :
@@ -265,7 +274,18 @@ export class OAuthStateService {
       // arguments POSITIONNELS (`'EX', seconds`), pas d'objet `{ EX }`
       // comme node-redis. L'overload `set(key, val, callback)` capte
       // `{ EX }` par erreur et TypeScript rejette.
-      await client.set(key, JSON.stringify(payload), 'EX', this.ttlSeconds);
+      const storedPayload = {
+        ...payload,
+        ...(input.clientDeviceId
+          ? { clientDeviceId: input.clientDeviceId }
+          : {}),
+      };
+      await client.set(
+        key,
+        JSON.stringify(storedPayload),
+        'EX',
+        this.ttlSeconds,
+      );
     } catch (err) {
       this.logger.error(
         `OAuthStateService.buildState — Redis SET a échoué : ${
@@ -431,15 +451,21 @@ export class OAuthStateService {
     //    signature HMAC garantit l'intégrité, mais comparer les deux
     //    détecte une éventuelle désynchronisation.
     try {
-      const fromRedis = JSON.parse(consumed) as OAuthStatePayload;
+      const fromRedis = JSON.parse(consumed) as Record<string, unknown>;
       if (
         fromRedis.flow !== payload.flow ||
         fromRedis.nonce !== payload.nonce ||
-        fromRedis.expiresAt !== payload.expiresAt
+        fromRedis.expiresAt !== payload.expiresAt ||
+        (fromRedis.clientDeviceId !== undefined &&
+          (typeof fromRedis.clientDeviceId !== 'string' ||
+            !UUID_PATTERN.test(fromRedis.clientDeviceId)))
       ) {
         throw this.invalidState(
           'Le payload Redis ne correspond pas au payload signé.',
         );
+      }
+      if (typeof fromRedis.clientDeviceId === 'string') {
+        payload.clientDeviceId = fromRedis.clientDeviceId;
       }
     } catch (err) {
       if (err instanceof BadRequestException) throw err;

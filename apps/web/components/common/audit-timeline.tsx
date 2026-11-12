@@ -28,7 +28,7 @@
  *
  *   3. **`variant="detailed"`** — icône `size-10`, gap `space-y-6`,
  *      affiche `metadata` (JSON collapsible) et `correlationId`. Pour
- *      la page `/platform/audit` (audit trail administrateur).
+ *      la page `/admin/compliance/audit-events` (audit trail administrateur).
  *
  * ⚠️ **`action` — libellé i18n** — l'action brute (`'invoice.created'`)
  *    est cherchée sous `audit.actions.<action>`. Si la clé n'existe pas,
@@ -84,7 +84,7 @@
  *     événements de la déclaration
  *   - `features/auth/components/session-detail.tsx` — historique
  *     d'une session
- *   - `app/[locale]/(app)/platform/audit/page.tsx` — audit trail
+ *   - `app/[locale]/(app)/admin/compliance/audit-events/page.tsx` — audit trail
  *     plateforme (`variant="detailed"`)
  *   - `app/[locale]/(app)/o/[organizationId]/audit/page.tsx` — audit
  *     org-scoped

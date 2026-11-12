@@ -15,7 +15,7 @@
  *        `error.stack` + `<CopyButton>` (copie signature complète).
  *      - **Prod** : bloc compact avec `error.digest` (opaque, safe)
  *        + `<CopyButton>` (copie digest seul pour support).
- *   4. **Trois CTAs** — « Réessayer » (primary, `reset()`) +
+ *   4. **Trois CTAs** — « Réessayer » (rechargement complet) +
  *      « Accueil » (outline) + « Support » (ghost).
  *   5. **Footer compact**.
  *
@@ -46,12 +46,9 @@
  *    pour ouvrir/fermer. Le navigateur gère l'interaction. A11y
  *    native (`<summary>` focusable, clavier OK).
  *
- * ⚠️ **`reset()` — retry sans rechargement** — `reset()` re-render
- *    le segment en conservant le state parent. Si l'erreur était
- *    transitoire (réseau, DB down), le retry peut réussir. Si c'est
- *    un bug, l'utilisateur retombe sur `error.tsx`. Pas de boucle
- *    infinie — Next.js force un rechargement complet après plusieurs
- *    erreurs successives.
+ * ⚠️ **Retry serveur** — le CTA recharge la page entière afin de
+ *    refaire la requête RSC et les appels API. Le `reset()` Next.js ne
+ *    fait que réessayer le rendu du segment client.
  *
  * ⚠️ **Pas de `useAuth()`** — délibéré. Si l'erreur vient du mount
  *    d'`AuthProvider` (ex. `/v1/me` 500), appeler `useAuth()` ici
@@ -78,18 +75,12 @@
 
 import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import {
-  Alert02Icon,
-  ArrowDown01Icon,
-  Home01Icon,
-  LifeBuoy,
-  RefreshIcon,
-} from '@hugeicons/core-free-icons';
+import { Alert02Icon, ArrowDown01Icon, Home01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import { CopyButton } from '@/components/common/copy-button';
-import { CompactFooter } from '@/components/layout/compact-footer';
 import { Link } from '@/i18n/navigation';
+import { AppFooter } from '@/components/layout/app-footer';
 
 // ════════════════════════════════════════════════════════════════════════════
 // ANIMATION VARIANTS
@@ -131,7 +122,7 @@ const iconVariants = {
 export interface LocaleErrorProps {
   /** Erreur capturée (`Error` enrichi par Next.js avec `digest`). */
   error: Error & { digest?: string };
-  /** Re-render le segment (retry sans rechargement complet). */
+  /** Réinitialise l'error boundary Next.js (non utilisé pour le retry complet). */
   reset: () => void;
 }
 
@@ -143,7 +134,7 @@ export interface LocaleErrorProps {
  * Error boundary locale — icône XL rouge + détails (dev) + 3 CTAs +
  * footer compact.
  */
-export default function LocaleError({ error, reset }: LocaleErrorProps) {
+export default function LocaleError({ error }: LocaleErrorProps) {
   const shouldReduceMotion = useReducedMotion();
   const initial = shouldReduceMotion ? false : 'hidden';
   const isDev = process.env.NODE_ENV !== 'production';
@@ -186,7 +177,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
        * ══════════════════════════════════════════════════════════════ */}
       <main
         aria-labelledby="error-title"
-        className="flex flex-1 items-center justify-center px-4 py-16 sm:py-24"
+        className="flex flex-1 items-center justify-center px-4 py-6 sm:py-4"
       >
         <motion.div
           initial={initial}
@@ -196,7 +187,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
         >
           {/* ── Icône XL rouge ───────────────────────────────────── */}
           <motion.div variants={iconVariants} className="flex justify-center">
-            <div className="bg-destructive/10 border-destructive/20 flex size-20 items-center justify-center rounded-2xl border shadow-sm">
+            <div className="bg-destructive/10 border-destructive/20 flex size-20 items-center justify-center rounded-full border shadow-sm">
               <HugeiconsIcon
                 icon={Alert02Icon}
                 className="text-destructive size-10"
@@ -292,7 +283,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
           >
             <button
               type="button"
-              onClick={reset}
+              onClick={() => window.location.reload()}
               className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring/20 focus-visible:border-ring inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium shadow-sm transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2"
             >
               <HugeiconsIcon
@@ -315,18 +306,6 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
               />
               Accueil
             </Link>
-            <Link
-              href="/support"
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/20 inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2"
-            >
-              <HugeiconsIcon
-                icon={LifeBuoy}
-                className="size-4"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-              Support
-            </Link>
           </motion.div>
         </motion.div>
       </main>
@@ -334,7 +313,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
       {/* ══════════════════════════════════════════════════════════════
        *  FOOTER COMPACT
        * ══════════════════════════════════════════════════════════════ */}
-      <CompactFooter />
+      <AppFooter variant="form" />
     </div>
   );
 }

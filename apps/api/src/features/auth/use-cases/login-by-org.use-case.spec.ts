@@ -93,7 +93,11 @@ describe('LoginByOrgUseCase', () => {
   });
 
   const body = { email: 'amina@example.cm', password: 'pwd' };
-  const http = { ipAddress: '203.0.113.7', userAgent: 'Mozilla/5.0' };
+  const http = {
+    ipAddress: '203.0.113.7',
+    userAgent: 'Mozilla/5.0',
+    deviceId: null,
+  };
   const TTL = 86_400;
 
   it('slug inconnu → 404 (anti-énumération)', async () => {

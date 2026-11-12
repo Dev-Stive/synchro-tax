@@ -6,7 +6,7 @@
  *   - slug inconnu → 404 (anti-énumération)
  *   - org non publiée → 404
  *   - org fermée → 404
- *   - happy path → user + challenges + businessPartyId retournés
+ *   - happy path → user + businessPartyId retournés, sans codes de vérification
  *   - `organizationId = org.id` propagé à `createForUser`
  *   - `is_customer = true`, `is_supplier = false`, `signup_source = 'landing'`
  *   - aucune session créée (pas de cookie)
@@ -47,14 +47,7 @@ const BASE_REGISTER_RESULT = {
     phoneE164: null,
     status: 'pending_verification' as const,
   },
-  challenges: [
-    {
-      channel: 'email' as const,
-      target: 'amina@example.cm',
-      purpose: 'signup' as const,
-      code: '482913',
-    },
-  ],
+  linkWatchIds: { email: 'watch-email' },
 };
 
 describe('RegisterForOrgUseCase', () => {
@@ -120,7 +113,7 @@ describe('RegisterForOrgUseCase', () => {
     );
   });
 
-  it('happy path → user + challenges + party + organization', async () => {
+  it('happy path → user + party + organization, sans code de vérification', async () => {
     orgs.findBySlug.mockResolvedValue(BASE_ORG);
     register.execute.mockResolvedValue(BASE_REGISTER_RESULT);
     parties.createForUser.mockResolvedValue({
@@ -132,7 +125,8 @@ describe('RegisterForOrgUseCase', () => {
     const result = await useCase.execute(makeCtx(), 'acme-cm', body);
 
     expect(result.user.id).toBe('user-uuid');
-    expect(result.challenges).toHaveLength(1);
+    expect(result).not.toHaveProperty('challenges');
+    expect(result.linkWatchIds).toEqual({ email: 'watch-email' });
     expect(result.businessPartyId).toBe('party-uuid');
     expect(result.organization).toEqual({
       id: 'org-uuid',

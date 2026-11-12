@@ -2,7 +2,8 @@
  * Rôle : Sondes de santé.
  *   - `/health/live` : 200 si le process répond (aucune dépendance externe).
  *   - `/health/ready` : vérifie pool pg, Redis et les 4 services FastAPI.
- *     Renvoie 503 si l'un des checks échoue, avec un JSON détaillé.
+ *     Renvoie 503 si PostgreSQL ou Redis échoue; les services FastAPI
+ *     indisponibles dégradent le statut sans retirer l'API du pool.
  *
  * Dépend de :
  *   - apps/api/src/database/pool.ts (Pool — SELECT 1)
@@ -46,7 +47,7 @@ const FASTAPI_TIMEOUT_MS = 1_500;
 /**
  * Statut global retourné par `/ready`.
  *   - `ok`       : tous les checks sont verts
- *   - `degraded` : au moins un check non critique échoue (non utilisé ici)
+ *   - `degraded` : au moins un service FastAPI non critique échoue
  *   - `down`     : au moins un check critique échoue → 503
  */
 type ReadyStatus = 'ok' | 'degraded' | 'down';
@@ -112,12 +113,24 @@ export class HealthController {
     ]);
 
     const failed = checks.filter((c) => !c.ok);
-    const status: ReadyStatus = failed.length === 0 ? 'ok' : 'down';
+    const criticalFailed = failed.filter(
+      (check) => check.name === 'database' || check.name === 'redis',
+    );
+    const status: ReadyStatus =
+      criticalFailed.length > 0
+        ? 'down'
+        : failed.length > 0
+          ? 'degraded'
+          : 'ok';
 
     if (status === 'down') {
       res.status(503);
       this.logger.warn(
-        `Readiness DOWN : ${failed.map((c) => `${c.name}(${c.error ?? 'ko'})`).join(', ')}`,
+        `Readiness DOWN : ${criticalFailed.map((c) => `${c.name}(${c.error ?? 'ko'})`).join(', ')}`,
+      );
+    } else if (status === 'degraded') {
+      this.logger.warn(
+        `Readiness DEGRADED : ${failed.map((c) => `${c.name}(${c.error ?? 'ko'})`).join(', ')}`,
       );
     }
 

@@ -16,7 +16,8 @@
  *   - Le token est stocké en base sous forme d'empreinte SHA-256 hex
  *     (`user_sessions.token_hash`). On hashe le token reçu avant la lookup.
  *   - Session révoquée (`revoked_at IS NOT NULL`) → 401.
- *   - Session expirée (`expires_at <= now()`) → 401.
+ *   - Session expirée → 401, sauf dans la fenêtre de grâce de 7 jours
+ *     explicitement autorisée sur l'endpoint de refresh.
  *   - Utilisateur non `active` → 401 (verrouillé, désactivé, anonymisé,
  *     ou en attente de vérification).
  *   - `last_seen_at` mis à jour UNIQUEMENT si > 5 min depuis la valeur
@@ -48,6 +49,10 @@ import type { Request } from 'express';
 
 import type { AppConfiguration } from '../../config/configuration';
 import { TenantContextRunner } from '../../database/tenant-context';
+import {
+  ALLOW_EXPIRED_SESSION_REFRESH_KEY,
+  SESSION_REFRESH_GRACE_SECONDS,
+} from '../../auth/session-policy';
 import {
   getOrInitContext,
   type AuthenticatedUser,
@@ -193,10 +198,17 @@ export class SessionGuard implements CanActivate {
 
     // ── 5. Validations ─────────────────────────────────────────────────
     const now = Date.now();
+    const allowExpiredRefresh = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_EXPIRED_SESSION_REFRESH_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    const expirationGraceMs = allowExpiredRefresh
+      ? SESSION_REFRESH_GRACE_SECONDS * 1000
+      : 0;
     const valid =
       row !== null &&
       row.revoked_at === null &&
-      row.expires_at.getTime() > now &&
+      row.expires_at.getTime() > now - expirationGraceMs &&
       row.status === 'active';
 
     if (!valid || row === null) {

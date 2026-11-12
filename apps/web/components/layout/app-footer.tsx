@@ -122,7 +122,13 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { Link } from '@/i18n/navigation';
 import { useAuth } from '@/providers/auth-provider';
 import { APP } from '@/lib/constants/config';
-import { authPaths, mePaths, publicPaths, EXTERNAL_LINKS } from '@/lib/constants/routes';
+import {
+  authPaths,
+  dashboardPaths,
+  mePaths,
+  publicPaths,
+  EXTERNAL_LINKS,
+} from '@/lib/constants/routes';
 import { NewsletterSignup } from '@/components/layout/newsletter-signup';
 import { SiteLogo } from '@/components/layout/site-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
@@ -285,7 +291,7 @@ function buildFooterGroups(
       links: isAuthenticated
         ? [
             { label: t('links.profile'), href: mePaths.profile },
-            { label: t('links.organizations'), href: mePaths.organizations },
+            { label: t('links.organizations'), href: dashboardPaths.home },
             { label: t('links.consents'), href: mePaths.userConsents },
             { label: t('links.preferences'), href: mePaths.preferences },
           ]

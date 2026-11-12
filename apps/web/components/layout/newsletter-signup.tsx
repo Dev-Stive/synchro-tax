@@ -52,7 +52,7 @@
  *   - `react` (`useState`, `FormEvent`)
  *   - `next-intl` (`useTranslations`)
  *   - `@/components/form/email-input` (`EmailInput`)
- *   - `@workspace/ui/components/button` (`Button`)
+ *   - `components/form/form-submit-button` (`FormSubmitButton`)
  *   - `@hugeicons/core-free-icons` (`Mail01Icon`,
  *     `CheckmarkCircle02Icon`, `Notification03Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
@@ -73,8 +73,9 @@ import { useTranslations } from 'next-intl';
 import { CheckmarkCircle02Icon, Mail01Icon, Notification03Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
+import { FormSubmitButton } from '@/components/form/form-submit-button';
+
 import { EmailInput } from '@/components/form/email-input';
-import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -200,6 +201,7 @@ export function NewsletterSignup({
   className,
 }: NewsletterSignupProps) {
   const t = useTranslations('common.newsletter');
+  const errorsT = useTranslations('auth.errors');
 
   // ── State local ────────────────────────────────────────────────────
   const [email, setEmail] = useState('');
@@ -228,7 +230,19 @@ export function NewsletterSignup({
   // ── Submit handler ─────────────────────────────────────────────────
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!email.trim() || !hasBackend || pending) return;
+    if (!hasBackend || pending) return;
+
+    const emailInput = e.currentTarget.querySelector<HTMLInputElement>('input[type="email"]');
+    if (!email.trim()) {
+      setInternalError(errorsT('requiredField'));
+      emailInput?.focus();
+      return;
+    }
+    if (emailInput?.validity.typeMismatch) {
+      setInternalError(errorsT('invalidEmail'));
+      emailInput.focus();
+      return;
+    }
 
     setInternalError(null);
 
@@ -282,7 +296,7 @@ export function NewsletterSignup({
   // ════════════════════════════════════════════════════════════════════
   if (variant === 'inline') {
     return (
-      <form onSubmit={handleSubmit} className={cn('flex items-center gap-2', className)}>
+      <form onSubmit={handleSubmit} className={cn('flex items-center gap-2', className)} noValidate>
         <div className="min-w-0 flex-1">
           <EmailInput
             id="newsletter-email-inline"
@@ -294,15 +308,22 @@ export function NewsletterSignup({
             required
             error={error ?? internalError ?? undefined}
           />
+          {(internalError || error) && (
+            <p className="text-destructive mt-1 text-xs" role="alert">
+              {internalError ?? error}
+            </p>
+          )}
         </div>
-        <Button
+        <FormSubmitButton
           type="submit"
-          disabled={pending || !email.trim() || !hasBackend}
+          isPending={pending}
+          pendingLabel={t('sending')}
+          disabled={pending || !hasBackend}
           title={!hasBackend ? t('comingSoon') : undefined}
           className="h-12 shrink-0 rounded-md"
         >
-          {pending ? t('sending') : resolvedCtaLabel}
-        </Button>
+          {resolvedCtaLabel}
+        </FormSubmitButton>
       </form>
     );
   }
@@ -343,7 +364,7 @@ export function NewsletterSignup({
         </div>
 
         {/* ── Form ─────────────────────────────────────────────────── */}
-        <form onSubmit={handleSubmit} className="md:min-w-90 w-full space-y-2 md:w-auto">
+        <form onSubmit={handleSubmit} className="md:min-w-90 w-full space-y-2 md:w-auto" noValidate>
           <EmailInput
             id="newsletter-email"
             value={email}
@@ -354,14 +375,21 @@ export function NewsletterSignup({
             required
             error={error ?? internalError ?? undefined}
           />
-          <Button
+          {(internalError || error) && (
+            <p className="text-destructive text-xs" role="alert">
+              {internalError ?? error}
+            </p>
+          )}
+          <FormSubmitButton
             type="submit"
-            disabled={pending || !email.trim() || !hasBackend}
+            isPending={pending}
+            pendingLabel={t('sending')}
+            disabled={pending || !hasBackend}
             title={!hasBackend ? t('comingSoon') : undefined}
             className="h-12 w-full rounded-md text-sm font-semibold"
           >
-            {pending ? t('sending') : resolvedCtaLabel}
-          </Button>
+            {resolvedCtaLabel}
+          </FormSubmitButton>
         </form>
       </div>
 

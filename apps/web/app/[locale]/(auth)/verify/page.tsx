@@ -1,21 +1,20 @@
 /**
- * Rôle : Page de vérification de contact (`/verify`) — saisie du code
- * OTP à 6 chiffres après inscription. Server Component — vérifie la
- * session, redirige si connecté, rend `<VerifyFlow>` DANS
- * `<AuthSplitLayout variant="verify">`.
+ * Rôle : Page publique de vérification de contact (`/verify`) — accepte
+ * soit le token HMAC du lien email signup, soit le code OTP. Server
+ * Component — le token est traité sans session ; le flow OTP conserve
+ * son redirect si une session est déjà active.
  *
  * **Metadata** — générée par `generateAuthMetadata({ locale, page:
- * 'verifyContact' })` :
+ * 'Verify' })` :
  *   - `title: 'Vérification du contact — GUC'`
  *   - `description` — lue depuis
- *     `auth.verifyContact.metadata.description`
+ *     `auth.Verify.metadata.description`
  *   - `robots: { index: false }` — pas d'indexation SEO
  *
- * ⚠️ **Session déjà active → redirect `/{locale}`** — un utilisateur
- *    connecté qui arrive sur `/verify` n'a rien à faire ici. Le compte
- *    est déjà actif + authentifié. Cas anormal (double-tab, retour
- *    arrière depuis `/login` après succès) — redirect propre évite la
- *    confusion.
+ * ⚠️ **Session déjà active** — les visites OTP redirigent vers
+ *    `/{locale}`. Un lien `?token=` reste toutefois traitable même si
+ *    l'utilisateur est connecté, car la route de validation est
+ *    publique et le token est la preuve d'identité.
  *
  * ⚠️ **`?org=slug` → lookup REST (optionnel)** — si le register était
  *    org-scoped, la page fetch `PublicOrganizationLookup` pour le
@@ -25,12 +24,15 @@
  *    pouvoir vérifier son contact même si le branding org a un souci
  *    (la vérification ne dépend PAS de l'org).
  *
- * ⚠️ **`?email=` / `?phone=` — fallback URL backward compat** — la
- *    source de vérité en V1.1 est `readChallengeSession('verify-contact')`
- *    en `sessionStorage` (créée par `register-flow`). Les query params
- *    ne sont utilisés QUE si le storage est absent (compat anciens
- *    flows déployés). Le flow enfant gère cette priorité
- *    lui-même — la page se contente de transmettre les valeurs.
+ * ⚠️ **`?token=` — vérification par lien public** — le token est
+ *    transmis à `VerifyLinkFlow`, qui appelle
+ *    `POST /v1/auth/verify/link` sans session.
+ *
+ * ⚠️ **Query params et reprise du flow** — `email`, `phone`, `next`,
+ *    `from`, `org`, `watch_id` et les échéances sont transmis au flow.
+ *    Il les enregistre dans `sessionStorage` pour préserver l'étape
+ *    au rechargement; une session existante n'est réutilisée que si
+ *    ses contacts correspondent à ceux de l'URL.
  *
  * ⚠️ **`?from=login`** — flag posé par `use-login.onError` quand
  *    le compte est `pending_verification` (utilisateur existant
@@ -62,7 +64,7 @@
  *
  * ⚠️ **Pas de guard session storage au niveau page** — le flow
  *    enfant (`VerifyFlow`) fait LUI-MÊME la vérification stricte :
- *      - session `verify-contact` présente → form OTP affiché ;
+ *      - session `verify` présente → form OTP affiché ;
  *      - session absente MAIS `?email=` / `?phone=` présents →
  *        fallback URL (mode legacy) ;
  *      - ni session ni URL → `<EmptyState title="Lien invalide">`.
@@ -78,7 +80,7 @@
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
  *   - `@/lib/api/server` (`serverRequest`)
- *   - `@/lib/auth/session` (`getSession`)
+ *   - `@/lib/auth/session` (`getAuthenticatedHomePath`)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -94,9 +96,10 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
+import { VerifyLinkFlow } from '@/features/auth/flows/verify-link-flow';
 import { VerifyFlow } from '@/features/auth/flows/verify-flow';
 import { serverRequest } from '@/lib/api/server';
-import { getSession } from '@/lib/auth/session';
+import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 import type { PublicOrganizationLookup } from '@workspace/contracts';
@@ -111,8 +114,12 @@ import type { PublicOrganizationLookup } from '@workspace/contracts';
 interface PageProps {
   /** `{ locale }` — segment `[locale]` de l'URL. */
   params: Promise<{ locale: string }>;
-  /** Query string de l'URL (`?email=`, `?phone=`, `?org=`). */
+  /** Query string de l'URL (`?token=`, `?email=`, `?phone=`, `?org=`). */
   searchParams: Promise<{
+    /** Token public signup à usage unique. */
+    token?: string | string[];
+    /** Reprendre le parcours mot de passe oublié après vérification. */
+    next?: string;
     /** Email ciblé (fallback URL — voir JSDoc en-tête). */
     email?: string;
     /** Téléphone E.164 ciblé (fallback URL). */
@@ -128,6 +135,8 @@ interface PageProps {
      *    ne pose PAS ce flag.
      */
     from?: string;
+    /** Marque une demande de code persistée qui attend encore son envoi. */
+    delivery?: string;
     /**
      * ISO 8601 — cooldown initial du bouton « Renvoyer » (calculé côté
      * backend comme `challenge.createdAt + 60s`). Passé au flow qui
@@ -139,6 +148,10 @@ interface PageProps {
      *    récent (code envoyé il y a < 60s).
      */
     resend_at?: string;
+    /** ISO 8601 — expiration exacte du challenge de vérification. */
+    expires_at?: string;
+    /** UUID opaque pour écouter une validation par lien sur un autre appareil. */
+    watch_id?: string | string[];
   }>;
 }
 
@@ -202,7 +215,7 @@ export async function generateMetadata({
   const { locale } = await params;
   return generateAuthMetadata({
     locale: locale as Locale,
-    page: 'verifyContact',
+    page: 'verify',
   });
 }
 
@@ -210,25 +223,59 @@ export async function generateMetadata({
 // PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
-export default async function VerifyContactPage({ params, searchParams }: PageProps) {
+export default async function VerifyPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-  const { email, phone, org, from, resend_at } = await searchParams;
+  const { token, email, phone, org, from, delivery, resend_at, expires_at, next, watch_id } =
+    await searchParams;
+  const linkWatchIds = Array.isArray(watch_id) ? watch_id : watch_id ? [watch_id] : [];
+  const returnToPasswordReset = next === 'password-reset';
 
-  // ── Session déjà active → redirect (pas de vérification nécessaire) ──
-  const session = await getSession(locale);
-  if (session) {
-    redirect(`/${locale}`);
+  // ── Le lien token est public même si le navigateur a une session ────
+  const hasTokenParam = token !== undefined;
+  const homePath = hasTokenParam ? null : await getAuthenticatedHomePath(locale);
+  if (homePath) {
+    redirect(`/${locale}${homePath}`);
+  }
+
+  if (hasTokenParam) {
+    const linkToken = typeof token === 'string' ? token : '';
+    const resetContact = email
+      ? new URLSearchParams({ email })
+      : phone
+        ? new URLSearchParams({ phone })
+        : null;
+    const resetHref = resetContact
+      ? `/password/forgot?${resetContact.toString()}`
+      : '/password/forgot';
+    return (
+      <AuthSplitLayout variant="verify" backHref={returnToPasswordReset ? resetHref : '/login'}>
+        <VerifyLinkFlow
+          token={linkToken}
+          returnToPasswordReset={returnToPasswordReset}
+          email={email}
+          phoneE164={phone}
+        />
+      </AuthSplitLayout>
+    );
   }
 
   // ── Organisation (si org-scoped) — branding best-effort ──────────────
   const organization = org ? await getOrganizationLookup(org, locale as Locale) : null;
 
   const fromLogin = from === 'login';
+  const resetContact = email
+    ? new URLSearchParams({ email })
+    : phone
+      ? new URLSearchParams({ phone })
+      : null;
+  const resetHref = resetContact
+    ? `/password/forgot?${resetContact.toString()}`
+    : '/password/forgot';
 
   // ── Rendu ─────────────────────────────────────────────────────────
   //
   // ⚠️ **Guard session storage délégué au flow** — `VerifyFlow`
-  //    vérifie `readChallengeSession('verify-contact')` en priorité,
+  //    vérifie `readChallengeSession('verify')` en priorité,
   //    puis fallback URL (`email`/`phone`), puis `<EmptyState>` si
   //    les deux absents. Ne PAS dupliquer ce guard ici.
   //
@@ -236,13 +283,19 @@ export default async function VerifyContactPage({ params, searchParams }: PagePr
   //    l'inscription pour corriger son email/téléphone. Lien VISIBLE
   //    immédiatement, sans attendre l'expiration du code (10 min).
   return (
-    <AuthSplitLayout variant="verify" backHref="/register">
+    <AuthSplitLayout variant="verify" backHref={returnToPasswordReset ? resetHref : '/register'}>
       <VerifyFlow
         email={email}
         phoneE164={phone}
         organization={organization ?? undefined}
+        organizationSlug={org}
         fromLogin={fromLogin}
+        deliveryQueued={delivery === 'queued'}
+        deliveryFailed={delivery === 'failed'}
+        returnToPasswordReset={returnToPasswordReset}
         initialResendAt={resend_at}
+        initialExpiresAt={expires_at}
+        linkWatchIds={linkWatchIds}
       />
     </AuthSplitLayout>
   );

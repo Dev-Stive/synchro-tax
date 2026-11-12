@@ -115,7 +115,11 @@ export class LoginByOrgUseCase {
     ctx: TenantContext,
     slug: string,
     body: LoginBody,
-    http: { ipAddress: string | null; userAgent: string | null },
+    http: {
+      ipAddress: string | null;
+      userAgent: string | null;
+      deviceId: string | null;
+    },
     ttlSeconds: number,
   ): Promise<LoginByOrgResult> {
     // ── 1. Résolution de l'organisation (public RLS) ────────────────────
@@ -143,7 +147,7 @@ export class LoginByOrgUseCase {
       password: body.password,
       ipAddress: http.ipAddress,
       userAgent: http.userAgent,
-      deviceId: null,
+      deviceId: http.deviceId,
       ttlSeconds,
       organizationId: org.id,
     });

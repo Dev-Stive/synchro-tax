@@ -20,8 +20,6 @@
  *   - Aucun `process.env` direct : tout passe par `ConfigService`.
  *   - `trust proxy = 1` (Railway/Vercel) : sans ça, `req.ip` renvoie
  *     l'IP du proxy au lieu du client.
- *   - `ProblemDetailsFilter` N'EST PAS enregistré ici — il l'est via
- *     `APP_FILTER` dans `CommonModule`.
  *   - `enableShutdownHooks()` déclenche `onModuleDestroy` sur `Pool` et
  *     `RedisService` → fermeture propre des connexions sur SIGTERM/SIGINT.
  *   - ⚠️ **CORP** : `crossOriginResourcePolicy: { policy: 'cross-origin' }`
@@ -42,6 +40,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { forward as forwardNgrok } from '@ngrok/ngrok';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { join } from 'node:path';
@@ -73,6 +72,7 @@ async function bootstrap(): Promise<void> {
   // ══════════════════════════════════════════════════════════════════════════
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    rawBody: true,
     instrument: ObserveInstrument,
   });
 
@@ -85,6 +85,8 @@ async function bootstrap(): Promise<void> {
   const port = config.get('http.port', { infer: true });
   const publicUrl = config.get('http.publicUrl', { infer: true });
   const corsOrigins = config.get('cors.origins', { infer: true });
+  const ngrokAuthtoken = config.get('ngrok.authtoken', { infer: true });
+  const ngrokDomain = config.get('ngrok.domain', { infer: true });
 
   // ══════════════════════════════════════════════════════════════════════════
   // 3. SÉCURITÉ HTTP
@@ -207,6 +209,39 @@ async function bootstrap(): Promise<void> {
   await app.listen(port);
 
   logger.log(`🚀 API GUC démarrée sur ${publicUrl} (NODE_ENV=${nodeEnv})`);
+  if (nodeEnv === 'development' && ngrokAuthtoken) {
+    try {
+      const listener = await forwardNgrok({
+        addr: port,
+        authtoken: ngrokAuthtoken,
+        domain: ngrokDomain,
+        authtoken_from_env: true,
+      });
+      const tunnelUrl = listener.url();
+      if (!tunnelUrl) {
+        await listener.close();
+        throw new Error('ngrok a créé un tunnel sans URL publique.');
+      }
+
+      logger.log(`Tunnel ngrok disponible sur ${tunnelUrl}`);
+      app.getHttpServer().once('close', () => {
+        void listener.close().catch((error: unknown) => {
+          logger.error(
+            'Impossible de fermer proprement le tunnel ngrok',
+            error,
+          );
+        });
+      });
+    } catch (error) {
+      await app.close();
+      throw new Error('Échec du démarrage du tunnel ngrok.', { cause: error });
+    }
+  } else if (nodeEnv === 'development') {
+    logger.warn(
+      'Tunnel ngrok non démarré : NGROK_AUTHTOKEN est absent de la configuration.',
+    );
+  }
+
   logger.log(`   Dashboard : ${publicUrl}/`);
   logger.log(`   CORS autorisé pour : ${corsOrigins.join(', ')}`);
   logger.log(

@@ -169,6 +169,8 @@ import type {
 import { AppleOAuthProvider } from '../oauth/providers/apple.provider';
 import { FacebookOAuthProvider } from '../oauth/providers/facebook.provider';
 import { GoogleOAuthProvider } from '../oauth/providers/google.provider';
+import { UsersRepository } from '../users/users.repository';
+import { AuthEmailService } from '../auth-email.service';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // USE-CASE
@@ -197,6 +199,8 @@ export class OAuthLinkUseCase {
     google: GoogleOAuthProvider,
     facebook: FacebookOAuthProvider,
     apple: AppleOAuthProvider,
+    private readonly users: UsersRepository,
+    private readonly authEmail: AuthEmailService,
   ) {
     this.providers = { google, facebook, apple };
   }
@@ -429,6 +433,31 @@ export class OAuthLinkUseCase {
       `OAuth link créé (user=${ctx.userId}, provider=${provider}, ` +
         `identity=${row.id})`,
     );
+
+    const user = await this.users.findById(ctx, ctx.userId);
+    if (user?.email && user.emailVerifiedAt) {
+      await this.authEmail.send({
+        template: 'oauth-provider-linked',
+        to: user.email,
+        locale: user.locale,
+        translationParams: {
+          firstName: user.fullName.trim().split(/\s+/)[0] ?? user.fullName,
+          provider,
+        },
+        data: {
+          email: user.email,
+          provider,
+          occurredAt: new Date().toLocaleString(user.locale, {
+            timeZone: 'Africa/Douala',
+            dateStyle: 'long',
+            timeStyle: 'short',
+          }),
+          deviceName: this.authEmail.commonText('unknownDevice', user.locale),
+          ipAddress: this.authEmail.commonText('unknownValue', user.locale),
+          location: this.authEmail.commonText('unknownValue', user.locale),
+        },
+      });
+    }
 
     // ── 11. Réponse ───────────────────────────────────────────────────
     return {

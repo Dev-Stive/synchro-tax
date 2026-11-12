@@ -324,7 +324,40 @@ describe('OrganizationsService', () => {
 
   beforeEach(() => {
     h = createHarness();
-    service = new OrganizationsService(h.repo as never);
+    service = new OrganizationsService(
+      h.repo as never,
+      {} as never,
+      { get: () => 'http://localhost:3001' } as never,
+    );
+  });
+
+  it('accepts JPG uploads reported as image/jpg and stores them as canonical JPEG', async () => {
+    const storage = {
+      upload: vi.fn().mockResolvedValue(undefined),
+      publicUrl: vi.fn().mockReturnValue('https://storage.example/image.jpg'),
+    };
+    const imageService = new OrganizationsService(
+      h.repo as never,
+      storage as never,
+    );
+    const buffer = Buffer.from([0xff, 0xd8, 0xff]);
+
+    const result = await imageService.uploadOrganizationImage(
+      makeCtx({ userId: '123e4567-e89b-42d3-a456-426614174000' }),
+      {
+        buffer,
+        mimetype: 'image/jpg',
+        originalname: 'organization.jpg',
+        size: buffer.length,
+      },
+    );
+
+    expect(result.mimeType).toBe('image/jpeg');
+    expect(storage.upload).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.anything(),
+      expect.objectContaining({ contentType: 'image/jpeg' }),
+    );
   });
 
   // ══════════════════════════════════════════════════════════════════════════

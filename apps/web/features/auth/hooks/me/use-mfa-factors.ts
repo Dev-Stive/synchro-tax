@@ -245,7 +245,8 @@ export function useMfaFactors(): UseQueryResult<MfaFactorResponseDto[]> {
 /**
  * Charge les métadonnées des codes de secours (count + date de
  * dernière régénération) — **PAS les codes eux-mêmes** (hashed en DB).
- *
+ * *
+
  * ⚠️ **`data.count`** — nombre de codes restants (0 = aucun).
  *    `data.lastRegeneratedAt` — ISO 8601, date de la dernière
  *    régénération. Utilisés par `<RecoveryCodesSection>` pour

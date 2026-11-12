@@ -105,13 +105,7 @@ import type { PublicOrganizationLookup } from '@workspace/contracts';
  *    dans TOUS les catalogues. Voir JSDoc en tête de fichier.
  */
 export type AuthMetadataPage =
-  | 'login'
-  | 'register'
-  | 'forgotPassword'
-  | 'resetPassword'
-  | 'newPassword'
-  | 'mfa'
-  | 'verifyContact';
+  'login' | 'register' | 'verify' | 'mfa' | 'forgotPassword' | 'resetPassword' | 'newPassword';
 
 /**
  * Options du helper `generateAuthMetadata`.

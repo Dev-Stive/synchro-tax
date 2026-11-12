@@ -27,6 +27,19 @@
  *   5. **Actions** — CTA `Vérifier le code` `h-12 rounded-md` +
  *      lien « Annuler » (retour `/me/security`).
  *
+ * ⚠️ **Animation de la bannière d'erreur — même pattern que
+ *    `login-form`** — la bannière `<FormAlert>` est wrappée dans un
+ *    `<motion.div>` qui anime `height` + `marginBottom` + `opacity`
+ *    + `y`. Le `marginBottom` négatif (`-2rem`) sur l'exit compense
+ *    le `gap-8` du parent flex : quand l'alerte collapse à
+ *    `height: 0`, elle disparaît **sans faire sauter** le reste du
+ *    formulaire. Le contenu remonte progressivement au lieu de
+ *    "téléporter" à la fin du fade. Aucun layout shift perceptible.
+ *
+ *    Sans cette compensation, à la fin de l'exit, le `<div>` du
+ *    `<motion.div>` laisserait un trou de `2rem` (le `gap`) — le
+ *    formulaire sauterait de 32 px vers le haut.
+ *
  * ⚠️ **`otpauthUrl` — sensible** — la valeur contient le SECRET
  *    partagé (base32). Elle est transmise au `<QrCode>` pour
  *    génération locale (jamais loguée, jamais stockée). Si le
@@ -39,8 +52,10 @@
  *    éviter le parsing côté client. Affiché en `<code>` monospace
  *    avec un bouton copier — pour les users sans caméra.
  *
- * ⚠️ **`canSubmit` strict** — disabled tant que `code.length !== 6`
- *    ou `isPending`. Le code TOTP fait toujours 6 chiffres (RFC 6238).
+ * ⚠️ **Validation à la soumission** — le code TOTP de six chiffres
+ *    est requis. Une valeur vide ou incomplète produit une erreur
+ *    traduite sous les cases et place le focus sur le code ; le CTA
+ *    reste activable hors mutation.
  *
  * ⚠️ **PAS de bouton « Renvoyer »** — le code TOTP se régénère toutes
  *    les 30 s côté authenticator. Un « renvoyer » n'aurait aucun sens
@@ -55,11 +70,12 @@
  *    est gérée par le flow.
  *
  * Dépend de :
+ *   - `framer-motion` (`AnimatePresence`, `motion` — bannière animée)
  *   - `next-intl` (`useTranslations`)
  *   - `@/i18n/navigation` (`Link`)
  *   - `@/components/common/qr-code` (`QrCode`)
  *   - `@/components/common/copy-button` (`CopyButton`)
- *   - `@/components/form/{form-error,form-actions}`
+ *   - `@/components/form/{form-actions,form-alert}`
  *   - `@workspace/ui/components/input-otp` (`InputOTP`,
  *     `InputOTPGroup`, `InputOTPSlot`)
  *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`,
@@ -79,6 +95,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { CheckmarkCircle02Icon, SmartPhone01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -86,7 +103,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { CopyButton } from '@/components/common/copy-button';
 import { QrCode } from '@/components/common/qr-code';
 import { FormActions } from '@/components/form/form-actions';
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { Link } from '@/i18n/navigation';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@workspace/ui/components/input-otp';
 import { cn } from '@workspace/ui/lib/utils';
@@ -152,8 +169,22 @@ export interface MfaEnrollFormProps {
   /**
    * Message d'erreur backend (clé i18n `auth.errors.*` OU message
    * brut). `null` = pas d'erreur, la bannière est masquée.
+   *
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`. Voir JSDoc
+   *    en-tête pour le détail de la compensation du `gap-8`.
+   *
+   * ⚠️ **Cas typiques relayés par le flow** :
+   *      - `mfa.invalid_code` — code TOTP faux (retry possible,
+   *        l'utilisateur attend 30 s que son authenticator génère
+   *        le prochain) ;
+   *      - `mfa.factor_not_found` — le `factorId` a expiré
+   *        (rare — le flow devrait reset l'enrôlement) ;
+   *      - `mfa.already_confirmed` — race entre 2 onglets ou
+   *        backend en avance ;
+   *      - `5xx` / network — « Service indisponible, réessayez ».
    */
-  error?: FormErrorValue;
+  error?: FormAlertValue;
 
   /** Callback qui efface l'erreur affichée. */
   onDismiss?: () => void;
@@ -202,14 +233,35 @@ export function MfaEnrollForm({
   className,
 }: MfaEnrollFormProps) {
   const t = useTranslations('auth.mfaEnroll');
+  const errorsT = useTranslations('auth.errors');
 
   const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
 
-  const canSubmit = code.length === OTP_LENGTH && !isPending;
+  // ── Objet `activeAlert` unifié — pilote l'AnimatePresence ────────
+  //
+  // ⚠️ **Pattern identique à `login-form.tsx`** — un seul objet
+  //    `{ key, alert, variant, onDismiss }` alimente la bannière
+  //    animée. Prêt à accueillir d'autres variantes (info, success)
+  //    si le flow en ajoute (ex. après confirmation réussie, un
+  //    message informatif « codes de secours générés »).
+  const activeAlert = error
+    ? { key: 'error' as const, alert: error, variant: 'error' as const, onDismiss }
+    : null;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (isPending) return;
+    if (code.length !== OTP_LENGTH) {
+      setCodeError(
+        code.length === 0
+          ? errorsT('verificationCodeRequired')
+          : errorsT('invalidVerificationCode'),
+      );
+      e.currentTarget.querySelector<HTMLInputElement>('#mfa-enroll-code')?.focus();
+      return;
+    }
+    setCodeError(null);
     onSubmit({ code });
   };
 
@@ -227,9 +279,35 @@ export function MfaEnrollForm({
       </header>
 
       {/* ══════════════════════════════════════════════════════════════
-       *  BANNIÈRE ERREUR
+       *  BANNIÈRE ERREUR ANIMÉE — même pattern que login-form
+       *
+       *  ⚠️ `height: 0 → 'auto'` + `marginBottom: 0 → -2rem` (exit) —
+       *     le `-2rem` compense le `gap-8` du parent flex. Sans ça,
+       *     le form sauterait de 32 px vers le haut à la fin du fade.
        * ══════════════════════════════════════════════════════════════ */}
-      {error && <FormError error={error} onDismiss={onDismiss} />}
+      <AnimatePresence initial={false}>
+        {activeAlert && (
+          <motion.div
+            key={activeAlert.key}
+            initial={{ height: 0, opacity: 0, y: -6 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-2rem' }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert
+              alert={activeAlert.alert}
+              variant={activeAlert.variant}
+              onDismiss={activeAlert.onDismiss}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ══════════════════════════════════════════════════════════════
        *  QR CODE — SVG crisp, priorité à qrCodeUrl si présent
@@ -266,21 +344,35 @@ export function MfaEnrollForm({
         <InputOTP
           id="mfa-enroll-code"
           maxLength={OTP_LENGTH}
+          inputMode="numeric"
+          pattern="^[0-9]*$"
           value={code}
-          onChange={setCode}
+          onChange={(value) => {
+            setCode(value.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH));
+            setCodeError(null);
+          }}
           disabled={isPending}
           aria-label={t('codeLabel')}
+          aria-invalid={!!codeError}
         >
           <InputOTPGroup className="relative flex w-full gap-2 rounded-md p-1">
             {Array.from({ length: OTP_LENGTH }, (_, i) => (
               <InputOTPSlot
                 key={i}
                 index={i}
-                className="border-border bg-background focus:border-ring focus:ring-ring/20 size-14 rounded-md border text-lg font-semibold transition-shadow focus:ring-2"
+                className={cn(
+                  'border-border bg-background focus:border-ring focus:ring-ring/20 size-20 rounded-md border text-lg font-semibold transition-shadow focus:ring-2',
+                  codeError && 'border-destructive',
+                )}
               />
             ))}
           </InputOTPGroup>
         </InputOTP>
+        {codeError && (
+          <p className="text-destructive text-sm" role="alert">
+            {codeError}
+          </p>
+        )}
       </div>
 
       {/* ══════════════════════════════════════════════════════════════
@@ -290,7 +382,7 @@ export function MfaEnrollForm({
         submitLabel={t('submit')}
         pendingLabel={t('submitting')}
         isPending={isPending}
-        disabled={!canSubmit}
+        disabled={isPending}
         fullWidth
         submitIcon={CheckmarkCircle02Icon}
         submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"

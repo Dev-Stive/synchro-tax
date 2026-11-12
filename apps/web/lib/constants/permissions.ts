@@ -41,7 +41,7 @@
  *   - `components/layout/app-sidebar.tsx` — filtrage des items de menu
  *   - `features/access-control/roles/role-form.tsx` — affichage groupé
  *   - `features/access-control/roles/roles.columns.tsx` — badge compteur
- *   - `app/[locale]/(app)/platform/layout.tsx` — gate plateforme
+ *   - `app/[locale]/(app)/admin/layout.tsx` — gate plateforme
  *   - `hooks/use-permissions.ts` — source du type (via `lib/auth/permissions`)
  *
  * Migrations d'origine :

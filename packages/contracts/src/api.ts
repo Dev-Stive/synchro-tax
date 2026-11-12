@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Inscription
-         * @description Crée un compte en `pending_verification`, enregistre les 2 consentements obligatoires et envoie un code de vérification.
+         * @description Crée un compte en `pending_verification`, enregistre les 2 consentements obligatoires et met en file la livraison du code de vérification.
          */
         post: operations["AuthController_registerEndpoint"];
         delete?: never;
@@ -104,7 +104,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/auth/verify-contact": {
+    "/v1/auth/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -117,14 +117,34 @@ export interface paths {
          * Vérifier un code de contact
          * @description Consomme le challenge `signup` (ou `contact_change`) et active le compte si `pending_verification`. Ne crée pas de session.
          */
-        post: operations["AuthController_verifyContactEndpoint"];
+        post: operations["AuthController_VerifyEndpoint"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/auth/verify-contact/resend": {
+    "/v1/auth/verify/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier un compte avec un lien signé
+         * @description Consomme un jeton HMAC lié au challenge signup actif. Le code OTP ne figure pas dans l’URL.
+         */
+        post: operations["AuthController_VerifyLinkEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify/resend": {
         parameters: {
             query?: never;
             header?: never;
@@ -135,9 +155,9 @@ export interface paths {
         put?: never;
         /**
          * Renvoyer un code de vérification de contact
-         * @description Redemande un nouveau code OTP `signup` / `contact_change` pour un contact déjà en attente de vérification. Utilise le même endpoint que `POST /v1/auth/verify-contact` mais SANS le code. Rate-limited : 429 `auth.resend_too_early` si trop tôt. Ancien challenge invalidé — seul le nouveau code est valide.
+         * @description Redemande un nouveau code OTP `signup` / `contact_change` pour un contact déjà en attente de vérification. Utilise le même endpoint que `POST /v1/auth/verify` mais SANS le code. Rate-limited : 429 `auth.resend_too_early` si trop tôt. Ancien challenge invalidé — seul le nouveau code est valide.
          */
-        post: operations["AuthController_verifyContactResendEndpoint"];
+        post: operations["AuthController_VerifyResendEndpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -155,9 +175,29 @@ export interface paths {
         put?: never;
         /**
          * Demander un reset de mot de passe
-         * @description Envoie un code à 6 chiffres si le compte existe. Réponse TOUJOURS 200 (anti-énumération).
+         * @description Met en file un code si le compte peut réinitialiser son mot de passe. Un compte en attente reçoit d’abord un code de vérification de contact. Le champ nextStep guide la suite du parcours. Les comptes sans mot de passe retournent 401 auth.password_login_unavailable.
          */
         post: operations["AuthController_passwordResetRequestEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verification-link/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consulter la validation d’un lien sur un autre appareil
+         * @description Retourne uniquement un booléen pour le watchId opaque émis avec la demande de code. Ne révèle aucun détail de compte.
+         */
+        post: operations["AuthController_verificationLinkStatusEndpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -175,7 +215,7 @@ export interface paths {
         put?: never;
         /**
          * Renvoyer un code de reset de mot de passe
-         * @description Étape 1bis du flow password-reset. Redemande un nouveau code OTP `password_reset` pour un contact déjà en attente. **Anti-énumération stricte** : 200 même si le compte est inconnu ou qu’aucun challenge actif n’existe. Rate-limited : 429 `auth.resend_too_early` si trop tôt. Ancien challenge invalidé — seul le nouveau code est valide.
+         * @description Étape 1bis du flow password-reset. Redemande un nouveau code OTP pour vérifier un compte en attente ou réinitialiser le mot de passe d’un compte actif. **Anti-énumération stricte** : 200 même si le compte est inconnu ou qu’aucun challenge actif n’existe. Le cooldown de 60 s est silencieux. Ancien challenge invalidé — seul le nouveau code est valide.
          */
         post: operations["AuthController_passwordResetResendEndpoint"];
         delete?: never;
@@ -218,6 +258,66 @@ export interface paths {
          * @description Étape 2 du flow password-reset (3 étapes). Vérifie le code à 6 chiffres et retourne un `resetToken` (HMAC signé, TTL 10 min) à utiliser dans `POST /v1/auth/password-reset/confirm`. **Ne modifie PAS le mot de passe.** Anti-énumération stricte : compte inconnu et code faux renvoient la même erreur.
          */
         post: operations["AuthController_passwordResetVerifyCodeEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password-reset/verify-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Valider un lien de réinitialisation signé
+         * @description Consomme le challenge password_reset lié au jeton et retourne le resetToken de l’étape finale.
+         */
+        post: operations["AuthController_passwordResetVerifyLinkEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/contact-change/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier le token de changement de contact (mode public)
+         * @description Étape 2 du flow de changement de contact — mode token (clic depuis le mail). Vérifie le `changeToken` HMAC reçu dans le lien `{{verifyUrl}}`, consomme le challenge, applique le changement ET révoque TOUTES les sessions de l’utilisateur. Endpoint `@Public()` — aucune session requise (le token est la preuve d’identité). Pour le mode saisie manuelle du code, voir `POST /v1/me/contact-change/verify`.
+         */
+        post: operations["AuthController_contactChangeVerifyByTokenEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/contact-change/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annuler un changement de contact en attente (mode public)
+         * @description Annule un changement de contact en attente identifié par le `cancelToken` HMAC reçu dans le lien `{{cancelUrl}}` du mail de notification à l’ancien contact. **Idempotent** — un rejeu ou un clic après expiration renvoie `cancelled: false` (pas d’erreur). Endpoint `@Public()` — aucune session requise (le token signé, TTL 24 h, est la preuve).
+         */
+        post: operations["AuthController_contactChangeCancelEndpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -363,7 +463,7 @@ export interface paths {
         head?: never;
         /**
          * Mise à jour du profil
-         * @description Met à jour `fullName`, `email`, `phoneE164` ou `locale`. Modifier l’email ou le téléphone efface leur vérification.
+         * @description Met à jour `fullName` ou `locale`.
          */
         patch: operations["MeController_updateProfile"];
         trace?: never;
@@ -386,6 +486,46 @@ export interface paths {
          * @description Change (ou définit) le mot de passe de l’utilisateur courant. Révoque toutes les AUTRES sessions actives. Utilisé notamment pour débloquer l’unlink du dernier provider OAuth (`oauth.last_auth_method`).
          */
         patch: operations["MeController_changePasswordEndpoint"];
+        trace?: never;
+    };
+    "/v1/me/contact-change/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demander un changement d’email ou de téléphone
+         * @description Étape 1 du flow de changement de contact sécurisé. Met en file un code de vérification au NOUVEAU contact (mail si email, SMS si téléphone) et envoie une notification à l’ANCIEN email avec un lien d’annulation valide 24 h. Le code expirera en 15 min. Le changement effectif n’a lieu qu’après `POST /me/contact-change/verify` (mode session) OU `POST /auth/contact-change/verify` (mode token).
+         */
+        post: operations["MeController_requestContactChangeEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/contact-change/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier le code de changement de contact (mode session)
+         * @description Étape 2 du flow de changement de contact — mode session. Vérifie le code à 6 chiffres reçu au NOUVEAU contact ET applique effectivement le changement. Révoque les AUTRES sessions (la session courante est préservée). Pour le mode « clic sur lien email », voir `POST /v1/auth/contact-change/verify`.
+         */
+        post: operations["MeController_verifyContactChangeEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/me/permissions": {
@@ -430,6 +570,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sessions/current/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Choisir l’organisation active sur cet appareil
+         * @description Associe une organisation accessible à la session courante. La sélection est validée côté serveur et sera conservée avec cette session.
+         */
+        patch: operations["MeController_setCurrentSessionOrganization"];
         trace?: never;
     };
     "/v1/me/sessions/{id}": {
@@ -800,6 +960,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Téléverser une image d’organisation
+         * @description Accepte PNG, JPEG et WebP valides (5 Mo maximum). Le fichier est stocké dans le bucket public dédié aux images d’organisation. L’URL retournée est une URL directe de Supabase Storage.
+         */
+        post: operations["OrganizationsController_uploadAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Remplacer une image d’organisation */
+        put: operations["OrganizationsController_replaceAsset"];
+        post?: never;
+        /** Supprimer une image d’organisation */
+        delete: operations["OrganizationsController_deleteAsset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/marketplace": {
         parameters: {
             query?: never;
@@ -903,7 +1101,7 @@ export interface paths {
         head?: never;
         /**
          * Mise à jour du branding et de la marketplace
-         * @description Met à jour les champs de branding (logo, cover, thème, hero de connexion) et le slug URL-safe. Toutes les URLs doivent être HTTPS. Retirer le slug d’une org publiée est interdit (400).
+         * @description Met à jour les champs de branding (logo, cover, thème, hero de connexion) et le slug URL-safe. Les images utilisent les URLs publiques Supabase Storage ; le site web doit être HTTPS. Retirer le slug d’une org publiée est interdit (400).
          */
         patch: operations["OrganizationsController_updateBranding"];
         trace?: never;
@@ -1309,7 +1507,7 @@ export interface paths {
         };
         /**
          * Mes organisations
-         * @description Retourne toutes les organisations accessibles au compte authentifié : celles où il est membre staff (backoffice) ET celles où il est client ou fournisseur (portail). Un compte peut apparaître deux fois pour la même organisation (staff + client) — utiliser `(id, kind)` comme clé de liste.
+         * @description Retourne toutes les organisations accessibles au compte authentifié : celles où il est membre staff (backoffice) ET celles où il est client ou fournisseur (portail). Un compte peut apparaître deux fois pour la même organisation (staff + client) — utiliser `(id, kind)` comme clé de liste. Les détails et exercices respectent `organization.read`, les compteurs de membres et invitations `members.read`; les entrées client/fournisseur n'exposent que leurs propres notifications non lues.
          */
         get: operations["MyOrganizationsController_list"];
         put?: never;
@@ -1912,6 +2110,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/webhooks/email/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EmailWebhookController_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/sms/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SmsWebhookController_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounting/categories": {
         parameters: {
             query?: never;
@@ -2491,6 +2721,61 @@ export interface paths {
          * @description Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.
          */
         delete: operations["PlatformRoleAssignmentsController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les documents de l’organisation */
+        get: operations["DocumentsController_list"];
+        put?: never;
+        /**
+         * Importer un document dans une organisation
+         * @description Accepte PDF, images JPEG/PNG/WebP, texte/CSV et formats bureautiques courants (10 Mo maximum). Le fichier demeure privé et en attente d’analyse antivirus.
+         */
+        post: operations["DocumentsController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/documents/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Télécharger un document analysé */
+        get: operations["DocumentsController_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lire les métadonnées d’un document */
+        get: operations["DocumentsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3278,11 +3563,23 @@ export interface components {
              */
             phoneE164?: string | null;
             /**
-             * @description Statut du compte (toujours `pending_verification` à l’inscription). Passe `active` après `verify-contact`.
+             * @description Statut du compte (toujours `pending_verification` à l’inscription). Passe `active` après `verify`.
              * @example pending_verification
              * @enum {string}
              */
             status: "pending_verification" | "active" | "locked" | "disabled" | "anonymized";
+        };
+        RegisterLinkWatchIdsDto: {
+            /**
+             * Format: uuid
+             * @description WatchId du lien de vérification email, si un email est présent.
+             */
+            email?: string;
+            /**
+             * Format: uuid
+             * @description WatchId du lien de vérification SMS, si un téléphone est présent.
+             */
+            phone?: string;
         };
         RegisterResponse: {
             /**
@@ -3296,18 +3593,8 @@ export interface components {
              *     }
              */
             user: components["schemas"]["RegisterUserDto"];
-            /**
-             * @description Codes de vérification en clair (dev uniquement — à supprimer en production). En production, ces codes partent par le gateway SMS/email (Phase 4) et sont ABSENTS du body.
-             * @example [
-             *       {
-             *         "channel": "email",
-             *         "target": "amina@example.cm",
-             *         "purpose": "signup",
-             *         "code": "482913"
-             *       }
-             *     ]
-             */
-            challenges?: string[];
+            /** @description Identifiants opaques à utiliser uniquement pour écouter la validation du lien correspondant. */
+            linkWatchIds: components["schemas"]["RegisterLinkWatchIdsDto"];
         };
         OrganizationContextDto: {
             /**
@@ -3384,18 +3671,8 @@ export interface components {
              *     }
              */
             user: components["schemas"]["RegisterUserDto"];
-            /**
-             * @description Codes de vérification en clair (dev uniquement — à supprimer en production). En production, ces codes partent par le gateway SMS/email (Phase 4) et sont ABSENTS du body.
-             * @example [
-             *       {
-             *         "channel": "email",
-             *         "target": "amina@example.cm",
-             *         "purpose": "signup",
-             *         "code": "482913"
-             *       }
-             *     ]
-             */
-            challenges?: string[];
+            /** @description Identifiants opaques à utiliser uniquement pour écouter la validation du lien correspondant. */
+            linkWatchIds: components["schemas"]["RegisterLinkWatchIdsDto"];
             /** @description Contexte de l’organisation cible. */
             organization: components["schemas"]["OrganizationContextDto"];
             /**
@@ -3419,7 +3696,7 @@ export interface components {
              */
             revoked: boolean;
         };
-        VerifyContactRequest: {
+        VerifyRequest: {
             /**
              * Format: email
              * @description Email ciblé (exactement un de `email` / `phoneE164`).
@@ -3437,7 +3714,7 @@ export interface components {
              */
             code: string;
         };
-        VerifyContactResponse: {
+        VerifyResponse: {
             /**
              * @description Vrai si la vérification a réussi.
              * @example true
@@ -3461,7 +3738,11 @@ export interface components {
              */
             channel: "email" | "phone";
         };
-        VerifyContactResendRequest: {
+        AuthVerificationLinkRequest: {
+            /** @description Jeton HMAC de vérification, à usage unique. */
+            token: string;
+        };
+        VerifyResendRequest: {
             /**
              * Format: email
              * @description Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération partielle : 404 `auth.no_active_challenge` si aucun challenge actif n’existe pour ce contact — comportement intentionnel (le user est déjà en train de vérifier SON contact).
@@ -3473,8 +3754,13 @@ export interface components {
              * @example +237655000000
              */
             phoneE164?: string;
+            /**
+             * @description Destination de reprise après vérification. Valeur autorisée: `password-reset`.
+             * @enum {string}
+             */
+            next?: "password-reset";
         };
-        VerifyContactResendResponse: {
+        VerifyResendResponse: {
             /**
              * @description Toujours `true` (une erreur est levée sinon).
              * @example true
@@ -3487,6 +3773,12 @@ export interface components {
              * @example 2026-06-01T10:01:00.000Z
              */
             resendAvailableAt: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 — expiration du nouveau challenge.
+             * @example 2026-06-01T10:10:00.000Z
+             */
+            challengeExpiresAt: string;
         };
         PasswordResetRequest: {
             /**
@@ -3503,10 +3795,48 @@ export interface components {
         };
         PasswordResetRequestResponse: {
             /**
-             * @description Toujours `true` (anti-énumération — ne révèle pas si le compte existe).
+             * @description Toujours `true`.
              * @example true
              */
             ok: boolean;
+            /**
+             * @description Étape suivante: `verify_contact` pour vérifier d’abord le contact, ou `reset_password` pour saisir directement le code de réinitialisation.
+             * @example reset_password
+             * @enum {string}
+             */
+            nextStep: "verify_contact" | "reset_password";
+            /**
+             * Format: uuid
+             * @description UUID opaque valable 10 minutes; permet uniquement de vérifier si le lien associé a été utilisé.
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            linkWatchId: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 — échéance indicative du code. La valeur est toujours présente pour préserver une réponse uniforme; le backend reste l’autorité pour valider le challenge.
+             * @example 2026-06-01T10:10:00.000Z
+             */
+            challengeExpiresAt: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 — prochaine date indicative de renvoi (60 s après la demande), retournée dans tous les cas pour préserver l’anti-énumération.
+             * @example 2026-06-01T10:01:00.000Z
+             */
+            resendAvailableAt: string;
+        };
+        AuthVerificationLinkStatusRequest: {
+            /**
+             * Format: uuid
+             * @description UUID opaque retourné avec la demande de code.
+             */
+            watchId: string;
+        };
+        AuthVerificationLinkStatusResponse: {
+            /**
+             * @description Vrai si le lien du challenge a été validé.
+             * @example false
+             */
+            verified: boolean;
         };
         PasswordResetResendRequest: {
             /**
@@ -3530,10 +3860,16 @@ export interface components {
             ok: true;
             /**
              * Format: date-time
-             * @description ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi est autorisé (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le frontend pilote le countdown du bouton « Renvoyer » avec cette valeur.
+             * @description ISO 8601 — timestamp de fin du cooldown (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le frontend pilote le countdown du bouton « Renvoyer » avec cette valeur.
              * @example 2026-06-01T10:01:00.000Z
              */
             resendAvailableAt: string;
+            /**
+             * Format: date-time
+             * @description ISO 8601 — échéance indicative du code OTP. Le backend vérifie l’expiration réelle du challenge.
+             * @example 2026-06-01T10:10:00.000Z
+             */
+            challengeExpiresAt: string;
         };
         PasswordResetConfirmRequest: {
             /**
@@ -3590,6 +3926,61 @@ export interface components {
              * @example 2026-01-01T00:10:00.000Z
              */
             expiresAt: string;
+        };
+        VerifyContactChangeRequest: {
+            /**
+             * @description Code à 6 chiffres reçu sur le NOUVEAU contact. Exactement un de `code` / `changeToken`. Mode session (`/v1/me/...`).
+             * @example 482913
+             */
+            code?: string;
+            /**
+             * @description Token HMAC signé, inclus dans le lien `{{verifyUrl}}` du mail de vérification. Exactement un de `code` / `changeToken`. Mode public (`/v1/auth/...`) — pas besoin de session.
+             * @example eyJ1c2VySWQiOiIuLi4ifQ.abc123
+             */
+            changeToken?: string;
+        };
+        VerifyContactChangeResponse: {
+            /**
+             * @example true
+             * @enum {boolean}
+             */
+            ok: true;
+            /**
+             * @description Canal effectivement traité.
+             * @example email
+             * @enum {string}
+             */
+            channel: "email" | "phone";
+            /**
+             * @description Nouvelle valeur appliquée (email normalisé en minuscules ou E.164 selon le canal).
+             * @example new.email@example.cm
+             */
+            newValue: string;
+            /**
+             * Format: date-time
+             * @description Date du changement effectif (ISO 8601). Un mail de confirmation a été envoyé à l’ANCIEN contact (s’il existe et diffère du nouveau).
+             * @example 2026-06-01T10:02:00.000Z
+             */
+            changedAt: string;
+        };
+        CancelContactChangeRequest: {
+            /**
+             * @description Token HMAC signé, inclus dans le lien `{{cancelUrl}}` du mail de notification envoyé à l’ANCIEN contact. TTL 24 h. Le lien dans le mail est un `GET` (page de confirmation), l’annulation réelle est ce `POST` (prévention des prefetchers email).
+             * @example eyJ1c2VySWQiOiIuLi4ifQ.cancel123
+             */
+            cancelToken: string;
+        };
+        CancelContactChangeResponse: {
+            /**
+             * @example true
+             * @enum {boolean}
+             */
+            ok: true;
+            /**
+             * @description `true` si un changement en attente a été effectivement annulé. `false` si aucun changement en attente n’existait (challenge expiré, déjà annulé, ou changement déjà confirmé — idempotent).
+             * @example true
+             */
+            cancelled: boolean;
         };
         MfaChallengeRequest: {
             /**
@@ -3767,17 +4158,6 @@ export interface components {
              */
             fullName?: string;
             /**
-             * Format: email
-             * @description Email (normalisé en minuscules). Doit être unique parmi les comptes actifs.
-             * @example amina@example.cm
-             */
-            email?: string;
-            /**
-             * @description Téléphone E.164 (indicatif international, sans espaces).
-             * @example +237655000000
-             */
-            phoneE164?: string;
-            /**
              * @description Code langue ISO 639 (2–3 lettres, doit exister dans `locales`).
              * @example fr
              */
@@ -3813,6 +4193,55 @@ export interface components {
              */
             sessionsRevoked: number;
         };
+        RequestContactChangeRequest: {
+            /**
+             * @description Canal de contact à modifier. `email` → `newEmail` requis. `phone` → `newPhoneE164` requis.
+             * @example email
+             * @enum {string}
+             */
+            channel: "email" | "phone";
+            /**
+             * Format: email
+             * @description Nouvelle adresse email (requis si `channel=email`). Normalisée en minuscules. Rejet 409 `auth.email_taken` si déjà utilisée par un autre compte.
+             * @example new.email@example.cm
+             */
+            newEmail?: string;
+            /**
+             * @description Nouveau numéro de téléphone E.164 (requis si `channel=phone`). Rejet 409 `auth.phone_taken` si déjà utilisé.
+             * @example +237699999999
+             */
+            newPhoneE164?: string;
+            /**
+             * @description Mot de passe actuel (argon2id). **Requis si le compte a un password** (mode CHANGE). **Ignoré** si le compte est OAuth-only (pas de password à vérifier). Le use-case rejette 400 `auth.password_required` si le password est requis mais absent, et 400 `auth.password_unexpected` s’il est fourni sur un compte sans password.
+             * @example CurrentPassword&123
+             */
+            currentPassword?: string;
+        };
+        RequestContactChangeResponse: {
+            /**
+             * @example true
+             * @enum {boolean}
+             */
+            ok: true;
+            /**
+             * @description Canal effectivement traité (copie du body).
+             * @example email
+             * @enum {string}
+             */
+            channel: "email" | "phone";
+            /**
+             * Format: date-time
+             * @description Date d’expiration du challenge (ISO 8601). TTL 15 min (`AUTH_CONTACT_CHANGE_TTL_SECONDS`). Au-delà, l’utilisateur doit refaire une demande.
+             * @example 2026-06-01T10:15:00.000Z
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description Date à partir de laquelle un nouveau renvoi est autorisé (cooldown 60 s, `AUTH_CONTACT_CHANGE_RESEND_COOLDOWN_SECONDS`). Le frontend pilote un countdown sur le bouton « Renvoyer ».
+             * @example 2026-06-01T10:01:00.000Z
+             */
+            resendAvailableAt: string;
+        };
         MyPermissionsResponseDto: {
             /**
              * @description Codes de permission effectifs pour l’utilisateur dans l’organisation ciblée. **Triés alphabétiquement**. Peut contenir à la fois des codes `organization.*` (rôles org) et `platform.*` (rôles plateforme via fallback). Vide si aucune permission.
@@ -3824,6 +4253,14 @@ export interface components {
              *     ]
              */
             permissions: string[];
+        };
+        SetCurrentOrganizationRequest: {
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation à associer à la session courante.
+             * @example 11111111-1111-4111-8111-111111111111
+             */
+            organizationId: string;
         };
         RevokeSessionRequest: {
             /**
@@ -4238,6 +4675,35 @@ export interface components {
              */
             reason: string;
         };
+        ThemeRequest: {
+            /**
+             * @description Couleur primaire (hex 6 digits, ex. `#2563eb`).
+             * @example #2563eb
+             */
+            primaryColor?: string;
+            /**
+             * @description Couleur secondaire (hex 6 digits).
+             * @example #1e40af
+             */
+            secondaryColor?: string;
+            /**
+             * @description Couleur d'accent (hex 6 digits).
+             * @example #10b981
+             */
+            accentColor?: string;
+            /**
+             * @description Famille de police.
+             * @example inter
+             * @enum {string}
+             */
+            fontFamily?: "inter" | "manrope" | "geist" | "system-ui";
+            /**
+             * @description Valeur d'arrondi des coins.
+             * @example md
+             * @enum {string}
+             */
+            borderRadius?: "none" | "sm" | "md" | "lg" | "full";
+        };
         CreateOrganizationRequest: {
             /**
              * @description Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
@@ -4256,7 +4722,7 @@ export interface components {
              */
             tradeName?: string | null;
             /**
-             * @description Secteur d'activité. `null` si non renseigné.
+             * @description Secteurs d’activité sélectionnés. null si non renseigné.
              * @example Agroalimentaire
              */
             sector?: string | null;
@@ -4280,6 +4746,76 @@ export interface components {
              * @example 12 rue de la Réunification
              */
             address?: string | null;
+            /**
+             * @description Slug URL-safe de l’organisation, généré côté client.
+             * @example acme-cm
+             */
+            slug?: string | null;
+            /**
+             * @description Site web de l’organisation (URL HTTPS).
+             * @example https://acme.cm
+             */
+            websiteUrl?: string | null;
+            /**
+             * Format: email
+             * @description Adresse e-mail de contact de l’organisation.
+             * @example contact@acme.cm
+             */
+            contactEmail?: string | null;
+            /**
+             * @description Téléphone de contact au format international E.164.
+             * @example +237612345678
+             */
+            contactPhone?: string | null;
+            /**
+             * @description Présentation courte de l’organisation (200 caractères max).
+             * @example Distribution de produits agricoles au Cameroun.
+             */
+            shortDescription?: string | null;
+            /**
+             * @description Présentation détaillée de l’organisation (20 000 caractères max).
+             * @example Acme accompagne les producteurs et distributeurs agricoles.
+             */
+            longDescription?: string | null;
+            /**
+             * @description URL publique Supabase Storage du logo (HTTPS hors développement local).
+             * @example https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440001
+             */
+            logoUrl?: string | null;
+            /**
+             * @description URL publique Supabase Storage de la couverture (HTTPS hors développement local).
+             * @example https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440002
+             */
+            coverUrl?: string | null;
+            /**
+             * @description Texte d’accueil de la page de connexion (300 caractères max).
+             * @example Bienvenue chez Acme.
+             */
+            loginHeroText?: string | null;
+            /**
+             * @description URL publique Supabase Storage de l’image de fond (HTTPS hors développement local).
+             * @example https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440003
+             */
+            loginBackgroundUrl?: string | null;
+            /**
+             * @description Thème visuel de l’organisation.
+             * @example {
+             *       "primaryColor": "#2563eb",
+             *       "fontFamily": "inter"
+             *     }
+             */
+            theme?: components["schemas"]["ThemeRequest"];
+            /**
+             * @description Mois de début de l’exercice fiscal (1 = janvier, 12 = décembre).
+             * @example 1
+             */
+            fiscalYearStartMonth?: number;
+            /**
+             * @description Exiger une validation par une seconde personne avant l’envoi des déclarations.
+             * @default false
+             * @example false
+             */
+            requireDeclarationReview: boolean;
             /**
              * @description Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).
              * @example XAF
@@ -4316,7 +4852,7 @@ export interface components {
              */
             tradeName?: string | null;
             /**
-             * @description Secteur d'activité (texte libre ≤ 120 chars).
+             * @description Secteurs d’activité sélectionnés.
              * @example Agroalimentaire
              */
             sector?: string | null;
@@ -4423,12 +4959,12 @@ export interface components {
             slug?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS du logo (Supabase Storage). Affiché dans la marketplace et les pages de connexion personnalisées.
+             * @description URL publique Supabase Storage du logo. Affiché dans la marketplace et les pages de connexion personnalisées.
              */
             logoUrl?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de couverture (bannière marketplace + page de connexion).
+             * @description URL publique Supabase Storage de l'image de couverture (bannière marketplace + page de connexion).
              */
             coverUrl?: string | null;
             /**
@@ -4460,7 +4996,7 @@ export interface components {
             loginHeroText?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de fond des pages de connexion/inscription.
+             * @description URL publique Supabase Storage de l'image de fond des pages de connexion/inscription.
              */
             loginBackgroundUrl?: string | null;
             /**
@@ -4470,7 +5006,7 @@ export interface components {
              *       "fontFamily": "inter"
              *     }
              */
-            theme: Record<string, never>;
+            theme: components["schemas"]["ThemeRequest"];
             /**
              * @description Vrai si l'organisation est visible dans la marketplace publique.
              * @example false
@@ -4540,6 +5076,24 @@ export interface components {
             /** @description L'exercice fiscal initial créé pour l'année courante. `null` si `createDefaultFiscalYear = false`. */
             fiscalYear?: components["schemas"]["FiscalYearResponse"] | null;
         };
+        OrganizationAssetResponseDto: {
+            /**
+             * Format: uuid
+             * @description Identifiant du fichier.
+             */
+            id: string;
+            /** @description Nom d’origine affiché dans le formulaire. */
+            name: string;
+            /** @description Taille du fichier en octets. */
+            size: number;
+            /** @enum {string} */
+            mimeType: "image/jpeg" | "image/png" | "image/webp";
+            /**
+             * Format: uri
+             * @description URL publique durable de Supabase Storage (HTTPS déployé ; HTTP pour Supabase local).
+             */
+            url: string;
+        };
         PublicOrganizationSummary: {
             /**
              * Format: uuid
@@ -4559,13 +5113,13 @@ export interface components {
             displayName: string;
             /**
              * Format: uri
-             * @description URL HTTPS du logo.
-             * @example https://cdn.guc.cm/logos/acme.png
+             * @description URL publique Supabase Storage du logo.
+             * @example https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440001
              */
             logoUrl?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de couverture (bannière).
+             * @description URL publique Supabase Storage de l'image de couverture (bannière).
              */
             coverUrl?: string | null;
             /**
@@ -4690,13 +5244,13 @@ export interface components {
             displayName: string;
             /**
              * Format: uri
-             * @description URL HTTPS du logo.
-             * @example https://cdn.guc.cm/logos/acme.png
+             * @description URL publique Supabase Storage du logo.
+             * @example https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440001
              */
             logoUrl?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de couverture (bannière).
+             * @description URL publique Supabase Storage de l'image de couverture (bannière).
              */
             coverUrl?: string | null;
             /**
@@ -4750,7 +5304,7 @@ export interface components {
              *       "fontFamily": "inter"
              *     }
              */
-            theme: Record<string, never>;
+            theme: components["schemas"]["ThemeRequest"];
             /**
              * @description Texte d'accroche de la page de connexion.
              * @example Bienvenue chez Acme
@@ -4758,7 +5312,7 @@ export interface components {
             loginHeroText?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de fond de la page de connexion.
+             * @description URL publique Supabase Storage de l'image de fond de la page de connexion.
              */
             loginBackgroundUrl?: string | null;
             /**
@@ -4793,24 +5347,24 @@ export interface components {
             displayName: string;
             /**
              * Format: uri
-             * @description URL HTTPS du logo.
+             * @description URL publique Supabase Storage du logo.
              */
             logoUrl?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de couverture.
+             * @description URL publique Supabase Storage de l'image de couverture.
              */
             coverUrl?: string | null;
             /**
              * @description Thème JSONB de personnalisation CSS.
              * @example {}
              */
-            theme: Record<string, never>;
+            theme: components["schemas"]["ThemeRequest"];
             /** @description Texte hero de la page de connexion. */
             loginHeroText?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS du fond de la page de connexion.
+             * @description URL publique Supabase Storage du fond de la page de connexion.
              */
             loginBackgroundUrl?: string | null;
             /**
@@ -4831,7 +5385,7 @@ export interface components {
              */
             tradeName?: string | null;
             /**
-             * @description Secteur d'activité. `null` pour effacer.
+             * @description Secteurs d’activité sélectionnés. null pour effacer.
              * @example Agroalimentaire
              */
             sector?: string | null;
@@ -4871,35 +5425,6 @@ export interface components {
              */
             taxCentreId?: string | null;
         };
-        ThemeRequest: {
-            /**
-             * @description Couleur primaire (hex 6 digits, ex. `#2563eb`).
-             * @example #2563eb
-             */
-            primaryColor?: string;
-            /**
-             * @description Couleur secondaire (hex 6 digits).
-             * @example #1e40af
-             */
-            secondaryColor?: string;
-            /**
-             * @description Couleur d'accent (hex 6 digits).
-             * @example #10b981
-             */
-            accentColor?: string;
-            /**
-             * @description Famille de police.
-             * @example inter
-             * @enum {string}
-             */
-            fontFamily?: "inter" | "manrope" | "geist" | "system-ui";
-            /**
-             * @description Valeur d'arrondi des coins.
-             * @example md
-             * @enum {string}
-             */
-            borderRadius?: "none" | "sm" | "md" | "lg" | "full";
-        };
         UpdateOrganizationBrandingRequest: {
             /**
              * @description Slug URL-safe unique. `null` interdit si `isMarketplacePublic = true`. Conflit d'unicité → 409.
@@ -4908,13 +5433,13 @@ export interface components {
             slug?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS du logo. `null` pour effacer.
-             * @example https://cdn.guc.cm/logos/acme.png
+             * @description URL publique Supabase Storage du logo (HTTPS hors développement local). `null` pour effacer.
+             * @example https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440001
              */
             logoUrl?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de couverture. `null` pour effacer.
+             * @description URL publique Supabase Storage de l'image de couverture (HTTPS hors développement local). `null` pour effacer.
              */
             coverUrl?: string | null;
             /**
@@ -4942,7 +5467,7 @@ export interface components {
             loginHeroText?: string | null;
             /**
              * Format: uri
-             * @description URL HTTPS de l'image de fond de la page de connexion. `null` pour effacer.
+             * @description URL publique Supabase Storage de l'image de fond (HTTPS hors développement local). `null` pour effacer.
              */
             loginBackgroundUrl?: string | null;
             /** @description Thème JSONB. `null` pour réinitialiser au thème par défaut. */
@@ -5686,6 +6211,190 @@ export interface components {
              */
             resourceId: string;
         };
+        MyOrganizationDetailsDto: {
+            /**
+             * @description Nature juridique immuable : `individual` (personne physique) ou `legal_entity` (personne morale).
+             * @example legal_entity
+             * @enum {string}
+             */
+            organizationKind: "individual" | "legal_entity";
+            /**
+             * @description Raison sociale légale de l'organisation.
+             * @example Acme SARL
+             */
+            legalName: string;
+            /**
+             * @description Nom commercial facultatif; `null` s'il n'est pas renseigné. Il est prioritaire sur `legalName` pour `displayName`.
+             * @example Acme Distribution
+             */
+            tradeName: string | null;
+            /**
+             * @description Secteur d'activité déclaré, ou `null` s'il n'est pas renseigné.
+             * @example Agroalimentaire
+             */
+            sector: string | null;
+            /**
+             * @description Région ou province, ou `null` si elle n’est pas renseignée.
+             * @example Centre
+             */
+            region: string | null;
+            /**
+             * @description Ville, ou `null` si elle n’est pas renseignée.
+             * @example Yaoundé
+             */
+            city: string | null;
+            /** @description Adresse postale, ou `null` si elle n’est pas renseignée. */
+            address: string | null;
+            /**
+             * @description Code devise ISO 4217 de base, immuable après création (ex. `XAF`).
+             * @example XAF
+             */
+            baseCurrency: string;
+            /**
+             * @description État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.
+             * @example verified
+             * @enum {string}
+             */
+            verificationStatus: "to_complete" | "in_verification" | "verified" | "to_correct" | "suspended";
+            /**
+             * Format: date-time
+             * @description Date de validation en UTC (ISO 8601); `null` tant que le statut n’est pas `verified`.
+             */
+            verifiedAt: string | null;
+            /**
+             * @description Si `true`, une déclaration doit être approuvée par une personne différente de son préparateur.
+             * @example false
+             */
+            requireDeclarationReview: boolean;
+            /**
+             * @description Mois de début de l'exercice fiscal, de 1 (janvier) à 12 (décembre).
+             * @example 1
+             */
+            fiscalYearStartMonth: number;
+            /**
+             * Format: email
+             * @description Courriel de contact de l'organisation; `null` s'il n'est pas renseigné. Ce n'est pas le courriel du compte connecté.
+             */
+            contactEmail: string | null;
+            /** @description Téléphone de contact au format E.164 (ex. `+237655000000`), ou `null` s'il n'est pas renseigné. */
+            contactPhone: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du site web, ou `null` si elle n’est pas renseignée.
+             */
+            websiteUrl: string | null;
+            /** @description Présentation courte (200 caractères maximum), ou `null` si elle n'est pas renseignée. */
+            shortDescription: string | null;
+            /** @description Présentation détaillée, ou `null` si elle n'est pas renseignée. */
+            longDescription: string | null;
+            /**
+             * @description Indique si la fiche est publiée sur la marketplace; cela ne rend pas publiques les autres données privées.
+             * @example false
+             */
+            isMarketplacePublic: boolean;
+            /**
+             * Format: date-time
+             * @description Date de création en UTC au format ISO 8601.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Date de dernière mise à jour en UTC au format ISO 8601.
+             */
+            updatedAt: string;
+        };
+        MyOrganizationMemberCountsDto: {
+            /**
+             * @description Nombre d'adhésions staff au statut `active`.
+             * @example 8
+             */
+            active: number;
+            /**
+             * @description Nombre d'adhésions staff au statut `suspended`; les adhésions révoquées sont exclues.
+             * @example 1
+             */
+            suspended: number;
+        };
+        MyOrganizationInvitationCountsDto: {
+            /**
+             * @description Nombre d'invitations non acceptées, non révoquées et non expirées (`expiresAt > maintenant`).
+             * @example 3
+             */
+            total: number;
+            /**
+             * @description Nombre d’invitations staff encore en attente; inclus dans `total`.
+             * @example 2
+             */
+            staff: number;
+            /**
+             * @description Nombre d’invitations client encore en attente; inclus dans `total`.
+             * @example 1
+             */
+            customer: number;
+            /**
+             * @description Nombre d’invitations fournisseur encore en attente; inclus dans `total`.
+             * @example 0
+             */
+            supplier: number;
+        };
+        MyOrganizationCurrentFiscalYearDto: {
+            /**
+             * Format: uuid
+             * @description Identifiant UUID de l'exercice fiscal.
+             */
+            id: string;
+            /**
+             * @description Libellé de l'exercice tel qu'enregistré.
+             * @example Exercice 2026
+             */
+            label: string;
+            /**
+             * Format: date
+             * @description Premier jour inclusif de la période (`YYYY-MM-DD`).
+             */
+            startsAt: string;
+            /**
+             * Format: date
+             * @description Dernier jour inclusif de la période (`YYYY-MM-DD`); la borne supérieure de la plage SQL est exclusive.
+             */
+            endsAt: string;
+        };
+        MyOrganizationFiscalYearCountsDto: {
+            /**
+             * @description Nombre d'exercices fiscaux au statut `open`.
+             * @example 1
+             */
+            open: number;
+            /**
+             * @description Nombre d'exercices fiscaux au statut `closed`.
+             * @example 4
+             */
+            closed: number;
+            /** @description Exercice dont la période inclut aujourd'hui, ou `null` si aucun exercice ne couvre cette date. */
+            current: components["schemas"]["MyOrganizationCurrentFiscalYearDto"] | null;
+        };
+        MyOrganizationAlertsDto: {
+            /**
+             * @description Nombre de notifications non lues de l'utilisateur connecté pour cette organisation; ne compte pas les notifications des autres membres.
+             * @example 2
+             */
+            unreadNotificationsCount: number;
+            /**
+             * @description Vrai si le statut vaut `to_complete` ou `to_correct`; faux autrement. `null` sans `organization.read` ou pour les accès client/fournisseur.
+             * @example false
+             */
+            verificationNeedsAction: boolean | null;
+        };
+        MyOrganizationOverviewDto: {
+            /** @description Effectifs staff. `null` sans `members.read` et pour les accès client/fournisseur. */
+            members: components["schemas"]["MyOrganizationMemberCountsDto"] | null;
+            /** @description Invitations non acceptées, non révoquées et non expirées. `null` sans `members.read` et pour les accès client/fournisseur. */
+            pendingInvitations: components["schemas"]["MyOrganizationInvitationCountsDto"] | null;
+            /** @description Synthèse des exercices fiscaux. `null` sans `organization.read` et pour les accès client/fournisseur. */
+            fiscalYears: components["schemas"]["MyOrganizationFiscalYearCountsDto"] | null;
+            /** @description Indicateurs de suivi : notifications non lues propres à l'utilisateur courant et état de vérification si `organization.read` est accordé. */
+            alerts: components["schemas"]["MyOrganizationAlertsDto"];
+        };
         MyOrganizationItemDto: {
             /**
              * Format: uuid
@@ -5735,6 +6444,10 @@ export interface components {
              * @example accountant
              */
             roleCode?: string | null;
+            /** @description Détails métier disponibles avec `organization.read`. `null` sans cette permission et pour les accès client/fournisseur. */
+            details: components["schemas"]["MyOrganizationDetailsDto"] | null;
+            /** @description Synthèse calculée avec les permissions `members.read` et `organization.read`; les notifications non lues sont propres à l'utilisateur courant. */
+            overview: components["schemas"]["MyOrganizationOverviewDto"];
         };
         ListMyOrganizationsResponseDto: {
             /** @description Toutes les organisations accessibles au compte authentifié (staff + client + fournisseur). Peut contenir plusieurs entrées pour la même organisation (kind différent). */
@@ -8303,7 +9016,10 @@ export interface operations {
     AuthController_loginEndpoint: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID opaque du navigateur, transmis par le BFF pour reconnaître les appareils web. Ne constitue pas une preuve d’authentification. */
+                "X-Device-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -8322,7 +9038,7 @@ export interface operations {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
-            /** @description Identifiants invalides OU second facteur requis (`requiresMfa: true` + `challengeToken`). */
+            /** @description Identifiants invalides, mot de passe local indisponible pour un compte OAuth-only (`auth.password_login_unavailable`) OU second facteur requis (`requiresMfa: true` + `challengeToken`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8331,8 +9047,19 @@ export interface operations {
                     "application/json": components["schemas"]["MfaRequiredResponse"];
                 };
             };
-            /** @description Compte verrouillé (`auth.user_locked`) ou désactivé (`auth.user_disabled`). */
+            /**
+             * @description Compte en attente de vérification (`auth.pending_verification`) — rediriger vers `/verify` avec les champs `email` / `phoneE164` / `resendAvailableAt`; `deliveryQueued` indique si le code attend encore son envoi et `deliveryFailed` si les tentatives automatiques ont échoué.
+             *
+             *     Compte verrouillé (`auth.user_locked`) ou désactivé (`auth.user_disabled`).
+             */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Limite de 10 appareils atteinte (`auth.device_limit_reached`). Connectez-vous depuis un appareil déjà connu pour en révoquer un. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8353,7 +9080,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Compte créé — code de vérification envoyé. */
+            /** @description Compte créé et demande de livraison du code enregistrée durablement. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -8394,7 +9121,10 @@ export interface operations {
     AuthController_loginByOrgEndpoint: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description UUID opaque du navigateur, transmis par le BFF pour reconnaître les appareils web. Ne constitue pas une preuve d’authentification. */
+                "X-Device-Id"?: string;
+            };
             path: {
                 slug: string;
             };
@@ -8431,6 +9161,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Limite de 10 appareils atteinte (`auth.device_limit_reached`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AuthController_registerForOrgEndpoint: {
@@ -8448,7 +9185,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Compte et business_party créés — code de vérification envoyé. */
+            /** @description Compte et business_party créés — demande de livraison du code enregistrée. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -8526,7 +9263,7 @@ export interface operations {
             };
         };
     };
-    AuthController_verifyContactEndpoint: {
+    AuthController_VerifyEndpoint: {
         parameters: {
             query?: never;
             header?: never;
@@ -8535,7 +9272,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VerifyContactRequest"];
+                "application/json": components["schemas"]["VerifyRequest"];
             };
         };
         responses: {
@@ -8545,7 +9282,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VerifyContactResponse"];
+                    "application/json": components["schemas"]["VerifyResponse"];
                 };
             };
             /** @description Code invalide/expiré (`auth.challenge_invalid`), trop de tentatives (`auth.challenge_attempts_exceeded`) ou mauvais purpose (`auth.challenge_wrong_purpose`). */
@@ -8557,7 +9294,7 @@ export interface operations {
             };
         };
     };
-    AuthController_verifyContactResendEndpoint: {
+    AuthController_VerifyLinkEndpoint: {
         parameters: {
             query?: never;
             header?: never;
@@ -8566,17 +9303,47 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VerifyContactResendRequest"];
+                "application/json": components["schemas"]["AuthVerificationLinkRequest"];
             };
         };
         responses: {
-            /** @description Nouveau code envoyé — `resendAvailableAt` (ISO 8601) pour piloter le countdown du bouton « Renvoyer ». */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VerifyContactResendResponse"];
+                    "application/json": components["schemas"]["VerifyResponse"];
+                };
+            };
+            /** @description Lien invalide, expiré ou déjà utilisé. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_VerifyResendEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyResendRequest"];
+            };
+        };
+        responses: {
+            /** @description Demande de livraison du nouveau code enregistrée — `resendAvailableAt` (ISO 8601) pour piloter le countdown du bouton « Renvoyer ». */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyResendResponse"];
                 };
             };
             /** @description XOR `email` / `phoneE164` non respecté (validation Zod). */
@@ -8615,13 +9382,43 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Requête acceptée (code envoyé si compte existant). */
+            /** @description Réponse uniforme avec dates indicatives et étape suivante. Un compte en attente reçoit un code de vérification de contact avant le reset. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["PasswordResetRequestResponse"];
+                };
+            };
+            /** @description Le compte e-mail ne prend pas en charge la connexion par mot de passe (`auth.password_login_unavailable`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_verificationLinkStatusEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthVerificationLinkStatusRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthVerificationLinkStatusResponse"];
                 };
             };
         };
@@ -8639,7 +9436,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Requête acceptée (code envoyé SI le compte existe + challenge actif). `resendAvailableAt` (ISO 8601) pour pilote le countdown du bouton « Renvoyer ». */
+            /** @description Réponse uniforme avec les échéances indicatives du code et du cooldown. Une demande de livraison est enregistrée uniquement si le compte est éligible et le cooldown écoulé. `resendAvailableAt` (ISO 8601) pilote le countdown du bouton « Renvoyer ». */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8650,13 +9447,6 @@ export interface operations {
             };
             /** @description XOR `email` / `phoneE164` non respecté (validation Zod). */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Un renvoi a eu lieu il y a moins de 60 s (`auth.resend_too_early`). */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8726,10 +9516,105 @@ export interface operations {
             };
         };
     };
-    AuthController_mfaChallengeEndpoint: {
+    AuthController_passwordResetVerifyLinkEndpoint: {
         parameters: {
             query?: never;
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthVerificationLinkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetVerifyCodeResponse"];
+                };
+            };
+            /** @description Lien invalide, expiré ou déjà utilisé. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_contactChangeVerifyByTokenEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyContactChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Changement appliqué, toutes les sessions révoquées, mail de confirmation envoyé à l’ancien contact (best-effort). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyContactChangeResponse"];
+                };
+            };
+            /** @description `auth.change_token_invalid` (token invalide / expiré / purpose incorrect) · `auth.challenge_invalid` (challenge consommé / expiré / mismatch channel) · `auth.contact_value_missing` (body incohérent — `code` et `changeToken` envoyés ensemble). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_contactChangeCancelEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelContactChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description `cancelled: true` si un changement en attente a été annulé, `cancelled: false` si aucun changement n’était en attente (déjà confirmé, déjà annulé, ou expiré — idempotent). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelContactChangeResponse"];
+                };
+            };
+            /** @description `auth.cancel_token_invalid` (token invalide / expiré / purpose incorrect). **Seul cas d’erreur** — tous les autres cas renvoient 200 (idempotent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_mfaChallengeEndpoint: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description UUID opaque du navigateur, transmis par le BFF pour reconnaître les appareils web. Ne constitue pas une preuve d’authentification. */
+                "X-Device-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -8757,6 +9642,13 @@ export interface operations {
             };
             /** @description Challenge token invalide/expiré (`auth.mfa_challenge_invalid`, `auth.mfa_challenge_expired`) OU code MFA invalide (`auth.mfa_invalid`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Limite de 10 appareils atteinte (`auth.device_limit_reached`). Connectez-vous depuis un appareil déjà connu pour en révoquer un. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8794,10 +9686,15 @@ export interface operations {
     OAuthController_authorize: {
         parameters: {
             query?: {
+                /** @description Locale frontend à conserver lors de la redirection d’erreur OAuth. */
+                locale?: string;
                 /** @description Slug d’organisation (optionnel). Présent si le login est initié depuis `<slug>.guc.cm/login` ou `/fr/login/<slug>`. Embarqué dans le `state` HMAC-signé, résolu au callback (fallback silencieux si org introuvable / dépubliée). Format : `[a-z0-9-]{1,63}`. */
                 org?: string;
             };
-            header?: never;
+            header?: {
+                /** @description UUID opaque du navigateur transmis par le BFF. Il est lié au state côté serveur et ne constitue pas une preuve d’authentification. */
+                "X-Device-Id"?: string;
+            };
             path: {
                 provider: "google" | "facebook" | "apple";
             };
@@ -9151,6 +10048,89 @@ export interface operations {
             };
         };
     };
+    MeController_requestContactChangeEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestContactChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Demande de livraison du code enregistrée pour le nouveau contact. Une notification de sécurité est envoyée à l’ancien contact (si applicable). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestContactChangeResponse"];
+                };
+            };
+            /** @description `auth.password_required` (mot de passe requis mais absent) · `auth.password_unexpected` (fourni sur compte OAuth-only) · `auth.contact_unchanged` (nouvelle valeur = actuelle) · `auth.contact_value_missing` (champ incohérent avec `channel`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente OU `auth.invalid_credentials` (mot de passe actuel incorrect). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `auth.email_taken` (email déjà utilisé) · `auth.phone_taken` (téléphone déjà utilisé) par un AUTRE compte. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_verifyContactChangeEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyContactChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Changement appliqué, sessions autres révoquées. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyContactChangeResponse"];
+                };
+            };
+            /** @description `auth.session_required` (bug de câblage SessionGuard) · `auth.challenge_invalid` (code faux, challenge expiré ou déjà consommé) · `auth.challenge_attempts_exceeded` (> 5 tentatives) · `auth.contact_value_missing` (body incohérent). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MeController_myPermissions: {
         parameters: {
             query: {
@@ -9255,6 +10235,36 @@ export interface operations {
             };
             /** @description Session absente ou expirée */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_setCurrentSessionOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCurrentOrganizationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponseDto"];
+                };
+            };
+            /** @description Organisation inaccessible ou session introuvable */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10072,6 +11082,122 @@ export interface operations {
             };
             /** @description Session absente ou expirée */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_uploadAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAssetResponseDto"];
+                };
+            };
+            /** @description Image manquante ou invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Image supérieure à 5 Mo. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_replaceAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAssetResponseDto"];
+                };
+            };
+            /** @description Image introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Image supérieure à 5 Mo. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationsController_deleteAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Image introuvable. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13740,6 +14866,44 @@ export interface operations {
             };
         };
     };
+    EmailWebhookController_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SmsWebhookController_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AccountingCategoriesController_list: {
         parameters: {
             query?: {
@@ -15770,6 +16934,130 @@ export interface operations {
             };
             /** @description Assignation déjà révoquée (ou race concurrente) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste des documents actifs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /**
+                     * @default other
+                     * @enum {string}
+                     */
+                    kind?: "receipt" | "invoice_pdf" | "supporting_document" | "identity_document" | "payment_receipt" | "declaration_proof" | "other";
+                };
+            };
+        };
+        responses: {
+            /** @description Document importé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fichier ou catégorie invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission documents.write absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fichier supérieur à 10 Mo. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Flux privé du document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Analyse antivirus en attente. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Métadonnées du document. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

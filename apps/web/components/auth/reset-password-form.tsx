@@ -14,15 +14,36 @@
  *
  * **Layout — 4 blocs verticaux** (`gap-8` entre eux) :
  *
- *   1. **Header LEFT-ALIGNED** — eyebrow uppercase + titre `text-3xl`
+ *   1. **StepIndicator** — 3 étapes (Demande → Vérification →
+ *      Nouveau mot de passe), `currentStep="newPassword"`.
+ *   2. **Header LEFT-ALIGNED** — eyebrow uppercase + titre `text-3xl`
  *      + description (« Choisissez un nouveau mot de passe »).
- *   2. **Nouveau mot de passe** — `PasswordInput` avec force +
+ *   3. **Nouveau mot de passe** — `PasswordInput` avec force +
  *      checklist (guide utile, l'utilisateur choisit un NOUVEAU
  *      mot de passe).
- *   3. **Confirmer le mot de passe** — `PasswordInput` sans
+ *   4. **Confirmer le mot de passe** — `PasswordInput` sans
  *      checklist, avec erreur inline si mismatch.
- *   4. **Actions** — CTA `Réinitialiser` `h-12 rounded-md` + lien
+ *   5. **Actions** — CTA `Réinitialiser` `h-12 rounded-md` + lien
  *      « Retour à la connexion ».
+ *
+ * ⚠️ **Animation de la bannière — même pattern que `login-form`** —
+ *    la bannière (erreur OU notice succès) est wrappée dans un
+ *    `<motion.div>` qui anime `height` + `marginBottom` + `opacity`
+ *    + `y`. Le `marginBottom` négatif (`-2rem`) sur l'exit compense
+ *    le `gap-8` du parent flex : quand l'alerte collapse à
+ *    `height: 0`, elle disparaît **sans faire sauter** le reste du
+ *    formulaire. Le contenu remonte progressivement au lieu de
+ *    "téléporter" à la fin du fade. Aucun layout shift perceptible.
+ *
+ *    Sans cette compensation, à la fin de l'exit, le `<div>` du
+ *    `<motion.div>` laisserait un trou de `2rem` (le `gap`) — le
+ *    formulaire sauterait de 32 px vers le haut.
+ *
+ * ⚠️ **Une seule bannière à la fois — priorité `error > notice`** —
+ *    un utilisateur qui arrive avec un `?reset=1` puis commet une
+ *    erreur de saisie ne voit QUE l'erreur. `activeAlert` calcule
+ *    la variante + la clé (`'error'` vs `'success'`) de manière
+ *    unifiée pour que l'AnimatePresence ait une clé stable.
  *
  * ⚠️ **Pas d'input OTP** — le code a été consommé à l'étape 2
  *    (`/password/reset`). Un input « code » ici serait trompeur
@@ -40,13 +61,11 @@
  *    `PasswordInput.error`). Pas besoin de soumettre pour le voir —
  *    feedback immédiat.
  *
- * ⚠️ **`canSubmit` strict** — disabled tant que :
- *      - `passwordScore !== 5` (toutes les règles GUC passent) ;
- *      - `confirmPassword === newPassword` ET non vide ;
- *      - `!isPending`.
- *    Évite les 400 `auth.password_weak` évitables (mieux vaut
- *    bloquer côté UI avec un message contextuel que laisser partir
- *    un round-trip).
+ * ⚠️ **Validation avant soumission** — nouveau mot de passe requis,
+ *    respect de la politique UI et confirmation identique. Les erreurs
+ *    localisées apparaissent sous les champs concernés et le focus va
+ *    au premier champ invalide ; le CTA est désactivé seulement pendant
+ *    la mutation.
  *
  * ⚠️ **Politique du backend non dupliquée** — `PASSWORD_RULES`
  *    (importé de `password-input`) est une **aide UX**, pas la
@@ -68,12 +87,14 @@
  *    `forgot-password-form.tsx`.
  *
  * Dépend de :
+ *   - `framer-motion` (`AnimatePresence`, `motion` — bannière animée)
  *   - `next-intl` (`useTranslations`)
  *   - `@/i18n/navigation` (`Link`)
+ *   - `@/components/common/step-indicator` (`StepIndicator`)
  *   - `@/components/form/password-input` (`PasswordInput`,
  *     `PASSWORD_RULES`)
  *   - `@/components/form/form-field` (`FormField`)
- *   - `@/components/form/form-error` (`FormError`)
+ *   - `@/components/form/form-alert` (`FormAlert`, `FormAlertValue`)
  *   - `@/components/form/form-actions` (`FormActions`)
  *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`)
  *   - `@workspace/ui/lib/utils` (`cn`)
@@ -88,17 +109,17 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 
 import { StepIndicator } from '@/components/common/step-indicator';
 import { FormActions } from '@/components/form/form-actions';
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { FormField } from '@/components/form/form-field';
 import { PASSWORD_RULES, PasswordInput } from '@/components/form/password-input';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@workspace/ui/lib/utils';
-import { AnimatePresence } from 'framer-motion';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -148,8 +169,27 @@ export interface ResetPasswordFormProps {
   isPending?: boolean;
 
   /**
+   * Message de **succès** (bannière verte au-dessus du form). Peut
+   * venir du flow (`initialNotice` — ex. retour de password-reset).
+   *
+   * ⚠️ **N'est rendu QUE si `error` est null** — la priorité
+   *    visuelle va à l'erreur
+   *    (`{errorMessage ? <FormAlert error /> : notice ? <FormAlert success /> : null}`).
+   *    Un utilisateur qui arrive avec un `?reset=1` puis commet une
+   *    erreur de saisie ne voit QUE l'erreur.
+   *
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`. Voir JSDoc
+   *    en-tête pour le détail de la compensation du `gap-8`.
+   */
+  notice?: string | null;
+
+  /**
    * Message d'erreur backend (clé i18n `auth.errors.*` OU message
    * brut). `null` = pas d'erreur, la bannière est masquée.
+   *
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`.
    *
    * ⚠️ **Cas typiques relayés par le flow** :
    *      - `auth.password_weak` — politique backend non respectée
@@ -160,7 +200,7 @@ export interface ResetPasswordFormProps {
    *        `/password/forgot`, donc rarement visible ici) ;
    *      - `5xx` / network — « Service indisponible, réessayez ».
    */
-  error?: FormErrorValue;
+  error?: FormAlertValue;
 
   /** Callback qui efface l'erreur affichée. */
   onDismiss?: () => void;
@@ -209,14 +249,19 @@ export function ResetPasswordForm({
   onSubmit,
   isPending = false,
   error,
+  notice,
   onDismiss,
   className,
 }: ResetPasswordFormProps) {
   const t = useTranslations('auth.resetPassword');
+  const errorsT = useTranslations('auth.errors');
 
   // ── State local — contrôlé ────────────────────────────────────────
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<'newPassword' | 'confirmPassword', string>>
+  >({});
 
   // ── Validation dérivée (pas de state — calcul à chaque render) ────
   //
@@ -229,17 +274,48 @@ export function ResetPasswordForm({
 
   const passwordMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
 
-  const canSubmit = passwordValid && confirmPassword.length > 0 && !passwordMismatch && !isPending;
+  // ── Objet `activeAlert` unifié — pilote l'AnimatePresence ────────
+  //
+  // ⚠️ **Pattern identique à `login-form.tsx`** — un seul objet
+  //    `{ key, alert, variant, onDismiss }` alimente la bannière
+  //    animée. Priorité `error > notice` (success). Évite
+  //    l'empilement visuel (avant : erreur + notice pouvaient
+  //    coexister si les deux state étaient settés).
+  const activeAlert = error
+    ? { key: 'error' as const, alert: error, variant: 'error' as const, onDismiss }
+    : notice
+      ? { key: 'notice' as const, alert: notice, variant: 'success' as const }
+      : null;
 
   // ── Handlers ─────────────────────────────────────────────────────
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (isPending) return;
+    const errors: typeof fieldErrors = {};
+    if (!newPassword) errors.newPassword = errorsT('requiredField');
+    else if (!passwordValid) errors.newPassword = errorsT('passwordRequirements');
+    if (!confirmPassword) errors.confirmPassword = errorsT('requiredField');
+    else if (newPassword !== confirmPassword) {
+      errors.confirmPassword = t('confirmPassword.mismatch');
+    }
+    setFieldErrors(errors);
+    const firstInvalidField = errors.newPassword
+      ? 'reset-new-password'
+      : errors.confirmPassword
+        ? 'reset-confirm-password'
+        : undefined;
+    if (firstInvalidField) {
+      e.currentTarget.querySelector<HTMLInputElement>(`#${firstInvalidField}`)?.focus();
+      return;
+    }
     onSubmit({ newPassword });
   };
 
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-8', className)} noValidate>
+      {/* ════════════════════════════════════════════════════════════════
+       *  STEP INDICATOR — 3 étapes, on est sur "newPassword"
+       * ════════════════════════════════════════════════════════════════ */}
       <StepIndicator
         steps={[
           { id: 'request', label: t('steps.request') },
@@ -251,9 +327,9 @@ export function ResetPasswordForm({
         size="sm"
       />
 
-      {/* ══════════════════════════════════════════════════════════════
+      {/* ════════════════════════════════════════════════════════════════
        *  HEADER — LEFT-ALIGNED
-       * ══════════════════════════════════════════════════════════════ */}
+       * ════════════════════════════════════════════════════════════════ */}
       <header className="space-y-3 text-left">
         <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
           {t('eyebrow')}
@@ -262,52 +338,101 @@ export function ResetPasswordForm({
         <p className="text-muted-foreground max-w-sm text-sm">{t('description')}</p>
       </header>
 
-      {/* ══════════════════════════════════════════════════════════════
-       *  BANNIÈRE ERREUR — au-dessus des inputs (visibilité max)
-       * ══════════════════════════════════════════════════════════════ */}
+      {/* ════════════════════════════════════════════════════════════════
+       *  BANNIÈRE UNIFIÉE ANIMÉE — même pattern que login-form
+       *
+       *  ⚠️ `height: 0 → 'auto'` + `marginBottom: 0 → -2rem` (exit) —
+       *     le `-2rem` compense le `gap-8` du parent flex. Sans ça,
+       *     le form sauterait de 32 px vers le haut à la fin du fade.
+       *
+       *  ⚠️ Une seule bannière à la fois (priorité error > notice
+       *     success) — évite l'empilement visuel.
+       * ════════════════════════════════════════════════════════════════ */}
       <AnimatePresence initial={false}>
-        {error && <FormError error={error} onDismiss={onDismiss} />}
+        {activeAlert && (
+          <motion.div
+            key={activeAlert.key}
+            initial={{ height: 0, opacity: 0, y: -6 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-2rem' }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert
+              alert={activeAlert.alert}
+              variant={activeAlert.variant}
+              onDismiss={activeAlert.onDismiss}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
 
-      {/* ══════════════════════════════════════════════════════════════
+      {/* ════════════════════════════════════════════════════════════════
        *  NOUVEAU MOT DE PASSE — force + checklist
-       * ══════════════════════════════════════════════════════════════ */}
-      <FormField id="reset-new-password" label={t('newPassword.label')} required>
+       * ════════════════════════════════════════════════════════════════ */}
+      <FormField
+        id="reset-new-password"
+        label={t('newPassword.label')}
+        required
+        variant="underline"
+      >
         <PasswordInput
           id="reset-new-password"
           value={newPassword}
-          onChange={setNewPassword}
+          onChange={(value) => {
+            setNewPassword(value);
+            setFieldErrors((current) => ({ ...current, newPassword: undefined }));
+          }}
           autoComplete="new-password"
           placeholder={t('newPassword.placeholder')}
           disabled={isPending}
+          required
+          error={fieldErrors.newPassword}
           showStrength
           showChecklist
         />
       </FormField>
 
-      {/* ══════════════════════════════════════════════════════════════
+      {/* ════════════════════════════════════════════════════════════════
        *  CONFIRMER LE MOT DE PASSE — erreur inline si mismatch
-       * ══════════════════════════════════════════════════════════════ */}
-      <FormField id="reset-confirm-password" label={t('confirmPassword.label')} required>
+       * ════════════════════════════════════════════════════════════════ */}
+      <FormField
+        id="reset-confirm-password"
+        label={t('confirmPassword.label')}
+        required
+        variant="underline"
+      >
         <PasswordInput
           id="reset-confirm-password"
           value={confirmPassword}
-          onChange={setConfirmPassword}
+          onChange={(value) => {
+            setConfirmPassword(value);
+            setFieldErrors((current) => ({ ...current, confirmPassword: undefined }));
+          }}
           autoComplete="new-password"
           placeholder={t('confirmPassword.placeholder')}
           disabled={isPending}
-          error={passwordMismatch ? t('confirmPassword.mismatch') : undefined}
+          required
+          error={
+            fieldErrors.confirmPassword ??
+            (passwordMismatch ? t('confirmPassword.mismatch') : undefined)
+          }
         />
       </FormField>
 
-      {/* ══════════════════════════════════════════════════════════════
+      {/* ════════════════════════════════════════════════════════════════
        *  ACTIONS — CTA rounded-md + lien retour connexion
-       * ══════════════════════════════════════════════════════════════ */}
+       * ════════════════════════════════════════════════════════════════ */}
       <FormActions
         submitLabel={t('submit')}
         pendingLabel={t('submitting')}
         isPending={isPending}
-        disabled={!canSubmit}
+        disabled={isPending}
         fullWidth
         submitIcon={CheckmarkCircle02Icon}
         submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
@@ -322,9 +447,9 @@ export function ResetPasswordForm({
         </p>
       </FormActions>
 
-      {/* ══════════════════════════════════════════════════════════════
+      {/* ════════════════════════════════════════════════════════════════
        *  FOOTNOTE SÉCURITÉ — rappel utilisateur
-       * ══════════════════════════════════════════════════════════════ */}
+       * ════════════════════════════════════════════════════════════════ */}
       <p className="text-muted-foreground/70 text-center text-xs">{t('securityNotice')}</p>
     </form>
   );

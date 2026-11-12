@@ -96,8 +96,8 @@ import { APP, COOKIE } from '@/lib/constants/config';
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Fallback `maxAge` du cookie (30 j) — utilisé UNIQUEMENT si
- * `session.expiresAt` est absent/malformé (défense en profondeur).
+ * Durée de repli du cookie (30 j + grâce de récupération) — utilisée
+ * UNIQUEMENT si `session.expiresAt` est absent/malformé.
  */
 const SESSION_FALLBACK_MAX_AGE_S = 60 * 60 * 24 * 30;
 

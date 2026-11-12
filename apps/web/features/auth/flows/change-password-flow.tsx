@@ -85,7 +85,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 
-import type { FormErrorValue } from '@/components/form/form-error';
+import type { FormAlertValue } from '@/components/form/form-alert';
 import {
   ChangePasswordForm,
   type ChangePasswordFormSuccess,
@@ -114,7 +114,7 @@ export function ChangePasswordFlow() {
 
   // ── State contrôlé localement ────────────────────────────────────
   const [mode, setMode] = useState<ChangePasswordMode>('change');
-  const [error, setError] = useState<FormErrorValue>(null);
+  const [error, setError] = useState<FormAlertValue>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [success, setSuccess] = useState<ChangePasswordFormSuccess | null>(null);
 

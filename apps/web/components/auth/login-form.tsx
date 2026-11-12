@@ -10,12 +10,44 @@
  *      `signingInto + displayName` si `organization`, sinon
  *      `eyebrow + title + description` génériques.
  *   2. **Switch canal** (Email ⇄ Téléphone) animé `framer-motion`,
- *      suivi d'un hint localisé sur les identifiants utilisés à l'inscription.
+ *      suivi d'un hint localisé sur les identifiants utilisés à
+ *      l'inscription.
  *   3. **Champs** — email OU téléphone (transition) + password.
  *   4. **Actions** — CTA `h-12` full-width avec icône
- *      flèche par défaut + slot children pour le lien « Créer un
- *      compte » (centré).
+ *      `Login03FreeIcons` par défaut + slot children pour le lien
+ *      « Créer un compte » (centré).
  *   5. **Footnote sécurité** — rappel muted.
+ *
+ * ⚠️ **Disparition de l'alerte** — son conteneur anime aussi sa hauteur
+ *    et compense l'espacement `gap-8` pendant la sortie. Le reste du
+ *    formulaire remonte progressivement au lieu de sauter à la fin du fade.
+ *
+ * ⚠️ **`defaultEmail` / `defaultPhoneE164` — pré-remplissage** —
+ *    deux props optionnelles qui initialisent le formulaire :
+ *      - si `defaultEmail` fourni (non vide) → canal `email` +
+ *        champ email pré-rempli ;
+ *      - sinon si `defaultPhoneE164` fourni (non vide) → canal
+ *        `phone` + champ téléphone pré-rempli ;
+ *      - sinon → canal `email` + champs vides (défaut).
+ *
+ *    **Cas d'usage** — la page `/login` reçoit `?email=...` ou
+ *    `?phone=...` dans les redirects post-verify-contact
+ *    (`useVerify`, `useVerifyContactLink`). Le formulaire arrive
+ *    avec le bon canal et le bon contact déjà sélectionnés : plus
+ *    besoin de retaper.
+ *
+ *    **Lazy init** — les valeurs ne sont lues qu'AU MOUNT (via
+ *    `useState(() => …)`). Un changement de prop sans remount
+ *    (impossible en pratique — chaque navigation remonte le flow)
+ *    est ignoré. Pas d'écrasement de la saisie utilisateur.
+ *
+ * ⚠️ **`defaultEmail` prioritaire sur `defaultPhoneE164`** — si les
+ *    deux sont fournis non vides, le canal email gagne. Design :
+ *    l'email est le canal par défaut historique.
+ *
+ * ⚠️ **Valeurs trimmées** — les espaces superflus sont supprimés
+ *    (`defaultEmail.trim()`). Une valeur vide (`''`) est traitée
+ *    comme absente → pas de pré-remplissage.
  *
  * ⚠️ **Forgot-password à côté du label** — la prop `action` de
  *    `<FormField>` rend le lien sur la même ligne que le label
@@ -31,11 +63,10 @@
  *    `children` et apparaît en dessous du bouton (centré). Pas de
  *    `sm:ml-auto` qui pousserait le bouton à droite.
  *
- * ⚠️ **Icône du CTA — flèche par défaut** — `<FormActions>` affiche
- *    `ArrowRight01Icon` (flèche « continuer ») à gauche de
+ * ⚠️ **Icône du CTA — `Login03FreeIcons`** — `<FormActions>` affiche
+ *    `Login03FreeIcons` (icône de connexion) à gauche de
  *    « Se connecter ». Pendant `isPending`, l'icône est remplacée
- *    par un spinner `Loading03Icon`. Aucun `submitIcon` n'est passé
- *    — on utilise le défaut du composant.
+ *    par un spinner `Loading03Icon`.
  *
  * ⚠️ **`submitClassName`** — `h-12 rounded-md text-base font-medium
  *    shadow-sm hover:shadow-md transition-shadow` porté UNIQUEMENT
@@ -49,7 +80,14 @@
  * ⚠️ **Erreurs traduites** — `auth.invalid_credentials` est traduit
  *    selon le canal actuellement sélectionné (email ou téléphone).
  *    `auth.user_disabled` et `auth.user_locked` partagent
- *    `auth.errors.accountUnavailable`. Codes inconnus → message brut.
+ *    `auth.errors.accountUnavailable`. Codes inconnus → message brut
+ *    (pas de clé i18n manquante → pas de crash).
+ *
+ * ⚠️ **Validation locale** — une soumission incomplète affiche les
+ *    erreurs traduites sous les champs concernés et place le focus sur
+ *    le premier champ invalide. L'email est vérifié avec la contrainte
+ *    HTML `type="email"` et le téléphone avec le guard E.164 partagé ;
+ *    le mot de passe est requis mais n'est pas normalisé.
  *
  * ⚠️ **`organization` — `PublicOrganizationLookup`** — utilise
  *    `displayName`, `logoUrl`, `loginHeroText`, `countryCode`
@@ -66,12 +104,14 @@
  *   - `next-intl` (`useTranslations`)
  *   - `@/i18n/navigation` (`Link` — locale-aware)
  *   - `@/components/form/{email,phone,password}-input`
- *   - `@/components/form/{form-field,form-actions,form-error,form-help}`
+ *   - `@/components/form/{form-field,form-actions,form-alert,form-help}`
  *   - `@workspace/ui/components/button` (`Button`)
- *   - `@hugeicons/core-free-icons` (`Mail01Icon`, `SmartPhone01Icon`)
+ *   - `@hugeicons/core-free-icons` (`Login03FreeIcons`, `Mail01Icon`,
+ *     `SmartPhone01Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *   - `@workspace/ui/lib/utils` (`cn`)
+ *   - `next/image` (`Image` — logo org)
  *
  * Utilisé par :
  *   - `features/auth/flows/login-flow.tsx`
@@ -81,7 +121,7 @@
 
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { Login03FreeIcons, Mail01Icon, SmartPhone01Icon } from '@hugeicons/core-free-icons';
@@ -92,13 +132,16 @@ import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 import { EmailInput } from '@/components/form/email-input';
 import { FormActions } from '@/components/form/form-actions';
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { FormField } from '@/components/form/form-field';
 import { FormHelp } from '@/components/form/form-help';
 import { PasswordInput } from '@/components/form/password-input';
 import { PhoneInput } from '@/components/form/phone-input';
 import { Link } from '@/i18n/navigation';
+import { setPendingLoginMethod, useLastLoginMethod } from '@/lib/auth/last-login-method';
 import { ErrorCode } from '@/lib/api/errors';
+import { isE164Phone } from '@/lib/format/phone';
+import { Badge } from '@workspace/ui/components/badge';
 import { cn } from '@workspace/ui/lib/utils';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -117,6 +160,8 @@ import { cn } from '@workspace/ui/lib/utils';
  *    et accessible (`role="tablist"` avec `aria-selected`).
  */
 export type LoginChannel = 'email' | 'phone';
+
+type LoginField = 'email' | 'phone' | 'password';
 
 /**
  * Valeurs remontées par `onSubmit` au flow.
@@ -145,30 +190,84 @@ export interface LoginFormProps {
    *   - `defaultCountry` du `<PhoneInput>` utilise `countryCode`.
    */
   organization?: PublicOrganizationLookup;
+
   /**
    * Callback de soumission (déclenché par `<form onSubmit>`).
    * Le flow traduit en `useLogin().mutate()` + `orgSlug` conditionnel.
    */
   onSubmit: (values: LoginFormValues) => void;
+
   /**
    * Pendant la mutation — désactive le submit, l'input, le switch, et
    * affiche un spinner dans le bouton.
    */
   isPending?: boolean;
+
   /**
    * Message d'erreur (bannière inline au-dessus du switch) OU code
    * backend. `auth.invalid_credentials` est traduit via
    * `auth.errors.*` selon le canal actif. `null` = pas d'erreur.
    */
-  error?: FormErrorValue;
+  error?: FormAlertValue;
+
+  /**
+   * Message de **succès** (bannière verte au-dessus du form). Provient
+   * du flow (`initialNotice` — ex. retour de password-reset).
+   *
+   * ⚠️ **N'est rendu QUE si `error` est null** — la priorité visuelle
+   *    va à l'erreur (`{errorMessage ? <FormAlert error /> : notice ? <FormAlert success /> : null}`).
+   *    Un utilisateur qui arrive avec un `?reset=1` puis commet une
+   *    erreur de saisie ne voit QUE l'erreur.
+   */
+  notice?: string | null;
+
+  /**
+   * Email initial à pré-remplir dans le champ email (canal `email`).
+   *
+   * ⚠️ **Vient de `?email=`** — la page `/login` le lit depuis
+   *    `searchParams` (redirects post-verify-contact). Sert à éviter
+   *    à l'utilisateur de retaper son email après activation.
+   *
+   * ⚠️ **Prioritaire sur `defaultPhoneE164`** — si les deux sont
+   *    fournis non vides, le canal email est sélectionné par défaut.
+   *
+   * ⚠️ **Valeur trimmée** — les espaces superflus sont supprimés.
+   *    Une valeur vide (`''`) est traitée comme absente (pas de
+   *    pré-remplissage, canal email par défaut).
+   *
+   * ⚠️ **Lecture UNIQUE au mount** — via `useState(() => …)`. Un
+   *    changement de prop sans remount est ignoré (protection de la
+   *    saisie utilisateur).
+   */
+  defaultEmail?: string | null;
+
+  /**
+   * Téléphone E.164 initial à pré-remplir dans le champ téléphone
+   * (canal `phone`).
+   *
+   * ⚠️ **Vient de `?phone=`** — la page `/login` le lit depuis
+   *    `searchParams` (redirects post-verify-contact).
+   *
+   * ⚠️ **Ignoré si `defaultEmail` fourni** — le canal email gagne
+   *    la priorité (design : email est le canal par défaut).
+   *
+   * ⚠️ **Format E.164** — avec le `+` initial. Le `<PhoneInput>`
+   *    détecte le pays depuis le préfixe.
+   *
+   * ⚠️ **Valeur trimmée** — idem `defaultEmail`.
+   */
+  defaultPhoneE164?: string | null;
+
   /** Callback qui efface l'erreur affichée. */
   onDismiss?: () => void;
+
   /**
    * Callback « Mot de passe oublié ? ». Reçoit le contact actuellement
    * sélectionné et saisi afin que le flow puisse pré-remplir le
    * formulaire de récupération. Si absent, le lien n'est PAS rendu.
    */
   onForgotPassword?: (contact: { email?: string; phoneE164?: string }) => void;
+
   /**
    * Classe CSS additionnelle sur le `<form>` — utile pour ajuster
    * le spacing ou override le `gap-8` par défaut.
@@ -211,9 +310,13 @@ const CHANNEL_OPTIONS = [
  *    (pas de clé i18n manquante). Voir la logique `errorMessage` dans
  *    le composant.
  */
-const LOGIN_ERROR_TRANSLATION_KEYS: Record<string, 'invalidCredentials' | 'accountUnavailable'> = {
+const LOGIN_ERROR_TRANSLATION_KEYS: Record<
+  string,
+  'invalidCredentials' | 'accountUnavailable' | 'passwordLoginUnavailable'
+> = {
   [ErrorCode.AUTH_USER_DISABLED]: 'accountUnavailable',
   [ErrorCode.AUTH_USER_LOCKED]: 'accountUnavailable',
+  [ErrorCode.AUTH_PASSWORD_LOGIN_UNAVAILABLE]: 'passwordLoginUnavailable',
 };
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -223,7 +326,7 @@ const LOGIN_ERROR_TRANSLATION_KEYS: Record<string, 'invalidCredentials' | 'accou
 /**
  * Formulaire de login — switch Email/Téléphone animé + password.
  *
- * @example Login générique
+ * @example Login générique (pas de prefill)
  *   ```tsx
  *   <LoginForm
  *     onSubmit={(values) => login.mutate(values)}
@@ -233,10 +336,36 @@ const LOGIN_ERROR_TRANSLATION_KEYS: Record<string, 'invalidCredentials' | 'accou
  *   />
  *   ```
  *
- * @example Login org-scoped (avec branding)
+ * @example Prefill email (après verify-contact)
+ *   ```tsx
+ *   // URL: /login?email=amina@example.cm&verified=1
+ *   <LoginForm
+ *     defaultEmail="amina@example.cm"
+ *     onSubmit={(values) => login.mutate(values)}
+ *     isPending={login.isPending}
+ *     error={error}
+ *     notice="Votre compte a été activé. Connectez-vous pour continuer."
+ *   />
+ *   // → canal 'email' sélectionné, champ pré-rempli
+ *   ```
+ *
+ * @example Prefill téléphone (après verify-contact par SMS)
+ *   ```tsx
+ *   // URL: /login?phone=%2B237655000000&verified=1
+ *   <LoginForm
+ *     defaultPhoneE164="+237655000000"
+ *     onSubmit={(values) => login.mutate(values)}
+ *     isPending={login.isPending}
+ *     error={error}
+ *   />
+ *   // → canal 'phone' sélectionné, champ pré-rempli
+ *   ```
+ *
+ * @example Login org-scoped (avec branding + prefill)
  *   ```tsx
  *   <LoginForm
  *     organization={orgLookup}
+ *     defaultEmail="amina@example.cm"
  *     onSubmit={(values) => login.mutate({ ...values, orgSlug: orgLookup.slug })}
  *     isPending={login.isPending}
  *     error={error}
@@ -248,18 +377,57 @@ export function LoginForm({
   onSubmit,
   isPending = false,
   error,
+  notice,
+  defaultEmail,
+  defaultPhoneE164,
   onDismiss,
   onForgotPassword,
   className,
 }: LoginFormProps) {
   const t = useTranslations('auth.login');
   const errorsT = useTranslations('auth.errors');
+  const lastLoginMethod = useLastLoginMethod();
 
   // ── State contrôlé localement ──────────────────────────────────────
-  const [channel, setChannel] = useState<LoginChannel>('email');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  //
+  // ⚠️ **Lazy initializers** — les valeurs `defaultEmail` /
+  //    `defaultPhoneE164` ne sont lues qu'AU MOUNT. Un re-render
+  //    avec des props changées est IGNORÉ (protection de la saisie
+  //    utilisateur). En pratique, chaque navigation remonte le
+  //    `LoginFlow` donc le mount se fait bien à chaque changement
+  //    d'URL.
+  //
+  // ⚠️ **Priorité `defaultEmail` > `defaultPhoneE164`** — si les
+  //    deux sont fournis non vides, le canal email gagne (design :
+  //    email est le canal par défaut).
+  //
+  // ⚠️ **Trim au mount** — `defaultEmail.trim()` supprime les
+  //    espaces superflus (copier-coller depuis un mail). Une valeur
+  //    vide (`''`) est traitée comme absente.
+  const [channel, setChannel] = useState<LoginChannel>(() => {
+    if (defaultEmail?.trim()) return 'email';
+    if (defaultPhoneE164?.trim()) return 'phone';
+    return 'email';
+  });
+  const [email, setEmail] = useState(() => defaultEmail?.trim() ?? '');
+  const [phone, setPhone] = useState(() => defaultPhoneE164?.trim() ?? '');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<LoginField, string>>>({});
+  const [showSlowLoginMessage, setShowSlowLoginMessage] = useState(false);
+
+  useEffect(() => {
+    if (!isPending) return;
+
+    const timeout = window.setTimeout(() => setShowSlowLoginMessage(true), 10_000);
+    return () => window.clearTimeout(timeout);
+  }, [isPending]);
+
+  const handleChannelChange = (next: LoginChannel) => {
+    if (next === channel) return;
+    onDismiss?.();
+    setChannel(next);
+    setFieldErrors((current) => ({ password: current.password }));
+  };
 
   // ── Résolution du message d'erreur ────────────────────────────────
   // 1. Les identifiants invalides utilisent le message du canal actif.
@@ -275,18 +443,55 @@ export function LoginForm({
       : null;
   const errorMessage =
     typeof error === 'string' && errorKey && errorsT.has(errorKey) ? errorsT(errorKey) : error;
-
-  // ── Validation côté client minimale ───────────────────────────────
-  // Uniquement : password non vide + champ canal non vide.
-  // La vraie validation (format email, format E.164) est backend.
-  const canSubmit =
-    password.length > 0 &&
-    ((channel === 'email' && email.length > 0) || (channel === 'phone' && phone.length > 0));
+  const activeAlert = errorMessage
+    ? { key: 'error', alert: errorMessage, variant: 'error' as const, onDismiss }
+    : notice
+      ? { key: 'notice', alert: notice, variant: 'success' as const }
+      : null;
 
   // ── Soumission ────────────────────────────────────────────────────
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSubmit || isPending) return;
+
+    if (isPending) return;
+
+    const errors: Partial<Record<LoginField, string>> = {};
+    if (channel === 'email') {
+      const emailInput = e.currentTarget.querySelector<HTMLInputElement>('#login-email');
+      if (!email.trim()) {
+        errors.email = errorsT('requiredField');
+      } else if (emailInput?.validity.typeMismatch) {
+        errors.email = errorsT('invalidEmail');
+      }
+    } else if (!phone.trim()) {
+      errors.phone = errorsT('requiredField');
+    } else if (!isE164Phone(phone)) {
+      errors.phone = errorsT('invalidPhone');
+    }
+
+    if (!password) errors.password = errorsT('requiredField');
+    setFieldErrors(errors);
+
+    const firstInvalidField: LoginField | undefined =
+      channel === 'email'
+        ? errors.email
+          ? 'email'
+          : errors.password
+            ? 'password'
+            : undefined
+        : errors.phone
+          ? 'phone'
+          : errors.password
+            ? 'password'
+            : undefined;
+
+    if (firstInvalidField) {
+      e.currentTarget.querySelector<HTMLInputElement>(`#login-${firstInvalidField}`)?.focus();
+      return;
+    }
+
+    setShowSlowLoginMessage(false);
+    setPendingLoginMethod(channel);
     onSubmit(
       channel === 'email' ? { email: email.trim(), password } : { phoneE164: phone, password },
     );
@@ -332,14 +537,36 @@ export function LoginForm({
         )}
       </header>
 
-      {/* ── Erreur inline ────────────────────────────────────────────── */}
+      {/* ── Bannière ALERTE (erreur OU notice) ─────────────────────────
+       * ⚠️ Priorité : erreur > notice. Un utilisateur qui voit une
+       *    erreur ne voit pas la notice résiduelle (`?reset=1`). */}
       <AnimatePresence initial={false}>
-        {errorMessage && <FormError error={errorMessage} onDismiss={onDismiss} />}
+        {activeAlert && (
+          <motion.div
+            key={activeAlert.key}
+            initial={{ height: 0, opacity: 0, y: -6 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-2rem' }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert
+              alert={activeAlert.alert}
+              variant={activeAlert.variant}
+              onDismiss={activeAlert.onDismiss}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* ── Switch canal ─────────────────────────────────────────────── */}
       <div className="space-y-2">
-        <ChannelSwitch value={channel} onChange={setChannel} disabled={isPending} />
+        <ChannelSwitch value={channel} onChange={handleChannelChange} disabled={isPending} />
         <FormHelp>{t('channelHint')}</FormHelp>
       </div>
 
@@ -354,27 +581,59 @@ export function LoginForm({
             transition={{ duration: 0.15, ease: 'easeOut' }}
           >
             {channel === 'email' ? (
-              <FormField id="login-email" label={t('email.label')} required>
+              <FormField
+                id="login-email"
+                label={t('email.label')}
+                required
+                variant="underline"
+                error={fieldErrors.email}
+                action={
+                  lastLoginMethod === 'email' ? (
+                    <Badge variant="secondary">{t('lastUsed')}</Badge>
+                  ) : undefined
+                }
+              >
                 <EmailInput
                   id="login-email"
+                  name="email"
                   value={email}
-                  onChange={setEmail}
+                  onChange={(value) => {
+                    setEmail(value);
+                    setFieldErrors((current) => ({ ...current, email: undefined }));
+                  }}
                   placeholder={t('email.placeholder')}
                   autoComplete="username"
                   disabled={isPending}
                   required
+                  error={fieldErrors.email}
                 />
               </FormField>
             ) : (
-              <FormField id="login-phone" label={t('phone.label')} required>
+              <FormField
+                id="login-phone"
+                label={t('phone.label')}
+                required
+                variant="underline"
+                error={fieldErrors.phone}
+                action={
+                  lastLoginMethod === 'phone' ? (
+                    <Badge variant="secondary">{t('lastUsed')}</Badge>
+                  ) : undefined
+                }
+              >
                 <PhoneInput
                   id="login-phone"
+                  name="phoneE164"
                   value={phone}
-                  onChange={setPhone}
+                  onChange={(value) => {
+                    setPhone(value);
+                    setFieldErrors((current) => ({ ...current, phone: undefined }));
+                  }}
                   defaultCountry={organization?.countryCode ?? 'CM'}
                   placeholder={t('phone.placeholder')}
                   disabled={isPending}
                   required
+                  error={fieldErrors.phone}
                 />
               </FormField>
             )}
@@ -386,6 +645,7 @@ export function LoginForm({
           id="login-password"
           label={t('password.label')}
           required
+          variant="underline"
           action={
             onForgotPassword && (
               <button
@@ -405,23 +665,29 @@ export function LoginForm({
         >
           <PasswordInput
             id="login-password"
+            name="password"
+
             value={password}
-            onChange={setPassword}
+            onChange={(value) => {
+              setPassword(value);
+              setFieldErrors((current) => ({ ...current, password: undefined }));
+            }}
             autoComplete="current-password"
             placeholder={t('password.placeholder')}
             disabled={isPending}
+            required
+            error={fieldErrors.password}
           />
         </FormField>
       </div>
 
       {/* ── Actions — CTA full-width + lien inscription en dessous ────
-       *  L'icône flèche (ArrowRight01Icon) est le défaut de FormActions,
-       *  remplacée par un spinner pendant `isPending`. */}
+       *  L'icône Login03FreeIcons est remplacée par un spinner
+       *  pendant `isPending`. */}
       <FormActions
         submitLabel={t('submit')}
         pendingLabel={t('submitting')}
         isPending={isPending}
-        disabled={!canSubmit}
         fullWidth
         submitIcon={Login03FreeIcons}
         submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
@@ -436,6 +702,23 @@ export function LoginForm({
           </Link>
         </p>
       </FormActions>
+
+      <AnimatePresence initial={false}>
+        {isPending && showSlowLoginMessage && (
+          <motion.div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            initial={{ height: 0, opacity: 0, y: -4 }}
+            animate={{ height: 'auto', opacity: 1, y: 0 }}
+            exit={{ height: 0, opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="text-muted-foreground -mt-5 overflow-hidden text-center text-sm"
+          >
+            <p className="py-1">{t('longWait')}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ── Footnote sécurité ───────────────────────────────────────── */}
       <p className="text-muted-foreground/70 text-center text-xs">{t('securityNotice')}</p>
@@ -480,9 +763,9 @@ interface ChannelSwitchProps {
  *    qui gère l'animation du champ (email → phone), pas ce composant.
  *    Le switch lui-même n'anime QUE son indicateur.
  *
- * ⚠️ **Pill `rounded-full`** — le conteneur `bg-muted` et l'indicateur
- *    partagent `rounded-full`. Cohérent avec les inputs (`h-12
- *    rounded-full`) et le CTA du form.
+ * ⚠️ **Pill `rounded-md`** — le conteneur `bg-muted` et l'indicateur
+ *    partagent `rounded-md`. Cohérent avec les inputs (`h-12
+ *    rounded-md`) et le CTA du form.
  *
  * ⚠️ **Icônes toujours visibles** — `Mail01Icon` / `SmartPhone01Icon`
  *    à gauche du label, colorées selon l'état actif (`text-foreground`

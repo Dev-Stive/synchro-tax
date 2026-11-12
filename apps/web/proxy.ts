@@ -73,12 +73,12 @@ import { routing } from './i18n/routing';
  *
  * ⚠️ **Seuls ces préfixes** sont redirigés vers `/login` en cas
  *    d'absence de cookie. Tous les autres passent (login, register,
- *    password-reset, mfa, verify-contact, landing, marketplace, etc.).
+ *    password-reset, mfa, verify, landing, marketplace, etc.).
  *
  * ⚠️ **Pas de préfixe `/login`** — `/login` et `/login/<slug>` sont
  *    des points d'entrée PUBLICS. Y rediriger créerait une boucle.
  */
-const PROTECTED_PREFIXES = ['/o', '/me', '/platform'] as const;
+const PROTECTED_PREFIXES = ['/o', '/me', '/admin', '/dashboard'] as const;
 
 /**
  * Middleware next-intl — instance créée une fois au module load.

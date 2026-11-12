@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { organizationPath } from '@/lib/utils/organization-path';
 
 interface Preview {
   organizationId: string;
@@ -62,17 +63,17 @@ export default function InvitationAcceptPage({ params }: Props) {
       }
       if (!res.ok) throw new Error(`accept: ${res.status}`);
       const body = (await res.json()) as {
-        kind: string;
+        kind: 'staff' | 'customer' | 'supplier';
         organizationSlug: string | null;
         organizationId: string;
       };
-      if (body.kind === 'staff') {
-        router.push(`/${params.locale}/o/${body.organizationId}/dashboard`);
-      } else if (body.organizationSlug) {
-        router.push(`/${params.locale}/portal/${body.organizationSlug}`);
-      } else {
-        router.push(`/${params.locale}/me/organizations`);
-      }
+      router.push(
+        `/${params.locale}${organizationPath({
+          id: body.organizationId,
+          kind: body.kind,
+          slug: body.organizationSlug,
+        })}`,
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {

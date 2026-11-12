@@ -10,16 +10,21 @@
  *      - un `id` obligatoire (a11y : `htmlFor` + `aria-describedby`
  *        + `aria-invalid`) ;
  *      - un indicateur `required` (astérisque) ;
+ *      - **un slot `help`** — ReactNode près du label (par exemple une
+ *        aide contextuelle ouvrant un Dialog ou un Drawer) ;
  *      - **un slot `action`** — ReactNode rendu à droite du label sur
  *        la même ligne (`flex justify-between`). Lien forgot-password,
  *        bouton « Générer », badge « Recommandé »… ;
  *      - priorité erreur > description (jamais les deux en même temps) ;
- *      - `data-invalid` propagé pour le styling conditionnel.
+ *      - `data-invalid` propagé pour le styling conditionnel ;
+ *      - les variantes `default` (rendu historique) et `underline` ;
+ *      - la disposition `inline`, qui aligne label et contrôle sur
+ *        deux colonnes à partir du breakpoint medium.
  *
  * ⚠️ **`action` — aligné baseline** — le wrapper du label utilise
  *    `items-baseline` (pas `items-center`), donc un lien texte de taille
- *    `text-xs` s'aligne visuellement sur la ligne de base du label
- *    `text-sm`. Un `<Button>` de taille icône serait désaligné — préférer
+ *    `text-sm` s'aligne visuellement sur la ligne de base du label
+ *    `text-base`. Un `<Button>` de taille icône serait désaligné — préférer
  *    un lien texte pour `action`.
  *
  * ⚠️ **SSR-safe** — pas de `'use client'` (pas de state, pas de hooks).
@@ -47,28 +52,35 @@ import { cn } from '@workspace/ui/lib/utils';
 export interface FormFieldProps {
   /** ID unique — utilisé par `<label htmlFor>` + `aria-describedby`. */
   id: string;
-  /** Label affiché au-dessus de l'input. */
+  /** Libellé du champ, placé au-dessus ou à gauche selon `layout`. */
   label?: string;
-  /** Texte d'aide affiché sous l'input (remplacé par `error` si fourni). */
-  description?: string;
+  /** Description inline affichée sous l'input (remplacée par `error` si fourni). */
+  description?: ReactNode;
   /** Message d'erreur — remplace `description` et active `data-invalid`. */
   error?: string;
   /** Si `true`, affiche un astérisque rouge à côté du label. */
   required?: boolean;
   /**
    * Slot action à droite du label — typiquement un lien texte
-   * (`<button className="text-primary text-xs hover:underline">`).
+   * (`<button className="text-primary text-sm hover:underline">`).
    * Rendu dans un `flex justify-between` avec le label.
    */
   action?: ReactNode;
+  /** Slot d'aide contextuelle affiché près du label. */
+  help?: ReactNode;
   /** L'input à rendre (Input, PasswordInput, SelectField, etc.). */
   children: ReactNode;
   /** Classe CSS additionnelle sur le wrapper `Field`. */
   className?: string;
+  /** Style des contrôles — `default` conserve le rendu historique. */
+  variant?: 'default' | 'underline';
+  /** Disposition du libellé et du contrôle — `inline` passe en deux colonnes sur desktop. */
+  layout?: 'stacked' | 'inline';
 }
 
 /**
- * Wrapper de champ de formulaire réutilisable avec slot `action`.
+ * Wrapper de champ de formulaire réutilisable avec slots `help` et
+ * `action`, description inline et variante visuelle.
  *
  * @example Champ simple
  *   ```tsx
@@ -87,13 +99,37 @@ export interface FormFieldProps {
  *       <button
  *         type="button"
  *         onClick={onForgotPassword}
- *         className="text-primary text-xs font-medium hover:underline underline-offset-4"
+ *         className="text-primary text-sm font-medium hover:underline underline-offset-4"
  *       >
  *         Mot de passe oublié ?
  *       </button>
  *     }
  *   >
  *     <PasswordInput id="password" value={password} onChange={setPassword} />
+ *   </FormField>
+ *   ```
+ *
+ * @example Description riche et champ souligné
+ *   ```tsx
+ *   <FormField
+ *     id="website"
+ *     label="Site web"
+ *     description={<>Incluez le préfixe <code>https://</code>.</>}
+ *     help={
+ *       <FormHelpDialog title="URL du site" triggerLabel="À propos de l'URL">
+ *         Adresse publique de votre site.
+ *       </FormHelpDialog>
+ *     }
+ *     variant="underline"
+ *   >
+ *     <Input id="website" />
+ *   </FormField>
+ *   ```
+ *
+ * @example Champ compact avec libellé à gauche
+ *   ```tsx
+ *   <FormField id="country" label="Pays" layout="inline" variant="underline">
+ *     <CountrySelect />
  *   </FormField>
  *   ```
  */
@@ -104,34 +140,81 @@ export function FormField({
   error,
   required = false,
   action,
+  help,
   children,
   className,
+  variant = 'default',
+  layout = 'stacked',
 }: FormFieldProps) {
-  const describedBy = error ? `${id}-error` : description ? `${id}-description` : undefined;
+  const hasDescription =
+    description !== undefined &&
+    description !== null &&
+    description !== false &&
+    description !== '';
+  const describedBy = error ? `${id}-error` : hasDescription ? `${id}-description` : undefined;
 
-  return (
-    <Field className={cn('gap-2', className)} data-invalid={error ? true : undefined}>
-      {label && (
-        <div className="flex items-baseline justify-between gap-2">
-          <FieldLabel htmlFor={id} className="text-sm font-medium">
-            {label}
-            {required && (
-              <span className="text-destructive ml-0.5" aria-hidden="true">
-                *
-              </span>
-            )}
-          </FieldLabel>
-          {action && <div className="text-muted-foreground shrink-0 text-xs">{action}</div>}
+  const labelRow = (label || help) && (
+    <div className="flex items-center justify-between gap-2">
+      {help ? (
+        <div className="flex min-w-0 items-center gap-1">
+          {label && (
+            <FieldLabel htmlFor={id} className="text-base font-medium">
+              {label}
+              {required && (
+                <span className="text-destructive ml-0.5" aria-hidden="true">
+                  *
+                </span>
+              )}
+            </FieldLabel>
+          )}
+          {help}
         </div>
+      ) : (
+        <FieldLabel htmlFor={id} className="text-base font-medium">
+          {label}
+          {required && (
+            <span className="text-destructive ml-0.5" aria-hidden="true">
+              *
+            </span>
+          )}
+        </FieldLabel>
       )}
+      {action && <div className="text-muted-foreground shrink-0 text-sm">{action}</div>}
+    </div>
+  );
 
+  const control = (
+    <div className="min-w-0 space-y-2">
       <div aria-describedby={describedBy}>{children}</div>
-
-      {description && !error && (
+      {hasDescription && !error && (
         <FieldDescription id={`${id}-description`}>{description}</FieldDescription>
       )}
-
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+    </div>
+  );
+
+  return (
+    <Field
+      className={cn(
+        'gap-2',
+        layout === 'inline' &&
+          'md:grid md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:items-start md:gap-x-6',
+        className,
+      )}
+      data-invalid={error ? true : undefined}
+      data-variant={variant === 'default' ? undefined : variant}
+    >
+      {layout === 'inline' ? (
+        <>
+          <div className="flex min-h-12 items-center">{labelRow}</div>
+          {control}
+        </>
+      ) : (
+        <>
+          {labelRow}
+          {control}
+        </>
+      )}
     </Field>
   );
 }

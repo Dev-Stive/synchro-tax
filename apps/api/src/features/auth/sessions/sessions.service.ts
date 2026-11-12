@@ -39,6 +39,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 
 import { SessionTokenService } from '../../../auth/session-token.service';
@@ -46,9 +47,11 @@ import type { TenantContext } from '../../../database/tenant-context';
 import type {
   ListSessionsQuery,
   RevokeSessionDto,
+  SetCurrentOrganizationDto,
   SessionResponseDto,
 } from './sessions.dto';
 import { SessionsRepository, type SessionRow } from './sessions.repository';
+import { MyOrganizationsService } from '../../organizations/my-organizations/my-organizations.service';
 
 /**
  * Entrée de `createForUser()` — appelée par `LoginUseCase`.
@@ -75,6 +78,7 @@ export class SessionsService {
   constructor(
     private readonly repo: SessionsRepository,
     private readonly sessionToken: SessionTokenService,
+    private readonly myOrganizations: MyOrganizationsService,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -97,6 +101,96 @@ export class SessionsService {
   ): Promise<SessionResponseDto[]> {
     const rows = await this.repo.listForUser(ctx, userId, query.includeRevoked);
     return rows.map((row) => this.toResponse(row, currentSessionId));
+  }
+
+  /**
+   * Enregistre l'organisation active sur la session courante après avoir
+   * vérifié que l'utilisateur y a toujours accès.
+   *
+   * @throws UnauthorizedException si aucune session courante n'est fournie.
+   * @throws NotFoundException si l'organisation est inaccessible ou la
+   *         session n'est plus active.
+   */
+  async setCurrentOrganization(
+    ctx: TenantContext,
+    userId: string,
+    currentSessionId: string | null,
+    input: SetCurrentOrganizationDto,
+  ): Promise<SessionResponseDto> {
+    if (!currentSessionId) {
+      throw new UnauthorizedException({
+        type: 'https://guc.cm/errors/auth-session-required',
+        title: 'Session requise',
+        status: 401,
+        code: 'auth.session_required',
+      });
+    }
+
+    const organizations = await this.myOrganizations.list(ctx);
+    if (
+      !organizations.items.some(
+        (organization) => organization.id === input.organizationId,
+      )
+    ) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/organization-not-found',
+        title: 'Organisation introuvable',
+        status: 404,
+        code: 'organization.not_found',
+      });
+    }
+
+    const updated = await this.repo.setCurrentOrganization(
+      ctx,
+      userId,
+      currentSessionId,
+      input.organizationId,
+    );
+    if (!updated) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/auth-session-not-found',
+        title: 'Session ou organisation introuvable',
+        status: 404,
+        detail:
+          'La session courante ou cette organisation n’est plus disponible.',
+        code: 'auth.session_not_found',
+      });
+    }
+    return this.toResponse(updated, currentSessionId);
+  }
+
+  /**
+   * Récupère la préférence d'organisation de l'appareil et l'ignore si
+   * l'utilisateur n'a plus accès à cette organisation.
+   *
+   * @returns L'identifiant accessible, ou `null` sans appareil/préférence.
+   */
+  async findLatestOrganizationForDevice(
+    ctx: TenantContext,
+    userId: string,
+    deviceId: string | null,
+  ): Promise<string | null> {
+    if (!deviceId) return null;
+    const organizationId = await this.repo.findLatestOrganizationForDevice(
+      ctx,
+      userId,
+      deviceId,
+    );
+    if (!organizationId) return null;
+
+    const organizations = await this.myOrganizations.list(ctx);
+    return organizations.items.some(
+      (organization) => organization.id === organizationId,
+    )
+      ? organizationId
+      : null;
+  }
+
+  async countActiveForUser(
+    ctx: TenantContext,
+    userId: string,
+  ): Promise<number> {
+    return this.repo.countActiveForUser(ctx, userId);
   }
 
   // ══════════════════════════════════════════════════════════════════════════

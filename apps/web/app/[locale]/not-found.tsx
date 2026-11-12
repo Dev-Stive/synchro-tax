@@ -56,9 +56,9 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { FileNotFoundIcon, Home01Icon, LifeBuoy } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
-import { CompactFooter } from '@/components/layout/compact-footer';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@workspace/ui/lib/utils';
+import { AppFooter } from '@/components/layout/app-footer';
 
 // ════════════════════════════════════════════════════════════════════════════
 // ANIMATION VARIANTS
@@ -199,7 +199,7 @@ export default function LocaleNotFound() {
       {/* ══════════════════════════════════════════════════════════════
        *  FOOTER COMPACT
        * ══════════════════════════════════════════════════════════════ */}
-      <CompactFooter />
+      <AppFooter variant="compact" />
     </div>
   );
 }

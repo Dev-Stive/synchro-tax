@@ -2,8 +2,8 @@
  * Rôle : Route handler Next.js **cible de la redirection OAuth** —
  * appelée par le navigateur après un login OAuth réussi (302 backend
  * → `OAUTH_SUCCESS_REDIRECT_URI`). Lit le cookie `guc_session` posé par
- * le backend, résout la locale + l'organisation primaire de
- * l'utilisateur, puis redirige vers `/{locale}/o/{orgId}/dashboard`.
+ * le backend, résout la locale, puis redirige vers
+ * `/{locale}/dashboard`.
  *
  * **⚠️ POURQUOI PAS DE HOOK ICI — décision architecturale**
  *
@@ -39,9 +39,9 @@
  *       `302` vers `${WEB_PUBLIC_URL}/api/auth/callback`
  *    5. Navigateur → `GET /api/auth/callback` avec
  *       `Cookie: guc_session=...` (cookie déjà posé par le navigateur)
- *    6. **Ce handler** lit le cookie, fetch `/v1/me` + `/v1/me/organizations`
- *       via `serverFetchRaw` (cookie auto-forwardé), résout
- *       `{locale, orgId}`, `303` vers `/{locale}/o/{orgId}/dashboard`
+ *    6. **Ce handler** lit le cookie, fetch `/v1/me` via
+ *       `serverFetchRaw` (cookie auto-forwardé), résout la locale,
+ *       puis redirige vers `/{locale}/dashboard`
  *
  * **⚠️ PRE-REQUIS BACKEND — `Domain=.guc.cm` sur le Set-Cookie**
  *
@@ -64,9 +64,8 @@
  *    suivantes. Vérifier `apps/api/src/features/auth/oauth/` côté
  *    backend.
  *
- * **3 cas terminaux** (tous gérés par ce handler) :
- *   - `/{locale}/o/{orgId}/dashboard` — succès (user a ≥ 1 org)
- *   - `/{locale}/me/organizations`  — succès mais 0 org
+ * **2 cas terminaux** (tous gérés par ce handler) :
+ *   - `/{locale}/dashboard` — succès, liste complète ou état sans org
  *   - `/{locale}/login?oauth_error=<code>` — échec
  *
  * **Codes `oauth_error`** émis par ce handler :
@@ -78,41 +77,34 @@
  * ⚠️ **Ce handler NE FAIT QUE la redirection finale** — il ne pose PAS
  *    de cookie (backend déjà fait), ne crée PAS de session (déjà créée),
  *    ne vérifie PAS d'OAuth (déjà échangé). Uniquement :
- *    `cookie → fetch backend → redirect localisé`.
+ *    `cookie → fetch profil backend → redirect localisé`.
  *
  * ⚠️ **Idempotent** — peut être appelé plusieurs fois (retry navigateur,
- *    double redirect, F5) sans effet de bord. Chaque appel refait les
- *    2 fetches et redirige vers la même destination.
+ *    double redirect, F5) sans effet de bord. Chaque appel refait le
+ *    fetch profil et redirige vers la même destination.
  *
  * ⚠️ **Utilise `serverFetchRaw`** (pas `fetch` inline) — bénéfices :
  *    `API.internalUrl` (Docker interne), timeout 15s, cookie httpOnly
  *    auto-forwardé via `cookies()`, normalisation des erreurs réseau
  *    en `ApiError` (mais on catch tout → redirect `oauth_error=unexpected`).
  *
- * ⚠️ **Utilise les constantes `routes.ts`** — `authPaths`, `mePaths`,
- *    `orgPaths`. Aucun path hardcodé dans les `NextResponse.redirect()`.
- *    Un changement d'arborescence (ex. `/o/:id/dashboard` →
- *    `/orgs/:id/dashboard`) ne touche QUE `routes.ts`.
+ * ⚠️ **Utilise les constantes `routes.ts`** — `authPaths` et `mePaths`.
+ *    Aucun path hardcodé dans les `NextResponse.redirect()`.
  *
- * ⚠️ **Types contractuels** — `MeControllerProfileResponse` et
- *    `MyOrganizationsControllerListResponse` importés de
- *    `@workspace/contracts`. Le jour où le backend ajoute un champ à
- *    `UserResponse` ou `MyOrganizationItemDto`, `pnpm contracts:all`
- *    le propage sans toucher à ce fichier.
+ * ⚠️ **Type contractuel** — `MeControllerProfileResponse` provient de
+ *    `@workspace/contracts`; il fournit la locale serveur.
  *
  * Dépend de :
  *   - `next/server` (`NextResponse`, `NextRequest`)
- *   - `@workspace/contracts` (`MeControllerProfileResponse`,
- *     `MyOrganizationsControllerListResponse`)
+ *   - `@workspace/contracts` (`MeControllerProfileResponse`)
  *   - `@/i18n/routing` (`routing`, `Locale` — source de vérité des
  *     locales routables par next-intl)
  *   - `@/lib/api/server` (`serverFetchRaw` — cookie auto-forwardé)
  *   - `@/lib/constants/config` (`COOKIE` — nom du cookie)
- *   - `@/lib/constants/routes` (`authPaths`, `mePaths`, `orgPaths`)
+ *   - `@/lib/constants/routes` (`authPaths`, `mePaths`)
  *
- * Backend endpoints consommés :
- *   - `GET /v1/me`               → `MeControllerProfileResponse`
- *   - `GET /v1/me/organizations` → `MyOrganizationsControllerListResponse`
+ * Backend endpoint consommé :
+ *   - `GET /v1/me` → `MeControllerProfileResponse`
  *
  * Migration d'origine :
  *   - `0002_identity` (users.locale, user_sessions)
@@ -121,15 +113,12 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 
-import type {
-  MeControllerProfileResponse,
-  MyOrganizationsControllerListResponse,
-} from '@workspace/contracts';
+import type { MeControllerProfileResponse } from '@workspace/contracts';
 
 import { type Locale, routing } from '@/i18n/routing';
 import { serverFetchRaw } from '@/lib/api/server';
 import { COOKIE } from '@/lib/constants/config';
-import { authPaths, mePaths, orgPaths } from '@/lib/constants/routes';
+import { authPaths, dashboardPaths } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
@@ -158,11 +147,10 @@ const REDIRECT_STATUS = 303;
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Traite le retour OAuth : lit le cookie, résout locale + org, redirige.
+ * Traite le retour OAuth : lit le cookie, résout la locale, redirige.
  *
  * @param request - Requête Next.js (contient `cookies` + `url`).
- * @returns `NextResponse` 303 vers `/{locale}/o/{orgId}/dashboard`
- *          (ou fallback selon les cas).
+ * @returns `NextResponse` 303 vers `/{locale}/dashboard`.
  *
  * **Ne throw jamais** — toutes les erreurs (réseau backend, cookie
  * invalide, réponse malformée) sont traduites en redirect 303 vers
@@ -199,10 +187,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // ⚠️ **`Promise.all`** — les 2 appels sont indépendants → latence
   //    totale = max(me, orgs) au lieu de me + orgs. Gain ~50ms typique.
   try {
-    const [meRes, orgsRes] = await Promise.all([
-      serverFetchRaw('/v1/me'),
-      serverFetchRaw('/v1/me/organizations'),
-    ]);
+    const meRes = await serverFetchRaw('/v1/me');
 
     // ── 3. Vérifier /v1/me ────────────────────────────────────────────
     if (!meRes.ok) {
@@ -225,37 +210,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const me = (await meRes.json()) as MeControllerProfileResponse;
     const locale: Locale = isLocale(me.locale) ? me.locale : FALLBACK_LOCALE;
 
-    // ── 4. Vérifier /v1/me/organizations ──────────────────────────────
-    if (!orgsRes.ok) {
-      // User connecté mais impossible de lister ses orgs — fallback
-      // vers la page de gestion des orgs (moins grave que login).
-      return this_redirect(request, this_localized(locale, mePaths.organizations));
-    }
-
-    /**
-     * ⚠️ **Types contractuels** — `MyOrganizationsControllerListResponse`
-     *    est l'alias de `ListMyOrganizationsResponseDto`. `items` est
-     *    requis par le contrat, mais on défend avec `Array.isArray()`
-     *    au cas où l'API retournerait un body malformé.
-     */
-    const orgs = (await orgsRes.json()) as MyOrganizationsControllerListResponse;
-    const items = Array.isArray(orgs.items) ? orgs.items : [];
-
-    // ── 5. Choisir l'org de destination ───────────────────────────────
-    //
-    // Préférence :
-    //   1. Première org où l'user est `staff` (backoffice).
-    //   2. Sinon, première org (customer/supplier — portail client).
-    //   3. Sinon (0 org), page de gestion des orgs (créer/rejoindre).
-    const staffOrg = items.find((o) => o.kind === 'staff');
-    const targetOrg = staffOrg ?? items[0];
-
-    if (targetOrg) {
-      return this_redirect(request, this_localized(locale, orgPaths(targetOrg.id).dashboard));
-    }
-
-    // ── 6. Aucune org — rediriger vers la page de gestion ─────────────
-    return this_redirect(request, this_localized(locale, mePaths.organizations));
+    // ── 4. Ouvrir la liste complète des organisations ────────────────
+    // La page de destination charge elle-même la liste; ne pas choisir
+    // arbitrairement une seule organisation pendant le callback.
+    return this_redirect(request, this_localized(locale, dashboardPaths.home));
   } catch {
     // Erreur réseau/timeout/JSON invalide — jamais de crash, toujours
     // un redirect vers login avec message d'erreur générique.

@@ -1,6 +1,25 @@
 {
   "common": {
     "appName": "GUC",
+    "authTransitions": {
+      "loginSuccess": "تم تسجيل الدخول. جارٍ تجهيز مساحة العمل…",
+      "mfaRequired": "المصادقة الثنائية مطلوبة. جارٍ فتح صفحة التحقق…",
+      "accountActivationRequired": "يجب تفعيل الحساب. جارٍ فتح صفحة التحقق…",
+      "accountCreated": "تم إنشاء الحساب. جارٍ فتح صفحة التحقق…",
+      "contactVerified": "تم التحقق من جهة الاتصال. جارٍ الانتقال إلى تسجيل الدخول…",
+      "resetCodeVerified": "تم التحقق من الرمز. جارٍ المتابعة…",
+      "passwordUpdated": "تم تحديث كلمة المرور. جارٍ الانتقال إلى تسجيل الدخول…",
+      "redirectingToSignIn": "جارٍ الانتقال إلى تسجيل الدخول…",
+      "redirectingToPasswordReset": "جارٍ الرجوع إلى طلب إعادة تعيين كلمة المرور…"
+    },
+    "stepForm": {
+      "overallLabel": "معالج خطوة بخطوة",
+      "stepOf": "الخطوة {current} من {total}",
+      "back": "رجوع",
+      "next": "متابعة",
+      "finish": "إنهاء",
+      "submitting": "جارٍ الحفظ…"
+    },
     "passwordInput": {
       "showPassword": "إظهار كلمة المرور",
       "hidePassword": "إخفاء كلمة المرور",
@@ -11,7 +30,7 @@
         "strong": "قوية"
       },
       "rules": {
-        "minimumLength": "12 حرفًا على الأقل",
+        "minimumLength": "8 أحرف على الأقل",
         "uppercase": "حرف كبير واحد",
         "lowercase": "حرف صغير واحد",
         "number": "رقم واحد",
@@ -19,6 +38,7 @@
       }
     },
     "theme": {
+      "label": "المظهر",
       "light": "فاتح",
       "dark": "داكن",
       "system": "النظام"
@@ -69,7 +89,8 @@
         "features": "الميزات",
         "marketplace": "السوق",
         "profile": "ملفي الشخصي",
-        "organizations": "مؤسساتي",
+        "organizations": "المؤسسات",
+        "users": "المستخدمون",
         "consents": "موافقاتي",
         "preferences": "التفضيلات",
         "register": "إنشاء حساب",
@@ -83,18 +104,439 @@
         "terms": "شروط الاستخدام",
         "privacy": "الخصوصية"
       },
-      "brandDescription": "Guichet Unique du Contribuable — المنصة الوطنية لدافعي الضرائب تحت إشراف وزارة المالية والمديرية العامة للضرائب في الكاميرون.",
-      "taxCodeBadge": "CGI 2025",
-      "securityBadge": "ANTIC SECURED",
+      "brandDescription": "الشباك الموحد للمكلفين بالضرائب — المنصة الوطنية لدافعي الضرائب تحت إشراف وزارة المالية والمديرية العامة للضرائب في الكاميرون.",
+      "taxCodeBadge": "المدونة العامة للضرائب (CGI) لعام 2025",
+      "securityBadge": "مؤمَّن من ANTIC",
       "contactTitle": "دعم وزارة المالية",
       "freePhone": "8200 (مجاني)",
       "nationalIdentity": "جمهورية الكاميرون · سيماك"
+    },
+    "actions": {
+      "add": "إضافة",
+      "back": "رجوع",
+      "cancel": "إلغاء",
+      "close": "إغلاق",
+      "confirm": "تأكيد",
+      "continue": "متابعة",
+      "create": "إنشاء",
+      "delete": "حذف",
+      "edit": "تعديل",
+      "filter": "تصفية",
+      "next": "التالي",
+      "refresh": "تحديث",
+      "reset": "إعادة تعيين",
+      "save": "حفظ",
+      "search": "بحث",
+      "submit": "إرسال",
+      "view": "عرض"
+    },
+    "fields": {
+      "email": "عنوان البريد الإلكتروني",
+      "name": "الاسم",
+      "phone": "رقم الهاتف",
+      "required": "مطلوب"
+    },
+    "states": {
+      "empty": "لا توجد نتائج",
+      "error": "حدث خطأ.",
+      "loading": "جارٍ التحميل…",
+      "notAvailable": "غير متاح",
+      "success": "تمت العملية بنجاح."
+    },
+    "table": {
+      "actions": "الإجراءات",
+      "itemsPerPage": "العناصر في كل صفحة",
+      "noResults": "لا توجد عناصر لعرضها.",
+      "page": "الصفحة {current} من {total}",
+      "pagination": "ترقيم الصفحات",
+      "rowsSelected": "{count, plural, one {تم تحديد عنصر واحد} other {تم تحديد # عنصرًا}}"
+    },
+    "accessibility": {
+      "close": "إغلاق",
+      "language": "اختيار اللغة",
+      "mainNavigation": "التنقل الرئيسي",
+      "openMenu": "فتح القائمة",
+      "skipToContent": "الانتقال إلى المحتوى"
     }
   },
   "organizations": {
+    "selectOrganization": "فتح مساحة عمل {organization}",
+    "viewer": {
+      "sectionLabel": "قائمة المؤسسات",
+      "viewGroupLabel": "طريقة عرض المؤسسات",
+      "viewGrid": "عرض المؤسسات في شبكة",
+      "viewGridShort": "شبكة",
+      "viewTable": "عرض المؤسسات في قائمة",
+      "viewTableShort": "قائمة",
+      "searchPlaceholder": "البحث عن مؤسسات…",
+      "searchLabel": "البحث عن مؤسسات",
+      "refresh": "تحديث قائمة المؤسسات",
+      "noResults": "لا توجد نتائج",
+      "noResultsDescription": "لا توجد مؤسسة تطابق «{query}».",
+      "clearSearch": "مسح البحث",
+      "group": {
+        "staff": "داخلية",
+        "customer": "عميل",
+        "supplier": "مورد"
+      }
+    },
+    "welcome": {
+      "sectionLabel": "نظرة عامة على المؤسسات",
+      "eyebrowOnboarding": "الخطوة الأولى",
+      "eyebrowDashboard": "مساحة العمل",
+      "greeting": "{count, plural, =0 {مؤسساتك} =1 {مؤسستك} other {مؤسساتك وعددها #}}",
+      "emptyTitle": "مرحبًا بك في مساحة دافع الضرائب",
+      "emptySubtitle": "أنشئ مؤسستك لبدء إدارة أنشطتك والوصول إلى مساحتك.",
+      "subtitle": "هذه هي المؤسسات التي يمكنك الوصول إليها.",
+      "stats": {
+        "staff": "داخلية",
+        "customer": "عميل",
+        "supplier": "مورد"
+      },
+      "ctaCreateAria": "إنشاء مؤسسة جديدة",
+      "ctaCreate": "إنشاء مؤسسة"
+    },
+    "dashboard": {
+      "eyebrow": "مساحة العمل",
+      "subtitle": "{count, plural, =0 {لا توجد مؤسسات} =1 {مؤسسة واحدة متاحة} other {# مؤسسات متاحة}}",
+      "initialLoading": "جارٍ تحميل مساحاتك…",
+      "initialLoadingDescription": "نتحقق من صلاحياتك ونجهّز لوحة التحكم.",
+      "longLoading": "يستغرق التحميل وقتًا أطول من المتوقع",
+      "retryingConnection": "نعيد محاولة الاتصال بالخدمة تلقائيًا. أبقِ هذه الصفحة مفتوحة أثناء إعادة المحاولة.",
+      "connectionHint": "تحقق من اتصالك بالإنترنت وحاول مرة أخرى. إذا استمرت المشكلة، فقد تكون الخدمة غير متاحة مؤقتًا.",
+      "loadErrorTitle": "مساحاتك غير متاحة بعد",
+      "loadErrorDescription": "تعذّر الاتصال بالخدمة حاليًا. تحقق من اتصالك ثم حاول مرة أخرى.",
+      "retryLoad": "إعادة المحاولة",
+      "retrying": "جارٍ إعادة المحاولة…",
+      "stats": {
+        "total": "الإجمالي",
+        "staff": "داخلية",
+        "customer": "عميل",
+        "supplier": "مورد"
+      },
+      "searchPlaceholder": "البحث عن مؤسسة…",
+      "viewToggleLabel": "تغيير طريقة العرض",
+      "viewGrid": "شبكة",
+      "viewTable": "قائمة",
+      "refreshLabel": "تحديث",
+      "refreshing": "جارٍ التحديث…",
+      "openOrganization": "فتح",
+      "searchEmptyTitle": "لا توجد نتائج",
+      "searchEmptyDescription": "لا توجد مؤسسة تطابق «{query}».",
+      "searchClear": "مسح البحث",
+      "activity": {
+        "title": "النشاط",
+        "joinedOrg": "انضم إلى {name}",
+        "eyebrow": "النشاط الأخير",
+        "description": "سجل الوصول إلى مساحات العمل."
+      },
+      "accessEyebrow": "مساحات العمل",
+      "moreOrganizations": "+ {count} أخرى",
+      "workspaceAccess": "مساحة عمل متاحة",
+      "card": {
+        "country": "البلد",
+        "joined": "تاريخ الوصول",
+        "sector": "القطاع",
+        "verification": "التحقق",
+        "activeMembers": "الأعضاء النشطون",
+        "suspendedMembers": "الأعضاء الموقوفون",
+        "invitations": "الدعوات المعلقة",
+        "fiscalYear": "السنة المالية الحالية",
+        "openFiscalYears": "السنوات المالية المفتوحة",
+        "notifications": "الإشعارات غير المقروءة",
+        "legalName": "الاسم القانوني",
+        "address": "العنوان",
+        "email": "بريد التواصل",
+        "phone": "هاتف التواصل",
+        "website": "الموقع الإلكتروني",
+        "currency": "العملة الأساسية",
+        "marketplace": "ملف السوق",
+        "publicProfile": "عام",
+        "privateProfile": "خاص",
+        "declarationReview": "مراجعة الإقرارات",
+        "fiscalStart": "بداية السنة المالية",
+        "verifiedAt": "تاريخ التحقق",
+        "required": "مفعّلة",
+        "notRequired": "غير مفعّلة",
+        "statuses": {
+          "toComplete": "تحتاج إلى استكمال",
+          "inVerification": "قيد التحقق",
+          "verified": "تم التحقق",
+          "toCorrect": "تحتاج إلى تصحيح",
+          "suspended": "موقوفة"
+        }
+      },
+      "carousel": {
+        "label": "نظرة عامة على الخدمات",
+        "eyebrow": "خدمات البوابة",
+        "progressLabel": "تقدّم الخدمات",
+        "goToSlide": "عرض الشريحة {number}"
+      }
+    },
     "workspaces": "مساحات العمل",
     "clientSpaces": "مساحات العملاء",
-    "createOrganization": "إنشاء مؤسسة"
+    "createOrganization": "إنشاء مؤسسة",
+    "title": "المؤسسات",
+    "loadingOrganization": "جارٍ تحميل مساحة {organization}…",
+    "switch": "تغيير المؤسسة",
+    "create": "إنشاء مؤسسة",
+    "members": "الأعضاء",
+    "invitations": "الدعوات",
+    "settings": "إعدادات المؤسسة",
+    "empty": "لا توجد مؤسسات لعرضها.",
+    "inviteSuccess": "تم إرسال الدعوة.",
+    "roles": {
+      "staff": "الموظفون",
+      "customer": "العميل",
+      "supplier": "المورّد"
+    },
+    "onboarding": {
+      "features": {
+        "fiscal": {
+          "title": "الضرائب",
+          "description": "أعدّ إقراراتك وتابع التزاماتك الضريبية من مكان واحد. اطّلع على أهم حسابات ضريبة القيمة المضافة وضريبة الشركات بما يتوافق مع إطار OHADA."
+        },
+        "accounting": {
+          "title": "المحاسبة",
+          "description": "نظّم محاسبتك باستخدام دليل حسابات منظّم ودفاتر وميزان مراجعة. تابع القيود والفترات المالية ضمن مساحة عمل متكاملة."
+        },
+        "marketplace": {
+          "title": "السوق",
+          "description": "اعرض منتجاتك وخدماتك في واجهة يمكن لعملائك الوصول إليها. عزّز ظهور نشاطك وعرّفه لعملاء جدد في الكاميرون."
+        }
+      },
+      "emptyTitle": "مرحبًا بك في مساحة دافع الضرائب",
+      "emptyDescription": "أنشئ مؤسستك لبدء إدارة أنشطتك والوصول إلى مساحتك.",
+      "eyebrow": "الخطوة الأولى",
+      "setupHint": "إعداد موجّه في خطوات قليلة",
+      "workspaceIntroTitle": "مساحة تناسب مؤسستك وتنمو معها",
+      "workspaceIntroDescription": "أضف المعلومات الأساسية لمؤسستك. يرشدك المسار خطوة بخطوة، ويحفظ تقدمك، ويجهّز مساحة تناسب أنشطتك.",
+      "workspaceBenefitGuided": "خطوات واضحة",
+      "workspaceBenefitSaved": "حفظ التقدم",
+      "workspaceBenefitReady": "مساحة قابلة للتوسع",
+      "journeyLabel": "خطوات إنشاء المؤسسة",
+      "stepLabel": "الخطوة {number}",
+      "createTitle": "إنشاء مؤسستك",
+      "createDescription": "ستنشئ هذه المعلومات مساحة العمل والسنة المالية الأولى.",
+      "restoringDraft": "جارٍ استعادة تقدمك…",
+      "restoringDraftSubtitle": "نستعيد البيانات والصور المحفوظة في هذه الجلسة.",
+      "creating": "جارٍ إنشاء مؤسستك…",
+      "creatingSubtitle": "نحفظ بياناتك ونجهّز مساحة العمل.",
+      "uploadImage": "انقر لتحميل صورة",
+      "removeImage": "إزالة الصورة",
+      "replaceImage": "تغيير الصورة",
+      "retryUpload": "إعادة المحاولة",
+      "cancelUpload": "إلغاء التحميل",
+      "kindLabel": "نوع المؤسسة",
+      "legalEntity": "شركة أو شخص اعتباري",
+      "individual": "شخص طبيعي",
+      "legalNameLabel": "الاسم القانوني",
+      "legalNamePlaceholder": "الاسم القانوني للمؤسسة",
+      "legalNameMinLength": "أدخل اسمًا قانونيًا لا يقل عن حرفين.",
+      "tradeNameLabel": "الاسم التجاري (اختياري)",
+      "tradeNamePlaceholder": "الاسم المستخدم لنشاطك",
+      "sectorLabel": "قطاع النشاط",
+      "sectorPlaceholder": "مثال: التجارة أو الزراعة أو الخدمات",
+      "sectorSearchPlaceholder": "ابحث عن قطاع أو أدخله…",
+      "sectorSearchEmpty": "لا توجد قطاعات مطابقة.",
+      "sectorAddCustom": "إضافة «{value}» كقطاع",
+      "sectorRemoveValue": "إزالة {value}",
+      "sectorSelectedCount": "{count, plural, =1 {قطاع واحد محدد} other {# قطاعات محددة}}",
+      "sectorSelectedList": "القطاعات المحددة",
+      "sectorOptionAgriculture": "الزراعة وتربية المواشي",
+      "sectorOptionCommerce": "التجارة والتوزيع",
+      "sectorOptionServices": "الخدمات",
+      "sectorOptionIndustry": "الصناعة والتصنيع",
+      "sectorOptionTransport": "النقل والخدمات اللوجستية",
+      "sectorOptionConstruction": "البناء والعقارات",
+      "sectorOptionFinance": "التمويل والتأمين",
+      "sectorOptionHealth": "الصحة",
+      "sectorOptionEducation": "التعليم والتدريب",
+      "sectorOptionTechnology": "التكنولوجيا والخدمات الرقمية",
+      "sectorOptionForestry": "الغابات واستغلال الأخشاب",
+      "sectorOptionFishing": "الصيد البحري وتربية الأحياء المائية",
+      "sectorOptionMining": "التعدين واستغلال المحاجر",
+      "sectorOptionEnergy": "الطاقة والمياه والمرافق العامة",
+      "sectorOptionFood": "الصناعات الغذائية والمشروبات",
+      "sectorOptionHospitality": "الفنادق والمطاعم والسياحة",
+      "sectorOptionRealEstate": "العقارات وإدارة الممتلكات",
+      "sectorOptionProfessionalServices": "الاستشارات والخدمات المهنية",
+      "sectorOptionLegalAccounting": "الخدمات القانونية والمحاسبية",
+      "sectorOptionMarketingMedia": "التسويق والاتصال والإعلام",
+      "sectorOptionTelecommunications": "الاتصالات والشبكات",
+      "sectorOptionCrafts": "الحرف اليدوية والمهن الصناعية",
+      "sectorOptionAutomotive": "السيارات والإصلاح",
+      "sectorOptionPersonalCare": "الجمال والعافية والعناية الشخصية",
+      "sectorOptionEnvironment": "البيئة وإعادة التدوير والصرف الصحي",
+      "sectorOptionSecurity": "الأمن والحراسة",
+      "sectorOptionImportExport": "الاستيراد والتصدير والتجارة الدولية",
+      "sectorOptionNonprofit": "الجمعيات والمنظمات غير الحكومية والاقتصاد الاجتماعي",
+      "sectorOptionArtsCulture": "الفنون والثقافة والترفيه",
+      "sectorOptionSportsLeisure": "الرياضة والترفيه والأنشطة الترفيهية",
+      "sectorOptionHouseholdServices": "الخدمات الشخصية والمنزلية",
+      "countryLabel": "البلد",
+      "regionLabel": "المنطقة",
+      "cityLabel": "المدينة",
+      "addressLabel": "عنوان المؤسسة",
+      "websiteLabel": "الموقع الإلكتروني (HTTPS)",
+      "contactEmailLabel": "بريد التواصل الإلكتروني",
+      "contactPhoneLabel": "هاتف التواصل (بالتنسيق الدولي)",
+      "shortDescriptionLabel": "نبذة قصيرة",
+      "identityStep": "الهوية والنشاط",
+      "identityStepDescription": "حدد الشكل القانوني والاسم الرسمي ومجال نشاط المؤسسة.",
+      "contactStep": "بيانات التواصل",
+      "contactStepDescription": "أضف موقع المؤسسة وبريد التواصل ورقم الهاتف.",
+      "brandingStep": "الملف العام",
+      "brandingStepDescription": "حدد المعرّف والمعلومات التي تعرّف المؤسسة للزوار.",
+      "contactValidationHint": "تحقق من تنسيقات بيانات التواصل واستخدم رابط HTTPS.",
+      "brandingValidationHint": "تحقق من المعرّف وتنسيقات الصور وحدود طول الحقول.",
+      "logoUrlHint": "ارفع شعار المؤسسة بصيغة PNG أو JPEG (JPG) أو WebP.",
+      "logoUrlValidationHint": "اختر صورة PNG أو JPEG (JPG) أو WebP صالحة.",
+      "coverUrlValidationHint": "اختر صورة PNG أو JPEG (JPG) أو WebP صالحة.",
+      "loginBackgroundUrlValidationHint": "اختر صورة PNG أو JPEG (JPG) أو WebP صالحة.",
+      "slugValidationHint": "استخدم من 3 إلى 62 حرفًا صغيرًا أو رقمًا أو شرطة.",
+      "kindHint": "اختر الشكل القانوني المناسب للمؤسسة.",
+      "countryHint": "اختر الدولة التي يقع فيها مقر المؤسسة.",
+      "slugDescription": "يحدد هذا العنوان الملف العام للمؤسسة.",
+      "websiteValidationHint": "أدخل رابط HTTPS صالحًا.",
+      "emailValidationHint": "أدخل عنوان بريد إلكتروني صالحًا.",
+      "phoneValidationHint": "أدخل رقمًا دوليًا، مثل ‎+237612345678.",
+      "regionPlaceholder": "مثال: ليتورال",
+      "cityPlaceholder": "مثال: دوالا",
+      "locationSuggestionsLoading": "جارٍ تحميل الاقتراحات…",
+      "locationSuggestionsUnavailable": "الاقتراحات غير متاحة مؤقتًا؛ يمكنك إدخال القيمة يدويًا.",
+      "addressPlaceholder": "الشارع والمبنى ومعلومات إضافية",
+      "contactEmailHint": "أدخل البريد الإلكتروني للتواصل مع المؤسسة.",
+      "contactEmailPlaceholder": "contact@example.cm",
+      "contactPhoneHint": "أدخل رقم الهاتف بالتنسيق الدولي.",
+      "contactPhonePlaceholder": "612 345 678",
+      "shortDescriptionPlaceholder": "اكتب نبذة قصيرة عن نشاطك.",
+      "longDescriptionPlaceholder": "صف مؤسستك وأنشطتها.",
+      "loginHeroTextHint": "أضف رسالة ترحيب لصفحة تسجيل الدخول.",
+      "loginHeroTextPlaceholder": "مرحبًا بكم في مؤسستنا",
+      "primaryColorHint": "حدد اللون الأساسي لمساحة العمل بتنسيق HEX.",
+      "primaryColorValidationHint": "أدخل لونًا بالتنسيق #RRGGBB.",
+      "fiscalYearStartMonthHint": "اختر شهر بداية السنة المالية.",
+      "slugLabel": "معرّف عنوان URL العام",
+      "slugPlaceholder": "acme-cm",
+      "slugRegenerate": "إعادة إنشاء العنوان",
+      "longDescriptionLabel": "وصف تفصيلي",
+      "logoUrlLabel": "الشعار",
+      "coverUrlLabel": "صورة الغلاف",
+      "loginHeroTextLabel": "نص الترحيب في صفحة تسجيل الدخول",
+      "loginBackgroundUrlLabel": "خلفية صفحة تسجيل الدخول",
+      "primaryColorLabel": "اللون الأساسي (hexadecimal)",
+      "secondaryColorLabel": "اللون الثانوي (hexadecimal)",
+      "accentColorLabel": "لون التمييز (hexadecimal)",
+      "fontFamilyLabel": "نوع الخط",
+      "borderRadiusLabel": "استدارة الزوايا",
+      "themeDefaultLabel": "الافتراضي",
+      "colorChooseLabel": "اختر لونًا",
+      "colorTonesLabel": "درجات اللون من الأقوى إلى الأفتح",
+      "colorResetLabel": "استخدام القيمة الافتراضية",
+      "fontPreviewHeading": "مرحبًا بك في مساحة عملك",
+      "fontPreviewParagraph": "يساعد الخط الواضح على قراءة معلومات المؤسسة بسهولة.",
+      "borderRadiusPreviewTitle": "معاينة استدارة الزوايا",
+      "borderRadiusPreviewButton": "مثال على زر",
+      "borderRadiusNone": "بلا استدارة",
+      "borderRadiusSmall": "صغير",
+      "borderRadiusMedium": "متوسط",
+      "borderRadiusLarge": "كبير",
+      "borderRadiusFull": "كامل الاستدارة",
+      "requireDeclarationReviewLabel": "اشتراط مراجعة ثانية للإقرارات الضريبية",
+      "requireDeclarationReviewDescription": "يجب أن يوافق شخص آخر على كل إقرار قبل إرساله.",
+      "fiscalYearStartMonthLabel": "شهر بداية السنة المالية",
+      "submit": "إنشاء المؤسسة",
+      "submitting": "جارٍ الإنشاء…",
+      "backToOrganizations": "العودة إلى المؤسسات",
+      "draftStorageError": "تعذّر حفظ المسودة المؤقتة. تحقق من مساحة تخزين المتصفح قبل مغادرة الصفحة.",
+      "unsupportedCountry": "اختر بلدًا صالحًا.",
+      "kindHelp": "يحدد هذا الاختيار الشكل القانوني للمؤسسة. ولا يمكن تغييره بعد إنشاء المؤسسة.",
+      "kindExample": "شركة أو شخص طبيعي",
+      "fieldHelpButtonLabel": "عرض مساعدة الحقل",
+      "fieldHelpExampleLabel": "مثال",
+      "legalNameHelp": "أدخل الاسم الرسمي الوارد في المستندات القانونية. يجب ألا يقل عن حرفين.",
+      "legalNameHint": "أدخل الاسم القانوني الرسمي للمؤسسة.",
+      "legalNameExample": "التعاونية الزراعية في الساحل",
+      "tradeNameHelp": "هذا الاسم اختياري وهو الاسم الذي يعرف الجمهور المؤسسة به. ويمكن أن يختلف عن اسمها القانوني الرسمي وألا يتجاوز 250 حرفًا.",
+      "tradeNameHint": "أدخل الاسم المستخدم علنًا إذا كان مختلفًا عن الاسم القانوني.",
+      "tradeNameExample": "حدائق ووري",
+      "sectorHelp": "يحدد القطاع مجال نشاط المؤسسة. ويساعد على وصف ملفها، ويمكن تركه فارغًا إذا لم يناسبها أي قطاع.",
+      "sectorHint": "حدد مجال النشاط الرئيسي للمؤسسة.",
+      "sectorSelectionCount": "{count}/4 قطاعات محددة",
+      "sectorValidationHint": "يمكنك اختيار 4 قطاعات كحد أقصى.",
+      "sectorExample": "الزراعة",
+      "countryHelp": "تحدد الدولة القواعد الضريبية المطبقة على المؤسسة. ولا يمكن تغييرها بعد إنشاء المؤسسة.",
+      "countryExample": "الكاميرون",
+      "regionHelp": "تحدد المنطقة التقسيم الإداري الذي تقع فيه المؤسسة. يقبل هذا الحقل حتى 120 حرفًا.",
+      "regionHint": "أدخل المنطقة أو التقسيم الإداري.",
+      "regionExample": "الساحل",
+      "cityHelp": "تحدد المدينة موقع المؤسسة المحلي. يقبل هذا الحقل حتى 120 حرفًا.",
+      "cityHint": "أدخل المدينة التي يقع فيها مقر المؤسسة.",
+      "cityExample": "دوالا",
+      "addressHelp": "يساعد العنوان الكامل على تحديد موقع المؤسسة. يقبل هذا الحقل حتى 500 حرف.",
+      "addressHint": "أدخل العنوان الفعلي للمؤسسة.",
+      "addressExample": "شارع جوس، أكوا، دوالا",
+      "slugHelp": "يشكل هذا المعرّف القصير الجزء القابل للتخصيص من عنوان URL العام لملف المؤسسة. يُقترح من الاسم التجاري أو الاسم القانوني، ويمكن تعديله يدويًا أيضًا. تبدأ إعادة الإنشاء من اسم المؤسسة وتضيف لاحقة رقمية عند تكرارها. الخادم وحده هو القادر على تأكيد التوفر العام عند إنشاء المؤسسة.",
+      "slugHint": "عنوان قصير للملف العام. يمكنك تعديله أو إعادة إنشائه من اسم المؤسسة.",
+      "slugExample": "حدائق-ووري",
+      "websiteHelp": "يتيح الموقع الإلكتروني للمهتمين زيارة موقع المؤسسة. هذا الحقل اختياري ويجب أن يبدأ بـ HTTPS.",
+      "websiteHint": "أضف موقع المؤسسة باستخدام عنوان HTTPS.",
+      "websiteExample": "https://wourigardens.cm",
+      "contactEmailHelp": "يظهر هذا العنوان بوصفه بريد التواصل الخاص بالمؤسسة. وهو اختياري ويجب أن يكون بتنسيق بريد إلكتروني صالح.",
+      "contactEmailExample": "contact@wourigardens.cm",
+      "contactPhoneHelp": "يتيح هذا الرقم التواصل مع المؤسسة. وهو اختياري ويجب إدخاله بالتنسيق الدولي E.164.",
+      "contactPhoneExample": "+237612345678",
+      "shortDescriptionHelp": "تلخص هذه العبارة نشاط المؤسسة في ملفها العام. وهي اختيارية ولا يمكن أن تتجاوز 200 حرف.",
+      "shortDescriptionHint": "لخص نشاط المؤسسة في 200 حرف كحد أقصى.",
+      "shortDescriptionExample": "تعاونية لمزارعي الكاكاو في الساحل.",
+      "longDescriptionHelp": "يقدم هذا الوصف تفاصيل إضافية عن المؤسسة وأنشطتها في ملفها العام. وهو اختياري ولا يمكن أن يتجاوز 20,000 حرف.",
+      "longDescriptionHint": "اشرح أنشطة المؤسسة في 20,000 حرف كحد أقصى.",
+      "longDescriptionExample": "ندعم المزارعين المحليين في زراعة الكاكاو وتسويقه.",
+      "logoUrlHelp": "يعرّف الشعار المؤسسة بصريًا في مساحة العمل وملفها. استخدم صورة PNG أو JPEG (JPG) أو WebP بحجم لا يتجاوز 5 ميغابايت.",
+      "logoUrlExample": "شعار-حدائق-ووري.png",
+      "coverUrlHelp": "تزيّن صورة الغلاف رأس ملف المؤسسة. الصيغ المقبولة هي PNG وJPEG (JPG) وWebP.",
+      "coverUrlHint": "اختر صورة لعرضها كغلاف للملف.",
+      "coverUrlExample": "مزرعة-كاكاو.jpg",
+      "loginHeroTextHelp": "يظهر هذا النص في صفحة تسجيل الدخول المخصصة للمؤسسة. وهو اختياري ومحدود بـ 300 حرف.",
+      "loginHeroTextExample": "مرحبًا بكم في حدائق ووري",
+      "loginBackgroundUrlHelp": "تُستخدم هذه الصورة خلفيةً لصفحة تسجيل الدخول المخصصة. استخدم ملفًا بصيغة PNG أو JPEG (JPG) أو WebP.",
+      "loginBackgroundUrlHint": "اختر صورة خلفية لصفحة تسجيل الدخول.",
+      "loginBackgroundUrlExample": "خلفية-تسجيل-الدخول.webp",
+      "primaryColorHelp": "يحدد اللون الأساسي اللون الغالب في مساحة عمل المؤسسة. يجب أن تستخدم أي قيمة مدخلة تنسيق HEX بالصيغة #RRGGBB.",
+      "primaryColorExample": "#2563EB",
+      "secondaryColorHelp": "يكمل اللون الثانوي لوحة الألوان المرئية لمساحة العمل. وهو اختياري ويجب أن يستخدم التنسيق #RRGGBB.",
+      "secondaryColorHint": "أضف لونًا ثانويًا بالتنسيق #RRGGBB.",
+      "secondaryColorExample": "#1E40AF",
+      "accentColorHelp": "يبرز لون التمييز بعض عناصر واجهة المؤسسة. وهو اختياري ويجب أن يستخدم التنسيق #RRGGBB.",
+      "accentColorHint": "اختر لون تمييز بالتنسيق #RRGGBB.",
+      "accentColorExample": "#10B981",
+      "fontFamilyHelp": "يُستخدم الخط المحدد في النصوص داخل مساحة العمل. لا يمكن اختيار سوى الخطوط المتاحة في القائمة.",
+      "fontFamilyHint": "اختر خطًا من الخيارات المتاحة.",
+      "fontFamilyExample": "Inter",
+      "borderRadiusHelp": "يتحكم هذا الإعداد في استدارة زوايا عناصر الواجهة. اختر none أو sm أو md أو lg أو full، أو اترك القيمة الافتراضية.",
+      "borderRadiusHint": "حدد درجة استدارة زوايا الواجهة.",
+      "borderRadiusExample": "استدارة متوسطة (md)",
+      "fiscalYearStartMonthHelp": "يحدد هذا الشهر بداية السنة المالية ويُستخدم لإعداد السنة المالية الأولى للمؤسسة. اختر شهرًا من 1 إلى 12.",
+      "fiscalYearStartMonthExample": "يناير (1)",
+      "requireDeclarationReviewHelp": "يفرض هذا الخيار موافقة شخص ثانٍ على كل إقرار ضريبي. عند إيقافه، لا تكون هذه المراجعة الإضافية مطلوبة.",
+      "requireDeclarationReviewHint": "فعّل هذا الخيار لطلب موافقة ثانية على الإقرارات.",
+      "requireDeclarationReviewExample": "مفعّل: موافقة عضو آخر",
+      "locationStep": "الموقع",
+      "locationStepDescription": "أدخل الدولة والعنوان الفعلي للمؤسسة.",
+      "imagesStep": "الصور",
+      "imagesStepDescription": "أضف شعار المؤسسة وصور الغلاف وتسجيل الدخول.",
+      "appearanceStep": "المظهر",
+      "appearanceStepDescription": "خصص ألوان مساحة العمل والخط واستدارة الزوايا.",
+      "preferencesStep": "التفضيلات",
+      "preferencesStepDescription": "حدد بداية السنة المالية ومتطلبات مراجعة الإقرارات.",
+      "tradeNameValidationHint": "يجب ألا يتجاوز الاسم التجاري 250 حرفًا.",
+      "shortDescriptionValidationHint": "يجب ألا يتجاوز الوصف المختصر 200 حرف.",
+      "longDescriptionValidationHint": "يجب ألا يتجاوز الوصف المفصل 20,000 حرف.",
+      "loginHeroTextValidationHint": "يجب ألا يتجاوز نص الترحيب 300 حرف.",
+      "secondaryColorValidationHint": "أدخل لونًا سداسيًا بالتنسيق #RRGGBB.",
+      "accentColorValidationHint": "أدخل لونًا سداسيًا بالتنسيق #RRGGBB."
+    }
   },
   "apiErrors": {
     "requestNotProcessed": "تعذّر معالجة الطلب. تحقق من المعلومات وحاول مرة أخرى.",
@@ -104,9 +546,692 @@
     "serviceUnavailable": "الخدمة غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا."
   },
   "auth": {
+    "verify": {
+      "eyebrow": "التحقق",
+      "title": "أدخل الرمز",
+      "eyebrowFromLogin": "التفعيل مطلوب",
+      "titleFromLogin": "فعّل حسابك",
+      "description": "أرسلنا إليك رمزًا من 6 أرقام.",
+      "descriptionEmail": "أرسلنا رمزًا من 6 أرقام إلى {email}.",
+      "descriptionPhone": "أرسلنا رمزًا من 6 أرقام إلى {phone}.",
+      "deliveryQueuedEmail": "تم تسجيل طلب الرمز إلى {email}. تحقق من بريدك بعد لحظات؛ وإذا لم يصلك الرمز، يمكنك طلب رمز آخر.",
+      "deliveryQueuedPhone": "تم تسجيل طلب الرمز إلى {phone}. تحقق من رسائلك بعد لحظات؛ وإذا لم يصلك الرمز، يمكنك طلب رمز آخر.",
+      "deliveryFailed": "تعذر إرسال الرمز. يمكنك طلب رمز آخر بعد انتهاء مهلة الأمان.",
+      "channels": {
+        "label": "جهة الاتصال المطلوب التحقق منها",
+        "email": "البريد الإلكتروني",
+        "phone": "الهاتف"
+      },
+      "codeLabel": "رمز التحقق",
+      "submit": "تحقق",
+      "submitting": "جارٍ التحقق…",
+      "wrongContact": "جهة الاتصال غير صحيحة؟",
+      "backToRegister": "العودة إلى التسجيل",
+      "restartButton": "إعادة التسجيل",
+      "securityNotice": "لا تشارك هذا الرمز مع أي شخص.",
+      "countdown": {
+        "remaining": "تنتهي الصلاحية خلال {time}",
+        "expired": "انتهت صلاحية الرمز"
+      },
+      "resend": {
+        "button": "إعادة إرسال الرمز",
+        "cooldown": "إعادة الإرسال خلال {seconds} ث",
+        "sending": "جارٍ الإرسال…"
+      },
+      "metadata": {
+        "title": "التحقق من جهة الاتصال",
+        "description": "أدخل الرمز المكوّن من 6 أرقام الذي وصلك عبر البريد الإلكتروني أو الرسائل لتفعيل حساب GUC."
+      },
+      "passwordResetNotice": "تحقق من جهة الاتصال أولًا. بعد التأكيد، سنستأنف طلب إعادة تعيين كلمة المرور.",
+      "help": {
+        "title": "لم يصلك الرمز؟",
+        "intro": "جرّب هذه الخطوات قبل طلب رمز آخر.",
+        "checkContact": "تحقق من صحة البريد الإلكتروني أو رقم الهاتف ومن إمكانية الوصول إليه.",
+        "checkEmailFolders": "إذا اخترت البريد الإلكتروني، فتحقق من مجلدات الرسائل غير المرغوب فيها والعروض الترويجية.",
+        "checkPhoneReception": "إذا اخترت الرسائل النصية، فتحقق من تغطية الشبكة وإمكانية استقبال الهاتف للرسائل.",
+        "waitAndResend": "انتظر بضع دقائق. إذا لم يصلك الرمز، فاستخدم «إعادة إرسال الرمز» بعد انتهاء مهلة الانتظار.",
+        "privacy": "قد تكون بيانات الاتصال غير صحيحة أو غير مرتبطة بحساب. حفاظًا على الخصوصية، لا يمكننا تأكيد وجود حساب استنادًا إلى هذا الطلب.",
+        "editContact": "تعديل بيانات الاتصال",
+        "contactSupport": "التواصل مع الدعم"
+      }
+    },
+    "login": {
+      "metadata": {
+        "title": "تسجيل الدخول",
+        "description": "سجّل الدخول إلى مساحة GUC للوصول إلى الخدمات الضريبية والمحاسبية وخدمات الفوترة."
+      },
+      "eyebrow": "تسجيل دخول آمن",
+      "title": "مرحبًا بك",
+      "description": "أدخل بيانات اعتمادك للمتابعة.",
+      "channelHint": "استخدم البريد الإلكتروني أو رقم الهاتف المرتبط بحسابك. إذا أنشأت الحساب باستخدام مزود خارجي، فاختر طريقة تسجيل الدخول تلك.",
+      "lastUsed": "آخر استخدام",
+      "resetSuccess": "تم تحديث كلمة المرور. سجّل الدخول باستخدام بياناتك الجديدة.",
+      "verifiedNotice": "تم تفعيل حسابك. سجّل الدخول للمتابعة.",
+      "contactChangedNotice": "تم تغيير {channel, select, email {عنوان بريدك الإلكتروني} phone {رقم هاتفك} other {جهة اتصالك}}. سجّل الدخول باستخدام جهة الاتصال الجديدة.",
+      "channelChangedEmail": "تم تغيير عنوان بريدك الإلكتروني. سجّل الدخول باستخدام العنوان الجديد.",
+      "channelChangedPhone": "تم تغيير رقم هاتفك. سجّل الدخول باستخدام الرقم الجديد.",
+      "signingInto": "أنت تسجّل الدخول إلى",
+      "channels": {
+        "label": "طريقة تسجيل الدخول",
+        "email": "البريد الإلكتروني",
+        "phone": "الهاتف"
+      },
+      "email": {
+        "label": "عنوان البريد الإلكتروني",
+        "placeholder": "name@example.cm"
+      },
+      "phone": {
+        "label": "رقم الهاتف",
+        "placeholder": "6XX XX XX XX"
+      },
+      "password": {
+        "label": "كلمة المرور",
+        "placeholder": "••••••••"
+      },
+      "forgotPassword": "هل نسيت كلمة المرور؟",
+      "submit": "تسجيل الدخول",
+      "submitting": "جارٍ تسجيل الدخول…",
+      "longWait": "يستغرق تسجيل الدخول وقتًا أطول من المتوقع. أبقِ هذه الصفحة مفتوحة بينما ننتظر رد خدمة التحقق.",
+      "noAccount": "ليس لديك حساب بعد؟",
+      "signUp": "إنشاء حساب",
+      "securityNotice": "لا تشارك كلمة المرور أو رموز التحقق مع أي شخص."
+    },
+    "forgotPassword": {
+      "metadata": {
+        "title": "نسيت كلمة المرور",
+        "description": "أعد تعيين كلمة مرور GUC. استلم رمز تحقق عبر البريد الإلكتروني أو الرسائل النصية."
+      },
+      "eyebrow": "نسيت كلمة المرور",
+      "title": "استعد حسابك",
+      "description": "أدخل البريد الإلكتروني أو رقم الهاتف المرتبط بحسابك. سنرسل رمز تحقق.",
+      "loading": "جارٍ التحميل…",
+      "steps": {
+        "request": "طلب",
+        "verify": "تحقق",
+        "newPassword": "كلمة مرور جديدة"
+      },
+      "channels": {
+        "label": "وسيلة الاتصال",
+        "email": "البريد الإلكتروني",
+        "phone": "الهاتف"
+      },
+      "email": {
+        "label": "عنوان البريد الإلكتروني",
+        "placeholder": "name@example.cm"
+      },
+      "phone": {
+        "label": "رقم الهاتف",
+        "placeholder": "6XX XX XX XX"
+      },
+      "submit": "إرسال الرمز",
+      "submitting": "جارٍ الإرسال…",
+      "backToLoginPrompt": "هل تذكرت كلمة المرور؟",
+      "backToLogin": "العودة إلى تسجيل الدخول",
+      "securityNotice": "إذا كان هناك حساب مطابق، فستتلقى رمزًا. لا نؤكد مطلقًا وجود الحساب.",
+      "sent": {
+        "eyebrow": "تم استلام الطلب",
+        "title": "تحقق من جهة الاتصال",
+        "descriptionEmail": "إذا كان هناك حساب مرتبط بـ {email}، فقد يُرسل رمز. إذا لم يكن الحساب موثّقًا بعد، فسيتحقق الرمز من جهة الاتصال أولًا، وبعدها يمكنك اختيار كلمة مرور جديدة.",
+        "descriptionPhone": "إذا كان هناك حساب مرتبط بـ {phone}، فقد يُرسل رمز. إذا لم يكن الحساب موثّقًا بعد، فسيتحقق الرمز من جهة الاتصال أولًا، وبعدها يمكنك اختيار كلمة مرور جديدة.",
+        "verifiedEyebrow": "تم التحقق من جهة الاتصال",
+        "verifiedTitle": "تم تسجيل طلبك",
+        "verifiedDescription": "تم التحقق من جهة الاتصال وتسجيل طلب إعادة تعيين كلمة المرور. تحقق من صندوق الوارد بعد قليل؛ وإذا لم يصلك الرمز، يمكنك طلب رمز آخر.",
+        "enterCode": "إدخال الرمز",
+        "changeContact": "تغيير جهة الاتصال"
+      }
+    },
+    "resetPassword": {
+      "metadata": {
+        "title": "رمز التحقق",
+        "description": "أدخل رمز التحقق الذي استلمته عبر البريد الإلكتروني أو الرسائل النصية لمتابعة إعادة تعيين كلمة المرور."
+      },
+      "eyebrow": "كلمة مرور جديدة",
+      "title": "اختر كلمة مرور جديدة",
+      "description": "أدخل كلمة مرور قوية وأكدها.",
+      "steps": {
+        "request": "طلب",
+        "verify": "تحقق",
+        "newPassword": "كلمة مرور جديدة"
+      },
+      "contextFromLink": "لقد فتحت رابطًا آمنًا. اختر كلمة مرور جديدة.",
+      "contextFromCode": "اختر كلمة مرور جديدة.",
+      "newPassword": {
+        "label": "كلمة مرور جديدة",
+        "placeholder": "••••••••"
+      },
+      "confirmPassword": {
+        "label": "تأكيد كلمة المرور",
+        "placeholder": "••••••••",
+        "mismatch": "كلمتا المرور غير متطابقتين."
+      },
+      "submit": "إعادة التعيين",
+      "submitting": "جارٍ التحديث…",
+      "backToLogin": "العودة إلى تسجيل الدخول",
+      "securityNotice": "بعد إعادة التعيين، سيتم تسجيل خروجك من جميع الجلسات النشطة."
+    },
+    "verifyResetCode": {
+      "eyebrow": "التحقق",
+      "title": "أدخل الرمز",
+      "description": "أدخل رمز التحقق المكوّن من 6 أرقام. إذا لم يكن الحساب موثّقًا، فسيتحقق الرمز من جهة الاتصال أولًا لتتمكن بعد ذلك من اختيار كلمة مرور جديدة.",
+      "linkValidated": "تم التحقق من الرابط على جهاز آخر. جارٍ طلب رمز جديد لمتابعة العملية هنا.",
+      "steps": {
+        "request": "طلب",
+        "verify": "تحقق",
+        "newPassword": "كلمة مرور جديدة"
+      },
+      "descriptionEmail": "إذا كان هناك حساب مرتبط بـ {email}، فربما أُرسل رمز. أدخله إذا استلمته؛ فقد يتحقق الرمز من الحساب قبل إعادة تعيين كلمة المرور.",
+      "descriptionPhone": "إذا كان هناك حساب مرتبط بـ {phone}، فربما أُرسل رمز. أدخله إذا استلمته؛ فقد يتحقق الرمز من الحساب قبل إعادة تعيين كلمة المرور.",
+      "invalidCode": "الرمز غير صحيح أو منتهي الصلاحية. تحقق منه وحاول مرة أخرى.",
+      "tooManyAttempts": "محاولات كثيرة جدًا. اطلب رمزًا جديدًا للمتابعة.",
+      "codeLabel": "رمز التحقق",
+      "submit": "تحقق من الرمز",
+      "submitting": "جارٍ التحقق…",
+      "backToLogin": "العودة إلى تسجيل الدخول",
+      "restartButton": "إعادة بدء الطلب",
+      "securityNotice": "لا تشارك هذا الرمز مع أي شخص.",
+      "help": {
+        "title": "لم يصلك الرمز؟",
+        "intro": "جرّب هذه الخطوات قبل طلب رمز آخر.",
+        "checkContact": "تحقق من صحة البريد الإلكتروني أو رقم الهاتف ومن إمكانية الوصول إليه.",
+        "checkEmailFolders": "إذا اخترت البريد الإلكتروني، فتحقق من مجلدات الرسائل غير المرغوب فيها والعروض الترويجية.",
+        "checkPhoneReception": "إذا اخترت الرسائل النصية، فتحقق من تغطية الشبكة وإمكانية استقبال الهاتف للرسائل.",
+        "waitAndResend": "انتظر بضع دقائق. إذا لم يصلك الرمز، فاستخدم «إعادة إرسال الرمز» بعد انتهاء مهلة الانتظار.",
+        "privacy": "قد تكون بيانات الاتصال غير صحيحة أو غير مرتبطة بحساب. حفاظًا على الخصوصية، لا يمكننا تأكيد وجود حساب استنادًا إلى هذا الطلب.",
+        "editContact": "تعديل بيانات الاتصال",
+        "contactSupport": "التواصل مع الدعم"
+      },
+      "countdown": {
+        "remaining": "تنتهي الصلاحية خلال {time}",
+        "expired": "انتهت صلاحية الرمز"
+      },
+      "resend": {
+        "button": "إعادة إرسال الرمز",
+        "cooldown": "إعادة الإرسال خلال {seconds} ث",
+        "sending": "جارٍ الإرسال…"
+      }
+    },
+    "newPassword": {
+      "metadata": {
+        "title": "كلمة مرور جديدة",
+        "description": "اختر كلمة مرور آمنة جديدة لحساب GUC."
+      }
+    },
+    "verifyLink": {
+      "eyebrow": "التحقق",
+      "title": "تحقق من حسابك",
+      "description": "نعمل على تأكيد عنوانك. لن يستغرق ذلك سوى لحظة.",
+      "verifying": "جارٍ التحقق…",
+      "errorEyebrow": "خطأ",
+      "errorTitle": "الرابط غير صالح أو منتهي الصلاحية",
+      "errorDescription": "لم يعد رابط التحقق صالحًا. ربما انتهت صلاحيته أو تم استخدامه بالفعل.",
+      "missingToken": "رابط التحقق غير مكتمل.",
+      "backToLogin": "العودة إلى تسجيل الدخول",
+      "backToForgot": "العودة إلى إعادة تعيين كلمة المرور",
+      "contactSupport": "إذا كنت تعتقد أن هذا خطأ، يُرجى التواصل مع الدعم."
+    },
+    "changeContact": {
+      "flow": {
+        "serviceUnavailable": "الخدمة غير متاحة مؤقتًا. يُرجى المحاولة لاحقًا."
+      },
+      "request": {
+        "steps": {
+          "request": "طلب",
+          "verify": "تحقق"
+        },
+        "eyebrow": {
+          "email": "تغيير البريد الإلكتروني",
+          "phone": "تغيير رقم الهاتف"
+        },
+        "title": {
+          "email": "عنوان البريد الإلكتروني الجديد",
+          "phone": "رقم الهاتف الجديد"
+        },
+        "description": {
+          "email": "سيتم إرسال رمز تحقق إلى عنوان بريدك الإلكتروني الجديد.",
+          "phone": "سيتم إرسال رمز تحقق إلى رقم هاتفك الجديد."
+        },
+        "currentLabel": {
+          "email": "عنوان البريد الإلكتروني الحالي",
+          "phone": "رقم الهاتف الحالي"
+        },
+        "new": {
+          "email": {
+            "label": "عنوان البريد الإلكتروني الجديد",
+            "hint": "يجب تأكيد هذا العنوان قبل استخدامه.",
+            "placeholder": "name@example.cm"
+          },
+          "phone": {
+            "label": "رقم الهاتف الجديد",
+            "hint": "أدخل الرقم بالصيغة الدولية.",
+            "placeholder": "+237 6XX XX XX XX"
+          }
+        },
+        "currentPassword": {
+          "label": "كلمة المرور الحالية",
+          "hint": "أكد هويتك لحماية حسابك.",
+          "placeholder": "كلمة المرور الحالية"
+        },
+        "noPasswordNote": {
+          "email": "سيتم إرسال رمز إلى عنوان بريدك الجديد لتأكيد التغيير.",
+          "phone": "سيتم إرسال رمز إلى رقمك الجديد لتأكيد التغيير."
+        },
+        "submit": "إرسال الرمز",
+        "submitting": "جارٍ الإرسال…",
+        "backToSecurity": "العودة إلى الأمان",
+        "securityNotice": "لن تتغير بيانات الاتصال الحالية حتى تتحقق من الرمز."
+      },
+      "verify": {
+        "steps": {
+          "request": "طلب",
+          "verify": "تحقق"
+        },
+        "eyebrow": "التحقق من بيانات الاتصال الجديدة",
+        "title": "أكد التغيير",
+        "description": "تم تسجيل طلب التحقق. أدخل الرمز المكوّن من 6 أرقام عند استلامه.",
+        "sentTo": {
+          "email": "تم طلب إرسال الرمز إلى هذا العنوان",
+          "phone": "تم طلب إرسال الرمز إلى هذا الرقم"
+        },
+        "code": {
+          "label": "رمز التحقق"
+        },
+        "didntReceive": "ألم يصلك الرمز؟",
+        "resending": "جارٍ الإرسال…",
+        "resend": "إعادة إرسال الرمز",
+        "submit": "تأكيد التغيير",
+        "submitting": "جارٍ التحقق…",
+        "changeContact": "تغيير بيانات الاتصال",
+        "securityNotice": "لا تشارك هذا الرمز أبدًا. ستظل بيانات الاتصال القديمة نشطة حتى التأكيد."
+      },
+      "verifyToken": {
+        "eyebrow": "التحقق",
+        "title": "جارٍ التحقق",
+        "description": "نؤكد تغيير بيانات الاتصال. لن يستغرق ذلك سوى لحظة.",
+        "verifying": "جارٍ التحقق…",
+        "errorEyebrow": "خطأ",
+        "errorTitle": "الرابط غير صالح أو منتهي الصلاحية",
+        "errorDescription": "لم يعد رابط التحقق صالحًا. ربما انتهت صلاحيته أو تم استخدامه بالفعل.",
+        "backToLogin": "العودة إلى تسجيل الدخول",
+        "contactSupport": "إذا كنت تظن أن هذا خطأ، فتواصل مع الدعم.",
+        "missingToken": "رابط التحقق غير مكتمل."
+      },
+      "cancel": {
+        "eyebrow": "الأمان",
+        "title": "هل تريد إلغاء التغيير؟",
+        "description": "ظهرت لك هذه الصفحة لأن تغيير بيانات الاتصال قيد التنفيذ في حساب GUC الخاص بك.",
+        "callout": {
+          "title": "إذا لم تطلب هذا التغيير",
+          "body": "انقر على «إلغاء التغيير» أدناه. سيتم إيقاف التغيير فورًا وسيظل حسابك آمنًا."
+        },
+        "cancelButton": "إلغاء التغيير",
+        "ignoreButton": "تجاهل وتسجيل الدخول",
+        "cancelling": "جارٍ الإلغاء…",
+        "cancellingHint": "",
+        "securityNotice": "هذا الإجراء قابل للتكرار بأمان — يمكنك النقر أكثر من مرة دون مخاطر.",
+        "cancelled": {
+          "title": "تم إلغاء التغيير",
+          "description": "تم إلغاء تغيير بيانات الاتصال بنجاح. سيظل حسابك آمنًا باستخدام بيانات الاتصال الحالية.",
+          "securityNote": "لا يلزم اتخاذ أي إجراء آخر."
+        },
+        "noop": {
+          "title": "لا يوجد تغيير قيد الانتظار",
+          "description": "لا يوجد طلب تغيير قيد التنفيذ. ربما تم تأكيده أو إلغاؤه أو انتهت صلاحيته بالفعل."
+        },
+        "error": {
+          "title": "الرابط غير صالح أو منتهي الصلاحية",
+          "description": "لم يعد رابط الإلغاء صالحًا. ربما انتهت صلاحيته أو تم استخدامه بالفعل.",
+          "supportNote": "إذا كنت تظن أن محاولة تغيير تمت على حسابك، فتواصل مع الدعم فورًا."
+        },
+        "missingToken": "رابط الإلغاء غير مكتمل.",
+        "backToLogin": "العودة إلى تسجيل الدخول"
+      }
+    },
+    "oauth": {
+      "orContinue": "أو تابع باستخدام",
+      "providers": {
+        "google": "Google",
+        "facebook": "Facebook",
+        "apple": "Apple"
+      },
+      "providersLong": {
+        "google": "المتابعة باستخدام Google",
+        "facebook": "المتابعة باستخدام Facebook",
+        "apple": "المتابعة باستخدام Apple"
+      },
+      "lastUsed": "آخر استخدام",
+      "unknownProvider": "غير معروف",
+      "errors": {
+        "noSession": "تعذر إنشاء جلسة OAuth. حاول مرة أخرى.",
+        "sessionInvalid": "انتهت صلاحية جلستك. حاول مرة أخرى.",
+        "backendError": "الخدمة غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا.",
+        "unexpected": "حدث خطأ أثناء تسجيل الدخول. حاول مرة أخرى.",
+        "disabled": "تسجيل الدخول عبر مزود خارجي غير متاح حاليًا. استخدم البريد الإلكتروني وكلمة المرور.",
+        "providerUnknown": "تسجيل الدخول باستخدام {provider} غير متاح.",
+        "deviceLimitReached": "بلغ هذا الحساب حد الأجهزة. سجّل الدخول من جهاز معروف وألغِ جهازًا للمتابعة."
+      }
+    },
     "errors": {
       "invalidEmailCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-      "invalidPhoneCredentials": "رقم الهاتف أو كلمة المرور غير صحيح."
+      "invalidPhoneCredentials": "رقم الهاتف أو كلمة المرور غير صحيح.",
+      "accountUnavailable": "هذا الحساب غير متاح مؤقتًا. تواصل مع الدعم عند الحاجة.",
+      "passwordLoginUnavailable": "لا يمكن تسجيل الدخول إلى هذا الحساب باستخدام كلمة مرور. إذا كنت تستخدم عادةً مزود تسجيل دخول خارجيًا، فجرّب هذا الخيار.",
+      "passwordResetUnavailable": "لا توجد كلمة مرور لإعادة تعيينها لهذا الحساب. سجّل الدخول باستخدام مزودك الخارجي، ثم أضف كلمة مرور من إعدادات الحساب.",
+      "invalidCredentials": "عنوان البريد الإلكتروني أو رقم الهاتف أو كلمة المرور غير صحيح.",
+      "requiredField": "هذا الحقل مطلوب.",
+      "invalidEmail": "أدخل عنوان بريد إلكتروني صالحًا.",
+      "invalidPhone": "أدخل الرقم المرتبط بالحساب بالصيغة الدولية، مثل ‎+2376XXXXXXXX.",
+      "passwordMismatch": "كلمتا المرور غير متطابقتين.",
+      "passwordsMismatch": "كلمتا المرور غير متطابقتين.",
+      "invalidLoginIdentifier": "أدخل عنوان بريد إلكتروني أو رقم هاتف بالصيغة الدولية (مثل ‎+237...).",
+      "invalidVerificationCode": "رمز التحقق غير صالح. تحقق من الرمز ثم أعد المحاولة.",
+      "verificationCodeRequired": "يلزم إدخال رمز تحقق لإتمام تسجيل الدخول.",
+      "verificationCodeInvalid": "الرمز غير صحيح أو منتهي الصلاحية. تحقق منه ثم أعد المحاولة.",
+      "tooManyLoginAttempts": "تكررت المحاولات كثيرًا. يُرجى الانتظار قبل إعادة المحاولة.",
+      "tooManyVerificationAttempts": "تكررت محاولات التحقق كثيرًا. انتظر ثم أعد المحاولة.",
+      "tooManyResetRequests": "تكررت الطلبات كثيرًا. انتظر قبل إعادة المحاولة.",
+      "loginFailed": "تعذّر تسجيل الدخول. تحقق من بيانات الدخول ثم أعد المحاولة.",
+      "serviceUnavailable": "الخدمة غير متاحة مؤقتًا. أعد المحاولة لاحقًا.",
+      "requestNotProcessed": "تعذّرت معالجة الطلب. تحقق من الصيغة ثم أعد المحاولة.",
+      "passwordRequirements": "كلمة المرور الجديدة لا تستوفي جميع المتطلبات بعد.",
+      "passwordWeak": "كلمة المرور لا تستوفي متطلبات الأمان.",
+      "emailTaken": "عنوان البريد الإلكتروني هذا مستخدم بالفعل.",
+      "phoneTaken": "رقم الهاتف هذا مستخدم بالفعل.",
+      "contactRequired": "أدخل عنوان بريد إلكتروني أو رقم هاتف واحدًا على الأقل.",
+      "fullNameRequired": "أدخل اسمك الكامل (حرفان على الأقل).",
+      "consentRequired": "يجب الموافقة على المستندين لإنشاء حسابك.",
+      "consentOutdated": "نُشرت نسخة جديدة من أحد المستندات. يُرجى مراجعتها والموافقة عليها.",
+      "registrationFailed": "تعذّر إنشاء الحساب. تحقق من معلوماتك ثم أعد المحاولة."
+    },
+    "passwordResetLink": {
+      "eyebrow": "التحقق",
+      "title": "التحقق من الرابط",
+      "description": "نتحقق من رابط إعادة تعيين كلمة المرور. لن يستغرق ذلك سوى لحظات.",
+      "verifying": "جارٍ التحقق…",
+      "errorEyebrow": "خطأ",
+      "errorTitle": "الرابط غير صالح أو منتهي الصلاحية",
+      "errorDescription": "لم يعد رابط إعادة تعيين كلمة المرور صالحًا. ربما انتهت صلاحيته أو سبق استخدامه.",
+      "missingToken": "رابط إعادة تعيين كلمة المرور غير مكتمل.",
+      "backToForgot": "إرسال طلب جديد",
+      "backToLogin": "العودة إلى تسجيل الدخول",
+      "contactSupport": "إذا كنت تعتقد أن هذا خطأ، فتواصل مع الدعم."
+    },
+    "split": {
+      "testimonialsLabel": "آراء العملاء",
+      "testimonialsEyebrow": "يثقون بنا",
+      "officialPortal": "البوابة الرسمية",
+      "secureAccess": "وصول آمن",
+      "secureSignIn": "تسجيل دخول آمن عبر GUC · MINFI · DGI",
+      "testimonials": {
+        "first": {
+          "quote": "انتهت تأخيرات تقديم الإقرارات، وأصبح لدينا وضوح تام بشأن شهاداتنا الضريبية. يدير قسمنا المالي الآن إقرارات أربع شركات تابعة من لوحة تحكم واحدة.",
+          "role": "مدير الشؤون الإدارية والمالية"
+        },
+        "second": {
+          "quote": "وفّر لنا السداد الإلكتروني المباشر عبر BEAC ساعات من الإجراءات. كما أن إصدار شهادة براءة الذمة الضريبية عبر الإنترنت ميزة مهمة.",
+          "role": "المديرة العامة"
+        },
+        "third": {
+          "quote": "أصبح إصدار الفواتير المعيارية برمز الاستجابة السريعة SIF والتكامل مع NovaBooks أمرين أساسيين لشركتنا الصغيرة والمتوسطة.",
+          "role": "المؤسس"
+        }
+      }
+    },
+    "register": {
+      "metadata": {
+        "title": "التسجيل",
+        "description": "أنشئ حسابك في GUC خلال دقائق لإدارة شؤونك الضريبية والمحاسبية بأمان."
+      },
+      "eyebrow": "إنشاء حساب",
+      "title": "انضم إلى GUC",
+      "description": "يكفي إدخال بعض المعلومات للبدء.",
+      "signingUpTo": "أنت بصدد إنشاء حساب لدى",
+      "sections": {
+        "identity": {
+          "eyebrow": "الهوية",
+          "title": "معلوماتك",
+          "description": "الاسم وبيانات الاتصال وكلمة المرور."
+        },
+        "consents": {
+          "eyebrow": "مطلوب",
+          "title": "موافقاتك",
+          "description": "الموافقة على المستندين التاليين مطلوبة لإنشاء حسابك."
+        }
+      },
+      "fullName": {
+        "label": "الاسم الكامل",
+        "placeholder": "مثال: Amina Fotso"
+      },
+      "email": {
+        "label": "عنوان البريد الإلكتروني",
+        "placeholder": "nom@exemple.cm",
+        "hint": "يُستخدم لتسجيل الدخول واستعادة الحساب."
+      },
+      "phone": {
+        "label": "رقم الهاتف",
+        "placeholder": "6XX XX XX XX",
+        "hint": "يُستخدم لتلقي رموز التحقق والتنبيهات."
+      },
+      "password": {
+        "label": "كلمة المرور",
+        "placeholder": "••••••••"
+      },
+      "consents": {
+        "legend": "الموافقات المطلوبة",
+        "terms": "أوافق على شروط الاستخدام",
+        "privacy": "أوافق على سياسة معالجة البيانات الشخصية",
+        "readDocument": "قراءة المستند"
+      },
+      "submit": "إنشاء حسابي",
+      "submitting": "جارٍ إنشاء الحساب…",
+      "alreadyAccount": "لديك حساب بالفعل؟",
+      "signIn": "تسجيل الدخول",
+      "securityNotice": "بياناتك مشفّرة ولن تُشارك مطلقًا دون موافقتك."
+    },
+    "mfa": {
+      "metadata": {
+        "title": "التحقق بخطوتين",
+        "description": "أكّد هويتك باستخدام تطبيق المصادقة الثنائية."
+      },
+      "eyebrow": "التحقق بخطوتين",
+      "title": "أكّد هويتك",
+      "description": "أدخل الرمز المكوّن من 6 أرقام الظاهر في تطبيق المصادقة.",
+      "codeLabel": "رمز التحقق",
+      "submit": "تحقق",
+      "submitting": "جارٍ التحقق…",
+      "lostAccess": "هل فقدت الرمز؟",
+      "backToLogin": "العودة إلى تسجيل الدخول",
+      "securityNotice": "يتغير الرمز كل 30 ثانية. لا تشاركه مطلقًا.",
+      "countdown": {
+        "remaining": "تنتهي صلاحيته خلال {time}",
+        "expired": "انتهت صلاحية الرمز"
+      }
+    },
+    "changePassword": {
+      "eyebrow": "الأمان",
+      "title": "تغيير كلمة المرور",
+      "description": "حدّث كلمة مرورك. سيتم تسجيل الخروج تلقائيًا من جلساتك النشطة الأخرى بعد التأكيد.",
+      "currentPassword": {
+        "label": "كلمة المرور الحالية",
+        "placeholder": "••••••••"
+      },
+      "newPassword": {
+        "label": "كلمة المرور الجديدة",
+        "placeholder": "••••••••"
+      },
+      "confirmPassword": {
+        "label": "تأكيد كلمة المرور الجديدة",
+        "placeholder": "••••••••",
+        "mismatch": "كلمتا المرور غير متطابقتين."
+      },
+      "submit": {
+        "change": "تغيير كلمة المرور",
+        "set": "تعيين كلمة المرور"
+      },
+      "submitting": "جارٍ الحفظ…",
+      "modeSwitch": {
+        "toSet": "ليس لديك كلمة مرور بعد؟",
+        "toSetAction": "تعيين كلمة مرور",
+        "toChange": "لديك كلمة مرور بالفعل؟",
+        "toChangeAction": "تغييرها",
+        "autoDetectedSet": "ليس لهذا الحساب كلمة مرور بعد. عيّن كلمة مرور أدناه.",
+        "autoDetectedChange": "لدى هذا الحساب كلمة مرور بالفعل. أدخل كلمة المرور الحالية لتغييرها."
+      },
+      "success": {
+        "firstPassword": "تم تعيين كلمة المرور. سُجّل الخروج من جميع جلساتك الأخرى.",
+        "changed": "تم تغيير كلمة المرور. {count, plural, =0 {لم يتم تسجيل الخروج من أي جلسة أخرى.} one {تم تسجيل الخروج من جلسة أخرى واحدة.} other {تم تسجيل الخروج من # جلسة أخرى.}}"
+      },
+      "securityNotice": "اختر كلمة مرور فريدة لا تستخدمها في أي مكان آخر."
+    },
+    "mfaEnroll": {
+      "page": {
+        "eyebrow": "الأمان",
+        "title": "المصادقة الثنائية",
+        "description": "عزّز أمان حسابك باستخدام عامل مصادقة إضافي."
+      },
+      "intro": {
+        "eyebrow": "تفعيل المصادقة متعددة العوامل",
+        "title": "احمِ حسابك",
+        "description": "استخدم تطبيق مصادقة مثل Google Authenticator أو 1Password أو Authy لإنشاء رمز من 6 أرقام عند كل تسجيل دخول.",
+        "benefitTitle": "لماذا تفعّل المصادقة متعددة العوامل؟",
+        "benefitDescription": "حتى إذا كُشفت كلمة مرورك، لن يتمكن أحد من تسجيل الدخول دون الرمز المؤقت على هاتفك.",
+        "start": "تفعيل المصادقة",
+        "starting": "جارٍ الإعداد...",
+        "optionalDescription": "تم تفعيل حسابك. أعدّ تطبيقًا للمصادقة الآن لتأمين عمليات تسجيل الدخول القادمة، أو تخطَّ هذه الخطوة وفعّلها لاحقًا من إعدادات الأمان.",
+        "skip": "تخطي الآن"
+      },
+      "eyebrow": "إعداد المصادقة متعددة العوامل",
+      "title": "امسح رمز QR",
+      "description": "افتح تطبيق المصادقة وامسح رمز QR أدناه. يمكنك أيضًا إدخال المفتاح يدويًا.",
+      "qrAlt": "رمز QR لمسحه باستخدام تطبيق المصادقة",
+      "manualEntryHint": "لا يمكنك المسح؟ أدخل هذا المفتاح في تطبيقك:",
+      "codeLabel": "رمز من 6 أرقام",
+      "submit": "تحقق من الرمز",
+      "submitting": "جارٍ التحقق...",
+      "cancel": "إلغاء",
+      "securityNotice": "بعد تفعيل المصادقة متعددة العوامل، ستحتاج إلى رمز مؤقت عند كل تسجيل دخول.",
+      "done": {
+        "eyebrow": "تم تفعيل المصادقة",
+        "title": "احتفظ برموز الاسترداد",
+        "description": "تتيح لك هذه الرموز ذات الاستخدام الواحد تسجيل الدخول إذا فقدت هاتفك. يمكن استخدام كل رمز مرة واحدة فقط.",
+        "codesWarning": "احفظ هذه الرموز الآن. لن تظهر مرة أخرى.",
+        "copyAll": "نسخ الكل",
+        "finish": "حفظت رموز الاسترداد"
+      }
+    },
+    "logout": {
+      "confirmTitle": "تأكيد تسجيل الخروج",
+      "confirmDescription": "سيتم تسجيل خروجك من هذا الجهاز. عليك تسجيل الدخول مجددًا للوصول إلى حسابك.",
+      "confirmButton": "تسجيل الخروج",
+      "cancelButton": "إلغاء"
     }
+  },
+  "navigation": {
+    "home": "الرئيسية",
+    "about": "نبذة عنا",
+    "features": "الميزات",
+    "marketplace": "السوق",
+    "support": "الدعم",
+    "language": "اللغة",
+    "dashboard": "لوحة التحكم",
+    "accounting": "المحاسبة",
+    "invoicing": "الفوترة",
+    "tax": "الضرائب",
+    "organizations": "المؤسسات",
+    "users": "المستخدمون",
+    "newOrganization": "مؤسسة جديدة",
+    "mobileMenu": "القائمة",
+    "settings": "الإعدادات",
+    "profile": "ملفي الشخصي",
+    "signIn": "تسجيل الدخول",
+    "signOut": "تسجيل الخروج",
+    "register": "إنشاء حساب"
+  },
+  "admin": {
+    "dashboard": {
+      "eyebrow": "إدارة GUC",
+      "title": "الإدارة",
+      "description": "إدارة الموارد العامة للمنصة. يقتصر الوصول على المستخدمين الذين لديهم دور إداري نشط.",
+      "empty": "لا توجد مؤسسات لعرضها.",
+      "sectionsLabel": "أقسام الإدارة",
+      "sections": {
+        "users": "المستخدمون",
+        "organizations": "المؤسسات",
+        "accessControl": "التحكم في الوصول",
+        "reference": "البيانات المرجعية",
+        "compliance": "الامتثال والتدقيق",
+        "integrations": "التكاملات",
+        "appPlatform": "التطبيقات وواجهة API",
+        "ledger": "محاسبة المنصة",
+        "payments": "المدفوعات",
+        "tax": "الضرائب",
+        "support": "الدعم",
+        "notifications": "الإشعارات"
+      }
+    }
+  },
+  "public": {
+    "home": {
+      "title": "الشباك الموحد للمكلفين بالضرائب",
+      "description": "استخدم خدماتك وإجراءاتك الضريبية كلها من مكان واحد.",
+      "getStarted": "الدخول إلى حسابي"
+    },
+    "about": {
+      "title": "نبذة عن GUC",
+      "description": "تعرّف على رسالة الشباك الموحد للمكلفين بالضرائب وخدماته."
+    },
+    "features": {
+      "title": "ميزات GUC",
+      "description": "تعرّف على الخدمات المتاحة على المنصة."
+    }
+  },
+  "user": {
+    "profile": {
+      "title": "ملفي الشخصي",
+      "personalInformation": "المعلومات الشخصية",
+      "updateSuccess": "تم تحديث ملفك الشخصي."
+    },
+    "preferences": {
+      "title": "تفضيلاتي",
+      "language": "اللغة",
+      "notifications": "تفضيلات الإشعارات",
+      "saveSuccess": "تم حفظ تفضيلاتك."
+    },
+    "sessions": {
+      "title": "جلساتي",
+      "current": "الجلسة الحالية",
+      "revoke": "تسجيل الخروج من هذه الجلسة",
+      "revokeSuccess": "تم تسجيل الخروج من الجلسة."
+    },
+    "notifications": {
+      "title": "إشعاراتي",
+      "markAsRead": "تحديد كمقروء",
+      "empty": "ليس لديك أي إشعارات."
+    }
+  },
+  "marketplace": {
+    "title": "السوق",
+    "description": "اكتشف الحلول والخدمات المتاحة.",
+    "searchPlaceholder": "البحث عن حل…",
+    "allCategories": "جميع الفئات",
+    "details": "عرض التفاصيل",
+    "featured": "مميز",
+    "empty": "لا توجد حلول تطابق بحثك."
+  },
+  "support": {
+    "title": "الدعم والتواصل",
+    "description": "اعثر على إجابات لأسئلتك أو تواصل مع فريق الدعم.",
+    "faq": "الأسئلة الشائعة",
+    "searchPlaceholder": "البحث في الأسئلة الشائعة…",
+    "noResults": "لا توجد نتائج. جرّب كلمات أخرى.",
+    "contact": "التواصل مع الدعم"
+  },
+  "administration": {
+    "title": "الإدارة",
+    "users": "المستخدمون",
+    "roles": "الأدوار",
+    "permissions": "الأذونات",
+    "audit": "سجل التدقيق",
+    "platformSettings": "إعدادات المنصة",
+    "accessDenied": "ليست لديك الأذونات اللازمة للوصول إلى هذه الصفحة."
   }
 }

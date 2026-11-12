@@ -36,10 +36,9 @@
  *       `submitIcon={null}` sur les boutons « Annuler » transformés
  *       en action primaire (ex. `onCancel` + `submitIcon={null}`).
  *
- *    ⚠️ **Pendant `isPending`** — l'icône submit est REMPLACÉE par
- *       un spinner `Loading03Icon` (`animate-spin`). Le spinner
- *       n'est PAS ajouté à côté — l'icône disparaît, le spinner
- *       prend sa place. Standard UX (pas de double icône).
+ *    ⚠️ **Pendant `isPending`** — l'icône submit est remplacée par
+ *       un spinner et le bouton affiche un remplissage animé jusqu'à
+ *       la fin de la mutation.
  *
  * ⚠️ **`submitClassName`** — classes additionnelles sur le bouton
  *    submit uniquement (pas les children, pas le cancel). Permet
@@ -54,10 +53,10 @@
  *    Évite un cancel-during-submit qui laisserait la mutation
  *    orpheline.
  *
- * ⚠️ **`disabled` vs `isPending`** — `disabled` = bouton submit
- *    désactivé pour une raison métier (form incomplet, `canSubmit`).
- *    `isPending` = mutation en cours (spinner + disable). Les deux
- *    peuvent coexister (`disabled || isPending`).
+ * ⚠️ **`disabled` vs `isPending`** — `disabled` = blocage externe
+ *    (par exemple challenge expiré). Pour les erreurs de saisie,
+ *    laisser le bouton actif afin que le handler affiche les erreurs
+ *    localisées. `isPending` = mutation en cours (spinner + disable).
  *
  * ⚠️ **A11y** — chaque `HugeiconsIcon` d'action porte
  *    `aria-hidden="true"` (le label texte du bouton suffit). Le
@@ -70,9 +69,9 @@
  *
  * Dépend de :
  *   - `@workspace/ui/components/button` (`Button`)
+ *   - `components/form/form-submit-button` (`FormSubmitButton`)
  *   - `@hugeicons/react` (`HugeiconsIcon`, `IconSvgElement`)
- *   - `@hugeicons/core-free-icons` (`ArrowRight01Icon` défaut submit,
- *     `Loading03Icon` pending spinner)
+ *   - `@hugeicons/core-free-icons` (`ArrowRight01Icon` défaut submit)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
@@ -89,11 +88,12 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 
-import { ArrowRight01Icon, Loading03Icon } from '@hugeicons/core-free-icons';
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 
 import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
+import { FormSubmitButton } from './form-submit-button';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -120,9 +120,10 @@ export interface FormActionsProps {
   /** Libellé du bouton cancel (défaut `'Annuler'`). */
   cancelLabel?: string;
   /**
-   * Bouton submit `disabled` indépendamment de `isPending`.
-   * Ex. `disabled={!canSubmit}` pour empêcher la soumission d'un
-   * form incomplet.
+   * Bouton submit désactivé indépendamment de `isPending` pour une
+   * condition externe (ex. challenge expiré). Pour les champs requis
+   * avec erreurs inline, laisser le submit actif afin que le handler
+   * puisse afficher les messages et focaliser le premier champ invalide.
    */
   disabled?: boolean;
   /**
@@ -227,7 +228,6 @@ export interface FormActionsProps {
  *     submitLabel="Se connecter"
  *     pendingLabel="Connexion…"
  *     isPending={isPending}
- *     disabled={!canSubmit}
  *     fullWidth
  *     submitClassName="h-12 rounded-md text-base font-medium shadow-sm hover:shadow-md transition-shadow"
  *   >
@@ -313,32 +313,23 @@ export function FormActions({
           </Button>
         )}
 
-        <Button
+        <FormSubmitButton
           type="submit"
-          disabled={disabled || isPending}
+          isPending={isPending}
+          pendingLabel={pendingLabel ?? submitLabel}
+          disabled={disabled}
           className={cn(
             fullWidth ? 'w-full' : fullWidthOnMobile ? 'w-full sm:w-auto' : '',
             submitClassName,
           )}
         >
-          {isPending ? (
-            <>
-              <HugeiconsIcon
-                icon={Loading03Icon}
-                className="size-4 motion-safe:animate-spin"
-                aria-hidden="true"
-              />
-              {pendingLabel ?? submitLabel}
-            </>
-          ) : (
-            <>
-              {resolvedSubmitIcon && (
-                <HugeiconsIcon icon={resolvedSubmitIcon} className="size-4" aria-hidden="true" />
-              )}
-              {submitLabel}
-            </>
-          )}
-        </Button>
+          <>
+            {resolvedSubmitIcon && (
+              <HugeiconsIcon icon={resolvedSubmitIcon} className="size-4" aria-hidden="true" />
+            )}
+            {submitLabel}
+          </>
+        </FormSubmitButton>
       </div>
     </div>
   );

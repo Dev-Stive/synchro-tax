@@ -1,6 +1,6 @@
 /**
  * Rôle : **Sidebar principale de l'app** — navigation complète
- * org-scoped, "me" et "platform", avec groupes collapsibles,
+ * org-scoped, "me" et "admin", avec groupes collapsibles,
  * gating par permissions (`PermissionGate` + `hasPermission`),
  * sections header (brand + org switcher) / content (nav principale
  * + secondaire) / footer (user menu).
@@ -8,10 +8,9 @@
  * **Structure shadcn Sidebar block** (futuriste, tailles augmentées) :
  *
  *   ```
- *   Sidebar variant="inset"
- *   ├── SidebarHeader (p-4 space-y-3)
- *   │   ├── SiteLogo (compact, link root)
- *   │   └── OrganizationSwitcher (context="sidebar")
+ *     Sidebar variant="inset"
+ *     ├── SidebarHeader (p-4 space-y-3)
+ *     │   └── OrganizationSwitcher (context="sidebar")
  *   ├── SidebarContent
  *   │   ├── NavGroup "Pilotage"
  *   │   │   ├── Tableau de bord (link)
@@ -160,6 +159,7 @@ import { SiteLogo } from '@/components/layout/site-logo';
 import { UserMenu } from '@/components/layout/user-menu';
 import { Link, usePathname } from '@/i18n/navigation';
 import { hasAnyPermission, hasPermission } from '@/lib/auth/permissions';
+import { adminPaths, dashboardPaths } from '@/lib/constants/routes';
 import type { PermissionCode } from '@/lib/constants/permissions';
 import { useAuth } from '@/providers/auth-provider';
 import {
@@ -182,6 +182,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from '@workspace/ui/components/sidebar';
 import { cn } from '@workspace/ui/lib/utils';
 
@@ -205,7 +206,7 @@ export interface NavLeafItem {
   /**
    * Template d'URL. `:orgId` remplacé par l'org courante. Si l'URL
    * ne contient PAS `:orgId`, elle est utilisée telle quelle
-   * (routes globales comme `/me`, `/platform`).
+   *    (routes globales comme `/dashboard`, `/me`, `/admin`).
    */
   url: string;
   /**
@@ -290,7 +291,8 @@ export interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   secondaryItems?: NavItem[];
 
   /**
-   * Afficher le brand logo en header (défaut `true`).
+   * Afficher le brand logo dans la sidebar (défaut `false`; le logo
+   * est normalement présent dans le fil d'Ariane du header global).
    */
   showSiteLogo?: boolean;
 
@@ -482,36 +484,34 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
       },
     ],
   },
+];
+
+const ADMIN_NAV_SECTIONS: NavSection[] = [
   {
-    label: 'Plateforme',
+    label: 'Administration',
     items: [
+      { type: 'leaf', title: 'Tableau de bord', icon: Home01Icon, url: adminPaths.home },
+      { type: 'leaf', title: 'Utilisateurs', icon: UserMultiple02Icon, url: adminPaths.users },
+      { type: 'leaf', title: 'Organisations', icon: Building03Icon, url: adminPaths.organizations },
       {
         type: 'leaf',
-        title: 'Utilisateurs',
-        icon: UserMultiple02Icon,
-        url: '/platform/users',
-        permission: 'platform.manage_users' as PermissionCode,
-      },
-      {
-        type: 'leaf',
-        title: 'Organisations',
-        icon: Building03Icon,
-        url: '/platform/organizations',
-        permission: 'platform.manage_organizations' as PermissionCode,
-      },
-      {
-        type: 'leaf',
-        title: 'Rôles plateforme',
+        title: 'Contrôle d’accès',
         icon: Shield01Icon,
-        url: '/platform/roles',
-        permission: 'platform.manage_roles' as PermissionCode,
+        url: adminPaths.accessControl,
       },
+      { type: 'leaf', title: 'Référentiels', icon: File02Icon, url: adminPaths.reference },
+      { type: 'leaf', title: 'Fiscalité', icon: File02Icon, url: adminPaths.tax },
+      { type: 'leaf', title: 'Intégrations', icon: Settings01Icon, url: adminPaths.integrations },
+      { type: 'leaf', title: 'Applications', icon: Store01Icon, url: adminPaths.appPlatform },
+      { type: 'leaf', title: 'Support', icon: HelpCircleIcon, url: adminPaths.support },
+      { type: 'leaf', title: 'Conformité', icon: Shield01Icon, url: adminPaths.compliance },
+      { type: 'leaf', title: 'Paiements', icon: Wallet02Icon, url: adminPaths.payments },
+      { type: 'leaf', title: 'Comptabilité', icon: BookOpen01Icon, url: adminPaths.ledger },
       {
         type: 'leaf',
-        title: 'Audit',
-        icon: File02Icon,
-        url: '/platform/audit',
-        permission: 'platform.audit_read' as PermissionCode,
+        title: 'Notifications',
+        icon: Notification03Icon,
+        url: adminPaths.notifications,
       },
     ],
   },
@@ -555,7 +555,7 @@ const DEFAULT_SECONDARY_ITEMS: NavItem[] = [
  * Remplace `:orgId` dans un template d'URL par l'orgId courant.
  *
  * ⚠️ **Pas de template** — si l'URL ne contient pas `:orgId` (routes
- *    globales `/me`, `/platform`), elle est retournée telle quelle.
+ *    globales `/dashboard`, `/me`, `/admin`), elle est retournée telle quelle.
  *
  * @internal
  */
@@ -637,8 +637,6 @@ function filterNavItems(items: NavItem[], perms: ReadonlySet<PermissionCode>): N
 /**
  * Rendu d'un item feuille (lien direct avec icône + label).
  *
- * ⚠️ **Base-ui render** — `render={<Link href={href} />}`.
- *    PAS de `asChild`.
  */
 function NavLeaf({ item, orgId }: { item: NavLeafItem; orgId: string }) {
   const pathname = usePathname();
@@ -720,7 +718,7 @@ function NavGroup({ item, orgId }: { item: NavGroupItem; orgId: string }) {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Sidebar principale — navigation complète org/me/platform.
+ * Sidebar principale — navigation complète org/me/admin.
  *
  * @example Dans `app-shell.tsx`
  *   ```tsx
@@ -734,7 +732,7 @@ function NavGroup({ item, orgId }: { item: NavGroupItem; orgId: string }) {
  *   ```tsx
  *   <AppSidebar
  *     navSections={[
- *       { label: 'Audit', items: [{ type: 'leaf', title: 'Logs', icon: File02Icon, url: '/platform/audit' }] }
+ *       { label: 'Audit', items: [{ type: 'leaf', title: 'Logs', icon: File02Icon, url: '/admin/compliance/audit-events' }] }
  *     ]}
  *   />
  *   ```
@@ -742,7 +740,7 @@ function NavGroup({ item, orgId }: { item: NavGroupItem; orgId: string }) {
 export function AppSidebar({
   navSections,
   secondaryItems,
-  showSiteLogo = true,
+  showSiteLogo = false,
   showOrgSwitcher = true,
   showSecondaryNav = true,
   showUserMenu = true,
@@ -750,7 +748,9 @@ export function AppSidebar({
   ...sidebarProps
 }: AppSidebarProps) {
   const { session } = useAuth();
+  const { state } = useSidebar();
   const pathname = usePathname();
+  const t = useTranslations('navigation');
 
   // ── orgId courant (depuis pathname ou première org de session) ──
   const orgId = useMemo(() => {
@@ -762,10 +762,35 @@ export function AppSidebar({
   const perms = session?.permissions ?? new Set<PermissionCode>();
 
   // ── Pre-filter des sections et items ────────────────────────────
-  const sections = useMemo(
-    () => filterNavSections(navSections ?? DEFAULT_NAV_SECTIONS, perms),
-    [navSections, perms],
-  );
+  const sections = useMemo(() => {
+    const isOrganizationDirectory =
+      pathname === dashboardPaths.home || pathname === dashboardPaths.newOrganization;
+    const isAdminRoute = pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`);
+    const visibleNavigation =
+      navSections ??
+      (isAdminRoute ? ADMIN_NAV_SECTIONS : isOrganizationDirectory ? [] : DEFAULT_NAV_SECTIONS);
+
+    return filterNavSections(
+      [
+        ...(isAdminRoute
+          ? []
+          : [
+              {
+                items: [
+                  {
+                    type: 'leaf' as const,
+                    title: t('organizations'),
+                    icon: Building03Icon,
+                    url: dashboardPaths.home,
+                  },
+                ],
+              },
+            ]),
+        ...visibleNavigation,
+      ],
+      perms,
+    );
+  }, [navSections, pathname, perms, t]);
   const secondary = useMemo(
     () => filterNavItems(secondaryItems ?? DEFAULT_SECONDARY_ITEMS, perms),
     [secondaryItems, perms],
@@ -780,16 +805,23 @@ export function AppSidebar({
         <SidebarHeader className="gap-3 p-4">
           {showSiteLogo && (
             <div className="px-1 group-data-[collapsible=icon]:hidden">
-              <SiteLogo variant="compact" size="sm" href="/" logoSrc="/branding/guc-mark.svg" />
+              <SiteLogo
+                variant="compact"
+                size="sm"
+                authenticatedHome
+                logoSrc="/branding/guc-mark.svg"
+              />
             </div>
           )}
-          {showOrgSwitcher && (
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <OrganizationSwitcher context="sidebar" />
-              </SidebarMenuItem>
-            </SidebarMenu>
-          )}
+          {showOrgSwitcher &&
+            pathname !== adminPaths.home &&
+            !pathname.startsWith(`${adminPaths.home}/`) && (
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <OrganizationSwitcher context="sidebar" />
+                </SidebarMenuItem>
+              </SidebarMenu>
+            )}
         </SidebarHeader>
       )}
 
@@ -841,7 +873,12 @@ export function AppSidebar({
        * ════════════════════════════════════════════════════════════ */}
       {showUserMenu && (
         <SidebarFooter className="p-3">
-          <UserMenu size="lg" side="right" align="end" />
+          <UserMenu
+            variant={state === 'collapsed' ? 'compact' : 'default'}
+            size="lg"
+            side="right"
+            align="end"
+          />
         </SidebarFooter>
       )}
     </Sidebar>

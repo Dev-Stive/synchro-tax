@@ -422,6 +422,76 @@ export function configuration() {
     },
 
     // ══════════════════════════════════════════════════════════════════════
+    // EMAIL TRANSACTIONNEL (SendGrid pris en charge,
+    // Resend/Mailgun indisponibles)
+    // ══════════════════════════════════════════════════════════════════════
+
+    /**
+     * Namespace email transactionnel — envoi système (OTP, factures,
+     * notifications, relances) ET envoi user-mode (org → client, via
+     * `RouteExecutor` avec souscription).
+     *
+     * ⚠️ **Un seul flag global** — `enabled=false` → tous les
+     *    envois d'emails sont refusés (les use-cases `SendEmailUseCase`
+     *    court-circuitent). Un provider configuré mais flag `false`
+     *    n'est jamais atteint.
+     *
+     * Les secrets, paramètres et clés de vérification spécifiques à un
+     * provider sont stockés dans Supabase Vault; la connexion d'intégration
+     * contient uniquement sa référence opaque.
+     */
+    email: {
+      /** Flag global — `false` → aucun envoi possible. */
+      enabled: env.EMAIL_ENABLED,
+
+      /**
+       * Chemin relatif du webhook entrant (à concaténer avec
+       * `http.publicUrl` pour obtenir l'URL complète). Utilisé
+       * dans la doc OpenAPI et le dashboard admin.
+       *
+       * ⚠️ **Ce chemin DOIT être configuré dans le dashboard
+       *    SendGrid** (Settings → Mail Settings → Event Webhook →
+       *    `POST URL`).
+       */
+      webhookPath: '/v1/webhooks/email/:provider' as const,
+    },
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SMS TRANSACTIONNEL (Africa's Talking V1, Twilio V1, Orange SMS V2)
+    // ══════════════════════════════════════════════════════════════════════
+
+    /**
+     * Namespace SMS transactionnel — envoi système (OTP, notifications)
+     * ET envoi user-mode (org → client, via `RouteExecutor` avec
+     * souscription au provider SMS).
+     *
+     * ⚠️ **Un seul flag global** — `enabled=false` → tous les envois
+     *    SMS sont refusés (les use-cases `SendSmsUseCase` court-circuitent).
+     *
+     * Les credentials provider, identifiants d'expéditeur et secrets de
+     * signature webhook sont conservés dans Vault et référencés par la
+     * connexion d'intégration.
+     */
+    sms: {
+      /** Flag global — `false` → aucun envoi SMS possible. */
+      enabled: env.SMS_ENABLED,
+
+      /**
+       * Code pays par défaut pour normaliser les numéros locaux.
+       * Utilisé par `GucSmsPayload` si le caller passe un numéro national.
+       */
+      defaultCountry: env.SMS_DEFAULT_COUNTRY,
+
+      /**
+       * Chemin relatif du webhook entrant. À concaténer avec
+       * `http.publicUrl` pour l'URL complète. Doit être configuré dans
+       * le dashboard du provider (AT : "Callback URL", Twilio :
+       * "Status Callback URL").
+       */
+      webhookPath: '/v1/webhooks/sms/:provider' as const,
+    },
+
+    // ══════════════════════════════════════════════════════════════════════
     // OBSERVABILITÉ + RUNTIME
     // ══════════════════════════════════════════════════════════════════════
 
@@ -469,6 +539,12 @@ export function configuration() {
     http: {
       port: env.API_PORT,
       publicUrl: env.API_PUBLIC_URL,
+    },
+
+    /** Tunnel ngrok utilisé uniquement en développement local. */
+    ngrok: {
+      authtoken: env.NGROK_AUTHTOKEN,
+      domain: env.NGROK_DOMAIN,
     },
   } as const;
 }

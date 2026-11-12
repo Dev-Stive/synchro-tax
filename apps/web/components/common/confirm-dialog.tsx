@@ -41,6 +41,10 @@
  *    (« Supprimer », « Révoquer », « Déconnecter »). Améliore la
  *    sécurité perçue et réduit les erreurs.
  *
+ * **`size="comfortable"`** — augmente l’espace du dialogue, la taille du
+ * titre et la surface des boutons. À réserver aux confirmations centrales
+ * comme la déconnexion; la taille `default` préserve les autres usages.
+ *
  * ⚠️ **Accessibilité** — `AlertDialog` shadcn gère `role="alertdialog"`,
  *    `aria-labelledby`, `aria-describedby`, piège de focus, `Escape`
  *    et clic hors dialog. **Ne PAS réimplémenter** — utiliser
@@ -90,6 +94,7 @@ import { cn } from '@workspace/ui/lib/utils';
 
 /** Ton visuel de l'action. */
 export type ConfirmDialogVariant = 'default' | 'destructive';
+export type ConfirmDialogSize = 'default' | 'comfortable';
 
 /**
  * Props du `<ConfirmDialog>`.
@@ -111,6 +116,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Ton visuel (défaut `'default'`). */
   variant?: ConfirmDialogVariant;
+  /** Densité visuelle du dialogue (défaut `'default'`). */
+  size?: ConfirmDialogSize;
   /** `true` pendant la mutation — désactive les boutons + spinner. */
   isPending?: boolean;
   /** Classe CSS additionnelle sur `AlertDialogContent`. */
@@ -165,14 +172,17 @@ export function ConfirmDialog({
   confirmLabel = 'Confirmer',
   cancelLabel = 'Annuler',
   variant = 'default',
+  size = 'default',
   isPending = false,
   className,
 }: ConfirmDialogProps) {
   const isDestructive = variant === 'destructive';
+  const isComfortable = size === 'comfortable';
+  const comfortableControlClass = isComfortable ? 'h-11 min-w-22 px-4 text-base' : undefined;
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={cn(className)}>
+      <AlertDialogContent className={cn(isComfortable && 'gap-6 p-7 sm:max-w-lg', className)}>
         <AlertDialogHeader>
           {isDestructive && (
             <div
@@ -182,11 +192,19 @@ export function ConfirmDialog({
               <HugeiconsIcon icon={Alert02Icon} className="size-5" />
             </div>
           )}
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
+          <AlertDialogTitle className={cn(isComfortable && 'text-xl font-semibold sm:text-2xl')}>
+            {title}
+          </AlertDialogTitle>
+          {description && (
+            <AlertDialogDescription className={cn(isComfortable && 'text-base leading-7')}>
+              {description}
+            </AlertDialogDescription>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel className={comfortableControlClass} disabled={isPending}>
+            {cancelLabel}
+          </AlertDialogCancel>
           <AlertDialogAction
             onClick={(e) => {
               // Empêche la fermeture automatique — le caller décide
@@ -196,6 +214,7 @@ export function ConfirmDialog({
             }}
             disabled={isPending}
             className={cn(
+              comfortableControlClass,
               isDestructive && 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
             )}
           >

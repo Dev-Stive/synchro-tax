@@ -1,27 +1,18 @@
 /**
  * Rôle : Hook `useMutation` pour **`POST /api/auth/mfa/challenge`** —
  * finalise le login après un 401 `auth.mfa_required` (émis par
- * `use-login`). Orchestre l'appel BFF + la propagation d'état côté
- * client (session + permissions + cache + RSC). Gère 3 branches :
+ * `use-login`). Orchestre l'appel BFF puis délègue le chargement de
+ * session au layout protégé. Gère 3 branches :
  *
  *   1. **Succès (200)** :
  *        a. Cookie `guc_session` posé par le BFF (`Set-Cookie`).
- *        b. La réponse `MfaChallengeResponse` ne contient QUE
- *           `{ session }` — **PAS** de `user`, **PAS** d'`organizations`.
- *        c. **Fetch bloquant** du profil + organisations + permissions
- *           (`authApi.me()`, `authApi.myOrganizations()`, puis
- *           `authApi.myPermissions(orgId)` par org unique) →
- *           `setSession({ user, organizations, permissions, expiresAt })`
- *           (expiration issue de `data.session`) → la session
- *           authentifiée est disponible immédiatement sur la
- *           destination.
- *        d. `setQueryData(authKeys.me())` + `setQueryData(meKeys.organizations())`
- *           — cache TanStack Query chaud (aucun `useQuery` ne re-fetchera).
- *        e. Redirect vers `/` (le layout
- *           `app/[locale]/(app)/o/[organizationId]/layout.tsx`
- *           redirige ensuite vers l'org active — voir `getSession()`).
- *        f. `router.refresh()` — sync RSC finale (header serveur,
- *           Server Components qui appellent `getSession()`).
+ *        b. La réponse `MfaChallengeResponse` ne contient que
+ *           `{ session }`; elle pose le cookie de session via le BFF.
+ *        c. Suppression des caches d'identité éventuellement laissés
+ *           par un autre compte, sans requête réseau.
+ *        d. Navigation directe vers le dashboard. Son layout protégé
+ *           charge la session complète (profil, organisations,
+ *           expiration et permissions) côté serveur.
  *
  *   2. **Code invalide (401 `auth.mfa_invalid`)** :
  *        - **PAS de redirect** — l'utilisateur reste sur la page
@@ -43,26 +34,13 @@
  *          - `auth.user_locked` (10 échecs consécutifs sur 15 min) ;
  *          - `auth.user_disabled` (compte désactivé).
  *
- * ⚠️ **Différence avec `use-login` — pas d'optimistic `setSession`** :
- *    `MfaChallengeResponse` ne contient QUE `session` (métadonnées) —
- *    aucun user. On DOIT donc fetch `authApi.me()` AVANT `setSession`.
- *    Résultat : pas de "flash user", mais une latence supplémentaire
- *    (~50-200ms warm backend) avant la redirection.
- *
- * ⚠️ **Agrégation `permissions` = UNION sur toutes les orgs** —
- *    identique à `_loadSession` (`session.ts`). Dédup par orgId.
- *
- * ⚠️ **Échec du fetch post-MFA (best-effort, isolé par org)** — si
- *    `authApi.me()` / `authApi.myOrganizations()` échoue, on continue
- *    avec `setSession(null)` + `router.refresh()` + redirect `/`. Si
- *    `authApi.myPermissions(orgId)` échoue pour UNE org → `[]` pour
- *    cette org, les autres continuent.
+ * ⚠️ **Pas de fetch de session dans le hook** — le layout de la route
+ *    protégée la charge une seule fois après la navigation. Les
+ *    permissions ne sont donc pas omises : elles sont récupérées par
+ *    `getSession()` côté serveur avant le rendu de l'espace authentifié.
  *
  * ⚠️ **Pas de stockage du mot de passe** — le `challengeToken` (HMAC
  *    signé, TTL 5 min) prouve que l'étape 1 (password) a réussi.
- *
- * ⚠️ **`setQueryData` vs `invalidateQueries`** — on fetch
- *    explicitement → `setQueryData` (cache directement peuplé).
  *
  * ⚠️ **Pas de catch sur `NEXT_REDIRECT`** — hook client-side.
  *
@@ -76,13 +54,10 @@
  *   - `@tanstack/react-query` (`useMutation`, `useQueryClient`)
  *   - `next/navigation` (`useRouter`)
  *   - `@workspace/contracts` (`MfaChallengeRequest`, `MfaChallengeResponse`)
- *   - `@/features/auth/api/api` (`authApi.mfaChallenge`, `authApi.me`,
- *     `authApi.myOrganizations`, `authApi.myPermissions`)
+ *   - `@/features/auth/api/api` (`authApi.mfaChallenge`)
  *   - `@/lib/api/errors` (`ErrorCode`, `getErrorCode`, `getErrorMessage`,
  *     `toApiError`)
  *   - `@/lib/state/query-keys` (`authKeys.me`, `meKeys.organizations`)
- *   - `@/lib/constants/permissions` (`isPermission`, `PermissionCode`)
- *   - `@/providers/auth-provider` (`useAuth().setSession`)
  *
  * Utilisé par :
  *   - `app/[locale]/(auth)/mfa/page.tsx` (page MFA — lit `?token=`)
@@ -109,9 +84,9 @@ import {
   toApiError,
   type ApiError,
 } from '@/lib/api/errors';
-import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
+import { clearPendingLoginMethod, confirmPendingLoginMethod } from '@/lib/auth/last-login-method';
+import { dashboardPaths } from '@/lib/constants/routes';
 import { authKeys, meKeys } from '@/lib/state/query-keys';
-import { useAuth } from '@/providers/auth-provider';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -158,32 +133,13 @@ export interface UseMfaChallengeOptions {
   onInvalidCode?: (error: ApiError) => void;
   /** Appelé sur succès, AVANT la redirection (utile pour instrumentation). */
   onSuccess?: (data: MfaChallengeResponse) => void;
+  /** Appelé avant une redirection vers `/login` après une erreur définitive. */
+  onRedirecting?: () => void;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
 // HELPERS INTERNES
 // ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Récupère et agrège les permissions de plusieurs organisations en
- * parallèle. L'agrégation échoue entièrement plutôt que de publier
- * des permissions partielles.
- *
- * @internal
- */
-async function fetchAggregatedPermissions(
-  organizationIds: readonly string[],
-): Promise<Set<PermissionCode>> {
-  const responses = await Promise.all(organizationIds.map((orgId) => authApi.myPermissions(orgId)));
-
-  const out = new Set<PermissionCode>();
-  for (const res of responses) {
-    for (const raw of res.permissions) {
-      if (isPermission(raw)) out.add(raw);
-    }
-  }
-  return out;
-}
 
 // ════════════════════════════════════════════════════════════════════════════
 // HOOK
@@ -255,7 +211,6 @@ async function fetchAggregatedPermissions(
 export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { setSession } = useAuth();
 
   return useMutation<MfaChallengeResponse, Error, MfaChallengeVariables>({
     // ══════════════════════════════════════════════════════════════════════
@@ -282,82 +237,20 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
     },
 
     // ══════════════════════════════════════════════════════════════════════
-    // ON SUCCESS — fetch session complète + setSession + cache + navigate
+    // ON SUCCESS — clear stale identity cache + navigate
     // ══════════════════════════════════════════════════════════════════════
 
-    onSuccess: async (data) => {
+    onSuccess: (data) => {
+      confirmPendingLoginMethod();
       options.onSuccess?.(data);
 
-      // ── 1. FETCH BLOQUANT — user + orgs (pas dans `data`) ──────────
-      //
-      // ⚠️ **Pourquoi fetcher** — `MfaChallengeResponse` ne contient
-      //    QUE `{ session }` (métadonnées). Le backend n'inclut PAS
-      //    `user` (contrairement à `LoginResponse`). On DOIT donc
-      //    appeler `authApi.me()` + `authApi.myOrganizations()` pour
-      //    peupler `AuthProvider` avant la redirection. L'expiration
-      //    exacte vient de `data.session.expiresAt`.
-      //
-      // ⚠️ **`Promise.all` en parallèle** — gain de latence
-      //    (~50-150ms warm backend).
-      //
-      // ⚠️ **Try/catch best-effort** — si le fetch échoue, aucune
-      //    session partielle n'est publiée. `router.refresh()` re-fetch
-      //    ensuite la session complète via le loader serveur.
-      try {
-        const [me, orgs] = await Promise.all([authApi.me(), authApi.myOrganizations()]);
+      // Le layout protégé rechargera la session complète avec le cookie
+      // posé par le BFF. Les caches précédents ne doivent pas survivre à
+      // un changement de compte.
+      queryClient.removeQueries({ queryKey: authKeys.me() });
+      queryClient.removeQueries({ queryKey: meKeys.organizations() });
 
-        const organizations = Array.isArray(orgs.items) ? orgs.items : [];
-
-        // ── 1a. Permissions — union sur les orgs UNIQUES ───────────
-        const uniqueOrgIds = Array.from(new Set(organizations.map((o) => o.id)));
-        const permissions = await fetchAggregatedPermissions(uniqueOrgIds);
-
-        // ── 1b. `AuthProvider` — session complète (ZÉRO FLASH) ─────
-        //
-        // ⚠️ **`setSession` avec `organizations` peuplées** — la
-        //    destination `/` verra `useAuth().organizations` correct
-        //    dès le premier render (pas de frame avec `[]`).
-        setSession({
-          user: me,
-          organizations,
-          permissions,
-          expiresAt: data.session.expiresAt,
-        });
-
-        // ── 1c. Cache TanStack Query — profile + orgs ─────────────
-        //
-        // ⚠️ **`setQueryData`** — on a DÉJÀ les données (fetch
-        //    explicite ci-dessus). Écriture directe dans le cache,
-        //    pas de refetch. Les `useQuery({ queryKey: authKeys.me() })`
-        //    et `useQuery({ queryKey: meKeys.organizations() })` du
-        //    frontend recevront les données sans réseau.
-        queryClient.setQueryData(authKeys.me(), me);
-        queryClient.setQueryData(meKeys.organizations(), orgs);
-      } catch (err) {
-        // Best-effort — log + continue. `router.refresh()` ci-dessous
-        // re-fetch côté RSC (via `getSession()` dans le layout serveur).
-        console.warn('[use-mfa-challenge] post-MFA session fetch failed (non-fatal)', err);
-      }
-
-      // ── 2. Redirect `/` ──────────────────────────────────────────
-      //
-      // ⚠️ **PAS de `/me/organizations`** — contrairement au login
-      //    org-scoped (avec `needsOnboarding`), le MFA challenge ne
-      //    transporte PAS le contexte org-scoped (le `challengeToken`
-      //    du login ne porte que `userId` signé + fingerprint — le
-      //    backend recrée la session avec `organization_id = null`).
-      //    Le layout `app/[locale]/(app)/o/[organizationId]/layout.tsx`
-      //    redirigera vers l'org active (via `getSession()` +
-      //    préférence `user_sessions.organization_id` ou fallback
-      //    1ʳᵉ org). Si 0 org → `/me/organizations` (géré par le RSC).
-      router.push('/');
-
-      // ── 3. SYNC SSR — `router.refresh()` (RSC re-render) ─────────
-      //
-      // ⚠️ **Comme `use-login`** — force le layout serveur à re-render
-      //    (`<AppProviders initialSession={...}>` reçoit la session
-      //    complète via `getSession()`).
-      router.refresh();
+      router.push(dashboardPaths.home);
     },
 
     // ══════════════════════════════════════════════════════════════════════
@@ -401,6 +294,8 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
         code === ErrorCode.AUTH_USER_DISABLED;
 
       if (isDefinitive) {
+        clearPendingLoginMethod();
+        options.onRedirecting?.();
         // Log côté client (le composant appelant peut aussi faire un
         // toast s'il le souhaite — l'UX de redirection est volontairement
         // silencieuse pour ne pas bloquer).

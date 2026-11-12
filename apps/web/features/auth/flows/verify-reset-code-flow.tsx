@@ -4,11 +4,10 @@
  * `usePasswordResetResend`.
  *
  * **Séquence** :
- *   1. **Session guard STRICT** — lit `password-reset-code` depuis
- *      `sessionStorage` (créée par l'étape 1 — `password-reset-request-flow.tsx`).
- *      **Si aucune session valide → redirect `/password/forgot`**,
- *      même si l'URL contient `?email=` ou `?phone=`. Le form NE
- *      S'AFFICHE JAMAIS sans preuve qu'un challenge a été émis.
+ *   1. Lit le contexte local `password-reset-code`. S'il n'existe pas,
+ *      un contact unique fourni en URL permet de le reconstruire.
+ *      Ce contexte améliore la navigation, mais ne prouve ni l'existence
+ *      d'un compte ni celle d'un challenge.
  *   2. Rend `<VerifyResetCodeForm>` avec contact, countdown
  *      (`challengeExpiresAt`), cooldown resend (`resendAvailableAt`),
  *      et `onResend` (toujours passé).
@@ -19,38 +18,30 @@
  *      `resendAvailableAt` en session.
  *   6. Sur erreur → `err.problem.detail` affiché dans le form.
  *
- * **Pourquoi pas de fallback URL** :
+ * Si le lien de reset est validé sur un autre appareil, l'écouteur reçoit
+ * uniquement un événement booléen et demande un nouveau code pour ce poste.
+ * Le reset token reste exclusivement sur l'appareil qui a ouvert le lien.
  *
- *   - **Preuve d'émission obligatoire** — le form de saisie de code
- *     n'a de sens QUE si un code a été envoyé par le backend. La
- *     session storage (`password-reset-code`) est la SEULE preuve
- *     fiable qu'un challenge a été créé.
- *   - **URL forgeable** — `?email=victim@example.com` est trivialement
- *     modifiable par l'utilisateur. L'afficher sans validation
- *     laisserait croire qu'un code a été envoyé, alors que le backend
- *     n'en a jamais créé. Le user perdrait son temps à taper un code
- *     qui ne correspond à rien → confusion + mauvaise UX.
- *   - **Anti-énumération stricte** — un attaquant ne peut PAS sonder
- *     l'état d'un compte en visitant `/password/reset?email=X` : le
- *     redirect immédiat cache si un challenge existe ou non.
+ * **Pourquoi le fallback URL ne révèle pas l'existence du compte** :
  *
- * ⚠️ **Params URL préservés dans le redirect** — si l'URL contient
- *    `?email=` ou `?phone=`, le redirect vers `/password/forgot` les
- *    conserve (pré-remplissage étape 1). L'utilisateur qui a un
- *    vieux lien (`/password/reset?email=X`) arrive sur `/password/forgot`
- *    avec l'email déjà tapé — il n'a qu'à cliquer « Envoyer ».
+ *   - Le formulaire est identique pour tout contact; aucun état API
+ *     ne confirme qu'un compte ou un challenge existe.
+ *   - L'URL est modifiable, mais ne donne aucun droit : le backend
+ *     valide chaque code et renvoie la même erreur pour un compte
+ *     inconnu, un code faux ou un challenge absent.
+ *
+ * ⚠️ **Retour à l'étape 1** — uniquement si aucun contexte local et
+ *    aucun contact unique ne sont disponibles.
  *
  * ⚠️ **Le resetToken N'EST PAS dans l'URL** — il transite via
  *    `sessionStorage` (kind `'password-reset-token'`). Un `router.back()`
- *    depuis `/password/new` vers `/password/reset` nécessite une
- *    NOUVELLE session `password-reset-code` (le code a été consommé
- *    à l'étape 2). Comportement attendu : le user doit refaire
- *    `/password/forgot` → `/password/reset` → `/password/new`.
+ *    depuis `/password/new` vers `/password/reset` réaffiche le
+ *    formulaire de vérification, mais le code déjà consommé sera
+ *    refusé par le backend.
  *
  * ⚠️ **Clear `password-reset-code` AVANT redirect** — `onSuccess`
  *    clear la session code PUIS store la session token. Résultat :
- *    un `router.back()` post-étape 2 → redirect `/password/forgot`
- *    (session code absente), pas de rejeu possible.
+ *    un retour arrière ne peut pas rejouer le code déjà consommé.
  *
  * ⚠️ **Pas de `redirect()` Next.js** — le flow est un Client
  *    Component (`'use client'`), utilise `useRouter().push()` /
@@ -59,11 +50,12 @@
  * ⚠️ **Erreurs relayées au form** — le flow ne redirige PAS sur
  *    `auth.challenge_invalid` (retry possible) ni sur
  *    `auth.challenge_attempts_exceeded` (le user doit pouvoir
- *    réessayer ou cliquer sur Renvoyer → cooldown). Seule la
- *    session storage absente déclenche un redirect (`/password/forgot`).
+ *    réessayer ou cliquer sur Renvoyer → cooldown). Seul l'absence
+ *    de session et de contact unique déclenche un redirect vers
+ *    `/password/forgot`.
  *
- * ⚠️ **IsReady state** — au premier render, la session n'est pas
- *    encore lue (SSR). On affiche un loader tant que
+ * ⚠️ **IsReady state** — au premier render, le contexte n'est pas
+ *    encore lu (SSR). On affiche un loader tant que
  *    `readChallengeSession` n'a pas tourné côté client. Évite un
  *    flash de form vide (ou un flash de redirect avant que le
  *    `useEffect` ne s'exécute).
@@ -92,28 +84,32 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
-import type { FormErrorValue } from '@/components/form/form-error';
+import type { FormAlertValue } from '@/components/form/form-alert';
+import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { VerifyResetCodeForm } from '@/components/auth/verify-reset-code-form';
 import { Loading } from '@/components/common/loading';
 import {
   usePasswordResetResend,
   usePasswordResetVerifyCode,
 } from '@/features/auth/hooks/auth/use-password-reset';
+import { useVerificationLinkWatch } from '@/features/auth/hooks/auth/use-verification-link-watch';
 import {
+  createPasswordResetCodeChallenge,
   clearChallengeSession,
   readChallengeSession,
   storeChallengeSession,
   type PasswordResetCodeChallenge,
 } from '@/lib/auth/challenge';
-import { toApiError } from '@/lib/api/errors';
+import { ErrorCode, toApiError } from '@/lib/api/errors';
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Flow étape 2 — session guard strict, countdown, resend.
+ * Flow étape 2 — contexte de contact local, countdown, resend.
  *
  * @example Cas nominal (session présente)
  *   ```tsx
@@ -130,31 +126,33 @@ import { toApiError } from '@/lib/api/errors';
 export function VerifyResetCodeFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const transitionsT = useTranslations('common.authTransitions');
+  const t = useTranslations('auth.verifyResetCode');
 
   // ── URL params (pré-remplissage redirect, PAS fallback form) ──────
   //
-  // ⚠️ **Utilisés UNIQUEMENT pour le redirect `/password/forgot`** —
-  //    jamais pour afficher le form. Voir section SESSION GUARD.
+  // Utilisés pour reconstruire le contexte d'affichage si la session
+  // locale a été perdue. Ils ne constituent pas une preuve d'identité.
   const urlEmail = searchParams.get('email') ?? undefined;
   const urlPhone = searchParams.get('phone') ?? undefined;
 
   // ── State ─────────────────────────────────────────────────────────
-  const [error, setError] = useState<FormErrorValue>(null);
+  const [error, setError] = useState<FormAlertValue>(null);
   const [challenge, setChallenge] = useState<PasswordResetCodeChallenge | null>(null);
   const [isBooting, setIsBooting] = useState(true);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [linkValidated, setLinkValidated] = useState(false);
 
   // ══════════════════════════════════════════════════════════════════════════
   // SESSION GUARD STRICT
   // ══════════════════════════════════════════════════════════════════════════
   //
-  // ⚠️ **Une seule source de vérité** — `readChallengeSession` valide
-  //    TTL + kind. Si `null` → redirect IMMÉDIAT vers `/password/forgot`.
-  //    L'URL n'est JAMAIS utilisée pour afficher le form.
+  // La session locale préremplit le formulaire quand disponible. Une URL
+  // avec un seul contact peut aussi afficher le formulaire; le backend
+  // reste l'unique autorité qui valide le code et son challenge.
   //
-  // ⚠️ **Params URL préservés** — si l'utilisateur a un vieux lien
-  //    `/password/reset?email=X`, on redirige vers `/password/forgot?email=X`
-  //    (email pré-rempli à l'étape 1). UX : il n'a qu'à cliquer
-  //    « Envoyer ».
+  // La session sert de contexte prioritaire. Si elle a été perdue,
+  // un contact unique dans l'URL permet de reconstruire ce contexte.
   useEffect(() => {
     const session = readChallengeSession('password-reset-code');
     if (session) {
@@ -164,11 +162,33 @@ export function VerifyResetCodeFlow() {
       return;
     }
 
-    // ── Aucune session valide → redirect étape 1 ──────────────────
+    // ── Session locale absente → continuer depuis le contact URL ───
     //
-    // ⚠️ **Params URL préservés** — si présents, on les reporte dans
-    //    la query string du redirect pour pré-remplir l'étape 1.
-    //    Sinon, redirect vers `/password/forgot` nu.
+    // Ce contexte local ne révèle pas si un compte existe. Pour un
+    // contact inconnu, la vérification backend renverra la même erreur
+    // générique qu'un code incorrect.
+    if (urlEmail && !urlPhone) {
+      const next = createPasswordResetCodeChallenge({
+        kind: 'email',
+        value: urlEmail,
+      });
+      storeChallengeSession(next);
+      setChallenge(next);
+      setIsBooting(false);
+      return;
+    }
+    if (urlPhone && !urlEmail) {
+      const next = createPasswordResetCodeChallenge({
+        kind: 'phone',
+        value: urlPhone,
+      });
+      storeChallengeSession(next);
+      setChallenge(next);
+      setIsBooting(false);
+      return;
+    }
+
+    // Aucun contact non ambigu → retour à l'étape 1.
     const params = new URLSearchParams();
     if (urlEmail) params.set('email', urlEmail);
     if (urlPhone) params.set('phone', urlPhone);
@@ -195,6 +215,7 @@ export function VerifyResetCodeFlow() {
   // ══════════════════════════════════════════════════════════════════════════
   const verify = usePasswordResetVerifyCode({
     onSuccess: (data) => {
+      setIsRedirecting(true);
       // ── Clear le challenge-code AVANT de stocker le token ────────
       //
       // ⚠️ **Ordre important** — si on stockait d'abord le token puis
@@ -207,6 +228,7 @@ export function VerifyResetCodeFlow() {
       storeChallengeSession({
         kind: 'password-reset-token',
         resetToken: data.resetToken,
+        ...(challenge ? { contact: challenge.contact } : {}),
         expiresAt: data.expiresAt,
       });
 
@@ -218,7 +240,13 @@ export function VerifyResetCodeFlow() {
     },
     onError: (raw) => {
       const err = toApiError(raw);
-      setError(err);
+      if (err.problem.code === ErrorCode.AUTH_CHALLENGE_INVALID) {
+        setError(t('invalidCode'));
+      } else if (err.problem.code === ErrorCode.AUTH_CHALLENGE_ATTEMPTS_EXCEEDED) {
+        setError(t('tooManyAttempts'));
+      } else {
+        setError(err);
+      }
     },
   });
 
@@ -231,6 +259,7 @@ export function VerifyResetCodeFlow() {
       if (challenge) {
         const updated: PasswordResetCodeChallenge = {
           ...challenge,
+          expiresAt: data.challengeExpiresAt,
           resendAvailableAt: data.resendAvailableAt,
         };
         setChallenge(updated);
@@ -283,6 +312,24 @@ export function VerifyResetCodeFlow() {
     }
   }, [resend, challenge]);
 
+  const handleLinkValidated = useCallback(() => {
+    if (!challenge) return;
+    setLinkValidated(true);
+    setError(null);
+    if (challenge.contact.kind === 'email') {
+      resend.mutate({ email: challenge.contact.value });
+    } else {
+      resend.mutate({ phoneE164: challenge.contact.value });
+    }
+  }, [challenge, resend]);
+
+  useVerificationLinkWatch({
+    watchId: challenge?.linkWatchId,
+    expiresAt: challenge?.expiresAt,
+    enabled: !isBooting && !isRedirecting,
+    onVerified: handleLinkValidated,
+  });
+
   // ══════════════════════════════════════════════════════════════════════════
   // RENDU
   // ══════════════════════════════════════════════════════════════════════════
@@ -300,21 +347,33 @@ export function VerifyResetCodeFlow() {
     );
   }
 
+  if (isRedirecting) {
+    return <FormTransitionStatus label={transitionsT('resetCodeVerified')} />;
+  }
+
   // ── Form ─────────────────────────────────────────────────────────
   return (
-    <VerifyResetCodeForm
-      contact={challenge.contact.value}
-      contactIsEmail={challenge.contact.kind === 'email'}
-      onSubmit={handleSubmit}
-      onResend={handleResend}
-      isPending={verify.isPending}
-      isResending={resend.isPending}
-      challengeExpiresAt={challenge.expiresAt}
-      resendAvailableAt={challenge.resendAvailableAt}
-      error={error}
-      onDismiss={() => setError(null)}
-      resendHref={resendHref}
-    />
+    <>
+      {linkValidated && (
+        <p className="text-muted-foreground mb-4 text-sm" role="status">
+          {t('linkValidated')}
+        </p>
+      )}
+      <VerifyResetCodeForm
+        key={challenge.resendAvailableAt}
+        contact={challenge.contact.value}
+        contactIsEmail={challenge.contact.kind === 'email'}
+        onSubmit={handleSubmit}
+        onResend={handleResend}
+        isPending={verify.isPending}
+        isResending={resend.isPending}
+        challengeExpiresAt={challenge.expiresAt}
+        resendAvailableAt={challenge.resendAvailableAt}
+        error={error}
+        onDismiss={() => setError(null)}
+        resendHref={resendHref}
+      />
+    </>
   );
 }
 

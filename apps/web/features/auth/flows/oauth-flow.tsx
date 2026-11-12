@@ -1,7 +1,8 @@
 /**
  * Rôle : **Flow OAuth** — orchestre le `<OAuthButtons>` avec le hook
- * `useOAuthSignIn` (navigation browser) et l'affichage de l'erreur
- * `?oauth_error=` (retour du callback backend).
+ * `useOAuthSignInWithState` (navigation browser + pending state) et
+ * l'affichage de l'erreur `?oauth_error=` et `?oauth_provider=`
+ * (retour du callback backend).
  *
  * **Contexte d'utilisation** — le flow est rendu par les pages login
  * et register (générique et org-scoped), EN DESSOUS du formulaire
@@ -10,24 +11,36 @@
  * cassure visuelle.
  *
  * **Traduction d'erreur** — le callback (`app/api/auth/callback/route.ts`)
- * redirige vers `/login?oauth_error=<code>` sur échec. La page
- * Server Component lit `searchParams.oauth_error` et le passe au
- * flow en prop `oauthError`. Le flow traduit le code en message
- * i18n et l'affiche via `<FormError>`, AU-DESSUS des boutons
- * (contextualisé).
+ * redirige vers `/login?oauth_error=<code>&oauth_provider=<provider>`
+ * sur échec. La page Server Component lit ces paramètres et les
+ * passe au flow. Le provider est validé avant d'être traduit dans
+ * le message `provider_unknown`.
  *
- * **4 codes d'erreur** émis par le callback :
+ * **Codes d'erreur** émis par le callback :
  *      - `no_session` — cookie absent (URL hit direct, race condition) ;
  *      - `session_invalid` — backend a rejeté le cookie (401) ;
  *      - `backend_error` — backend en panne (5xx) ;
- *      - `unexpected` — erreur réseau/JSON invalide.
+ *      - `unexpected` — erreur réseau/JSON invalide ;
+ *      - `oauth_disabled`, `provider_unknown`, `device_limit_reached`.
  *    Chacun a sa clé i18n `auth.oauth.errors.*`.
  *
- * ⚠️ **`useOAuthSignIn` — PAS une mutation** — le hook retourne une
- *    fonction de navigation browser (`window.location.href = …`).
- *    Aucun état client, aucun cache, aucune promesse. Le flow NE
- *    gère PAS de `pendingProvider` (la navigation pleine page
- *    décharge le composant en < 100ms — un spinner serait invisible).
+ * ⚠️ **Animation de la bannière d'erreur — même pattern que
+ *    `login-form`** — la bannière `<FormAlert>` est wrappée dans un
+ *    `<motion.div>` qui anime `height` + `marginBottom` + `opacity`
+ *    + `y`. Contrairement aux forms dans des conteneurs `flex gap-X`,
+ *    ce flow utilise un `marginBottom` POSITIF en `animate` (`1rem`
+ *    = mb-4) qui remplace l'ancien `className="mb-4"` sur la
+ *    `FormAlert`. L'animation `marginBottom: 0 → 1rem` (show) puis
+ *    `1rem → 0` (exit) fait glisser les boutons OAuth en dessous.
+ *    Aucun `marginBottom` négatif nécessaire (pas de `flex gap` sur
+ *    le parent).
+ *
+ * ⚠️ **`useOAuthSignInWithState` — avec pending** — le hook retourne
+ *    `{ signIn, pendingProvider }`. `signIn` déclenche la navigation
+ *    browser (`window.location.href = …`). `pendingProvider` est
+ *    disponible pendant la fenêtre de ~100 ms avant la navigation
+ *    pour afficher un spinner sur le bouton cliqué. Le flow le
+ *    passe à `<OAuthButtons>`.
  *
  * ⚠️ **`orgSlug` préservé** — si `organization` fourni (login/register
  *    org-scoped), le flow passe `{ org: organization.slug }` au
@@ -35,22 +48,26 @@
  *    → la session finale portera `organization_id = …` + le
  *    `needsOnboarding` applicable.
  *
- * ⚠️ **Aucun state local** — pas de `useState`, pas de
- *    `useCallback` complexe. Le flow est un wrapper léger entre
- *    la page, le hook, et le composant présentationnel.
+ * ⚠️ **Aucun state global complexe** — pas de `useEffect` sur
+ *    autre chose que la clé d'erreur. Le `dismissedError` (state
+ *    local) permet de rejeter une erreur déjà fermée sans qu'elle
+ *    réapparaisse au prochain render.
  *
  * ⚠️ **`oauthError` — null-safe** — si `null` ou `undefined`,
- *    aucun `<FormError>` n'est rendu. Si le code est inconnu (backend
+ *    aucun `<FormAlert>` n'est rendu. Si le code est inconnu (backend
  *    en avance, nouvelle erreur), aucun message n'est affiché — pas
- *    de crash, pas de clé brute. Évolution future : log en dev.
+ *    de crash, pas de clé brute.
  *
  * Dépend de :
- *   - `react` (`useCallback`)
+ *   - `framer-motion` (`AnimatePresence`, `motion` — bannière animée)
  *   - `next-intl` (`useTranslations`)
+ *   - `react` (`useCallback`, `useEffect`, `useState`)
  *   - `@/components/auth/oauth-buttons` (`OAuthButtons`)
- *   - `@/components/form/form-error` (`FormError`)
- *   - `@/features/auth/hooks/oauth/use-oauth` (`useOAuthSignIn`,
- *     `OAuthProvider`)
+ *   - `@/components/form/form-alert` (`FormAlert`)
+ *   - `@/features/auth/hooks/oauth/use-oauth`
+ *     (`OAuthProvider`, `useOAuthSignInWithState`)
+ *   - `@/lib/auth/last-login-method` (`clearPendingLoginMethod`,
+ *     `setPendingLoginMethod`, `useLastLoginMethod`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *
  * Utilisé par :
@@ -66,15 +83,20 @@
 
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
-import { FormError } from '@/components/form/form-error';
+import { FormAlert } from '@/components/form/form-alert';
 import { type OAuthProvider, useOAuthSignInWithState } from '@/features/auth/hooks/oauth/use-oauth';
-import { AnimatePresence } from 'framer-motion';
+import {
+  clearPendingLoginMethod,
+  setPendingLoginMethod,
+  useLastLoginMethod,
+} from '@/lib/auth/last-login-method';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -94,7 +116,7 @@ export interface OAuthFlowProps {
    * page Server Component quand `?org=` (ou un slug de path) est
    * présent.
    *
-   * ⚠️ **Effet** — si fourni, le hook `useOAuthSignIn` reçoit
+   * ⚠️ **Effet** — si fourni, le hook `useOAuthSignInWithState` reçoit
    *    `{ org: organization.slug }`. Le backend inclut l'org dans
    *    le state OAuth → la session finale porte
    *    `organization_id = org.id` + `needsOnboarding` si le user
@@ -109,23 +131,30 @@ export interface OAuthFlowProps {
    * Code d'erreur OAuth retourné par le callback backend —
    * transmis via `/login?oauth_error=<code>`.
    *
-   * ⚠️ **4 valeurs connues** — `no_session`, `session_invalid`,
-   *    `backend_error`, `unexpected`. Chacune a sa clé i18n
+   * ⚠️ **Valeurs connues** — `no_session`, `session_invalid`,
+   *    `backend_error`, `unexpected`, `oauth_disabled`,
+   *    `provider_unknown`, `device_limit_reached`. Chacune a sa clé i18n
    *    `auth.oauth.errors.*` (voir `OAUTH_ERROR_KEYS`).
    *
    * ⚠️ **`null` / `undefined` = pas d'erreur** — aucun message
    *    affiché, les boutons fonctionnent normalement.
    *
-   * ⚠️ **Code inconnu** — pas de message (échec silencieux). Cas
-   *    impossible en pratique (le callback n'émet que 4 codes), mais
-   *    défense en profondeur pour les évolutions backend.
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`. Voir JSDoc
+   *    en-tête pour le détail.
    */
   oauthError?: string | null;
 
   /**
-   * Classe CSS additionnelle sur le conteneur racine (`space-y-4`).
-   * Utile pour ajuster le margin-top quand le flow est rendu après
-   * un autre bloc (ex. `mt-8` après `LoginFlow`).
+   * Provider concerné par l'erreur OAuth, transmis depuis
+   * `?oauth_provider=`. Seuls les providers connus sont affichés.
+   */
+  oauthProvider?: string | null;
+
+  /**
+   * Classe CSS additionnelle sur le conteneur racine. Utile pour
+   * ajuster le margin-top quand le flow est rendu après un autre
+   * bloc (ex. `mt-8` après `LoginFlow`).
    */
   className?: string;
 }
@@ -148,6 +177,7 @@ const OAUTH_ERROR_KEYS = {
   unexpected: 'unexpected',
   oauth_disabled: 'disabled',
   provider_unknown: 'providerUnknown',
+  device_limit_reached: 'deviceLimitReached',
 } as const;
 
 type OAuthErrorKey = (typeof OAUTH_ERROR_KEYS)[keyof typeof OAUTH_ERROR_KEYS];
@@ -169,10 +199,16 @@ type OAuthErrorKey = (typeof OAUTH_ERROR_KEYS)[keyof typeof OAUTH_ERROR_KEYS];
  *   <OAuthFlow organization={orgLookup} oauthError={oauthError} />
  *   ```
  */
-export function OAuthFlow({ organization, oauthError, className }: OAuthFlowProps) {
+export function OAuthFlow({ organization, oauthError, oauthProvider, className }: OAuthFlowProps) {
   const t = useTranslations('auth.oauth.errors');
+  const providersT = useTranslations('auth.oauth');
   const { signIn, pendingProvider } = useOAuthSignInWithState();
   const [dismissedError, setDismissedError] = useState<string | null>(null);
+  const lastLoginMethod = useLastLoginMethod();
+
+  useEffect(() => {
+    if (oauthError) clearPendingLoginMethod();
+  }, [oauthError]);
 
   // ── Résolution du message d'erreur (code → clé i18n → message) ────
   const errorKey: OAuthErrorKey | null =
@@ -180,21 +216,25 @@ export function OAuthFlow({ organization, oauthError, className }: OAuthFlowProp
       ? OAUTH_ERROR_KEYS[oauthError as keyof typeof OAUTH_ERROR_KEYS]
       : null;
 
+  const providerName =
+    oauthProvider === 'google' || oauthProvider === 'facebook' || oauthProvider === 'apple'
+      ? providersT(`providers.${oauthProvider}`)
+      : providersT('unknownProvider');
   const errorMessage =
-    errorKey && t.has(errorKey as Parameters<typeof t>[0])
-      ? t(errorKey as Parameters<typeof t>[0])
-      : null;
+    errorKey === 'providerUnknown'
+      ? t('providerUnknown', { provider: providerName })
+      : errorKey && t.has(errorKey as Parameters<typeof t>[0])
+        ? t(errorKey as Parameters<typeof t>[0])
+        : null;
 
   // ── Handler clic provider — navigation browser via hook ──────────
   //
   // ⚠️ **`org` optionnel** — si organization fourni, passé en option
   //    au hook qui l'inclut dans l'URL authorize. Sinon OAuth
   //    générique.
-  //
-  // ⚠️ **Pas de `setState`** — la navigation pleine page décharge le
-  //    composant. Aucun pending à tracker.
   const handleProviderClick = useCallback(
     (provider: OAuthProvider) => {
+      setPendingLoginMethod(provider);
       signIn(provider, organization ? { org: organization.slug } : undefined);
     },
     [signIn, organization],
@@ -204,20 +244,58 @@ export function OAuthFlow({ organization, oauthError, className }: OAuthFlowProp
     setDismissedError(oauthError ?? null);
     const url = new URL(window.location.href);
     url.searchParams.delete('oauth_error');
+    url.searchParams.delete('oauth_provider');
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, [oauthError]);
 
+  const showError = errorMessage && dismissedError !== oauthError;
+
   return (
     <div className={className}>
+      {/* ════════════════════════════════════════════════════════════════
+       *  BANNIÈRE ERREUR ANIMÉE — même pattern que login-form
+       *
+       *  ⚠️ **Particularité — pas de parent `flex gap`** — les boutons
+       *     OAuth sont dans un `<div>` simple, sans `gap`. L'espacement
+       *     entre l'alerte et les boutons est porté par `marginBottom`
+       *     sur la bannière elle-même. On anime donc `marginBottom`
+       *     POSITIF (0 → 1rem pendant l'entrée, 1rem → 0 pendant la
+       *     sortie) au lieu d'un négatif compensatoire.
+       *
+       *     Sans ça (si on animait juste `height`), les boutons OAuth
+       *     sauteraient instantanément à la fin du fade parce que le
+       *     `mb-4` disparaîtrait avec l'unmount.
+       * ════════════════════════════════════════════════════════════════ */}
       <AnimatePresence initial={false}>
-        {errorMessage && dismissedError !== oauthError && (
-          <FormError error={errorMessage} className="mb-4" onDismiss={onDismiss} />
+        {showError && (
+          <motion.div
+            key="error"
+            initial={{ height: 0, opacity: 0, y: -6, marginBottom: 0 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: '1rem' }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: 0 }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert alert={errorMessage} variant="error" onDismiss={onDismiss} />
+          </motion.div>
         )}
       </AnimatePresence>
 
       <OAuthButtons
         onProviderClick={handleProviderClick}
         pendingProvider={pendingProvider ?? undefined}
+        lastUsedProvider={
+          lastLoginMethod === 'google' ||
+          lastLoginMethod === 'facebook' ||
+          lastLoginMethod === 'apple'
+            ? lastLoginMethod
+            : undefined
+        }
       />
     </div>
   );

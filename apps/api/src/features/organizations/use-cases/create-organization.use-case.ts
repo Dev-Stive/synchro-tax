@@ -77,16 +77,7 @@ import { CurrenciesRepository } from '../../reference/currencies/currencies.repo
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Mois de démarrage par défaut de l'exercice fiscal (aligné sur le
- * DEFAULT `fiscal_year_start_month = 1` de la table `organizations`).
- * Utilisé pour calculer la période du fiscal year initial.
- *
- * ⚠️ Si l'organisation peut démarrer son exercice à un autre mois
- *    (ex. avril), un `UpdateOrganizationDto` le permet après création,
- *    et les exercices suivants respecteront cette valeur. Le **premier**
- *    exercice créé ici utilise toujours ce défaut (pas exposé en input
- *    Vague 4).
- */
+/** Mois de démarrage par défaut, aligné sur le DEFAULT de la table. */
 const DEFAULT_FISCAL_YEAR_START_MONTH = 1;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -179,9 +170,22 @@ export class CreateOrganizationUseCase {
       region: input.region ?? null,
       city: input.city ?? null,
       address: input.address ?? null,
+      slug: input.slug ?? null,
+      websiteUrl: input.websiteUrl ?? null,
+      contactEmail: input.contactEmail ?? null,
+      contactPhone: input.contactPhone ?? null,
+      shortDescription: input.shortDescription ?? null,
+      longDescription: input.longDescription ?? null,
+      logoUrl: input.logoUrl ?? null,
+      coverUrl: input.coverUrl ?? null,
+      loginHeroText: input.loginHeroText ?? null,
+      loginBackgroundUrl: input.loginBackgroundUrl ?? null,
+      theme: input.theme,
       baseCurrency: input.baseCurrency,
       createdBy: ctx.userId,
-      // fiscalYearStartMonth omis → défaut repo = 1
+      fiscalYearStartMonth:
+        input.fiscalYearStartMonth ?? DEFAULT_FISCAL_YEAR_START_MONTH,
+      requireDeclarationReview: input.requireDeclarationReview ?? false,
     });
 
     this.logger.log(
@@ -203,7 +207,7 @@ export class CreateOrganizationUseCase {
       };
 
       const period = computeCurrentFiscalYear(
-        DEFAULT_FISCAL_YEAR_START_MONTH,
+        input.fiscalYearStartMonth ?? DEFAULT_FISCAL_YEAR_START_MONTH,
         new Date(),
       );
 

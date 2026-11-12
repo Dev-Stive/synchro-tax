@@ -106,6 +106,11 @@ export class MyOrganizationsController {
    *    mais des `kind` différents. Le frontend doit utiliser
    *    `(id, kind)` comme clé de liste, pas `id` seul.
    *
+   * Les détails métier et exercices fiscaux respectent `organization.read`;
+   * les effectifs et invitations respectent `members.read`. Les entrées
+   * client/fournisseur n'exposent pas ces données internes; elles ne
+   * contiennent que le nombre de notifications non lues de l'utilisateur.
+   *
    * ⚠️ **Pas de filtre** — la liste complète est retournée en une
    *    fois. Le tri est `joinedAt DESC, displayName ASC` (les
    *    adhésions les plus récentes en tête, alphabétique ensuite).
@@ -131,7 +136,10 @@ export class MyOrganizationsController {
       'authentifié : celles où il est membre staff (backoffice) ET ' +
       'celles où il est client ou fournisseur (portail). Un compte ' +
       'peut apparaître deux fois pour la même organisation (staff + ' +
-      'client) — utiliser `(id, kind)` comme clé de liste.',
+      'client) — utiliser `(id, kind)` comme clé de liste. Les détails et ' +
+      'exercices respectent `organization.read`, les compteurs de membres ' +
+      'et invitations `members.read`; les entrées client/fournisseur ' +
+      "n'exposent que leurs propres notifications non lues.",
   })
   @ApiResponse({
     status: 200,

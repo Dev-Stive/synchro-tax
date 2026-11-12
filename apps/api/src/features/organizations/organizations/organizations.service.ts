@@ -52,9 +52,11 @@
  *    - `RequestContext` — méthodes org-scoped (`findById`, `update`,
  *      `updateBranding`, `softClose`, `publishMarketplace`,
  *      `unpublishMarketplace`) + méthodes plateforme (`list`,
- *      `updateFeature`, `forceUnpublish`). `organizationId` est posé
- *      par `OrganizationGuard` — son absence est un bug de câblage
- *      (500).
+ *      `updateFeature`, `forceUnpublish`) + ressources utilisateur
+ *      pré-création (`uploadOrganizationImage`, `deleteOrganizationImage`).
+ *      `organizationId` est posé par `OrganizationGuard` pour les
+ *      opérations org-scoped ; les images temporaires sont possédées
+ *      par l'utilisateur authentifié.
  *    - `TenantContext` — méthodes publiques / bypass-RLS
  *      (`findByIdSystem`, `findBySlug`, `listPublic`,
  *      `findPublicBySlug`, `findPublicBySlugForLookup`). Pas de
@@ -70,6 +72,7 @@
  *    | `list` (admin) | `SessionGuard` + `PlatformRoleGuard` (`platform.manage_users`) |
  *    | `list` (plateforme) | `SessionGuard` + `PlatformRoleGuard` (`platform.manage_marketplace`) |
  *    | `findByIdSystem` | Aucun (usage interne — `PreviewInvitationUseCase`) |
+ *    | `uploadOrganizationImage`, `deleteOrganizationImage` | `SessionGuard` + vérification du propriétaire dans le service |
  *    | `findBySlug`, `listPublic`, `findPublicBySlug`, `findPublicBySlugForLookup` | `@Public()` (aucun) |
  *    | `publishMarketplace`, `unpublishMarketplace` | `SessionGuard` + `OrganizationGuard` + `PermissionsGuard` (`marketplace.publish`) |
  *    | `updateFeature`, `forceUnpublish` | `SessionGuard` + `PlatformRoleGuard` (`platform.manage_marketplace`) |
@@ -136,8 +139,9 @@
  *     (`RequestContext`)
  *   - `apps/api/src/database/tenant-context.ts` (`TenantContext`)
  *
- * Ressources DB touchées : `organizations`, `v_public_organizations`,
- *   `v_public_catalog_items` (via repo).
+ * Ressources touchées : `organizations`, `v_public_organizations`,
+ *   `v_public_catalog_items` (via le dépôt) et bucket privé
+ *   `guc-documents` (via les primitives génériques de stockage).
  *
  * Migrations d'origine :
  *   - `0003_organizations_access` (create + enums)
@@ -154,10 +158,15 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { basename } from 'node:path';
+import { Readable } from 'node:stream';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import type { TenantContext } from '../../../database/tenant-context';
+import { StorageService } from '../../../supabase/storage.service';
 import type {
   ForceUnpublishDto,
   GetMarketplaceOrganizationDetailsQuery,
@@ -191,6 +200,79 @@ import {
 // SERVICE
 // ══════════════════════════════════════════════════════════════════════════════
 
+/** Taille maximale d'une image d'organisation, également contrôlée par Multer. */
+export const ORGANIZATION_ASSET_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Fichier multipart reçu en mémoire avant son transfert vers Supabase. */
+export interface OrganizationImageFile {
+  buffer: Buffer;
+  mimetype: string;
+  originalname: string;
+  size: number;
+}
+
+/** Métadonnées de l'image téléversée retournées au client. */
+export interface OrganizationImageResponse {
+  id: string;
+  name: string;
+  size: number;
+  mimeType: string;
+  url: string;
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const IMAGE_SIGNATURES: ReadonlyArray<{
+  mimeType: string;
+  matches: (buffer: Buffer) => boolean;
+}> = [
+  {
+    mimeType: 'image/jpeg',
+    matches: (buffer) =>
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff,
+  },
+  {
+    mimeType: 'image/png',
+    matches: (buffer) =>
+      buffer.length >= 8 &&
+      buffer
+        .subarray(0, 8)
+        .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  },
+  {
+    mimeType: 'image/webp',
+    matches: (buffer) =>
+      buffer.length >= 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP',
+  },
+  {
+    mimeType: 'image/jpg',
+    matches: (buffer) =>
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff,
+  },
+];
+
+function safeOriginalName(originalname: string): string {
+  const name = basename(originalname.replaceAll('\\', '/'))
+    .split('')
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return code >= 32 && code !== 127;
+    })
+    .join('')
+    .trim()
+    .slice(0, 255);
+  return name || 'image';
+}
+
 @Injectable()
 export class OrganizationsService {
   private readonly logger = new Logger(OrganizationsService.name);
@@ -198,16 +280,127 @@ export class OrganizationsService {
   /**
    * @param repo Dépôt SQL canonique unique de `organizations`,
    *             `v_public_organizations` et `v_public_catalog_items`.
-   *             **Seul collaborateur** du service — aucune injection
-   *             directe de `DatabaseModule` / `ConfigService` (le
-   *             repo encapsule tout l'accès SQL + la RLS).
+   * @param storage Accès générique aux buckets applicatifs ; les clés sont
+   *                 construites ici afin que la feature reste propriétaire
+   *                 de son périmètre d'accès.
    *
    *             ⚠️ **Aucun collaborateur `AuditService` pour l'instant**
    *             — l'audit trail V1 se fait via `Logger.log` structuré
    *             (searchable). V2 : injection d'un `AuditService` dédié
    *             (voir JSDoc en tête).
    */
-  constructor(private readonly repo: OrganizationsRepository) {}
+  constructor(
+    private readonly repo: OrganizationsRepository,
+    private readonly storage: StorageService,
+  ) {}
+
+  /**
+   * Téléverse une image dans le bucket public dédié aux fichiers d'organisation.
+   *
+   * Le lien retourné est l'URL publique durable de Supabase Storage. Les objets
+   * sont isolés sous `users/{userId}/organization-assets/{id}` ; le téléversement
+   * a lieu avant la création de l'organisation.
+   *
+   * @param ctx Contexte de session authentifiée ; l'utilisateur est
+   *            propriétaire du fichier avant la création de l'organisation.
+   * @param file Fichier multipart en mémoire.
+   * @param assetId Identifiant existant pour remplacer une image.
+   * @returns Métadonnées légères et URL publique Supabase stable.
+   */
+  async uploadOrganizationImage(
+    ctx: RequestContext,
+    file: OrganizationImageFile | undefined,
+    assetId?: string,
+  ): Promise<OrganizationImageResponse> {
+    if (!ctx.userId) {
+      throw new UnauthorizedException('Une session valide est requise.');
+    }
+    const ownerId = ctx.userId.toLowerCase();
+    if (
+      !UUID_PATTERN.test(ownerId) ||
+      !file ||
+      !Buffer.isBuffer(file.buffer) ||
+      !Number.isFinite(file.size) ||
+      file.size <= 0 ||
+      file.size !== file.buffer.length ||
+      file.size > ORGANIZATION_ASSET_MAX_BYTES
+    ) {
+      throw new BadRequestException('Choisissez une image de 5 Mo maximum.');
+    }
+
+    const detectedType = IMAGE_SIGNATURES.find(({ matches }) =>
+      matches(file.buffer),
+    )?.mimeType;
+    const suppliedType =
+      file.mimetype === 'image/jpg' ? 'image/jpeg' : file.mimetype;
+    if (!detectedType || detectedType !== suppliedType) {
+      throw new BadRequestException(
+        'Seules les images PNG, JPEG, JPG et WebP valides sont acceptées.',
+      );
+    }
+
+    const id = assetId ? this.requireAssetUuid(assetId) : randomUUID();
+    const key = StorageService.buildKey(
+      'users',
+      ownerId,
+      'organization-assets',
+      id,
+    );
+    if (
+      assetId &&
+      !(await this.storage.exists(key, 'guc-organization-assets'))
+    ) {
+      throw new NotFoundException('Fichier introuvable.');
+    }
+    await this.storage.upload(key, Readable.from([file.buffer]), {
+      bucket: 'guc-organization-assets',
+      contentType: detectedType,
+      cacheControl: '31536000',
+      upsert: Boolean(assetId),
+    });
+
+    return {
+      id,
+      name: safeOriginalName(file.originalname),
+      size: file.size,
+      mimeType: detectedType,
+      url: this.storage.publicUrl(key),
+    };
+  }
+
+  /**
+   * Supprime une image de l'espace utilisateur courant.
+   *
+   * @param ctx Contexte authentifié ; seul le propriétaire peut supprimer
+   *            son image temporaire.
+   * @param assetId UUID de l'image à supprimer.
+   * @throws NotFoundException si l'objet n'existe pas.
+   */
+  async deleteOrganizationImage(
+    ctx: RequestContext,
+    assetId: string,
+  ): Promise<void> {
+    if (!ctx.userId) {
+      throw new UnauthorizedException('Une session valide est requise.');
+    }
+    const key = StorageService.buildKey(
+      'users',
+      ctx.userId.toLowerCase(),
+      'organization-assets',
+      this.requireAssetUuid(assetId),
+    );
+    if (!(await this.storage.exists(key, 'guc-organization-assets'))) {
+      throw new NotFoundException('Fichier introuvable.');
+    }
+    await this.storage.delete(key, 'guc-organization-assets');
+  }
+
+  private requireAssetUuid(value: string): string {
+    if (!UUID_PATTERN.test(value)) {
+      throw new NotFoundException('Fichier introuvable.');
+    }
+    return value.toLowerCase();
+  }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ADMIN — LECTURE

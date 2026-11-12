@@ -49,7 +49,13 @@ SELECT pg_temp.expect_ok('numbering works under RLS', $q$SELECT next_sequence_va
 SELECT pg_temp.expect_error('numbering is denied for a foreign organization', $q$SELECT next_sequence_value('00000000-0000-0000-0000-00000000000b', 'invoice', 2026)$q$, '42501');
 
 SELECT set_config('app.organization_ids', '', true);
-SELECT pg_temp.expect_true('no context means no tenant data', (SELECT count(*) FROM accounting_entries) = 0 AND (SELECT count(*) FROM invoices) = 0 AND (SELECT count(*) FROM organizations) = 0);
+SELECT pg_temp.expect_true(
+  'no organization context hides tenant data but creators retain their own organizations',
+  (SELECT count(*) FROM accounting_entries) = 0
+    AND (SELECT count(*) FROM invoices) = 0
+    AND (SELECT count(*) FROM organizations WHERE id = '00000000-0000-0000-0000-00000000000b') = 0
+    AND (SELECT count(*) FROM organizations WHERE created_by = '00000000-0000-0000-0000-0000000000a1') = 2
+);
 SELECT set_config('app.organization_ids', '00000000-0000-0000-0000-00000000000a,00000000-0000-0000-0000-00000000000b', true);
 SELECT pg_temp.expect_true('an accountant of two clients sees both', (SELECT count(*) FROM accounting_entries) >= 2);
 

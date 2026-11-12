@@ -1,69 +1,189 @@
 /**
- * Rôle : Contrôleur HTTP de `documents` sous /v1/organizations/:organizationId/documents. OpenAPI (Swagger decorators), permissions, idempotence en création, pagination curseur. Traduit les erreurs du service en problem+json RFC 9457.
+ * Rôle : endpoints org-scoped de consultation, d'upload et de
+ * téléchargement des documents métier.
+ *
+ * L'upload reçoit un seul fichier multipart (10 Mo maximum) et la
+ * catégorie du document. La clé de stockage et l'identité du déposant
+ * sont toujours générées côté serveur. Les téléchargements sont refusés
+ * tant que le scan antivirus n'a pas marqué le document `clean`.
  *
  * Dépend de :
- *   - apps/api/src/features/documents/documents/documents.service.ts
- *   - apps/api/src/common/guards/session.guard.ts
- *   - apps/api/src/common/guards/permissions.guard.ts
- *   - apps/api/src/common/guards/organization.guard.ts
- *   - apps/api/src/common/interceptors/idempotency.interceptor.ts
+ *   - `./documents.service.ts`
+ *   - `../../../common/decorators/current-context.decorator.ts`
+ *   - guards session, organisation et permission
+ *   - `../use-cases/upload-document.use-case.ts` (types et limite)
  *
- * Ressources DB touchées : documents
- *
- * À implémenter :
- *   - @Get() list
- *   - @Get(':id') get
- *   - @Post() create
- *   - @Patch(':id') update
- *   - @Delete(':id') delete
- *
- * À respecter :
- *   - Permission lecture : documents.read · écriture : documents.write.
- *   - Documenter OpenAPI via @ApiOperation / @ApiResponse / @ApiTags.
- *   - Ne jamais renvoyer le message PostgreSQL brut au client.
- *   - @Post() exige Idempotency-Key (via IdempotencyInterceptor).
- *   - Pagination : ?limit=50&cursor=xxx, max 200.
- *   - Le organizationId est extrait du path via @Param,
-ParseUUIDPipe, jamais du body.
- *
- * Migrations d'origine : 0004_accounting
+ * Ressources touchées : table `documents` et bucket privé `guc-documents`.
  */
+
 import {
+  Body,
+  BadRequestException,
   Controller,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
+  StreamableFile,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { z } from 'zod';
 
-import { DocumentsService } from './documents.service';
-import { SessionGuard } from '../../../common/guards/session.guard';
-import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { CurrentContext } from '../../../common/decorators/current-context.decorator';
+import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { OrganizationGuard } from '../../../common/guards/organization.guard';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { SessionGuard } from '../../../common/guards/session.guard';
+import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
+import {
+  DOCUMENT_KINDS,
+  DOCUMENT_UPLOAD_MAX_BYTES,
+  type UploadDocumentFile,
+} from '../use-cases/upload-document.use-case';
+import { DOCUMENTS_PERMISSIONS } from '../documents.permissions';
+import { DocumentsService } from './documents.service';
 
-/**
- * Contrôleur HTTP de `documents`.
- * Permissions vérifiées côté serveur (jamais l'UI).
- */
-@ApiTags('documents/documents')
-@Controller('documents/documents')
+const DocumentKindSchema = z.enum(DOCUMENT_KINDS).default('other');
+
+@ApiTags('documents')
+@ApiCookieAuth('sessionCookie')
+@Controller('organizations/:organizationId/documents')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class DocumentsController {
-  constructor(private readonly svc: DocumentsService) {}
+  constructor(private readonly service: DocumentsService) {}
 
-  /** Liste paginée. */
+  /**
+   * Liste les documents de l'organisation active.
+   *
+   * @param ctx Contexte enrichi par les guards et utilisé pour la RLS.
+   * @param limit Limite demandée, bornée par le dépôt.
+   * @returns Liste des métadonnées visibles dans l'organisation.
+   */
   @Get()
-  @ApiOperation({ summary: 'Liste' })
-  async list(@Query('limit') limit?: string) {
-    return this.svc.list({} as never, Number(limit) || 50);
+  @RequirePermission(DOCUMENTS_PERMISSIONS.READ)
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
+  @ApiOperation({ summary: 'Lister les documents de l’organisation' })
+  @ApiResponse({ status: 200, description: 'Liste des documents actifs.' })
+  async list(
+    @CurrentContext() ctx: RequestContext,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.list(ctx, Number(limit) || 50);
   }
 
-  /** Détail par ID. */
+  /**
+   * Téléverse un document privé à importer ou à rattacher ultérieurement.
+   *
+   * @param ctx Contexte utilisateur/org validé par les guards.
+   * @param organizationId UUID extrait du chemin, jamais du multipart.
+   * @param kind Catégorie métier, `other` par défaut.
+   * @param file Fichier multipart.
+   * @returns Identifiant et métadonnées du document créé.
+   */
+  @Post()
+  @RequirePermission(DOCUMENTS_PERMISSIONS.WRITE)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: DOCUMENT_UPLOAD_MAX_BYTES, files: 1 },
+    }),
+  )
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        kind: { type: 'string', enum: [...DOCUMENT_KINDS], default: 'other' },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Importer un document dans une organisation',
+    description:
+      'Accepte PDF, images JPEG/PNG/WebP, texte/CSV et formats bureautiques ' +
+      'courants (10 Mo maximum). Le fichier demeure privé et en attente ' +
+      'd’analyse antivirus.',
+  })
+  @ApiResponse({ status: 201, description: 'Document importé.' })
+  @ApiResponse({ status: 400, description: 'Fichier ou catégorie invalide.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Permission documents.write absente.',
+  })
+  @ApiResponse({ status: 413, description: 'Fichier supérieur à 10 Mo.' })
+  async upload(
+    @CurrentContext() ctx: RequestContext,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Body('kind', new ZodValidationPipe(DocumentKindSchema))
+    kind: z.infer<typeof DocumentKindSchema>,
+    @UploadedFile() file: UploadDocumentFile | undefined,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Le fichier à importer est requis.');
+    }
+    return this.service.upload(ctx, { organizationId, kind, file });
+  }
+
+  /**
+   * Télécharge le contenu uniquement si l'analyse antivirus est terminée.
+   *
+   * @param ctx Contexte RLS fourni par les guards.
+   * @param id UUID du document.
+   * @returns Flux en pièce jointe avec un nom déjà assaini.
+   */
+  @Get(':id/download')
+  @RequirePermission(DOCUMENTS_PERMISSIONS.READ)
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({ summary: 'Télécharger un document analysé' })
+  @ApiResponse({ status: 200, description: 'Flux privé du document.' })
+  @ApiResponse({ status: 409, description: 'Analyse antivirus en attente.' })
+  async download(
+    @CurrentContext() ctx: RequestContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<StreamableFile> {
+    const { document, file } = await this.service.download(ctx, id);
+    return new StreamableFile(file.stream, {
+      type: file.contentType,
+      length: file.contentLength,
+      disposition: `attachment; filename="${document.original_filename.replaceAll('"', '')}"`,
+    });
+  }
+
+  /**
+   * Retourne les métadonnées d'un document existant.
+   *
+   * @param ctx Contexte RLS fourni par les guards.
+   * @param id UUID du document.
+   */
   @Get(':id')
-  @ApiOperation({ summary: 'Détail' })
-  async get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.findById({} as never, id);
+  @RequirePermission(DOCUMENTS_PERMISSIONS.READ)
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOperation({ summary: 'Lire les métadonnées d’un document' })
+  @ApiResponse({ status: 200, description: 'Métadonnées du document.' })
+  async get(
+    @CurrentContext() ctx: RequestContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.findById(ctx, id);
   }
 }

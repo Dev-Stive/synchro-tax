@@ -59,8 +59,12 @@
  *     RouteExecutor, pas par l'adapter)
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
+import {
+  SECRET_RESOLVER,
+  type SecretResolver,
+} from '../../common/secrets/secret-resolver.js';
 import {
   IntegrationTimeoutError,
   type CollectInput,
@@ -93,6 +97,39 @@ function buildUrl(baseUrl: string | null, path: string): string {
     );
   }
   return baseUrl.replace(/\/+$/, '') + path;
+}
+
+/**
+ * Extrait l'identifiant OpenExchangeRates d'un secret Vault.
+ *
+ * Le format JSON `{ "appId": "…" }` est privilégié pour les nouveaux
+ * secrets. Une valeur brute reste acceptée pour les références historiques
+ * qui contiennent directement l'identifiant.
+ *
+ * @param raw Valeur retournée par le résolveur Vault.
+ * @returns L'identifiant non vide, ou `null` si le secret est invalide.
+ */
+function parseOpenExchangeAppId(raw: string | null): string | null {
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'appId' in parsed &&
+      typeof parsed.appId === 'string'
+    ) {
+      return parsed.appId.trim() || null;
+    }
+
+    // Un objet JSON valide mais sans `appId` ne doit pas être envoyé comme clé.
+    if (typeof parsed === 'object' && parsed !== null) return null;
+  } catch {
+    // Les identifiants historiques sont stockés sous forme de chaîne brute.
+  }
+
+  return raw.trim() || null;
 }
 
 /**
@@ -281,6 +318,11 @@ export class EcbAdapter implements IntegrationAdapter {
 export class OpenExchangeAdapter implements IntegrationAdapter {
   private readonly logger = new Logger(OpenExchangeAdapter.name);
 
+  constructor(
+    @Inject(SECRET_RESOLVER)
+    private readonly secretResolver: SecretResolver,
+  ) {}
+
   readonly providerCode = 'openexchange';
 
   readonly capabilities: readonly IntegrationCapability[] = [
@@ -288,8 +330,8 @@ export class OpenExchangeAdapter implements IntegrationAdapter {
   ];
 
   async collect(input: CollectInput): Promise<IntegrationResult> {
-    const appId = input.context.connection.secretReference;
-    if (!appId) {
+    const secretReference = input.context.connection.secretReference;
+    if (!secretReference) {
       this.logger.warn(
         'OpenExchange appelé sans app_id (secretReference manquant)',
       );
@@ -299,6 +341,20 @@ export class OpenExchangeAdapter implements IntegrationAdapter {
           code: 'missing_api_key',
           message:
             'OpenExchange requires an app_id (connection.secretReference)',
+        },
+      };
+    }
+    const appId = parseOpenExchangeAppId(
+      await this.secretResolver.resolve(secretReference),
+    );
+    if (!appId) {
+      this.logger.warn('OpenExchange secret invalide (appId manquant)');
+      return {
+        status: 'rejected',
+        error: {
+          code: 'missing_api_key',
+          message:
+            'OpenExchange requires an appId string in the resolved Vault secret',
         },
       };
     }

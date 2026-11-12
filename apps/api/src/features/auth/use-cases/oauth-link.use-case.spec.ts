@@ -188,6 +188,8 @@ function createHarness(): Harness {
     mocks.providers.google as never,
     mocks.providers.facebook as never,
     mocks.providers.apple as never,
+    { findById: vi.fn().mockResolvedValue(null) } as never,
+    { send: vi.fn(), commonText: vi.fn(() => 'inconnu') } as never,
   );
 
   return { useCase, mocks };
@@ -382,6 +384,9 @@ describe('OAuthLinkUseCase', () => {
     it('profil email null (Facebook) — accepté pour le link', async () => {
       h.mocks.providers.google.fetchProfile.mockResolvedValueOnce(
         makeProfile({ email: null }),
+      );
+      h.mocks.identities.create.mockResolvedValueOnce(
+        makeIdentityRow({ email: null }),
       );
 
       // Doit réussir (link accepte email null — voir JSDoc)

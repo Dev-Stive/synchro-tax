@@ -4,7 +4,7 @@
  * branding, marketplace, identifiants, vérifications, memberships,
  * access grants, invitations, exercices fiscaux, self-service).
  *
- * ⚠️ **10 contrôleurs, 8 repositories, 8 services, 7 use-cases** —
+ * ⚠️ **11 contrôleurs, 8 repositories, 9 services, 7 use-cases** —
  *    chaque classe est fournie **ici** (feature-scoped) et n'est
  *    partagée cross-feature que via les `exports`.
  *
@@ -49,7 +49,10 @@
  *   `organization_verifications`, `organization_memberships`,
  *   `access_grants`, `invitations`, `fiscal_years`, `users` (lecture
  *   via `UsersRepository`), `business_parties` (INSERT via
- *   `BusinessPartiesRepository`).
+ *   `BusinessPartiesRepository`.
+ *
+ * Stockage touché : bucket privé `guc-documents` via les primitives
+ *   génériques de `StorageService` utilisées par l'organisation.
  *
  * Migrations d'origine :
  *   - `0003_organizations_access`
@@ -63,6 +66,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
 import { CommonModule } from '../../common/common.module';
 import { ReferenceModule } from '../reference/reference.module';
+import { SupabaseModule } from '../../supabase/supabase.module';
 
 // ── Cross-feature repositories (dupliqués — voir JSDoc) ────────────────
 import { UsersRepository } from '../auth/users/users.repository';
@@ -117,9 +121,10 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
 /**
  * Module NestJS de la feature `organizations`.
  *
- * Déclare **10 contrôleurs** (admin org-scoped + self-service
+ * Déclare **11 contrôleurs** (admin org-scoped + self-service
  * `/v1/me/organizations` + plateforme `platform/organizations` +
- * public `invitations/:token/*`), **8 repositories**, **8 services**,
+ * public `invitations/:token/*` et images de marque), **8 repositories**,
+ * **9 services**,
  * **7 use-cases**, et **2 repositories cross-feature** (dupliqués pour
  * éviter le cycle avec `AuthModule` — voir JSDoc du fichier).
  */
@@ -131,6 +136,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     DatabaseModule,
     CommonModule,
     ReferenceModule,
+    SupabaseModule,
   ],
 
   controllers: [
@@ -225,6 +231,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     OrganizationsRepository,
     OrganizationMembershipsRepository,
     OrganizationsService,
+    MyOrganizationsService,
   ],
 })
 export class OrganizationsModule {}

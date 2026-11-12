@@ -498,15 +498,7 @@ export class UsersRepository extends SqlRepository {
     if (dto.fullName !== undefined) {
       sets.push(`full_name = ${addParam(dto.fullName)}`);
     }
-    if (dto.email !== undefined) {
-      sets.push(`email = ${addParam(dto.email)}`);
-      // Toute modification d'email invalide la vérification précédente.
-      sets.push(`email_verified_at = NULL`);
-    }
-    if (dto.phoneE164 !== undefined) {
-      sets.push(`phone_e164 = ${addParam(dto.phoneE164)}`);
-      sets.push(`phone_verified_at = NULL`);
-    }
+
     if (dto.locale !== undefined) {
       sets.push(`locale = ${addParam(dto.locale)}`);
     }
@@ -526,6 +518,108 @@ export class UsersRepository extends SqlRepository {
         RETURNING ${SELECT_COLUMNS}`,
       params,
     );
+  }
+
+  /**
+   * Met à jour la valeur de contact (`email` OU `phone_e164`) d'un
+   * utilisateur ET positionne le `*_verified_at` correspondant à
+   * `now()` — le contact a été vérifié par le flow `contact_change`
+   * (code OTP reçu sur la nouvelle valeur + challenge consommé).
+   *
+   * **Séquence interne (2 queries)** :
+   *   1. `SELECT email, phone_e164` — lecture de l'ANCIENNE valeur
+   *      (pour la notification à l'ancien contact + audit).
+   *   2. `UPDATE users SET <channel> = $1, <channel>_verified_at =
+   *      now(), updated_at = now() WHERE id = $2` — écriture atomique.
+   *
+   * ⚠️ **Unicité re-vérifiée** — même si `RequestContactChangeUseCase`
+   *    a vérifié `findByEmail`/`findByPhone` avant de créer le
+   *    challenge, une course entre 2 changements simultanés sur le
+   *    même email peut se produire (rare — 2 comptes différents
+   *    demandant le même newEmail en parallèle). La contrainte
+   *    `users_email_key` / `users_phone_key` protège (SQLSTATE
+   *    23505 → remonté au caller comme `409 auth.email_taken`).
+   *    **On ne cache PAS ce cas** — c'est le caller qui décide.
+   *
+   * ⚠️ **Pas de `FOR UPDATE`** — le challenge est déjà consommé
+   *    (via `challenges.consumeIfActive`), donc aucun autre flow
+   *    contact-change ne peut tourner pour cet user jusqu'à nouvelle
+   *    demande. La race est gérée par la contrainte UNIQUE.
+   *
+   * ⚠️ **`oldValue` peut être `null`** — un compte créé uniquement
+   *    par téléphone (email = null) changeant son phone aura
+   *    `oldValue === phone_e164` (non-null) ; un compte changeant
+   *    d'email aura `oldValue === email` (non-null si compte
+   *    email+mobile, null si compte phone-only changeant phone vers
+   *    ... impossible car `RequestContactChangeUseCase` refuse si
+   *    `newValue === currentValue`).
+   *
+   * ⚠️ **RLS** — `ctx.userId` doit être défini (self-service ou
+   *    admin). Le caller passe `{ ...ctx, userId: targetUserId }`
+   *    pour les flows publics (Mode B verify token).
+   *
+   * @param ctx       Contexte tenant (RLS — `ctx.userId` doit
+   *                  correspondre à `userId`).
+   * @param userId    UUID de `users.id`.
+   * @param channel   `'email'` ou `'phone'`.
+   * @param newValue  Nouvelle valeur (déjà normalisée : lowercase
+   *                  pour email, E.164 pour phone).
+   * @returns `{ oldValue }` — l'ancienne valeur (pour la
+   *          notification `email-change-confirmed` / audit).
+   *
+   * @throws `Error` — si l'utilisateur n'existe pas (bug de câblage
+   *         — ne devrait jamais arriver après un challenge consommé).
+   *
+   * @example Verify contact change
+   *   ```ts
+   *   const { oldValue } = await this.usersRepo.updateContactValue(
+   *     { ...ctx, userId }, userId, channel, newValue,
+   *   );
+   *   await this.notifyOldContact({ userId, channel, oldValue, newValue });
+   *   ```
+   */
+  async updateContactValue(
+    ctx: TenantContext,
+    userId: string,
+    channel: 'email' | 'phone',
+    newValue: string,
+  ): Promise<{ oldValue: string | null }> {
+    // ── 1. Lire l'ancienne valeur ────────────────────────────────────
+    const old = await this.queryOne<{
+      email: string | null;
+      phone_e164: string | null;
+    }>(ctx, `SELECT email, phone_e164 FROM users WHERE id = $1`, [userId]);
+
+    if (!old) {
+      throw new Error(`users.updateContactValue: user ${userId} introuvable`);
+    }
+
+    const oldValue = channel === 'email' ? old.email : old.phone_e164;
+
+    // ── 2. UPDATE atomique selon le canal ────────────────────────────
+    if (channel === 'email') {
+      await this.execute(
+        ctx,
+        `UPDATE users
+            SET email = $1,
+                email_verified_at = now(),
+                updated_at = now()
+          WHERE id = $2`,
+        [newValue, userId],
+      );
+    } else {
+      await this.execute(
+        ctx,
+        `UPDATE users
+            SET phone_e164 = $1,
+                phone_verified_at = now(),
+                updated_at = now()
+          WHERE id = $2`,
+        [newValue, userId],
+      );
+    }
+
+    return { oldValue };
   }
 
   /**

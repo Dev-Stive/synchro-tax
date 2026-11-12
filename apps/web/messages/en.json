@@ -1,6 +1,25 @@
 {
   "common": {
     "appName": "GUC",
+    "authTransitions": {
+      "loginSuccess": "Sign-in successful. Preparing your workspace…",
+      "mfaRequired": "Two-factor authentication is required. Opening verification…",
+      "accountActivationRequired": "Account activation is required. Opening verification…",
+      "accountCreated": "Account created. Opening verification…",
+      "contactVerified": "Contact verified. Redirecting to sign-in…",
+      "resetCodeVerified": "Code verified. Continuing…",
+      "passwordUpdated": "Password updated. Redirecting to sign-in…",
+      "redirectingToSignIn": "Redirecting to sign-in…",
+      "redirectingToPasswordReset": "Returning to the password reset request…"
+    },
+    "stepForm": {
+      "overallLabel": "Step-by-step wizard",
+      "stepOf": "Step {current} of {total}",
+      "back": "Back",
+      "next": "Continue",
+      "finish": "Finish",
+      "submitting": "Saving…"
+    },
     "passwordInput": {
       "showPassword": "Show password",
       "hidePassword": "Hide password",
@@ -11,7 +30,7 @@
         "strong": "Strong"
       },
       "rules": {
-        "minimumLength": "At least 12 characters",
+        "minimumLength": "At least 8 characters",
         "uppercase": "One uppercase letter",
         "lowercase": "One lowercase letter",
         "number": "One number",
@@ -66,6 +85,7 @@
       "skipToContent": "Skip to content"
     },
     "theme": {
+      "label": "Theme",
       "light": "Light",
       "dark": "Dark",
       "system": "System"
@@ -116,7 +136,8 @@
         "features": "Features",
         "marketplace": "Marketplace",
         "profile": "My profile",
-        "organizations": "My organizations",
+        "organizations": "Organizations",
+        "users": "Users",
         "consents": "My consents",
         "preferences": "Preferences",
         "register": "Create an account",
@@ -157,11 +178,37 @@
     "invoicing": "Invoicing",
     "tax": "Tax",
     "organizations": "Organizations",
+    "users": "Users",
+    "newOrganization": "New organization",
+    "mobileMenu": "Menu",
     "settings": "Settings",
     "profile": "My profile",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "register": "Create an account"
+  },
+  "admin": {
+    "dashboard": {
+      "eyebrow": "GUC administration",
+      "title": "Administration",
+      "description": "Manage platform-wide resources. Access is limited to users with an active administrator role.",
+      "empty": "No organizations to display.",
+      "sectionsLabel": "Administration areas",
+      "sections": {
+        "users": "Users",
+        "organizations": "Organizations",
+        "accessControl": "Access control",
+        "reference": "Reference data",
+        "compliance": "Compliance and audit",
+        "integrations": "Integrations",
+        "appPlatform": "Apps and API",
+        "ledger": "Platform accounting",
+        "payments": "Payments",
+        "tax": "Tax",
+        "support": "Support",
+        "notifications": "Notifications"
+      }
+    }
   },
   "public": {
     "home": {
@@ -179,6 +226,19 @@
     }
   },
   "auth": {
+    "verifyLink": {
+      "eyebrow": "Verification",
+      "title": "Verify your account",
+      "description": "We're confirming your address. This will only take a moment.",
+      "verifying": "Verifying…",
+      "errorEyebrow": "Error",
+      "errorTitle": "Invalid or expired link",
+      "errorDescription": "This verification link is no longer valid. It may have expired or already been used.",
+      "missingToken": "The verification link is incomplete.",
+      "backToLogin": "Back to sign in",
+      "backToForgot": "Back to password reset",
+      "contactSupport": "If you think this is an error, contact support."
+    },
     "login": {
       "metadata": {
         "title": "Sign in",
@@ -187,8 +247,13 @@
       "eyebrow": "Secure sign-in",
       "title": "Welcome",
       "description": "Enter your credentials to continue.",
-      "channelHint": "Sign in with the email address or phone number you used to create your account.",
+      "channelHint": "Use the email or phone number you used to create your account. If you signed up with an external provider, use that sign-in option instead.",
+      "lastUsed": "Last used",
       "resetSuccess": "Your password has been updated. Please sign in with your new credentials.",
+      "verifiedNotice": "Your account has been activated. Sign in to continue.",
+      "contactChangedNotice": "Your {channel, select, email {email address} phone {phone number} other {contact}} has been changed. Sign in with your new contact.",
+      "channelChangedEmail": "Your email address has been changed. Sign in with the new address.",
+      "channelChangedPhone": "Your phone number has been changed. Sign in with the new number.",
       "signingInto": "You are signing in to",
       "channels": {
         "label": "Sign-in method",
@@ -210,6 +275,7 @@
       "forgotPassword": "Forgot your password?",
       "submit": "Sign in",
       "submitting": "Signing in…",
+      "longWait": "Sign-in is taking longer than expected. Keep this page open while we wait for the verification service to respond.",
       "noAccount": "Don't have an account yet?",
       "signUp": "Create an account",
       "securityNotice": "Never share your password or verification codes."
@@ -235,7 +301,6 @@
         }
       }
     },
-
     "register": {
       "metadata": {
         "title": "Sign up",
@@ -295,6 +360,9 @@
       "description": "A 6-digit code has been sent to you.",
       "descriptionEmail": "A 6-digit code has been sent to {email}.",
       "descriptionPhone": "A 6-digit code has been sent to {phone}.",
+      "deliveryQueuedEmail": "Your code request is recorded for {email}. Check your inbox in a few moments; if it doesn't arrive, you can request another code.",
+      "deliveryQueuedPhone": "Your code request is recorded for {phone}. Check your messages in a few moments; if it doesn't arrive, you can request another code.",
+      "deliveryFailed": "The code could not be delivered. You can request another code when the security cooldown ends.",
       "channels": {
         "label": "Contact to verify",
         "email": "Email",
@@ -315,12 +383,22 @@
         "button": "Resend code",
         "cooldown": "Resend in {seconds}s",
         "sending": "Sending…"
-      }
-    },
-    "verifyContact": {
+      },
       "metadata": {
         "title": "Contact verification",
         "description": "Enter the 6-digit code you received by email or SMS to activate your GUC account."
+      },
+      "passwordResetNotice": "Verify this contact first. After confirmation, we’ll resume your password reset request.",
+      "help": {
+        "title": "Didn't receive the code?",
+        "intro": "Try these checks before requesting another code.",
+        "checkContact": "Check that the email address or phone number is correct and that you can access it.",
+        "checkEmailFolders": "For email, check your spam, junk, and Promotions folders.",
+        "checkPhoneReception": "For SMS, check your network reception and make sure your phone can receive messages.",
+        "waitAndResend": "Wait a few minutes. If it still hasn't arrived, use “Resend code” after the cooldown.",
+        "privacy": "The contact may be incorrect or may not be associated with an account. To protect your privacy, we can't confirm whether an account exists from this request.",
+        "editContact": "Change contact",
+        "contactSupport": "Contact support"
       }
     },
     "mfa": {
@@ -354,16 +432,18 @@
         "facebook": "Continue with Facebook",
         "apple": "Continue with Apple"
       },
+      "lastUsed": "Last used",
+      "unknownProvider": "unknown",
       "errors": {
         "noSession": "OAuth session could not be established. Please try again.",
         "sessionInvalid": "Your session has expired. Please try again.",
         "backendError": "The service is temporarily unavailable. Please try again later.",
         "unexpected": "An error occurred during sign-in. Please try again.",
         "disabled": "External sign-in is currently disabled. Use email + password instead.",
-        "providerUnknown": "This sign-in provider is not available."
+        "providerUnknown": "Sign-in with {provider} is not available.",
+        "deviceLimitReached": "This account has reached its device limit. Sign in from a recognized device and revoke one to continue."
       }
     },
-
     "forgotPassword": {
       "metadata": {
         "title": "Forgot password",
@@ -397,15 +477,17 @@
       "backToLogin": "Back to sign-in",
       "securityNotice": "If an account matches, you'll receive a code. We never confirm whether an account exists.",
       "sent": {
-        "eyebrow": "Code sent",
+        "eyebrow": "Request received",
         "title": "Check your contact",
-        "descriptionEmail": "If an account matches {email}, a verification code has just been sent.",
-        "descriptionPhone": "If an account matches {phone}, a verification code has just been sent.",
+        "descriptionEmail": "If an account matches {email}, a code may be sent. If the account is not verified yet, the code will verify this contact first; you can then choose a new password.",
+        "descriptionPhone": "If an account matches {phone}, a code may be sent. If the account is not verified yet, the code will verify this contact first; you can then choose a new password.",
+        "verifiedEyebrow": "Contact verified",
+        "verifiedTitle": "Your request is recorded",
+        "verifiedDescription": "Your contact has been verified and the password reset request is recorded. Check your inbox in a few moments; if the code does not arrive, you can request another one.",
         "enterCode": "Enter the code",
         "changeContact": "Change contact"
       }
     },
-
     "resetPassword": {
       "metadata": {
         "title": "Verification code",
@@ -419,6 +501,8 @@
         "verify": "Verify",
         "newPassword": "New password"
       },
+      "contextFromLink": "You clicked a secure link. Choose your new password.",
+      "contextFromCode": "Choose your new password.",
       "newPassword": {
         "label": "New password",
         "placeholder": "••••••••"
@@ -439,24 +523,37 @@
         "description": "Choose a new secure password for your GUC account."
       }
     },
-
     "verifyResetCode": {
       "eyebrow": "Verification",
       "title": "Enter the code",
-      "description": "Enter the 6-digit code you received.",
+      "description": "Enter the 6-digit code you received. For an unverified account, this code verifies your contact first so you can then choose a new password.",
+      "linkValidated": "The link was verified on another device. A new code is being requested so you can continue here.",
       "steps": {
         "request": "Request",
         "verify": "Verify",
         "newPassword": "New password"
       },
-      "descriptionEmail": "A 6-digit code has been sent to {email}.",
-      "descriptionPhone": "A 6-digit code has been sent to {phone}.",
+      "descriptionEmail": "If an account matches {email}, a code may have been sent. Enter it if you received one; it may verify the account before the password can be reset.",
+      "descriptionPhone": "If an account matches {phone}, a code may have been sent. Enter it if you received one; it may verify the account before the password can be reset.",
+      "invalidCode": "The code is incorrect or expired. Check it and try again.",
+      "tooManyAttempts": "Too many attempts. Request a new code to continue.",
       "codeLabel": "Verification code",
       "submit": "Verify the code",
       "submitting": "Verifying…",
       "backToLogin": "Back to sign-in",
       "restartButton": "Restart the request",
       "securityNotice": "Never share this code with anyone.",
+      "help": {
+        "title": "Didn't receive the code?",
+        "intro": "Try these checks before requesting another code.",
+        "checkContact": "Check that the email address or phone number is correct and that you can access it.",
+        "checkEmailFolders": "For email, check your spam, junk, and Promotions folders.",
+        "checkPhoneReception": "For SMS, check your network reception and make sure your phone can receive messages.",
+        "waitAndResend": "Wait a few minutes. If it still hasn't arrived, use “Resend code” after the cooldown.",
+        "privacy": "The contact may be incorrect or may not be associated with an account. To protect privacy, we can't confirm whether an account exists from this request.",
+        "editContact": "Change contact",
+        "contactSupport": "Contact support"
+      },
       "countdown": {
         "remaining": "Expires in {time}",
         "expired": "Code expired"
@@ -467,7 +564,12 @@
         "sending": "Sending…"
       }
     },
-
+    "organizationNotFound": {
+      "title": "Organization not found",
+      "description": "This organization does not exist or is not published on the portal.",
+      "descriptionWithSlug": "The organization \"{slug}\" does not exist or is not published on the portal.",
+      "backToLogin": "Back to sign in"
+    },
     "changePassword": {
       "eyebrow": "Security",
       "title": "Change password",
@@ -504,7 +606,6 @@
       },
       "securityNotice": "Choose a unique password you don't use anywhere else."
     },
-
     "mfaEnroll": {
       "page": {
         "eyebrow": "Security",
@@ -518,7 +619,9 @@
         "benefitTitle": "Why enable MFA?",
         "benefitDescription": "Even if your password is compromised, an attacker cannot sign in without the temporary code from your phone.",
         "start": "Enable MFA",
-        "starting": "Initializing…"
+        "starting": "Initializing…",
+        "optionalDescription": "Your account is active. Set up an authenticator app now to secure future sign-ins, or skip this step and enable it later in Security settings.",
+        "skip": "Skip for now"
       },
       "eyebrow": "MFA setup",
       "title": "Scan the QR code",
@@ -539,14 +642,129 @@
         "finish": "I've saved my codes"
       }
     },
-
     "logout": {
       "confirmTitle": "Confirm sign-out",
       "confirmDescription": "You will be signed out of this device. You'll need to sign in again to access your workspace.",
       "confirmButton": "Sign out",
       "cancelButton": "Cancel"
     },
-
+    "changeContact": {
+      "flow": {
+        "serviceUnavailable": "The service is temporarily unavailable. Please try again later."
+      },
+      "request": {
+        "steps": {
+          "request": "Request",
+          "verify": "Verify"
+        },
+        "eyebrow": {
+          "email": "Change email address",
+          "phone": "Change phone number"
+        },
+        "title": {
+          "email": "New email address",
+          "phone": "New phone number"
+        },
+        "description": {
+          "email": "A verification code will be sent to your new email address.",
+          "phone": "A verification code will be sent to your new phone number."
+        },
+        "currentLabel": {
+          "email": "Current email address",
+          "phone": "Current phone number"
+        },
+        "new": {
+          "email": {
+            "label": "New email address",
+            "hint": "You must verify this address before it can be used.",
+            "placeholder": "name@example.cm"
+          },
+          "phone": {
+            "label": "New phone number",
+            "hint": "Enter the number in international format.",
+            "placeholder": "+237 6XX XX XX XX"
+          }
+        },
+        "currentPassword": {
+          "label": "Current password",
+          "hint": "Confirm your identity to protect your account.",
+          "placeholder": "Your current password"
+        },
+        "noPasswordNote": {
+          "email": "A code will be sent to your new email address to confirm the change.",
+          "phone": "A code will be sent to your new phone number to confirm the change."
+        },
+        "submit": "Send code",
+        "submitting": "Sending…",
+        "backToSecurity": "Back to security",
+        "securityNotice": "Your current contact will not change until you verify the code."
+      },
+      "verify": {
+        "steps": {
+          "request": "Request",
+          "verify": "Verify"
+        },
+        "eyebrow": "Verify new contact",
+        "title": "Confirm the change",
+        "description": "Your verification request is recorded. Enter the 6-digit code when it arrives.",
+        "sentTo": {
+          "email": "Code requested for this address",
+          "phone": "Code requested for this number"
+        },
+        "code": {
+          "label": "Verification code"
+        },
+        "didntReceive": "Didn't receive the code?",
+        "resending": "Sending…",
+        "resend": "Resend code",
+        "submit": "Confirm change",
+        "submitting": "Verifying…",
+        "changeContact": "Change contact",
+        "securityNotice": "Never share this code. Your old contact remains active until confirmation."
+      },
+      "verifyToken": {
+        "eyebrow": "Verification",
+        "title": "Verification in progress",
+        "description": "We're confirming your contact change. This will only take a moment.",
+        "verifying": "Verifying…",
+        "errorEyebrow": "Error",
+        "errorTitle": "Invalid or expired link",
+        "errorDescription": "This verification link is no longer valid. It may have expired or already been used.",
+        "backToLogin": "Back to sign-in",
+        "contactSupport": "If you think this is an error, contact support.",
+        "missingToken": "The verification link is incomplete."
+      },
+      "cancel": {
+        "eyebrow": "Security",
+        "title": "Cancel the change?",
+        "description": "You received this page because a contact change is in progress on your GUC account.",
+        "callout": {
+          "title": "If you did not request this change",
+          "body": "Click “Cancel the change” below. The change will be blocked immediately and your account will remain secure."
+        },
+        "cancelButton": "Cancel the change",
+        "ignoreButton": "Ignore and sign in",
+        "cancelling": "Cancelling…",
+        "cancellingHint": "The change will be cancelled and your account will remain secure.",
+        "securityNotice": "This action is idempotent—you can click more than once without risk.",
+        "cancelled": {
+          "title": "Change cancelled",
+          "description": "The contact change was cancelled successfully. Your account remains secure with your current contact.",
+          "securityNote": "No further action is required."
+        },
+        "noop": {
+          "title": "No pending change",
+          "description": "There is no contact change request in progress. It may already have been confirmed, cancelled, or expired."
+        },
+        "error": {
+          "title": "Invalid or expired link",
+          "description": "This cancellation link is no longer valid. It may have expired or already been used.",
+          "supportNote": "If you think a change was attempted on your account, contact support immediately."
+        },
+        "missingToken": "The cancellation link is incomplete.",
+        "backToLogin": "Back to sign-in"
+      }
+    },
     "errors": {
       "invalidCredentials": "Incorrect email address, phone number, or password.",
       "invalidEmailCredentials": "Incorrect email address or password.",
@@ -564,6 +782,8 @@
       "tooManyVerificationAttempts": "Too many verification attempts. Please wait and try again.",
       "tooManyResetRequests": "Too many requests. Please wait before trying again.",
       "accountUnavailable": "This account is temporarily unavailable. Contact support if needed.",
+      "passwordLoginUnavailable": "This account can't be signed in to with a password. If you normally use an external sign-in provider, try that option.",
+      "passwordResetUnavailable": "This account has no password to reset. Sign in with your external provider, then add a password in your account settings.",
       "loginFailed": "Unable to sign in. Check your credentials and try again.",
       "serviceUnavailable": "The service is temporarily unavailable. Please try again later.",
       "requestNotProcessed": "The request could not be processed. Check the format and try again.",
@@ -576,9 +796,21 @@
       "consentRequired": "You must accept both documents to create your account.",
       "consentOutdated": "A new version of a document has been published. Please review and accept it.",
       "registrationFailed": "Account creation failed. Check your information and try again."
+    },
+    "passwordResetLink": {
+      "eyebrow": "Verification",
+      "title": "Verify password reset link",
+      "description": "We're checking your password reset link. This will only take a moment.",
+      "verifying": "Verifying…",
+      "errorEyebrow": "Error",
+      "errorTitle": "Invalid or expired link",
+      "errorDescription": "This password reset link is no longer valid. It may have expired or already been used.",
+      "missingToken": "The password reset link is incomplete.",
+      "backToForgot": "Request another reset",
+      "backToLogin": "Back to sign in",
+      "contactSupport": "If you think this is an error, contact support."
     }
   },
-
   "user": {
     "profile": {
       "title": "My profile",
@@ -604,7 +836,121 @@
     }
   },
   "organizations": {
+    "selectOrganization": "Open {organization}’s workspace",
+    "viewer": {
+      "sectionLabel": "Organization list",
+      "viewGroupLabel": "Organization display mode",
+      "viewGrid": "Show organizations as a grid",
+      "viewGridShort": "Grid",
+      "viewTable": "Show organizations as a list",
+      "viewTableShort": "List",
+      "searchPlaceholder": "Search organizations…",
+      "searchLabel": "Search organizations",
+      "refresh": "Refresh organization list",
+      "noResults": "No results",
+      "noResultsDescription": "No organization matches “{query}”.",
+      "clearSearch": "Clear search",
+      "group": {
+        "staff": "Internal",
+        "customer": "Customer",
+        "supplier": "Supplier"
+      }
+    },
+    "welcome": {
+      "sectionLabel": "Organization overview",
+      "eyebrowOnboarding": "First step",
+      "eyebrowDashboard": "Workspace",
+      "greeting": "{count, plural, =0 {Your organizations} =1 {Your organization} other {Your # organizations}}",
+      "emptyTitle": "Welcome to your taxpayer workspace",
+      "emptySubtitle": "Create your organization to start managing your activities and access your workspace.",
+      "subtitle": "Here are the organizations you can access.",
+      "stats": {
+        "staff": "Internal",
+        "customer": "Customer",
+        "supplier": "Supplier"
+      },
+      "ctaCreateAria": "Create a new organization",
+      "ctaCreate": "Create an organization"
+    },
+    "dashboard": {
+      "eyebrow": "Workspace",
+      "subtitle": "{count, plural, =0 {No organizations} =1 {1 accessible organization} other {# accessible organizations}}",
+      "initialLoading": "Loading your workspaces…",
+      "initialLoadingDescription": "We’re checking your access and preparing your dashboard.",
+      "longLoading": "This is taking longer than expected",
+      "retryingConnection": "We’re automatically trying to reach the service again. Keep this page open while we retry.",
+      "connectionHint": "Check your internet connection and try again. If the problem continues, the service may be temporarily unavailable.",
+      "loadErrorTitle": "Your workspaces aren’t available yet",
+      "loadErrorDescription": "We couldn’t reach the service right now. Check your connection, then try again.",
+      "retryLoad": "Try again",
+      "retrying": "Trying again…",
+      "stats": {
+        "total": "Total",
+        "staff": "Internal",
+        "customer": "Customer",
+        "supplier": "Supplier"
+      },
+      "searchPlaceholder": "Search organizations…",
+      "viewToggleLabel": "Change view",
+      "viewGrid": "Grid",
+      "viewTable": "List",
+      "refreshLabel": "Refresh",
+      "refreshing": "Refreshing…",
+      "openOrganization": "Open",
+      "searchEmptyTitle": "No results",
+      "searchEmptyDescription": "No organization matches “{query}”.",
+      "searchClear": "Clear search",
+      "activity": {
+        "title": "Activity",
+        "joinedOrg": "Joined {name}",
+        "eyebrow": "Recent activity",
+        "description": "History of your workspace access."
+      },
+      "accessEyebrow": "Your workspaces",
+      "moreOrganizations": "+ {count} more",
+      "workspaceAccess": "Accessible workspace",
+      "card": {
+        "country": "Country",
+        "joined": "Access since",
+        "sector": "Sector",
+        "verification": "Verification",
+        "activeMembers": "Active members",
+        "suspendedMembers": "Suspended members",
+        "invitations": "Pending invitations",
+        "fiscalYear": "Current fiscal year",
+        "openFiscalYears": "Open fiscal years",
+        "notifications": "Unread notifications",
+        "legalName": "Legal name",
+        "address": "Address",
+        "email": "Contact email",
+        "phone": "Contact phone",
+        "website": "Website",
+        "currency": "Base currency",
+        "marketplace": "Marketplace profile",
+        "publicProfile": "Public",
+        "privateProfile": "Private",
+        "declarationReview": "Declaration review",
+        "fiscalStart": "Fiscal year starts",
+        "verifiedAt": "Verified",
+        "required": "Required",
+        "notRequired": "Not required",
+        "statuses": {
+          "toComplete": "Needs completion",
+          "inVerification": "Under review",
+          "verified": "Verified",
+          "toCorrect": "Needs correction",
+          "suspended": "Suspended"
+        }
+      },
+      "carousel": {
+        "label": "Service overview",
+        "eyebrow": "Portal services",
+        "progressLabel": "Service overview progress",
+        "goToSlide": "View slide {number}"
+      }
+    },
     "title": "Organizations",
+    "loadingOrganization": "Loading {organization}’s workspace…",
     "switch": "Switch organization",
     "create": "Create an organization",
     "workspaces": "Workspaces",
@@ -614,7 +960,259 @@
     "invitations": "Invitations",
     "settings": "Organization settings",
     "empty": "There are no organizations to display.",
-    "inviteSuccess": "The invitation has been sent."
+    "inviteSuccess": "The invitation has been sent.",
+    "roles": {
+      "staff": "Staff",
+      "customer": "Customer",
+      "supplier": "Supplier"
+    },
+    "onboarding": {
+      "features": {
+        "fiscal": {
+          "title": "Tax",
+          "description": "Prepare tax returns and keep track of your obligations in one place. Access key VAT and corporate tax calculations aligned with the OHADA framework."
+        },
+        "accounting": {
+          "title": "Accounting",
+          "description": "Organize your accounting with a structured chart of accounts, journals, and a trial balance. Keep entries and fiscal years together in a consistent workspace."
+        },
+        "marketplace": {
+          "title": "Marketplace",
+          "description": "Showcase your products and services in a storefront your customers can access. Grow your visibility and introduce your business to new customers in Cameroon."
+        }
+      },
+      "emptyTitle": "Welcome to your taxpayer workspace",
+      "emptyDescription": "Create your organization to start managing your activities and access your workspace.",
+      "eyebrow": "First step",
+      "setupHint": "Guided setup in a few steps",
+      "workspaceIntroTitle": "A workspace that grows with your organization",
+      "workspaceIntroDescription": "Add the essentials about your organization. The guided flow takes you step by step, saves your progress, and prepares a workspace shaped around your activities.",
+      "workspaceBenefitGuided": "Clear steps",
+      "workspaceBenefitSaved": "Progress saved",
+      "workspaceBenefitReady": "Room to grow",
+      "journeyLabel": "Organization setup steps",
+      "stepLabel": "Step {number}",
+      "createTitle": "Create your organization",
+      "createDescription": "These details create your workspace and its first fiscal year.",
+      "restoringDraft": "Restoring your progress…",
+      "restoringDraftSubtitle": "We’re retrieving the details and images saved in this session.",
+      "creating": "Creating your organization…",
+      "creatingSubtitle": "We’re saving your details and preparing your workspace.",
+      "uploadImage": "Click to upload",
+      "removeImage": "Remove image",
+      "replaceImage": "Change image",
+      "retryUpload": "Try again",
+      "cancelUpload": "Cancel upload",
+      "kindLabel": "Organization type",
+      "legalEntity": "Company or legal entity",
+      "individual": "Individual",
+      "legalNameLabel": "Legal name",
+      "legalNamePlaceholder": "Organization’s legal name",
+      "legalNameMinLength": "Enter a legal name with at least 2 characters.",
+      "tradeNameLabel": "Trading name (optional)",
+      "tradeNamePlaceholder": "Name used for your business",
+      "sectorLabel": "Business sector",
+      "sectorPlaceholder": "E.g. retail, agriculture, services",
+      "sectorSearchPlaceholder": "Search or enter a sector…",
+      "sectorSearchEmpty": "No matching sector.",
+      "sectorAddCustom": "Add “{value}” as a sector",
+      "sectorRemoveValue": "Remove {value}",
+      "sectorSelectedCount": "{count, plural, =1 {1 sector selected} other {# sectors selected}}",
+      "sectorSelectedList": "Selected sectors",
+      "sectorOptionAgriculture": "Agriculture and livestock",
+      "sectorOptionCommerce": "Commerce and distribution",
+      "sectorOptionServices": "Services",
+      "sectorOptionIndustry": "Industry and manufacturing",
+      "sectorOptionTransport": "Transport and logistics",
+      "sectorOptionConstruction": "Construction and real estate",
+      "sectorOptionFinance": "Finance and insurance",
+      "sectorOptionHealth": "Healthcare",
+      "sectorOptionEducation": "Education and training",
+      "sectorOptionTechnology": "Technology and digital",
+      "sectorOptionForestry": "Forestry and timber",
+      "sectorOptionFishing": "Fishing and aquaculture",
+      "sectorOptionMining": "Mining and quarrying",
+      "sectorOptionEnergy": "Energy, water, and utilities",
+      "sectorOptionFood": "Food and beverage production",
+      "sectorOptionHospitality": "Hospitality, food service, and tourism",
+      "sectorOptionRealEstate": "Real estate and property management",
+      "sectorOptionProfessionalServices": "Consulting and professional services",
+      "sectorOptionLegalAccounting": "Legal and accounting services",
+      "sectorOptionMarketingMedia": "Marketing, communications, and media",
+      "sectorOptionTelecommunications": "Telecommunications and networks",
+      "sectorOptionCrafts": "Crafts and manufacturing trades",
+      "sectorOptionAutomotive": "Automotive and repair",
+      "sectorOptionPersonalCare": "Beauty, wellness, and personal care",
+      "sectorOptionEnvironment": "Environment, recycling, and sanitation",
+      "sectorOptionSecurity": "Security and guarding",
+      "sectorOptionImportExport": "Import, export, and international trade",
+      "sectorOptionNonprofit": "Nonprofits, NGOs, and social enterprises",
+      "sectorOptionArtsCulture": "Arts, culture, and entertainment",
+      "sectorOptionSportsLeisure": "Sports, leisure, and recreation",
+      "sectorOptionHouseholdServices": "Personal and household services",
+      "countryLabel": "Country",
+      "regionLabel": "Region",
+      "cityLabel": "City",
+      "addressLabel": "Organization address",
+      "websiteLabel": "Website (HTTPS)",
+      "contactEmailLabel": "Contact email",
+      "contactPhoneLabel": "Contact phone (international format)",
+      "shortDescriptionLabel": "Short description",
+      "identityStep": "Identity and business",
+      "identityStepDescription": "Set the organization’s legal form, official name, and business sector.",
+      "contactStep": "Contact details",
+      "contactStepDescription": "Add the organization’s website, contact email, and phone number.",
+      "brandingStep": "Public profile",
+      "brandingStepDescription": "Set the slug and the information that introduces the organization to visitors.",
+      "contactValidationHint": "Check the contact formats and use an HTTPS URL.",
+      "brandingValidationHint": "Check the slug, image formats, and field length limits.",
+      "logoUrlHint": "Upload the organization’s logo as a PNG, JPEG (JPG), or WebP image.",
+      "logoUrlValidationHint": "Choose a valid PNG, JPEG (JPG), or WebP image.",
+      "coverUrlValidationHint": "Choose a valid PNG, JPEG (JPG), or WebP image.",
+      "loginBackgroundUrlValidationHint": "Choose a valid PNG, JPEG (JPG), or WebP image.",
+      "slugValidationHint": "Use 3–62 lowercase letters, numbers, or hyphens.",
+      "kindHint": "Choose the legal form that applies to the organization.",
+      "countryHint": "Select the country where the organization is established.",
+      "slugDescription": "This address identifies the organization’s public profile.",
+      "websiteValidationHint": "Enter a valid HTTPS URL.",
+      "emailValidationHint": "Enter a valid email address.",
+      "phoneValidationHint": "Enter an international number, for example +237612345678.",
+      "regionPlaceholder": "E.g. Littoral",
+      "cityPlaceholder": "E.g. Douala",
+      "locationSuggestionsLoading": "Loading suggestions…",
+      "locationSuggestionsUnavailable": "Suggestions are temporarily unavailable; you can enter a value manually.",
+      "addressPlaceholder": "Street, building, and additional details",
+      "contactEmailHint": "Enter the organization’s contact email address.",
+      "contactEmailPlaceholder": "contact@example.cm",
+      "contactPhoneHint": "Enter the phone number in international format.",
+      "contactPhonePlaceholder": "612 345 678",
+      "shortDescriptionPlaceholder": "Briefly describe your activity.",
+      "longDescriptionPlaceholder": "Describe your organization and its activities.",
+      "loginHeroTextHint": "Add a welcome message for the sign-in page.",
+      "loginHeroTextPlaceholder": "Welcome to our organization",
+      "primaryColorHint": "Set the workspace’s primary color in hexadecimal format.",
+      "primaryColorValidationHint": "Enter a color in #RRGGBB format.",
+      "fiscalYearStartMonthHint": "Select the month when the fiscal year starts.",
+      "slugLabel": "Public URL identifier",
+      "slugPlaceholder": "acme-cm",
+      "slugRegenerate": "Regenerate address",
+      "longDescriptionLabel": "Detailed description",
+      "logoUrlLabel": "Logo",
+      "coverUrlLabel": "Cover image",
+      "loginHeroTextLabel": "Sign-in page welcome text",
+      "loginBackgroundUrlLabel": "Sign-in page background",
+      "primaryColorLabel": "Primary color (hexadecimal)",
+      "secondaryColorLabel": "Secondary color (hexadecimal)",
+      "accentColorLabel": "Accent color (hexadecimal)",
+      "fontFamilyLabel": "Font family",
+      "borderRadiusLabel": "Corner radius",
+      "themeDefaultLabel": "Default",
+      "colorChooseLabel": "Choose a color",
+      "colorTonesLabel": "Color tones from strongest to lightest",
+      "colorResetLabel": "Use the default",
+      "fontPreviewHeading": "Welcome to your workspace",
+      "fontPreviewParagraph": "Readable typography makes your organization’s information easier to explore.",
+      "borderRadiusPreviewTitle": "Corner radius preview",
+      "borderRadiusPreviewButton": "Example button",
+      "borderRadiusNone": "None",
+      "borderRadiusSmall": "Small",
+      "borderRadiusMedium": "Medium",
+      "borderRadiusLarge": "Large",
+      "borderRadiusFull": "Pill",
+      "requireDeclarationReviewLabel": "Require a second review for tax declarations",
+      "requireDeclarationReviewDescription": "A second person must approve each declaration before it is submitted.",
+      "fiscalYearStartMonthLabel": "Fiscal year start month",
+      "submit": "Create organization",
+      "submitting": "Creating…",
+      "backToOrganizations": "Back to organizations",
+      "draftStorageError": "The temporary form draft could not be saved. Check your browser storage before leaving this page.",
+      "unsupportedCountry": "Select a valid country.",
+      "kindHelp": "This choice sets the organization’s legal form. It cannot be changed after the organization is created.",
+      "kindExample": "Company or individual",
+      "fieldHelpButtonLabel": "Open field help",
+      "fieldHelpExampleLabel": "Example",
+      "legalNameHelp": "Enter the official name used in legal documents. It must contain at least 2 characters.",
+      "legalNameHint": "Enter the organization’s official legal name.",
+      "legalNameExample": "Littoral Agricultural Cooperative",
+      "tradeNameHelp": "This optional name is how the organization is known to the public. It can differ from its official legal name and contain up to 250 characters.",
+      "tradeNameHint": "Enter the public-facing name if it differs from the legal name.",
+      "tradeNameExample": "Wouri Gardens",
+      "sectorHelp": "The sector identifies the organization’s line of business. It helps describe its profile and can be left blank if no sector fits.",
+      "sectorHint": "Specify the organization’s main business sector.",
+      "sectorSelectionCount": "{count}/4 sectors selected",
+      "sectorValidationHint": "You can select up to 4 sectors.",
+      "sectorExample": "Agriculture",
+      "countryHelp": "The country determines the tax rules applied to the organization. It cannot be changed after the organization is created.",
+      "countryExample": "Cameroon",
+      "regionHelp": "The region identifies the administrative area where the organization is located. This field accepts up to 120 characters.",
+      "regionHint": "Enter the region or administrative area.",
+      "regionExample": "Littoral",
+      "cityHelp": "The city identifies the organization’s locality. This field accepts up to 120 characters.",
+      "cityHint": "Enter the city where the organization is established.",
+      "cityExample": "Douala",
+      "addressHelp": "The full address helps locate the organization. This field accepts up to 500 characters.",
+      "addressHint": "Enter the organization’s physical address.",
+      "addressExample": "Joss Street, Akwa, Douala",
+      "slugHelp": "This short identifier becomes the customizable part of the organization’s public profile URL. It is suggested from the trading name, or the legal name when no trading name is provided, and can also be edited manually. Regeneration starts from the organization’s name and adds a numeric suffix on repeated attempts. Only the server can confirm global availability when the organization is created.",
+      "slugHint": "Short address for the public profile. Edit it directly or regenerate it from the organization’s name.",
+      "slugExample": "wouri-gardens",
+      "websiteHelp": "The website lets interested people visit the organization’s site. It is optional and must use HTTPS.",
+      "websiteHint": "Add the organization’s website using an HTTPS address.",
+      "websiteExample": "https://wourigardens.cm",
+      "contactEmailHelp": "This address is displayed as the organization’s contact email. It is optional and must be a valid email address.",
+      "contactEmailExample": "contact@wourigardens.cm",
+      "contactPhoneHelp": "This number lets people contact the organization. It is optional and must use the international E.164 format.",
+      "contactPhoneExample": "+237612345678",
+      "shortDescriptionHelp": "This sentence summarizes the organization’s activity on its public profile. It is optional and limited to 200 characters.",
+      "shortDescriptionHint": "Summarize the organization’s activity in 200 characters or fewer.",
+      "shortDescriptionExample": "Littoral cocoa growers’ cooperative.",
+      "longDescriptionHelp": "This description gives more detail about the organization and its activities on its public profile. It is optional and limited to 20,000 characters.",
+      "longDescriptionHint": "Describe the organization’s activities in 20,000 characters or fewer.",
+      "longDescriptionExample": "We support local growers in cultivating and marketing cocoa.",
+      "logoUrlHelp": "The logo visually identifies the organization in its workspace and profile. Use a PNG, JPEG (JPG), or WebP image up to 5 MB.",
+      "logoUrlExample": "wouri-gardens-logo.png",
+      "coverUrlHelp": "The cover image decorates the header of the organization’s profile. Accepted formats are PNG, JPEG (JPG), and WebP.",
+      "coverUrlHint": "Choose an image to feature as the profile cover.",
+      "coverUrlExample": "cocoa-plantation.jpg",
+      "loginHeroTextHelp": "This text appears on the organization’s customized sign-in page. It is optional and limited to 300 characters.",
+      "loginHeroTextExample": "Welcome to Wouri Gardens",
+      "loginBackgroundUrlHelp": "This image is used as the background on the customized sign-in page. Use a PNG, JPEG (JPG), or WebP file.",
+      "loginBackgroundUrlHint": "Choose a background image for the sign-in page.",
+      "loginBackgroundUrlExample": "sign-in-background.webp",
+      "primaryColorHelp": "The primary color sets the dominant color of the organization’s workspace. Any value entered must use the #RRGGBB hexadecimal format.",
+      "primaryColorExample": "#2563EB",
+      "secondaryColorHelp": "The secondary color complements the workspace’s visual palette. It is optional and must use the #RRGGBB format.",
+      "secondaryColorHint": "Add a secondary color in #RRGGBB format.",
+      "secondaryColorExample": "#1E40AF",
+      "accentColorHelp": "The accent color highlights selected elements in the organization’s interface. It is optional and must use the #RRGGBB format.",
+      "accentColorHint": "Choose an accent color in #RRGGBB format.",
+      "accentColorExample": "#10B981",
+      "fontFamilyHelp": "The selected font is used for typography throughout the workspace. Only fonts offered in the list can be selected.",
+      "fontFamilyHint": "Choose a font from the available options.",
+      "fontFamilyExample": "Inter",
+      "borderRadiusHelp": "This setting controls the corner rounding of interface elements. Choose none, sm, md, lg, or full, or keep the default.",
+      "borderRadiusHint": "Set the corner rounding for the interface.",
+      "borderRadiusExample": "Medium rounding (md)",
+      "fiscalYearStartMonthHelp": "This month marks the start of the fiscal year and is used to prepare the organization’s first fiscal year. Select a month from 1 to 12.",
+      "fiscalYearStartMonthExample": "January (1)",
+      "requireDeclarationReviewHelp": "This option requires a second person to approve every tax declaration. When it is disabled, this additional review is not required.",
+      "requireDeclarationReviewHint": "Enable this option to require a second approval for declarations.",
+      "requireDeclarationReviewExample": "Enabled: approval by another member",
+      "locationStep": "Location",
+      "locationStepDescription": "Enter the country and physical address of the organization.",
+      "imagesStep": "Images",
+      "imagesStepDescription": "Add the organization’s logo, cover image, and sign-in image.",
+      "appearanceStep": "Appearance",
+      "appearanceStepDescription": "Customize the workspace colors, font, and corner rounding.",
+      "preferencesStep": "Preferences",
+      "preferencesStepDescription": "Set the fiscal year start and declaration review requirements.",
+      "tradeNameValidationHint": "The trading name cannot exceed 250 characters.",
+      "shortDescriptionValidationHint": "The short description cannot exceed 200 characters.",
+      "longDescriptionValidationHint": "The detailed description cannot exceed 20,000 characters.",
+      "loginHeroTextValidationHint": "The welcome text cannot exceed 300 characters.",
+      "secondaryColorValidationHint": "Enter a hexadecimal color in #RRGGBB format.",
+      "accentColorValidationHint": "Enter a hexadecimal color in #RRGGBB format."
+    }
   },
   "marketplace": {
     "title": "Marketplace",

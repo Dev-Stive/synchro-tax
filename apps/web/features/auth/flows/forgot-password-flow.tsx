@@ -6,13 +6,18 @@
  *
  *   1. **Formulaire** — l'utilisateur saisit email/phone, soumet.
  *   2. **Confirmation** — après succès (`request.isSuccess`), affiche
- *      un panneau « Code envoyé » avec un bouton « Saisir le code »
- *      qui navigue vers `/password/reset?email=...&phone=...`.
+ *      un panneau de confirmation. Si le contact n'est pas vérifié,
+ *      le bouton ouvre `/verify` et conserve l'intention de reset ;
+ *      sinon, il ouvre `/password/reset`.
  *
- * **Anti-énumération préservée** — le backend retourne toujours
- * 200 `{ ok: true }` que le compte existe ou non. Le panneau de
- * confirmation affiche « Si un compte correspond… » (jamais « Code
- * envoyé à X » qui sous-entendrait que le compte existe).
+ * Le panneau et son message restent génériques : ils ne confirment ni
+ * l'existence du compte ni l'acceptation d'un message par le fournisseur.
+ * `nextStep` sert uniquement à router l'étape de saisie du code.
+ *
+ * Le `linkWatchId` opaque de la réponse est conservé avec le contexte OTP.
+ * Si le lien est ouvert sur un autre appareil, le serveur notifie l'écran
+ * code sans transmettre le reset token : le poste redemande alors un code
+ * et le parcours téléphone peut continuer indépendamment.
  *
  * ⚠️ **État `lastSubmitted`** — nécessaire pour 2 raisons :
  *      - construire l'URL de reset-password (`?email=` ou `?phone=`) ;
@@ -46,7 +51,6 @@
  *     (`usePasswordResetRequest`)
  *   - `@/lib/api/errors` (`toApiError`, `getErrorMessage`)
  *   - `@workspace/contracts` (`PasswordResetRequest`)
- *   - `@workspace/ui/components/button` (`Button`)
  *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *
@@ -60,19 +64,32 @@
 
 'use client';
 
-import { Suspense, useCallback, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
+import { ArrowRight01Icon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
-import type { PasswordResetRequest } from '@workspace/contracts';
+import type { PasswordResetRequest, PasswordResetRequestResponse } from '@workspace/contracts';
 
-import type { FormErrorValue } from '@/components/form/form-error';
+import type { FormAlertValue } from '@/components/form/form-alert';
 import { ForgotPasswordForm } from '@/components/auth/forgot-password-form';
 import { usePasswordResetRequest } from '@/features/auth/hooks/auth/use-password-reset';
-import { toApiError } from '@/lib/api/errors';
-import { Button } from '@workspace/ui/components/button';
+import {
+  clearChallengeSession,
+  createPasswordResetCodeChallenge,
+  storeChallengeSession,
+} from '@/lib/auth/challenge';
+import { ErrorCode, toApiError } from '@/lib/api/errors';
+import { FormActions } from '@/components/form/form-actions';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -85,6 +102,101 @@ import { Button } from '@workspace/ui/components/button';
  *    (le reset password est global à l'utilisateur).
  */
 export type ForgotPasswordFlowProps = Record<string, never>;
+
+interface StoredResetConfirmation {
+  contact: PasswordResetRequest;
+  response: PasswordResetRequestResponse;
+  contactVerified?: boolean;
+  savedAt: number;
+}
+
+const RESET_CONFIRMATION_STORAGE_KEY = 'guc.auth.password-reset-confirmation';
+const RESET_CONFIRMATION_TTL_MS = 30 * 60_000;
+const subscribeToNothing = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
+function isStoredResetConfirmation(value: unknown): value is StoredResetConfirmation {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  const contact = record.contact;
+  const response = record.response;
+
+  if (typeof contact !== 'object' || contact === null) return false;
+  if (typeof response !== 'object' || response === null) return false;
+
+  const contactRecord = contact as Record<string, unknown>;
+  const responseRecord = response as Record<string, unknown>;
+  const hasEmail = typeof contactRecord.email === 'string' && contactRecord.email.length > 0;
+  const hasPhone =
+    typeof contactRecord.phoneE164 === 'string' && contactRecord.phoneE164.length > 0;
+
+  return (
+    hasEmail !== hasPhone &&
+    responseRecord.ok === true &&
+    (responseRecord.nextStep === 'verify_contact' ||
+      responseRecord.nextStep === 'reset_password') &&
+    (record.contactVerified === undefined || typeof record.contactVerified === 'boolean') &&
+    typeof responseRecord.linkWatchId === 'string' &&
+    typeof responseRecord.challengeExpiresAt === 'string' &&
+    typeof responseRecord.resendAvailableAt === 'string' &&
+    typeof record.savedAt === 'number' &&
+    Number.isFinite(record.savedAt) &&
+    record.savedAt <= Date.now() &&
+    Date.now() - record.savedAt <= RESET_CONFIRMATION_TTL_MS
+  );
+}
+
+function readStoredResetConfirmation(): StoredResetConfirmation | null {
+  try {
+    const raw = window.sessionStorage.getItem(RESET_CONFIRMATION_STORAGE_KEY);
+    if (!raw) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (isStoredResetConfirmation(parsed)) return parsed;
+
+    window.sessionStorage.removeItem(RESET_CONFIRMATION_STORAGE_KEY);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function storeResetConfirmation(confirmation: StoredResetConfirmation): void {
+  try {
+    window.sessionStorage.setItem(RESET_CONFIRMATION_STORAGE_KEY, JSON.stringify(confirmation));
+  } catch {
+    // Confirmation persistence is best-effort; challenge validation stays server-side.
+  }
+}
+
+function clearStoredResetConfirmation(): void {
+  try {
+    window.sessionStorage.removeItem(RESET_CONFIRMATION_STORAGE_KEY);
+  } catch {
+    // sessionStorage may be unavailable in restricted browser contexts.
+  }
+}
+
+function getCodePath(
+  contact: PasswordResetRequest,
+  response: PasswordResetRequestResponse,
+): string {
+  const params = new URLSearchParams();
+  if (contact.email) params.set('email', contact.email);
+  if (contact.phoneE164) params.set('phone', contact.phoneE164);
+
+  if (response.nextStep === 'verify_contact') {
+    params.set('next', 'password-reset');
+    params.set('delivery', 'queued');
+    params.set('watch_id', response.linkWatchId);
+    params.set('expires_at', response.challengeExpiresAt);
+    params.set('resend_at', response.resendAvailableAt);
+    return `/verify?${params.toString()}`;
+  }
+
+  return `/password/reset?${params.toString()}`;
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
@@ -122,49 +234,138 @@ function ForgotPasswordFlowInner() {
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get('email') ?? undefined;
   const initialPhoneE164 = searchParams.get('phone') ?? undefined;
+  const resumeAfterVerification =
+    searchParams.get('resume') === '1' && searchParams.get('verified') === '1';
   const router = useRouter();
   const t = useTranslations('auth.forgotPassword');
+  const errorsT = useTranslations('auth.errors');
+  const isClient = useSyncExternalStore(subscribeToNothing, getClientSnapshot, getServerSnapshot);
+  const [initialConfirmation] = useState<StoredResetConfirmation | null>(() =>
+    typeof window !== 'undefined' && !resumeAfterVerification
+      ? readStoredResetConfirmation()
+      : null,
+  );
 
-  const [error, setError] = useState<FormErrorValue>(null);
-  const [lastSubmitted, setLastSubmitted] = useState<PasswordResetRequest | null>(null);
+  const [error, setError] = useState<FormAlertValue>(null);
+  const [lastSubmitted, setLastSubmitted] = useState<PasswordResetRequest | null>(() => {
+    if (resumeAfterVerification) {
+      if (initialEmail) return { email: initialEmail };
+      if (initialPhoneE164) return { phoneE164: initialPhoneE164 };
+    }
+    return initialConfirmation?.contact ?? null;
+  });
+  const [confirmation, setConfirmation] = useState<StoredResetConfirmation | null>(
+    initialConfirmation,
+  );
+  const [isNavigating, startNavigation] = useTransition();
+  const resumeTriggeredRef = useRef(false);
+  const resumedAfterVerificationRef = useRef(false);
+  const shouldCleanResumeUrlRef = useRef(resumeAfterVerification);
 
   const request = usePasswordResetRequest({
+    onSuccess: (data, values) => {
+      const savedConfirmation: StoredResetConfirmation = {
+        contact: values,
+        response: data,
+        contactVerified: resumedAfterVerificationRef.current && data.nextStep === 'reset_password',
+        savedAt: Date.now(),
+      };
+      setLastSubmitted(values);
+      setConfirmation(savedConfirmation);
+      storeResetConfirmation(savedConfirmation);
+
+      if (data.nextStep === 'reset_password') {
+        const contact = values.email
+          ? { kind: 'email' as const, value: values.email }
+          : { kind: 'phone' as const, value: values.phoneE164 ?? '' };
+        storeChallengeSession({
+          ...createPasswordResetCodeChallenge(contact),
+          linkWatchId: data.linkWatchId,
+          expiresAt: data.challengeExpiresAt,
+          resendAvailableAt: data.resendAvailableAt,
+        });
+      } else {
+        clearChallengeSession('password-reset-code');
+      }
+
+      if (shouldCleanResumeUrlRef.current) {
+        window.history.replaceState(null, '', window.location.pathname);
+        shouldCleanResumeUrlRef.current = false;
+        resumedAfterVerificationRef.current = false;
+      }
+    },
     onError: (err) => {
       const apiErr = toApiError(err);
-      setError(apiErr);
+      setError(
+        apiErr.problem.code === ErrorCode.AUTH_PASSWORD_LOGIN_UNAVAILABLE
+          ? errorsT('passwordResetUnavailable')
+          : apiErr,
+      );
     },
   });
+  const { mutate: requestReset, data: requestData } = request;
+
+  useEffect(() => {
+    if (!resumeAfterVerification || resumeTriggeredRef.current) return;
+    if (!lastSubmitted) return;
+
+    resumeTriggeredRef.current = true;
+    resumedAfterVerificationRef.current = true;
+    clearStoredResetConfirmation();
+    requestReset(lastSubmitted);
+  }, [lastSubmitted, requestReset, resumeAfterVerification]);
 
   const handleSubmit = useCallback(
     (values: PasswordResetRequest) => {
       setError(null);
+      const isSameResumedContact = values.email
+        ? values.email === lastSubmitted?.email
+        : values.phoneE164 === lastSubmitted?.phoneE164;
+      resumedAfterVerificationRef.current =
+        resumedAfterVerificationRef.current && isSameResumedContact;
+      clearStoredResetConfirmation();
+      setConfirmation(null);
       setLastSubmitted(values);
       request.mutate(values);
     },
-    [request],
+    [lastSubmitted, request],
   );
 
   const handleChangeContact = useCallback(() => {
     request.reset();
+    resumeTriggeredRef.current = false;
+    resumedAfterVerificationRef.current = false;
+    clearStoredResetConfirmation();
+    clearChallengeSession('password-reset-code');
     setLastSubmitted(null);
+    setConfirmation(null);
     setError(null);
   }, [request]);
 
   const handleEnterCode = useCallback(() => {
-    if (!lastSubmitted) return;
-    const params = new URLSearchParams();
-    if (lastSubmitted.email) params.set('email', lastSubmitted.email);
-    if (lastSubmitted.phoneE164) {
-      params.set('phone', lastSubmitted.phoneE164);
+    const contact = confirmation?.contact ?? lastSubmitted;
+    const response = confirmation?.response ?? requestData;
+    if (!contact || !response) return;
+
+    if (response.nextStep === 'verify_contact') {
+      clearChallengeSession('verify');
     }
-    router.push(`/password/reset?${params.toString()}`);
-  }, [router, lastSubmitted]);
+    clearStoredResetConfirmation();
+    startNavigation(() => router.push(getCodePath(contact, response)));
+  }, [confirmation, lastSubmitted, requestData, router]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // ÉTAT 2 — CONFIRMATION (mutation succès)
   // ══════════════════════════════════════════════════════════════════════════
 
-  if (request.isSuccess && lastSubmitted) {
+  if (!isClient) {
+    return <ForgotPasswordFlowSkeleton />;
+  }
+
+  if (confirmation && lastSubmitted) {
+    const showVerifiedMessage =
+      confirmation.contactVerified === true && confirmation.response.nextStep === 'reset_password';
+
     return (
       <div className="flex flex-col gap-8">
         <header className="space-y-3 text-left">
@@ -176,30 +377,48 @@ function ForgotPasswordFlowInner() {
             />
           </div>
           <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
-            {t('sent.eyebrow')}
+            {showVerifiedMessage ? t('sent.verifiedEyebrow') : t('sent.eyebrow')}
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">{t('sent.title')}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {showVerifiedMessage ? t('sent.verifiedTitle') : t('sent.title')}
+          </h1>
           <p className="text-muted-foreground max-w-sm text-sm">
-            {lastSubmitted.email
-              ? t('sent.descriptionEmail', { email: lastSubmitted.email })
-              : t('sent.descriptionPhone', {
-                  phone: lastSubmitted.phoneE164 ?? '',
-                })}
+            {showVerifiedMessage
+              ? t('sent.verifiedDescription')
+              : lastSubmitted.email
+                ? t('sent.descriptionEmail', { email: lastSubmitted.email })
+                : t('sent.descriptionPhone', {
+                    phone: lastSubmitted.phoneE164 ?? '',
+                  })}
           </p>
         </header>
 
-        <div className="flex flex-col gap-2">
-          <Button
-            type="button"
-            onClick={handleEnterCode}
-            className="h-12 w-full rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!isNavigating) handleEnterCode();
+          }}
+        >
+          <FormActions
+            submitLabel={t('sent.enterCode')}
+            pendingLabel={t('sent.enterCode')}
+            isPending={isNavigating}
+            fullWidth
+            submitIcon={ArrowRight01Icon}
+            submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
           >
-            {t('sent.enterCode')}
-          </Button>
-          <Button type="button" variant="ghost" onClick={handleChangeContact} className="w-full">
-            {t('sent.changeContact')}
-          </Button>
-        </div>
+            <p className="text-muted-foreground text-center text-sm">
+              <button
+                type="button"
+                onClick={handleChangeContact}
+                disabled={isNavigating}
+                className="text-primary font-medium underline-offset-4 transition-colors hover:underline disabled:cursor-not-allowed"
+              >
+                {t('sent.changeContact')}
+              </button>
+            </p>
+          </FormActions>
+        </form>
       </div>
     );
   }

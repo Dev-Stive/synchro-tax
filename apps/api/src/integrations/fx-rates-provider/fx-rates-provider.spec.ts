@@ -45,6 +45,10 @@ import {
   normalizeHttpStatus,
 } from './fx-rates-provider.mapper.js';
 
+const testSecretResolver = {
+  resolve: async (reference: string) => reference,
+};
+
 // ══════════════════════════════════════════════════════════════════════════════
 // FIXTURES
 // ══════════════════════════════════════════════════════════════════════════════
@@ -278,7 +282,7 @@ describe('OpenExchangeAdapter.collect', () => {
       }),
     );
 
-    const adapter = new OpenExchangeAdapter();
+    const adapter = new OpenExchangeAdapter(testSecretResolver);
     const result = await adapter.collect(
       makeCollectInput({
         connection: {
@@ -297,8 +301,41 @@ describe('OpenExchangeAdapter.collect', () => {
     expect(JSON.parse(result.providerReference!)).toHaveLength(2);
   });
 
+  it('extrait appId du JSON résolu par Vault', async () => {
+    mockFetchResponse(
+      200,
+      JSON.stringify({
+        timestamp: 1736899200,
+        base: 'USD',
+        rates: { EUR: 0.92 },
+      }),
+    );
+    const adapter = new OpenExchangeAdapter({
+      resolve: async () => JSON.stringify({ appId: 'vault-app-id' }),
+    });
+    const result = await adapter.collect(
+      makeCollectInput({
+        connection: {
+          id: 'conn',
+          code: 'oex_live',
+          environment: 'production',
+          baseUrl: 'https://openexchangerates.org',
+          secretReference: 'vault://generated-id',
+          organizationId: null,
+          accessConfirmed: true,
+        },
+      }),
+    );
+    const requestUrl = vi.mocked(fetch).mock.calls[0]?.[0];
+
+    expect(result.status).toBe('confirmed');
+    expect(requestUrl).toBe(
+      'https://openexchangerates.org/api/latest.json?app_id=vault-app-id',
+    );
+  });
+
   it('app_id manquant → rejected missing_api_key', async () => {
-    const adapter = new OpenExchangeAdapter();
+    const adapter = new OpenExchangeAdapter(testSecretResolver);
     const result = await adapter.collect(makeCollectInput());
 
     expect(result.status).toBe('rejected');
@@ -308,7 +345,7 @@ describe('OpenExchangeAdapter.collect', () => {
   it('HTTP 500 → status failed, code provider_error', async () => {
     mockFetchResponse(500, '');
 
-    const adapter = new OpenExchangeAdapter();
+    const adapter = new OpenExchangeAdapter(testSecretResolver);
     const result = await adapter.collect(
       makeCollectInput({
         connection: {
@@ -349,7 +386,7 @@ describe('BeacAdapter.collect', () => {
 describe('verifySignature — tous les adapters FX', () => {
   it.each([
     ['EcbAdapter', new EcbAdapter()],
-    ['OpenExchangeAdapter', new OpenExchangeAdapter()],
+    ['OpenExchangeAdapter', new OpenExchangeAdapter(testSecretResolver)],
     ['BeacAdapter', new BeacAdapter()],
   ])('%s retourne false (aucun webhook FX)', (_name, adapter) => {
     expect(adapter.verifySignature({}, {}, 'secret')).toBe(false);

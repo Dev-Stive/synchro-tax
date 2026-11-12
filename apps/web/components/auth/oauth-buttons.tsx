@@ -61,6 +61,7 @@
  *
  * Dépend de :
  *   - `@workspace/ui/components/button` (`Button`)
+ *   - `@workspace/ui/components/badge` (`Badge`)
  *   - `@workspace/ui/components/separator` (`Separator`)
  *   - `@hugeicons/core-free-icons` (`Loading03Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
@@ -89,6 +90,7 @@ import { Loading03Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import { Button } from '@workspace/ui/components/button';
+import { Badge } from '@workspace/ui/components/badge';
 import { Separator } from '@workspace/ui/components/separator';
 import { cn } from '@workspace/ui/lib/utils';
 import Image from 'next/image';
@@ -152,6 +154,9 @@ export interface OAuthButtonsProps {
    *    pending affiche un spinner.
    */
   pendingProvider?: OAuthProvider;
+
+  /** Provider précédemment utilisé sur cet appareil. */
+  lastUsedProvider?: OAuthProvider;
 
   /**
    * Classe CSS additionnelle sur le conteneur racine (`space-y-4`).
@@ -243,6 +248,7 @@ export function OAuthButtons({
   onProviderClick,
   disabled = false,
   pendingProvider,
+  lastUsedProvider,
   className,
   separatorClassName,
 }: OAuthButtonsProps) {
@@ -268,42 +274,49 @@ export function OAuthButtons({
         {OAUTH_PROVIDER_CONFIGS.map((provider) => {
           const isPending = pendingProvider === provider.id;
           const isDisabled = disabled || isPending;
+          const wasLastUsed = lastUsedProvider === provider.id;
 
           return (
-            <Button
-              key={provider.id}
-              type="button"
-              variant="outline"
-              onClick={() => onProviderClick?.(provider.id)}
-              disabled={isDisabled}
-              aria-busy={isPending}
-              className={cn(
-                'border-border bg-background hover:bg-muted/50 h-12 justify-start gap-3 rounded-md px-4 text-sm font-medium transition-colors',
-                'sm:min-w-0 sm:flex-1 sm:justify-center',
-                'focus-visible:border-ring focus-visible:ring-ring/20 focus-visible:ring-2',
+            <div key={provider.id} className="relative w-full sm:min-w-0 sm:flex-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onProviderClick?.(provider.id)}
+                disabled={isDisabled}
+                aria-busy={isPending}
+                className={cn(
+                  'border-border bg-background hover:bg-muted/50 h-12 w-full justify-start gap-3 rounded-md px-4 text-sm font-medium transition-colors',
+                  'sm:justify-center',
+                  'focus-visible:border-ring focus-visible:ring-ring/20 focus-visible:ring-2',
+                )}
+              >
+                {isPending ? (
+                  <HugeiconsIcon
+                    icon={Loading03Icon}
+                    className="text-muted-foreground size-5 shrink-0 motion-safe:animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Image
+                    src={provider.iconUrl}
+                    alt=""
+                    aria-hidden="true"
+                    className={cn('size-5 shrink-0', provider.iconClassName)}
+                    loading="lazy"
+                    width={20}
+                    height={20}
+                  />
+                )}
+                <span className="sm:hidden">{t(`providersLong.${provider.id}`)}</span>
+                {/* Desktop (sm+) : label court */}
+                <span className="hidden truncate sm:inline">{t(`providers.${provider.id}`)}</span>
+              </Button>
+              {wasLastUsed && (
+                <Badge variant="secondary" className="absolute -top-2 right-2 z-10">
+                  {t('lastUsed')}
+                </Badge>
               )}
-            >
-              {isPending ? (
-                <HugeiconsIcon
-                  icon={Loading03Icon}
-                  className="text-muted-foreground size-5 shrink-0 motion-safe:animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Image
-                  src={provider.iconUrl}
-                  alt=""
-                  aria-hidden="true"
-                  className={cn('size-5 shrink-0', provider.iconClassName)}
-                  loading="lazy"
-                  width={20}
-                  height={20}
-                />
-              )}
-              <span className="sm:hidden">{t(`providersLong.${provider.id}`)}</span>
-              {/* Desktop (sm+) : label court */}
-              <span className="hidden truncate sm:inline">{t(`providers.${provider.id}`)}</span>
-            </Button>
+            </div>
           );
         })}
       </div>

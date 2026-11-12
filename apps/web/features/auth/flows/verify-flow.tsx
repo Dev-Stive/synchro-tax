@@ -1,44 +1,42 @@
 /**
  * Rôle : **Flow de vérification de contact** — orchestre
- * `<VerifyForm>` avec `useVerifyContact` +
- * `useVerifyContactResend`. **V1.1** :
+ * `<VerifyForm>` avec `useVerify` +
+ * `useVerifyResend`. **V1.1** :
  *
- *   - **Session guard** — lit `verify-contact` depuis
+ *   - **Session guard** — lit `verify` depuis
  *     `sessionStorage` (créée par `register-flow.tsx`). Si absente
  *     MAIS URL a email/phone → fallback compat (backend rejettera
  *     si invalide). Sinon → `<EmptyState title="Lien invalide">`.
  *   - **Countdown + Renvoyer** — passe `challengeExpiresAt` /
- *     `resendAvailableAt` au form, gère `useVerifyContactResend`.
+ *     `resendAvailableAt` au form, gère `useVerifyResend`.
  *   - **Resend met à jour le cooldown + l'expiration** en session
  *     (le backend crée un NOUVEAU challenge à chaque resend).
  *
  * **Session guard — V1.1** :
  *
- *   1. **Priorité session** — `readChallengeSession('verify-contact')`
+ *   1. **Priorité session** — `readChallengeSession('verify')`
  *      retourne `{ contacts, expiresAt, resendAvailableAt }` si
  *      présent ET non expiré. Utilise ces valeurs.
  *   2. **Fallback URL** — si session absente MAIS `?email=` ou
- *      `?phone=` présent, construit une session éphémère (TTL 10 min,
- *      cooldown 60 s) sans `challengeSession`. Compat anciens flows
- *      register.
- *   3. **Ni session ni URL** → `<EmptyState>` avec lien de retour
+ *      `?phone=` présent, construit et enregistre le contexte local
+ *      du challenge, sans en faire une preuve backend.
+ *   3. **Contexte repris** — `next`, `from`, `org` et `watch_id` sont
+ *      conservés dans la session pour survivre au changement de langue
+ *      et au rechargement.
+ *   4. **Ni session ni URL** → `<EmptyState>` avec lien de retour
  *      vers `/register` (PAS de redirect — le user peut vouloir
  *      revenir en arrière).
  *
- * ⚠️ **Pas de redirect sur "no contact"** — contrairement à
- *    `verify-reset-code-flow` (qui redirect `/password/forgot`), le
- *    `verify-contact` est une étape terminale du flow register. Si
- *    l'URL est cassée (ni session ni contact), on affiche un
- *    `<EmptyState>` avec un CTA clair « Retour à l'inscription ».
+ * ⚠️ **Pas de redirect sur "no contact"** — si l'URL est cassée
+ *    (ni session ni contact), on affiche un `<EmptyState>` avec un
+ *    CTA clair vers le parcours d'inscription.
  *
  * ⚠️ **Fallback URL — pourquoi le garder** — les anciens flows
- *    register ne stockent pas encore la session. On ne peut PAS
- *    casser ces utilisateurs. Le contrat backend retournera
- *    `challengeSession` dans la réponse register (à ajouter côté
- *    `register-flow.tsx`).
+ *    register et le parcours mot de passe oublié transmettent le
+ *    contact dans l'URL. On ne peut PAS exiger une session locale.
  *
- * ⚠️ **Clear session sur succès** — `useVerifyContact.onSuccess`
- *    clear la session `verify-contact` AVANT la redirection (le
+ * ⚠️ **Clear session sur succès** — `useVerify.onSuccess`
+ *    clear la session `verify` AVANT la redirection (le
  *    hook appelle `options.onSuccess` PUIS navigue vers
  *    `/login?email=...&org=...`). Résultat : après vérification
  *    réussie, un `router.back()` ne peut pas rejouer `/verify`
@@ -47,19 +45,19 @@
  * ⚠️ **Resend — met à jour expiresAt AUSSI** — chaque appel
  *    `resend` crée un NOUVEAU `verification_challenge` côté backend.
  *    Le nouveau challenge a une nouvelle `expiresAt` (TTL 10 min
- *    frais) + un nouveau `resendAvailableAt` (cooldown 60 s). On met
- *    à jour les 2 dans la session storage. Si le backend n'inclut
- *    pas `expiresAt` dans la réponse, on recalcule localement
- *    (10 min from now).
+ *    frais) + un nouveau `resendAvailableAt` (cooldown 60 s). Le
+ *    backend retourne les deux échéances exactes; on les met à jour
+ *    dans la session storage.
  *
  * ⚠️ **`isBooting` — SSR-safe** — au premier render, `sessionStorage`
  *    n'est pas encore lu (SSR). On affiche un loader tant que
  *    `readChallengeSession` n'a pas tourné côté client. Évite un
  *    flash d'EmptyState suivi du form.
  *
- * ⚠️ **Pas de source d'URL pré-dominante** — priorité STRICTE :
- *    session > URL > EmptyState. Une session valide remplace
- *    TOUJOURS le fallback URL (source de vérité la plus récente).
+ * ⚠️ **Session liée au contact** — une session existante est prioritaire
+ *    si les contacts fournis dans l'URL lui correspondent. Si le contact
+ *    diffère, le contexte URL remplace l'ancienne session pour éviter
+ *    d'afficher le contact d'un précédent parcours.
  *
  * Dépend de :
  *   - `next/navigation` (`useRouter`)
@@ -67,11 +65,11 @@
  *   - `@/components/auth/verify-form`
  *   - `@/components/common/empty-state`
  *   - `@/features/auth/hooks/auth/use-verify`
- *     (`useVerifyContact`, `useVerifyContactResend`)
+ *     (`useVerify`, `useVerifyResend`)
  *   - `@/i18n/navigation` (`Link`)
  *   - `@/lib/auth/challenge-session`
  *     (`readChallengeSession`, `storeChallengeSession`,
- *     `clearChallengeSession`, `VerifyContactChallenge`)
+ *     `clearChallengeSession`, `VerifyChallenge`)
  *   - `@/lib/api/errors` (`getErrorMessage`, `toApiError`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *
@@ -86,19 +84,23 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
+import { useTranslations } from 'next-intl';
 
-import type { FormErrorValue } from '@/components/form/form-error';
+import type { FormAlertValue } from '@/components/form/form-alert';
+import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { VerifyForm, type VerifyFormValues } from '@/components/auth/verify-form';
 import { EmptyState } from '@/components/common/empty-state';
-import { useVerifyContact, useVerifyContactResend } from '@/features/auth/hooks/auth/use-verify';
+import { useVerify, useVerifyResend } from '@/features/auth/hooks/auth/use-verify';
+import { useVerificationLinkWatch } from '@/features/auth/hooks/auth/use-verification-link-watch';
 import { Link } from '@/i18n/navigation';
 import {
   clearChallengeSession,
   readChallengeSession,
   storeChallengeSession,
-  type VerifyContactChallenge,
+  type VerifyChallenge,
 } from '@/lib/auth/challenge';
 import { toApiError } from '@/lib/api/errors';
 
@@ -110,8 +112,6 @@ import { toApiError } from '@/lib/api/errors';
  * TTL par défaut du challenge quand on est en fallback URL (legacy)
  * — aligné sur le backend (10 min).
  */
-const LEGACY_CHALLENGE_TTL_MS = 10 * 60_000;
-
 /**
  * Cooldown par défaut du bouton Renvoyer en fallback URL (60 s).
  */
@@ -135,10 +135,9 @@ function isValidIso(value: string | undefined): value is string {
 /**
  * Props du `<VerifyFlow>`.
  *
- * ⚠️ **`email` et `phoneE164` — fallback URL uniquement** — la
- *    session storage est la source de vérité en V1.1. Les props URL
- *    ne sont utilisées QUE si `readChallengeSession` retourne `null`
- *    (compat anciens flows).
+ * ⚠️ **`email` et `phoneE164` — fallback URL** — la session storage
+ *    reste prioritaire, mais les contacts de l'URL permettent aussi
+ *    de reprendre le parcours mot de passe oublié après validation.
  */
 export interface VerifyFlowProps {
   /** Email du compte (fallback URL — `?email=`). */
@@ -147,6 +146,8 @@ export interface VerifyFlowProps {
   phoneE164?: string;
   /** Organisation cible (branding + liens retour register). */
   organization?: PublicOrganizationLookup;
+  /** Slug conservé même si le lookup du branding n'a pas abouti. */
+  organizationSlug?: string;
   /**
    * `true` si l'utilisateur arrive depuis `/login` (cas
    * `pending_verification`). Transmis au form pour adapter le
@@ -157,19 +158,35 @@ export interface VerifyFlowProps {
    *    Le submit, le resend et les erreurs restent identiques.
    */
   fromLogin?: boolean;
+  /** `true` si la livraison du code attend son traitement par le worker. */
+  deliveryQueued?: boolean;
+  /** `true` si le worker a épuisé les tentatives de livraison. */
+  deliveryFailed?: boolean;
+  /**
+   * Retourner au reset après vérification au lieu du login. Le formulaire
+   * utilise cette valeur pour proposer la modification du contact vers
+   * `/password/forgot`.
+   */
+  returnToPasswordReset?: boolean;
+  /** UUID opaque de suivi remis avec la demande initiale de vérification. */
+  linkWatchId?: string;
+  /** Autres UUID de suivi, notamment inscription email + téléphone. */
+  linkWatchIds?: string[];
 
   /**
-   * ISO 8601 — cooldown initial du bouton « Renvoyer ». Utilisé
-   * UNIQUEMENT en fallback URL (pas de session storage).
+   * ISO 8601 — cooldown initial du bouton « Renvoyer ». Utilisé lors
+   * de la création d'un contexte depuis l'URL si aucune session
+   * correspondante n'existe.
    *
-   * ⚠️ **Ignoré si une session `verify-contact` existe** — la
-   *    session storage est la source de vérité (contient déjà son
-   *    propre `resendAvailableAt`).
+   * ⚠️ **Ignoré si une session `verify` correspond au contact** — la
+   *    session storage conserve alors son propre `resendAvailableAt`.
    *
    * ⚠️ **Format attendu** — ISO 8601 UTC (`2026-06-01T10:01:00.000Z`).
    *    Si invalide, on fallback sur `now + 60s` (défense).
    */
   initialResendAt?: string;
+  /** ISO 8601 — expiration exacte du challenge, si fournie par l'API. */
+  initialExpiresAt?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -179,6 +196,10 @@ export interface VerifyFlowProps {
 /**
  * Flow de vérification de contact complet.
  *
+ * Les watch IDs permettent de détecter qu'un lien a été validé sur un
+ * autre appareil. Le flow reprend alors le reset demandé ou redirige
+ * vers la connexion après l'activation d'un compte.
+ *
  * @example Cas nominal (session storage présente)
  *   ```tsx
  *   // register-flow a stocké { contacts, expiresAt, resendAvailableAt }
@@ -187,7 +208,7 @@ export interface VerifyFlowProps {
  *
  * @example Fallback URL (compat backward)
  *   ```tsx
- *   // /verify?email=amina@example.cm (ancien flow)
+ *   // /verify?email=amina@example.cm (ancien flow, persisté au mount)
  *   <VerifyFlow email="amina@example.cm" />
  *   ```
  *
@@ -201,29 +222,101 @@ export function VerifyFlow({
   email,
   phoneE164,
   organization,
+  organizationSlug,
   fromLogin = false,
+  deliveryQueued = false,
+  deliveryFailed = false,
+  returnToPasswordReset = false,
+  linkWatchId,
+  linkWatchIds,
   initialResendAt,
+  initialExpiresAt,
 }: VerifyFlowProps) {
-  const [error, setError] = useState<FormErrorValue>(null);
-  const [challenge, setChallenge] = useState<VerifyContactChallenge | null>(null);
+  const router = useRouter();
+  const transitionsT = useTranslations('common.authTransitions');
+  const verifyT = useTranslations('auth.verify');
+  const [error, setError] = useState<FormAlertValue>(null);
+  const [challenge, setChallenge] = useState<VerifyChallenge | null>(null);
   const [isBooting, setIsBooting] = useState(true);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [deliveryIsQueued, setDeliveryIsQueued] = useState(deliveryQueued);
+  const [deliveryHasFailed, setDeliveryHasFailed] = useState(deliveryFailed);
+  const flowEmail = challenge?.contacts.email ?? email;
+  const flowPhone = challenge?.contacts.phoneE164 ?? phoneE164;
+  const flowOrganizationSlug =
+    organization?.slug ?? challenge?.organizationSlug ?? organizationSlug;
+  const flowFromLogin = challenge?.fromLogin ?? fromLogin;
+  const flowReturnToPasswordReset = challenge?.returnToPasswordReset ?? returnToPasswordReset;
+  const flowLinkWatchIds = [
+    ...new Set([...(challenge?.linkWatchIds ?? []), ...(linkWatchIds ?? [])]),
+  ];
+
+  const handleLinkVerified = useCallback(() => {
+    const params = new URLSearchParams({ verified: '1' });
+    if (flowReturnToPasswordReset) {
+      params.set('resume', '1');
+      if (flowEmail) params.set('email', flowEmail);
+      if (flowPhone) params.set('phone', flowPhone);
+      router.replace(`/password/forgot?${params.toString()}`);
+      return;
+    }
+
+    if (flowEmail) params.set('email', flowEmail);
+    if (flowPhone) params.set('phone', flowPhone);
+    if (flowOrganizationSlug) params.set('org', flowOrganizationSlug);
+    router.replace(`/login?${params.toString()}`);
+  }, [flowEmail, flowOrganizationSlug, flowPhone, flowReturnToPasswordReset, router]);
+
+  useVerificationLinkWatch({
+    watchId: linkWatchId ?? flowLinkWatchIds[0],
+    watchIds: flowLinkWatchIds,
+    expiresAt: challenge?.expiresAt ?? initialExpiresAt,
+    enabled: Boolean(linkWatchId || flowLinkWatchIds.length),
+    onVerified: handleLinkVerified,
+  });
 
   // ══════════════════════════════════════════════════════════════════════════
   // SESSION GUARD (mount)
   // ══════════════════════════════════════════════════════════════════════════
   //
   // ⚠️ **Ordre de priorité** :
-  //    1. Session storage (`readChallengeSession` valide TTL + kind).
-  //    2. Fallback URL (construit une session éphémère en mémoire).
+  //    1. Session storage (`readChallengeSession` valide TTL + kind),
+  //       si ses contacts correspondent à l'URL.
+  //    2. Fallback URL (construit et enregistre le contexte local).
   //    3. Ni l'un ni l'autre → `challenge = null` → EmptyState.
   //
-  // ⚠️ **Session valide remplace le fallback** — si session ET URL
-  //    sont présentes, la session gagne (source la plus fiable).
+  // ⚠️ **Session valide + URL** — les échéances de la session restent
+  //    prioritaires; les métadonnées URL manquantes sont fusionnées.
   useEffect(() => {
-    const session = readChallengeSession('verify-contact');
-    if (session) {
+    const storedSession = readChallengeSession('verify');
+    const urlHasContact = Boolean(email || phoneE164);
+    const sessionMatchesUrl =
+      !urlHasContact ||
+      Boolean(
+        storedSession &&
+        (!email || storedSession.contacts.email === email) &&
+        (!phoneE164 || storedSession.contacts.phoneE164 === phoneE164),
+      );
+
+    if (storedSession && sessionMatchesUrl) {
+      const merged: VerifyChallenge = {
+        ...storedSession,
+        returnToPasswordReset:
+          storedSession.returnToPasswordReset || returnToPasswordReset || undefined,
+        fromLogin: storedSession.fromLogin || fromLogin || undefined,
+        organizationSlug: organizationSlug ?? storedSession.organizationSlug,
+        linkWatchIds: [
+          ...new Set([
+            ...(storedSession.linkWatchIds ?? []),
+            ...(linkWatchId ? [linkWatchId] : []),
+            ...(linkWatchIds ?? []),
+          ]),
+        ],
+      };
+      // Sync React state with the sessionStorage snapshot on mount.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setChallenge(session);
+      setChallenge(merged);
+      storeChallengeSession(merged);
       setIsBooting(false);
       return;
     }
@@ -260,35 +353,56 @@ export function VerifyFlow({
       //    reste la source de vérité (il rejette avec
       //    `auth.challenge_expired` si le code est expiré). Le
       //    timer est purement UX.
-      const approxExpiresIso = new Date(new Date(resendAtIso).getTime() + 9 * 60_000).toISOString();
+      const approxExpiresIso = isValidIso(initialExpiresAt)
+        ? initialExpiresAt
+        : new Date(new Date(resendAtIso).getTime() + 9 * 60_000).toISOString();
 
-      const legacy: VerifyContactChallenge = {
-        kind: 'verify-contact',
+      const legacy: VerifyChallenge = {
+        kind: 'verify',
         challengeSession: '',
         contacts: { email, phoneE164 },
         expiresAt: approxExpiresIso,
         resendAvailableAt: resendAtIso,
+        returnToPasswordReset: returnToPasswordReset || undefined,
+        fromLogin: fromLogin || undefined,
+        organizationSlug,
+        linkWatchIds: [
+          ...new Set([...(linkWatchId ? [linkWatchId] : []), ...(linkWatchIds ?? [])]),
+        ],
       };
       setChallenge(legacy);
+      storeChallengeSession(legacy);
       setIsBooting(false);
       return;
     }
 
     // ── Ni session ni URL → EmptyState ────────────────────────────
     setIsBooting(false);
-  }, [email, initialResendAt, phoneE164]);
+  }, [
+    email,
+    fromLogin,
+    initialExpiresAt,
+    initialResendAt,
+    linkWatchId,
+    linkWatchIds,
+    organizationSlug,
+    phoneE164,
+    returnToPasswordReset,
+  ]);
 
   // ══════════════════════════════════════════════════════════════════════════
-  // HOOK — useVerifyContact (mutation + redirect vers /login)
+  // HOOK — useVerify (mutation + redirect vers /login)
   // ══════════════════════════════════════════════════════════════════════════
   //
   // ⚠️ **`onSuccess` — clear la session AVANT navigation** — le hook
   //    appelle `options.onSuccess` PUIS fait `router.push('/login?...')`.
   //    Après redirect, un `router.back()` ne peut pas rejouer le
-  //    verify-contact (session absente → EmptyState).
-  const verify = useVerifyContact({
+  //    verify (session absente → EmptyState).
+  const verify = useVerify({
+    returnToPasswordReset: flowReturnToPasswordReset,
     onSuccess: () => {
-      clearChallengeSession('verify-contact');
+      clearChallengeSession('verify');
+      setIsRedirecting(true);
     },
     onError: (raw) => {
       setError(toApiError(raw));
@@ -296,23 +410,19 @@ export function VerifyFlow({
   });
 
   // ══════════════════════════════════════════════════════════════════════════
-  // HOOK — useVerifyContactResend (cooldown + renvoi de code)
+  // HOOK — useVerifyResend (cooldown + renvoi de code)
   // ══════════════════════════════════════════════════════════════════════════
   //
   // ⚠️ **`onSuccess` met à jour expiresAt + resendAvailableAt** — le
   //    backend crée un NOUVEAU challenge à chaque resend. On récupère
-  //    la nouvelle expiration (ou on la recalcule à 10 min si absente
-  //    de la réponse).
-  const resend = useVerifyContactResend({
+  //    les deux échéances exactes.
+  const resend = useVerifyResend({
     onSuccess: (data) => {
       if (challenge) {
-        // ── Nouvelle expiresAt — priorité backend, sinon 10min ────
-        const nextExpiresAt =
-          'expiresAt' in data && typeof data.expiresAt === 'string'
-            ? data.expiresAt
-            : new Date(Date.now() + LEGACY_CHALLENGE_TTL_MS).toISOString();
+        // ── Échéances du nouveau challenge (source backend) ─────────
+        const nextExpiresAt = data.challengeExpiresAt;
 
-        const updated: VerifyContactChallenge = {
+        const updated: VerifyChallenge = {
           ...challenge,
           expiresAt: nextExpiresAt,
           resendAvailableAt: data.resendAvailableAt,
@@ -320,6 +430,8 @@ export function VerifyFlow({
         setChallenge(updated);
         storeChallengeSession(updated);
       }
+      setDeliveryIsQueued(true);
+      setDeliveryHasFailed(false);
       // ── Clear l'erreur précédente (le renvoi a réussi) ────────────
       setError(null);
     },
@@ -340,7 +452,7 @@ export function VerifyFlow({
    *
    * ⚠️ **`orgSlug` préservé** — pour la redirection finale vers
    *    `/login?org=<slug>` si le register était org-scoped. Le hook
-   *    `useVerifyContact` l'injecte dans les query params du redirect
+   *    `useVerify` l'injecte dans les query params du redirect
    *    post-succès.
    */
   const handleSubmit = useCallback(
@@ -352,17 +464,17 @@ export function VerifyFlow({
         verify.mutate({
           email: challenge.contacts.email,
           code,
-          ...(organization ? { orgSlug: organization.slug } : {}),
+          ...(flowOrganizationSlug ? { orgSlug: flowOrganizationSlug } : {}),
         });
       } else if (channel === 'phone' && challenge.contacts.phoneE164) {
         verify.mutate({
           phoneE164: challenge.contacts.phoneE164,
           code,
-          ...(organization ? { orgSlug: organization.slug } : {}),
+          ...(flowOrganizationSlug ? { orgSlug: flowOrganizationSlug } : {}),
         });
       }
     },
-    [verify, challenge, organization],
+    [verify, challenge, flowOrganizationSlug],
   );
 
   /**
@@ -377,12 +489,13 @@ export function VerifyFlow({
   const handleResend = useCallback(() => {
     if (!challenge) return;
     setError(null);
+    const next = flowReturnToPasswordReset ? { next: 'password-reset' as const } : {};
     if (challenge.contacts.email) {
-      resend.mutate({ email: challenge.contacts.email });
+      resend.mutate({ email: challenge.contacts.email, ...next });
     } else if (challenge.contacts.phoneE164) {
-      resend.mutate({ phoneE164: challenge.contacts.phoneE164 });
+      resend.mutate({ phoneE164: challenge.contacts.phoneE164, ...next });
     }
-  }, [resend, challenge]);
+  }, [resend, challenge, flowReturnToPasswordReset]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // RENDU
@@ -395,6 +508,10 @@ export function VerifyFlow({
         <p className="text-muted-foreground text-sm">Chargement…</p>
       </div>
     );
+  }
+
+  if (isRedirecting) {
+    return <FormTransitionStatus label={transitionsT('contactVerified')} />;
   }
 
   // ── No contact → EmptyState ───────────────────────────────────────
@@ -417,20 +534,28 @@ export function VerifyFlow({
 
   // ── Form ─────────────────────────────────────────────────────────
   return (
-    <VerifyForm
-      email={challenge.contacts.email}
-      phoneE164={challenge.contacts.phoneE164}
-      organization={organization}
-      onSubmit={handleSubmit}
-      onResend={handleResend}
-      isPending={verify.isPending}
-      isResending={resend.isPending}
-      challengeExpiresAt={challenge.expiresAt}
-      resendAvailableAt={challenge.resendAvailableAt}
-      error={error}
-      onDismiss={() => setError(null)}
-      fromLogin={fromLogin}
-    />
+    <div className="flex flex-col gap-6">
+      {flowReturnToPasswordReset && (
+        <p className="text-muted-foreground text-sm">{verifyT('passwordResetNotice')}</p>
+      )}
+      <VerifyForm
+        email={challenge.contacts.email}
+        phoneE164={challenge.contacts.phoneE164}
+        organization={organization}
+        onSubmit={handleSubmit}
+        onResend={handleResend}
+        isPending={verify.isPending}
+        isResending={resend.isPending}
+        challengeExpiresAt={challenge.expiresAt}
+        resendAvailableAt={challenge.resendAvailableAt}
+        error={error}
+        onDismiss={() => setError(null)}
+        fromLogin={flowFromLogin}
+        deliveryQueued={deliveryIsQueued}
+        deliveryFailed={deliveryHasFailed}
+        returnToPasswordReset={flowReturnToPasswordReset}
+      />
+    </div>
   );
 }
 

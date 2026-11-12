@@ -50,7 +50,9 @@ import { useCallback, useState } from 'react';
 import { useLocale } from 'next-intl';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
+import { useTranslations } from 'next-intl';
 
+import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { RegisterForm, type RegisterFormValues } from '@/components/auth/register-form';
 import { useRegister } from '@/features/auth/hooks/auth/use-register';
 import { toApiError, type ApiError } from '@/lib/api/errors';
@@ -94,13 +96,18 @@ export interface RegisterFlowProps {
  */
 export function RegisterFlow({ organization }: RegisterFlowProps) {
   const locale = useLocale();
+  const transitionsT = useTranslations('common.authTransitions');
   const [error, setError] = useState<ApiError | string | null>(null);
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
   // ══════════════════════════════════════════════════════════════════════════
   // HOOK — useRegister (mutation + redirect vers /verify)
   // ══════════════════════════════════════════════════════════════════════════
 
   const register = useRegister({
+    onSuccess: () => {
+      setIsRedirecting(true);
+    },
     onError: (err) => {
       const apiErr = toApiError(err);
       setError(apiErr);
@@ -146,7 +153,9 @@ export function RegisterFlow({ organization }: RegisterFlowProps) {
   // RENDU
   // ══════════════════════════════════════════════════════════════════════════
 
-  return (
+  return isRedirecting ? (
+    <FormTransitionStatus label={transitionsT('accountCreated')} />
+  ) : (
     <RegisterForm
       organization={organization}
       onSubmit={handleSubmit}

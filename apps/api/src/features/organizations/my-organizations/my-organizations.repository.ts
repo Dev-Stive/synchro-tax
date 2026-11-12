@@ -7,7 +7,8 @@
  *
  * Dépend de : SqlRepository
  * Ressources DB touchées : organization_memberships, business_parties,
- *   organizations, access_grants, roles
+ *   organizations, access_grants, roles, v_user_effective_permissions,
+ *   invitations, fiscal_years, notifications
  * Migration d'origine : 0024
  */
 
@@ -15,7 +16,11 @@ import { Injectable } from '@nestjs/common';
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
-import type { MyOrganizationKind } from './my-organizations.dto';
+import type {
+  MyOrganizationDetailsDto,
+  MyOrganizationKind,
+  MyOrganizationOverviewDto,
+} from './my-organizations.dto';
 
 export interface MyOrganizationRow {
   id: string;
@@ -27,6 +32,8 @@ export interface MyOrganizationRow {
   status: string;
   joinedAt: Date;
   roleCode: string | null;
+  details: MyOrganizationDetailsDto | null;
+  overview: MyOrganizationOverviewDto;
 }
 
 @Injectable()
@@ -47,20 +54,147 @@ export class MyOrganizationsRepository extends SqlRepository {
   ): Promise<MyOrganizationRow[]> {
     return this.query<MyOrganizationRow>(
       ctx,
-      `SELECT o.id,
+      `WITH organization_permissions AS (
+         SELECT o.id,
+                EXISTS (
+                  SELECT 1
+                    FROM v_user_effective_permissions permissions
+                   WHERE permissions.user_id = $1
+                     AND permissions.organization_id = o.id
+                     AND permissions.permission_code = 'organization.read'
+                     AND (permissions.period_from IS NULL OR permissions.period_from <= CURRENT_DATE)
+                     AND (permissions.period_to IS NULL OR permissions.period_to >= CURRENT_DATE)
+                ) AS can_read_organization,
+                EXISTS (
+                  SELECT 1
+                    FROM v_user_effective_permissions permissions
+                   WHERE permissions.user_id = $1
+                     AND permissions.organization_id = o.id
+                     AND permissions.permission_code = 'members.read'
+                     AND (permissions.period_from IS NULL OR permissions.period_from <= CURRENT_DATE)
+                     AND (permissions.period_to IS NULL OR permissions.period_to >= CURRENT_DATE)
+                ) AS can_read_members
+           FROM organizations o
+          WHERE o.closed_at IS NULL
+       ),
+       organization_overview AS (
+         SELECT o.id,
+                CASE WHEN op.can_read_organization THEN jsonb_build_object(
+                  'organizationKind', o.kind::text,
+                  'legalName', o.legal_name,
+                  'tradeName', o.trade_name,
+                  'sector', o.sector,
+                  'region', o.region,
+                  'city', o.city,
+                  'address', o.address,
+                  'baseCurrency', o.base_currency,
+                  'verificationStatus', o.verification_status::text,
+                  'verifiedAt', o.verified_at,
+                  'requireDeclarationReview', o.require_declaration_review,
+                  'fiscalYearStartMonth', o.fiscal_year_start_month,
+                  'contactEmail', o.contact_email,
+                  'contactPhone', o.contact_phone,
+                  'websiteUrl', o.website_url,
+                  'shortDescription', o.short_description,
+                  'longDescription', o.long_description,
+                  'isMarketplacePublic', o.is_marketplace_public,
+                  'createdAt', o.created_at,
+                  'updatedAt', o.updated_at
+                ) ELSE NULL::jsonb END AS details,
+                jsonb_build_object(
+                  'members', CASE WHEN op.can_read_members THEN jsonb_build_object(
+                    'active', (SELECT COUNT(*)::int
+                                 FROM organization_memberships stats
+                                WHERE stats.organization_id = o.id
+                                  AND stats.status = 'active'),
+                    'suspended', (SELECT COUNT(*)::int
+                                    FROM organization_memberships stats
+                                   WHERE stats.organization_id = o.id
+                                     AND stats.status = 'suspended')
+                  ) ELSE NULL::jsonb END,
+                  'pendingInvitations', CASE WHEN op.can_read_members THEN (
+                    SELECT jsonb_build_object(
+                             'total', COUNT(*)::int,
+                             'staff', COUNT(*) FILTER (
+                               WHERE invitation_kind = 'staff'
+                             )::int,
+                             'customer', COUNT(*) FILTER (
+                               WHERE invitation_kind = 'customer'
+                             )::int,
+                             'supplier', COUNT(*) FILTER (
+                               WHERE invitation_kind = 'supplier'
+                             )::int
+                           )
+                      FROM invitations
+                     WHERE organization_id = o.id
+                       AND accepted_at IS NULL
+                       AND revoked_at IS NULL
+                       AND expires_at > now()
+                  ) ELSE NULL::jsonb END,
+                  'fiscalYears', CASE WHEN op.can_read_organization THEN jsonb_build_object(
+                    'open', (SELECT COUNT(*)::int
+                               FROM fiscal_years fy
+                              WHERE fy.organization_id = o.id
+                                AND fy.status = 'open'),
+                    'closed', (SELECT COUNT(*)::int
+                                 FROM fiscal_years fy
+                                WHERE fy.organization_id = o.id
+                                  AND fy.status = 'closed'),
+                    'current', (
+                      SELECT jsonb_build_object(
+                               'id', fy.id,
+                               'label', fy.label,
+                               'startsAt', lower(fy.period)::text,
+                               'endsAt', (upper(fy.period) - 1)::text
+                             )
+                        FROM fiscal_years fy
+                       WHERE fy.organization_id = o.id
+                         AND fy.period @> CURRENT_DATE
+                       ORDER BY lower(fy.period) DESC
+                       LIMIT 1
+                    )
+                  ) ELSE NULL::jsonb END,
+                  'alerts', jsonb_build_object(
+                    'unreadNotificationsCount', (
+                      SELECT COUNT(*)::int
+                        FROM notifications n
+                       WHERE n.user_id = $1
+                         AND n.organization_id = o.id
+                         AND n.read_at IS NULL
+                    ),
+                    'verificationNeedsAction', CASE
+                      WHEN op.can_read_organization
+                      THEN o.verification_status IN ('to_complete', 'to_correct')
+                      ELSE NULL
+                    END
+                  )
+                ) AS staff_overview,
+                (SELECT COUNT(*)::int
+                   FROM notifications n
+                  WHERE n.user_id = $1
+                    AND n.organization_id = o.id
+                    AND n.read_at IS NULL) AS unread_notifications_count
+           FROM organizations o
+           JOIN organization_permissions op ON op.id = o.id
+          WHERE o.closed_at IS NULL
+       )
+       SELECT o.id,
               o.slug,
               COALESCE(o.trade_name, o.legal_name) AS "displayName",
               o.logo_url                            AS "logoUrl",
               o.country_code                        AS "countryCode",
               'staff'::text                         AS "kind",
-              m.status,
+              m.status::text                       AS status,
               m.joined_at                           AS "joinedAt",
               (SELECT r.code FROM access_grants ag
                  JOIN roles r ON r.id = ag.role_id
                 WHERE ag.membership_id = m.id AND ag.status = 'active'
-                ORDER BY ag.granted_at ASC LIMIT 1) AS "roleCode"
+                ORDER BY ag.granted_at ASC LIMIT 1) AS "roleCode",
+              oo.details,
+              oo.staff_overview AS overview
          FROM organization_memberships m
          JOIN organizations o ON o.id = m.organization_id
+         JOIN organization_overview oo ON oo.id = o.id
         WHERE m.user_id = $1
           AND m.status = 'active'
           AND o.closed_at IS NULL
@@ -77,9 +211,20 @@ export class MyOrganizationsRepository extends SqlRepository {
                    ELSE 'customer' END                AS "kind",
               'active'::text                        AS status,
               COALESCE(bp.signup_at, bp.created_at) AS "joinedAt",
-              NULL::text                            AS "roleCode"
+              NULL::text                            AS "roleCode",
+              NULL::jsonb                           AS details,
+              jsonb_build_object(
+                'members', NULL,
+                'pendingInvitations', NULL,
+                'fiscalYears', NULL,
+                'alerts', jsonb_build_object(
+                  'unreadNotificationsCount', oo.unread_notifications_count,
+                  'verificationNeedsAction', NULL
+                )
+              ) AS overview
          FROM business_parties bp
          JOIN organizations o ON o.id = bp.organization_id
+         JOIN organization_overview oo ON oo.id = o.id
         WHERE bp.user_id = $1
           AND bp.archived_at IS NULL
           AND o.closed_at IS NULL

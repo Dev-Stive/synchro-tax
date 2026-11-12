@@ -14,7 +14,7 @@ mv use-mfa-challenge.ts  auth/
 #     auth flow
 mv use-logout.ts         auth/  2>/dev/null || true
 mv use-refresh.ts        auth/  2>/dev/null || true
-mv use-verify-contact.ts auth/  2>/dev/null || true
+mv use-verify.ts auth/  2>/dev/null || true
 mv use-password-reset.ts auth/  2>/dev/null || true
 
 #     oauth

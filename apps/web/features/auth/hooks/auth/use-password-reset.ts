@@ -4,9 +4,9 @@
  *
  *   1. **Étape 1 — demande** (`usePasswordResetRequest`) :
  *      `POST /v1/auth/password-reset/request` avec `{ email }` (ou
- *      `{ phoneE164 }`). Le backend envoie un code OTP **SI** le
- *      compte existe (anti-énum). Retourne TOUJOURS `{ ok: true }`.
- *      Reste sur la page.
+ *      `{ phoneE164 }`). Retourne toujours la même forme avec les
+ *      échéances du challenge et du renvoi. Un compte en attente reçoit
+ *      un code pour vérifier son contact avant le reset. Reste sur la page.
  *
  *   2. **Étape 2 — vérification du code** (`usePasswordResetVerifyCode`) :
  *      `POST /v1/auth/password-reset/verify-code` avec
@@ -21,7 +21,8 @@
  *      `POST /v1/auth/password-reset/confirm` avec
  *      `{ resetToken, newPassword }`. Le backend vérifie le token,
  *      applique la politique, hashe, **révoque TOUTES les sessions**.
- *      Redirect `/login?reset=1`.
+ *      Redirect `/login?reset=1` avec le contact prérempli quand il est
+ *      disponible; le reset token reste uniquement en session.
  *
  * ⚠️ **Pourquoi 3 hooks séparés (pas 1 hook à 3 fonctions)** — les
  *    3 mutations ont des shapes différentes (body, response, effet)
@@ -31,7 +32,7 @@
  *    Query naturelle (`useMutation` crée sa propre instance d'état).
  *
  * ⚠️ **`request` — anti-énumération stricte** — le backend retourne
- *    TOUJOURS `200 { ok: true }`, que le compte existe ou non. Ne PAS
+ *    TOUJOURS 200 avec les dates du challenge, que le compte existe ou non. Ne PAS
  *    afficher « Email envoyé » (sous-entendrait que le compte existe)
  *    → afficher « Si un compte existe pour cet email, vous recevrez
  *    un code sous peu ».
@@ -60,7 +61,7 @@
  *    Ni `setSession`, ni `setQueryData`, ni `invalidateQueries` — rien
  *    à propager côté client (état `AuthProvider` reste `null`).
  *
- * ⚠️ **XOR email/phone** — comme `use-verify-contact`, le backend
+ * ⚠️ **XOR email/phone** — comme `use-verify`, le backend
  *    rejette 400 si les 2 ou aucun ne sont fournis (Zod `refine`).
  *    Le caller doit choisir UN canal de reset (par défaut : email,
  *    puisque c'est le canal le plus courant pour ce flow).
@@ -110,11 +111,12 @@ import type {
   PasswordResetVerifyCodeRequest,
   PasswordResetVerifyCodeResponse,
   PasswordResetResendResponse,
+  AuthVerificationLinkRequest,
 } from '@workspace/contracts';
 
 import { authApi } from '@/features/auth/api/api';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
-import { clearChallengeSession } from '@/lib/auth/challenge';
+import { clearChallengeSession, readChallengeSession } from '@/lib/auth/challenge';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -129,7 +131,7 @@ export interface UsePasswordResetRequestOptions {
    * afficher « Email envoyé » (sous-entendrait que le compte existe)
    * → « Si un compte existe pour cet email, vous recevrez un code ».
    */
-  onSuccess?: (data: PasswordResetRequestResponse) => void;
+  onSuccess?: (data: PasswordResetRequestResponse, variables: PasswordResetRequest) => void;
   /** Appelé sur erreur (400, 5xx). */
   onError?: (error: unknown) => void;
 }
@@ -147,6 +149,40 @@ export interface UsePasswordResetVerifyCodeOptions {
    */
   onSuccess?: (data: PasswordResetVerifyCodeResponse) => void;
   /** Appelé sur erreur (400 `auth.challenge_invalid`, etc.). */
+  onError?: (error: unknown) => void;
+}
+
+/**
+ * Callbacks optionnels du hook.
+ */
+export interface UsePasswordResetVerifyLinkOptions {
+  /**
+   * Appelé sur succès — `{ ok: true, resetToken, expiresAt }`.
+   *
+   * ⚠️ **Le composant DOIT** :
+   *      1. `clearChallengeSession('password-reset-code')` — nettoie
+   *         l'éventuel challenge code existant (empêche un `back()`
+   *         de rejouer l'étape 2 avec un ancien state).
+   *      2. `storeChallengeSession({ kind: 'password-reset-token',
+   *         resetToken, expiresAt })` — stocke pour l'étape 3.
+   *      3. `router.push('/password/new')` — redirige.
+   *
+   * ⚠️ **`resetToken` — usage unique** — stocké en `sessionStorage`
+   *    (portée onglet, PAS persisté sur refresh, PAS en URL). Le
+   *    composant étape 3 le lit et le passe à `confirm.mutate()`.
+   */
+  onSuccess?: (data: PasswordResetVerifyCodeResponse) => void;
+
+  /**
+   * Appelé sur erreur — 400 `auth.challenge_invalid` (token
+   * invalide/expiré/déjà consommé/purpose incorrect), 5xx.
+   *
+   * ⚠️ **Le composant appelant doit** :
+   *      - afficher un message clair (« Lien invalide ou expiré ») ;
+   *      - proposer un CTA « Refaire une demande »
+   *        (`/password/forgot`) — le user ne peut pas réutiliser le
+   *        même lien.
+   */
   onError?: (error: unknown) => void;
 }
 
@@ -176,7 +212,7 @@ export interface UsePasswordResetResendOptions {
    */
   onSuccess?: (data: PasswordResetResendResponse) => void;
   /**
-   * Appelé sur erreur (400 XOR, 429 `auth.resend_too_early`, 5xx).
+   * Appelé sur erreur (400 XOR, limitation globale de débit, 5xx).
    */
   onError?: (error: unknown) => void;
 }
@@ -186,8 +222,9 @@ export interface UsePasswordResetResendOptions {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Hook étape 1 — demande de reset (envoie un code OTP SI le compte
- * existe). Anti-énumération backend : toujours 200 `{ ok: true }`.
+ * Hook étape 1 — demande de reset. Un compte en attente reçoit un code
+ * de vérification; un compte actif éligible reçoit un code de reset.
+ * Anti-énumération backend : toujours 200 avec une réponse uniforme.
  *
  * ⚠️ **PAS de redirect** — l'utilisateur reste sur `/forgot-password`
  *    pour voir le message « Si un compte existe… ». Le composant peut
@@ -223,8 +260,8 @@ export function usePasswordResetRequest(options: UsePasswordResetRequestOptions 
   return useMutation<PasswordResetRequestResponse, Error, PasswordResetRequest>({
     mutationFn: (body) => authApi.passwordResetRequest(body),
 
-    onSuccess: (data) => {
-      options.onSuccess?.(data);
+    onSuccess: (data, variables) => {
+      options.onSuccess?.(data, variables);
     },
 
     onError: (raw) => {
@@ -422,18 +459,27 @@ export function usePasswordResetConfirm(options: UsePasswordResetConfirmOptions 
     onSuccess: (data) => {
       options.onSuccess?.(data);
 
+      const resetSession = readChallengeSession('password-reset-token');
+
       // ⚠️ **Clear la session `password-reset-token`** — le token est
       //    à usage unique (challenge consommé, mot de passe changé,
       //    sessions révoquées). Nettoyer évite qu'il traîne dans le
       //    navigateur.
       clearChallengeSession('password-reset-token');
 
-      // ── Redirect `/login?reset=1` ────────────────────────────────────
+      // ── Redirect `/login?reset=1&email=…` ────────────────────────────
       //
       // ⚠️ **Flag `?reset=1`** — la page login lit ce flag pour
       //    afficher un toast « Mot de passe mis à jour.
-      //    Reconnectez-vous. ».
-      router.push('/login?reset=1');
+      //    Reconnectez-vous. ». Le contact est non secret et permet
+      //    de préremplir le formulaire sans transmettre le resetToken.
+      const params = new URLSearchParams({ reset: '1' });
+      if (resetSession?.contact?.kind === 'email') {
+        params.set('email', resetSession.contact.value);
+      } else if (resetSession?.contact?.kind === 'phone') {
+        params.set('phone', resetSession.contact.value);
+      }
+      router.push(`/login?${params.toString()}`);
     },
 
     onError: (raw) => {
@@ -463,7 +509,7 @@ export function usePasswordResetConfirm(options: UsePasswordResetConfirmOptions 
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Hook de renvoi de code `password_reset` — redemande un nouveau code
+ * Hook de renvoi de code `password_reset` — demande un nouveau code
  * sans refaire l'étape 1 complète (`/password/forgot`).
  *
  * **Différence avec `usePasswordResetVerifyCode`** :
@@ -472,11 +518,7 @@ export function usePasswordResetConfirm(options: UsePasswordResetConfirmOptions 
  *   - `usePasswordResetResend` → redemande un CODE, reste sur la page,
  *     met à jour le cooldown UI.
  *
- * ⚠️ **Backend à implémenter** — endpoint
- *    `POST /v1/auth/password-reset/resend-code` (voir JSDoc
- *    `AUTH_BACKEND.passwordResetResend` dans `api.ts`). En attendant
- *    le backend, l'appel retournera 404 — le bouton Renvoyer du form
- *    affichera une erreur claire.
+ * L'endpoint est implémenté par le backend.
  *
  * ⚠️ **Anti-énumération stricte** — le backend retourne 200
  *    `{ ok: true }` TOUJOURS (même si aucun challenge actif n'existe,
@@ -485,8 +527,9 @@ export function usePasswordResetConfirm(options: UsePasswordResetConfirmOptions 
  *    systématiquement. Le client ne peut PAS distinguer « compte
  *    existe + code envoyé » de « compte inconnu, rien envoyé ».
  *
- * ⚠️ **Cooldown 60 s** — le backend applique un cooldown entre 2
- *    renvois. Le hook NE gère PAS le timer (c'est le rôle du form via
+ * ⚠️ **Cooldown 60 s silencieux** — le backend n'envoie pas de nouvel
+ *    OTP avant la fin du délai et garde la réponse uniforme. Le hook
+ *    NE gère PAS le timer (c'est le rôle du form via
  *    `useCountdown({ targetIso: resendAvailableAt })`). Le hook met
  *    juste à jour `resendAvailableAt` côté caller.
  *
@@ -571,12 +614,77 @@ export function usePasswordResetResend(options: UsePasswordResetResendOptions = 
 
       // ⚠️ **Pas de redirect** — l'utilisateur reste sur la page de
       //    vérification. Cas notables (relayés au composant) :
-      //      - 400 `auth.resend_too_early` → « Patientez avant de
-      //        renvoyer » (cooldown backend non écoulé — normalement
-      //        impossible côté UI car bouton disabled) ;
+      //      - 400 XOR invalide ;
       //      - 5xx → « Service indisponible ».
       options.onError?.(err);
       console.warn('[use-password-reset/resend] erreur:', getErrorMessage(err));
+    },
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// ÉTAPE 2bis —
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Hook password-reset — vérifie le token HMAC cliqué depuis le mail
+ * et retourne un `resetToken` à utiliser à l'étape 3.
+ *
+ * @param options - `{ onSuccess?, onError? }`. Optionnel.
+ * @returns `useMutation<PasswordResetVerifyCodeResponse, Error,
+ *          AuthVerificationLinkRequest>`.
+ *
+ * @example Cas nominal (page dédiée)
+ *   ```tsx
+ *   function PasswordResetLinkFlow({ token }: { token: string }) {
+ *     const router = useRouter();
+ *     const [error, setError] = useState<FormAlertValue>(null);
+ *     const hasSubmittedRef = useRef(false);
+ *
+ *     const verify = usePasswordResetVerifyLink({
+ *       onSuccess: (data) => {
+ *         clearChallengeSession('password-reset-code');
+ *         storeChallengeSession({
+ *           kind: 'password-reset-token',
+ *           resetToken: data.resetToken,
+ *           expiresAt: data.expiresAt,
+ *         });
+ *         router.push('/password/new');
+ *       },
+ *       onError: (err) => setError(toApiError(err)),
+ *     });
+ *
+ *     useEffect(() => {
+ *       if (!token) { setError('Lien invalide'); return; }
+ *       if (hasSubmittedRef.current) return;
+ *       hasSubmittedRef.current = true;
+ *       verify.mutate({ token });
+ *     }, [token]);
+ *
+ *     // render...
+ *   }
+ *   ```
+ */
+export function usePasswordResetVerifyLink(options: UsePasswordResetVerifyLinkOptions = {}) {
+  return useMutation<PasswordResetVerifyCodeResponse, Error, AuthVerificationLinkRequest>({
+    mutationFn: (body) => authApi.passwordResetVerifyLink(body),
+
+    // ⚠️ **`retry: 0` explicite** — pas de retry automatique. Le
+    //    token est single-use. React Query ne distingue pas les
+    //    erreurs réseau transitoires des erreurs métier (400) — un
+    //    retry silencieux sur un `challenge_invalid` serait du bruit.
+    //    Le composant appelant gère l'UX d'erreur (message + CTA
+    //    « Refaire une demande »).
+    retry: 0,
+
+    onSuccess: (data) => {
+      options.onSuccess?.(data);
+    },
+
+    onError: (raw) => {
+      const err = toApiError(raw);
+      options.onError?.(err);
+      console.warn('[use-password-reset-verify-link] erreur:', getErrorMessage(err));
     },
   });
 }

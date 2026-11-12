@@ -175,7 +175,7 @@ interface Harness {
   orgs: { create: ReturnType<typeof vi.fn> };
   fiscalYears: { create: ReturnType<typeof vi.fn> };
   users: { findById: ReturnType<typeof vi.fn> };
-  currencies: { findById: ReturnType<typeof vi.fn> };
+  currencies: { findByCode: ReturnType<typeof vi.fn> };
 }
 
 function createHarness(): Harness {
@@ -183,7 +183,7 @@ function createHarness(): Harness {
     orgs: { create: vi.fn() },
     fiscalYears: { create: vi.fn() },
     users: { findById: vi.fn() },
-    currencies: { findById: vi.fn() },
+    currencies: { findByCode: vi.fn().mockResolvedValue({ code: 'XAF' }) },
   };
 }
 
@@ -269,6 +269,10 @@ describe('CreateOrganizationUseCase', () => {
           region: 'Centre',
           city: 'Yaoundé',
           address: '12 rue X',
+          websiteUrl: 'https://acme.cm',
+          contactEmail: 'contact@acme.cm',
+          contactPhone: '+237612345678',
+          shortDescription: 'Distribution de produits agricoles.',
         }),
       );
 
@@ -285,9 +289,21 @@ describe('CreateOrganizationUseCase', () => {
           region: 'Centre',
           city: 'Yaoundé',
           address: '12 rue X',
+          slug: null,
+          websiteUrl: 'https://acme.cm',
+          contactEmail: 'contact@acme.cm',
+          contactPhone: '+237612345678',
+          shortDescription: 'Distribution de produits agricoles.',
+          longDescription: null,
+          logoUrl: null,
+          coverUrl: null,
+          loginHeroText: null,
+          loginBackgroundUrl: null,
+          theme: undefined,
           baseCurrency: 'XAF',
           createdBy: 'user-uuid',
-          // fiscalYearStartMonth: NON transmis → défaut repo
+          fiscalYearStartMonth: 1,
+          requireDeclarationReview: false,
         },
       );
 
@@ -334,6 +350,68 @@ describe('CreateOrganizationUseCase', () => {
           region: null,
           city: null,
           address: null,
+          slug: null,
+          websiteUrl: null,
+          contactEmail: null,
+          contactPhone: null,
+          shortDescription: null,
+          longDescription: null,
+          logoUrl: null,
+          coverUrl: null,
+          loginHeroText: null,
+          loginBackgroundUrl: null,
+        }),
+      );
+    });
+
+    it('transmet les informations complémentaires et le début fiscal choisi', async () => {
+      harness.users.findById.mockResolvedValue(makeUserRow());
+      harness.orgs.create.mockResolvedValue(makeOrgRow());
+      harness.fiscalYears.create.mockResolvedValue(makeFiscalYearRow());
+
+      await useCase.execute(
+        makeCtx(),
+        makeInput({
+          fiscalYearStartMonth: 4,
+          requireDeclarationReview: true,
+          slug: 'acme-cm',
+          websiteUrl: 'https://acme.cm',
+          contactEmail: 'contact@acme.cm',
+          contactPhone: '+237612345678',
+          shortDescription: 'Services comptables.',
+          longDescription: 'Description détaillée.',
+          logoUrl: 'https://cdn.example.cm/acme/logo.png',
+          coverUrl: 'https://cdn.example.cm/acme/cover.jpg',
+          loginHeroText: 'Bienvenue chez Acme.',
+          loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
+          theme: { primaryColor: '#2563eb', fontFamily: 'inter' },
+        }),
+      );
+
+      expect(harness.orgs.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          fiscalYearStartMonth: 4,
+          requireDeclarationReview: true,
+          slug: 'acme-cm',
+          websiteUrl: 'https://acme.cm',
+          contactEmail: 'contact@acme.cm',
+          contactPhone: '+237612345678',
+          shortDescription: 'Services comptables.',
+          longDescription: 'Description détaillée.',
+          logoUrl: 'https://cdn.example.cm/acme/logo.png',
+          coverUrl: 'https://cdn.example.cm/acme/cover.jpg',
+          loginHeroText: 'Bienvenue chez Acme.',
+          loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
+          theme: { primaryColor: '#2563eb', fontFamily: 'inter' },
+        }),
+      );
+      expect(harness.fiscalYears.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          label: '2026',
+          from: '2026-04-01',
+          to: '2027-04-01',
         }),
       );
     });

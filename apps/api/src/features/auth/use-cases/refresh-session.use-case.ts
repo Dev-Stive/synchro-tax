@@ -33,12 +33,10 @@
  *    pour qu'un seul onglet déclenche le refresh et propage le
  *    nouveau cookie aux autres. Voir `use-refresh.ts` (frontend).
  *
- * ⚠️ **Ne fonctionne PAS si la session est expirée** — `SessionGuard`
- *    rejette 401 `auth.session_required` AVANT ce use-case. Le client
- *    doit donc appeler `refresh` AVANT l'expiration (généralement
- *    à ~80 % du TTL, ex. 19 h 12 min pour un TTL de 24 h). Aucune
- *    grâce pour les sessions expirées (V2.1 si besoin de "refresh
- *    grace window").
+ * ⚠️ **Récupération après indisponibilité** — l'endpoint de refresh
+ *    autorise une grâce de 7 jours après `expires_at`, uniquement pour
+ *    les sessions non révoquées et les comptes actifs. Les autres
+ *    endpoints continuent de refuser toute session expirée.
  *
  * ⚠️ **Pas de rate-limiting ici (V2)** — un attaquant qui possède un
  *    token valide peut rotate en boucle. V2.1 : ajouter un compteur

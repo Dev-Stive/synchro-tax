@@ -335,6 +335,22 @@ export function isTimeoutError(e: unknown): boolean {
 }
 
 /**
+ * Politique globale React Query : au plus deux retries sur les erreurs
+ * transitoires uniquement. Les refus d'accès et erreurs métier échouent
+ * immédiatement afin d'éviter les boucles de requêtes.
+ */
+export function shouldRetryTransientQuery(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 2) return false;
+  if (isNetworkError(error) || isTimeoutError(error) || isRateLimited(error)) return true;
+  return isApiError(error) && [502, 503, 504].includes(error.status);
+}
+
+/** Backoff borné et exponentiel partagé par les queries React Query. */
+export function transientQueryRetryDelay(attempt: number): number {
+  return Math.min(1_000 * 2 ** attempt, 8_000);
+}
+
+/**
  * Vérifie si l'erreur est un contrôle de flux Next.js
  * (`redirect()`, `notFound()`).
  *
@@ -709,6 +725,7 @@ export type KnownErrorSlug = (typeof ErrorSlug)[keyof typeof ErrorSlug];
 export const ErrorCode = {
   // ── Auth — Login ──
   AUTH_INVALID_CREDENTIALS: 'auth.invalid_credentials',
+  AUTH_PASSWORD_LOGIN_UNAVAILABLE: 'auth.password_login_unavailable',
   AUTH_USER_DISABLED: 'auth.user_disabled',
   AUTH_USER_LOCKED: 'auth.user_locked',
   AUTH_USER_NOT_FOUND: 'auth.user_not_found',

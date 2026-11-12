@@ -32,7 +32,6 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsEmail,
   IsEnum,
   IsOptional,
   IsString,
@@ -70,12 +69,6 @@ export const ADMIN_STATUS_TARGETS = ['active', 'locked', 'disabled'] as const;
 
 export type AdminStatusTarget = (typeof ADMIN_STATUS_TARGETS)[number];
 
-/** Regex email (alignée `users_email_check`). */
-const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
-/** Regex téléphone E.164 (alignée `users_phone_e164_check`). */
-const PHONE_E164_REGEX = /^\+[1-9][0-9]{7,14}$/;
-
 /** Regex code locale (alignée `locales_code_check`). */
 const LOCALE_REGEX = /^[a-z]{2,3}$/;
 
@@ -84,37 +77,44 @@ const LOCALE_REGEX = /^[a-z]{2,3}$/;
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Schéma de mise à jour d'un utilisateur (admin ou self).
+ * Schéma de mise à jour d'un utilisateur (self-service via
+ * `PATCH /v1/me`).
  *
- * Tous les champs sont optionnels — patch partiel. `email` et `phone`
- * normalisés (lowercase / trim). `locale` doit exister dans `locales`.
+ * ⚠️ **`email` et `phoneE164` NE SONT PLUS modifiables ici** — depuis
+ *    la refonte "contact change sécurisé", le changement de contact
+ *    passe par un flow de vérification dédié :
+ *      `POST /v1/me/contact-change/request` (étape 1)
+ *      `POST /v1/me/contact-change/verify` (étape 2)
+ *      `POST /v1/auth/contact-change/cancel` (annulation via lien mail)
  *
- * ⚠️ `status` N'est PAS exposé ici (voir `ChangeUserStatusSchema`).
- * ⚠️ Les champs vérifiés (`email_verified_at`, `phone_verified_at`) ne
- *    sont pas modifiables — la vérification passe par
- *    `verify-contact.use-case`.
+ *    **Raison** — un attaquant avec un session token volé (XSS,
+ *    malware, device oublié) pouvait changer l'email/phone SANS
+ *    confirmation, verrouillant l'utilisateur légitime hors de son
+ *    compte. Le nouveau flow exige :
+ *      1. `currentPassword` (si le compte en a un) ;
+ *      2. une demande de livraison du code au NOUVEAU contact
+ *         (email → `email-change-verify.html` / SMS via gateway) ;
+ *      3. un mail de notification à l'ANCIEN contact (avec lien
+ *         d'annulation, `email-change-notify.html` /
+ *         `phone-change-notify.html`).
+ *
+ * ⚠️ **Breaking change API** — un `PATCH /v1/me` contenant `email` ou
+ *    `phoneE164` est rejeté 400 (`unrecognized key`). Le frontend
+ *    DOIT migrer vers les nouveaux endpoints. **Coordination
+ *    obligatoire** — cf. section "Avant Phase B".
+ *
+ * ⚠️ **Champs restants** — `fullName` (nom affiché) et `locale`
+ *    (langue des emails/notifications). Ces champs ne sont PAS
+ *    critiques pour la sécurité — pas besoin de vérification.
+ *    Un attaquant qui les change cause un désagrément cosmétique,
+ *    pas une prise de contrôle.
  */
 export const UpdateUserSchema = z
   .object({
     fullName: z.string().trim().min(2).max(200).optional(),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(EMAIL_REGEX, 'Format email invalide')
-      .max(320)
-      .optional(),
-    phoneE164: z
-      .string()
-      .trim()
-      .regex(PHONE_E164_REGEX, 'Format E.164 requis (ex. +237655000000)')
-      .optional(),
-    locale: z
-      .string()
-      .regex(LOCALE_REGEX, 'Code langue ISO 639 invalide')
-      .optional(),
+    locale: z.string().regex(LOCALE_REGEX).optional(),
   })
-  .strict(); // ⚠️ rejette tout champ inconnu (defense-in-depth)
+  .strict();
 
 export type UpdateUserDto = z.infer<typeof UpdateUserSchema>;
 
@@ -202,6 +202,12 @@ export type ListUsersQuery = z.infer<typeof ListUsersQuerySchema>;
  * Corps de `PATCH /v1/platform/users/:id` (et `PATCH /v1/me` pour les
  * champs self).
  *
+ * ⚠️ **`email` et `phoneE164` retirés** — le changement de contact
+ * passe par `/v1/me/contact-change/request` (vérification en 2
+ *  ét* ⚠️ **`email` et `phoneE164` retirés** — le changement de contact
+ *    passe par `/v1/me/contact-change/request` (vérification en 2
+ *    étapes). Voir `RequestContactChangeSchema` dans `auth.dto.ts`.apes).
+ *
  * Représentation OpenAPI uniquement — voir `UpdateUserSchema` pour la
  * validation réelle.
  */
@@ -217,28 +223,6 @@ export class UpdateUserRequest {
   @MinLength(2)
   @MaxLength(200)
   fullName?: string;
-
-  @ApiPropertyOptional({
-    description:
-      'Email (normalisé en minuscules). Doit être unique parmi les comptes actifs.',
-    example: 'amina@example.cm',
-    format: 'email',
-    maxLength: 320,
-  })
-  @IsOptional()
-  @IsEmail()
-  @MaxLength(320)
-  email?: string;
-
-  @ApiPropertyOptional({
-    description: 'Téléphone E.164 (indicatif international, sans espaces).',
-    example: '+237655000000',
-    pattern: '^\\+[1-9][0-9]{7,14}$',
-  })
-  @IsOptional()
-  @IsString()
-  @Matches(PHONE_E164_REGEX)
-  phoneE164?: string;
 
   @ApiPropertyOptional({
     description:

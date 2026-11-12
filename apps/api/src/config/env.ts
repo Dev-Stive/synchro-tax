@@ -21,7 +21,8 @@
  *
  * À respecter :
  *   - `DATABASE_URL` doit utiliser le rôle `guc_api`, jamais `postgres`.
- *   - `SESSION_SECRET` ≥ 32 caractères aléatoires.
+ *   - `SESSION_SECRET` ≥ 32 caractères aléatoires — requis pour signer les
+ *     sessions applicatives; il ne s'agit pas d'un credential provider Vault.
  *   - `SERVICE_HMAC_SECRET` partagé avec les 4 services FastAPI.
  *   - `OBSERVE_APP_SECRET` est un SECRET : ne jamais exposer côté client.
  *   - `OAUTH_STATE_SECRET` est un SECRET : ne jamais committer en clair.
@@ -239,6 +240,15 @@ const EnvSchema = z
       message: 'API_PUBLIC_URL doit être une URL valide',
     }),
 
+    /** Token ngrok, facultatif hors développement local. */
+    NGROK_AUTHTOKEN: z.string().min(1).optional(),
+
+    /** Domaine réservé dans ngrok pour le tunnel API local. */
+    NGROK_DOMAIN: z
+      .string()
+      .min(1)
+      .default('nonegocentric-german-unsocialising.ngrok-free.dev'),
+
     // ══════════════════════════════════════════════════════════════════════
     // SESSION & COOKIE
     // ══════════════════════════════════════════════════════════════════════
@@ -396,7 +406,6 @@ const EnvSchema = z
 
     /** URL du service `reconciliation` (port 8003 par défaut). */
     RECONCILIATION_URL: z
-      .string()
       .url()
       .refine(
         (url) => url.startsWith('http://') || url.startsWith('https://'),
@@ -819,6 +828,77 @@ const EnvSchema = z
      * DOIT correspondre au « Return URL » configuré dans le Services ID.
      */
     APPLE_REDIRECT_URI: z.string().url().optional(),
+
+    // ══════════════════════════════════════════════════════════════════════
+    // EMAIL TRANSACTIONNEL
+    // ══════════════════════════════════════════════════════════════════════
+    //
+    // ⚠️ **Périmètre** — envoi d'emails **transactionnels système**
+    //    (OTP, notification, factures, relances, invitations). PAS la
+    //    messagerie marketing (pas de bulk, pas de listes).
+    //
+    // Les identifiants et paramètres propres à chaque fournisseur sont
+    // stockés avec la connexion d'intégration sous forme de référence Vault.
+    //
+    // ⚠️ **Flags & activation** — `EMAIL_ENABLED=false` (défaut)
+    //    désactive **toutes** les routes `messaging.email.send` (les
+    //    use-cases `SendEmailUseCase` voient
+    //    `email.enabled=false` et court-circuitent). Un provider
+    //    configuré mais flag `false` n'est jamais atteint.
+    //
+    /**
+     * Active globalement l'envoi d'emails transactionnels. Les
+     * credentials du provider se trouvent dans Supabase Vault, référencés
+     * par `integration_connections.secret_reference`. Défaut `false`.
+     *
+     * ⚠️ Cette option n'est pas une credential : elle contrôle le
+     *    comportement global de la feature et reste en environnement.
+     */
+    EMAIL_ENABLED: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .default(false),
+
+    // ══════════════════════════════════════════════════════════════════════
+    // SMS TRANSACTIONNEL
+    // ══════════════════════════════════════════════════════════════════════
+    //
+    // ⚠️ **Périmètre** — SMS **transactionnels uniquement** (OTP,
+    //    notifications système, alertes fiscales, relances). PAS de
+    //    marketing de masse (opt-out obligatoire, régulation ARCEP/ART).
+    //
+    // ⚠️ **Distinct de l'email** — pas de tracking pixel, pas d'attachment.
+    //    Le webhook sert UNIQUEMENT à recevoir les delivery reports
+    //    (`delivered`, `failed`, `undelivered`) et les opt-out (`STOP`).
+    //
+    // Les identifiants et paramètres propres au provider sont conservés dans
+    // Supabase Vault, référencés par integration_connections.
+    //
+    // ⚠️ **SMS_ENABLED=false** (défaut) → toutes les routes
+    //    `messaging.sms.send` sont refusées (les `SendSmsUseCase`
+    //    court-circuitent). Un provider configuré mais flag `false`
+    //    n'est jamais atteint.
+
+    /**
+     * Active globalement l'envoi de SMS transactionnels. Défaut `false`.
+     *
+     * ⚠️ Ce flag non secret reste en environnement; les credentials
+     *    provider sont résolus depuis Vault à travers la connexion.
+     */
+    SMS_ENABLED: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((v) => v === true || v === 'true')
+      .default(false),
+
+    /**
+     * Code pays par défaut (ISO 3166-1 alpha-2). Utilisé pour normaliser
+     * les numéros locaux (ex. `655000000` → `+237655000000`). Par défaut `CM`.
+     */
+    SMS_DEFAULT_COUNTRY: z
+      .string()
+      .length(2)
+      .regex(/^[A-Z]{2}$/, { message: 'Code pays ISO 3166-1 alpha-2 requis' })
+      .default('CM'),
 
     // ══════════════════════════════════════════════════════════════════════
     // AUDIT

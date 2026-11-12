@@ -81,17 +81,18 @@
  *    Sinon chaque appel = 1 HTTP call.
  *
  * ⚠️ **Timeout 15 s par défaut** — `AbortSignal.timeout(15_000)`
- *    identique à `client.ts`. Aligné sur le P99 backend.
+ *    identique à `client.ts`. Aligné sur le P99 backend. Les retries
+ *    GET ne s'appliquent pas aux requêtes interrompues par timeout.
  *
  * ⚠️ **Body `string` — Content-Type à fournir** — idem `client.ts`.
  *    Un `string` en body → `text/plain`. Pour du JSON pré-sérialisé,
  *    passer `headers: { 'Content-Type': 'application/json' }` ou
  *    passer un objet (auto-sérialisé).
  *
- * ⚠️ **Idempotency-Key auto sur POST** — UUID v4 généré avant chaque
- *    tentative `serverRequest`. Pour `serverFetchRaw`, généré aussi
- *    (aligné sur `client.ts`). Backend déduplique les POST retry-safe
- *    (mais aucun retry n'est fait ici — le caller décide).
+ * ⚠️ **Retries réseau limités sur GET** — les erreurs de connexion et
+ *    les statuts 502/503/504 sont retentés deux fois avec un délai
+ *    progressif. Les mutations et les erreurs applicatives ne sont
+ *    jamais retentées.
  *
  * Dépend de :
  *   - `next/headers` (`cookies`)
@@ -111,6 +112,8 @@
  *   - `lib/auth/session.ts` — `fetchMe` (server variant)
  *
  */
+
+import 'server-only';
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -178,6 +181,9 @@ export interface ServerRequestOptions extends Omit<RequestInit, 'body' | 'method
  * backend (< 5 s pour 99,9 % des endpoints).
  */
 export const DEFAULT_TIMEOUT_MS = 15_000;
+
+const GET_RETRY_DELAYS_MS = [500, 1_000] as const;
+const RETRYABLE_GET_STATUSES = new Set([502, 503, 504]);
 
 /**
  * Méthodes mutantes — utilisées pour :
@@ -326,15 +332,39 @@ async function executeServerRequest(
   path: string,
   options: ServerRequestOptions,
 ): Promise<Response> {
-  const { url, init } = await prepareServerRequest(path, options);
+  const canRetry = (options.method ?? 'GET') === 'GET' && options.signal === undefined;
 
-  try {
-    return await fetch(url, init);
-  } catch (raw) {
-    // AbortError / TimeoutError / TypeError réseau → ApiError uniforme.
-    // ⚠️ toApiError re-throw NEXT_REDIRECT / NEXT_NOT_FOUND si déjà
-    // présents (défense — fetch ne devrait jamais les produire).
-    throw toApiError(raw);
+  for (let attempt = 0; ; attempt += 1) {
+    const { url, init } = await prepareServerRequest(path, options);
+
+    let response: Response;
+    try {
+      response = await fetch(url, init);
+    } catch (raw) {
+      const isNetworkError = raw instanceof TypeError && /fetch|network/i.test(raw.message);
+      if (canRetry && isNetworkError && attempt < GET_RETRY_DELAYS_MS.length) {
+        const delayMs = GET_RETRY_DELAYS_MS[attempt];
+        if (delayMs === undefined) throw toApiError(raw);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+
+      // ⚠️ toApiError re-throw NEXT_REDIRECT / NEXT_NOT_FOUND if present.
+      throw toApiError(raw);
+    }
+
+    if (
+      canRetry &&
+      RETRYABLE_GET_STATUSES.has(response.status) &&
+      attempt < GET_RETRY_DELAYS_MS.length
+    ) {
+      const delayMs = GET_RETRY_DELAYS_MS[attempt];
+      if (delayMs === undefined) return response;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      continue;
+    }
+
+    return response;
   }
 }
 

@@ -54,6 +54,13 @@ function makeRow(
     status: 'active',
     joinedAt: new Date('2026-01-01T00:00:00Z'),
     roleCode: 'accountant',
+    details: null,
+    overview: {
+      members: null,
+      pendingInvitations: null,
+      fiscalYears: null,
+      alerts: { unreadNotificationsCount: 0, verificationNeedsAction: null },
+    },
     ...overrides,
   };
 }
@@ -121,6 +128,25 @@ describe('MyOrganizationsRepository', () => {
       expect(sql).toContain('FROM organization_memberships m');
       expect(sql).toContain('FROM business_parties bp');
       expect(sql).toContain('UNION ALL');
+      expect(sql).toMatch(/m\.status::text\s+AS status/);
+      expect(sql).toContain('organization_overview AS');
+      expect(sql).toContain('FROM v_user_effective_permissions permissions');
+      expect(sql).toContain(
+        "permissions.permission_code = 'organization.read'",
+      );
+      expect(sql).toContain("permissions.permission_code = 'members.read'");
+      expect(sql).toContain(
+        'CASE WHEN op.can_read_organization THEN jsonb_build_object(',
+      );
+      expect(sql).toContain(
+        'CASE WHEN op.can_read_members THEN jsonb_build_object(',
+      );
+      expect(sql).toContain("stats.status = 'active'");
+      expect(sql).toContain("stats.status = 'suspended'");
+      expect(sql).toContain('expires_at > now()');
+      expect(sql).toContain('fy.period @> CURRENT_DATE');
+      expect(sql).toContain('n.read_at IS NULL');
+      expect(sql).toMatch(/NULL::jsonb\s+AS details/);
       expect(sql).toContain('ORDER BY "joinedAt" DESC, "displayName" ASC');
       expect(params).toEqual(['user-uuid']);
     });

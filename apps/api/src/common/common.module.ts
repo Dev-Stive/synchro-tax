@@ -49,7 +49,6 @@ import { ConfigModule } from '@nestjs/config';
 
 // ── Modules transverses ────────────────────────────────────────────────
 import { RedisModule } from './redis/redis.module';
-import { CryptoModule } from './crypto/crypto.module';
 
 // ── Filtre global ──────────────────────────────────────────────────────
 import { ProblemDetailsFilter } from './filters/problem-details.filter';
@@ -77,6 +76,8 @@ import { AuditInterceptor } from './interceptors/audit.interceptor';
 import { HealthController } from './health/health.controller';
 import { MetricsController } from './metrics/metrics.controller';
 import { LlmModule } from './llm/llm.module';
+import { SECRET_RESOLVER } from './secrets/secret-resolver.js';
+import { SecretVaultService } from './secrets/secret-vault.service.js';
 /**
  * Module global des providers transverses.
  *
@@ -92,6 +93,8 @@ import { LlmModule } from './llm/llm.module';
  *   - `TokenBucketService`  : token-bucket Redis atomique (alimenté par
  *                             `RateLimitInterceptor`, accessible aux
  *                             use-cases programmatiques)
+ *   - `SecretVaultService`  : stockage/résolution/suppression des secrets
+ *                             référencés par les features
  *
  * (Indirectement accessibles via `@Global()`) :
  *   - `DatabaseModule` : `Pool`, `TenantContextRunner`
@@ -103,11 +106,6 @@ import { LlmModule } from './llm/llm.module';
     // ConfigService — requis par ProblemDetailsFilter, I18nService,
     // HealthController, MetricsController, RedisModule.
     ConfigModule,
-    // AES-256-GCM + HKDF — utilisé par mfa-factors (Phase 3) et
-    // integration_connections / webhook_subscriptions (Phase 4).
-    // Doit être AVANT DatabaseModule pour que le service soit prêt au
-    // boot des repos qui l'injectent (ordre déclaratif, pas critique).
-    CryptoModule,
     // REDIS_CLIENT + RedisService — @Global(), requis par
     // TokenBucketService (via RedisService.getClient()).
     RedisModule,
@@ -137,6 +135,10 @@ import { LlmModule } from './llm/llm.module';
 
     /** Token-bucket Redis atomique (alimenté par RateLimitInterceptor). */
     TokenBucketService,
+
+    /** Coffre partagé par les intégrations, MFA et autres features. */
+    SecretVaultService,
+    { provide: SECRET_RESOLVER, useExisting: SecretVaultService },
 
     // ══════════════════════════════════════════════════════════════════
     // FILTRE GLOBAL RFC 9457
@@ -353,6 +355,10 @@ import { LlmModule } from './llm/llm.module';
 
     /** Token-bucket — utile aux use-cases programmatiques (`rate-limit`). */
     TokenBucketService,
+
+    /** Resolver commun pour toutes les références `secret_reference`. */
+    SecretVaultService,
+    SECRET_RESOLVER,
 
     /* Ré-export du MODULE (pas du provider) — règle NestJS.
      *

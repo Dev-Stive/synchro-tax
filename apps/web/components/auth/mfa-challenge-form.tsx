@@ -13,31 +13,34 @@
  * **Layout — 4 blocs verticaux** (`gap-8`) :
  *
  *   1. **Header LEFT-ALIGNED** (brandé si `organization`) — eyebrow
- *      uppercase + titre `text-3xl` + description (« Entrez le code
- *      affiché dans votre application d'authentification »).
- *   2. **Bannière erreur** (animée via `<AnimatePresence>`).
- *   3. **Input OTP** — 6 slots `h-12 w-12 rounded-md`, précédés
- *      d'une rangée `timer + renvoyer` (optionnel — voir ci-dessous).
+ *      uppercase + titre `text-3xl` + description.
+ *   2. **Bannière erreur** — animée (motion.div wrapper).
+ *   3. **Input OTP** — 6 slots, précédés d'une rangée countdown
+ *      (gauche). PAS de bouton Renvoyer en MFA (le code TOTP est
+ *      généré côté client, le backend ne peut pas "renvoyer" un
+ *      nouveau code).
  *   4. **Actions** — CTA `Vérifier` `h-12 rounded-md` + lien
  *      « Retour à la connexion ».
  *
- * **Countdown + Renvoyer — V1.1** :
+ * ⚠️ **Animation de la bannière d'erreur — même pattern que
+ *    `login-form`** — la bannière `<FormAlert>` est wrappée dans un
+ *    `<motion.div>` qui anime `height` + `marginBottom` + `opacity`
+ *    + `y`. Le `marginBottom` négatif (`-2rem`) sur l'exit compense
+ *    le `gap-8` du parent flex : quand l'alerte collapse à
+ *    `height: 0`, elle disparaît **sans faire sauter** le reste du
+ *    formulaire. Le contenu remonte progressivement au lieu de
+ *    "téléporter" à la fin du fade.
  *
- *   - **Timer (gauche)** — compte à rebours `MM:SS` de
- *     `challengeExpiresAt`. Gris normal, `text-destructive` quand
- *     expiré, `text-amber-600` quand < 30s. Le composant est
- *     `aria-live="polite"` (annonce les changements aux lecteurs
- *     d'écran sans être intrusif).
- *   - **Bouton Renvoyer (droite)** — visible SEULEMENT si la prop
- *     `onResend` est fournie. Cooldown 60s piloté par
- *     `resendAvailableAt` (`useCountdown`). Spinner pendant
- *     `isResending`.
- *   - **MFA — `onResend` NON fourni** — le code TOTP est généré par
- *     l'application authenticator côté client. Le backend ne peut PAS
- *     « renvoyer » un nouveau code (il n'en produit pas). En V1, le
- *     flow MFA NE PASSE PAS `onResend` → pas de bouton affiché. La
- *     seule voie de récupération si le challenge expire est
- *     « Refaire la connexion » (lien permanent en bas).
+ * ⚠️ **Timer (gauche) — `challengeExpiresAt`** — compte à rebours
+ *    `MM:SS` du challenge. Gris normal, `text-destructive` quand
+ *    expiré, `text-amber-600` quand < 30s. `aria-live="polite"`
+ *    (annonce aux lecteurs d'écran sans être intrusif).
+ *
+ * ⚠️ **PAS de bouton Renvoyer en MFA** — le code TOTP est généré par
+ *    l'application authenticator côté client. Le backend ne peut PAS
+ *    « renvoyer » un nouveau code (il n'en produit pas). Si le
+ *    challenge expire, la seule voie de récupération est « Refaire
+ *    la connexion » (CTA permanent).
  *
  * ⚠️ **État "expiré" — UI dédiée** — quand `challengeExpiresAt` est
  *    dépassé :
@@ -48,40 +51,41 @@
  *        `/login/<slug>`). Un form disabled sans CTA alternatif
  *        serait une impasse UX.
  *
- * ⚠️ **Design — `rounded-md` uniformisé** — OTP slots, CTA, bouton
- *    Renvoyer : tous `rounded-md` (8px). Plus de `rounded-full` ni
- *    `rounded-xl`. Cohérent avec les autres forms `(auth)`.
+ * ⚠️ **Base UI Button — `render` prop** — le CTA "Refaire la
+ *    connexion" utilise `render={<Link href={…}>{label}</Link>}` au
+ *    lieu de `asChild` (non supporté par `@base-ui/react`). Le Link
+ *    devient l'élément rendu, le Button lui applique son style. Un
+ *    `<Button><Link></Link></Button>` produirait un `<button><a></a></button>`
+ *    invalide.
  *
- * ⚠️ **`canSubmit` strict** — bouton disabled tant que :
- *      - `code.length !== 6` (code complet) ;
- *      - `isPending === true` (mutation en cours) ;
- *      - `isExpired === true` (challenge trop vieux — le backend
- *        rejetterait `auth.mfa_challenge_expired` de toute façon).
+ * ⚠️ **Validation à la soumission** — un code complet de six chiffres
+ *    est requis. Un code vide ou incomplet affiche une erreur traduite
+ *    sous les cases, met leurs bordures en erreur et reçoit le focus ;
+ *    l'envoi reste bloqué pendant la mutation ou après expiration.
  *
  * ⚠️ **Auto-submit à 6 chiffres — NON implémenté** — un auto-submit
  *    prématuré (mauvaise frappe) créerait un flash d'erreur avant
  *    que l'utilisateur ne puisse corriger. Validation manuelle plus
  *    fiable pour un code à 6 chiffres.
  *
- * ⚠️ **`formatTime` — helper externe** — importé de
+ * ⚠️ **`formatTimeSeconds` — helper externe** — importé de
  *    `@/lib/format/date`. Doit être défini ainsi :
  *    `(s: number) => \`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}\``.
- *    Si le helper n'existe pas, inliner la fonction en bas de ce
- *    fichier (c'est 3 lignes).
  *
  * Dépend de :
- *   - `framer-motion` (`AnimatePresence` — transition erreur)
+ *   - `framer-motion` (`AnimatePresence`, `motion` — bannière animée)
  *   - `next-intl` (`useTranslations`)
  *   - `@/i18n/navigation` (`Link`)
- *   - `@/components/form/{form-actions,form-error}`
+ *   - `@/components/form/{form-actions,form-alert}`
  *   - `@/hooks/use-countdown` (`useCountdown` — timer 1Hz)
- *   - `@/lib/format/date` (`formatTime` — MM:SS)
+ *   - `@/lib/format/date` (`formatTimeSeconds` — MM:SS)
  *   - `@workspace/ui/components/{button,input-otp}`
  *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`,
- *     `Timer02Icon`, `RefreshIcon`, `Loading03Icon`)
+ *     `Timer02Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *   - `@workspace/ui/lib/utils` (`cn`)
+ *   - `next/image` (`Image` — logo org)
  *
  * Utilisé par :
  *   - `features/auth/flows/mfa-challenge-flow.tsx`
@@ -95,20 +99,16 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
-import {
-  CheckmarkCircle02Icon,
-  Loading03Icon,
-  RefreshIcon,
-  Timer02Icon,
-} from '@hugeicons/core-free-icons';
+import { CheckmarkCircle02Icon, Timer02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import Image from 'next/image';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 import { FormActions } from '@/components/form/form-actions';
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { useCountdown } from '@/hooks/use-countdown';
 import { Link } from '@/i18n/navigation';
 import { formatTimeSeconds } from '@/lib/format/date';
@@ -161,7 +161,7 @@ export interface MfaChallengeFormProps {
 
   /**
    * `true` pendant la mutation `useMfaChallenge.mutate` — désactive
-   * l'OTP, le bouton Renvoyer, et le CTA. Le CTA affiche un spinner.
+   * l'OTP et le CTA. Le CTA affiche un spinner.
    */
   isPending?: boolean;
 
@@ -180,8 +180,12 @@ export interface MfaChallengeFormProps {
    * Message d'erreur backend (déjà résolu par `onInvalidCode` du
    * hook — c'est un message clair, pas un code d'erreur).
    * `null` / `undefined` → pas d'erreur, la bannière est masquée.
+   *
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`. Voir JSDoc
+   *    en-tête pour le détail de la compensation du `gap-8`.
    */
-  error?: FormErrorValue;
+  error?: FormAlertValue;
 
   /** Callback qui efface l'erreur affichée. */
   onDismiss?: () => void;
@@ -207,8 +211,7 @@ const OTP_LENGTH = 6;
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Formulaire MFA challenge — OTP 6 chiffres + countdown + (optionnel)
- * bouton Renvoyer.
+ * Formulaire MFA challenge — OTP 6 chiffres + countdown d'expiration.
  *
  * @example Standard (MFA — sans resend, avec countdown)
  *   ```tsx
@@ -230,19 +233,6 @@ const OTP_LENGTH = 6;
  *     error={error}
  *   />
  *   ```
- *
- * @example Avec resend (cas non-MFA, ex. reuse pour d'autres flows)
- *   ```tsx
- *   <MfaChallengeForm
- *     challengeExpiresAt={expiresAt}
- *     resendAvailableAt={resendAvailableAt}
- *     onSubmit={handleSubmit}
- *     onResend={() => resend.mutate({})}
- *     isPending={mfa.isPending}
- *     isResending={resend.isPending}
- *     error={error}
- *   />
- *   ```
  */
 export function MfaChallengeForm({
   organization,
@@ -254,8 +244,10 @@ export function MfaChallengeForm({
   className,
 }: MfaChallengeFormProps) {
   const t = useTranslations('auth.mfa');
+  const errorsT = useTranslations('auth.errors');
 
   const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   // ── Timer d'expiration du challenge (1 tick/s) ────────────────────
   //
@@ -265,12 +257,29 @@ export function MfaChallengeForm({
   const isExpired = Boolean(challengeExpiresAt) && remainingSeconds === 0;
   const isUrgent = !isExpired && remainingSeconds > 0 && remainingSeconds <= 30;
 
-  // ── canSubmit strict ──────────────────────────────────────────────
-  const canSubmit = code.length === OTP_LENGTH && !isPending && !isExpired;
+  // ── Objet `activeAlert` unifié — pilote l'AnimatePresence ────────
+  //
+  // ⚠️ **Pattern identique à `login-form.tsx`** — un seul objet
+  //    `{ key, alert, variant, onDismiss }` alimente la bannière
+  //    animée. Prêt à accueillir d'autres variantes (info, warning)
+  //    si le flow en ajoute.
+  const activeAlert = error
+    ? { key: 'error' as const, alert: error, variant: 'error' as const, onDismiss }
+    : null;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (isPending || isExpired) return;
+    if (code.length !== OTP_LENGTH) {
+      setCodeError(
+        code.length === 0
+          ? errorsT('verificationCodeRequired')
+          : errorsT('invalidVerificationCode'),
+      );
+      e.currentTarget.querySelector<HTMLInputElement>('#mfa-code')?.focus();
+      return;
+    }
+    setCodeError(null);
     onSubmit({ code });
   };
 
@@ -283,7 +292,7 @@ export function MfaChallengeForm({
        * ════════════════════════════════════════════════════════════════ */}
       <header className="space-y-3 text-left">
         {organization?.logoUrl && (
-          <img
+          <Image
             src={organization.logoUrl}
             alt={organization.displayName}
             className="ring-border size-14 rounded-full object-cover ring-2"
@@ -298,17 +307,41 @@ export function MfaChallengeForm({
       </header>
 
       {/* ════════════════════════════════════════════════════════════════
-       *  BANNIÈRE ERREUR — animée (fade in/out + collapse)
+       *  BANNIÈRE ERREUR ANIMÉE — même pattern que login-form
+       *
+       *  ⚠️ `height: 0 → 'auto'` + `marginBottom: 0 → -2rem` (exit) —
+       *     le `-2rem` compense le `gap-8` du parent flex. Sans ça,
+       *     le form sauterait de 32 px vers le haut à la fin du fade.
        * ════════════════════════════════════════════════════════════════ */}
       <AnimatePresence initial={false}>
-        {error && <FormError error={error} onDismiss={onDismiss} />}
+        {activeAlert && (
+          <motion.div
+            key={activeAlert.key}
+            initial={{ height: 0, opacity: 0, y: -6 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-2rem' }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert
+              alert={activeAlert.alert}
+              variant={activeAlert.variant}
+              onDismiss={activeAlert.onDismiss}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* ════════════════════════════════════════════════════════════════
-       *  INPUT OTP + COUNTDOWN + RESEND
+       *  INPUT OTP + COUNTDOWN
        * ════════════════════════════════════════════════════════════════ */}
       <div className="space-y-3">
-        {/* ── Row : timer (gauche) + resend (droite, si fourni) ────── */}
+        {/* ── Row : timer (gauche) — PAS de bouton Renvoyer en MFA ──── */}
         <div className="flex items-center justify-between gap-3">
           {challengeExpiresAt ? (
             <div
@@ -344,40 +377,59 @@ export function MfaChallengeForm({
         <InputOTP
           id="mfa-code"
           maxLength={OTP_LENGTH}
+          inputMode="numeric"
+          pattern="^[0-9]*$"
           value={code}
-          onChange={setCode}
+          onChange={(value) => {
+            setCode(value.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH));
+            setCodeError(null);
+          }}
           disabled={isPending || isExpired}
           aria-label={t('codeLabel')}
+          aria-invalid={!!codeError}
         >
           <InputOTPGroup className="relative flex w-full gap-2 rounded-md p-1">
             {Array.from({ length: OTP_LENGTH }, (_, i) => (
               <InputOTPSlot
                 key={i}
                 index={i}
-                className="border-border bg-background focus:border-ring focus:ring-ring/20 size-14 rounded-md border text-lg font-semibold transition-shadow focus:ring-2"
+                className={cn(
+                  'border-border bg-background focus:border-ring focus:ring-ring/20 size-20 rounded-md border text-lg font-semibold transition-shadow focus:ring-2',
+                  codeError && 'border-destructive',
+                )}
               />
             ))}
           </InputOTPGroup>
         </InputOTP>
+        {codeError && (
+          <p className="text-destructive text-sm" role="alert">
+            {codeError}
+          </p>
+        )}
       </div>
 
       {/* ════════════════════════════════════════════════════════════════
        *  ACTIONS — 2 cas :
        *
        *    - **expiré**  → bouton pleine largeur "Refaire la connexion"
-       *      (le form est disabled, un CTA submit serait une impasse) ;
+       *      (form disabled, un CTA submit serait une impasse UX) ;
        *    - **normal**  → CTA Vérifier + lien "Retour à la connexion".
+       *
+       *  ⚠️ **Base UI Button — `render` prop** — `render={<Link />}`
+       *     au lieu de `asChild` (non supporté par base-ui). Le Link
+       *     devient l'élément rendu, le Button lui applique son style.
        * ════════════════════════════════════════════════════════════════ */}
       {isExpired ? (
-        <Button className="h-12 w-full rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md">
-          <Link href={loginHref}>{t('backToLogin')}</Link>
-        </Button>
+        <Button
+          render={<Link href={loginHref}>{t('backToLogin')}</Link>}
+          className="h-12 w-full rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
+        />
       ) : (
         <FormActions
           submitLabel={t('submit')}
           pendingLabel={t('submitting')}
           isPending={isPending}
-          disabled={!canSubmit}
+          disabled={isPending || isExpired}
           fullWidth
           submitIcon={CheckmarkCircle02Icon}
           submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"

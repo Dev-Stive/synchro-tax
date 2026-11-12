@@ -46,7 +46,7 @@
  *   - `next` (`Metadata`)
  *   - `react` (`cache` — déduplication lookup entre metadata et page)
  *   - `@/lib/api/server` (`serverRequest`)
- *   - `@/lib/auth/session` (`getSession`)
+ * - `@/lib/auth/session` (`getAuthenticatedHomePath`)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -68,7 +68,7 @@ import { OrganizationNotFound } from '@/components/common/organization-not-found
 import { RegisterFlow } from '@/features/auth/flows/register-flow';
 import { OAuthFlow } from '@/features/auth/flows/oauth-flow';
 import { serverRequest } from '@/lib/api/server';
-import { getSession } from '@/lib/auth/session';
+import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 import type { PublicOrganizationLookup } from '@workspace/contracts';
@@ -154,9 +154,9 @@ export default async function OrgRegisterPage({ params, searchParams }: PageProp
   const { oauth_error } = await searchParams;
 
   // ── Session déjà active → redirect ────────────────────────────────
-  const session = await getSession(locale);
-  if (session) {
-    redirect(`/${locale}`);
+  const homePath = await getAuthenticatedHomePath(locale);
+  if (homePath) {
+    redirect(`/${locale}${homePath}`);
   }
 
   // ── Organisation — fetch (cached) ─────────────────────────────────

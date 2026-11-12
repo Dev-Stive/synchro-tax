@@ -2,7 +2,7 @@
  * Rôle : **Carte KPI / métrique** — affiche une valeur numérique
  * (montant, compteur, pourcentage, durée) avec titre, tendance
  * optionnelle (variation vs période précédente), icône et description.
- * Composant clé des dashboards (`/o/:id/dashboard`, `/platform`,
+ * Composant clé des dashboards (`/o/:id/dashboard`, `/admin`,
  * `/me/preferences`).
  *
  * **4 modes de rendu de la valeur** :
@@ -64,7 +64,7 @@
  * Utilisé par :
  *   - `app/[locale]/(app)/o/[organizationId]/dashboard/page.tsx` — 4 KPI
  *     (CA, factures, clients, marge)
- *   - `app/[locale]/(app)/platform/page.tsx` — KPI plateforme (users,
+ *   - `app/[locale]/(app)/admin/page.tsx` — KPI plateforme (users,
  *     orgs, anomalies)
  *   - `app/[locale]/(app)/o/[organizationId]/marketplace/page.tsx` —
  *     KPI catalogue (produits, vues, clics)

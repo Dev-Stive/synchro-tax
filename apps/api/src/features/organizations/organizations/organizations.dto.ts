@@ -55,9 +55,10 @@
  *    dans `OrganizationResponse` pour permettre au frontend de détecter
  *    une modification concurrente (affichage seulement).
  *
- * ⚠️ **URLs HTTPS obligatoires** (logo, cover, website, loginBackground)
- *    — CHECK DB `~ '^https://'` (`organizations_*_url_check`, migration
- *    0024). Zod le vérifie en amont avec un message clair.
+ * ⚠️ **URLs d'images** — les téléversements retournent une URL publique
+ *    Supabase Storage. Les environnements déployés doivent utiliser HTTPS ;
+ *    seule l'URL publique du bucket Supabase local est acceptée en HTTP.
+ *    Le site web reste toujours en HTTPS.
  *
  * ⚠️ **`contactEmail`** — normalisé `.toLowerCase()` + regex minimale
  *    alignée sur `organizations_contact_email_check`.
@@ -128,6 +129,31 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 import { FiscalYearResponse } from '../fiscal-years/fiscal-years.dto';
 
+/**
+ * Métadonnées renvoyées après le téléversement d'une image d'organisation.
+ * L'URL est l'adresse publique durable de Supabase Storage.
+ */
+export class OrganizationAssetResponseDto {
+  @ApiProperty({ format: 'uuid', description: 'Identifiant du fichier.' })
+  id!: string;
+
+  @ApiProperty({ description: 'Nom d’origine affiché dans le formulaire.' })
+  name!: string;
+
+  @ApiProperty({ description: 'Taille du fichier en octets.' })
+  size!: number;
+
+  @ApiProperty({ enum: ['image/jpeg', 'image/png', 'image/webp'] })
+  mimeType!: string;
+
+  @ApiProperty({
+    format: 'uri',
+    description:
+      'URL publique durable de Supabase Storage (HTTPS déployé ; HTTP pour Supabase local).',
+  })
+  url!: string;
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES CANONIQUES (regexes, énumérations, bornes)
 // ══════════════════════════════════════════════════════════════════════════════
@@ -197,14 +223,24 @@ export const ORG_EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const ORG_PHONE_E164_REGEX = /^\+[1-9][0-9]{7,14}$/;
 
 /**
- * Préfixe HTTPS — utilisé par Zod pour valider les URLs de branding.
+ * Préfixe HTTPS — utilisé par Zod pour valider les URLs de site web.
  *
  * PostgreSQL ne sait pas valider `https://` avec un regex simple sans
  * index trigram, on délègue au CHECK `~ '^https://'` côté DB
- * (`organizations_*_url_check`, migration 0024). Zod échoue plus tôt
+ * (`organizations_website_url_check`, migration 0024). Zod échoue plus tôt
  * avec un message UX clair.
  */
 export const ORG_HTTPS_URL_REGEX = /^https:\/\//;
+
+/** Keeps enough room for four full sector labels without limiting by their display length. */
+export const MAX_ORGANIZATION_SECTOR_LENGTH = 512;
+
+/**
+ * URL d'image d'organisation : HTTPS en environnement déployé, ou URL
+ * HTTP du bucket public Supabase local en développement uniquement.
+ */
+export const ORG_IMAGE_URL_REGEX =
+  /^(?:https:\/\/[^/]+\/storage\/v1\/object\/public\/guc-organization-assets\/|http:\/\/(?:localhost|127\.0\.0\.1)(?::[0-9]+)?\/storage\/v1\/object\/public\/guc-organization-assets\/)/;
 
 /**
  * Regex code pays ISO 3166-1 alpha-2 (uppercase).
@@ -411,7 +447,12 @@ export const UpdateOrganizationSchema = z
   .object({
     legalName: z.string().trim().min(2).max(250).optional(),
     tradeName: z.string().trim().min(1).max(250).nullable().optional(),
-    sector: z.string().trim().max(120).nullable().optional(),
+    sector: z
+      .string()
+      .trim()
+      .max(MAX_ORGANIZATION_SECTOR_LENGTH)
+      .nullable()
+      .optional(),
     region: z.string().trim().max(120).nullable().optional(),
     city: z.string().trim().max(120).nullable().optional(),
     address: z.string().trim().max(500).nullable().optional(),
@@ -438,8 +479,9 @@ export type UpdateOrganizationDto = z.infer<typeof UpdateOrganizationSchema>;
  *    OR slug IS NOT NULL`). Pour retirer le slug, d'abord dépublier via
  *    `POST /:id/marketplace/unpublish`.
  *
- * ⚠️ **Toutes les URLs doivent être HTTPS** — le CHECK DB le vérifie
- *    (`~ '^https://'`), mais Zod échoue plus tôt avec un message clair.
+ * ⚠️ **URLs** — le site web doit être HTTPS ; les images doivent être
+ *    des URLs publiques Supabase Storage. Seul le bucket public Supabase
+ *    local peut utiliser HTTP pendant le développement.
  *
  * ⚠️ **`contactEmail` normalisé `.toLowerCase()`** — la casse est
  *    significative dans la partie locale de l'email selon la RFC 5321,
@@ -452,8 +494,8 @@ export type UpdateOrganizationDto = z.infer<typeof UpdateOrganizationSchema>;
 export const UpdateOrganizationBrandingSchema = z
   .object({
     slug: z.string().regex(ORG_SLUG_REGEX).nullable().optional(),
-    logoUrl: z.string().regex(ORG_HTTPS_URL_REGEX).nullable().optional(),
-    coverUrl: z.string().regex(ORG_HTTPS_URL_REGEX).nullable().optional(),
+    logoUrl: z.string().regex(ORG_IMAGE_URL_REGEX).nullable().optional(),
+    coverUrl: z.string().regex(ORG_IMAGE_URL_REGEX).nullable().optional(),
     websiteUrl: z.string().regex(ORG_HTTPS_URL_REGEX).nullable().optional(),
     contactEmail: z
       .string()
@@ -468,7 +510,7 @@ export const UpdateOrganizationBrandingSchema = z
     loginHeroText: z.string().trim().max(300).nullable().optional(),
     loginBackgroundUrl: z
       .string()
-      .regex(ORG_HTTPS_URL_REGEX)
+      .regex(ORG_IMAGE_URL_REGEX)
       .nullable()
       .optional(),
     theme: ThemeSchema.nullable().optional(),
@@ -908,7 +950,8 @@ export type ListOrganizationsQuery = z.infer<
 
 /**
  * Corps de `POST /v1/organizations` — crée une organisation
- * contribuable.
+ * contribuable avec ses informations fiscales, géographiques et de
+ * contact disponibles dès le démarrage.
  *
  * Le use-case `CreateOrganizationUseCase` effectue ensuite deux INSERT :
  *   - `organizations` (toujours).
@@ -923,6 +966,12 @@ export type ListOrganizationsQuery = z.infer<
  *    toute devise non chargée en base. Au lancement, seule `XAF` est
  *    active (D-019) — le service peut ajouter une validation métier
  *    supplémentaire pour n'autoriser que les devises `is_enabled=true`.
+ *
+ * Les champs de profil, de contact et de branding fournis par le
+ * créateur sont persistés directement dans `organizations`. Les
+ * identifiants d’administration fiscale sont rattachés lors du parcours
+ * de vérification; les données d’audit, de fermeture et de modération
+ * restent contrôlées par le système.
  *
  * ⚠️ **`createDefaultFiscalYear`** (défaut `true` via Zod) : créer un
  *    exercice fiscal pour l'année courante. Passer `false` pour un
@@ -944,13 +993,46 @@ export const CreateOrganizationSchema = z
       .max(250, 'Nom commercial trop long (max 250 caractères)')
       .nullable()
       .optional(),
-    sector: z.string().trim().max(120).nullable().optional(),
+    sector: z
+      .string()
+      .trim()
+      .max(MAX_ORGANIZATION_SECTOR_LENGTH)
+      .nullable()
+      .optional(),
     countryCode: z
       .string()
       .regex(COUNTRY_CODE_REGEX, 'Code pays ISO 3166-1 alpha-2 attendu'),
     region: z.string().trim().max(120).nullable().optional(),
     city: z.string().trim().max(120).nullable().optional(),
     address: z.string().trim().max(500).nullable().optional(),
+    slug: z.string().trim().regex(ORG_SLUG_REGEX).nullable().optional(),
+    websiteUrl: z
+      .string()
+      .trim()
+      .regex(ORG_HTTPS_URL_REGEX)
+      .nullable()
+      .optional(),
+    contactEmail: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(ORG_EMAIL_REGEX)
+      .nullable()
+      .optional(),
+    contactPhone: z.string().regex(ORG_PHONE_E164_REGEX).nullable().optional(),
+    shortDescription: z.string().trim().max(200).nullable().optional(),
+    longDescription: z.string().max(20_000).nullable().optional(),
+    logoUrl: z.string().regex(ORG_IMAGE_URL_REGEX).nullable().optional(),
+    coverUrl: z.string().regex(ORG_IMAGE_URL_REGEX).nullable().optional(),
+    loginHeroText: z.string().trim().max(300).nullable().optional(),
+    loginBackgroundUrl: z
+      .string()
+      .regex(ORG_IMAGE_URL_REGEX)
+      .nullable()
+      .optional(),
+    theme: ThemeSchema.optional(),
+    fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
+    requireDeclarationReview: z.boolean().optional(),
     baseCurrency: z
       .string()
       .regex(/^[A-Z]{3}$/, 'Devise ISO 4217 attendue (3 lettres)'),
@@ -1019,13 +1101,13 @@ export class OrganizationResponse {
   tradeName!: string | null;
 
   /**
-   * Secteur d'activité (texte libre ≤ 120 chars).
+   * Secteurs d'activité sélectionnés.
    */
   @ApiPropertyOptional({
     type: String,
-    description: "Secteur d'activité (texte libre ≤ 120 chars).",
+    description: "Secteurs d'activité sélectionnés.",
     nullable: true,
-    maxLength: 120,
+    maxLength: MAX_ORGANIZATION_SECTOR_LENGTH,
     example: 'Agroalimentaire',
   })
   sector!: string | null;
@@ -1243,29 +1325,31 @@ export class OrganizationResponse {
   slug!: string | null;
 
   /**
-   * URL HTTPS du logo (Supabase Storage). Affiché dans la marketplace et les pages de connexion
+   * URL publique Supabase Storage du logo. Affiché dans la marketplace et les pages de connexion
    * personnalisées.
    */
   @ApiPropertyOptional({
     type: String,
     description:
-      'URL HTTPS du logo (Supabase Storage). Affiché dans la marketplace ' +
+      'URL publique Supabase Storage du logo. Affiché dans la marketplace ' +
       'et les pages de connexion personnalisées.',
     nullable: true,
     format: 'uri',
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   logoUrl!: string | null;
 
   /**
-   * URL HTTPS de l'image de couverture (bannière marketplace + page de connexion).
+   * URL publique Supabase Storage de l'image de couverture (bannière marketplace + page de connexion).
    */
   @ApiPropertyOptional({
     type: String,
     description:
-      "URL HTTPS de l'image de couverture (bannière marketplace + page " +
+      "URL publique Supabase Storage de l'image de couverture (bannière marketplace + page " +
       'de connexion).',
     nullable: true,
     format: 'uri',
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   coverUrl!: string | null;
 
@@ -1343,14 +1427,15 @@ export class OrganizationResponse {
   loginHeroText!: string | null;
 
   /**
-   * URL HTTPS de l'image de fond des pages de connexion/inscription.
+   * URL publique Supabase Storage de l'image de fond des pages de connexion/inscription.
    */
   @ApiPropertyOptional({
     type: String,
     description:
-      "URL HTTPS de l'image de fond des pages de connexion/inscription.",
+      "URL publique Supabase Storage de l'image de fond des pages de connexion/inscription.",
     nullable: true,
     format: 'uri',
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   loginBackgroundUrl!: string | null;
 
@@ -1358,10 +1443,10 @@ export class OrganizationResponse {
     description:
       'Thème JSONB des pages de connexion : couleurs, police, radius. ' +
       'Objet vide `{}` = branding neutre.',
-    type: Object,
+    type: () => ThemeRequest,
     example: { primaryColor: '#2563eb', fontFamily: 'inter' },
   })
-  theme!: Record<string, unknown>;
+  theme!: ThemeDto;
 
   @ApiProperty({
     description:
@@ -1569,26 +1654,28 @@ export class PublicOrganizationSummary {
   })
   displayName!: string;
 
-  /**
-   * URL HTTPS du logo.
-   */
+  /** URL publique Supabase Storage du logo. */
   @ApiPropertyOptional({
     type: String,
-    description: 'URL HTTPS du logo.',
+    description: 'URL publique Supabase Storage du logo.',
     format: 'uri',
     nullable: true,
-    example: 'https://cdn.guc.cm/logos/acme.png',
+    pattern: ORG_IMAGE_URL_REGEX.source,
+    example:
+      'https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440001',
   })
   logoUrl!: string | null;
 
   /**
-   * URL HTTPS de l'image de couverture (bannière).
+   * URL publique Supabase Storage de l'image de couverture (bannière).
    */
   @ApiPropertyOptional({
     type: String,
-    description: "URL HTTPS de l'image de couverture (bannière).",
+    description:
+      "URL publique Supabase Storage de l'image de couverture (bannière).",
     format: 'uri',
     nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   coverUrl!: string | null;
 
@@ -1821,10 +1908,10 @@ export class PublicOrganizationDetails extends PublicOrganizationSummary {
     description:
       'Thème JSONB : { primaryColor?, secondaryColor?, accentColor?, ' +
       'fontFamily?, borderRadius? }. Objet vide `{}` = branding neutre.',
-    type: Object,
+    type: () => ThemeRequest,
     example: { primaryColor: '#2563eb', fontFamily: 'inter' },
   })
-  theme!: Record<string, unknown>;
+  theme!: ThemeDto;
 
   /**
    * Texte d'accroche de la page de connexion.
@@ -1838,13 +1925,15 @@ export class PublicOrganizationDetails extends PublicOrganizationSummary {
   loginHeroText!: string | null;
 
   /**
-   * URL HTTPS de l'image de fond de la page de connexion.
+   * URL publique Supabase Storage de l'image de fond de la page de connexion.
    */
   @ApiPropertyOptional({
     type: String,
-    description: "URL HTTPS de l'image de fond de la page de connexion.",
+    description:
+      "URL publique Supabase Storage de l'image de fond de la page de connexion.",
     format: 'uri',
     nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   loginBackgroundUrl!: string | null;
 
@@ -1902,33 +1991,35 @@ export class PublicOrganizationLookup {
   displayName!: string;
 
   /**
-   * URL HTTPS du logo.
+   * URL publique Supabase Storage du logo.
    */
   @ApiPropertyOptional({
     type: String,
-    description: 'URL HTTPS du logo.',
+    description: 'URL publique Supabase Storage du logo.',
     format: 'uri',
     nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   logoUrl!: string | null;
 
   /**
-   * URL HTTPS de l'image de couverture.
+   * URL publique Supabase Storage de l'image de couverture.
    */
   @ApiPropertyOptional({
     type: String,
-    description: "URL HTTPS de l'image de couverture.",
+    description: "URL publique Supabase Storage de l'image de couverture.",
     format: 'uri',
     nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   coverUrl!: string | null;
 
   @ApiProperty({
     description: 'Thème JSONB de personnalisation CSS.',
-    type: Object,
+    type: () => ThemeRequest,
     example: {},
   })
-  theme!: Record<string, unknown>;
+  theme!: ThemeDto;
 
   /**
    * Texte hero de la page de connexion.
@@ -1941,13 +2032,15 @@ export class PublicOrganizationLookup {
   loginHeroText!: string | null;
 
   /**
-   * URL HTTPS du fond de la page de connexion.
+   * URL publique Supabase Storage du fond de la page de connexion.
    */
   @ApiPropertyOptional({
     type: String,
-    description: 'URL HTTPS du fond de la page de connexion.',
+    description:
+      'URL publique Supabase Storage du fond de la page de connexion.',
     format: 'uri',
     nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   loginBackgroundUrl!: string | null;
 
@@ -2039,14 +2132,14 @@ export class CreateOrganizationRequest {
    */
   @ApiPropertyOptional({
     type: String,
-    description: "Secteur d'activité. `null` si non renseigné.",
+    description: "Secteurs d'activité sélectionnés. `null` si non renseigné.",
     nullable: true,
-    maxLength: 120,
+    maxLength: MAX_ORGANIZATION_SECTOR_LENGTH,
     example: 'Agroalimentaire',
   })
   @IsOptional()
   @IsString()
-  @MaxLength(120)
+  @MaxLength(MAX_ORGANIZATION_SECTOR_LENGTH)
   sector?: string | null;
 
   @ApiProperty({
@@ -2104,6 +2197,170 @@ export class CreateOrganizationRequest {
   @IsString()
   @MaxLength(500)
   address?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Slug URL-safe de l’organisation, généré côté client.',
+    nullable: true,
+    pattern: ORG_SLUG_REGEX.source,
+    minLength: ORG_SLUG_MIN,
+    maxLength: ORG_SLUG_MAX,
+    example: 'acme-cm',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(ORG_SLUG_REGEX)
+  slug?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Site web de l’organisation (URL HTTPS).',
+    nullable: true,
+    pattern: ORG_HTTPS_URL_REGEX.source,
+    example: 'https://acme.cm',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(ORG_HTTPS_URL_REGEX)
+  websiteUrl?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Adresse e-mail de contact de l’organisation.',
+    nullable: true,
+    format: 'email',
+    pattern: ORG_EMAIL_REGEX.source,
+    example: 'contact@acme.cm',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(ORG_EMAIL_REGEX)
+  contactEmail?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Téléphone de contact au format international E.164.',
+    nullable: true,
+    pattern: ORG_PHONE_E164_REGEX.source,
+    example: '+237612345678',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(ORG_PHONE_E164_REGEX)
+  contactPhone?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Présentation courte de l’organisation (200 caractères max).',
+    nullable: true,
+    maxLength: 200,
+    example: 'Distribution de produits agricoles au Cameroun.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  shortDescription?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Présentation détaillée de l’organisation (20 000 caractères max).',
+    nullable: true,
+    maxLength: 20_000,
+    example: 'Acme accompagne les producteurs et distributeurs agricoles.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20_000)
+  longDescription?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'URL publique Supabase Storage du logo (HTTPS hors développement local).',
+    nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
+    example:
+      'https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440001',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(ORG_IMAGE_URL_REGEX)
+  logoUrl?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'URL publique Supabase Storage de la couverture (HTTPS hors développement local).',
+    nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
+    example:
+      'https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440002',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(ORG_IMAGE_URL_REGEX)
+  coverUrl?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Texte d’accueil de la page de connexion (300 caractères max).',
+    nullable: true,
+    maxLength: 300,
+    example: 'Bienvenue chez Acme.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  loginHeroText?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'URL publique Supabase Storage de l’image de fond (HTTPS hors développement local).',
+    nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
+    example:
+      'https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440003',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(ORG_IMAGE_URL_REGEX)
+  loginBackgroundUrl?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Thème visuel de l’organisation.',
+    type: () => ThemeRequest,
+    example: { primaryColor: '#2563eb', fontFamily: 'inter' },
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ThemeRequest)
+  theme?: ThemeDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Mois de début de l’exercice fiscal (1 = janvier, 12 = décembre).',
+    minimum: 1,
+    maximum: 12,
+    example: 1,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  fiscalYearStartMonth?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Exiger une validation par une seconde personne avant l’envoi des déclarations.',
+    default: false,
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  requireDeclarationReview?: boolean;
 
   @ApiProperty({
     description:
@@ -2194,14 +2451,14 @@ export class UpdateOrganizationRequest {
    */
   @ApiPropertyOptional({
     type: String,
-    description: "Secteur d'activité. `null` pour effacer.",
+    description: "Secteurs d'activité sélectionnés. `null` pour effacer.",
     nullable: true,
-    maxLength: 120,
+    maxLength: MAX_ORGANIZATION_SECTOR_LENGTH,
     example: 'Agroalimentaire',
   })
   @IsOptional()
   @IsString()
-  @MaxLength(120)
+  @MaxLength(MAX_ORGANIZATION_SECTOR_LENGTH)
   sector?: string | null;
 
   /**
@@ -2362,7 +2619,8 @@ export class ThemeRequest {
  * Corps OpenAPI de `PATCH /v1/organizations/:id/branding` — miroir de
  * `UpdateOrganizationBrandingSchema`.
  *
- * Toutes les URLs doivent être HTTPS — vérifié par le CHECK DB + Zod.
+ * Le site web doit être HTTPS ; les images utilisent le bucket public
+ * Supabase Storage (HTTPS hors développement local).
  */
 export class UpdateOrganizationBrandingRequest {
   /**
@@ -2383,30 +2641,33 @@ export class UpdateOrganizationBrandingRequest {
   slug?: string | null;
 
   /**
-   * URL HTTPS du logo. `null` pour effacer.
+   * URL publique Supabase Storage du logo.
    */
   @ApiPropertyOptional({
     type: String,
-    description: 'URL HTTPS du logo. `null` pour effacer.',
+    description:
+      'URL publique Supabase Storage du logo (HTTPS hors développement local). `null` pour effacer.',
     format: 'uri',
     nullable: true,
-    example: 'https://cdn.guc.cm/logos/acme.png',
+    example:
+      'https://project-ref.supabase.co/storage/v1/object/public/guc-organization-assets/users/550e8400-e29b-41d4-a716-446655440000/organization-assets/550e8400-e29b-41d4-a716-446655440001',
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   @IsOptional()
-  @IsUrl({ protocols: ['https'] })
+  @Matches(ORG_IMAGE_URL_REGEX)
   logoUrl?: string | null;
 
-  /**
-   * URL HTTPS de l'image de couverture. `null` pour effacer.
-   */
+  /** URL publique Supabase Storage de l'image de couverture. */
   @ApiPropertyOptional({
     type: String,
-    description: "URL HTTPS de l'image de couverture. `null` pour effacer.",
+    description:
+      "URL publique Supabase Storage de l'image de couverture (HTTPS hors développement local). `null` pour effacer.",
     format: 'uri',
     nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   @IsOptional()
-  @IsUrl({ protocols: ['https'] })
+  @Matches(ORG_IMAGE_URL_REGEX)
   coverUrl?: string | null;
 
   /**
@@ -2498,18 +2759,17 @@ export class UpdateOrganizationBrandingRequest {
   @MaxLength(300)
   loginHeroText?: string | null;
 
-  /**
-   * URL HTTPS de l'image de fond de la page de connexion. `null` pour effacer.
-   */
+  /** URL publique Supabase Storage de l'image de fond de la page de connexion. */
   @ApiPropertyOptional({
     type: String,
     description:
-      "URL HTTPS de l'image de fond de la page de connexion. `null` pour effacer.",
+      "URL publique Supabase Storage de l'image de fond (HTTPS hors développement local). `null` pour effacer.",
     format: 'uri',
     nullable: true,
+    pattern: ORG_IMAGE_URL_REGEX.source,
   })
   @IsOptional()
-  @IsUrl({ protocols: ['https'] })
+  @Matches(ORG_IMAGE_URL_REGEX)
   loginBackgroundUrl?: string | null;
 
   @ApiPropertyOptional({

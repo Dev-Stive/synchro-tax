@@ -83,15 +83,6 @@ import { getErrorMessage, toApiError } from '@/lib/api/errors';
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Variables de la mutation — body direct (déjà typé par le contrat).
- *
- * ⚠️ **Pas de wrapper `{ provider, reason }`** — contrairement à
- *    `useOAuthUnlink`, ce hook n'a PAS de champ extra. Le body est
- *    directement `ChangePasswordRequest`.
- */
-export type ChangePasswordVariables = ChangePasswordRequest;
-
-/**
  * Callbacks optionnels passés par le composant appelant.
  */
 export interface UseChangePasswordOptions {
@@ -127,7 +118,7 @@ export interface ChangePasswordResult {
  * Hook de changement / définition de mot de passe.
  *
  * @param options - `{ onSuccess?, onError? }`. Optionnel.
- * @returns `useMutation<ChangePasswordResult, Error, ChangePasswordVariables>`.
+ * @returns `useMutation<ChangePasswordResult, Error, ChangePasswordRequest>`.
  *
  * @example Changer le mot de passe (compte avec password)
  *   ```tsx
@@ -224,7 +215,7 @@ export interface ChangePasswordResult {
  *   ```
  */
 export function useChangePassword(options: UseChangePasswordOptions = {}) {
-  return useMutation<ChangePasswordResult, Error, ChangePasswordVariables>({
+  return useMutation<ChangePasswordResult, Error, ChangePasswordRequest>({
     // ⚠️ **`authApi.changePassword`** — PATCH `/v1/me/password` (direct
     //    backend). Le body est directement `ChangePasswordRequest`.
     mutationFn: (body) => authApi.changePassword(body),

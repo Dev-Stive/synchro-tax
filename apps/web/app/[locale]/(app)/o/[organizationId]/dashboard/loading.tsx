@@ -1,5 +1,6 @@
 // apps/web/app/[locale]/(app)/o/[organizationId]/dashboard/loading.tsx
 import { Skeleton } from '@workspace/ui/components/skeleton';
+import { RouteLoadingState } from '@/components/layout/route-loading-state';
 
 /**
  * Skeleton du dashboard — reproduit la structure des KPI + charts
@@ -8,6 +9,8 @@ import { Skeleton } from '@workspace/ui/components/skeleton';
 export default function DashboardLoading() {
   return (
     <div className="space-y-4 p-4" aria-busy="true" aria-live="polite">
+      <RouteLoadingState variant="inline" />
+
       {/* KPI grid */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (

@@ -22,9 +22,10 @@
  *        par login, lecture pure — hydratation post-login) ;
  *      - `changePassword` (session requise, no cookie modifié) ;
  *      - `register` / `registerByOrg` (aucun cookie) ;
- *      - `verifyContact` (valide OTP, pas de session) ;
+ *      - `Verify` (valide OTP) / `verifyLink` (lien signup),
+ *        tous deux publics et sans session ;
  *      - `passwordResetRequest` / `passwordResetConfirm` ;
- *      - `oauthAuthorizeUrl` (retourne une URL — browser redirect) ;
+ *      - `oauthAuthorizeUrl` (URL du BFF — browser redirect avec device cookie) ;
  *      - `oauthAuthorizeJson` (session requise, popup link) ;
  *      - `oauthLink` / `oauthUnlink` / `listOAuthIdentities`.
  *
@@ -40,9 +41,9 @@
  *    `credentials: 'include'` sur chaque requête.
  *
  * ⚠️ **2 méthodes OAuth authorize distinctes** :
- *      - `oauthAuthorizeUrl(provider, opts?)` — **URL absolue** pour
- *        `window.location.href` (flow login, browser redirect, `@Public`
- *        endpoint) ;
+ *      - `oauthAuthorizeUrl(provider, opts?)` — **URL relative du BFF**
+ *        pour `window.location.href` (flow login, device cookie puis
+ *        redirection vers le endpoint public backend) ;
  *      - `oauthAuthorizeJson(provider)` — **objet `{ authorizationUrl,
  *        state }`** pour la popup link (session requise, POST endpoint
  *        `/v1/me/oauth/:provider/authorize`).
@@ -55,9 +56,9 @@
  *
  * Utilisé par (organisation par sous-dossier — voir `hooks/index.ts`) :
  *
- *   **Auth flow** (`hooks/auth/` — 7 hooks) :
+ *   **Auth flow** (`hooks/auth/`) :
  *   - `hooks/auth/use-login.ts`, `use-register.ts`, `use-mfa-challenge.ts`,
- *     `use-verify-contact.ts`, `use-password-reset.ts`, `use-logout.ts`,
+ *     `use-verify.ts` (OTP + lien signup), `use-password-reset.ts`, `use-logout.ts`,
  *     `use-refresh.ts`, `use-change-password.ts`
  *
  *   **OAuth** (`hooks/oauth/` — 4 hooks) :
@@ -94,6 +95,7 @@ import type {
   OAuthUnlinkResponse,
   PasswordResetConfirmRequest,
   PasswordResetVerifyCodeRequest,
+  AuthVerificationLinkRequest,
   PasswordResetVerifyCodeResponse,
   PasswordResetConfirmResponse,
   PasswordResetRequest,
@@ -104,10 +106,10 @@ import type {
   RegisterRequest,
   RegisterResponse,
   SessionResponseDto,
-  VerifyContactRequest,
-  VerifyContactResendRequest,
-  VerifyContactResendResponse,
-  VerifyContactResponse,
+  VerifyRequest,
+  VerifyResendRequest,
+  VerifyResendResponse,
+  VerifyResponse,
   ConfirmTotpRequest,
   EnrollTotpRequest,
   EnrollTotpResponseDto,
@@ -118,10 +120,15 @@ import type {
   RevokeMfaFactorRequest,
   ChangePasswordResponse,
   OAuthAuthorizationResponse,
+  RequestContactChangeRequest,
+  RequestContactChangeResponse,
+  VerifyContactChangeRequest,
+  VerifyContactChangeResponse,
+  CancelContactChangeRequest,
+  CancelContactChangeResponse,
 } from '@workspace/contracts';
 
 import { http } from '@/lib/api/client';
-import { API } from '@/lib/constants/config';
 import { BFF } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -239,32 +246,111 @@ const AUTH_BACKEND = {
   registerByOrg: (slug: string) => `/v1/auth/register/${encodeURIComponent(slug)}`,
 
   /** `POST /v1/auth/verify` — valide un code OTP. */
-  verifyContact: '/v1/auth/verify',
+  Verify: '/v1/auth/verify',
 
   /**
    * `POST /v1/auth/verify/resend` — renvoie un code OTP
    * `signup` pour un contact déjà en attente de vérification.
    *
-   * ⚠️ **Endpoint à implémenter côté backend** — le frontend est prêt
-   *    (voir `authApi.verifyContactResend`), le backend doit :
-   *      - vérifier qu'un challenge `signup` actif existe pour le contact ;
-   *      - respecter un cooldown 60 s (refus 429 `auth.resend_too_early`) ;
-   *      - régénérer le code (`challenge` recréé) ;
-   *      - envoyer via gateway SMS/email.
+   * ⚠️ **Anti-énumération partielle** — 404 si le contact est inconnu
+   *    ou sans challenge actif. Le cooldown de 60 s renvoie 429
+   *    `auth.resend_too_early`. Un nouveau code est envoyé via le
+   *    gateway du canal concerné.
    */
-  verifyContactResend: '/v1/auth/verify/resend',
+  VerifyResend: '/v1/auth/verify/resend',
+
+  /**
+   * `POST /v1/auth/verify/link` — valide le compte via le
+   * token HMAC cliqué dans le mail de vérification (`/verify?token=…`).
+   *
+   * ⚠️ **`@Public`** — aucune session requise.
+   * ⚠️ **Le token est la preuve** — `challengeId` et `userId` sont
+   *    signés HMAC ; TTL 10 min, aligné sur le challenge `signup`.
+   * ⚠️ **Consommation atomique** — un second clic échoue avec
+   *    `auth.challenge_invalid`.
+   */
+  VerifyLink: '/v1/auth/verify/link',
 
   /** `POST /v1/auth/password-reset/request` — demande reset (anti-énum). */
   passwordResetRequest: '/v1/auth/password-reset/request',
+  /** `POST /v1/auth/verification-link/status` — vérifie un lien sur autre appareil. */
+  verificationLinkStatus: '/v1/auth/verification-link/status',
+
+  // ══════════════════════════════════════════════════════════════════════
+  // CONTACT CHANGE (email / phone) — direct backend
+  // ══════════════════════════════════════════════════════════════════════
+
+  /**
+   * `POST /v1/me/contact-change/request` — **étape 1** (session requise).
+   *
+   * Demande de changement d'email OU de téléphone. Envoie un code
+   * 6 chiffres au **nouveau** contact ET une notification à l'**ancien**
+   * email (avec lien `{{cancelUrl}}` — 24 h de validité).
+   *
+   * ⚠️ **Session requise** — 401 `auth.session_required` sinon.
+   *
+   * ⚠️ **`currentPassword`** — requis si `user.passwordHash !== null`
+   *    (mode CHANGE), interdit sinon (compte OAuth-only).
+   *
+   * ⚠️ **XOR email/phone** — `newEmail` requis si `channel='email'`,
+   *    `newPhoneE164` requis si `channel='phone'`. Le body est une
+   *    discriminated union côté Zod.
+   */
+  requestContactChange: '/v1/me/contact-change/request',
+
+  /**
+   * `POST /v1/me/contact-change/verify` — **étape 2, Mode A**
+   * (session requise).
+   *
+   * Vérifie le code 6 chiffres reçu au nouveau contact, applique
+   * EFFECTIVEMENT le changement, révoque les autres sessions
+   * (la session courante est préservée).
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un rejeu du même code échoue
+   *    avec `auth.challenge_invalid`.
+   *
+   * ⚠️ **Mode A vs Mode B** — cet endpoint (session) préserve la
+   *    session courante. Le Mode B (`verifyContactChangeToken`) révoque
+   *    TOUTES les sessions (device non authentifié).
+   */
+  verifyContactChange: '/v1/me/contact-change/verify',
+
+  /**
+   * `POST /v1/auth/contact-change/verify` — **étape 2, Mode B**
+   * (`@Public` — pas de session).
+   *
+   * Vérifie le `changeToken` HMAC cliqué depuis le mail
+   * `email-change-verify` (ou SMS). Révoque **TOUTES** les sessions
+   * (device non authentifié = sessions suspectes).
+   *
+   * ⚠️ **Aucun cookie** — pas de BFF nécessaire, appel direct.
+   *
+   * ⚠️ **`@Public`** — l'utilisateur peut cliquer depuis un device où
+   *    il n'est pas connecté (lecteur mail mobile, ordinateur partagé).
+   */
+  verifyContactChangeToken: '/v1/auth/contact-change/verify',
+
+  /**
+   * `POST /v1/auth/contact-change/cancel` — **annulation**
+   * (`@Public` — pas de session).
+   *
+   * Annule un changement en attente via le `cancelToken` cliqué depuis
+   * le mail de notification (`email-change-notify`).
+   *
+   * ⚠️ **Idempotent** — un rejeu du même token OU un clic après
+   *    expiration renvoie `{ cancelled: false }` (200 OK, pas d'erreur).
+   *
+   * ⚠️ **`@Public`** — même raison que Mode B.
+   */
+  cancelContactChange: '/v1/auth/contact-change/cancel',
 
   /**
    * `POST /v1/auth/password-reset/resend-code` — renvoie un code
-   * `password_reset` pour un contact déjà en attente.
+   * `password_reset` si le compte et le contact existent.
    *
-   * ⚠️ **Endpoint à implémenter côté backend** — le frontend est prêt.
-   *    Anti-énumération : doit retourner 200 `{ ok: true }` même si
-   *    aucun challenge actif n'existe (idempotent au `request`).
-   *    Cooldown 60 s → 429 `auth.resend_too_early`.
+   * ⚠️ **Anti-énumération stricte** — retourne toujours 200 avec la
+   *    même forme, y compris pour un contact inconnu ou pendant le
+   *    cooldown silencieux de 60 s.
    */
   passwordResetResend: '/v1/auth/password-reset/resend-code',
 
@@ -280,15 +366,45 @@ const AUTH_BACKEND = {
    */
   passwordResetVerifyCode: '/v1/auth/password-reset/verify-code',
 
+  /**
+   * `POST /v1/auth/password-reset/verify-link` (direct) — **étape 2
+   * du flow password-reset, mode lien email**.
+   *
+   * **Cas d'usage** — l'utilisateur reçoit le mail
+   * `password-reset-link` sur son adresse email. Il clique
+   * « Réinitialiser mon mot de passe » → atterrit sur
+   * `/{locale}/password/reset/link?token=…`. La page consomme le
+   * token HMAC et récupère un `resetToken` (même mécanisme que
+   * `passwordResetVerifyCode`).
+   *
+   * ⚠️ **Alternative à `passwordResetVerifyCode`** — le flow par
+   *    code (saisie manuelle 6 chiffres) reste actif. Ce mode lien
+   *    est plus rapide (1 clic, pas de saisie) et couvre le cas
+   *    « lecteur mail mobile, device non connecté ».
+   *
+   * ⚠️ **Retourne le MÊME shape que `passwordResetVerifyCode`** —
+   *    `{ ok: true, resetToken, expiresAt }`. Le frontend peut
+   *    traiter les deux modes de façon transparente après l'appel
+   *    (store session + redirect `/password/new`).
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un 2ᵉ appel avec le même
+   *    token échoue avec `auth.challenge_invalid`. Le `resetToken`
+   *    retourné est le SEUL billet pour l'étape 3
+   *    (`passwordResetConfirm`).
+   *
+   * ⚠️ **Aucun cookie, aucune session** — `@Public`. Le token HMAC
+   *    signé (TTL 10 min, `purpose='password_reset'`) est la preuve
+   *    d'identité.
+   *
+   * ⚠️ **Token dans l'URL** — visible dans l'historique navigateur
+   *    et le Referer. **Compromis accepté** : TTL 10 min, single-use,
+   *    lié à `userId` + `challengeId` (impossible de réutiliser pour
+   *    autre chose). Standard OAuth / magic-link.
+   */
+  passwordResetVerifyLink: '/v1/auth/password-reset/verify-link',
+
   /** `POST /v1/auth/password-reset/confirm` — applique nouveau mdp. */
   passwordResetConfirm: '/v1/auth/password-reset/confirm',
-
-  /**
-   * `GET /v1/auth/oauth/:provider` — initiation **flow login** (302
-   * vers le provider). Consommée par `oauthAuthorizeUrl()` — retourne
-   * une URL absolue que le client utilise dans `window.location.href`.
-   */
-  oauthAuthorize: (provider: OAuthIdentityResponseProvider) => `/v1/auth/oauth/${provider}`,
 
   /**
    * `POST /v1/me/oauth/:provider/authorize` — génère
@@ -352,7 +468,7 @@ export const authApi = {
    *         `auth.user_disabled`), 400, 500.
    */
   login: (body: LoginRequest): Promise<LoginResponse> =>
-    http.post<LoginResponse>(BFF.auth.login, body),
+    http.post<LoginResponse>(BFF.auth.login, body, { timeoutMs: 60_000 }),
 
   /**
    * `POST /api/auth/login/:slug` (BFF) — login org-scoped.
@@ -362,7 +478,7 @@ export const authApi = {
    * (inclut `organization`, `isStaff`, `isCustomer`, `needsOnboarding`).
    *
    * ⚠️ **`needsOnboarding`** — `true` si ni staff ni client de l'org.
-   *    Le hook `use-login` redirige alors vers `/me/organizations`.
+   *    Le hook `use-login` redirige alors vers `/dashboard`.
    *
    * @param slug Slug d'organisation (URL-safe).
    * @param body `{ email, password }` ou `{ phoneE164, password }`.
@@ -371,7 +487,9 @@ export const authApi = {
    *         401 (`auth.mfa_required`), 403.
    */
   loginByOrg: (slug: string, body: LoginRequest): Promise<LoginWithOrganizationResponse> =>
-    http.post<LoginWithOrganizationResponse>(BFF.auth.loginByOrg(slug), body),
+    http.post<LoginWithOrganizationResponse>(BFF.auth.loginByOrg(slug), body, {
+      timeoutMs: 60_000,
+    }),
 
   // ══════════════════════════════════════════════════════════════════════════
   // ME / PROFILE (direct backend — session déjà posée par login)
@@ -486,7 +604,7 @@ export const authApi = {
    * `POST /v1/auth/register` (direct) — inscription générique.
    *
    * ⚠️ **Pas de cookie** — compte en `pending_verification`. Le client
-   *    doit `verifyContact` puis `login`.
+   *    doit `Verify` puis `login`.
    *
    * @param body `{ fullName, email?, phoneE164?, password, locale, acceptedConsents }`.
    * @returns `RegisterResponse` (`{ user, challenges? }`).
@@ -692,22 +810,39 @@ export const authApi = {
    *    `auth.challenge_invalid` qu'un code faux.
    *
    * @param body `{ email?, phoneE164?, code }` (XOR email/phone).
-   * @returns `VerifyContactResponse`.
+   * @returns `VerifyResponse`.
    * @throws `ApiError` — 400 (`auth.challenge_invalid`,
    *         `auth.challenge_expired`, `auth.challenge_attempts_exceeded`,
    *         `auth.challenge_wrong_purpose`).
    */
-  verifyContact: (body: VerifyContactRequest): Promise<VerifyContactResponse> =>
-    http.post<VerifyContactResponse>(AUTH_BACKEND.verifyContact, body),
+  Verify: (body: VerifyRequest): Promise<VerifyResponse> =>
+    http.post<VerifyResponse>(AUTH_BACKEND.Verify, body),
+
+  /**
+   * `POST /v1/auth/verify/link` (direct) — valide le compte
+   * via le token HMAC à usage unique du lien `/verify?token=…`.
+   *
+   * Diffère de `Verify()` : aucun code OTP ni session n'est
+   * nécessaire. Le token prouve la possession du lien ; le challenge
+   * signup est consommé atomiquement.
+   *
+   * ⚠️ Le token est visible dans l'historique et le referer ; il est
+   *    toutefois lié au challenge signup, à usage unique et valide
+   *    pendant 10 minutes.
+   *
+   * @param body — `{ token: string }` extrait de `?token=…`.
+   * @returns `VerifyResponse` — `{ verified, userId, alreadyActive, channel }`.
+   * @throws `ApiError` — 400 (`auth.challenge_invalid`).
+   */
+  VerifyLink: (body: AuthVerificationLinkRequest): Promise<VerifyResponse> =>
+    http.post<VerifyResponse>(AUTH_BACKEND.VerifyLink, body),
 
   /**
    * `POST /v1/auth/verify/resend` — renvoie un nouveau code
    * `signup` pour un contact en attente.
    *
-   * **Backend à implémenter** (voir JSDoc `AUTH_BACKEND.verifyContactResend`).
-   * En attendant, le hook `useVerifyContactResend` (à créer côté
-   * hooks) retournera 501/404 — le bouton "Renvoyer" du form
-   * affichera une erreur claire.
+   * Endpoint backend implémenté; le flow de vérification utilise ce
+   * hook pour obtenir un nouveau code.
    *
    * @param body `{ email? , phoneE164? }` (XOR).
    * @returns `{ ok: true, resendAvailableAt: string }` — nouvelle
@@ -715,8 +850,8 @@ export const authApi = {
    * @throws `ApiError` — 400 (XOR), 404 (`auth.no_active_challenge`),
    *         429 (`auth.resend_too_early`), 5xx.
    */
-  verifyContactResend: (body: VerifyContactResendRequest): Promise<VerifyContactResendResponse> =>
-    http.post<VerifyContactResendResponse>(AUTH_BACKEND.verifyContactResend, body),
+  VerifyResend: (body: VerifyResendRequest): Promise<VerifyResendResponse> =>
+    http.post<VerifyResendResponse>(AUTH_BACKEND.VerifyResend, body),
 
   // ══════════════════════════════════════════════════════════════════════════
   // PASSWORD RESET (direct backend — pas de cookie)
@@ -725,25 +860,35 @@ export const authApi = {
   /**
    * `POST /v1/auth/password-reset/request` (direct) — demande reset.
    *
-   * **Anti-énumération stricte** — TOUJOURS `200 { ok: true }`.
+   * **Anti-énumération stricte** — toujours 200 avec la même forme et
+   * les échéances du code et du cooldown. Un compte en attente reçoit
+   * d’abord un code de vérification de contact.
    *
    * @param body `{ email?, phoneE164? }` (XOR email/phone).
-   * @returns `PasswordResetRequestResponse` (`{ ok: true }`).
+   * @returns `PasswordResetRequestResponse` avec `challengeExpiresAt`
+   *   et `resendAvailableAt`.
    */
   passwordResetRequest: (body: PasswordResetRequest): Promise<PasswordResetRequestResponse> =>
     http.post<PasswordResetRequestResponse>(AUTH_BACKEND.passwordResetRequest, body),
 
   /**
+   * Consulte l'événement de validation associé au watchId opaque retourné
+   * par la demande de code. La réponse ne contient que `{ verified }`.
+   */
+  verificationLinkStatus: (body: { watchId: string }): Promise<{ verified: boolean }> =>
+    http.post<{ verified: boolean }>(AUTH_BACKEND.verificationLinkStatus, body),
+
+  /**
    * `POST /v1/auth/password-reset/resend-code` — renvoie un nouveau
-   * code `password_reset`.
+   * code de vérification si le compte est en attente, ou un code
+   * `password_reset` si le compte actif et le contact sont vérifiés.
    *
-   * **Backend à implémenter** (voir JSDoc `AUTH_BACKEND.passwordResetResend`).
    * Anti-énumération : 200 `{ ok: true }` même si aucun challenge
-   * actif n'existe.
+   * actif n'existe ou pendant le cooldown silencieux.
    *
    * @param body `{ email? , phoneE164? }` (XOR).
-   * @returns `{ ok: true, resendAvailableAt: string }`.
-   * @throws `ApiError` — 400 (XOR), 429 (`auth.resend_too_early`), 5xx.
+   * @returns `{ ok: true, challengeExpiresAt, resendAvailableAt }`.
+   * @throws `ApiError` — 400 (XOR), 5xx.
    */
   passwordResetResend: (body: PasswordResetRequest): Promise<PasswordResetResendResponse> =>
     http.post<PasswordResetResendResponse>(AUTH_BACKEND.passwordResetResend, body),
@@ -776,6 +921,50 @@ export const authApi = {
     http.post<PasswordResetVerifyCodeResponse>(AUTH_BACKEND.passwordResetVerifyCode, body),
 
   /**
+   * `POST /v1/auth/password-reset/verify-link` (direct) — vérifie le
+   * token HMAC cliqué depuis le mail `password-reset-link` et
+   * retourne un `resetToken` à utiliser à l'étape 3.
+   *
+   * **Séquence complète** :
+   *   1. Étape 1bis (backend) — mail `password-reset-link` envoyé au
+   *      user avec `{{resetUrl}}` = `/{locale}/password/reset/link?token=…`.
+   *   2. **Ce endpoint** — consomme le token, émet le `resetToken`.
+   *   3. Étape 3 — `passwordResetConfirm({ resetToken, newPassword })`.
+   *
+   * ⚠️ **Différence avec `passwordResetVerifyCode`** :
+   *      - `passwordResetVerifyCode` — le user TAPE le code 6 chiffres
+   *        (form `/password/reset`).
+   *      - `passwordResetVerifyLink` — le user CLIQUE le lien du mail
+   *        (page `/password/reset/link?token=…`). Le token est déjà
+   *        dans l'URL, pas de form.
+   *
+   * ⚠️ **Consomme le challenge** — un rejeu du même token échoue
+   *    (`auth.challenge_invalid`). Le frontend doit immédiatement
+   *    utiliser le `resetToken` retourné (store session + redirect).
+   *
+   * ⚠️ **Anti-énumération** — token invalide, expiré, déjà consommé,
+   *    ou purpose incorrect → tous `400 auth.challenge_invalid`.
+   *    Aucun message ne doit distinguer les cas (défense contre le
+   *    timing / l'oracle).
+   *
+   * ⚠️ **`retry: 0`** côté React Query (configuré dans le hook) — le
+   *    token est single-use. Un retry après succès échouerait à
+   *    cause de la consommation.
+   *
+   * @param body — `{ token: string }` (extrait du query `?token=…`).
+   * @returns `{ ok: true, resetToken, expiresAt }` — même shape que
+   *          `passwordResetVerifyCode`, prêt à transmettre à
+   *          `passwordResetConfirm`.
+   * @throws `ApiError` — 400 (`auth.challenge_invalid`,
+   *   `auth.challenge_attempts_exceeded`, `auth.challenge_wrong_purpose`),
+   *   5xx.
+   */
+  passwordResetVerifyLink: (
+    body: AuthVerificationLinkRequest,
+  ): Promise<PasswordResetVerifyCodeResponse> =>
+    http.post<PasswordResetVerifyCodeResponse>(AUTH_BACKEND.passwordResetVerifyLink, body),
+
+  /**
    * `POST /v1/auth/password-reset/confirm` (direct) — applique reset.
    *
    * Vérifie le code + politique sur `newPassword`.
@@ -792,11 +981,137 @@ export const authApi = {
     http.post<PasswordResetConfirmResponse>(AUTH_BACKEND.passwordResetConfirm, body),
 
   // ══════════════════════════════════════════════════════════════════════════
+  // CONTACT CHANGE (email / phone) — 3 étapes + cancel
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * `POST /v1/me/contact-change/request` (direct) — **étape 1**.
+   *
+   * Demande de changement d'email ou de téléphone. Envoie un code
+   * 6 chiffres au nouveau contact + une notification à l'ancien email
+   * (lien `cancelUrl` 24 h). Le changement n'est PAS encore effectif —
+   * il faut passer par `VerifyContactChange` (Mode A) ou
+   * `verifyContactChangeByToken` (Mode B).
+   *
+   * ⚠️ **Session requise** — 401 `auth.session_required` sinon.
+   *
+   * ⚠️ **`currentPassword`** — requis si le compte a un password
+   *    (mode CHANGE), interdit sur compte OAuth-only (mode SET).
+   *    Un password incorrect renvoie 401 `auth.invalid_credentials`.
+   *
+   * ⚠️ **Unicité re-vérifiée** — 409 `auth.email_taken` /
+   *    `auth.phone_taken` si la valeur est déjà utilisée par un autre
+   *    compte (même course résolue par contrainte UNIQUE backend).
+   *
+   * @param body — discriminated union sur `channel` :
+   *   - `{ channel: 'email', newEmail: string, currentPassword?: string }`
+   *   - `{ channel: 'phone', newPhoneE164: string, currentPassword?: string }`
+   * @returns `{ ok: true, channel, expiresAt, resendAvailableAt }`.
+   * @throws `ApiError` — 400 (`auth.password_required`,
+   *         `auth.password_unexpected`, `auth.contact_unchanged`,
+   *         `auth.contact_value_missing`), 401 (`auth.invalid_credentials`),
+   *         409 (`auth.email_taken`, `auth.phone_taken`), 500.
+   */
+  requestContactChange: (
+    body: RequestContactChangeRequest,
+  ): Promise<RequestContactChangeResponse> =>
+    http.post<RequestContactChangeResponse>(AUTH_BACKEND.requestContactChange, body),
+
+  /**
+   * `POST /v1/me/contact-change/verify` (direct) — **étape 2, Mode A**.
+   *
+   * Vérifie le code 6 chiffres reçu au nouveau contact ET applique
+   * EFFECTIVEMENT le changement. Révoque les AUTRES sessions — la
+   * session courante est préservée (le user est déjà authentifié sur
+   * ce device de confiance).
+   *
+   * ⚠️ **Session requise** — 401 `auth.session_required` sinon.
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un rejeu du même code échoue
+   *    avec `auth.challenge_invalid`. Le user doit refaire une demande
+   *    (`requestContactChange`).
+   *
+   * ⚠️ **Anti-énumération** — `challenge_invalid`, `challenge_expired`,
+   *    `challenge_wrong_purpose` renvoient tous `auth.challenge_invalid`.
+   *
+   * ⚠️ **Ne PAS envoyer `changeToken`** — cet endpoint (Mode A) exige
+   *    `code`. Le Mode B est `verifyContactChangeByToken`.
+   *
+   * @param body — `{ code: string }` (6 chiffres). Le champ `changeToken`
+   *   doit être OMIS.
+   * @returns `{ ok: true, channel, newValue, changedAt }`.
+   * @throws `ApiError` — 400 (`auth.challenge_invalid`,
+   *         `auth.challenge_attempts_exceeded`), 401
+   *         (`auth.session_required`), 500.
+   */
+  verifyContactChange: (body: VerifyContactChangeRequest): Promise<VerifyContactChangeResponse> =>
+    http.post<VerifyContactChangeResponse>(AUTH_BACKEND.verifyContactChange, body),
+
+  /**
+   * `POST /v1/auth/contact-change/verify` (direct) — **étape 2, Mode B**
+   * (token, `@Public`).
+   *
+   * Vérifie le `changeToken` HMAC cliqué depuis le mail
+   * `email-change-verify` (ou SMS). Révoque **TOUTES** les sessions —
+   * le device qui clique n'est pas authentifié, toutes les sessions
+   * sont suspectes (compromission potentielle). Re-login requis.
+   *
+   * ⚠️ **Aucune session requise** — endpoint `@Public`. Le token HMAC
+   *    (TTL 15 min, signé) est la preuve d'identité.
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un rejeu du même token échoue
+   *    avec `auth.challenge_invalid`.
+   *
+   * ⚠️ **Anti-énumération** — token invalide/expiré/purpose incorrect
+   *    → `auth.change_token_invalid`. Challenge consommé/expiré/mismatch
+   *    → `auth.challenge_invalid`.
+   *
+   * ⚠️ **Ne PAS envoyer `code`** — cet endpoint (Mode B) exige
+   *    `changeToken`. Le Mode A est `verifyContactChange`.
+   *
+   * @param body — `{ changeToken: string }`. Le champ `code` doit être OMIS.
+   * @returns `{ ok: true, channel, newValue, changedAt }`.
+   * @throws `ApiError` — 400 (`auth.change_token_invalid`,
+   *         `auth.challenge_invalid`), 500.
+   */
+  verifyContactChangeByToken: (
+    body: VerifyContactChangeRequest,
+  ): Promise<VerifyContactChangeResponse> =>
+    http.post<VerifyContactChangeResponse>(AUTH_BACKEND.verifyContactChangeToken, body),
+
+  /**
+   * `POST /v1/auth/contact-change/cancel` (direct) — **annulation**
+   * (`@Public`).
+   *
+   * Annule un changement en attente via le `cancelToken` cliqué depuis
+   * le mail de notification envoyé à l'ANCIEN contact
+   * (`email-change-notify` / `phone-change-notify`).
+   *
+   * ⚠️ **Idempotent** — un rejeu du même token OU un clic après
+   *    expiration renvoie `{ ok: true, cancelled: false }` (200 OK,
+   *    pas d'erreur). L'utilisateur ne doit PAS voir un message
+   *    d'erreur pour une annulation déjà effective ou expirée.
+   *
+   * ⚠️ **Seul cas d'erreur** — `auth.cancel_token_invalid` (token
+   *    corrompu / expiré / purpose incorrect) → 400.
+   *
+   * ⚠️ **Pas de notification post-annulation** — le user qui vient
+   *    d'annuler SAIT qu'il a annulé (page de confirmation).
+   *
+   * @param body — `{ cancelToken: string }`.
+   * @returns `{ ok: true, cancelled: boolean }` — `cancelled: true`
+   *   si un changement a été annulé, `false` sinon.
+   * @throws `ApiError` — 400 (`auth.cancel_token_invalid`).
+   */
+  cancelContactChange: (body: CancelContactChangeRequest): Promise<CancelContactChangeResponse> =>
+    http.post<CancelContactChangeResponse>(AUTH_BACKEND.cancelContactChange, body),
+
+  // ══════════════════════════════════════════════════════════════════════════
   // OAUTH (mixte — URL redirect / JSON popup / direct link-unlink-list)
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Construit l'**URL d'autorisation OAuth flow LOGIN** — à passer à
+   * Construit l'URL BFF d'autorisation OAuth LOGIN — à passer à
    * `window.location.href` (browser redirect, PAS un fetch).
    *
    * ⚠️ **Ne PAS utiliser `http`** — le flow login est une navigation
@@ -805,14 +1120,14 @@ export const authApi = {
    *    navigation réelle.
    *
    * ⚠️ **Différent de `oauthAuthorizeJson()`** :
-   *      - `oauthAuthorizeUrl()` — URL absolue, redirect plein écran,
-   *        endpoint `@Public()`, flow login ;
+   *      - `oauthAuthorizeUrl()` — URL BFF, redirect plein écran,
+   *        crée/persiste le device cookie puis initie le flow login ;
    *      - `oauthAuthorizeJson()` — objet JSON, popup, session
    *        requise, flow link.
    *
    * @param provider Nom du provider (`'google' | 'facebook' | 'apple'`).
    * @param opts Optionnel — `{ org?: string }` pour login org-scoped.
-   * @returns URL absolue (`https://api.guc.cm/v1/auth/oauth/google`).
+   * @returns URL BFF relative (`/api/auth/oauth/google`).
    *
    * @example
    *   <button onClick={() => {
@@ -825,7 +1140,7 @@ export const authApi = {
     provider: OAuthIdentityResponseProvider,
     opts: OAuthAuthorizeOptions = {},
   ): string => {
-    const path = `${API.url}${AUTH_BACKEND.oauthAuthorize(provider)}`;
+    const path = BFF.auth.oauthAuthorize(provider);
     const query = new URLSearchParams();
     if (opts.org) query.set('org', opts.org);
     if (opts.locale) query.set('locale', opts.locale);

@@ -102,6 +102,8 @@ export class MyOrganizationsService {
       status: row.status,
       joinedAt: row.joinedAt.toISOString(),
       roleCode: row.roleCode,
+      details: row.details,
+      overview: row.overview,
     };
   }
 }

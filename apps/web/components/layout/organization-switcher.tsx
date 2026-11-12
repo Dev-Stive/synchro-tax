@@ -37,7 +37,7 @@
  *    dans le contrat actuel. Le composant détecte l'org active depuis
  *    `usePathname()` : si le pathname matche `/o/:orgId/...`, cette
  *    org est marquée `active` (checkmark). Si aucun match (page
- *    `/me/*`, `/platform/*`, `/marketplace`…), aucune org n'est
+ *    `/me/*`, `/admin/*`, `/marketplace`…), aucune org n'est
  *    active (aucun checkmark).
  *
  * ⚠️ **Avatars — fallback initials** — `MyOrganizationItemDto` ne
@@ -66,7 +66,7 @@
  *    un Sheet parent.
  *
  * ⚠️ **« Créer une organisation »** — lien vers
- *    `/me/organizations/new`. Visible uniquement si
+ *    `/dashboard/new`. Visible uniquement si
  *    `showCreateButton` (défaut `true`). Positionné sous un
  *    séparateur, style discret (`text-muted-foreground`).
  *
@@ -110,7 +110,7 @@
 
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, type MouseEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 import type { MyOrganizationItemDto, MyOrganizationItemDtoKind } from '@workspace/contracts';
@@ -125,10 +125,14 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
-import { Link, usePathname } from '@/i18n/navigation';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/providers/auth-provider';
+import { getErrorMessage, toApiError } from '@/lib/api/errors';
+import { setCurrentSessionOrganization } from '@/features/me/organizations/client-api';
+import { organizationPath } from '@/lib/utils/organization-path';
+import { dashboardPaths } from '@/lib/constants/routes';
 import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
-import { Button } from '@workspace/ui/components/button';
+import { buttonVariants } from '@workspace/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -140,6 +144,7 @@ import {
 } from '@workspace/ui/components/dropdown-menu';
 import { cn } from '@workspace/ui/lib/utils';
 import { useIsMobile } from '@/lib/hooks/use-media-query';
+import { toast } from '@workspace/ui/components/toast';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -301,8 +306,9 @@ export function OrganizationSwitcher({
   className,
   contentClassName,
 }: OrganizationSwitcherProps) {
-  const { session } = useAuth();
+  const { session, setSession } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const t = useTranslations('organizations');
   const isMinimal = variant === 'minimal';
   const isSidebar = context === 'sidebar';
@@ -312,7 +318,16 @@ export function OrganizationSwitcher({
 
   // ── Orgs depuis la session ───────────────────────────────────────
   const orgs = session?.organizations ?? [];
-  const currentOrgId = extractOrgIdFromPathname(pathname);
+
+  const portalOrganizationId = pathname.startsWith('/portal/')
+    ? orgs.find((organization) => organization.slug === pathname.split('/')[2])?.id
+    : undefined;
+  const currentOrgId =
+    extractOrgIdFromPathname(pathname) ??
+    portalOrganizationId ??
+    session?.currentOrganizationId ??
+    undefined;
+  const [savingOrganizationId, setSavingOrganizationId] = useState<string | null>(null);
 
   // ── Groupes par kind ─────────────────────────────────────────────
   const { staffOrgs, clientOrgs, activeOrg } = useMemo(() => {
@@ -337,26 +352,53 @@ export function OrganizationSwitcher({
 
   // ── Résolution href ──────────────────────────────────────────────
   const resolveHref = (org: MyOrganizationItemDto): string =>
-    getOrgHref ? getOrgHref(org) : `/o/${org.id}/dashboard`;
+    getOrgHref ? getOrgHref(org) : organizationPath(org);
+
+  const selectOrganization = async (
+    event: MouseEvent<HTMLAnchorElement>,
+    organization: MyOrganizationItemDto,
+  ) => {
+    event.preventDefault();
+    if (savingOrganizationId) return;
+
+    setSavingOrganizationId(organization.id);
+    try {
+      const updatedSession = await setCurrentSessionOrganization(organization.id);
+      if (session) {
+        setSession({ ...session, currentOrganizationId: updatedSession.organizationId });
+      }
+      onOrgSelect?.(organization);
+      router.push(resolveHref(organization));
+    } catch (error) {
+      toast.add({
+        type: 'error',
+        description: getErrorMessage(toApiError(error)),
+      });
+    } finally {
+      setSavingOrganizationId(null);
+    }
+  };
 
   // ── Fallback si aucune org ──────────────────────────────────────
   if (orgs.length === 0) {
     return (
-      <Button
-        variant="outline"
-        className={cn('w-full justify-start gap-2 text-sm', className)}
-        render={<Link href="/me/organizations/new" />}
+      <Link
+        href={dashboardPaths.newOrganization}
+        className={buttonVariants({
+          variant: 'outline',
+          className: cn('w-full justify-start gap-2 text-sm', className),
+        })}
       >
         <HugeiconsIcon icon={PlusSignIcon} className="size-4" aria-hidden />
         Créer une organisation
-      </Button>
+      </Link>
     );
   }
 
   // ── Trigger ─────────────────────────────────────────────────────
   const triggerInner = (
     <>
-      <Avatar className={isSidebar ? 'size-9' : 'size-8'}>
+      <Avatar className={isSidebar ? 'size-10' : 'size-9'}>
         {resolveLogoUrl(activeOrg ?? staffOrgs[0] ?? clientOrgs[0]!) ? (
           <AvatarImage
             src={resolveLogoUrl(activeOrg ?? staffOrgs[0] ?? clientOrgs[0]!)!}
@@ -375,14 +417,15 @@ export function OrganizationSwitcher({
       </Avatar>
       {!isMinimal && (
         <div className="grid min-w-0 flex-1 text-left leading-tight">
-          <span className="truncate text-sm font-semibold">
+          <span className="truncate text-base font-semibold">
             {activeOrg?.displayName ??
               staffOrgs[0]?.displayName ??
               clientOrgs[0]?.displayName ??
               'Organisation'}
           </span>
           {activeOrg && (
-            <span className="text-muted-foreground truncate text-xs">
+            <span className="text-muted-foreground truncate text-sm">
+              {KIND_ICON[activeOrg.kind]}
               {KIND_LABEL[activeOrg.kind]}
             </span>
           )}
@@ -399,27 +442,18 @@ export function OrganizationSwitcher({
   );
 
   // ── Trigger selon contexte ─────────────────────────────────────
-  const trigger = isSidebar ? (
-    <Button
-      type="button"
-      variant="ghost"
-      className={cn(
-        'data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-14 w-full justify-start gap-2',
-        className,
-      )}
-    >
-      {triggerInner}
-    </Button>
-  ) : (
-    <Button
-      variant="outline"
-      className={cn(isMinimal ? 'size-10 p-0' : 'h-12 gap-2 px-3 text-sm font-medium', className)}
-      title={isMinimal ? (activeOrg?.displayName ?? 'Organisation') : undefined}
-      aria-label={isMinimal ? `Organisation : ${activeOrg?.displayName ?? 'aucune'}` : undefined}
-    >
-      {triggerInner}
-    </Button>
-  );
+  const triggerClassName = isSidebar
+    ? buttonVariants({
+        variant: 'ghost',
+        className: cn(
+          'data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-14 w-full justify-start gap-2',
+          className,
+        ),
+      })
+    : buttonVariants({
+        variant: 'outline',
+        className: cn(isMinimal ? 'size-10 p-0' : 'h-12 gap-2 px-3 text-sm font-medium', className),
+      });
 
   // ══════════════════════════════════════════════════════════════════
   // RENDER ITEM
@@ -429,11 +463,14 @@ export function OrganizationSwitcher({
     const logoUrl = resolveLogoUrl(org);
     return (
       <DropdownMenuItem
-        key={org.id}
-        render={<Link href={resolveHref(org)} onClick={() => onOrgSelect?.(org)} />}
-        className="gap-3 p-2.5 text-sm"
+        key={`${org.id}-${org.kind}`}
+        disabled={savingOrganizationId !== null}
+        render={
+          <Link href={resolveHref(org)} onClick={(event) => void selectOrganization(event, org)} />
+        }
+        className="gap-3 p-3 text-base"
       >
-        <Avatar className="size-8">
+        <Avatar className="size-9">
           {logoUrl ? (
             <AvatarImage src={logoUrl} alt={org.displayName} />
           ) : (
@@ -443,7 +480,7 @@ export function OrganizationSwitcher({
           )}
         </Avatar>
         <div className="grid min-w-0 flex-1 leading-tight">
-          <span className="truncate text-sm font-medium">{org.displayName}</span>
+          <span className="truncate text-base font-medium">{org.displayName}</span>
           <span className="text-muted-foreground truncate text-xs">{org.slug}</span>
         </div>
         {isActive && (
@@ -458,7 +495,14 @@ export function OrganizationSwitcher({
   // ══════════════════════════════════════════════════════════════════
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={trigger} />
+      <DropdownMenuTrigger
+        type="button"
+        className={triggerClassName}
+        title={isMinimal ? (activeOrg?.displayName ?? 'Organisation') : undefined}
+        aria-label={isMinimal ? `Organisation : ${activeOrg?.displayName ?? 'aucune'}` : undefined}
+      >
+        {triggerInner}
+      </DropdownMenuTrigger>
 
       <DropdownMenuContent
         side={isSidebar && !isMobile ? 'right' : 'bottom'}
@@ -507,10 +551,12 @@ export function OrganizationSwitcher({
         {/* ── Groupe : Espaces de travail (staff) ──────────────── */}
         {staffOrgs.length > 0 && (
           <>
-            <DropdownMenuLabel className="text-muted-foreground text-[11px] uppercase tracking-wider">
-              {t.has('workspaces') ? t('workspaces') : 'Espaces de travail'}
-            </DropdownMenuLabel>
-            <DropdownMenuGroup>{staffOrgs.map(renderOrg)}</DropdownMenuGroup>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-muted-foreground text-[11px] uppercase tracking-wider">
+                {t.has('workspaces') ? t('workspaces') : 'Espaces de travail'}
+              </DropdownMenuLabel>
+              {staffOrgs.map(renderOrg)}
+            </DropdownMenuGroup>
           </>
         )}
 
@@ -518,10 +564,12 @@ export function OrganizationSwitcher({
         {clientOrgs.length > 0 && (
           <>
             {staffOrgs.length > 0 && <DropdownMenuSeparator className="my-2" />}
-            <DropdownMenuLabel className="text-muted-foreground text-[11px] uppercase tracking-wider">
-              {t.has('clientSpaces') ? t('clientSpaces') : 'Espaces clients'}
-            </DropdownMenuLabel>
-            <DropdownMenuGroup>{clientOrgs.map(renderOrg)}</DropdownMenuGroup>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-muted-foreground text-[11px] uppercase tracking-wider">
+                {t.has('clientSpaces') ? t('clientSpaces') : 'Espaces clients'}
+              </DropdownMenuLabel>
+              {clientOrgs.map(renderOrg)}
+            </DropdownMenuGroup>
           </>
         )}
 
@@ -530,7 +578,7 @@ export function OrganizationSwitcher({
           <>
             <DropdownMenuSeparator className="my-2" />
             <DropdownMenuItem
-              render={<Link href="/me/organizations/new" />}
+              render={<Link href={dashboardPaths.newOrganization} />}
               className="text-muted-foreground gap-3 p-2.5 text-sm"
             >
               <div className="border-border flex size-8 items-center justify-center rounded-md border border-dashed">

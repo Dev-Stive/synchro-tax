@@ -155,6 +155,8 @@ interface Harness {
     };
     consents: { recordCurrentConsents: ReturnType<typeof vi.fn> };
     sessions: { createForUser: ReturnType<typeof vi.fn> };
+    devices: { ensureForLogin: ReturnType<typeof vi.fn> };
+    welcomeEmails: { enqueueAsSystem: ReturnType<typeof vi.fn> };
     orgs: { findBySlug: ReturnType<typeof vi.fn> };
     memberships: { findByOrgAndUser: ReturnType<typeof vi.fn> };
     parties: { findByOrgAndUser: ReturnType<typeof vi.fn> };
@@ -218,6 +220,13 @@ function createHarness(): Harness {
         session: makeSessionDto(),
       }),
     },
+    devices: {
+      ensureForLogin: vi.fn().mockResolvedValue({
+        deviceId: null,
+        isNew: false,
+      }),
+    },
+    welcomeEmails: { enqueueAsSystem: vi.fn().mockResolvedValue(true) },
     orgs: { findBySlug: vi.fn() },
     memberships: { findByOrgAndUser: vi.fn().mockResolvedValue(null) },
     parties: { findByOrgAndUser: vi.fn().mockResolvedValue(null) },
@@ -241,6 +250,9 @@ function createHarness(): Harness {
     mocks.providers.google as never,
     mocks.providers.facebook as never,
     mocks.providers.apple as never,
+    { send: vi.fn(), commonText: vi.fn(() => 'inconnu') } as never,
+    mocks.devices as never,
+    mocks.welcomeEmails as never,
   );
 
   return { useCase, mocks };
@@ -270,7 +282,12 @@ describe('OAuthCallbackUseCase', () => {
       });
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(ServiceUnavailableException);
@@ -289,7 +306,12 @@ describe('OAuthCallbackUseCase', () => {
       h.mocks.providers.google.isEnabled.mockReturnValue(false);
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(NotFoundException);
@@ -307,7 +329,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(BadRequestException);
@@ -331,7 +358,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(BadRequestException);
@@ -352,7 +384,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       await expect(
-        h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP),
+        h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -367,7 +404,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       await expect(
-        h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP),
+        h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -382,7 +424,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(BadGatewayException);
@@ -404,7 +451,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(BadGatewayException);
@@ -420,7 +472,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(UnprocessableEntityException);
@@ -439,7 +496,12 @@ describe('OAuthCallbackUseCase', () => {
       );
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(UnprocessableEntityException);
@@ -472,8 +534,7 @@ describe('OAuthCallbackUseCase', () => {
       const result = await h.useCase.execute(
         ANON_CTX,
         'google',
-        'code',
-        'state',
+        { code: 'code', state: 'state' },
         HTTP,
       );
 
@@ -512,8 +573,7 @@ describe('OAuthCallbackUseCase', () => {
       const result = await h.useCase.execute(
         ANON_CTX,
         'google',
-        'code',
-        'state',
+        { code: 'code', state: 'state' },
         HTTP,
       );
 
@@ -536,7 +596,12 @@ describe('OAuthCallbackUseCase', () => {
         .mockResolvedValueOnce(makeUserRow({ status: 'locked' }));
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(ForbiddenException);
@@ -553,7 +618,12 @@ describe('OAuthCallbackUseCase', () => {
       h.mocks.users.findByIdSystem.mockReset().mockResolvedValueOnce(null);
 
       try {
-        await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+        await h.useCase.execute(
+          ANON_CTX,
+          'google',
+          { code: 'code', state: 'state' },
+          HTTP,
+        );
         expect.fail('should have thrown');
       } catch (err) {
         expect(err).toBeInstanceOf(NotFoundException);
@@ -571,8 +641,7 @@ describe('OAuthCallbackUseCase', () => {
       const result = await h.useCase.execute(
         ANON_CTX,
         'google',
-        'code',
-        'state',
+        { code: 'code', state: 'state' },
         HTTP,
       );
 
@@ -590,8 +659,7 @@ describe('OAuthCallbackUseCase', () => {
       const result = await h.useCase.execute(
         ANON_CTX,
         'google',
-        'code',
-        'state',
+        { code: 'code', state: 'state' },
         HTTP,
       );
 
@@ -622,8 +690,7 @@ describe('OAuthCallbackUseCase', () => {
       const result = await h.useCase.execute(
         ANON_CTX,
         'google',
-        'code',
-        'state',
+        { code: 'code', state: 'state' },
         HTTP,
       );
 
@@ -648,8 +715,7 @@ describe('OAuthCallbackUseCase', () => {
       const result = await h.useCase.execute(
         ANON_CTX,
         'google',
-        'code',
-        'state',
+        { code: 'code', state: 'state' },
         HTTP,
       );
 
@@ -687,6 +753,9 @@ describe('OAuthCallbackUseCase', () => {
         }),
       );
       expect(h.mocks.sessions.createForUser).toHaveBeenCalledTimes(1);
+      expect(h.mocks.welcomeEmails.enqueueAsSystem).toHaveBeenCalledWith(
+        USER_ID,
+      );
     });
 
     it('email absent + orgSlug → session + org context', async () => {
@@ -711,8 +780,7 @@ describe('OAuthCallbackUseCase', () => {
       const result = await h.useCase.execute(
         ANON_CTX,
         'google',
-        'code',
-        'state',
+        { code: 'code', state: 'state' },
         HTTP,
       );
 
@@ -740,7 +808,12 @@ describe('OAuthCallbackUseCase', () => {
         id: IDENTITY_ID,
       });
 
-      await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+      await h.useCase.execute(
+        ANON_CTX,
+        'google',
+        { code: 'code', state: 'state' },
+        HTTP,
+      );
 
       const [, createInput] = h.mocks.users.createSystem.mock.calls[0] as [
         TenantContext,
@@ -761,7 +834,12 @@ describe('OAuthCallbackUseCase', () => {
         id: IDENTITY_ID,
       });
 
-      await h.useCase.execute(ANON_CTX, 'google', 'code', 'state', HTTP);
+      await h.useCase.execute(
+        ANON_CTX,
+        'google',
+        { code: 'code', state: 'state' },
+        HTTP,
+      );
 
       const [, createInput] = h.mocks.users.createSystem.mock.calls[0] as [
         TenantContext,

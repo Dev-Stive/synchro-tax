@@ -32,380 +32,2303 @@ export type { components, operations, paths };
 // ─────────────────────────────────────────────────────────────
 // ME — profil, sessions, MFA factors, devices, consents
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code TOTP à 6 chiffres généré par l’authenticator.; type: string
+ */
 export type ConfirmTotpRequest = S['ConfirmTotpRequest'];
+/**
+ * Propriétés :
+ * - `documentVersion` (obligatoire) : Version du document accepté.; type: string
+ * - `acceptedAt` (obligatoire) : format: date-time; type: string
+ */
 export type ConsentHistoryEntryDto = S['ConsentHistoryEntryDto'];
+/**
+ * Propriétés :
+ * - `consent` (obligatoire) : type: string; values: terms_of_use, personal_data_processing
+ * - `currentVersion` (obligatoire) : Version attendue par l’application pour ce type de consentement. Définie côté serveur (config) — jamais fournie par le client.; type: string
+ * - `latestAcceptedVersion` (facultative) : Dernière version effectivement acceptée. `null` si aucune acceptation n’a été enregistrée.; type: string; nullable
+ * - `latestAcceptedAt` (facultative) : Date et heure de la dernière acceptation enregistrée (UTC). `null` si aucun consentement n’a encore été accepté.; format: date-time; type: string; nullable
+ * - `status` (obligatoire) : Statut calculé : `up_to_date` (à jour), `pending_renewal` (version antérieure acceptée), `never_accepted` (aucune acceptation).; type: string; values: up_to_date, pending_renewal, never_accepted
+ * - `history` (obligatoire) : Historique complet des acceptations (ordre chronologique inverse).; type: array
+ */
 export type ConsentStatusItemDto = S['ConsentStatusItemDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du device.; format: uuid; type: string
+ * - `platform` (obligatoire) : Plateforme de l’appareil. **Immuable** après création — changer de plateforme = nouveau device.; type: string; values: web, android, ios, desktop
+ * - `label` (facultative) : Libellé utilisateur (ex. « Téléphone perso »). `null` si non fourni.; type: string; nullable
+ * - `appVersion` (facultative) : Version de l’application cliente. `null` si non fournie.; type: string; nullable
+ * - `pushEnabled` (obligatoire) : Vrai si une référence push est associée à ce device.; type: boolean
+ * - `isCurrent` (obligatoire) : Vrai si ce device est celui de la session qui émet la requête. Permet au frontend de distinguer « cet appareil » des autres. Toujours `false` si la session courante n’a pas de device associé.; type: boolean
+ * - `activeSessionsCount` (obligatoire) : Nombre de sessions actives (non révoquées) sur ce device.; type: number
+ * - `ageInDays` (obligatoire) : Âge en jours du device (depuis `created_at`). Indicateur de vétusté affiché par le frontend.; type: number
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `lastSeenAt` (obligatoire) : Date et heure de la dernière activité (UTC). Mise à jour par `POST /:id/heartbeat` (throttlé à 1 min).; format: date-time; type: string
+ * - `revokedAt` (facultative) : Date de révocation (UTC). `null` tant que le device est actif.; format: date-time; type: string; nullable
+ */
 export type DeviceResponseDto = S['DeviceResponseDto'];
+/**
+ * Propriétés :
+ * - `label` (facultative) : Libellé du facteur (affiché dans la liste des facteurs). Ex. « Google Authenticator », « 1Password ».; type: string
+ */
 export type EnrollTotpRequest = S['EnrollTotpRequest'];
+/**
+ * Propriétés :
+ * - `factorId` (obligatoire) : UUID du facteur créé (à passer à `POST /:id/confirm` pour valider le premier code TOTP).; format: uuid; type: string
+ * - `otpauthUri` (obligatoire) : URI otpauth:// à convertir en QR code par le frontend.; type: string
+ * - `secret` (obligatoire) : Secret base32 — à afficher uniquement sous forme de QR code. Jamais loggé, jamais stocké côté client au-delà de la session.; type: string
+ * - `recoveryCodes` (obligatoire) : Codes de secours à usage unique — affichés une seule fois, l’utilisateur doit les conserver hors ligne.; type: array
+ */
 export type EnrollTotpResponseDto = S['EnrollTotpResponseDto'];
+/**
+ * Propriétés :
+ * - `appVersion` (facultative) : Version applicative constatée (si différente de la version enregistrée).; type: string
+ */
 export type HeartbeatDeviceRequest = S['HeartbeatDeviceRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ */
 export type ListConsentsResponseDto = S['ListConsentsResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du facteur MFA.; format: uuid; type: string
+ * - `kind` (obligatoire) : Type de facteur. `totp` est le seul implémenté en Phase 3. `sms`, `email`, `webauthn` sont réservés.; type: string; values: totp, sms, email, webauthn
+ * - `label` (facultative) : Libellé utilisateur (ex. « Google Authenticator »). `null` si non fourni à l’enrôlement.; type: string; nullable
+ * - `confirmedAt` (facultative) : Date de confirmation. `null` = enrôlement en cours, pas encore validé par un premier code.; format: date-time; type: string; nullable
+ * - `lastUsedAt` (facultative) : Date de dernière utilisation (UTC). `null` = jamais utilisé depuis confirmation.; format: date-time; type: string; nullable
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `revokedAt` (facultative) : Date de révocation (UTC). `null` tant que le facteur est actif.; format: date-time; type: string; nullable
+ */
 export type MfaFactorResponseDto = S['MfaFactorResponseDto'];
+/**
+ * Propriétés :
+ * - `consent` (obligatoire) : Type de consentement enregistré.; type: string; values: terms_of_use, personal_data_processing
+ * - `documentVersion` (obligatoire) : Version du document accepté (affichée à l’utilisateur). Doit correspondre à la version courante affichée par l’UI.; type: string
+ */
 export type RecordConsentRequest = S['RecordConsentRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `consent` (obligatoire) : type: string; values: terms_of_use, personal_data_processing
+ * - `documentVersion` (obligatoire) : type: string
+ * - `acceptedAt` (obligatoire) : format: date-time; type: string
+ * - `idempotent` (obligatoire) : Vrai si l’acceptation existait déjà (aucune nouvelle ligne créée). Le client peut traiter la réponse comme un succès sans dupliquer son état local.; type: boolean
+ */
 export type RecordConsentResponseDto = S['RecordConsentResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du code.; format: uuid; type: string
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `usedAt` (facultative) : Date et heure d’utilisation (UTC). `null` tant que le code n’a pas été utilisé (le code est « disponible »).; format: date-time; type: string; nullable
+ */
 export type RecoveryCodeMetadataDto = S['RecoveryCodeMetadataDto'];
+/**
+ * Propriétés :
+ * - `remaining` (obligatoire) : Codes non utilisés restants.; type: number
+ * - `total` (obligatoire) : Nombre total de codes générés (utilisés + restants).; type: number
+ * - `codes` (obligatoire) : Métadonnées des codes (sans le code en clair — jamais exposé après la génération).; type: array
+ */
 export type RecoveryCodesListResponseDto = S['RecoveryCodesListResponseDto'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif (journalisé dans `audit_events`).; type: string
+ */
 export type RegenerateRecoveryCodesRequest = S['RegenerateRecoveryCodesRequest'];
+/**
+ * Propriétés :
+ * - `codes` (obligatoire) : Nouveaux codes en clair — à afficher à l’utilisateur, à conserver hors ligne. Ne seront plus jamais récupérables.; type: array
+ */
 export type RegenerateRecoveryCodesResponseDto = S['RegenerateRecoveryCodesResponseDto'];
+/**
+ * Propriétés :
+ * - `platform` (obligatoire) : Plateforme — non modifiable après création.; type: string; values: web, android, ios, desktop
+ * - `label` (facultative) : Libellé du device (max 120 caractères).; type: string
+ * - `appVersion` (facultative) : Version de l'application cliente.; type: string
+ * - `pushTokenReference` (facultative) : Référence opaque vers le jeton push. En production : clé de coffre (`vault://fcm/…`). Jamais le jeton en clair.; type: string
+ */
 export type RegisterDeviceRequest = S['RegisterDeviceRequest'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif (journalisé dans `revocation_reason`).; type: string
+ */
 export type RevokeAllExceptCurrentRequest = S['RevokeAllExceptCurrentRequest'];
+/**
+ * Propriétés :
+ * - `revokedDevices` (obligatoire) : Nombre de devices révoqués (hors device courant).; type: number
+ * - `revokedSessions` (obligatoire) : Nombre de sessions révoquées en cascade.; type: number
+ */
 export type RevokeAllResponseDto = S['RevokeAllResponseDto'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif (journalisé dans `revocation_reason`).; type: string
+ */
 export type RevokeDeviceRequest = S['RevokeDeviceRequest'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif (journalisé dans `audit_events`).; type: string
+ */
 export type RevokeMfaFactorRequest = S['RevokeMfaFactorRequest'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif journalisé dans `user_sessions.revocation_reason` et `audit_events`. Omis = pas de motif.; type: string
+ */
 export type RevokeSessionRequest = S['RevokeSessionRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la session.; format: uuid; type: string
+ * - `ipAddress` (facultative) : Adresse IP de la session (extraite de la requête par le `LoginUseCase`, jamais fournie par le client). `null` si le proxy/load-balancer ne transmet pas `X-Forwarded-For`.; type: string; nullable
+ * - `userAgent` (facultative) : User-Agent de la session (tronqué à 512 chars par la DB). `null` si absent de la requête.; type: string; nullable
+ * - `createdAt` (obligatoire) : Date et heure de création de la session (UTC).; format: date-time; type: string
+ * - `lastSeenAt` (obligatoire) : Date et heure de la dernière activité (UTC). Mise à jour à chaque requête authentifiée (throttlé à 1 min côté `SessionGuard`).; format: date-time; type: string
+ * - `expiresAt` (obligatoire) : Date et heure d’expiration (UTC). Calculée à la création (`now() + ttlSeconds`), prolongée par `POST /v1/auth/refresh`.; format: date-time; type: string
+ * - `revokedAt` (facultative) : Date de révocation (UTC). `null` tant que la session est active.; format: date-time; type: string; nullable
+ * - `revocationReason` (facultative) : Motif de la révocation (3–200 chars). `null` tant que la session est active, ou si l’utilisateur n’a pas fourni de motif.; type: string; nullable
+ * - `deviceId` (facultative) : UUID de l’appareil associé (FK `devices.id`). `null` si la session n’a pas été créée via un device enregistré.; format: uuid; type: string; nullable
+ * - `organizationId` (facultative) : UUID de l’organisation d’où provient la session (login via `<slug>.guc.cm`). Purement informatif — n’accorde aucun droit (les permissions viennent de `v_user_effective_permissions`).; format: uuid; type: string; nullable
+ * - `isCurrent` (obligatoire) : Vrai pour la session qui a émis la requête (calculé côté service en comparant `session.id` avec `ctx.sessionId`). `false` pour toutes les autres. Le frontend l’utilise pour distinguer « cette session » et désactiver le bouton de révocation.; type: boolean
+ */
 export type SessionResponseDto = S['SessionResponseDto'];
+/**
+ * Propriétés :
+ * - `label` (facultative) : Libellé (null pour effacer).; type: string; nullable
+ * - `appVersion` (facultative) : Version de l'app (null pour effacer).; type: string; nullable
+ * - `pushTokenReference` (facultative) : Référence push (null pour désactiver).; type: string; nullable
+ */
 export type UpdateDeviceRequest = S['UpdateDeviceRequest'];
+/**
+ * Propriétés :
+ * - `fullName` (facultative) : Nom complet (2 à 200 caractères, espaces superflus retirés).; type: string
+ * - `locale` (facultative) : Code langue ISO 639 (2–3 lettres, doit exister dans `locales`).; type: string
+ */
 export type UpdateUserRequest = S['UpdateUserRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `fullName` (obligatoire) : type: string
+ * - `email` (obligatoire) : Adresse e-mail de l’utilisateur. `null` si le compte a été créé uniquement avec un numéro de téléphone.; format: email; type: string; nullable
+ * - `emailVerifiedAt` (obligatoire) : Date et heure de vérification de l’adresse e-mail (UTC). `null` si aucune adresse e-mail n’a été vérifiée.; format: date-time; type: string; nullable
+ * - `phoneE164` (obligatoire) : Numéro de téléphone de l’utilisateur au format E.164. `null` si le compte a été créé uniquement avec une adresse e-mail.; type: string; nullable
+ * - `phoneVerifiedAt` (obligatoire) : Date et heure de vérification du numéro de téléphone (UTC). `null` si aucun numéro n’a été vérifié.; format: date-time; type: string; nullable
+ * - `status` (obligatoire) : type: string; values: pending_verification, active, locked, disabled, anonymized
+ * - `locale` (obligatoire) : type: string
+ * - `lastLoginAt` (obligatoire) : Date et heure de la dernière connexion réussie (UTC). `null` si l’utilisateur ne s’est jamais connecté.; format: date-time; type: string; nullable
+ * - `createdAt` (obligatoire) : format: date-time; type: string
+ * - `updatedAt` (obligatoire) : format: date-time; type: string
+ * - `anonymizedAt` (obligatoire) : Date et heure de l’anonymisation RGPD (UTC). `null` tant que le compte n’a pas été anonymisé.; format: date-time; type: string; nullable
+ */
 export type UserResponse = S['UserResponse'];
 
 // ─────────────────────────────────────────────────────────────
 // AUTH — inscription, connexion, MFA, OAuth, mots de passe
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `consent` (obligatoire) : Type de consentement. Les 2 types (terms_of_use + personal_data_processing) doivent être acceptés à l’inscription.; type: string; values: terms_of_use, personal_data_processing
+ * - `documentVersion` (obligatoire) : Version du document accepté (ex. `1.0`). Doit correspondre à la version courante — sinon 422 `auth.consent_outdated`.; type: string
+ */
 export type AcceptedConsentItem = S['AcceptedConsentItem'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liens OAuth actifs (ordre canonique : Google, Facebook, Apple).; type: array
+ */
 export type ListOAuthIdentitiesResponseDto = S['ListOAuthIdentitiesResponseDto'];
+/**
+ * Propriétés :
+ * - `email` (facultative) : Email du compte (exactement un de `email` / `phoneE164`). Normalisé en minuscules.; format: email; type: string
+ * - `phoneE164` (facultative) : Téléphone E.164 (exactement un de `email` / `phoneE164`). Indicatif pays obligatoire.; type: string
+ * - `password` (obligatoire) : Mot de passe en clair. En cas de TOTP enrôlé, la réponse est 401 `auth.mfa_required` + `challengeToken` (voir `MfaRequiredResponse`).; type: string
+ */
 export type LoginRequest = S['LoginRequest'];
+/**
+ * Propriétés :
+ * - `user` (obligatoire) : Utilisateur authentifié (sans champ sensible : pas de `passwordHash`, `failedLoginCount`, `lockedUntil`).
+ * - `session` (obligatoire) : Session créée — métadonnées (sans `token_hash`).
+ */
 export type LoginResponse = S['LoginResponse'];
+/**
+ * Propriétés :
+ * - `user` (obligatoire) : Utilisateur authentifié (sans champ sensible : pas de `passwordHash`, `failedLoginCount`, `lockedUntil`).
+ * - `session` (obligatoire) : Session créée — métadonnées (sans `token_hash`).
+ * - `organization` (obligatoire) : Contexte de l’organisation cible (slug, nom d’affichage, logo).
+ * - `isStaff` (obligatoire) : Vrai si membre staff (accès backoffice complet). Faux sinon.; type: boolean
+ * - `isCustomer` (obligatoire) : Vrai si client/fournisseur (accès portail : factures, paiements).; type: boolean
+ * - `needsOnboarding` (obligatoire) : Vrai si ni staff ni client — le frontend peut proposer « Rejoindre l’organisation » (`POST /v1/me/business-parties/join`).; type: boolean
+ */
 export type LoginWithOrganizationResponse = S['LoginWithOrganizationResponse'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif journalisé dans `user_sessions.revocation_reason`. Optionnel.; type: string
+ */
 export type LogoutRequest = S['LogoutRequest'];
+/**
+ * Propriétés :
+ * - `revoked` (obligatoire) : Vrai si une ligne `user_sessions` a été révoquée. Faux si la session était déjà révoquée/introuvable (idempotence).; type: boolean
+ */
 export type LogoutResponse = S['LogoutResponse'];
+/**
+ * Propriétés :
+ * - `challengeToken` (obligatoire) : Challenge token HMAC signé, retourné par `login` dans le 401 `auth.mfa_required` (champ `challengeToken`). Transporte l’`userId` sans l’exposer. TTL 5 min.; type: string
+ * - `totpCode` (facultative) : Code TOTP à 6 chiffres généré par l’application d’authentification (Google Authenticator, Authy, 1Password). Exactement un de `totpCode` / `recoveryCode`.; type: string
+ * - `recoveryCode` (facultative) : Code de secours à usage unique — format `XXXXX-XXXXX` (ex. `A1B2C-3D4E5`). Utilisable une seule fois. Exactement un de `totpCode` / `recoveryCode`.; type: string
+ */
 export type MfaChallengeRequest = S['MfaChallengeRequest'];
+/**
+ * Propriétés :
+ * - `session` (obligatoire) : Session créée — cookie httpOnly posé. **Le token de session n’est PAS dans le body** (httpOnly = invisible au JS).
+ */
 export type MfaChallengeResponse = S['MfaChallengeResponse'];
+/**
+ * Propriétés :
+ * - `type` (obligatoire) : URI identifiant le type d’erreur (RFC 9457).; type: string
+ * - `title` (obligatoire) : Titre court lisible (traduit).; type: string
+ * - `status` (obligatoire) : Code HTTP (toujours 401 pour ce cas).; type: number
+ * - `detail` (obligatoire) : Instruction pour le client (transmettre le `challengeToken` + un code à `POST /v1/auth/mfa/challenge`).; type: string
+ * - `code` (obligatoire) : Code applicatif stable (utilisable pour le branchement).; type: string
+ * - `requiresMfa` (obligatoire) : Indicateur client : un code MFA est attendu. Équivalent à `code === "auth.mfa_required"` mais plus rapide à tester.; type: boolean
+ * - `challengeToken` (obligatoire) : Challenge token HMAC signé — à transmettre tel quel à `POST /v1/auth/mfa/challenge`. Transporte l’`userId` sans l’exposer. TTL 5 min (au-delà → 401 `auth.mfa_challenge_expired`).; type: string
+ */
 export type MfaRequiredResponse = S['MfaRequiredResponse'];
+/**
+ * Propriétés :
+ * - `authorizationUrl` (obligatoire) : URL complète d'autorisation du provider (avec `client_id`, `redirect_uri`, `scope`, `state` pré-encodés). À ouvrir telle quelle (popup ou redirection top-level).; format: uri; type: string
+ * - `state` (obligatoire) : State opaque signé HMAC. À conserver et à renvoyer au backend dans le callback (login) ou le `POST /link` (link). Usage unique.; type: string
+ */
 export type OAuthAuthorizationResponse = S['OAuthAuthorizationResponse'];
+/**
+ * Propriétés :
+ * - `type` (obligatoire) : URI de documentation de la catégorie d'erreur.; format: uri; type: string
+ * - `title` (obligatoire) : Message court (i18n).; type: string
+ * - `status` (obligatoire) : Code HTTP standard.; type: number
+ * - `detail` (obligatoire) : Message détaillé (i18n).; type: string
+ * - `code` (obligatoire) : Code d'erreur stable pour la logique frontend. Voir la liste exhaustive dans le JSDoc en tête de fichier (`oauth.disabled`, `oauth.state_invalid`, `oauth.already_linked`, etc.).; type: string
+ * - `instance` (facultative) : Chemin de la requête ayant produit l'erreur (RFC 7807 §3.1).; format: uri; type: string
+ */
 export type OAuthErrorResponse = S['OAuthErrorResponse'];
+/**
+ * Propriétés :
+ * - `provider` (obligatoire) : Nom canonique du provider lié.; type: string; values: google, facebook, apple
+ * - `email` (facultative) : Email retourné par le provider (vérifié si présent — voir la politique de chaque provider). `null` si le provider n'a pas retourné d'email ou si l'utilisateur l'a retiré.; format: email; type: string; nullable
+ * - `displayName` (facultative) : Nom affiché retourné par le provider (Google `name`, Facebook `name`, Apple `name` — ce dernier uniquement au premier login).; type: string; nullable
+ * - `avatarUrl` (facultative) : URL HTTPS de l'avatar (Google `picture`, Facebook `picture.data.url` filtrée sur `is_silhouette=false`, Apple n'en fournit pas). `null` si absent ou silhouette par défaut.; format: uri; type: string; nullable
+ * - `linkedAt` (obligatoire) : Date et heure de la liaison initiale (UTC).; format: date-time; type: string
+ * - `lastUsedAt` (facultative) : Date et heure de la dernière utilisation de ce lien (login réussi via ce provider). `null` si le lien n'a jamais servi pour un login (ex. lié depuis les paramètres mais pas encore utilisé pour se connecter).; format: date-time; type: string; nullable
+ */
 export type OAuthIdentityResponse = S['OAuthIdentityResponse'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code d'autorisation OAuth 2.0 obtenu par le frontend après sa propre OAuth dance (popup). Opaque, dépend du provider.; type: string
+ * - `state` (obligatoire) : State opaque signé HMAC par le backend, obtenu via `GET /v1/auth/oauth/:provider` (Accept: application/json). Requis pour la protection CSRF.; type: string
+ */
 export type OAuthLinkRequest = S['OAuthLinkRequest'];
+/**
+ * Propriétés :
+ * - `linked` (obligatoire) : Toujours `true` (une erreur est levée sinon).; type: boolean; values: true
+ * - `identity` (obligatoire) : Le lien créé (projection publique complète).
+ */
 export type OAuthLinkResponse = S['OAuthLinkResponse'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif de la déliaison (optionnel, 3–500 chars). Journalisé dans `audit_events.metadata.reason`.; type: string
+ */
 export type OAuthUnlinkRequest = S['OAuthUnlinkRequest'];
+/**
+ * Propriétés :
+ * - `unlinked` (obligatoire) : Toujours `true` (une erreur est levée sinon).; type: boolean; values: true
+ * - `provider` (obligatoire) : Provider dont le lien a été retiré (echo du path).; type: string; values: google, facebook, apple
+ */
 export type OAuthUnlinkResponse = S['OAuthUnlinkResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l’organisation.; format: uuid; type: string
+ * - `slug` (obligatoire) : Slug URL-safe de l’organisation (utilisé dans `<slug>.guc.cm`).; type: string
+ * - `displayName` (obligatoire) : Nom d’affichage de l’organisation (`tradeName` si défini, sinon `legalName`).; type: string
+ * - `logoUrl` (facultative) : URL HTTPS du logo de l’organisation (nullable).; type: string; nullable
+ */
 export type OrganizationContextDto = S['OrganizationContextDto'];
+/**
+ * Propriétés :
+ * - `resetToken` (obligatoire) : Reset token HMAC signé, retourné par `POST /v1/auth/password-reset/verify-code` (champ `resetToken`). Transporte `{ userId, challengeId }` sans exposer de PII. TTL 10 min.; type: string
+ * - `newPassword` (obligatoire) : Nouveau mot de passe. Politique GUC appliquée (12+ chars, uppercase, lowercase, digit, special). Violation → 400 `auth.password_weak` avec la liste exhaustive des règles non respectées. Révoque TOUTES les sessions existantes.; type: string
+ */
 export type PasswordResetConfirmRequest = S['PasswordResetConfirmRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : Toujours `true` (mot de passe mis à jour, sessions révoquées).; type: boolean
+ */
 export type PasswordResetConfirmResponse = S['PasswordResetConfirmResponse'];
+/**
+ * Propriétés :
+ * - `email` (facultative) : Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération : 200 même si le compte n’existe pas.; format: email; type: string
+ * - `phoneE164` (facultative) : Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`). Anti-énumération : 200 même si le compte n’existe pas.; type: string
+ */
 export type PasswordResetRequest = S['PasswordResetRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : Toujours `true`.; type: boolean
+ * - `nextStep` (obligatoire) : Étape suivante: `verify_contact` pour vérifier d’abord le contact, ou `reset_password` pour saisir directement le code de réinitialisation.; type: string; values: verify_contact, reset_password
+ * - `linkWatchId` (obligatoire) : UUID opaque valable 10 minutes; permet uniquement de vérifier si le lien associé a été utilisé.; format: uuid; type: string
+ * - `challengeExpiresAt` (obligatoire) : ISO 8601 — échéance indicative du code. La valeur est toujours présente pour préserver une réponse uniforme; le backend reste l’autorité pour valider le challenge.; format: date-time; type: string
+ * - `resendAvailableAt` (obligatoire) : ISO 8601 — prochaine date indicative de renvoi (60 s après la demande), retournée dans tous les cas pour préserver l’anti-énumération.; format: date-time; type: string
+ */
 export type PasswordResetRequestResponse = S['PasswordResetRequestResponse'];
+/**
+ * Propriétés :
+ * - `email` (facultative) : Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération stricte : 200 même si le compte n’existe pas ou qu’aucun challenge actif n’existe.; format: email; type: string
+ * - `phoneE164` (facultative) : Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`). Anti-énumération stricte : 200 même si le compte n’existe pas.; type: string
+ */
 export type PasswordResetResendRequest = S['PasswordResetResendRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : Toujours `true` (une erreur est levée sinon).; type: boolean; values: true
+ * - `resendAvailableAt` (obligatoire) : ISO 8601 — timestamp de fin du cooldown (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le frontend pilote le countdown du bouton « Renvoyer » avec cette valeur.; format: date-time; type: string
+ * - `challengeExpiresAt` (obligatoire) : ISO 8601 — échéance indicative du code OTP. Le backend vérifie l’expiration réelle du challenge.; format: date-time; type: string
+ */
 export type PasswordResetResendResponse = S['PasswordResetResendResponse'];
+/**
+ * Propriétés :
+ * - `email` (facultative) : Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération : code faux, compte inconnu et challenge expiré renvoient tous 400 `auth.challenge_invalid`.; format: email; type: string
+ * - `phoneE164` (facultative) : Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`).; type: string
+ * - `code` (obligatoire) : Code à 6 chiffres reçu par email ou SMS.; type: string
+ */
 export type PasswordResetVerifyCodeRequest = S['PasswordResetVerifyCodeRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : Toujours `true` (une erreur est levée sinon).; type: boolean; values: true
+ * - `resetToken` (obligatoire) : Reset token HMAC signé — à transmettre à `POST /v1/auth/password-reset/confirm` dans le champ `resetToken`. Transporte `{ userId, challengeId }` sans exposer de PII. TTL 10 min. **Ne PAS logger ni mettre en URL**.; type: string
+ * - `expiresAt` (obligatoire) : Date d’expiration du `resetToken` (ISO 8601). Le client peut afficher un compte à rebours dans l’étape 3.; format: date-time; type: string
+ */
 export type PasswordResetVerifyCodeResponse = S['PasswordResetVerifyCodeResponse'];
+/**
+ * Propriétés :
+ * - `user` (obligatoire) : Utilisateur créé (statut `pending_verification`).
+ * - `linkWatchIds` (obligatoire) : Identifiants opaques à utiliser uniquement pour écouter la validation du lien correspondant.
+ * - `organization` (obligatoire) : Contexte de l’organisation cible.
+ * - `businessPartyId` (obligatoire) : UUID de la `business_party` créée automatiquement (`is_customer = true`, `signup_source = "landing"`).; format: uuid; type: string
+ */
 export type RegisterForOrgResponse = S['RegisterForOrgResponse'];
+/**
+ * Propriétés :
+ * - `email` (facultative) : WatchId du lien de vérification email, si un email est présent.; format: uuid; type: string
+ * - `phone` (facultative) : WatchId du lien de vérification SMS, si un téléphone est présent.; format: uuid; type: string
+ */
+export type RegisterLinkWatchIdsDto = S['RegisterLinkWatchIdsDto'];
+/**
+ * Propriétés :
+ * - `fullName` (obligatoire) : Nom complet affiché (header, factures, cartes de membre).; type: string
+ * - `email` (facultative) : Email (au moins un de `email` / `phoneE164`). Unicité vérifiée côté DB — un email existant renvoie 409 `auth.email_taken`.; format: email; type: string
+ * - `phoneE164` (facultative) : Téléphone E.164 (au moins un de `email` / `phoneE164`). Unicité vérifiée côté DB — un téléphone existant renvoie 409 `auth.phone_taken`.; type: string
+ * - `password` (obligatoire) : Mot de passe en clair. Politique GUC appliquée (longueur, complexité) par `PasswordService.validate`.; type: string
+ * - `locale` (obligatoire) : Code langue ISO 639 (2-3 lettres). Utilisé pour traduire les emails et notifications dans la langue de l’utilisateur.; type: string
+ * - `acceptedConsents` (obligatoire) : Les 2 consentements obligatoires. Types distincts requis. Versions à la version courante (sinon 422 `auth.consent_outdated`).; type: array
+ */
 export type RegisterRequest = S['RegisterRequest'];
+/**
+ * Propriétés :
+ * - `user` (obligatoire) : Utilisateur créé (statut `pending_verification`).
+ * - `linkWatchIds` (obligatoire) : Identifiants opaques à utiliser uniquement pour écouter la validation du lien correspondant.
+ */
 export type RegisterResponse = S['RegisterResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l’utilisateur créé.; format: uuid; type: string
+ * - `fullName` (obligatoire) : Nom complet affiché.; type: string
+ * - `email` (facultative) : Email (null si l’utilisateur s’est inscrit par téléphone uniquement).; format: email; type: string; nullable
+ * - `phoneE164` (facultative) : Téléphone E.164 (null si l’utilisateur s’est inscrit par email uniquement).; type: string; nullable
+ * - `status` (obligatoire) : Statut du compte (toujours `pending_verification` à l’inscription). Passe `active` après `verify`.; type: string; values: pending_verification, active, locked, disabled, anonymized
+ */
 export type RegisterUserDto = S['RegisterUserDto'];
-export type VerifyContactRequest = S['VerifyContactRequest'];
-export type VerifyContactResendRequest = S['VerifyContactResendRequest'];
-export type VerifyContactResendResponse = S['VerifyContactResendResponse'];
-export type VerifyContactResponse = S['VerifyContactResponse'];
+/**
+ * Propriétés :
+ * - `code` (facultative) : Code à 6 chiffres reçu sur le NOUVEAU contact. Exactement un de `code` / `changeToken`. Mode session (`/v1/me/...`).; type: string
+ * - `changeToken` (facultative) : Token HMAC signé, inclus dans le lien `{{verifyUrl}}` du mail de vérification. Exactement un de `code` / `changeToken`. Mode public (`/v1/auth/...`) — pas besoin de session.; type: string
+ */
+export type VerifyContactChangeRequest = S['VerifyContactChangeRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : type: boolean; values: true
+ * - `channel` (obligatoire) : Canal effectivement traité.; type: string; values: email, phone
+ * - `newValue` (obligatoire) : Nouvelle valeur appliquée (email normalisé en minuscules ou E.164 selon le canal).; type: string
+ * - `changedAt` (obligatoire) : Date du changement effectif (ISO 8601). Un mail de confirmation a été envoyé à l’ANCIEN contact (s’il existe et diffère du nouveau).; format: date-time; type: string
+ */
+export type VerifyContactChangeResponse = S['VerifyContactChangeResponse'];
+/**
+ * Propriétés :
+ * - `result` (obligatoire) : Résultat de la vérification. `verified` exige `source` non null.; type: string; values: pending, verified, failed, unavailable
+ * - `source` (facultative) : Origine du résultat. Requis si `result = verified`.; type: string; nullable; values: manual_review, integration
+ * - `externalReference` (facultative) : Référence externe attribuée par l'administration (numéro d'accusé, ID de dossier, etc.).; type: string; nullable
+ */
+export type VerifyIdentifierRequest = S['VerifyIdentifierRequest'];
+/**
+ * Propriétés :
+ * - `email` (facultative) : Email ciblé (exactement un de `email` / `phoneE164`).; format: email; type: string
+ * - `phoneE164` (facultative) : Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`).; type: string
+ * - `code` (obligatoire) : Code à 6 chiffres reçu par email ou SMS.; type: string
+ */
+export type VerifyRequest = S['VerifyRequest'];
+/**
+ * Propriétés :
+ * - `email` (facultative) : Email ciblé (exactement un de `email` / `phoneE164`). Anti-énumération partielle : 404 `auth.no_active_challenge` si aucun challenge actif n’existe pour ce contact — comportement intentionnel (le user est déjà en train de vérifier SON contact).; format: email; type: string
+ * - `phoneE164` (facultative) : Téléphone E.164 ciblé (exactement un de `email` / `phoneE164`).; type: string
+ * - `next` (facultative) : Destination de reprise après vérification. Valeur autorisée: `password-reset`.; type: string; values: password-reset
+ */
+export type VerifyResendRequest = S['VerifyResendRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : Toujours `true` (une erreur est levée sinon).; type: boolean; values: true
+ * - `resendAvailableAt` (obligatoire) : ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi est autorisé (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le frontend pilote le countdown du bouton « Renvoyer » avec cette valeur (`useCountdown({ targetIso })`).; format: date-time; type: string
+ * - `challengeExpiresAt` (obligatoire) : ISO 8601 — expiration du nouveau challenge.; format: date-time; type: string
+ */
+export type VerifyResendResponse = S['VerifyResendResponse'];
+/**
+ * Propriétés :
+ * - `verified` (obligatoire) : Vrai si la vérification a réussi.; type: boolean
+ * - `userId` (obligatoire) : UUID de l’utilisateur vérifié.; format: uuid; type: string
+ * - `alreadyActive` (obligatoire) : Vrai si l’utilisateur était déjà `active` avant l’appel (idempotence — un re-verify ne casse pas).; type: boolean
+ * - `channel` (obligatoire) : Canal utilisé pour la vérification.; type: string; values: email, phone
+ */
+export type VerifyResponse = S['VerifyResponse'];
 
 // ─────────────────────────────────────────────────────────────
 // PLATFORM — USSD, users, organisations, curation marketplace
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `reason` (obligatoire) : Motif de l’effacement (RGPD / demande explicite). Journalisé dans `audit_events`.; type: string
+ */
 export type AnonymizeUserRequest = S['AnonymizeUserRequest'];
+/**
+ * Propriétés :
+ * - `status` (obligatoire) : Statut cible. Les transitions sont validées par le service (`active` ↔ `locked`/`disabled`, pas de retour depuis `anonymized`).; type: string; values: active, locked, disabled
+ * - `reason` (facultative) : Motif journalisé dans `audit_events`.; type: string
+ */
 export type ChangeUserStatusRequest = S['ChangeUserStatusRequest'];
+/**
+ * Propriétés :
+ * - `reason` (obligatoire) : Motif de dépublication forcée (3–500 chars après trim). Tracé dans `audit_events.metadata.reason` (conformité : contenu illicite, fraude, décision légale).; type: string
+ */
 export type ForceUnpublishRequest = S['ForceUnpublishRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des organisations de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante, ou `null` si dernière page.; type: string; nullable
+ */
 export type ListOrganizationsResponseDto = S['ListOrganizationsResponseDto'];
+/**
+ * Propriétés :
+ * - `isFeatured` (facultative) : Vrai = mise en avant dans la marketplace. `false` = retirer la mise en avant. Absent = ne pas modifier.; type: boolean
+ * - `sortOrder` (facultative) : Ordre d'affichage (0..32767, petites valeurs en tête). Absent = ne pas modifier.; type: number
+ */
 export type UpdateFeatureRequest = S['UpdateFeatureRequest'];
+/**
+ * Propriétés :
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2 (ex. CM).; type: string
+ * - `shortcode` (obligatoire) : Code court USSD composé par l’abonné.; type: string
+ * - `operatorSessionId` (obligatoire) : Identifiant de session chez l’opérateur (stable par dialogue).; type: string
+ * - `msisdn` (obligatoire) : Numéro de l’abonné au format E.164. **Jamais persisté** — hashé en HMAC-SHA256 avant stockage.; type: string
+ * - `input` (facultative) : Texte saisi par l’utilisateur. Vide = premier message de la session (dial *123#).; type: string
+ * - `timestamp` (facultative) : Horodatage de l’agrégateur (ISO 8601).; format: date-time; type: string
+ */
 export type UssdWebhookInputRequest = S['UssdWebhookInputRequest'];
+/**
+ * Propriétés :
+ * - `sessionId` (obligatoire) : format: uuid; type: string
+ * - `response` (obligatoire) : Texte à afficher (≤ 182 caractères).; type: string
+ * - `endSession` (obligatoire) : Vrai pour terminer le dialogue.; type: boolean
+ */
 export type UssdWebhookResponseBody = S['UssdWebhookResponseBody'];
 
 // ─────────────────────────────────────────────────────────────
 // ORGANIZATIONS — création, profil, branding, publication
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `kind` (obligatoire) : Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**; type: string; values: individual, legal_entity
+ * - `legalName` (obligatoire) : Dénomination légale (2–250 chars). Pour `kind=individual`, c'est le nom de la personne.; type: string
+ * - `tradeName` (facultative) : Nom commercial. `null` si non renseigné.; type: string; nullable
+ * - `sector` (facultative) : Secteurs d’activité sélectionnés. null si non renseigné.; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2. **Immuable après création.** Détermine la devise par défaut et les obligations fiscales.; type: string
+ * - `region` (facultative) : Région administrative. `null` si non renseigné.; type: string; nullable
+ * - `city` (facultative) : Ville. `null` si non renseigné.; type: string; nullable
+ * - `address` (facultative) : Adresse postale complète. `null` si non renseigné.; type: string; nullable
+ * - `slug` (facultative) : Slug URL-safe de l’organisation, généré côté client.; type: string; nullable
+ * - `websiteUrl` (facultative) : Site web de l’organisation (URL HTTPS).; type: string; nullable
+ * - `contactEmail` (facultative) : Adresse e-mail de contact de l’organisation.; format: email; type: string; nullable
+ * - `contactPhone` (facultative) : Téléphone de contact au format international E.164.; type: string; nullable
+ * - `shortDescription` (facultative) : Présentation courte de l’organisation (200 caractères max).; type: string; nullable
+ * - `longDescription` (facultative) : Présentation détaillée de l’organisation (20 000 caractères max).; type: string; nullable
+ * - `logoUrl` (facultative) : URL publique Supabase Storage du logo (HTTPS hors développement local).; type: string; nullable
+ * - `coverUrl` (facultative) : URL publique Supabase Storage de la couverture (HTTPS hors développement local).; type: string; nullable
+ * - `loginHeroText` (facultative) : Texte d’accueil de la page de connexion (300 caractères max).; type: string; nullable
+ * - `loginBackgroundUrl` (facultative) : URL publique Supabase Storage de l’image de fond (HTTPS hors développement local).; type: string; nullable
+ * - `theme` (facultative) : Thème visuel de l’organisation.
+ * - `fiscalYearStartMonth` (facultative) : Mois de début de l’exercice fiscal (1 = janvier, 12 = décembre).; type: number
+ * - `requireDeclarationReview` (facultative) : Exiger une validation par une seconde personne avant l’envoi des déclarations.; type: boolean
+ * - `baseCurrency` (obligatoire) : Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).; type: string
+ * - `createDefaultFiscalYear` (facultative) : Créer un exercice fiscal pour l'année courante (défaut `true`). Passer `false` pour un bootstrap sans exercice (migration, setup manuel via l'UI).; type: boolean
+ */
 export type CreateOrganizationRequest = S['CreateOrganizationRequest'];
+/**
+ * Propriétés :
+ * - `organization` (obligatoire) : L'organisation créée (row complète mappée).
+ * - `fiscalYear` (facultative) : L'exercice fiscal initial créé pour l'année courante. `null` si `createDefaultFiscalYear = false`.; type: object; nullable
+ */
 export type CreateOrganizationResponse = S['CreateOrganizationResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'exercice fiscal.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire.; format: uuid; type: string
+ * - `label` (obligatoire) : Libellé libre (1–40 chars). Exemples : "2026", "Exercice 2026-2027".; type: string
+ * - `period` (obligatoire) : Période de l'exercice (`to` **exclusif**). Exemple : `{ from: '2026-01-01', to: '2027-01-01' }` couvre l'année 2026.; type: object
+ * - `status` (obligatoire) : Statut de l'exercice (`closed` est terminal).; type: string; values: open, closed
+ * - `closedAt` (facultative) : Date de clôture (non null ssi `status = closed`).; format: date-time; type: string; nullable
+ * - `closedBy` (facultative) : UUID de l'admin ayant clôturé (non null ssi `status = closed`).; format: uuid; type: string; nullable
+ */
 export type FiscalYearResponse = S['FiscalYearResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des organisations de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour la page suivante, ou `null` si dernière page.; type: string; nullable
+ */
 export type ListMarketplaceOrganizationsResponseDto = S['ListMarketplaceOrganizationsResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'organisation.; format: uuid; type: string
+ * - `slug` (obligatoire) : Slug URL-safe actuel. `null` **uniquement** si l'org a été dépubliée ET que son slug a été effacé par un admin plateforme (via SQL direct — pas d'endpoint API pour ça en V1). En pratique, toujours **non-null** après un `publish` réussi.; type: string; nullable
+ * - `displayName` (obligatoire) : Nom affiché — `COALESCE(trade_name, legal_name)`. Utile pour la confirmation UI (« Acme Distribution a été publiée »).; type: string
+ * - `isMarketplacePublic` (obligatoire) : Vrai si publiée sur la marketplace publique. Reflète l'état **APRÈS** la mutation (`true` après publish, `false` après unpublish).; type: boolean
+ * - `isFeatured` (obligatoire) : Vrai si mise en avant par un admin plateforme. Contrôlé **uniquement** via `PATCH /v1/platform/organizations/:id/marketplace/feature`. Toujours `false` à la première publication (l'org admin ne peut pas s'auto-promouvoir).; type: boolean
+ * - `sortOrder` (obligatoire) : Ordre d'affichage dans la marketplace (petites valeurs d'abord, plage 0..32767). Contrôlé par un admin plateforme (même endpoint que `isFeatured`). Toujours `0` à la première publication.; type: number
+ * - `marketplacePublishedAt` (facultative) : Date de **première** publication dans la marketplace (UTC). Maintenue par le trigger `organizations_marketplace_publish_guard` via `COALESCE(marketplace_published_at, now())` — **ne change pas** lors des cycles unpublish → publish. `null` si l'org n'a jamais été publiée.; format: date-time; type: string; nullable
+ */
 export type MarketplacePublicationStateDto = S['MarketplacePublicationStateDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'organisation (clé primaire).; format: uuid; type: string
+ * - `kind` (obligatoire) : Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**; type: string; values: individual, legal_entity
+ * - `legalName` (obligatoire) : Dénomination légale. Pour `kind=individual`, c'est le nom de la personne (donnée personnelle). 2 à 250 caractères.; type: string
+ * - `tradeName` (facultative) : Nom commercial (enseigne). Optionnel — `null` si non renseigné. 1 à 250 caractères.; type: string; nullable
+ * - `sector` (facultative) : Secteurs d’activité sélectionnés.; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2. **Immuable après création.** Détermine la devise par défaut et les obligations fiscales.; type: string
+ * - `region` (facultative) : Région administrative (texte libre ≤ 120 chars).; type: string; nullable
+ * - `city` (facultative) : Ville (donnée personnelle si `kind=individual`). ≤ 120 chars.; type: string; nullable
+ * - `address` (facultative) : Adresse postale complète. ≤ 500 chars. Donnée personnelle.; type: string; nullable
+ * - `baseCurrency` (obligatoire) : Devise de référence (code ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est autorisée (D-019).; type: string
+ * - `verificationStatus` (obligatoire) : Statut de vérification du profil fiscal. Les transitions sont contrôlées par `state_transitions` (trigger DB).; type: string; values: to_complete, in_verification, verified, to_correct, suspended
+ * - `verifiedAt` (facultative) : Date de la dernière vérification réussie. `null` si jamais vérifié.; format: date-time; type: string; nullable
+ * - `requireDeclarationReview` (obligatoire) : Si `true`, toute déclaration exige l'approbation d'une personne différente du préparateur (principe des quatre yeux).; type: boolean
+ * - `createdBy` (obligatoire) : UUID de l'utilisateur ayant créé l'organisation. Jamais exposé en écriture.; format: uuid; type: string
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date et heure de la dernière modification (UTC).; format: date-time; type: string
+ * - `closedAt` (facultative) : Date de fermeture logique de l'organisation. `null` si active.; format: date-time; type: string; nullable
+ * - `closedBy` (facultative) : UUID de l’utilisateur ayant fermé l’organisation.; format: uuid; type: string; nullable
+ * - `closedReason` (facultative) : Motif de la fermeture (3–500 chars). `null` si active.; type: string; nullable
+ * - `taxAuthorityId` (facultative) : UUID de l'administration fiscale compétente (DGI, etc.).; format: uuid; type: string; nullable
+ * - `taxCentreId` (facultative) : UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si `taxAuthorityId` l'est aussi.; format: uuid; type: string; nullable
+ * - `fiscalYearStartMonth` (obligatoire) : Mois de début de l'exercice fiscal (1 = janvier, 12 = décembre).; type: number
+ * - `accountPlanId` (facultative) : UUID du plan comptable de l'organisation. `null` tant qu'aucun plan validé n'a été assigné.; format: uuid; type: string; nullable
+ * - `rowVersion` (obligatoire) : Version de la ligne, incrémentée à chaque modification (trigger DB). Utilisable côté frontend pour détecter une édition concurrente.; type: number
+ * - `slug` (facultative) : Slug URL-safe unique (marketplace + sous-domaines). Requis si `isMarketplacePublic = true`.; type: string; nullable
+ * - `logoUrl` (facultative) : URL publique Supabase Storage du logo. Affiché dans la marketplace et les pages de connexion personnalisées.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : URL publique Supabase Storage de l'image de couverture (bannière marketplace + page de connexion).; format: uri; type: string; nullable
+ * - `websiteUrl` (facultative) : URL HTTPS du site officiel de l'organisation.; format: uri; type: string; nullable
+ * - `contactEmail` (facultative) : Email de contact public de l'organisation (commercial, pas personnel au sens RGPD sauf si `kind=individual`).; format: email; type: string; nullable
+ * - `contactPhone` (facultative) : Téléphone de contact public (E.164).; type: string; nullable
+ * - `shortDescription` (facultative) : Accroche marketing (max 200 caractères).; type: string; nullable
+ * - `longDescription` (facultative) : Description longue (markdown) affichée sur la page marketplace.; type: string; nullable
+ * - `loginHeroText` (facultative) : Texte d'accroche affiché sur les pages de connexion personnalisées.; type: string; nullable
+ * - `loginBackgroundUrl` (facultative) : URL publique Supabase Storage de l'image de fond des pages de connexion/inscription.; format: uri; type: string; nullable
+ * - `theme` (obligatoire) : Thème JSONB des pages de connexion : couleurs, police, radius. Objet vide `{}` = branding neutre.
+ * - `isMarketplacePublic` (obligatoire) : Vrai si l'organisation est visible dans la marketplace publique.; type: boolean
+ * - `isFeatured` (obligatoire) : Vrai si l'organisation est mise en avant dans la marketplace.; type: boolean
+ * - `sortOrder` (obligatoire) : Ordre d'affichage dans la marketplace (petites valeurs d'abord).; type: number
+ * - `marketplacePublishedAt` (facultative) : Date de première publication dans la marketplace. Maintenue automatiquement par le trigger `organizations_marketplace_publish_guard`.; format: date-time; type: string; nullable
+ */
 export type OrganizationResponse = S['OrganizationResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'organisation.; format: uuid; type: string
+ * - `slug` (obligatoire) : Slug URL-safe unique (sous-domaine marketplace).; type: string
+ * - `displayName` (obligatoire) : Nom affiché — `COALESCE(trade_name, legal_name)`. Toujours utiliser ce champ (jamais `legal_name` seul).; type: string
+ * - `logoUrl` (facultative) : URL publique Supabase Storage du logo.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : URL publique Supabase Storage de l'image de couverture (bannière).; format: uri; type: string; nullable
+ * - `shortDescription` (facultative) : Accroche marketing (max 200 chars).; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2.; type: string
+ * - `region` (facultative) : Région administrative.; type: string; nullable
+ * - `city` (facultative) : Ville.; type: string; nullable
+ * - `isFeatured` (obligatoire) : Vrai si mise en avant par la plateforme.; type: boolean
+ * - `longDescription` (facultative) : Description longue (markdown) affichée sur la marketplace.; type: string; nullable
+ * - `websiteUrl` (facultative) : URL HTTPS du site officiel.; format: uri; type: string; nullable
+ * - `contactEmail` (facultative) : Email de contact public.; format: email; type: string; nullable
+ * - `contactPhone` (facultative) : Téléphone de contact public (E.164).; type: string; nullable
+ * - `theme` (obligatoire) : Thème JSONB : { primaryColor?, secondaryColor?, accentColor?, fontFamily?, borderRadius? }. Objet vide `{}` = branding neutre.
+ * - `loginHeroText` (facultative) : Texte d'accroche de la page de connexion.; type: string; nullable
+ * - `loginBackgroundUrl` (facultative) : URL publique Supabase Storage de l'image de fond de la page de connexion.; format: uri; type: string; nullable
+ * - `sortOrder` (obligatoire) : Ordre d'affichage dans la marketplace (petites valeurs d'abord).; type: number
+ * - `marketplacePublishedAt` (obligatoire) : Date de première publication dans la marketplace.; format: date-time; type: string
+ * - `catalogItems` (facultative) : Articles actifs du catalogue de l'organisation. Présent uniquement si `includeCatalogItems=true` (défaut). Limité à `catalogItemLimit` (max 50).; type: array; nullable
+ */
 export type PublicOrganizationDetails = S['PublicOrganizationDetails'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'organisation.; format: uuid; type: string
+ * - `slug` (obligatoire) : Slug (identique au path).; type: string
+ * - `displayName` (obligatoire) : Nom affiché pour le header de la page de connexion.; type: string
+ * - `logoUrl` (facultative) : URL publique Supabase Storage du logo.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : URL publique Supabase Storage de l'image de couverture.; format: uri; type: string; nullable
+ * - `theme` (obligatoire) : Thème JSONB de personnalisation CSS.
+ * - `loginHeroText` (facultative) : Texte hero de la page de connexion.; type: string; nullable
+ * - `loginBackgroundUrl` (facultative) : URL publique Supabase Storage du fond de la page de connexion.; format: uri; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2.; type: string
+ */
 export type PublicOrganizationLookup = S['PublicOrganizationLookup'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'organisation.; format: uuid; type: string
+ * - `slug` (obligatoire) : Slug URL-safe unique (sous-domaine marketplace).; type: string
+ * - `displayName` (obligatoire) : Nom affiché — `COALESCE(trade_name, legal_name)`. Toujours utiliser ce champ (jamais `legal_name` seul).; type: string
+ * - `logoUrl` (facultative) : URL publique Supabase Storage du logo.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : URL publique Supabase Storage de l'image de couverture (bannière).; format: uri; type: string; nullable
+ * - `shortDescription` (facultative) : Accroche marketing (max 200 chars).; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2.; type: string
+ * - `region` (facultative) : Région administrative.; type: string; nullable
+ * - `city` (facultative) : Ville.; type: string; nullable
+ * - `isFeatured` (obligatoire) : Vrai si mise en avant par la plateforme.; type: boolean
+ */
 export type PublicOrganizationSummary = S['PublicOrganizationSummary'];
+/**
+ * Propriétés :
+ * - `slug` (obligatoire) : Slug URL-safe unique (3–62 chars). Devient l'identifiant public de l'organisation (`<slug>.guc.cm`, `/marketplace/<slug>`, `/login/<slug>`).
+ *
+ * ⚠️ Un slug déjà pris par une autre org active → 409 `marketplace.slug_taken`.
+ * ⚠️ Changer de slug casse les liens externes existants — avertir l'admin dans l'UI.; type: string
+ */
 export type PublishMarketplaceRequest = S['PublishMarketplaceRequest'];
+/**
+ * Propriétés :
+ * - `reason` (facultative) : Motif de la fermeture (3–500 caractères). Persisté dans `organizations.closed_reason` et journalisé dans `audit_events`.; type: string
+ */
 export type SoftCloseOrganizationRequest = S['SoftCloseOrganizationRequest'];
+/**
+ * Propriétés :
+ * - `primaryColor` (facultative) : Couleur primaire (hex 6 digits, ex. `#2563eb`).; type: string
+ * - `secondaryColor` (facultative) : Couleur secondaire (hex 6 digits).; type: string
+ * - `accentColor` (facultative) : Couleur d'accent (hex 6 digits).; type: string
+ * - `fontFamily` (facultative) : Famille de police.; type: string; values: inter, manrope, geist, system-ui
+ * - `borderRadius` (facultative) : Valeur d'arrondi des coins.; type: string; values: none, sm, md, lg, full
+ */
 export type ThemeRequest = S['ThemeRequest'];
+/**
+ * Schéma OpenAPI UnpublishMarketplaceRequest.
+ */
 export type UnpublishMarketplaceRequest = S['UnpublishMarketplaceRequest'];
+/**
+ * Propriétés :
+ * - `slug` (facultative) : Slug URL-safe unique. `null` interdit si `isMarketplacePublic = true`. Conflit d'unicité → 409.; type: string; nullable
+ * - `logoUrl` (facultative) : URL publique Supabase Storage du logo (HTTPS hors développement local). `null` pour effacer.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : URL publique Supabase Storage de l'image de couverture (HTTPS hors développement local). `null` pour effacer.; format: uri; type: string; nullable
+ * - `websiteUrl` (facultative) : URL HTTPS du site officiel. `null` pour effacer.; format: uri; type: string; nullable
+ * - `contactEmail` (facultative) : Email de contact public. Normalisé en minuscules. `null` pour effacer.; format: email; type: string; nullable
+ * - `contactPhone` (facultative) : Téléphone de contact (E.164). `null` pour effacer.; type: string; nullable
+ * - `shortDescription` (facultative) : Accroche marketing (max 200 chars). `null` pour effacer.; type: string; nullable
+ * - `longDescription` (facultative) : Description longue markdown (max 20 000 chars). `null` pour effacer.; type: string; nullable
+ * - `loginHeroText` (facultative) : Texte d'accroche de la page de connexion (max 300 chars). `null` pour effacer.; type: string; nullable
+ * - `loginBackgroundUrl` (facultative) : URL publique Supabase Storage de l'image de fond (HTTPS hors développement local). `null` pour effacer.; format: uri; type: string; nullable
+ * - `theme` (facultative) : Thème JSONB. `null` pour réinitialiser au thème par défaut.; type: object; nullable
+ */
 export type UpdateOrganizationBrandingRequest = S['UpdateOrganizationBrandingRequest'];
+/**
+ * Propriétés :
+ * - `legalName` (facultative) : Nouvelle dénomination légale (2–250 caractères).; type: string
+ * - `tradeName` (facultative) : Nom commercial. `null` pour effacer, absent pour conserver. 1–250 caractères.; type: string; nullable
+ * - `sector` (facultative) : Secteurs d’activité sélectionnés. null pour effacer.; type: string; nullable
+ * - `region` (facultative) : Région administrative. `null` pour effacer.; type: string; nullable
+ * - `city` (facultative) : Ville. `null` pour effacer.; type: string; nullable
+ * - `address` (facultative) : Adresse postale. `null` pour effacer.; type: string; nullable
+ * - `fiscalYearStartMonth` (facultative) : Mois de début de l'exercice fiscal (1–12).; type: number
+ * - `requireDeclarationReview` (facultative) : Activer/désactiver le contrôle à quatre yeux sur les déclarations.; type: boolean
+ * - `taxAuthorityId` (facultative) : UUID de l'administration fiscale compétente. `null` pour effacer (implique d'effacer aussi `taxCentreId`).; format: uuid; type: string; nullable
+ * - `taxCentreId` (facultative) : UUID du centre de rattachement. `null` pour effacer. Nécessite `taxAuthorityId` non null (CHECK DB).; format: uuid; type: string; nullable
+ */
 export type UpdateOrganizationRequest = S['UpdateOrganizationRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // ORGANIZATION — identifiants & vérifications
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `schemeCode` (obligatoire) : Code du schéma (FK vers `identifier_schemes.code`). Exemples : `cm_niu`, `cm_rccm`.; type: string
+ * - `value` (obligatoire) : Valeur de l'identifiant (3–40 chars, MAJUSCULES + chiffres + `./-`). Normalisée en MAJUSCULES côté serveur.; type: string
+ * - `isPrimary` (facultative) : Marquer comme identifiant principal pour son schéma. Un seul par (organisation, schéma).; type: boolean
+ */
 export type CreateIdentifierRequest = S['CreateIdentifierRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code technique (snake_case, unique global).; type: string
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2. `null` pour un schéma global.; type: string; nullable
+ * - `kind` (obligatoire) : type: string; values: tax_id, company_registry, national_id, social_security, other
+ * - `label` (obligatoire) : type: string
+ * - `formatRegex` (facultative) : Regex de validation. Nécessite `formatConfirmed = true`.; type: string; nullable
+ * - `formatConfirmed` (facultative) : Format confirmé par une source officielle. Si `formatRegex` est fourni (non null), ce champ DOIT être `true`.; type: boolean
+ * - `isEnabled` (facultative) : Schéma activé dès la création (défaut : `true`).; type: boolean
+ */
 export type CreateIdentifierSchemeRequest = S['CreateIdentifierSchemeRequest'];
+/**
+ * Propriétés :
+ * - `checkType` (obligatoire) : Type de contrôle effectué.; type: string; values: niu, identity, activity
+ * - `result` (obligatoire) : Résultat du contrôle.; type: string; values: pending, verified, failed, unavailable
+ * - `source` (obligatoire) : Origine du contrôle. `manual_review` implique que l'appelant est un admin plateforme (checkedBy posé automatiquement).; type: string; values: manual_review, integration
+ * - `externalReference` (facultative) : Référence externe (numéro de dossier, ID d'accusé).; type: string; nullable
+ * - `details` (facultative) : Détails structurés (JSONB). ≤ 20 000 chars sérialisés. Ne PAS inclure de secrets ni de PII brutes.; type: object
+ */
 export type CreateVerificationRequest = S['CreateVerificationRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'identifiant.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire.; format: uuid; type: string
+ * - `schemeCode` (obligatoire) : Code du schéma d'identifiant (FK vers `identifier_schemes.code`). Exemples : `cm_niu`, `cm_rccm`, `ga_niu`.; type: string
+ * - `value` (obligatoire) : Valeur de l'identifiant (MAJUSCULES, 3–40 chars). Format contrôlé par `IDENTIFIER_VALUE_REGEX`.; type: string
+ * - `verificationResult` (obligatoire) : Résultat de la dernière vérification. `verified` ⟺ `verifiedAt` + `verificationSource` non null.; type: string; values: pending, verified, failed, unavailable
+ * - `verificationSource` (facultative) : Origine du résultat : revue manuelle ou intégration API.; type: string; nullable; values: manual_review, integration
+ * - `verifiedAt` (facultative) : Date de la vérification (non null ssi `verificationResult = verified`).; format: date-time; type: string; nullable
+ * - `isPrimary` (obligatoire) : Vrai si c'est l'identifiant principal pour son schéma. Un seul par (organisation, schéma).; type: boolean
+ * - `active` (obligatoire) : Vrai tant que l'organisation propriétaire n'est pas clôturée. Positionné par le trigger `organizations_close_identifiers`.; type: boolean
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ */
 export type IdentifierResponse = S['IdentifierResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des identifiants de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour la page suivante, ou `null`.; format: uuid; type: string; nullable
+ */
 export type ListIdentifiersResponseDto = S['ListIdentifiersResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des vérifications (plus récentes en tête).; type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour la page suivante, ou `null`.; format: uuid; type: string; nullable
+ */
 export type ListVerificationsResponseDto = S['ListVerificationsResponseDto'];
+/**
+ * Propriétés :
+ * - `value` (facultative) : Nouvelle valeur (3–40 chars, MAJUSCULES + chiffres + `./-`).; type: string
+ * - `isPrimary` (facultative) : Marquer comme identifiant principal. Si une autre ligne du même schéma est déjà primaire, la contrainte unique renvoie 409.; type: boolean
+ */
 export type UpdateIdentifierRequest = S['UpdateIdentifierRequest'];
+/**
+ * Propriétés :
+ * - `kind` (facultative) : type: string; values: tax_id, company_registry, national_id, social_security, other
+ * - `label` (facultative) : type: string
+ * - `formatRegex` (facultative) : Regex de validation. Si fourni (non null), `formatConfirmed` DOIT être `true` dans le même update.; type: string; nullable
+ * - `formatConfirmed` (facultative) : Format confirmé. Si passe à `false`, `formatRegex` DOIT être explicitement `null` dans le même update.; type: boolean
+ * - `isEnabled` (facultative) : Schéma activé. Utiliser `false` pour « retirer » un schéma d’usage sans le supprimer (soft-disable).; type: boolean
+ */
 export type UpdateIdentifierSchemeRequest = S['UpdateIdentifierSchemeRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la ligne de vérification.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation concernée.; format: uuid; type: string
+ * - `checkType` (obligatoire) : Type de contrôle effectué.; type: string; values: niu, identity, activity
+ * - `result` (obligatoire) : Résultat du contrôle.; type: string; values: pending, verified, failed, unavailable
+ * - `source` (obligatoire) : Origine du contrôle. `integration` = appel API, `manual_review` = revue humaine (checkedBy non null dans ce cas).; type: string; values: manual_review, integration
+ * - `externalReference` (facultative) : Référence externe attribuée par l'administration ou le fournisseur (numéro de dossier, ID d'accusé).; type: string; nullable
+ * - `checkedBy` (facultative) : UUID de l'admin ayant effectué le contrôle (null pour `integration`). Posé automatiquement par le use-case à partir de `ctx.userId`.; format: uuid; type: string; nullable
+ * - `checkedAt` (obligatoire) : Date et heure du contrôle (UTC).; format: date-time; type: string
+ * - `details` (obligatoire) : Détails structurés (JSONB) — champs utiles au support uniquement (`provider`, `httpStatus`, `errorCode`).; type: object
+ */
 export type VerificationResponse = S['VerificationResponse'];
-export type VerifyIdentifierRequest = S['VerifyIdentifierRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // ORGANIZATION — memberships, grants, invitations
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `organizationId` (obligatoire) : UUID de l'organisation.; format: uuid; type: string
+ * - `organizationSlug` (facultative) : Slug de l'organisation (utile pour rediriger vers `/portal/<slug>` après acceptation côté customer/supplier).; type: string; nullable
+ * - `kind` (obligatoire) : Nature de l'invitation acceptée.; type: string; values: staff, customer, supplier
+ * - `resourceId` (obligatoire) : UUID de la ressource créée par l'acceptation. Pointe vers `organization_memberships.id` (kind=staff) ou `business_parties.id` (kind=customer|supplier).; format: uuid; type: string
+ */
 export type AcceptInvitationResponseDto = S['AcceptInvitationResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du grant.; format: uuid; type: string
+ * - `membershipId` (obligatoire) : UUID du membership auquel le grant est rattaché.; format: uuid; type: string
+ * - `roleId` (obligatoire) : UUID du rôle attribué.; format: uuid; type: string
+ * - `status` (obligatoire) : Statut du grant (terminal = `revoked`).; type: string; values: active, revoked
+ * - `periodFrom` (facultative) : Début de la période comptable accessible. `null` = pas de limite.; format: date; type: string; nullable
+ * - `periodTo` (facultative) : Fin de la période comptable accessible. `null` = pas de limite.; format: date; type: string; nullable
+ * - `validUntil` (facultative) : Date d'expiration de l'accès (indépendante de la période de données). `null` = jusqu'à révocation.; format: date-time; type: string; nullable
+ * - `grantedBy` (obligatoire) : UUID de l'admin ayant accordé le grant.; format: uuid; type: string
+ * - `grantedAt` (obligatoire) : Date d'octroi (UTC).; format: date-time; type: string
+ * - `revokedAt` (facultative) : Date de révocation (non null ssi `status = revoked`).; format: date-time; type: string; nullable
+ * - `revokedBy` (facultative) : UUID de l'admin ayant révoqué (non null ssi `status = revoked`).; format: uuid; type: string; nullable
+ */
 export type AccessGrantResponse = S['AccessGrantResponse'];
+/**
+ * Propriétés :
+ * - `roleId` (obligatoire) : UUID du rôle à attribuer. Doit être un rôle scope=organization de cette org OU un rôle système (organization_id IS NULL).; format: uuid; type: string
+ * - `periodFrom` (facultative) : Début de la période comptable accessible. `null` = pas de limite.; format: date; type: string; nullable
+ * - `periodTo` (facultative) : Fin de la période comptable accessible. `null` = pas de limite. Doit être ≥ `periodFrom` si les deux fournis.; format: date; type: string; nullable
+ * - `validUntil` (facultative) : Date d'expiration de l'accès (datetime ISO 8601). `null` = jusqu'à révocation.; format: date-time; type: string; nullable
+ */
 export type CreateAccessGrantRequest = S['CreateAccessGrantRequest'];
+/**
+ * Propriétés :
+ * - `invitationKind` (facultative) : Nature de l'invitation. Défaut : `staff`. Détermine ce qui sera créé à l'acceptation (membership + grant vs business_party).; type: string; values: staff, customer, supplier
+ * - `inviteeEmail` (facultative) : Email destinataire (normalisé en minuscules). Requis si `inviteePhone` absent. Une invitation en attente pour le même contact dans la même org renvoie 409.; format: email; type: string
+ * - `inviteePhone` (facultative) : Téléphone destinataire (E.164). Requis si `inviteeEmail` absent.; type: string
+ * - `roleId` (facultative) : UUID du rôle cible. **Requis pour `invitationKind = staff`, interdit pour customer/supplier.** Doit référencer un rôle scope=organization de cette org OU un rôle système (rôle plateforme interdit → 400).; format: uuid; type: string; nullable
+ * - `periodFrom` (facultative) : Début de la période comptable accessible (uniquement pour `invitationKind = staff`). `null` = pas de limite.; format: date; type: string; nullable
+ * - `periodTo` (facultative) : Fin de la période comptable accessible. `null` = pas de limite. Doit être ≥ `periodFrom` si les deux fournis.; format: date; type: string; nullable
+ * - `expiresInSeconds` (facultative) : Durée de validité du jeton en secondes. Min 1 h (`3600`), max 30 jours (`2592000`). Défaut : 7 jours (`604800`).; type: number
+ */
 export type CreateInvitationRequest = S['CreateInvitationRequest'];
+/**
+ * Propriétés :
+ * - `invitationId` (obligatoire) : UUID de l'invitation créée.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation émettrice.; format: uuid; type: string
+ * - `kind` (obligatoire) : Nature de l'invitation.; type: string; values: staff, customer, supplier
+ * - `inviteeEmail` (facultative) : Email destinataire (`null` si invitation par téléphone).; format: email; type: string; nullable
+ * - `inviteePhone` (facultative) : Téléphone destinataire (`null` si invitation par email).; type: string; nullable
+ * - `expiresAt` (obligatoire) : Date d'expiration du jeton.; format: date-time; type: string
+ * - `token` (obligatoire) : ⚠️ **Jeton brut — à usage unique côté client.** Transporté dans le lien d'invitation ; ne doit JAMAIS être loggué ni stocké en clair après transmission au destinataire.; type: string
+ * - `previewUrl` (obligatoire) : URL de prévisualisation complète — prête à envoyer au destinataire. Contient le jeton brut en path (`/invitations/<token>`).; format: uri; type: string
+ */
 export type CreateInvitationResponse = S['CreateInvitationResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'invitation.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation émettrice.; format: uuid; type: string
+ * - `invitationKind` (obligatoire) : Nature de l'invitation. Détermine ce qui est créé à l'acceptation : `staff` → membership + grant, `customer`/`supplier` → business_party.; type: string; values: staff, customer, supplier
+ * - `inviteeEmail` (facultative) : Email invité (normalisé minuscules). `null` si invitation par téléphone.; format: email; type: string; nullable
+ * - `inviteePhone` (facultative) : Téléphone invité (E.164). `null` si invitation par email.; type: string; nullable
+ * - `roleId` (facultative) : UUID du rôle cible (FK `roles.id`). Non null ssi `invitationKind = staff`.; format: uuid; type: string; nullable
+ * - `roleCode` (facultative) : Code du rôle (joint depuis `roles.code`). `null` pour customer/supplier.; type: string; nullable
+ * - `periodFrom` (facultative) : Début de la période comptable accessible (uniquement pour les invitations staff). `null` = pas de limite.; format: date; type: string; nullable
+ * - `periodTo` (facultative) : Fin de la période comptable accessible. `null` = pas de limite.; format: date; type: string; nullable
+ * - `invitedBy` (obligatoire) : UUID de l'utilisateur qui a créé l'invitation.; format: uuid; type: string
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `expiresAt` (obligatoire) : Date d'expiration du jeton. Après cette date, `status = expired` et le jeton ne peut plus être accepté.; format: date-time; type: string
+ * - `acceptedAt` (facultative) : Date d'acceptation (non null ssi invitation consommée).; format: date-time; type: string; nullable
+ * - `acceptedBy` (facultative) : UUID de l'utilisateur qui a accepté (non null ssi acceptée).; format: uuid; type: string; nullable
+ * - `revokedAt` (facultative) : Date de révocation (non null ssi révoquée).; format: date-time; type: string; nullable
+ */
 export type InvitationResponse = S['InvitationResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des grants de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur opaques pour la page suivante, ou `null`.; format: uuid; type: string; nullable
+ */
 export type ListAccessGrantsResponseDto = S['ListAccessGrantsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des invitations de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour la page suivante, ou `null`.; format: uuid; type: string; nullable
+ */
 export type ListInvitationsResponseDto = S['ListInvitationsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des memberships de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour la page suivante, ou `null`.; format: uuid; type: string; nullable
+ */
 export type ListMembershipsResponseDto = S['ListMembershipsResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du membership.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation.; format: uuid; type: string
+ * - `userId` (obligatoire) : UUID de l'utilisateur membre.; format: uuid; type: string
+ * - `status` (obligatoire) : Statut du membership.; type: string; values: active, suspended, revoked
+ * - `joinedAt` (obligatoire) : Date d'adhésion (UTC).; format: date-time; type: string
+ * - `revokedAt` (facultative) : Date de révocation (non null ssi `status = revoked`).; format: date-time; type: string; nullable
+ * - `revokedBy` (facultative) : UUID de l'admin ayant révoqué (non null ssi `status = revoked`).; format: uuid; type: string; nullable
+ * - `createdAt` (obligatoire) : Date et heure de création de la ligne (UTC).; format: date-time; type: string
+ */
 export type MembershipResponse = S['MembershipResponse'];
+/**
+ * Propriétés :
+ * - `organizationId` (obligatoire) : UUID de l'organisation émettrice.; format: uuid; type: string
+ * - `organizationSlug` (facultative) : Slug URL-safe de l'organisation (utilisable pour construire un lien vers son portail). `null` si l'org n'a jamais été publiée.; type: string; nullable
+ * - `organizationName` (obligatoire) : Nom d'affichage de l'organisation (`tradeName` ou `legalName`).; type: string
+ * - `organizationLogoUrl` (facultative) : URL HTTPS du logo de l'organisation.; format: uri; type: string; nullable
+ * - `kind` (obligatoire) : Nature de l'invitation. Détermine l'écran affiché au destinataire (« Vous êtes invité comme comptable » / « comme client » / etc.).; type: string; values: staff, customer, supplier
+ * - `roleCode` (facultative) : Code du rôle (uniquement pour `kind = staff`). `null` sinon.; type: string; nullable
+ * - `inviteeEmail` (facultative) : Email destinataire (`null` si invitation par téléphone).; format: email; type: string; nullable
+ * - `inviteePhone` (facultative) : Téléphone destinataire (`null` si invitation par email).; type: string; nullable
+ * - `expiresAt` (obligatoire) : Date d'expiration du jeton.; format: date-time; type: string
+ */
 export type PreviewInvitationResponseDto = S['PreviewInvitationResponseDto'];
+/**
+ * Propriétés :
+ * - `reason` (obligatoire) : Motif de la révocation (3–200 chars). Journalisé dans `audit_events.metadata`, non stocké sur le grant.; type: string
+ */
 export type RevokeAccessGrantRequest = S['RevokeAccessGrantRequest'];
+/**
+ * Propriétés :
+ * - `periodFrom` (facultative) : Nouveau début de période comptable. `null` pour effacer la limite.; format: date; type: string; nullable
+ * - `periodTo` (facultative) : Nouvelle fin de période comptable. `null` pour effacer la limite.; format: date; type: string; nullable
+ * - `expiresInSeconds` (facultative) : Nouveau TTL en secondes (relatif à `now()`, PAS à la date de création). Min 1 h, max 30 jours.; type: number
+ */
 export type UpdateInvitationRequest = S['UpdateInvitationRequest'];
+/**
+ * Propriétés :
+ * - `status` (obligatoire) : Nouveau statut. `revoked` est **terminal** — irréversible. Transitions valides : active↔suspended, active→revoked, suspended→revoked.; type: string; values: active, suspended, revoked
+ * - `reason` (facultative) : Motif de la transition (obligatoire si `status=revoked`). 3 à 200 caractères. Journalisé dans `audit_events.metadata`.; type: string
+ */
 export type UpdateMembershipStatusRequest = S['UpdateMembershipStatusRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // ORGANIZATION — exercices fiscaux & mes organisations
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `note` (facultative) : Note optionnelle (≤ 500 chars). Journalisée dans `audit_events.metadata` — pas de colonne dédiée en base.; type: string
+ */
 export type CloseFiscalYearRequest = S['CloseFiscalYearRequest'];
+/**
+ * Propriétés :
+ * - `label` (obligatoire) : Libellé libre (1–40 chars). Exemples : "2026", "Exercice 2026-2027".; type: string
+ * - `period` (obligatoire) : Période de l'exercice. `to` est **exclusif** (voir `FiscalYearPeriodRequest`). Le chevauchement avec un exercice existant renvoie 409.
+ */
 export type CreateFiscalYearRequest = S['CreateFiscalYearRequest'];
+/**
+ * Propriétés :
+ * - `from` (obligatoire) : Début de la période (inclus).; format: date; type: string
+ * - `to` (obligatoire) : Fin de la période (**exclusif**). Doit être strictement postérieur à `from`.; format: date; type: string
+ */
 export type FiscalYearPeriodRequest = S['FiscalYearPeriodRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des exercices (plus récents en tête).; type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour la page suivante, ou `null`.; format: uuid; type: string; nullable
+ */
 export type ListFiscalYearsResponseDto = S['ListFiscalYearsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Toutes les organisations accessibles au compte authentifié (staff + client + fournisseur). Peut contenir plusieurs entrées pour la même organisation (kind différent).; type: array
+ */
 export type ListMyOrganizationsResponseDto = S['ListMyOrganizationsResponseDto'];
+/**
+ * Propriétés :
+ * - `unreadNotificationsCount` (obligatoire) : Nombre de notifications non lues de l'utilisateur connecté pour cette organisation; ne compte pas les notifications des autres membres.; type: number
+ * - `verificationNeedsAction` (obligatoire) : Vrai si le statut vaut `to_complete` ou `to_correct`; faux autrement. `null` sans `organization.read` ou pour les accès client/fournisseur.; type: boolean; nullable
+ */
+export type MyOrganizationAlertsDto = S['MyOrganizationAlertsDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant UUID de l'exercice fiscal.; format: uuid; type: string
+ * - `label` (obligatoire) : Libellé de l'exercice tel qu'enregistré.; type: string
+ * - `startsAt` (obligatoire) : Premier jour inclusif de la période (`YYYY-MM-DD`).; format: date; type: string
+ * - `endsAt` (obligatoire) : Dernier jour inclusif de la période (`YYYY-MM-DD`); la borne supérieure de la plage SQL est exclusive.; format: date; type: string
+ */
+export type MyOrganizationCurrentFiscalYearDto = S['MyOrganizationCurrentFiscalYearDto'];
+/**
+ * Propriétés :
+ * - `organizationKind` (obligatoire) : Nature juridique immuable : `individual` (personne physique) ou `legal_entity` (personne morale).; type: string; values: individual, legal_entity
+ * - `legalName` (obligatoire) : Raison sociale légale de l'organisation.; type: string
+ * - `tradeName` (obligatoire) : Nom commercial facultatif; `null` s'il n'est pas renseigné. Il est prioritaire sur `legalName` pour `displayName`.; type: string; nullable
+ * - `sector` (obligatoire) : Secteur d'activité déclaré, ou `null` s'il n'est pas renseigné.; type: string; nullable
+ * - `region` (obligatoire) : Région ou province, ou `null` si elle n’est pas renseignée.; type: string; nullable
+ * - `city` (obligatoire) : Ville, ou `null` si elle n’est pas renseignée.; type: string; nullable
+ * - `address` (obligatoire) : Adresse postale, ou `null` si elle n’est pas renseignée.; type: string; nullable
+ * - `baseCurrency` (obligatoire) : Code devise ISO 4217 de base, immuable après création (ex. `XAF`).; type: string
+ * - `verificationStatus` (obligatoire) : État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.; type: string; values: to_complete, in_verification, verified, to_correct, suspended
+ * - `verifiedAt` (obligatoire) : Date de validation en UTC (ISO 8601); `null` tant que le statut n’est pas `verified`.; format: date-time; type: string; nullable
+ * - `requireDeclarationReview` (obligatoire) : Si `true`, une déclaration doit être approuvée par une personne différente de son préparateur.; type: boolean
+ * - `fiscalYearStartMonth` (obligatoire) : Mois de début de l'exercice fiscal, de 1 (janvier) à 12 (décembre).; type: number
+ * - `contactEmail` (obligatoire) : Courriel de contact de l'organisation; `null` s'il n'est pas renseigné. Ce n'est pas le courriel du compte connecté.; format: email; type: string; nullable
+ * - `contactPhone` (obligatoire) : Téléphone de contact au format E.164 (ex. `+237655000000`), ou `null` s'il n'est pas renseigné.; type: string; nullable
+ * - `websiteUrl` (obligatoire) : URL HTTPS du site web, ou `null` si elle n’est pas renseignée.; format: uri; type: string; nullable
+ * - `shortDescription` (obligatoire) : Présentation courte (200 caractères maximum), ou `null` si elle n'est pas renseignée.; type: string; nullable
+ * - `longDescription` (obligatoire) : Présentation détaillée, ou `null` si elle n'est pas renseignée.; type: string; nullable
+ * - `isMarketplacePublic` (obligatoire) : Indique si la fiche est publiée sur la marketplace; cela ne rend pas publiques les autres données privées.; type: boolean
+ * - `createdAt` (obligatoire) : Date de création en UTC au format ISO 8601.; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date de dernière mise à jour en UTC au format ISO 8601.; format: date-time; type: string
+ */
+export type MyOrganizationDetailsDto = S['MyOrganizationDetailsDto'];
+/**
+ * Propriétés :
+ * - `open` (obligatoire) : Nombre d'exercices fiscaux au statut `open`.; type: number
+ * - `closed` (obligatoire) : Nombre d'exercices fiscaux au statut `closed`.; type: number
+ * - `current` (obligatoire) : Exercice dont la période inclut aujourd'hui, ou `null` si aucun exercice ne couvre cette date.; type: object; nullable
+ */
+export type MyOrganizationFiscalYearCountsDto = S['MyOrganizationFiscalYearCountsDto'];
+/**
+ * Propriétés :
+ * - `total` (obligatoire) : Nombre d'invitations non acceptées, non révoquées et non expirées (`expiresAt > maintenant`).; type: number
+ * - `staff` (obligatoire) : Nombre d’invitations staff encore en attente; inclus dans `total`.; type: number
+ * - `customer` (obligatoire) : Nombre d’invitations client encore en attente; inclus dans `total`.; type: number
+ * - `supplier` (obligatoire) : Nombre d’invitations fournisseur encore en attente; inclus dans `total`.; type: number
+ */
+export type MyOrganizationInvitationCountsDto = S['MyOrganizationInvitationCountsDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'organisation. **Non unique dans la liste** — un même user peut avoir deux entrées (staff + client) pour la même org.; format: uuid; type: string
+ * - `slug` (facultative) : Slug URL-safe de l'organisation. `null` si l'org n'a jamais été publiée sur la marketplace (obligatoire pour construire un lien `/portal/<slug>` côté customer/supplier).; type: string; nullable
+ * - `displayName` (obligatoire) : Nom d'affichage (`tradeName` si présent, sinon `legalName`).; type: string
+ * - `logoUrl` (facultative) : URL HTTPS du logo de l'organisation (branding 0024). `null` si l'organisation n'a pas téléversé de logo.; format: uri; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2 de l'organisation (pour afficher un drapeau ou grouper par pays dans le sélecteur).; type: string
+ * - `kind` (obligatoire) : Nature de l'appartenance. Détermine vers quelle interface router : `staff` → `/o/<orgId>/dashboard`, `customer`/`supplier` → `/portal/<slug>`.; type: string; values: staff, customer, supplier
+ * - `status` (obligatoire) : Statut de l'appartenance. Toujours `active` en pratique (le repository filtre les status ≠ actifs) — exposé pour cohérence future (suspension affichée en grisé).; type: string
+ * - `joinedAt` (obligatoire) : Date d'adhésion. Pour `kind=staff` : `organization_memberships.joined_at`. Pour `kind=customer|supplier` : `business_parties.signup_at` (fallback `created_at` si `signup_at` null — cas des parties créées manuellement).; format: date-time; type: string
+ * - `roleCode` (facultative) : Code du rôle principal (uniquement pour `kind=staff`). Premier `role.code` parmi les `access_grants` actifs triés par date d'octroi. `null` pour customer/supplier, ou si le membre staff n'a encore aucun grant actif (cas transitoire après acceptation d'invitation mais avant attribution du rôle).; type: string; nullable
+ * - `details` (obligatoire) : Détails métier disponibles avec `organization.read`. `null` sans cette permission et pour les accès client/fournisseur.; type: object; nullable
+ * - `overview` (obligatoire) : Synthèse calculée avec les permissions `members.read` et `organization.read`; les notifications non lues sont propres à l'utilisateur courant.
+ */
 export type MyOrganizationItemDto = S['MyOrganizationItemDto'];
+/**
+ * Propriétés :
+ * - `active` (obligatoire) : Nombre d'adhésions staff au statut `active`.; type: number
+ * - `suspended` (obligatoire) : Nombre d'adhésions staff au statut `suspended`; les adhésions révoquées sont exclues.; type: number
+ */
+export type MyOrganizationMemberCountsDto = S['MyOrganizationMemberCountsDto'];
+/**
+ * Propriétés :
+ * - `members` (obligatoire) : Effectifs staff. `null` sans `members.read` et pour les accès client/fournisseur.; type: object; nullable
+ * - `pendingInvitations` (obligatoire) : Invitations non acceptées, non révoquées et non expirées. `null` sans `members.read` et pour les accès client/fournisseur.; type: object; nullable
+ * - `fiscalYears` (obligatoire) : Synthèse des exercices fiscaux. `null` sans `organization.read` et pour les accès client/fournisseur.; type: object; nullable
+ * - `alerts` (obligatoire) : Indicateurs de suivi : notifications non lues propres à l'utilisateur courant et état de vérification si `organization.read` est accordé.
+ */
+export type MyOrganizationOverviewDto = S['MyOrganizationOverviewDto'];
 
 // ─────────────────────────────────────────────────────────────
 // REFERENCE — pays, devises, locales
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code pays ISO 3166-1 alpha-2.; type: string
+ * - `nameFr` (obligatoire) : type: string
+ * - `nameEn` (obligatoire) : type: string
+ * - `phonePrefix` (obligatoire) : Indicatif téléphonique international (E.164).; type: string
+ * - `defaultCurrency` (obligatoire) : Code devise ISO 4217 par défaut du pays.; type: string
+ * - `defaultLocale` (obligatoire) : Code locale ISO 639 par défaut.; type: string
+ * - `timezone` (obligatoire) : Fuseau horaire IANA.; type: string
+ * - `logoUrl` (obligatoire) : URL du logo associé. `null` si aucun logo n’est défini.; format: uri; type: string; nullable
+ * - `isCemac` (obligatoire) : Pays membre de la CEMAC.; type: boolean
+ * - `isOhada` (obligatoire) : Pays membre de l’OHADA.; type: boolean
+ * - `isEnabled` (obligatoire) : Pays activé pour l’inscription. Un pays désactivé ne peut pas être choisi à la création d’organisation.; type: boolean
+ */
 export type CountryResponse = S['CountryResponse'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code pays ISO 3166-1 alpha-2 (2 lettres majuscules).; type: string
+ * - `nameFr` (obligatoire) : type: string
+ * - `nameEn` (obligatoire) : type: string
+ * - `phonePrefix` (obligatoire) : Indicatif téléphonique international.; type: string
+ * - `defaultCurrency` (obligatoire) : type: string
+ * - `defaultLocale` (obligatoire) : type: string
+ * - `timezone` (obligatoire) : type: string
+ * - `logoUrl` (facultative) : URL du logo associé. `null` si aucun logo n’est défini.; format: uri; type: string; nullable
+ * - `isCemac` (facultative) : type: boolean
+ * - `isOhada` (facultative) : type: boolean
+ * - `isEnabled` (facultative) : type: boolean
+ */
 export type CreateCountryRequest = S['CreateCountryRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code devise ISO 4217 (3 lettres majuscules).; type: string
+ * - `name` (obligatoire) : Nom ou libellé de la devise.; type: string
+ * - `minorUnit` (obligatoire) : Nombre de décimales (0 = pas de centime, 2 = centime, 3 = millime).; type: number
+ * - `isEnabled` (facultative) : Devise activée dès la création (défaut : `true`).; type: boolean
+ */
 export type CreateCurrencyRequest = S['CreateCurrencyRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code locale ISO 639 (2–3 lettres minuscules, ex. `fr`, `ar`, `swa`).; type: string
+ * - `name` (obligatoire) : Nom de la langue dans sa propre graphie (endonyme).; type: string
+ * - `logoUrl` (facultative) : URL HTTPS du logo (drapeau stylisé).; format: uri; type: string; nullable
+ * - `isRtl` (facultative) : Langue à écriture droite-à-gauche (arabe, hébreu, persan). Défaut : `false`.; type: boolean
+ * - `isEnabled` (facultative) : Locale activée dès la création (défaut : `true`).; type: boolean
+ */
 export type CreateLocaleRequest = S['CreateLocaleRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code devise ISO 4217.; type: string
+ * - `name` (obligatoire) : type: string
+ * - `minorUnit` (obligatoire) : Nombre de décimales (0 pour XAF/XOF, 2 pour EUR/USD). Utilisé pour arrondir les montants après conversion.; type: number
+ * - `isEnabled` (obligatoire) : Devise activée pour les nouveaux enregistrements. Une devise désactivée reste lisible (historique).; type: boolean
+ */
 export type CurrencyResponse = S['CurrencyResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : Code ISO du dernier pays de la page (curseur keyset). `null` si dernière page.; type: string; nullable
+ */
 export type ListCountriesResponseDto = S['ListCountriesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : Code ISO du dernier currency de la page (curseur keyset). `null` si dernière page.; type: string; nullable
+ */
 export type ListCurrenciesResponseDto = S['ListCurrenciesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : Code ISO du dernier locale de la page (curseur keyset). `null` si dernière page.; type: string; nullable
+ */
 export type ListLocalesResponseDto = S['ListLocalesResponseDto'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code locale ISO 639 (2–3 lettres minuscules).; type: string
+ * - `name` (obligatoire) : type: string
+ * - `logoUrl` (facultative) : URL HTTPS du logo (drapeau stylisé).; format: uri; type: string; nullable
+ * - `isRtl` (obligatoire) : La langue s’écrit de droite à gauche (arabe). Utilisé par le frontend pour basculer `dir="rtl"` sur la page HTML.; type: boolean
+ * - `isEnabled` (obligatoire) : Locale activée pour les nouveaux enregistrements. Une locale désactivée reste lisible (historique) mais n’est plus proposée aux nouveaux utilisateurs.; type: boolean
+ */
 export type LocaleResponse = S['LocaleResponse'];
+/**
+ * Propriétés :
+ * - `nameFr` (facultative) : type: string
+ * - `nameEn` (facultative) : type: string
+ * - `phonePrefix` (facultative) : type: string
+ * - `defaultCurrency` (facultative) : type: string
+ * - `defaultLocale` (facultative) : type: string
+ * - `timezone` (facultative) : type: string
+ * - `logoUrl` (facultative) : URL du logo associé. `null` si aucun logo n’est défini.; format: uri; type: string; nullable
+ * - `isCemac` (facultative) : type: boolean
+ * - `isOhada` (facultative) : type: boolean
+ * - `isEnabled` (facultative) : Pays activé pour l’inscription. Utiliser `false` pour « retirer » un pays sans le supprimer (soft-disable).; type: boolean
+ */
 export type UpdateCountryRequest = S['UpdateCountryRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : type: string
+ * - `minorUnit` (facultative) : Nombre de décimales (0–4).; type: number
+ * - `isEnabled` (facultative) : Devise activée. Utiliser `false` pour « retirer » une devise sans la supprimer (soft-disable).; type: boolean
+ */
 export type UpdateCurrencyRequest = S['UpdateCurrencyRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : type: string
+ * - `logoUrl` (facultative) : URL HTTPS du logo. `null` pour retirer le logo.; format: uri; type: string; nullable
+ * - `isRtl` (facultative) : Langue à écriture droite-à-gauche.; type: boolean
+ * - `isEnabled` (facultative) : Locale activée. Utiliser `false` pour « retirer » une locale sans la supprimer (soft-disable).; type: boolean
+ */
 export type UpdateLocaleRequest = S['UpdateLocaleRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // REFERENCE — administrations & centres fiscaux
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2.; type: string
+ * - `code` (obligatoire) : Code technique (snake_case, unique global).; type: string
+ * - `name` (obligatoire) : type: string
+ * - `kind` (obligatoire) : type: string; values: tax, customs, social_security, treasury, other
+ * - `logoUrl` (facultative) : URL du logo associé. `null` si aucun logo n’est défini.; format: uri; type: string; nullable
+ * - `websiteUrl` (facultative) : URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.; format: uri; type: string; nullable
+ */
 export type CreateTaxAuthorityRequest = S['CreateTaxAuthorityRequest'];
+/**
+ * Propriétés :
+ * - `authorityId` (obligatoire) : UUID de l’administration fiscale parente.; format: uuid; type: string
+ * - `code` (obligatoire) : Code technique (snake_case, unique par administration).; type: string
+ * - `name` (obligatoire) : type: string
+ * - `category` (facultative) : Catégorie libre (`CGE`, `CDI`, `CIME`).; type: string; nullable
+ * - `city` (facultative) : Ville où se trouve le centre des impôts. `null` si aucune ville n’est renseignée.; type: string; nullable
+ * - `isActive` (facultative) : Centre actif dès la création (défaut : `true`).; type: boolean
+ */
 export type CreateTaxCentreRequest = S['CreateTaxCentreRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque (base64url) pour la page suivante. `null` si dernière page.; type: string; nullable
+ */
 export type ListTaxAuthoritiesResponseDto = S['ListTaxAuthoritiesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `count` (obligatoire) : Nombre de résultats retournés (borné par `limit`). Si égal à `limit`, il se peut qu’il y ait d’autres résultats — affiner le filtre `authorityId` pour voir le reste.; type: number
+ */
 export type ListTaxCentresResponseDto = S['ListTaxCentresResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2.; type: string
+ * - `code` (obligatoire) : Code technique (unique global, snake_case).; type: string
+ * - `name` (obligatoire) : Nom officiel de l’administration.; type: string
+ * - `kind` (obligatoire) : Type d’administration. `tax` = impôts, `customs` = douanes, `social_security` = sécurité sociale, `treasury` = trésor, `other` = autre.; type: string; values: tax, customs, social_security, treasury, other
+ * - `logoUrl` (facultative) : URL du logo associé. `null` si aucun logo n’est défini.; format: uri; type: string; nullable
+ * - `websiteUrl` (facultative) : URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.; format: uri; type: string; nullable
+ * - `createdAt` (obligatoire) : format: date-time; type: string
+ */
 export type TaxAuthorityResponse = S['TaxAuthorityResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `authorityId` (obligatoire) : format: uuid; type: string
+ * - `code` (obligatoire) : Code technique (unique par administration — pas globalement).; type: string
+ * - `name` (obligatoire) : Nom officiel du centre.; type: string
+ * - `category` (facultative) : Catégorie libre (ex. `CGE`, `CDI`, `CIME`).; type: string; nullable
+ * - `city` (facultative) : Ville du centre (donnée personnelle potentielle).; type: string; nullable
+ * - `isActive` (obligatoire) : Centre actif. Un centre inactif n’est plus proposé pour le rattachement fiscal d’une nouvelle organisation, mais reste référencé par les organisations existantes.; type: boolean
+ */
 export type TaxCentreResponse = S['TaxCentreResponse'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : type: string
+ * - `kind` (facultative) : type: string; values: tax, customs, social_security, treasury, other
+ * - `logoUrl` (facultative) : URL du logo associé. `null` si aucun logo n’est défini.; format: uri; type: string; nullable
+ * - `websiteUrl` (facultative) : URL officielle du site web de l’administration. `null` si aucun site n’est renseigné.; format: uri; type: string; nullable
+ */
 export type UpdateTaxAuthorityRequest = S['UpdateTaxAuthorityRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : type: string
+ * - `category` (facultative) : Catégorie administrative du centre des impôts (ex. `CGE`, `CDI`, `CIME`). `null` si aucune catégorie n’est renseignée.; type: string; nullable
+ * - `city` (facultative) : Ville où se trouve le centre des impôts. `null` si aucune ville n’est renseignée.; type: string; nullable
+ * - `isActive` (facultative) : Centre actif. Utiliser `false` pour « retirer » un centre d’usage sans le supprimer (soft-disable).; type: boolean
+ */
 export type UpdateTaxCentreRequest = S['UpdateTaxCentreRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // REFERENCE — schémas d'identifiant & taux de change
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `from` (obligatoire) : Devise source (ISO 4217).; type: string
+ * - `to` (obligatoire) : Devise cible (ISO 4217).; type: string
+ * - `amount` (obligatoire) : Montant à convertir. Le use-case le sérialise en string côté serveur pour préserver la précision NUMERIC(18,2).; type: number
+ * - `date` (facultative) : Date de référence (YYYY-MM-DD). Défaut : aujourd’hui. Utilise le taux le plus récent ≤ cette date.; format: date; type: string
+ */
 export type ConvertAmountRequest = S['ConvertAmountRequest'];
+/**
+ * Propriétés :
+ * - `amount` (obligatoire) : Montant source (inchangé).; type: number
+ * - `from` (obligatoire) : type: string
+ * - `to` (obligatoire) : type: string
+ * - `rate` (obligatoire) : Taux appliqué (1 unité de `from` = `rate` unités de `to`). `1` si `from === to`.; type: string
+ * - `rateDate` (obligatoire) : Date du taux appliqué.; type: string
+ * - `converted` (obligatoire) : Montant converti (Decimal sérialisé en string pour éviter les pertes de précision JSON).; type: string
+ * - `rateSource` (facultative) : Source du taux appliqué. `null` si `from === to` (pas de conversion nécessaire).; type: string; nullable; values: fixed_parity, central_bank, provider, manual,
+ * - `isFixed` (obligatoire) : Le taux appliqué est une parité fixe officielle.; type: boolean
+ */
 export type ConvertAmountResponse = S['ConvertAmountResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `baseCurrency` (obligatoire) : Devise de base.; type: string
+ * - `quoteCurrency` (obligatoire) : Devise de cotation.; type: string
+ * - `rate` (obligatoire) : Taux : 1 unité de base = `rate` unités de cotation. Sérialisé en string pour préserver la précision NUMERIC(20,10).; type: string
+ * - `rateDate` (obligatoire) : Date de validité du taux (YYYY-MM-DD).; type: string
+ * - `source` (obligatoire) : type: string; values: fixed_parity, central_bank, provider, manual
+ * - `sourceReference` (obligatoire) : Référence officielle de la source (BEAC, contrat…).; type: string
+ * - `isFixed` (obligatoire) : Parité officielle fixe (ex. EUR/XAF). Dérivé de la source : `isFixed = (source === "fixed_parity")`.; type: boolean
+ * - `recordedBy` (facultative) : Utilisateur qui a enregistré le taux. `null` si enregistré par un automatisme (worker sync, seed).; format: uuid; type: string; nullable
+ * - `recordedAt` (obligatoire) : format: date-time; type: string
+ */
 export type ExchangeRateResponse = S['ExchangeRateResponse'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code technique (unique global, snake_case).; type: string
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2. `null` pour un schéma global (applicable à tous les pays, ex. `iban`).; type: string; nullable
+ * - `kind` (obligatoire) : Type d’identifiant. `tax_id` = identifiant fiscal (NIU), `company_registry` = registre du commerce (RCCM), `national_id` = pièce d’identité nationale (CNI), `social_security` = sécurité sociale, `other` = autre.; type: string; values: tax_id, company_registry, national_id, social_security, other
+ * - `label` (obligatoire) : Libellé affiché.; type: string
+ * - `formatRegex` (facultative) : Regex de validation du format. **Non null uniquement si `formatConfirmed = true`** (CHECK DB `identifier_schemes_regex_needs_confirmation`).; type: string; nullable
+ * - `formatConfirmed` (obligatoire) : Le format a été confirmé par une source officielle. Tant que faux, aucune validation de format n’est appliquée côté serveur (saisie libre, mais traçée).; type: boolean
+ * - `isEnabled` (obligatoire) : Schéma activé pour les nouveaux enregistrements. Un schéma désactivé reste visible sur les organisations existantes mais n’est plus proposé aux nouvelles saisies.; type: boolean
+ */
 export type IdentifierSchemeResponse = S['IdentifierSchemeResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque (base64url) pour la page suivante. `null` si dernière page.; type: string; nullable
+ */
 export type ListExchangeRatesResponseDto = S['ListExchangeRatesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : Code technique du dernier schéma de la page (curseur keyset). `null` si dernière page.; type: string; nullable
+ */
 export type ListIdentifierSchemesResponseDto = S['ListIdentifierSchemesResponseDto'];
 
 // ─────────────────────────────────────────────────────────────
 // ACCOUNTING — catégories, écritures, périodes, tiers
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la catégorie.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense). **Immuable après création.**; type: string; values: income, expense
+ * - `code` (obligatoire) : Code technique stable (snake_case). **Immuable après création.** Unique par couple `(organizationId, kind)`.; type: string
+ * - `label` (obligatoire) : Libellé affiché (1–120 caractères).; type: string
+ * - `isActive` (obligatoire) : Catégorie active — sélectionnable dans le formulaire d’écriture. Une catégorie désactivée reste lisible (écritures historiques).; type: boolean
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ */
 export type AccountingCategoryResponse = S['AccountingCategoryResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l’écriture.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `entryNumber` (obligatoire) : Numéro lisible unique par organisation (ex. `TRX-2026-0042`). Généré par `DocumentSequencesRepository.nextValue`. **Immuable.**; type: string
+ * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense). **Immuable.**; type: string; values: income, expense
+ * - `entryDate` (obligatoire) : Date de l’opération (YYYY-MM-DD).; format: date; type: string
+ * - `amount` (obligatoire) : Montant dans la devise de l’écriture (`currency`), NUMERIC(18,2). Sérieusement positif.; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217 du montant.; type: string
+ * - `categoryId` (obligatoire) : UUID de la catégorie comptable (`kind` doit correspondre).; format: uuid; type: string
+ * - `description` (obligatoire) : Description libre (1–500 caractères).; type: string
+ * - `paymentMethod` (facultative) : Mode de paiement connu de l’opération.; type: string; nullable; values: cash, bank_transfer, mobile_money, other
+ * - `partyId` (facultative) : UUID du tiers (client ou fournisseur) concerné, si applicable.; format: uuid; type: string; nullable
+ * - `status` (obligatoire) : Statut dans le cycle de vie : `draft`, `validated`, `corrected` ou `cancelled`.; type: string; values: draft, validated, corrected, cancelled
+ * - `createdBy` (obligatoire) : UUID de l’utilisateur créateur (immuable).; format: uuid; type: string
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date et heure de la dernière modification (UTC).; format: date-time; type: string
+ * - `validatedAt` (facultative) : Date de validation. `null` tant que `status` n’est pas `validated` / `corrected` / `cancelled`.; format: date-time; type: string; nullable
+ * - `validatedBy` (facultative) : UUID de l’utilisateur qui a validé.; format: uuid; type: string; nullable
+ * - `correctsEntryId` (facultative) : UUID de l’écriture corrigée par celle-ci. Renseigné uniquement pour les écritures correctives.; format: uuid; type: string; nullable
+ * - `correctionReason` (facultative) : Motif de la correction (≥ 3 caractères). Renseigné uniquement pour les écritures correctives.; type: string; nullable
+ * - `cancelledAt` (facultative) : Date d’annulation. `null` tant que `status ≠ cancelled`.; format: date-time; type: string; nullable
+ * - `cancelledBy` (facultative) : UUID de l’utilisateur qui a annulé.; format: uuid; type: string; nullable
+ * - `cancellationReason` (facultative) : Motif de l’annulation (≥ 3 caractères). Renseigné uniquement pour les écritures annulées.; type: string; nullable
+ * - `exchangeRate` (obligatoire) : Taux de conversion appliqué de `currency` vers la devise de référence de l’organisation. `1` si `currency` == devise org.; type: string
+ * - `amountBase` (obligatoire) : Montant converti dans la devise de référence de l’organisation, NUMERIC(18,2). Positif.; type: string
+ * - `exchangeRateId` (facultative) : UUID du taux de change utilisé (FK `exchange_rates.id`). `null` si conversion par défaut (devise = devise org).; format: uuid; type: string; nullable
+ * - `financialAccountId` (facultative) : UUID du compte de trésorerie rattaché (pour le rapprochement).; format: uuid; type: string; nullable
+ * - `journalEntryId` (facultative) : UUID de l’écriture de journal liée (partie double).; format: uuid; type: string; nullable
+ * - `rowVersion` (obligatoire) : Version de la ligne, incrémentée à chaque modification (verrou optimiste — voir `bump_row_version`).; type: number
+ * - `hasDocument` (facultative) : Indicateur calculé par la vue `v_accounting_entries_overview` : **vrai** si l’écriture a AU MOINS UNE pièce justificative rattachée (`document_links` pointant sur cette écriture, dont le `documents.deleted_at IS NULL`). **Présent uniquement** dans les réponses de `GET /` (liste) et `GET /:id` (détail). Absent des réponses de mutation.; type: boolean
+ * - `receiptMissing` (facultative) : Indicateur calculé par la vue : **vrai** si l’écriture est `validated` ET n’a **AUCUNE** pièce justificative rattachée. Pilote le badge « Receipt missing » de l’écran Transactions (cf. UC-03). Faux pour les brouillons et les écritures non validées (l’absence de justificatif n’est pas encore un manquement). **Présent uniquement** dans les réponses de `GET /` (liste) et `GET /:id` (détail). Absent des réponses de mutation.; type: boolean
+ */
 export type AccountingEntryResponse = S['AccountingEntryResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la période.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `periodFrom` (obligatoire) : Borne BASSE de la période — INCLUSIVE (YYYY-MM-DD). Correspond à `lower(period)` en base.; format: date; type: string
+ * - `periodTo` (obligatoire) : Borne HAUTE de la période — INCLUSIVE (YYYY-MM-DD). Correspond à `(upper(period) - 1 jour)` en base (le `daterange` PostgreSQL est `[lower, upper)` — la conversion rend la borne haute inclusive côté client).; format: date; type: string
+ * - `status` (obligatoire) : Statut : `open` (mutable via close) ou `closed` (terminal).; type: string; values: open, closed
+ * - `closedAt` (facultative) : Date et heure de clôture (UTC). `null` tant que `status = open`.; format: date-time; type: string; nullable
+ * - `closedBy` (facultative) : UUID de l’utilisateur qui a clôturé. `null` tant que `status = open`.; format: uuid; type: string; nullable
+ */
 export type AccountingPeriodResponse = S['AccountingPeriodResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du tiers.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `name` (obligatoire) : Nom affiché du tiers (raison sociale, nom commercial ou nom du contact).; type: string
+ * - `isCustomer` (obligatoire) : Vrai si le tiers peut être facturé (client). Un tiers peut être à la fois client et fournisseur.; type: boolean
+ * - `isSupplier` (obligatoire) : Vrai si le tiers est un fournisseur.; type: boolean
+ * - `phone` (facultative) : Téléphone au format E.164.; type: string; nullable
+ * - `email` (facultative) : Email (forcé en minuscules).; format: email; type: string; nullable
+ * - `city` (facultative) : Ville.; type: string; nullable
+ * - `address` (facultative) : Adresse postale complète.; type: string; nullable
+ * - `logoUrl` (facultative) : URL HTTPS du logo du tiers.; type: string; nullable
+ * - `taxIdentifier` (facultative) : Identifiant fiscal (NIU ou équivalent). UPPERCASE. Toujours accompagné de `taxIdentifierScheme`.; type: string; nullable
+ * - `taxIdentifierScheme` (facultative) : Schéma d’identifiant fiscal (FK `identifier_schemes.code`). Toujours accompagné de `taxIdentifier`.; type: string; nullable
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2.; type: string; nullable
+ * - `notes` (facultative) : Notes libres sur le tiers.; type: string; nullable
+ * - `userId` (facultative) : UUID du compte applicatif lié à ce tiers (portail client / fournisseur). `null` pour un tiers saisi manuellement par un admin (aucun compte associé). **Immuable** une fois posé.; format: uuid; type: string; nullable
+ * - `signupSource` (facultative) : Origine du rattachement du compte à ce tiers. `null` si `userId = null`. Valeurs : `landing`, `marketplace`, `invitation`, `manual`, `import`.; type: string; nullable; values: landing, marketplace, invitation, manual, import
+ * - `invitedBy` (facultative) : UUID du staff qui a émis l’invitation, si `signupSource = invitation`. `null` sinon.; format: uuid; type: string; nullable
+ * - `signupAt` (facultative) : Date de liaison du compte à ce tiers (datetime ISO). `null` si `userId = null`.; format: date-time; type: string; nullable
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date et heure de la dernière modification (UTC).; format: date-time; type: string
+ * - `archivedAt` (facultative) : Date d’archivage (soft-delete). `null` tant que le tiers est actif. Un tiers archivé reste lisible (factures historiques) mais est exclu de `list` par défaut.; format: date-time; type: string; nullable
+ * - `rowVersion` (obligatoire) : Version de la ligne, incrémentée à chaque modification (verrou optimiste — voir `bump_row_version`).; type: number
+ */
 export type BusinessPartyResponse = S['BusinessPartyResponse'];
+/**
+ * Propriétés :
+ * - `reason` (obligatoire) : Motif de l’annulation (≥ 3 caractères, journalisé dans `cancellation_reason` et `audit_events.reason`).; type: string
+ */
 export type CancelAccountingEntryRequest = S['CancelAccountingEntryRequest'];
+/**
+ * Propriétés :
+ * - `reason` (obligatoire) : Motif de la correction (≥ 3 caractères, journalisé dans `correction_reason` et `audit_events.reason`).; type: string
+ * - `entryDate` (obligatoire) : Nouvelle date de l’opération (YYYY-MM-DD).; format: date; type: string
+ * - `amount` (obligatoire) : Nouveau montant (NUMERIC(18,2)).; type: string
+ * - `currency` (facultative) : Nouvelle devise. Omis = devise de référence de l’organisation.; type: string
+ * - `categoryId` (obligatoire) : Nouvelle catégorie comptable.; format: uuid; type: string
+ * - `description` (obligatoire) : Nouvelle description (1–500 caractères).; type: string
+ * - `paymentMethod` (facultative) : Nouveau mode de paiement.; type: string; nullable; values: cash, bank_transfer, mobile_money, other
+ * - `partyId` (facultative) : Nouveau tiers.; format: uuid; type: string; nullable
+ */
 export type CorrectAccountingEntryRequest = S['CorrectAccountingEntryRequest'];
+/**
+ * Propriétés :
+ * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense).; type: string; values: income, expense
+ * - `code` (obligatoire) : Code technique (snake_case, unique par couple `(kind, code)` dans l’organisation).; type: string
+ * - `label` (obligatoire) : Libellé affiché (1–120 caractères).; type: string
+ * - `isActive` (facultative) : Catégorie active dès la création (défaut : `true`). Une catégorie inactive n’est pas proposée dans le formulaire d’écriture.; type: boolean
+ */
 export type CreateAccountingCategoryRequest = S['CreateAccountingCategoryRequest'];
+/**
+ * Propriétés :
+ * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense).; type: string; values: income, expense
+ * - `entryDate` (obligatoire) : Date de l’opération (YYYY-MM-DD).; format: date; type: string
+ * - `amount` (obligatoire) : Montant positif (NUMERIC(18,2) — 16 chiffres entiers + 2 décimales max). Le signe est porté par `kind` (income/expense).; type: string
+ * - `currency` (facultative) : Code devise ISO 4217. Omis = devise de référence de l’organisation (`organizations.base_currency`).; type: string
+ * - `categoryId` (obligatoire) : UUID de la catégorie comptable (le `kind` doit correspondre).; format: uuid; type: string
+ * - `description` (obligatoire) : Description libre (1–500 caractères).; type: string
+ * - `paymentMethod` (facultative) : Mode de paiement connu de l’opération.; type: string; nullable; values: cash, bank_transfer, mobile_money, other
+ * - `partyId` (facultative) : UUID du tiers (client ou fournisseur), si applicable. Le use-case vérifie l’appartenance à l’organisation.; format: uuid; type: string; nullable
+ * - `financialAccountId` (facultative) : UUID du compte de trésorerie rattaché (rapprochement bancaire). Le use-case vérifie l’appartenance si fourni.; format: uuid; type: string; nullable
+ */
 export type CreateAccountingEntryRequest = S['CreateAccountingEntryRequest'];
+/**
+ * Propriétés :
+ * - `periodFrom` (obligatoire) : Borne basse de la période — INCLUSIVE (YYYY-MM-DD).; format: date; type: string
+ * - `periodTo` (obligatoire) : Borne haute de la période — INCLUSIVE (YYYY-MM-DD). Doit être ≥ `periodFrom`.; format: date; type: string
+ */
 export type CreateAccountingPeriodRequest = S['CreateAccountingPeriodRequest'];
+/**
+ * Propriétés :
+ * - `name` (obligatoire) : Nom affiché du tiers.; type: string
+ * - `isCustomer` (facultative) : Client facturable. Au moins un de `isCustomer` / `isSupplier` doit être vrai (défaut `false`).; type: boolean
+ * - `isSupplier` (facultative) : Fournisseur. Au moins un de `isCustomer` / `isSupplier` doit être vrai.; type: boolean
+ * - `phone` (facultative) : Téléphone au format E.164.; type: string; nullable
+ * - `email` (facultative) : Email (forcé en minuscules).; format: email; type: string; nullable
+ * - `city` (facultative) : Ville.; type: string; nullable
+ * - `address` (facultative) : Adresse postale complète.; type: string; nullable
+ * - `logoUrl` (facultative) : URL HTTPS du logo.; type: string; nullable
+ * - `taxIdentifier` (facultative) : Identifiant fiscal (NIU, RCCM…). UPPERCASE forcé. Doit être accompagné de `taxIdentifierScheme`.; type: string; nullable
+ * - `taxIdentifierScheme` (facultative) : Schéma d’identifiant fiscal (FK `identifier_schemes.code`). Requis si `taxIdentifier` est fourni.; type: string; nullable
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2.; type: string; nullable
+ * - `notes` (facultative) : Notes libres.; type: string; nullable
+ */
 export type CreateBusinessPartyRequest = S['CreateBusinessPartyRequest'];
+/**
+ * Propriétés :
+ * - `nextValue` (obligatoire) : Prochain numéro qui SERA alloué par `nextValue()` pour ce triplet `(org, key, year)`. `"1"` pour la première allocation. **Valeur de prévisualisation** — ne pas persister (race possible avec d’autres utilisateurs).; type: string
+ */
 export type DocumentSequencePeekResponse = S['DocumentSequencePeekResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des catégories de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).; type: string; nullable
+ */
 export type ListAccountingCategoriesResponseDto = S['ListAccountingCategoriesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des écritures de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{d: "YYYY-MM-DD", i: uuid}` (clé composite `entryDate` + `id`).; type: string; nullable
+ */
 export type ListAccountingEntriesResponseDto = S['ListAccountingEntriesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des périodes de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{d: "YYYY-MM-DD", i: uuid}` (clé composite `periodFrom` + `id`).; type: string; nullable
+ */
 export type ListAccountingPeriodsResponseDto = S['ListAccountingPeriodsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des tiers de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{c: ISO, i: uuid}` (clé composite `createdAt` + `id`).; type: string; nullable
+ */
 export type ListBusinessPartiesResponseDto = S['ListBusinessPartiesResponseDto'];
+/**
+ * Propriétés :
+ * - `label` (facultative) : Nouveau libellé (1–120 caractères).; type: string
+ * - `isActive` (facultative) : Activer/désactiver la catégorie. Utiliser `false` pour « retirer » la catégorie d’usage sans la supprimer (soft-disable).; type: boolean
+ */
 export type UpdateAccountingCategoryRequest = S['UpdateAccountingCategoryRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : Nouveau nom.; type: string
+ * - `isCustomer` (facultative) : Client facturable.; type: boolean
+ * - `isSupplier` (facultative) : Fournisseur.; type: boolean
+ * - `phone` (facultative) : Nouveau téléphone E.164. `null` pour retirer.; type: string; nullable
+ * - `email` (facultative) : Nouvel email. `null` pour retirer.; format: email; type: string; nullable
+ * - `city` (facultative) : Nouvelle ville. `null` pour retirer.; type: string; nullable
+ * - `address` (facultative) : Nouvelle adresse. `null` pour retirer.; type: string; nullable
+ * - `logoUrl` (facultative) : Nouvelle URL logo. `null` pour retirer.; type: string; nullable
+ * - `taxIdentifier` (facultative) : Nouvel identifiant fiscal. `null` pour retirer (le schéma doit aussi être null).; type: string; nullable
+ * - `taxIdentifierScheme` (facultative) : Nouveau schéma d’identifiant fiscal. `null` pour retirer.; type: string; nullable
+ * - `countryCode` (facultative) : Nouveau code pays ISO. `null` pour retirer.; type: string; nullable
+ * - `notes` (facultative) : Nouvelles notes. `null` pour retirer.; type: string; nullable
+ * - `rowVersion` (facultative) : Version attendue de la ligne (verrou optimiste). Si fourni et que la version ne correspond plus → 409 Conflict. Si omis, last-write-wins.; type: number
+ */
 export type UpdateBusinessPartyRequest = S['UpdateBusinessPartyRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // ACCESS CONTROL — permissions, rôles, rôles plateforme
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code unique au format `domaine.verbe` (snake_case). Convention : préfixe `platform.` → scope plateforme, sinon scope organisation.; type: string
+ * - `scopeKind` (obligatoire) : Portée : `organization` (ressource org-scoped) ou `platform` (outil plateforme). DOIT être cohérent avec le préfixe du code.; type: string; values: organization, platform
+ * - `description` (obligatoire) : Description lisible (affichée dans l’UI de gestion des rôles). 3 à 500 caractères.; type: string
+ */
 export type CreatePermissionRequest = S['CreatePermissionRequest'];
+/**
+ * Propriétés :
+ * - `userId` (obligatoire) : UUID de l’utilisateur à qui le rôle plateforme est attribué. DOIT correspondre à un utilisateur existant (FK `users.id`).; format: uuid; type: string
+ * - `roleId` (obligatoire) : UUID du rôle plateforme à attribuer. DOIT être un rôle avec `scope_kind = platform` (vérifié côté service). Un rôle org-scoped est refusé (400).; format: uuid; type: string
+ * - `reason` (obligatoire) : Motif de l’attribution (5 à 500 caractères, journalisé). Sera persisté dans la ligne ET copié dans `audit_events`.; type: string
+ */
 export type CreatePlatformRoleAssignmentRequest = S['CreatePlatformRoleAssignmentRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code unique au format snake_case (`[a-z_]+`). Convention : préfixer par le domaine (`billing_viewer`, `report_reader`). Réservé aux rôles système : `org_owner`, `org_admin`, `accountant`, `preparer`, `approver`, `viewer`, `platform_admin`, `rules_validator`, `support_agent`.; type: string
+ * - `label` (obligatoire) : Libellé lisible (2 à 120 caractères).; type: string
+ * - `scopeKind` (obligatoire) : Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement).; type: string; values: organization, platform
+ * - `organizationId` (facultative) : UUID de l’organisation propriétaire (rôle custom uniquement). DOIT être `null` si `isSystem = true`. `null` interdit si `isSystem = false` (CHECK DB `roles_custom_needs_organization`).; format: uuid; type: string; nullable
+ * - `isSystem` (facultative) : Créer un rôle système (modèle GUC disponible à toutes les organisations). Défaut `false` (rôle custom). Un rôle système ne peut PAS être lié à une organisation.; type: boolean
+ */
 export type CreateRoleRequest = S['CreateRoleRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des permissions de la page courante.; type: array
+ * - `nextCursor` (facultative) : Code de la dernière permission de la page (curseur keyset brut — non encodé). `null` si dernière page.; type: string; nullable
+ */
 export type ListPermissionsResponseDto = S['ListPermissionsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des assignations de la page courante (actives ET révoquées, sauf si `isActive` est filtré).; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{grantedAt, id}` (clé composite).; type: string; nullable
+ */
 export type ListPlatformRoleAssignmentsResponseDto = S['ListPlatformRoleAssignmentsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des rôles de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).; type: string; nullable
+ */
 export type ListRolesResponseDto = S['ListRolesResponseDto'];
+/**
+ * Propriétés :
+ * - `permissions` (obligatoire) : Codes de permission effectifs pour l’utilisateur dans l’organisation ciblée. **Triés alphabétiquement**. Peut contenir à la fois des codes `organization.*` (rôles org) et `platform.*` (rôles plateforme via fallback). Vide si aucune permission.; type: array
+ */
 export type MyPermissionsResponseDto = S['MyPermissionsResponseDto'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code unique de la permission (format `domaine.verbe`). Immuable après création.; type: string
+ * - `scopeKind` (obligatoire) : Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.; type: string; values: organization, platform
+ * - `description` (obligatoire) : Description lisible (affichée dans l’UI de gestion des rôles). Seul champ modifiable après création.; type: string
+ */
 export type PermissionResponse = S['PermissionResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l’assignation (clé primaire).; format: uuid; type: string
+ * - `userId` (obligatoire) : UUID de l’utilisateur qui porte le rôle (FK `users.id`).; format: uuid; type: string
+ * - `roleId` (obligatoire) : UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).; format: uuid; type: string
+ * - `reason` (obligatoire) : Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).; type: string
+ * - `grantedBy` (obligatoire) : UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).; format: uuid; type: string
+ * - `grantedAt` (obligatoire) : Date et heure d’attribution (UTC).; format: date-time; type: string
+ * - `revokedAt` (facultative) : Date et heure de révocation (UTC). `null` tant que l’assignation est active.; format: date-time; type: string; nullable
+ * - `revokedBy` (facultative) : UUID de l’admin plateforme qui a révoqué (déduit de `ctx.userId` à la révocation). `null` tant que l’assignation est active.; format: uuid; type: string; nullable
+ */
 export type PlatformRoleAssignmentResponse = S['PlatformRoleAssignmentResponse'];
+/**
+ * Propriétés :
+ * - `reason` (obligatoire) : Motif de la révocation (5 à 500 caractères). **NON persisté dans la ligne** (pas de colonne `revocation_reason`) — journalisé dans `audit_events.reason` par le service.; type: string
+ */
 export type RevokePlatformRoleAssignmentRequest = S['RevokePlatformRoleAssignmentRequest'];
+/**
+ * Propriétés :
+ * - `roleId` (obligatoire) : UUID du rôle dont les permissions sont listées.; format: uuid; type: string
+ * - `permissionCodes` (obligatoire) : Codes de permission assignés au rôle, **triés alphabétiquement**. Tableau vide si le rôle ne porte aucune permission (rôle « coquille » — pas d’erreur, juste vide).; type: array
+ */
 export type RolePermissionsResponseDto = S['RolePermissionsResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du rôle (clé primaire).; format: uuid; type: string
+ * - `code` (obligatoire) : Code unique au format snake_case (`[a-z_]+`). Immuable après création. Ex. `org_owner`, `org_admin`, `accountant` pour les rôles système, ou `custom_billing_viewer` pour un rôle custom.; type: string
+ * - `label` (obligatoire) : Libellé lisible (affiché dans l’UI). 2–120 caractères.; type: string
+ * - `scopeKind` (obligatoire) : Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.; type: string; values: organization, platform
+ * - `organizationId` (facultative) : UUID de l’organisation propriétaire (rôle custom uniquement). `null` pour un rôle système (modèle GUC disponible à toutes les organisations).; format: uuid; type: string; nullable
+ * - `isSystem` (obligatoire) : Vrai si le rôle est fourni par GUC (seedé par migration, immuable, non supprimable). Faux pour un rôle custom créé par un admin d’organisation.; type: boolean
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ */
 export type RoleResponse = S['RoleResponse'];
+/**
+ * Propriétés :
+ * - `permissionCodes` (obligatoire) : Liste COMPLÈTE des codes de permission à assigner au rôle (remplace l’existant). Tableau vide = retire toutes les permissions du rôle. Chaque code DOIT exister dans le catalogue (`permissions.code`).; type: array
+ */
 export type SetRolePermissionsRequest = S['SetRolePermissionsRequest'];
+/**
+ * Propriétés :
+ * - `roleId` (obligatoire) : UUID du rôle dont les permissions ont été remplacées.; format: uuid; type: string
+ * - `permissionCodes` (obligatoire) : Liste complète des codes de permission actuellement assignés au rôle (après remplacement). Vide si le tableau envoyé était vide.; type: array
+ */
 export type SetRolePermissionsResponse = S['SetRolePermissionsResponse'];
+/**
+ * Propriétés :
+ * - `description` (facultative) : Nouvelle description (3 à 500 caractères). Seul champ modifiable.; type: string
+ */
 export type UpdatePermissionRequest = S['UpdatePermissionRequest'];
+/**
+ * Propriétés :
+ * - `label` (facultative) : Nouveau libellé (2 à 120 caractères). Seul champ modifiable — `code`, `scopeKind`, `organizationId`, `isSystem` sont immuables.; type: string
+ */
 export type UpdateRoleRequest = S['UpdateRoleRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // MARKETPLACE — articles du catalogue
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `url` (obligatoire) : URL HTTPS de l'image.; format: uri; type: string
+ * - `altText` (facultative) : Texte alternatif (accessibilité, SEO).; type: string; nullable
+ * - `position` (obligatoire) : Position d'affichage (0 = première).; type: number
+ * - `isPrimary` (obligatoire) : Vrai pour l'image principale (`is_primary=true`).; type: boolean
+ */
 export type CatalogItemImageSummary = S['CatalogItemImageSummary'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'article.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `kind` (obligatoire) : Nature : `product` (bien physique) ou `service` (prestation). **Immuable** après création.; type: string; values: product, service
+ * - `sku` (facultative) : SKU — référence unique par organisation quand fourni. `null` autorisé. Un SKU libéré par soft-disable n'est **pas** réutilisable (unicité permanente).; type: string; nullable
+ * - `name` (obligatoire) : Nom affiché (1–200 chars).; type: string
+ * - `slug` (facultative) : Slug URL-safe unique par organisation (pour `/organizations/:slug/catalog-items/:itemSlug`).; type: string; nullable
+ * - `description` (facultative) : Description libre (max 5000 chars).; type: string; nullable
+ * - `unit` (facultative) : Unité de vente (`pièce`, `kg`, `heure`, `forfait`).; type: string; nullable
+ * - `unitPrice` (obligatoire) : Prix unitaire NUMERIC(18,4) — 4 décimales. Sérialisé en string (précision préservée au-delà de 2^53).; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217. **Immuable** après création.; type: string
+ * - `imageUrl` (facultative) : URL de l'image principale — dénormalisation maintenue par trigger `catalog_item_images_sync`. Préférer `images[]` (endpoint dédié) pour la galerie complète.; format: uri; type: string; nullable
+ * - `defaultTaxRatePercent` (facultative) : Taux de TVA par défaut (0–100, 4 décimales). `null` = pas de taux par défaut (zone non assujettie, export, exonération).; type: string; nullable
+ * - `categoryId` (facultative) : UUID de la catégorie (FK `product_categories`).; format: uuid; type: string; nullable
+ * - `productTypeCode` (facultative) : Code du type de produit (référentiel global `product_types`).; type: string; nullable
+ * - `metadata` (obligatoire) : Métadonnées JSONB libres (≤ 8 Ko). Champ client-managed, **ne pas y stocker de PII ni de secrets**.; type: object
+ * - `tags` (obligatoire) : Tags de recherche (max 20).; type: array
+ * - `isFeatured` (obligatoire) : Mise en avant dans la marketplace de l'organisation.; type: boolean
+ * - `viewCount` (obligatoire) : Compteur de vues (analytics internes). Jamais modifiable via l'API — incrémenté par un trigger ou un worker côté lecture publique.; type: number
+ * - `stockQuantity` (facultative) : Stock disponible (nullable — NULL si non suivi). Typiquement pertinent pour `kind=product`.; type: object; nullable
+ * - `isActive` (obligatoire) : Article actif — sélectionnable dans les nouvelles lignes de facture. Un article désactivé reste lisible (factures historiques) mais exclu de `list` par défaut.; type: boolean
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date et heure de la dernière modification (UTC).; format: date-time; type: string
+ */
 export type CatalogItemResponse = S['CatalogItemResponse'];
+/**
+ * Propriétés :
+ * - `kind` (obligatoire) : Nature : `product` (bien physique) ou `service`.; type: string; values: product, service
+ * - `sku` (facultative) : SKU — référence unique par organisation. Alphanumérique + `.` `_` `-`, 1–40 caractères, insensible à la casse.; type: string; nullable
+ * - `name` (obligatoire) : Nom affiché (1–200 chars).; type: string
+ * - `slug` (facultative) : Slug URL-safe unique par organisation. `null` = pas d'URL courte (fiche accessible par UUID uniquement).; type: string; nullable
+ * - `description` (facultative) : Description marketing (max 5000 chars).; type: string; nullable
+ * - `unit` (facultative) : Unité de vente (`pièce`, `kg`, `heure`, `forfait`).; type: string; nullable
+ * - `unitPrice` (obligatoire) : Prix unitaire NUMERIC(18,4) — chaîne décimale, ≥ 0, 4 décimales max.; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217 (3 lettres majuscules). **Immuable** après création.; type: string
+ * - `imageUrl` (facultative) : URL HTTPS de l'image principale (legacy). Préférer l'endpoint `/images` pour gérer la galerie.; format: uri; type: string; nullable
+ * - `defaultTaxRatePercent` (facultative) : Taux TVA par défaut (0–100, 4 décimales) — string ou null.; type: string; nullable
+ * - `categoryId` (facultative) : UUID de la catégorie (FK `product_categories`).; format: uuid; type: string; nullable
+ * - `productTypeCode` (facultative) : Code du type de produit (référentiel global `product_types`).; type: string; nullable
+ * - `metadata` (facultative) : Métadonnées JSONB libres (≤ 8 Ko). Ne pas y stocker de PII ni de secrets.; type: object
+ * - `tags` (facultative) : Tags de recherche (max 20, chaque tag 1–50 chars).; type: array
+ * - `isFeatured` (facultative) : Mise en avant dans la marketplace de l'organisation.; type: boolean
+ * - `stockQuantity` (facultative) : Stock disponible (nullable — NULL si non suivi). Typiquement pour `kind=product`.; type: object; nullable
+ * - `isActive` (facultative) : Article actif dès la création (défaut `true`). Un article inactif n'est pas proposé dans les nouvelles lignes de facture.; type: boolean
+ */
 export type CreateCatalogItemRequest = S['CreateCatalogItemRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des articles de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page.; type: string; nullable
+ */
 export type ListCatalogItemsResponseDto = S['ListCatalogItemsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des articles de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour la page suivante. `null` si dernière page.; type: string; nullable
+ */
 export type ListPublicCatalogItemsResponseDto = S['ListPublicCatalogItemsResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'article.; format: uuid; type: string
+ * - `slug` (facultative) : Slug URL-safe (permet un lien profond direct vers la fiche).; type: string; nullable
+ * - `name` (obligatoire) : Nom affiché.; type: string
+ * - `kind` (obligatoire) : Nature : `product` (bien physique) ou `service`.; type: string; values: product, service
+ * - `unit` (facultative) : Unité de vente.; type: string; nullable
+ * - `unitPrice` (obligatoire) : Prix unitaire NUMERIC(18,4) sérialisé en string.; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217.; type: string
+ * - `primaryImageUrl` (facultative) : URL HTTPS de l'image principale.; format: uri; type: string; nullable
+ * - `categoryCode` (facultative) : Code de la catégorie principale.; type: string; nullable
+ * - `productTypeCode` (facultative) : Code du type de produit (référentiel global).; type: string; nullable
+ * - `tags` (obligatoire) : Tags de recherche.; type: array
+ * - `isFeatured` (obligatoire) : Mise en avant dans la marketplace de l'organisation.; type: boolean
+ * - `description` (facultative) : Description marketing (markdown, max 5000 chars).; type: string; nullable
+ * - `defaultTaxRatePercent` (facultative) : Taux de TVA par défaut (0–100, 4 décimales) — informatif, le taux réellement appliqué dépend de la facture.; type: string; nullable
+ * - `categoryName` (facultative) : Nom de la catégorie principale.; type: string; nullable
+ * - `categoryImageUrl` (facultative) : URL HTTPS de l'image de couverture de la catégorie principale.; format: uri; type: string; nullable
+ * - `metadata` (obligatoire) : Métadonnées JSONB libres — attributs ad-hoc non couverts par les définitions structurées.; type: object
+ * - `stockQuantity` (facultative) : Stock disponible (NULL = non suivi). Typiquement pertinent pour `kind=product`.; type: object; nullable
+ * - `images` (obligatoire) : Galerie complète ordonnée par position.; type: array
+ * - `attributes` (obligatoire) : Valeurs d'attributs structurés — objet `{ code_definition: valeur }`. La forme de `valeur` dépend du `value_type` de la définition (string, number, boolean, ou string[] pour multiselect).; type: object
+ */
 export type PublicCatalogItemDetails = S['PublicCatalogItemDetails'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'article.; format: uuid; type: string
+ * - `slug` (facultative) : Slug URL-safe unique par organisation.; type: string; nullable
+ * - `name` (obligatoire) : Nom affiché.; type: string
+ * - `kind` (obligatoire) : Nature : produit physique ou prestation de service.; type: string; values: product, service
+ * - `unit` (facultative) : Unité de vente (`pièce`, `kg`, `heure`, `forfait`).; type: string; nullable
+ * - `unitPrice` (obligatoire) : Prix unitaire `NUMERIC(18,4)` sérialisé en string (précision préservée).; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217.; type: string
+ * - `primaryImageUrl` (facultative) : URL HTTPS de l'image principale (première image primaire).; format: uri; type: string; nullable
+ * - `categoryCode` (facultative) : Code de la catégorie principale.; type: string; nullable
+ * - `productTypeCode` (facultative) : Code du type de produit (référentiel global).; type: string; nullable
+ * - `tags` (obligatoire) : Étiquettes libres pour la recherche.; type: array
+ * - `isFeatured` (obligatoire) : Vrai si mis en avant dans la marketplace.; type: boolean
+ */
 export type PublicCatalogItemSummary = S['PublicCatalogItemSummary'];
+/**
+ * Propriétés :
+ * - `sku` (facultative) : Nouveau SKU (`null` pour retirer). Unicité org si fourni.; type: string; nullable
+ * - `name` (facultative) : Nouveau nom (1–200 chars).; type: string
+ * - `slug` (facultative) : Nouveau slug (`null` pour retirer).; type: string; nullable
+ * - `description` (facultative) : Nouvelle description (`null` pour effacer).; type: string; nullable
+ * - `unit` (facultative) : Nouvelle unité (`null` pour effacer).; type: string; nullable
+ * - `unitPrice` (facultative) : Nouveau prix unitaire NUMERIC(18,4).; type: string
+ * - `imageUrl` (facultative) : Nouvelle image principale legacy (`null` pour effacer).; format: uri; type: string; nullable
+ * - `defaultTaxRatePercent` (facultative) : Nouveau taux TVA (`null` pour effacer).; type: string; nullable
+ * - `categoryId` (facultative) : Nouvelle catégorie (`null` pour retirer).; format: uuid; type: string; nullable
+ * - `productTypeCode` (facultative) : Nouveau type de produit (`null` pour retirer).; type: string; nullable
+ * - `metadata` (facultative) : Remplace **intégralement** les métadonnées JSONB (pas de merge).; type: object
+ * - `tags` (facultative) : Remplace **intégralement** les tags (pas de merge).; type: array
+ * - `isFeatured` (facultative) : Mise en avant (`false` pour retirer).; type: boolean
+ * - `stockQuantity` (facultative) : Stock (`null` pour désactiver le suivi).; type: object; nullable
+ * - `isActive` (facultative) : `false` = soft-disable (retirer des nouvelles lignes de facture). `true` = réactiver.; type: boolean
+ */
 export type UpdateCatalogItemRequest = S['UpdateCatalogItemRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // MARKETPLACE — catégories & attributs
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la définition d'attribut.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `code` (obligatoire) : Code snake_case unique par organisation (commence par une lettre). **Immuable** après création (référence stable dans les webhooks et exports).; type: string
+ * - `name` (obligatoire) : Nom affiché (1–60 chars).; type: string
+ * - `valueType` (obligatoire) : Type de valeur. **Immuable** après création.; type: string; values: text, number, color, select, multiselect, boolean
+ * - `possibleValues` (facultative) : Valeurs possibles (uniquement `select`/`multiselect`). Array unique, 1–50 éléments, chaque élément 1–100 chars. `null` pour les 4 autres types.; type: array; nullable
+ * - `isRequired` (obligatoire) : Indicatif UI — signal que ce champ doit être rempli pour chaque article. Pas de validation côté backend.; type: boolean
+ * - `sortOrder` (obligatoire) : Ordre d'affichage (0..32767, plus petit = plus haut).; type: number
+ * - `isActive` (obligatoire) : Définition active — proposée dans le formulaire de création d'article. Une définition désactivée n'est plus proposée mais les valeurs existantes restent en base.; type: boolean
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date et heure de la dernière modification (UTC).; format: date-time; type: string
+ */
 export type AttributeDefinitionResponse = S['AttributeDefinitionResponse'];
+/**
+ * Propriétés :
+ * - `catalogItemId` (obligatoire) : UUID de l'article du catalogue concerné.; format: uuid; type: string
+ * - `attributeDefinitionId` (obligatoire) : UUID de la définition d'attribut.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire (dénormalisé).; format: uuid; type: string
+ * - `value` (obligatoire) : Valeur — forme dépendante du `value_type` de la définition : string pour text/color/select, number pour number, boolean pour boolean, string[] pour multiselect.
+ */
 export type AttributeValueResponse = S['AttributeValueResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la catégorie.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `parentId` (facultative) : UUID de la catégorie parente. `null` = catégorie racine. Toujours dans la même organisation (FK composite).; format: uuid; type: string; nullable
+ * - `code` (obligatoire) : Code snake_case unique par organisation. **Immuable** après création (référence stable exports/webhooks).; type: string
+ * - `name` (obligatoire) : Nom affiché (1–100 chars).; type: string
+ * - `description` (facultative) : Description libre (max 2000 chars).; type: string; nullable
+ * - `imageUrl` (facultative) : URL HTTPS de l'image de couverture (marketplace). Optionnel — le frontend fallback sur l'image du parent ou une bannière par défaut.; format: uri; type: string; nullable
+ * - `iconName` (facultative) : Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). Pas de validation serveur — le frontend fallback sur une icône par défaut si la clé est inconnue.; type: string; nullable
+ * - `sortOrder` (obligatoire) : Ordre d'affichage au sein de la fratrie (petites valeurs d'abord, plage 0..32767).; type: number
+ * - `isActive` (obligatoire) : Catégorie active — sélectionnable dans les nouvelles lignes de facture. Une catégorie désactivée reste lisible (articles historiques) mais exclue de `list` par défaut.; type: boolean
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date et heure de la dernière modification (UTC).; format: date-time; type: string
+ * - `children` (obligatoire) : Sous-catégories récursives (peut être vide).; type: array
+ */
 export type CategoryNode = S['CategoryNode'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la catégorie.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `parentId` (facultative) : UUID de la catégorie parente. `null` = catégorie racine. Toujours dans la même organisation (FK composite).; format: uuid; type: string; nullable
+ * - `code` (obligatoire) : Code snake_case unique par organisation. **Immuable** après création (référence stable exports/webhooks).; type: string
+ * - `name` (obligatoire) : Nom affiché (1–100 chars).; type: string
+ * - `description` (facultative) : Description libre (max 2000 chars).; type: string; nullable
+ * - `imageUrl` (facultative) : URL HTTPS de l'image de couverture (marketplace). Optionnel — le frontend fallback sur l'image du parent ou une bannière par défaut.; format: uri; type: string; nullable
+ * - `iconName` (facultative) : Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). Pas de validation serveur — le frontend fallback sur une icône par défaut si la clé est inconnue.; type: string; nullable
+ * - `sortOrder` (obligatoire) : Ordre d'affichage au sein de la fratrie (petites valeurs d'abord, plage 0..32767).; type: number
+ * - `isActive` (obligatoire) : Catégorie active — sélectionnable dans les nouvelles lignes de facture. Une catégorie désactivée reste lisible (articles historiques) mais exclue de `list` par défaut.; type: boolean
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date et heure de la dernière modification (UTC).; format: date-time; type: string
+ */
 export type CategoryResponse = S['CategoryResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Arbre complet des catégories (racines en tête). Chaque nœud contient ses `children` récursifs.; type: array
+ */
 export type CategoryTreeResponseDto = S['CategoryTreeResponseDto'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code snake_case unique par organisation (commence par une lettre, 1–40 chars). **Immuable** après création.; type: string
+ * - `name` (obligatoire) : Nom affiché (1–60 chars).; type: string
+ * - `valueType` (obligatoire) : Type de valeur. **Immuable** après création. Détermine la forme autorisée pour `value` sur les assignations.; type: string; values: text, number, color, select, multiselect, boolean
+ * - `possibleValues` (facultative) : Valeurs possibles (obligatoire pour `select`/`multiselect`, interdit sinon). Array unique, 1–50 éléments, chaque élément 1–100 chars.; type: array; nullable
+ * - `isRequired` (facultative) : Signale à l'UI que ce champ doit être rempli pour chaque article. Pas de validation backend.; type: boolean
+ * - `sortOrder` (facultative) : Ordre d'affichage (0..32767, plus petit = plus haut).; type: number
+ * - `isActive` (facultative) : Définition active dès la création (défaut `true`).; type: boolean
+ */
 export type CreateAttributeDefinitionRequest = S['CreateAttributeDefinitionRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code snake_case unique par organisation. **Immuable** après création (référence stable exports/webhooks).; type: string
+ * - `name` (obligatoire) : Nom affiché (1–100 chars).; type: string
+ * - `parentId` (facultative) : UUID de la catégorie parente (`null` = racine). Doit appartenir à la même organisation (FK composite).; format: uuid; type: string; nullable
+ * - `description` (facultative) : Description libre (max 2000 chars).; type: string; nullable
+ * - `imageUrl` (facultative) : URL HTTPS de l'image de couverture (marketplace).; format: uri; type: string; nullable
+ * - `iconName` (facultative) : Nom d'icône (bibliothèque frontend, ex. `shirt`). Max 60 chars.; type: string; nullable
+ * - `sortOrder` (facultative) : Ordre d'affichage (0..32767, plus petit = plus haut).; type: number
+ * - `isActive` (facultative) : Catégorie active dès la création (défaut `true`). Une catégorie inactive n'est pas proposée dans les nouvelles lignes de facture.; type: string
+ */
 export type CreateCategoryRequest = S['CreateCategoryRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des définitions de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page.; type: string; nullable
+ */
 export type ListAttributeDefinitionsResponseDto = S['ListAttributeDefinitionsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Valeurs d'attributs assignées à l'article.; type: array
+ */
 export type ListAttributeValuesForItemResponseDto = S['ListAttributeValuesForItemResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des catégories de la page courante (plates).; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{so: sortOrder, n: name, i: id}`.; type: string; nullable
+ */
 export type ListCategoriesResponseDto = S['ListCategoriesResponseDto'];
+/**
+ * Propriétés :
+ * - `value` (obligatoire) : Valeur de l'attribut. La forme doit correspondre au `value_type` de la définition — vérification faite par le service.
+ *
+ * - `text` : string (max 500 chars)
+ * - `number` : number (fini, non-NaN)
+ * - `color` : string matchant `^#[0-9a-fA-F]{6}$`
+ * - `select` : string ∈ `possible_values`
+ * - `multiselect` : string[] ⊆ `possible_values` (max 50 éléments)
+ * - `boolean` : boolean
+ *
+ * Taille totale ≤ 2048 octets JSON.
+ */
 export type SetAttributeValueRequest = S['SetAttributeValueRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : Nouveau nom (1–60 chars).; type: string
+ * - `possibleValues` (facultative) : Nouvelles valeurs possibles (remplace intégralement l'array). Array unique, 1–50 éléments. `null` autorisé uniquement pour les types non-select (vérification service).; type: array; nullable
+ * - `isRequired` (facultative) : Nouveau flag "requis" (indicatif UI).; type: boolean
+ * - `sortOrder` (facultative) : Nouvel ordre d'affichage.; type: number
+ * - `isActive` (facultative) : `false` = soft-disable (n'est plus proposée pour de nouvelles assignations). `true` = réactiver.; type: boolean
+ */
 export type UpdateAttributeDefinitionRequest = S['UpdateAttributeDefinitionRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : Nouveau nom (1–100 chars).; type: string
+ * - `parentId` (facultative) : Nouvelle catégorie parente (`null` = promouvoir en racine). Le service rejette les cycles (422 `categories.cycle_detected`) et le self-parent (CHECK DB → 422).; format: uuid; type: string; nullable
+ * - `description` (facultative) : Nouvelle description (`null` pour effacer).; type: string; nullable
+ * - `imageUrl` (facultative) : Nouvelle image de couverture (`null` pour effacer).; format: uri; type: string; nullable
+ * - `iconName` (facultative) : Nouvelle icône (`null` pour effacer).; type: string; nullable
+ * - `sortOrder` (facultative) : Nouvel ordre d'affichage.; type: number
+ * - `isActive` (facultative) : `false` = soft-disable (retirer des nouvelles sélections). `true` = réactiver.; type: string
+ */
 export type UpdateCategoryRequest = S['UpdateCategoryRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // MARKETPLACE — images, types de produits, suggestions IA
 // ─────────────────────────────────────────────────────────────
+/**
+ * Schéma OpenAPI AcceptSuggestionRequest.
+ */
 export type AcceptSuggestionRequest = S['AcceptSuggestionRequest'];
+/**
+ * Propriétés :
+ * - `url` (obligatoire) : URL HTTPS de l'image (Supabase Storage). HTTP simple refusé (mixed-content).; format: uri; type: string
+ * - `altText` (facultative) : Texte alternatif (accessibilité, SEO) — max 200 chars.; type: string; nullable
+ * - `position` (obligatoire) : Position d'affichage (0..20). Doit être **libre** dans la galerie — sinon 409 `images.position_taken`.; type: number
+ * - `isPrimary` (facultative) : Vrai pour l'image principale (au plus une par article). Pour changer : `POST /images/:id/primary`.; type: boolean
+ * - `width` (facultative) : Largeur en pixels (métadonnée client, optionnel) — évite le CLS.; type: object; nullable
+ * - `height` (facultative) : Hauteur en pixels (métadonnée client, optionnel).; type: object; nullable
+ */
 export type CreateImageRequest = S['CreateImageRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'image.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation propriétaire (dénormalisé).; format: uuid; type: string
+ * - `catalogItemId` (obligatoire) : UUID de l'article du catalogue concerné.; format: uuid; type: string
+ * - `url` (obligatoire) : URL HTTPS de l'image (Supabase Storage — URL signée avec expiration ou publique selon la config).; format: uri; type: string
+ * - `altText` (facultative) : Texte alternatif (accessibilité, SEO) — max 200 chars.; type: string; nullable
+ * - `position` (obligatoire) : Position d'affichage (0 = première, plus petite = plus haut).; type: number
+ * - `isPrimary` (obligatoire) : Vrai pour l'image principale. Au plus une par article. Synchronise `catalog_items.image_url` via trigger.; type: boolean
+ * - `width` (facultative) : Largeur en pixels (métadonnée client) — utile pour éviter le CLS (Cumulative Layout Shift).; type: object; nullable
+ * - `height` (facultative) : Hauteur en pixels (métadonnée client).; type: object; nullable
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ */
 export type ImageResponse = S['ImageResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Galerie complète de l'article, triée par `position` croissante.; type: array
+ */
 export type ListImagesResponseDto = S['ListImagesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des types de produits de la page courante.; type: array
+ * - `total` (obligatoire) : Nombre total de types correspondant aux filtres (sans pagination). Utile pour afficher « 28 types » dans l'UI.; type: number
+ * - `limit` (obligatoire) : Nombre max de résultats par page (echo de la requête).; type: number
+ * - `offset` (obligatoire) : Décalage de la page courante (echo de la requête).; type: number
+ */
 export type ListProductTypesResponseDto = S['ListProductTypesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des suggestions de la page courante.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{c: ISO, i: uuid}` (clé composite `created_at` + `id`).; type: string; nullable
+ */
 export type ListSuggestionsResponseDto = S['ListSuggestionsResponseDto'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code snake_case unique (clé primaire). Utilisé comme FK dans `catalog_items.product_type_code` et comme clé dans les payloads de webhooks.; type: string
+ * - `label` (obligatoire) : Libellé affiché (1–60 chars, français). Le frontend peut traduire côté client si d'autres langues sont nécessaires (V2 — table `product_type_translations`).; type: string
+ * - `scope` (obligatoire) : Catégorisation métier large. Utilisée pour filtrer et grouper dans la marketplace publique.; type: string; values: fashion, footwear, electronics, food, home, beauty, service, digital, other
+ * - `iconName` (facultative) : Nom d'icône (bibliothèque frontend `lucide-react`). Max 60 chars. `null` = pas d'icône spécifique (le frontend utilise une icône par défaut du scope).; type: string; nullable
+ * - `attributeHints` (obligatoire) : Indices d'attributs suggérés pour ce type — map `{ attributeCode: valueType }`. Aide UX : le frontend construit le formulaire initial à partir de ces hints. L'organisation peut ignorer/override via ses propres `product_attribute_definitions`.; type: object
+ * - `isActive` (obligatoire) : Type actif — proposé dans les formulaires de sélection. Un type désactivé n'apparaît plus dans `GET /product-types` par défaut mais reste résolu si un article historique le référence.; type: boolean
+ * - `sortOrder` (obligatoire) : Ordre d'affichage au sein d'une liste (petites valeurs d'abord, plage 0..32767).; type: number
+ * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
+ */
 export type ProductTypeResponse = S['ProductTypeResponse'];
+/**
+ * Schéma OpenAPI RejectSuggestionRequest.
+ */
 export type RejectSuggestionRequest = S['RejectSuggestionRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Liste des réaffectations de position (id → nouvelle position). IDs uniques, positions uniques, chaque ID ∈ galerie de l'article.; type: array
+ */
 export type ReorderImagesRequest = S['ReorderImagesRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l'image à repositionner.; format: uuid; type: string
+ * - `position` (obligatoire) : Nouvelle position cible (0..20).; type: number
+ */
 export type ReorderItemDto = S['ReorderItemDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de la suggestion.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l'organisation. Déduit de `ctx.organizationId` à la création, immuable.; format: uuid; type: string
+ * - `inputText` (obligatoire) : Description du produit envoyée à l'IA (1–500 chars).; type: string
+ * - `inputImages` (obligatoire) : URLs HTTPS des images envoyées à l'IA (0 à 5).; type: array
+ * - `suggestedTypeCode` (facultative) : Code du type de produit suggéré par l'IA. `null` si l'IA n'a pas pu classifier (stub, ambiguïté, erreur). Le client DOIT gérer ce cas (sélection manuelle).; type: string; nullable
+ * - `suggestedAttributes` (obligatoire) : Attributs suggérés par l'IA — map `{ code_attribut: valeur }`. Utilisable comme **valeurs par défaut** du formulaire, l'admin peut les modifier avant de créer l'article. `{}` si aucune suggestion d'attributs (stub ou IA sans détail).; type: object
+ * - `confidence` (facultative) : Score de confiance de l'IA (0.00 à 1.00, 2 décimales) sérialisé en string. `null` si l'IA n'a pas fourni de score.; type: string; nullable
+ * - `accepted` (facultative) : Décision utilisateur : `true` = acceptée, `false` = refusée, `null` = en attente d'arbitrage.; type: object; nullable
+ * - `acceptedAt` (facultative) : Date de la décision (acceptation ou refus). `null` tant que `accepted IS NULL`. Une fois non-null, la suggestion est terminale.; format: date-time; type: string; nullable
+ * - `createdBy` (obligatoire) : UUID de l'utilisateur qui a lancé la suggestion.; format: uuid; type: string
+ * - `createdAt` (obligatoire) : Date et heure de la suggestion (UTC).; format: date-time; type: string
+ */
 export type SuggestionResponse = S['SuggestionResponse'];
+/**
+ * Propriétés :
+ * - `inputText` (obligatoire) : Description du produit (1–500 chars). Sert d'entrée principale à l'IA. Ex. « T-shirt coton noir homme taille M », « Sac de riz 5 kg », « Prestation de conseil fiscal 2 heures ».; type: string
+ * - `inputImages` (facultative) : URLs HTTPS des images du produit (0 à 5). Le client uploade d'abord via Supabase Storage, puis envoie les URLs. `[]` ou absent = classification texte seule.; type: array
+ */
 export type SuggestProductTypeRequest = S['SuggestProductTypeRequest'];
+/**
+ * Propriétés :
+ * - `url` (facultative) : Nouvelle URL HTTPS (re-upload).; format: uri; type: string
+ * - `altText` (facultative) : Nouveau texte alt (`null` pour effacer).; type: string; nullable
+ * - `position` (facultative) : Nouvelle position (0..20). **Peut échouer avec 409** si la position est occupée — utiliser `/reorder` pour les swaps.; type: number
+ * - `width` (facultative) : Nouvelle largeur (`null` pour effacer).; type: object; nullable
+ * - `height` (facultative) : Nouvelle hauteur (`null` pour effacer).; type: object; nullable
+ */
 export type UpdateImageRequest = S['UpdateImageRequest'];
 
 // ─────────────────────────────────────────────────────────────
 // MISC — schémas non classés
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `token` (obligatoire) : Jeton HMAC de vérification, à usage unique.; type: string
+ */
+export type AuthVerificationLinkRequest = S['AuthVerificationLinkRequest'];
+/**
+ * Propriétés :
+ * - `watchId` (obligatoire) : UUID opaque retourné avec la demande de code.; format: uuid; type: string
+ */
+export type AuthVerificationLinkStatusRequest = S['AuthVerificationLinkStatusRequest'];
+/**
+ * Propriétés :
+ * - `verified` (obligatoire) : Vrai si le lien du challenge a été validé.; type: boolean
+ */
+export type AuthVerificationLinkStatusResponse = S['AuthVerificationLinkStatusResponse'];
+/**
+ * Propriétés :
+ * - `cancelToken` (obligatoire) : Token HMAC signé, inclus dans le lien `{{cancelUrl}}` du mail de notification envoyé à l’ANCIEN contact. TTL 24 h. Le lien dans le mail est un `GET` (page de confirmation), l’annulation réelle est ce `POST` (prévention des prefetchers email).; type: string
+ */
+export type CancelContactChangeRequest = S['CancelContactChangeRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : type: boolean; values: true
+ * - `cancelled` (obligatoire) : `true` si un changement en attente a été effectivement annulé. `false` si aucun changement en attente n’existait (challenge expiré, déjà annulé, ou changement déjà confirmé — idempotent).; type: boolean
+ */
+export type CancelContactChangeResponse = S['CancelContactChangeResponse'];
+/**
+ * Propriétés :
+ * - `currentPassword` (facultative) : Mot de passe actuel. **Requis** si le compte a déjà un mot de passe (mode CHANGE). **Omettre** pour définir un mot de passe sur un compte OAuth-only (mode SET).; type: string
+ * - `newPassword` (obligatoire) : Nouveau mot de passe. Politique GUC appliquée (12+ chars, uppercase, lowercase, digit, special). Violation → 400 `auth.password_weak` avec la liste exhaustive des règles non respectées.; type: string
+ */
 export type ChangePasswordRequest = S['ChangePasswordRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : Toujours `true` (une erreur est levée sinon).; type: boolean; values: true
+ * - `wasFirstPassword` (obligatoire) : `true` si c’était le PREMIER mot de passe (compte OAuth-only, `password_hash` était NULL). `false` si c’était un change classique d’un mot de passe existant.; type: boolean
+ * - `sessionsRevoked` (obligatoire) : Nombre de sessions autres que la courante révoquées. La session courante est préservée (non comptée). `0` si aucune autre session n’était active.; type: number
+ */
 export type ChangePasswordResponse = S['ChangePasswordResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant du fichier.; format: uuid; type: string
+ * - `name` (obligatoire) : Nom d’origine affiché dans le formulaire.; type: string
+ * - `size` (obligatoire) : Taille du fichier en octets.; type: number
+ * - `mimeType` (obligatoire) : type: string; values: image/jpeg, image/png, image/webp
+ * - `url` (obligatoire) : URL publique durable de Supabase Storage (HTTPS déployé ; HTTP pour Supabase local).; format: uri; type: string
+ */
+export type OrganizationAssetResponseDto = S['OrganizationAssetResponseDto'];
+/**
+ * Propriétés :
+ * - `type` (obligatoire) : URI stable identifiant le type d’erreur.; type: string
+ * - `title` (obligatoire) : Titre de l’erreur, traduit selon Accept-Language.; type: string
+ * - `status` (obligatoire) : Code HTTP.; type: number
+ * - `detail` (facultative) : Détail de l’erreur, traduit selon Accept-Language.; type: string
+ * - `instance` (facultative) : URL de la requête concernée.; type: string
+ * - `code` (facultative) : Code métier stable, non traduit.; type: string
+ * - `correlationId` (facultative) : Identifiant de corrélation de la requête.; type: string
+ * - `errors` (facultative) : Détails de validation Zod, un élément par erreur de champ.; type: array
+ */
 export type ProblemDetailsResponse = S['ProblemDetailsResponse'];
+/**
+ * Propriétés :
+ * - `path` (obligatoire) : Chemin du champ invalide, en notation pointée.; type: string
+ * - `code` (obligatoire) : Code de validation stable.; type: string
+ * - `message` (obligatoire) : Message de validation traduit dans la langue demandée.; type: string
+ */
 export type ProblemFieldErrorResponse = S['ProblemFieldErrorResponse'];
+/**
+ * Propriétés :
+ * - `session` (obligatoire) : Métadonnées de session après rotation — `expiresAt` prolongé, `lastSeenAt` mis à jour. **Le token n’est PAS dans le body** (Set-Cookie uniquement).
+ */
 export type RefreshSessionResponse = S['RefreshSessionResponse'];
+/**
+ * Propriétés :
+ * - `channel` (obligatoire) : Canal de contact à modifier. `email` → `newEmail` requis. `phone` → `newPhoneE164` requis.; type: string; values: email, phone
+ * - `newEmail` (facultative) : Nouvelle adresse email (requis si `channel=email`). Normalisée en minuscules. Rejet 409 `auth.email_taken` si déjà utilisée par un autre compte.; format: email; type: string
+ * - `newPhoneE164` (facultative) : Nouveau numéro de téléphone E.164 (requis si `channel=phone`). Rejet 409 `auth.phone_taken` si déjà utilisé.; type: string
+ * - `currentPassword` (facultative) : Mot de passe actuel (argon2id). **Requis si le compte a un password** (mode CHANGE). **Ignoré** si le compte est OAuth-only (pas de password à vérifier). Le use-case rejette 400 `auth.password_required` si le password est requis mais absent, et 400 `auth.password_unexpected` s’il est fourni sur un compte sans password.; type: string
+ */
+export type RequestContactChangeRequest = S['RequestContactChangeRequest'];
+/**
+ * Propriétés :
+ * - `ok` (obligatoire) : type: boolean; values: true
+ * - `channel` (obligatoire) : Canal effectivement traité (copie du body).; type: string; values: email, phone
+ * - `expiresAt` (obligatoire) : Date d’expiration du challenge (ISO 8601). TTL 15 min (`AUTH_CONTACT_CHANGE_TTL_SECONDS`). Au-delà, l’utilisateur doit refaire une demande.; format: date-time; type: string
+ * - `resendAvailableAt` (obligatoire) : Date à partir de laquelle un nouveau renvoi est autorisé (cooldown 60 s, `AUTH_CONTACT_CHANGE_RESEND_COOLDOWN_SECONDS`). Le frontend pilote un countdown sur le bouton « Renvoyer ».; format: date-time; type: string
+ */
+export type RequestContactChangeResponse = S['RequestContactChangeResponse'];
+/**
+ * Propriétés :
+ * - `organizationId` (obligatoire) : UUID de l’organisation à associer à la session courante.; format: uuid; type: string
+ */
+export type SetCurrentOrganizationRequest = S['SetCurrentOrganizationRequest'];
 
 // ═════════════════════════════════════════════════════════════
 // 2. ENUMS (extraits des propriétés de schémas)
 // ═════════════════════════════════════════════════════════════
 
-/** Type de consentement. Les 2 types (terms_of_use + personal_data_processing) doivent être acceptés à l’inscription. */
+/**
+ * Type de consentement. Les 2 types (terms_of_use + personal_data_processing) doivent être acceptés à l’inscription.
+ */
 export type AcceptedConsentItemConsent = 'terms_of_use' | 'personal_data_processing';
-/** Nature de l'invitation acceptée. */
+/**
+ * Nature de l'invitation acceptée.
+ */
 export type AcceptInvitationResponseDtoKind = 'staff' | 'customer' | 'supplier';
-/** Statut du grant (terminal = `revoked`). */
+/**
+ * Statut du grant (terminal = `revoked`).
+ */
 export type AccessGrantResponseStatus = 'active' | 'revoked';
-/** Nature : `income` (recette) ou `expense` (dépense). **Immuable après création.** */
+/**
+ * Nature : `income` (recette) ou `expense` (dépense). **Immuable après création.**
+ */
 export type AccountingCategoryResponseKind = 'income' | 'expense';
-/** Nature : `income` (recette) ou `expense` (dépense). **Immuable.** */
+/**
+ * Nature : `income` (recette) ou `expense` (dépense). **Immuable.**
+ */
 export type AccountingEntryResponseKind = 'income' | 'expense';
-/** Mode de paiement connu de l’opération. */
+/**
+ * Mode de paiement connu de l’opération.
+ */
 export type AccountingEntryResponsePaymentMethod =
   'cash' | 'bank_transfer' | 'mobile_money' | 'other';
-/** Statut dans le cycle de vie : `draft`, `validated`, `corrected` ou `cancelled`. */
+/**
+ * Statut dans le cycle de vie : `draft`, `validated`, `corrected` ou `cancelled`.
+ */
 export type AccountingEntryResponseStatus = 'draft' | 'validated' | 'corrected' | 'cancelled';
-/** Statut : `open` (mutable via close) ou `closed` (terminal). */
+/**
+ * Statut : `open` (mutable via close) ou `closed` (terminal).
+ */
 export type AccountingPeriodResponseStatus = 'open' | 'closed';
-/** Type de valeur. **Immuable** après création. */
+/**
+ * Type de valeur. **Immuable** après création.
+ */
 export type AttributeDefinitionResponseValueType =
   'text' | 'number' | 'color' | 'select' | 'multiselect' | 'boolean';
-/** Origine du rattachement du compte à ce tiers. `null` si `userId = null`. Valeurs : `landing`, `marketplace`, `invitation`, `manual`, `import`. */
+/**
+ * Origine du rattachement du compte à ce tiers. `null` si `userId = null`. Valeurs : `landing`, `marketplace`, `invitation`, `manual`, `import`.
+ */
 export type BusinessPartyResponseSignupSource =
   'landing' | 'marketplace' | 'invitation' | 'manual' | 'import';
-/** Nature : `product` (bien physique) ou `service` (prestation). **Immuable** après création. */
+/**
+ * Nature : `product` (bien physique) ou `service` (prestation). **Immuable** après création.
+ */
 export type CatalogItemResponseKind = 'product' | 'service';
-/** Statut cible. Les transitions sont validées par le service (`active` ↔ `locked`/`disabled`, pas de retour depuis `anonymized`). */
+/**
+ * Statut cible. Les transitions sont validées par le service (`active` ↔ `locked`/`disabled`, pas de retour depuis `anonymized`).
+ */
 export type ChangeUserStatusRequestStatus = 'active' | 'locked' | 'disabled';
 export type ConsentStatusItemDtoConsent = 'terms_of_use' | 'personal_data_processing';
-/** Statut calculé : `up_to_date` (à jour), `pending_renewal` (version antérieure acceptée), `never_accepted` (aucune acceptation). */
+/**
+ * Statut calculé : `up_to_date` (à jour), `pending_renewal` (version antérieure acceptée), `never_accepted` (aucune acceptation).
+ */
 export type ConsentStatusItemDtoStatus = 'up_to_date' | 'pending_renewal' | 'never_accepted';
-/** Nouveau mode de paiement. */
+/**
+ * Nouveau mode de paiement.
+ */
 export type CorrectAccountingEntryRequestPaymentMethod =
   'cash' | 'bank_transfer' | 'mobile_money' | 'other';
-/** Nature : `income` (recette) ou `expense` (dépense). */
+/**
+ * Nature : `income` (recette) ou `expense` (dépense).
+ */
 export type CreateAccountingCategoryRequestKind = 'income' | 'expense';
-/** Nature : `income` (recette) ou `expense` (dépense). */
+/**
+ * Nature : `income` (recette) ou `expense` (dépense).
+ */
 export type CreateAccountingEntryRequestKind = 'income' | 'expense';
-/** Mode de paiement connu de l’opération. */
+/**
+ * Mode de paiement connu de l’opération.
+ */
 export type CreateAccountingEntryRequestPaymentMethod =
   'cash' | 'bank_transfer' | 'mobile_money' | 'other';
-/** Type de valeur. **Immuable** après création. Détermine la forme autorisée pour `value` sur les assignations. */
+/**
+ * Type de valeur. **Immuable** après création. Détermine la forme autorisée pour `value` sur les assignations.
+ */
 export type CreateAttributeDefinitionRequestValueType =
   'text' | 'number' | 'color' | 'select' | 'multiselect' | 'boolean';
-/** Nature : `product` (bien physique) ou `service`. */
+/**
+ * Nature : `product` (bien physique) ou `service`.
+ */
 export type CreateCatalogItemRequestKind = 'product' | 'service';
 export type CreateIdentifierSchemeRequestKind =
   'tax_id' | 'company_registry' | 'national_id' | 'social_security' | 'other';
-/** Nature de l'invitation. Défaut : `staff`. Détermine ce qui sera créé à l'acceptation (membership + grant vs business_party). */
+/**
+ * Nature de l'invitation. Défaut : `staff`. Détermine ce qui sera créé à l'acceptation (membership + grant vs business_party).
+ */
 export type CreateInvitationRequestInvitationKind = 'staff' | 'customer' | 'supplier';
-/** Nature de l'invitation. */
+/**
+ * Nature de l'invitation.
+ */
 export type CreateInvitationResponseKind = 'staff' | 'customer' | 'supplier';
-/** Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.** */
+/**
+ * Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
+ */
 export type CreateOrganizationRequestKind = 'individual' | 'legal_entity';
-/** Portée : `organization` (ressource org-scoped) ou `platform` (outil plateforme). DOIT être cohérent avec le préfixe du code. */
+/**
+ * Portée : `organization` (ressource org-scoped) ou `platform` (outil plateforme). DOIT être cohérent avec le préfixe du code.
+ */
 export type CreatePermissionRequestScopeKind = 'organization' | 'platform';
-/** Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement). */
+/**
+ * Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement).
+ */
 export type CreateRoleRequestScopeKind = 'organization' | 'platform';
 export type CreateTaxAuthorityRequestKind =
   'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
-/** Type de contrôle effectué. */
+/**
+ * Type de contrôle effectué.
+ */
 export type CreateVerificationRequestCheckType = 'niu' | 'identity' | 'activity';
-/** Résultat du contrôle. */
+/**
+ * Résultat du contrôle.
+ */
 export type CreateVerificationRequestResult = 'pending' | 'verified' | 'failed' | 'unavailable';
-/** Origine du contrôle. `manual_review` implique que l'appelant est un admin plateforme (checkedBy posé automatiquement). */
+/**
+ * Origine du contrôle. `manual_review` implique que l'appelant est un admin plateforme (checkedBy posé automatiquement).
+ */
 export type CreateVerificationRequestSource = 'manual_review' | 'integration';
-/** Plateforme de l’appareil. **Immuable** après création — changer de plateforme = nouveau device. */
+/**
+ * Plateforme de l’appareil. **Immuable** après création — changer de plateforme = nouveau device.
+ */
 export type DeviceResponseDtoPlatform = 'web' | 'android' | 'ios' | 'desktop';
 export type ExchangeRateResponseSource = 'fixed_parity' | 'central_bank' | 'provider' | 'manual';
-/** Statut de l'exercice (`closed` est terminal). */
+/**
+ * Statut de l'exercice (`closed` est terminal).
+ */
 export type FiscalYearResponseStatus = 'open' | 'closed';
-/** Résultat de la dernière vérification. `verified` ⟺ `verifiedAt` + `verificationSource` non null. */
+/**
+ * Résultat de la dernière vérification. `verified` ⟺ `verifiedAt` + `verificationSource` non null.
+ */
 export type IdentifierResponseVerificationResult =
   'pending' | 'verified' | 'failed' | 'unavailable';
-/** Origine du résultat : revue manuelle ou intégration API. */
+/**
+ * Origine du résultat : revue manuelle ou intégration API.
+ */
 export type IdentifierResponseVerificationSource = 'manual_review' | 'integration';
-/** Type d’identifiant. `tax_id` = identifiant fiscal (NIU), `company_registry` = registre du commerce (RCCM), `national_id` = pièce d’identité nationale (CNI), `social_security` = sécurité sociale, `other` = autre. */
+/**
+ * Type d’identifiant. `tax_id` = identifiant fiscal (NIU), `company_registry` = registre du commerce (RCCM), `national_id` = pièce d’identité nationale (CNI), `social_security` = sécurité sociale, `other` = autre.
+ */
 export type IdentifierSchemeResponseKind =
   'tax_id' | 'company_registry' | 'national_id' | 'social_security' | 'other';
-/** Nature de l'invitation. Détermine ce qui est créé à l'acceptation : `staff` → membership + grant, `customer`/`supplier` → business_party. */
+/**
+ * Nature de l'invitation. Détermine ce qui est créé à l'acceptation : `staff` → membership + grant, `customer`/`supplier` → business_party.
+ */
 export type InvitationResponseInvitationKind = 'staff' | 'customer' | 'supplier';
-/** Statut du membership. */
+/**
+ * Statut du membership.
+ */
 export type MembershipResponseStatus = 'active' | 'suspended' | 'revoked';
-/** Type de facteur. `totp` est le seul implémenté en Phase 3. `sms`, `email`, `webauthn` sont réservés. */
+/**
+ * Type de facteur. `totp` est le seul implémenté en Phase 3. `sms`, `email`, `webauthn` sont réservés.
+ */
 export type MfaFactorResponseDtoKind = 'totp' | 'sms' | 'email' | 'webauthn';
-/** Nature de l'appartenance. Détermine vers quelle interface router : `staff` → `/o/<orgId>/dashboard`, `customer`/`supplier` → `/portal/<slug>`. */
+/**
+ * Nature juridique immuable : `individual` (personne physique) ou `legal_entity` (personne morale).
+ */
+export type MyOrganizationDetailsDtoOrganizationKind = 'individual' | 'legal_entity';
+/**
+ * État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.
+ */
+export type MyOrganizationDetailsDtoVerificationStatus =
+  'to_complete' | 'in_verification' | 'verified' | 'to_correct' | 'suspended';
+/**
+ * Nature de l'appartenance. Détermine vers quelle interface router : `staff` → `/o/<orgId>/dashboard`, `customer`/`supplier` → `/portal/<slug>`.
+ */
 export type MyOrganizationItemDtoKind = 'staff' | 'customer' | 'supplier';
-/** Nom canonique du provider lié. */
+/**
+ * Nom canonique du provider lié.
+ */
 export type OAuthIdentityResponseProvider = 'google' | 'facebook' | 'apple';
-/** Provider dont le lien a été retiré (echo du path). */
+/**
+ * Provider dont le lien a été retiré (echo du path).
+ */
 export type OAuthUnlinkResponseProvider = 'google' | 'facebook' | 'apple';
-/** Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.** */
+export type OrganizationAssetResponseDtoMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
+/**
+ * Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
+ */
 export type OrganizationResponseKind = 'individual' | 'legal_entity';
-/** Statut de vérification du profil fiscal. Les transitions sont contrôlées par `state_transitions` (trigger DB). */
+/**
+ * Statut de vérification du profil fiscal. Les transitions sont contrôlées par `state_transitions` (trigger DB).
+ */
 export type OrganizationResponseVerificationStatus =
   'to_complete' | 'in_verification' | 'verified' | 'to_correct' | 'suspended';
-/** Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création. */
+/**
+ * Étape suivante: `verify_contact` pour vérifier d’abord le contact, ou `reset_password` pour saisir directement le code de réinitialisation.
+ */
+export type PasswordResetRequestResponseNextStep = 'verify_contact' | 'reset_password';
+/**
+ * Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.
+ */
 export type PermissionResponseScopeKind = 'organization' | 'platform';
-/** Nature de l'invitation. Détermine l'écran affiché au destinataire (« Vous êtes invité comme comptable » / « comme client » / etc.). */
+/**
+ * Nature de l'invitation. Détermine l'écran affiché au destinataire (« Vous êtes invité comme comptable » / « comme client » / etc.).
+ */
 export type PreviewInvitationResponseDtoKind = 'staff' | 'customer' | 'supplier';
-/** Catégorisation métier large. Utilisée pour filtrer et grouper dans la marketplace publique. */
+/**
+ * Catégorisation métier large. Utilisée pour filtrer et grouper dans la marketplace publique.
+ */
 export type ProductTypeResponseScope =
   | 'fashion'
   | 'footwear'
@@ -416,46 +2339,90 @@ export type ProductTypeResponseScope =
   | 'service'
   | 'digital'
   | 'other';
-/** Nature : `product` (bien physique) ou `service`. */
+/**
+ * Nature : `product` (bien physique) ou `service`.
+ */
 export type PublicCatalogItemDetailsKind = 'product' | 'service';
-/** Nature : produit physique ou prestation de service. */
+/**
+ * Nature : produit physique ou prestation de service.
+ */
 export type PublicCatalogItemSummaryKind = 'product' | 'service';
-/** Type de consentement enregistré. */
+/**
+ * Type de consentement enregistré.
+ */
 export type RecordConsentRequestConsent = 'terms_of_use' | 'personal_data_processing';
 export type RecordConsentResponseDtoConsent = 'terms_of_use' | 'personal_data_processing';
-/** Plateforme — non modifiable après création. */
+/**
+ * Plateforme — non modifiable après création.
+ */
 export type RegisterDeviceRequestPlatform = 'web' | 'android' | 'ios' | 'desktop';
-/** Statut du compte (toujours `pending_verification` à l’inscription). Passe `active` après `verify-contact`. */
+/**
+ * Statut du compte (toujours `pending_verification` à l’inscription). Passe `active` après `verify`.
+ */
 export type RegisterUserDtoStatus =
   'pending_verification' | 'active' | 'locked' | 'disabled' | 'anonymized';
-/** Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création. */
+/**
+ * Canal de contact à modifier. `email` → `newEmail` requis. `phone` → `newPhoneE164` requis.
+ */
+export type RequestContactChangeRequestChannel = 'email' | 'phone';
+/**
+ * Canal effectivement traité (copie du body).
+ */
+export type RequestContactChangeResponseChannel = 'email' | 'phone';
+/**
+ * Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.
+ */
 export type RoleResponseScopeKind = 'organization' | 'platform';
-/** Type d’administration. `tax` = impôts, `customs` = douanes, `social_security` = sécurité sociale, `treasury` = trésor, `other` = autre. */
+/**
+ * Type d’administration. `tax` = impôts, `customs` = douanes, `social_security` = sécurité sociale, `treasury` = trésor, `other` = autre.
+ */
 export type TaxAuthorityResponseKind = 'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
-/** Valeur d'arrondi des coins. */
+/**
+ * Valeur d'arrondi des coins.
+ */
 export type ThemeRequestBorderRadius = 'none' | 'sm' | 'md' | 'lg' | 'full';
-/** Famille de police. */
+/**
+ * Famille de police.
+ */
 export type ThemeRequestFontFamily = 'inter' | 'manrope' | 'geist' | 'system-ui';
 export type UpdateIdentifierSchemeRequestKind =
   'tax_id' | 'company_registry' | 'national_id' | 'social_security' | 'other';
-/** Nouveau statut. `revoked` est **terminal** — irréversible. Transitions valides : active↔suspended, active→revoked, suspended→revoked. */
+/**
+ * Nouveau statut. `revoked` est **terminal** — irréversible. Transitions valides : active↔suspended, active→revoked, suspended→revoked.
+ */
 export type UpdateMembershipStatusRequestStatus = 'active' | 'suspended' | 'revoked';
 export type UpdateTaxAuthorityRequestKind =
   'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
 export type UserResponseStatus =
   'pending_verification' | 'active' | 'locked' | 'disabled' | 'anonymized';
-/** Type de contrôle effectué. */
+/**
+ * Type de contrôle effectué.
+ */
 export type VerificationResponseCheckType = 'niu' | 'identity' | 'activity';
-/** Résultat du contrôle. */
+/**
+ * Résultat du contrôle.
+ */
 export type VerificationResponseResult = 'pending' | 'verified' | 'failed' | 'unavailable';
-/** Origine du contrôle. `integration` = appel API, `manual_review` = revue humaine (checkedBy non null dans ce cas). */
+/**
+ * Origine du contrôle. `integration` = appel API, `manual_review` = revue humaine (checkedBy non null dans ce cas).
+ */
 export type VerificationResponseSource = 'manual_review' | 'integration';
-/** Canal utilisé pour la vérification. */
-export type VerifyContactResponseChannel = 'email' | 'phone';
-/** Résultat de la vérification. `verified` exige `source` non null. */
+/**
+ * Canal effectivement traité.
+ */
+export type VerifyContactChangeResponseChannel = 'email' | 'phone';
+/**
+ * Résultat de la vérification. `verified` exige `source` non null.
+ */
 export type VerifyIdentifierRequestResult = 'pending' | 'verified' | 'failed' | 'unavailable';
-/** Origine du résultat. Requis si `result = verified`. */
+/**
+ * Origine du résultat. Requis si `result = verified`.
+ */
 export type VerifyIdentifierRequestSource = 'manual_review' | 'integration';
+/**
+ * Canal utilisé pour la vérification.
+ */
+export type VerifyResponseChannel = 'email' | 'phone';
 
 // ═════════════════════════════════════════════════════════════
 // 3. OPERATIONS (Query / PathParams / Header / Body / Response)
@@ -465,32 +2432,99 @@ export type VerifyIdentifierRequestSource = 'manual_review' | 'integration';
 // AccessGrantsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/organizations/{organizationId}/memberships/{membershipId}/access/grants
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/memberships/{membershipId}/access/grants.
+ *
+ * Attribuer un rôle à un membre
+ *
+ * Crée un access grant sur le membership ciblé. Le rôle doit être org-scoped (custom de cette org OU système). Les bornes de période limitent l’accès comptable, `validUntil` limite l’accès dans le temps. Doublon actif identique → 409.
+ */
 export type AccessGrantsControllerCreatePathParams = NonNullable<
   O['AccessGrantsController_create']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/memberships/{membershipId}/access/grants.
+ *
+ * Attribuer un rôle à un membre
+ *
+ * Crée un access grant sur le membership ciblé. Le rôle doit être org-scoped (custom de cette org OU système). Les bornes de période limitent l’accès comptable, `validUntil` limite l’accès dans le temps. Doublon actif identique → 409.
+ */
 export type AccessGrantsControllerCreateBody = NonNullable<
   O['AccessGrantsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations/{organizationId}/memberships/{membershipId}/access/grants.
+ *
+ * Attribuer un rôle à un membre
+ *
+ * Crée un access grant sur le membership ciblé. Le rôle doit être org-scoped (custom de cette org OU système). Les bornes de période limitent l’accès comptable, `validUntil` limite l’accès dans le temps. Doublon actif identique → 409.
+ *
+ * Grant créé (status=active)
+ */
 export type AccessGrantsControllerCreateResponse =
   O['AccessGrantsController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/organizations/{organizationId}/access/grants
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/access/grants.
+ *
+ * Liste paginée des access grants
+ *
+ * Retourne les grants de l’organisation avec filtres (`membershipId`, `roleId`, `status`) et pagination par curseur. Tri : `granted_at DESC, id DESC`.
+ */
 export type AccessGrantsControllerListQuery = NonNullable<
   O['AccessGrantsController_list']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/access/grants.
+ *
+ * Liste paginée des access grants
+ *
+ * Retourne les grants de l’organisation avec filtres (`membershipId`, `roleId`, `status`) et pagination par curseur. Tri : `granted_at DESC, id DESC`.
+ */
 export type AccessGrantsControllerListPathParams = NonNullable<
   O['AccessGrantsController_list']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/access/grants.
+ *
+ * Liste paginée des access grants
+ *
+ * Retourne les grants de l’organisation avec filtres (`membershipId`, `roleId`, `status`) et pagination par curseur. Tri : `granted_at DESC, id DESC`.
+ */
 export type AccessGrantsControllerListResponse =
   O['AccessGrantsController_list']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/organizations/{organizationId}/access/grants/{grantId}
+/**
+ * Paramètres de chemin de DELETE /v1/organizations/{organizationId}/access/grants/{grantId}.
+ *
+ * Révoquer un access grant
+ *
+ * Révoque définitivement un grant (terminal). Le dernier `org_owner` actif ne peut pas être révoqué (trigger DB → 409). Le motif `reason` est journalisé dans `audit_events` mais non persisté en base.
+ */
 export type AccessGrantsControllerRevokePathParams = NonNullable<
   O['AccessGrantsController_revoke']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de DELETE /v1/organizations/{organizationId}/access/grants/{grantId}.
+ *
+ * Révoquer un access grant
+ *
+ * Révoque définitivement un grant (terminal). Le dernier `org_owner` actif ne peut pas être révoqué (trigger DB → 409). Le motif `reason` est journalisé dans `audit_events` mais non persisté en base.
+ */
 export type AccessGrantsControllerRevokeBody = NonNullable<
   O['AccessGrantsController_revoke']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/organizations/{organizationId}/access/grants/{grantId}.
+ *
+ * Révoquer un access grant
+ *
+ * Révoque définitivement un grant (terminal). Le dernier `org_owner` actif ne peut pas être révoqué (trigger DB → 409). Le motif `reason` est journalisé dans `audit_events` mais non persisté en base.
+ *
+ * Grant révoqué (status=revoked)
+ */
 export type AccessGrantsControllerRevokeResponse =
   O['AccessGrantsController_revoke']['responses']['200']['content']['application/json'];
 
@@ -498,38 +2532,108 @@ export type AccessGrantsControllerRevokeResponse =
 // AccountingCategoriesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/accounting/categories
+/**
+ * Corps JSON de la requête de POST /v1/accounting/categories.
+ *
+ * Créer une catégorie comptable
+ *
+ * Ajoute une catégorie (income ou expense) au catalogue de l’organisation courante. Le code est unique par couple `(kind, code)` — un doublon retourne 409.
+ */
 export type AccountingCategoriesControllerCreateBody = NonNullable<
   O['AccountingCategoriesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/accounting/categories.
+ *
+ * Créer une catégorie comptable
+ *
+ * Ajoute une catégorie (income ou expense) au catalogue de l’organisation courante. Le code est unique par couple `(kind, code)` — un doublon retourne 409.
+ */
 export type AccountingCategoriesControllerCreateResponse =
   O['AccountingCategoriesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/accounting/categories/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/accounting/categories/{id}.
+ *
+ * Supprimer une catégorie comptable
+ *
+ * Supprime définitivement la catégorie. Échoue (409) si elle est encore référencée par au moins une écriture — préférer `PATCH { isActive: false }` pour la retirer d’usage.
+ */
 export type AccountingCategoriesControllerDeletePathParams = NonNullable<
   O['AccountingCategoriesController_delete']['parameters']['path']
 >;
 
 // GET /v1/accounting/categories/{id}
+/**
+ * Paramètres de chemin de GET /v1/accounting/categories/{id}.
+ *
+ * Détail d’une catégorie comptable
+ *
+ * Retourne la catégorie identifiée par `:id` (code, label, kind, isActive, createdAt).
+ */
 export type AccountingCategoriesControllerFindByIdPathParams = NonNullable<
   O['AccountingCategoriesController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/categories/{id}.
+ *
+ * Détail d’une catégorie comptable
+ *
+ * Retourne la catégorie identifiée par `:id` (code, label, kind, isActive, createdAt).
+ */
 export type AccountingCategoriesControllerFindByIdResponse =
   O['AccountingCategoriesController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/accounting/categories
+/**
+ * Paramètres de requête de GET /v1/accounting/categories.
+ *
+ * Liste paginée des catégories comptables
+ *
+ * Retourne les catégories de l’organisation courante avec filtres (`kind`, `isActive`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
+ */
 export type AccountingCategoriesControllerListQuery = NonNullable<
   O['AccountingCategoriesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/categories.
+ *
+ * Liste paginée des catégories comptables
+ *
+ * Retourne les catégories de l’organisation courante avec filtres (`kind`, `isActive`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
+ */
 export type AccountingCategoriesControllerListResponse =
   O['AccountingCategoriesController_list']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/accounting/categories/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/accounting/categories/{id}.
+ *
+ * Mettre à jour une catégorie comptable
+ *
+ * Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
+ */
 export type AccountingCategoriesControllerUpdatePathParams = NonNullable<
   O['AccountingCategoriesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/accounting/categories/{id}.
+ *
+ * Mettre à jour une catégorie comptable
+ *
+ * Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
+ */
 export type AccountingCategoriesControllerUpdateBody = NonNullable<
   O['AccountingCategoriesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/accounting/categories/{id}.
+ *
+ * Mettre à jour une catégorie comptable
+ *
+ * Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
+ */
 export type AccountingCategoriesControllerUpdateResponse =
   O['AccountingCategoriesController_update']['responses']['200']['content']['application/json'];
 
@@ -537,60 +2641,172 @@ export type AccountingCategoriesControllerUpdateResponse =
 // AccountingEntriesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/accounting/entries/{id}/cancel
+/**
+ * Paramètres de chemin de POST /v1/accounting/entries/{id}/cancel.
+ *
+ * Annuler une écriture (validated|corrected → cancelled)
+ *
+ * Transition terminale vers cancelled avec motif obligatoire (≥ 3 caractères). Un brouillon n’est pas annulable via cette route.
+ */
 export type AccountingEntriesControllerCancelPathParams = NonNullable<
   O['AccountingEntriesController_cancel']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/accounting/entries/{id}/cancel.
+ *
+ * Annuler une écriture (validated|corrected → cancelled)
+ *
+ * Transition terminale vers cancelled avec motif obligatoire (≥ 3 caractères). Un brouillon n’est pas annulable via cette route.
+ */
 export type AccountingEntriesControllerCancelBody = NonNullable<
   O['AccountingEntriesController_cancel']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/accounting/entries/{id}/cancel.
+ *
+ * Annuler une écriture (validated|corrected → cancelled)
+ *
+ * Transition terminale vers cancelled avec motif obligatoire (≥ 3 caractères). Un brouillon n’est pas annulable via cette route.
+ */
 export type AccountingEntriesControllerCancelResponse =
   O['AccountingEntriesController_cancel']['responses']['200']['content']['application/json'];
 
 // POST /v1/accounting/entries/{id}/correct
+/**
+ * Paramètres de chemin de POST /v1/accounting/entries/{id}/correct.
+ *
+ * Corriger une écriture (validated → corrected)
+ *
+ * Crée une écriture corrective liée (draft) et marque l’originale corrected. La corrective doit être validée séparément. Motif obligatoire (≥ 3 caractères).
+ */
 export type AccountingEntriesControllerCorrectPathParams = NonNullable<
   O['AccountingEntriesController_correct']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/accounting/entries/{id}/correct.
+ *
+ * Corriger une écriture (validated → corrected)
+ *
+ * Crée une écriture corrective liée (draft) et marque l’originale corrected. La corrective doit être validée séparément. Motif obligatoire (≥ 3 caractères).
+ */
 export type AccountingEntriesControllerCorrectBody = NonNullable<
   O['AccountingEntriesController_correct']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/accounting/entries/{id}/correct.
+ *
+ * Corriger une écriture (validated → corrected)
+ *
+ * Crée une écriture corrective liée (draft) et marque l’originale corrected. La corrective doit être validée séparément. Motif obligatoire (≥ 3 caractères).
+ */
 export type AccountingEntriesControllerCorrectResponse =
   O['AccountingEntriesController_correct']['responses']['201']['content']['application/json'];
 
 // POST /v1/accounting/entries
+/**
+ * Corps JSON de la requête de POST /v1/accounting/entries.
+ *
+ * Créer une écriture comptable (draft)
+ *
+ * Crée une écriture en brouillon. Numérotation automatique (`TRX-YYYY-NNNN`), conversion FX server-side vers la devise de référence de l’organisation.
+ */
 export type AccountingEntriesControllerCreateBody = NonNullable<
   O['AccountingEntriesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/accounting/entries.
+ *
+ * Créer une écriture comptable (draft)
+ *
+ * Crée une écriture en brouillon. Numérotation automatique (`TRX-YYYY-NNNN`), conversion FX server-side vers la devise de référence de l’organisation.
+ */
 export type AccountingEntriesControllerCreateResponse =
   O['AccountingEntriesController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/accounting/entries/dashboard
+/**
+ * Paramètres de requête de GET /v1/accounting/entries/dashboard.
+ *
+ * Tableau de bord — cashflow + balance
+ *
+ * Agrège le cashflow mensuel (`v_monthly_cashflow`) filtré par période et la balance comptable (`v_trial_balance`) non filtrée (snapshot as-of-now).
+ */
 export type AccountingEntriesControllerDashboardQuery = NonNullable<
   O['AccountingEntriesController_dashboard']['parameters']['query']
 >;
 
 // GET /v1/accounting/entries/duplicates
+/**
+ * Paramètres de requête de GET /v1/accounting/entries/duplicates.
+ *
+ * Détecter les écritures potentiellement dupliquées
+ *
+ * Scanne les écritures non-annulées de la période et regroupe les écritures partageant `(kind, amount, currency, partyId)` et tombant à ±1 jour les unes des autres.
+ */
 export type AccountingEntriesControllerDuplicatesQuery = NonNullable<
   O['AccountingEntriesController_duplicates']['parameters']['query']
 >;
 
 // GET /v1/accounting/entries/{id}
+/**
+ * Paramètres de chemin de GET /v1/accounting/entries/{id}.
+ *
+ * Détail d’une écriture comptable
+ *
+ * Retourne l’écriture identifiée par `:id` (tous les champs métier, y compris les flags `hasDocument` / `receiptMissing` si la vue est branchée).
+ */
 export type AccountingEntriesControllerFindByIdPathParams = NonNullable<
   O['AccountingEntriesController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/entries/{id}.
+ *
+ * Détail d’une écriture comptable
+ *
+ * Retourne l’écriture identifiée par `:id` (tous les champs métier, y compris les flags `hasDocument` / `receiptMissing` si la vue est branchée).
+ */
 export type AccountingEntriesControllerFindByIdResponse =
   O['AccountingEntriesController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/accounting/entries
+/**
+ * Paramètres de requête de GET /v1/accounting/entries.
+ *
+ * Liste paginée des écritures comptables
+ *
+ * Retourne les écritures de l’organisation courante avec filtres (`kind`, `status`, `categoryId`, `partyId`, `entryDateFrom`, `entryDateTo`, `q`) et pagination keyset. Tri : `entryDate DESC, id DESC`.
+ */
 export type AccountingEntriesControllerListQuery = NonNullable<
   O['AccountingEntriesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/entries.
+ *
+ * Liste paginée des écritures comptables
+ *
+ * Retourne les écritures de l’organisation courante avec filtres (`kind`, `status`, `categoryId`, `partyId`, `entryDateFrom`, `entryDateTo`, `q`) et pagination keyset. Tri : `entryDate DESC, id DESC`.
+ */
 export type AccountingEntriesControllerListResponse =
   O['AccountingEntriesController_list']['responses']['200']['content']['application/json'];
 
 // POST /v1/accounting/entries/{id}/validate
+/**
+ * Paramètres de chemin de POST /v1/accounting/entries/{id}/validate.
+ *
+ * Valider une écriture (draft → validated)
+ *
+ * Transition draft → validated. Opération irréversible. Pas de body (validatedBy = user de la session).
+ */
 export type AccountingEntriesControllerValidatePathParams = NonNullable<
   O['AccountingEntriesController_validate']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/accounting/entries/{id}/validate.
+ *
+ * Valider une écriture (draft → validated)
+ *
+ * Transition draft → validated. Opération irréversible. Pas de body (validatedBy = user de la session).
+ */
 export type AccountingEntriesControllerValidateResponse =
   O['AccountingEntriesController_validate']['responses']['200']['content']['application/json'];
 
@@ -598,30 +2814,86 @@ export type AccountingEntriesControllerValidateResponse =
 // AccountingPeriodsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/accounting/periods/{id}/close
+/**
+ * Paramètres de chemin de POST /v1/accounting/periods/{id}/close.
+ *
+ * Clôturer une période (open → closed)
+ *
+ * Transition terminale open → closed. Refusée (409) si des écritures draft existent dans la plage. Cascade fiscal-year si la période correspond à un exercice complet. Pas de body.
+ */
 export type AccountingPeriodsControllerClosePathParams = NonNullable<
   O['AccountingPeriodsController_close']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/accounting/periods/{id}/close.
+ *
+ * Clôturer une période (open → closed)
+ *
+ * Transition terminale open → closed. Refusée (409) si des écritures draft existent dans la plage. Cascade fiscal-year si la période correspond à un exercice complet. Pas de body.
+ */
 export type AccountingPeriodsControllerCloseResponse =
   O['AccountingPeriodsController_close']['responses']['200']['content']['application/json'];
 
 // POST /v1/accounting/periods
+/**
+ * Corps JSON de la requête de POST /v1/accounting/periods.
+ *
+ * Créer une période comptable
+ *
+ * Ajoute une période `open` (bornes INCLUSIVES). Chevauchement → 409. Le `status` est forcé à `open` (la clôture passe par `POST /:id/close`).
+ */
 export type AccountingPeriodsControllerCreateBody = NonNullable<
   O['AccountingPeriodsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/accounting/periods.
+ *
+ * Créer une période comptable
+ *
+ * Ajoute une période `open` (bornes INCLUSIVES). Chevauchement → 409. Le `status` est forcé à `open` (la clôture passe par `POST /:id/close`).
+ */
 export type AccountingPeriodsControllerCreateResponse =
   O['AccountingPeriodsController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/accounting/periods/{id}
+/**
+ * Paramètres de chemin de GET /v1/accounting/periods/{id}.
+ *
+ * Détail d’une période comptable
+ *
+ * Retourne la période identifiée par `:id` (bornes inclusives, status, closedAt, closedBy).
+ */
 export type AccountingPeriodsControllerFindByIdPathParams = NonNullable<
   O['AccountingPeriodsController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/periods/{id}.
+ *
+ * Détail d’une période comptable
+ *
+ * Retourne la période identifiée par `:id` (bornes inclusives, status, closedAt, closedBy).
+ */
 export type AccountingPeriodsControllerFindByIdResponse =
   O['AccountingPeriodsController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/accounting/periods
+/**
+ * Paramètres de requête de GET /v1/accounting/periods.
+ *
+ * Liste paginée des périodes comptables
+ *
+ * Retourne les périodes de l’organisation courante avec filtre `status` et pagination keyset. Tri : `periodFrom DESC, id DESC`.
+ */
 export type AccountingPeriodsControllerListQuery = NonNullable<
   O['AccountingPeriodsController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/periods.
+ *
+ * Liste paginée des périodes comptables
+ *
+ * Retourne les périodes de l’organisation courante avec filtre `status` et pagination keyset. Tri : `periodFrom DESC, id DESC`.
+ */
 export type AccountingPeriodsControllerListResponse =
   O['AccountingPeriodsController_list']['responses']['200']['content']['application/json'];
 
@@ -629,198 +2901,755 @@ export type AccountingPeriodsControllerListResponse =
 // AttributesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/marketplace/attribute-definitions
+/**
+ * Corps JSON de la requête de POST /v1/marketplace/attribute-definitions.
+ *
+ * Créer une définition d’attribut
+ *
+ * Ajoute une définition d’attribut. `code` et `valueType` immuables après création. `possibleValues` obligatoire pour select/multiselect, interdit sinon (Zod `.refine()`).
+ */
 export type AttributesControllerCreateDefinitionBody = NonNullable<
   O['AttributesController_createDefinition']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/marketplace/attribute-definitions.
+ *
+ * Créer une définition d’attribut
+ *
+ * Ajoute une définition d’attribut. `code` et `valueType` immuables après création. `possibleValues` obligatoire pour select/multiselect, interdit sinon (Zod `.refine()`).
+ *
+ * Définition créée
+ */
 export type AttributesControllerCreateDefinitionResponse =
   O['AttributesController_createDefinition']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/marketplace/catalog-items/{itemId}/attributes/{definitionId}
+/**
+ * Paramètres de chemin de DELETE /v1/marketplace/catalog-items/{itemId}/attributes/{definitionId}.
+ *
+ * Supprimer une valeur d’attribut d’un article
+ *
+ * Supprime la valeur d’attribut `definitionId` sur l’article `itemId`. 404 strict si la valeur n’existe pas. 204 sans body en cas de succès.
+ */
 export type AttributesControllerDeleteValuePathParams = NonNullable<
   O['AttributesController_deleteValue']['parameters']['path']
 >;
 
 // GET /v1/marketplace/attribute-definitions/{id}
+/**
+ * Paramètres de chemin de GET /v1/marketplace/attribute-definitions/{id}.
+ *
+ * Détail d’une définition d’attribut
+ *
+ * Retourne la définition identifiée par `:id`. Inclut les définitions désactivées (audit / réactivation).
+ */
 export type AttributesControllerFindDefinitionByIdPathParams = NonNullable<
   O['AttributesController_findDefinitionById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/attribute-definitions/{id}.
+ *
+ * Détail d’une définition d’attribut
+ *
+ * Retourne la définition identifiée par `:id`. Inclut les définitions désactivées (audit / réactivation).
+ *
+ * Définition retournée
+ */
 export type AttributesControllerFindDefinitionByIdResponse =
   O['AttributesController_findDefinitionById']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/attribute-definitions
+/**
+ * Paramètres de requête de GET /v1/marketplace/attribute-definitions.
+ *
+ * Liste paginée des définitions d’attributs
+ *
+ * Retourne les définitions d’attributs de l’organisation courante avec filtres (`valueType`, `isActive`, `search`) et pagination keyset (sortOrder ASC, name ASC, id ASC). `isActive` absent retourne TOUTES les définitions (actives + désactivées).
+ */
 export type AttributesControllerListDefinitionsQuery = NonNullable<
   O['AttributesController_listDefinitions']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/attribute-definitions.
+ *
+ * Liste paginée des définitions d’attributs
+ *
+ * Retourne les définitions d’attributs de l’organisation courante avec filtres (`valueType`, `isActive`, `search`) et pagination keyset (sortOrder ASC, name ASC, id ASC). `isActive` absent retourne TOUTES les définitions (actives + désactivées).
+ *
+ * Liste paginée des définitions
+ */
 export type AttributesControllerListDefinitionsResponse =
   O['AttributesController_listDefinitions']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/catalog-items/{itemId}/attributes
+/**
+ * Paramètres de chemin de GET /v1/marketplace/catalog-items/{itemId}/attributes.
+ *
+ * Lister les valeurs d’attributs assignées à un article
+ *
+ * Retourne les valeurs d’attributs assignées à l’article `catalogItemId` (UUIDs bruts, pas de noms — JOIN client via `GET /attribute-definitions`). Liste vide si aucune valeur assignée, PAS 404.
+ */
 export type AttributesControllerListValuesForItemPathParams = NonNullable<
   O['AttributesController_listValuesForItem']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/catalog-items/{itemId}/attributes.
+ *
+ * Lister les valeurs d’attributs assignées à un article
+ *
+ * Retourne les valeurs d’attributs assignées à l’article `catalogItemId` (UUIDs bruts, pas de noms — JOIN client via `GET /attribute-definitions`). Liste vide si aucune valeur assignée, PAS 404.
+ *
+ * Valeurs assignées (vide si aucune)
+ */
 export type AttributesControllerListValuesForItemResponse =
   O['AttributesController_listValuesForItem']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/marketplace/attribute-definitions/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/marketplace/attribute-definitions/{id}.
+ *
+ * Désactiver une définition d’attribut (soft-disable)
+ *
+ * Désactive la définition (`is_active = false`). Les valeurs d’attributs existantes restent en base (factures historiques). Réversible via `PATCH { isActive: true }`.
+ */
 export type AttributesControllerSoftDisableDefinitionPathParams = NonNullable<
   O['AttributesController_softDisableDefinition']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/marketplace/attribute-definitions/{id}.
+ *
+ * Désactiver une définition d’attribut (soft-disable)
+ *
+ * Désactive la définition (`is_active = false`). Les valeurs d’attributs existantes restent en base (factures historiques). Réversible via `PATCH { isActive: true }`.
+ *
+ * Définition désactivée
+ */
 export type AttributesControllerSoftDisableDefinitionResponse =
   O['AttributesController_softDisableDefinition']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/marketplace/attribute-definitions/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/marketplace/attribute-definitions/{id}.
+ *
+ * Mettre à jour une définition d’attribut
+ *
+ * Patch partiel : `name`, `possibleValues`, `isRequired`, `sortOrder`, `isActive`. `code` et `valueType` sont IMMUABLES. `possibleValues` est validé contre le `valueType` (SELECT interne) — mismatch → 422. Body vide accepté (idempotent).
+ */
 export type AttributesControllerUpdateDefinitionPathParams = NonNullable<
   O['AttributesController_updateDefinition']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/marketplace/attribute-definitions/{id}.
+ *
+ * Mettre à jour une définition d’attribut
+ *
+ * Patch partiel : `name`, `possibleValues`, `isRequired`, `sortOrder`, `isActive`. `code` et `valueType` sont IMMUABLES. `possibleValues` est validé contre le `valueType` (SELECT interne) — mismatch → 422. Body vide accepté (idempotent).
+ */
 export type AttributesControllerUpdateDefinitionBody = NonNullable<
   O['AttributesController_updateDefinition']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/marketplace/attribute-definitions/{id}.
+ *
+ * Mettre à jour une définition d’attribut
+ *
+ * Patch partiel : `name`, `possibleValues`, `isRequired`, `sortOrder`, `isActive`. `code` et `valueType` sont IMMUABLES. `possibleValues` est validé contre le `valueType` (SELECT interne) — mismatch → 422. Body vide accepté (idempotent).
+ *
+ * Définition mise à jour
+ */
 export type AttributesControllerUpdateDefinitionResponse =
   O['AttributesController_updateDefinition']['responses']['200']['content']['application/json'];
 
 // PUT /v1/marketplace/catalog-items/{itemId}/attributes/{definitionId}
+/**
+ * Paramètres de chemin de PUT /v1/marketplace/catalog-items/{itemId}/attributes/{definitionId}.
+ *
+ * Upsert une valeur d’attribut sur un article
+ *
+ * Crée ou remplace la valeur d’attribut `definitionId` sur l’article `itemId`. PUT = idempotent (2ᵉ appel identique = 200 sans modification). La forme de `value` est validée contre le `valueType` de la définition (SELECT interne, mismatch → 422).
+ */
 export type AttributesControllerUpsertValuePathParams = NonNullable<
   O['AttributesController_upsertValue']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PUT /v1/marketplace/catalog-items/{itemId}/attributes/{definitionId}.
+ *
+ * Upsert une valeur d’attribut sur un article
+ *
+ * Crée ou remplace la valeur d’attribut `definitionId` sur l’article `itemId`. PUT = idempotent (2ᵉ appel identique = 200 sans modification). La forme de `value` est validée contre le `valueType` de la définition (SELECT interne, mismatch → 422).
+ */
 export type AttributesControllerUpsertValueBody = NonNullable<
   O['AttributesController_upsertValue']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PUT /v1/marketplace/catalog-items/{itemId}/attributes/{definitionId}.
+ *
+ * Upsert une valeur d’attribut sur un article
+ *
+ * Crée ou remplace la valeur d’attribut `definitionId` sur l’article `itemId`. PUT = idempotent (2ᵉ appel identique = 200 sans modification). La forme de `value` est validée contre le `valueType` de la définition (SELECT interne, mismatch → 422).
+ *
+ * Valeur upsertée
+ */
 export type AttributesControllerUpsertValueResponse =
   O['AttributesController_upsertValue']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // AuthController
 // ─────────────────────────────────────────────────────────────
+// POST /v1/auth/contact-change/cancel
+/**
+ * Corps JSON de la requête de POST /v1/auth/contact-change/cancel.
+ *
+ * Annuler un changement de contact en attente (mode public)
+ *
+ * Annule un changement de contact en attente identifié par le `cancelToken` HMAC reçu dans le lien `{{cancelUrl}}` du mail de notification à l’ancien contact. **Idempotent** — un rejeu ou un clic après expiration renvoie `cancelled: false` (pas d’erreur). Endpoint `@Public()` — aucune session requise (le token signé, TTL 24 h, est la preuve).
+ */
+export type AuthControllerContactChangeCancelEndpointBody = NonNullable<
+  O['AuthController_contactChangeCancelEndpoint']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/contact-change/cancel.
+ *
+ * Annuler un changement de contact en attente (mode public)
+ *
+ * Annule un changement de contact en attente identifié par le `cancelToken` HMAC reçu dans le lien `{{cancelUrl}}` du mail de notification à l’ancien contact. **Idempotent** — un rejeu ou un clic après expiration renvoie `cancelled: false` (pas d’erreur). Endpoint `@Public()` — aucune session requise (le token signé, TTL 24 h, est la preuve).
+ *
+ * `cancelled: true` si un changement en attente a été annulé, `cancelled: false` si aucun changement n’était en attente (déjà confirmé, déjà annulé, ou expiré — idempotent).
+ */
+export type AuthControllerContactChangeCancelEndpointResponse =
+  O['AuthController_contactChangeCancelEndpoint']['responses']['200']['content']['application/json'];
+
+// POST /v1/auth/contact-change/verify
+/**
+ * Corps JSON de la requête de POST /v1/auth/contact-change/verify.
+ *
+ * Vérifier le token de changement de contact (mode public)
+ *
+ * Étape 2 du flow de changement de contact — mode token (clic depuis le mail). Vérifie le `changeToken` HMAC reçu dans le lien `{{verifyUrl}}`, consomme le challenge, applique le changement ET révoque TOUTES les sessions de l’utilisateur. Endpoint `@Public()` — aucune session requise (le token est la preuve d’identité). Pour le mode saisie manuelle du code, voir `POST /v1/me/contact-change/verify`.
+ */
+export type AuthControllerContactChangeVerifyByTokenEndpointBody = NonNullable<
+  O['AuthController_contactChangeVerifyByTokenEndpoint']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/contact-change/verify.
+ *
+ * Vérifier le token de changement de contact (mode public)
+ *
+ * Étape 2 du flow de changement de contact — mode token (clic depuis le mail). Vérifie le `changeToken` HMAC reçu dans le lien `{{verifyUrl}}`, consomme le challenge, applique le changement ET révoque TOUTES les sessions de l’utilisateur. Endpoint `@Public()` — aucune session requise (le token est la preuve d’identité). Pour le mode saisie manuelle du code, voir `POST /v1/me/contact-change/verify`.
+ *
+ * Changement appliqué, toutes les sessions révoquées, mail de confirmation envoyé à l’ancien contact (best-effort).
+ */
+export type AuthControllerContactChangeVerifyByTokenEndpointResponse =
+  O['AuthController_contactChangeVerifyByTokenEndpoint']['responses']['200']['content']['application/json'];
+
 // POST /v1/auth/login/{slug}
+/**
+ * Paramètres de chemin de POST /v1/auth/login/{slug}.
+ *
+ * Connexion depuis le landing d’une organisation
+ *
+ * Équivalent de `POST /v1/auth/login`, contextualisé par le slug. Si TOTP enrôlé → 401 `auth.mfa_required` + `challengeToken`. Retourne `needsOnboarding = true` si ni staff ni client.
+ */
 export type AuthControllerLoginByOrgEndpointPathParams = NonNullable<
   O['AuthController_loginByOrgEndpoint']['parameters']['path']
 >;
+/**
+ * En-têtes de requête de POST /v1/auth/login/{slug}.
+ *
+ * Connexion depuis le landing d’une organisation
+ *
+ * Équivalent de `POST /v1/auth/login`, contextualisé par le slug. Si TOTP enrôlé → 401 `auth.mfa_required` + `challengeToken`. Retourne `needsOnboarding = true` si ni staff ni client.
+ */
+export type AuthControllerLoginByOrgEndpointHeader = NonNullable<
+  O['AuthController_loginByOrgEndpoint']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/auth/login/{slug}.
+ *
+ * Connexion depuis le landing d’une organisation
+ *
+ * Équivalent de `POST /v1/auth/login`, contextualisé par le slug. Si TOTP enrôlé → 401 `auth.mfa_required` + `challengeToken`. Retourne `needsOnboarding = true` si ni staff ni client.
+ */
 export type AuthControllerLoginByOrgEndpointBody = NonNullable<
   O['AuthController_loginByOrgEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/login/{slug}.
+ *
+ * Connexion depuis le landing d’une organisation
+ *
+ * Équivalent de `POST /v1/auth/login`, contextualisé par le slug. Si TOTP enrôlé → 401 `auth.mfa_required` + `challengeToken`. Retourne `needsOnboarding = true` si ni staff ni client.
+ *
+ * Connexion réussie — cookie httpOnly posé avec contexte org.
+ */
 export type AuthControllerLoginByOrgEndpointResponse =
   O['AuthController_loginByOrgEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/login
+/**
+ * En-têtes de requête de POST /v1/auth/login.
+ *
+ * Connexion
+ *
+ * Email OU téléphone + mot de passe. Si un TOTP est enrôlé, retourne 401 `auth.mfa_required` + `challengeToken` (le client appelle `POST /v1/auth/mfa/challenge`). En cas de succès, pose un cookie httpOnly.
+ */
+export type AuthControllerLoginEndpointHeader = NonNullable<
+  O['AuthController_loginEndpoint']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/auth/login.
+ *
+ * Connexion
+ *
+ * Email OU téléphone + mot de passe. Si un TOTP est enrôlé, retourne 401 `auth.mfa_required` + `challengeToken` (le client appelle `POST /v1/auth/mfa/challenge`). En cas de succès, pose un cookie httpOnly.
+ */
 export type AuthControllerLoginEndpointBody = NonNullable<
   O['AuthController_loginEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/login.
+ *
+ * Connexion
+ *
+ * Email OU téléphone + mot de passe. Si un TOTP est enrôlé, retourne 401 `auth.mfa_required` + `challengeToken` (le client appelle `POST /v1/auth/mfa/challenge`). En cas de succès, pose un cookie httpOnly.
+ *
+ * Connexion réussie — cookie httpOnly posé.
+ */
 export type AuthControllerLoginEndpointResponse =
   O['AuthController_loginEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/logout
+/**
+ * Corps JSON de la requête de POST /v1/auth/logout.
+ *
+ * Déconnexion
+ *
+ * Révoque la session courante et supprime le cookie. Idempotent — toujours 200, même si la session était déjà révoquée.
+ */
 export type AuthControllerLogoutEndpointBody = NonNullable<
   O['AuthController_logoutEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/logout.
+ *
+ * Déconnexion
+ *
+ * Révoque la session courante et supprime le cookie. Idempotent — toujours 200, même si la session était déjà révoquée.
+ *
+ * Session révoquée (ou déjà révoquée).
+ */
 export type AuthControllerLogoutEndpointResponse =
   O['AuthController_logoutEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/mfa/challenge
+/**
+ * En-têtes de requête de POST /v1/auth/mfa/challenge.
+ *
+ * Second facteur (TOTP ou recovery code)
+ *
+ * Consomme le `challengeToken` du 401 `auth.mfa_required`, vérifie le code TOTP/recovery, pose le cookie de session.
+ */
+export type AuthControllerMfaChallengeEndpointHeader = NonNullable<
+  O['AuthController_mfaChallengeEndpoint']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/auth/mfa/challenge.
+ *
+ * Second facteur (TOTP ou recovery code)
+ *
+ * Consomme le `challengeToken` du 401 `auth.mfa_required`, vérifie le code TOTP/recovery, pose le cookie de session.
+ */
 export type AuthControllerMfaChallengeEndpointBody = NonNullable<
   O['AuthController_mfaChallengeEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/mfa/challenge.
+ *
+ * Second facteur (TOTP ou recovery code)
+ *
+ * Consomme le `challengeToken` du 401 `auth.mfa_required`, vérifie le code TOTP/recovery, pose le cookie de session.
+ *
+ * Second facteur validé — cookie httpOnly posé.
+ */
 export type AuthControllerMfaChallengeEndpointResponse =
   O['AuthController_mfaChallengeEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/password-reset/confirm
+/**
+ * Corps JSON de la requête de POST /v1/auth/password-reset/confirm.
+ *
+ * Confirmer un reset de mot de passe
+ *
+ * Étape 3 du flow password-reset (3 étapes). Vérifie le `resetToken` retourné par `/password-reset/verify-code`, applique la politique sur le nouveau mot de passe, hashe, et révoque toutes les sessions de l’utilisateur.
+ */
 export type AuthControllerPasswordResetConfirmEndpointBody = NonNullable<
   O['AuthController_passwordResetConfirmEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/password-reset/confirm.
+ *
+ * Confirmer un reset de mot de passe
+ *
+ * Étape 3 du flow password-reset (3 étapes). Vérifie le `resetToken` retourné par `/password-reset/verify-code`, applique la politique sur le nouveau mot de passe, hashe, et révoque toutes les sessions de l’utilisateur.
+ *
+ * Mot de passe mis à jour, sessions révoquées.
+ */
 export type AuthControllerPasswordResetConfirmEndpointResponse =
   O['AuthController_passwordResetConfirmEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/password-reset/request
+/**
+ * Corps JSON de la requête de POST /v1/auth/password-reset/request.
+ *
+ * Demander un reset de mot de passe
+ *
+ * Met en file un code si le compte peut réinitialiser son mot de passe. Un compte en attente reçoit d’abord un code de vérification de contact. Le champ nextStep guide la suite du parcours. Les comptes sans mot de passe retournent 401 auth.password_login_unavailable.
+ */
 export type AuthControllerPasswordResetRequestEndpointBody = NonNullable<
   O['AuthController_passwordResetRequestEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/password-reset/request.
+ *
+ * Demander un reset de mot de passe
+ *
+ * Met en file un code si le compte peut réinitialiser son mot de passe. Un compte en attente reçoit d’abord un code de vérification de contact. Le champ nextStep guide la suite du parcours. Les comptes sans mot de passe retournent 401 auth.password_login_unavailable.
+ *
+ * Réponse uniforme avec dates indicatives et étape suivante. Un compte en attente reçoit un code de vérification de contact avant le reset.
+ */
 export type AuthControllerPasswordResetRequestEndpointResponse =
   O['AuthController_passwordResetRequestEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/password-reset/resend-code
+/**
+ * Corps JSON de la requête de POST /v1/auth/password-reset/resend-code.
+ *
+ * Renvoyer un code de reset de mot de passe
+ *
+ * Étape 1bis du flow password-reset. Redemande un nouveau code OTP pour vérifier un compte en attente ou réinitialiser le mot de passe d’un compte actif. **Anti-énumération stricte** : 200 même si le compte est inconnu ou qu’aucun challenge actif n’existe. Le cooldown de 60 s est silencieux. Ancien challenge invalidé — seul le nouveau code est valide.
+ */
 export type AuthControllerPasswordResetResendEndpointBody = NonNullable<
   O['AuthController_passwordResetResendEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/password-reset/resend-code.
+ *
+ * Renvoyer un code de reset de mot de passe
+ *
+ * Étape 1bis du flow password-reset. Redemande un nouveau code OTP pour vérifier un compte en attente ou réinitialiser le mot de passe d’un compte actif. **Anti-énumération stricte** : 200 même si le compte est inconnu ou qu’aucun challenge actif n’existe. Le cooldown de 60 s est silencieux. Ancien challenge invalidé — seul le nouveau code est valide.
+ *
+ * Réponse uniforme avec les échéances indicatives du code et du cooldown. Une demande de livraison est enregistrée uniquement si le compte est éligible et le cooldown écoulé. `resendAvailableAt` (ISO 8601) pilote le countdown du bouton « Renvoyer ».
+ */
 export type AuthControllerPasswordResetResendEndpointResponse =
   O['AuthController_passwordResetResendEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/password-reset/verify-code
+/**
+ * Corps JSON de la requête de POST /v1/auth/password-reset/verify-code.
+ *
+ * Vérifier un code de reset de mot de passe
+ *
+ * Étape 2 du flow password-reset (3 étapes). Vérifie le code à 6 chiffres et retourne un `resetToken` (HMAC signé, TTL 10 min) à utiliser dans `POST /v1/auth/password-reset/confirm`. **Ne modifie PAS le mot de passe.** Anti-énumération stricte : compte inconnu et code faux renvoient la même erreur.
+ */
 export type AuthControllerPasswordResetVerifyCodeEndpointBody = NonNullable<
   O['AuthController_passwordResetVerifyCodeEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/password-reset/verify-code.
+ *
+ * Vérifier un code de reset de mot de passe
+ *
+ * Étape 2 du flow password-reset (3 étapes). Vérifie le code à 6 chiffres et retourne un `resetToken` (HMAC signé, TTL 10 min) à utiliser dans `POST /v1/auth/password-reset/confirm`. **Ne modifie PAS le mot de passe.** Anti-énumération stricte : compte inconnu et code faux renvoient la même erreur.
+ *
+ * Code valide — `resetToken` émis (à transmettre à l’étape 3).
+ */
 export type AuthControllerPasswordResetVerifyCodeEndpointResponse =
   O['AuthController_passwordResetVerifyCodeEndpoint']['responses']['200']['content']['application/json'];
 
+// POST /v1/auth/password-reset/verify-link
+/**
+ * Corps JSON de la requête de POST /v1/auth/password-reset/verify-link.
+ *
+ * Valider un lien de réinitialisation signé
+ *
+ * Consomme le challenge password_reset lié au jeton et retourne le resetToken de l’étape finale.
+ */
+export type AuthControllerPasswordResetVerifyLinkEndpointBody = NonNullable<
+  O['AuthController_passwordResetVerifyLinkEndpoint']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/password-reset/verify-link.
+ *
+ * Valider un lien de réinitialisation signé
+ *
+ * Consomme le challenge password_reset lié au jeton et retourne le resetToken de l’étape finale.
+ */
+export type AuthControllerPasswordResetVerifyLinkEndpointResponse =
+  O['AuthController_passwordResetVerifyLinkEndpoint']['responses']['200']['content']['application/json'];
+
 // POST /v1/auth/refresh
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/refresh.
+ *
+ * Rafraîchir la session
+ *
+ * Prolonge la durée de vie de la session en ROTANT le token. L’ancien cookie `guc_session` devient invalide. Session requise — `SessionGuard` doit avoir validé le cookie.
+ *
+ * Session rafraîchie — nouveau cookie httpOnly posé.
+ */
 export type AuthControllerRefreshEndpointResponse =
   O['AuthController_refreshEndpoint']['responses']['200']['content']['application/json'];
 
 // POST /v1/auth/register
+/**
+ * Corps JSON de la requête de POST /v1/auth/register.
+ *
+ * Inscription
+ *
+ * Crée un compte en `pending_verification`, enregistre les 2 consentements obligatoires et met en file la livraison du code de vérification.
+ */
 export type AuthControllerRegisterEndpointBody = NonNullable<
   O['AuthController_registerEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/auth/register.
+ *
+ * Inscription
+ *
+ * Crée un compte en `pending_verification`, enregistre les 2 consentements obligatoires et met en file la livraison du code de vérification.
+ *
+ * Compte créé et demande de livraison du code enregistrée durablement.
+ */
 export type AuthControllerRegisterEndpointResponse =
   O['AuthController_registerEndpoint']['responses']['201']['content']['application/json'];
 
 // POST /v1/auth/register/{slug}
+/**
+ * Paramètres de chemin de POST /v1/auth/register/{slug}.
+ *
+ * Inscription depuis le landing d’une organisation
+ *
+ * Crée un compte `pending_verification` et une `business_party` liée à l’organisation. Ne pose pas de cookie.
+ */
 export type AuthControllerRegisterForOrgEndpointPathParams = NonNullable<
   O['AuthController_registerForOrgEndpoint']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/auth/register/{slug}.
+ *
+ * Inscription depuis le landing d’une organisation
+ *
+ * Crée un compte `pending_verification` et une `business_party` liée à l’organisation. Ne pose pas de cookie.
+ */
 export type AuthControllerRegisterForOrgEndpointBody = NonNullable<
   O['AuthController_registerForOrgEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/auth/register/{slug}.
+ *
+ * Inscription depuis le landing d’une organisation
+ *
+ * Crée un compte `pending_verification` et une `business_party` liée à l’organisation. Ne pose pas de cookie.
+ *
+ * Compte et business_party créés — demande de livraison du code enregistrée.
+ */
 export type AuthControllerRegisterForOrgEndpointResponse =
   O['AuthController_registerForOrgEndpoint']['responses']['201']['content']['application/json'];
 
-// POST /v1/auth/verify-contact
-export type AuthControllerVerifyContactEndpointBody = NonNullable<
-  O['AuthController_verifyContactEndpoint']['requestBody']
+// POST /v1/auth/verification-link/status
+/**
+ * Corps JSON de la requête de POST /v1/auth/verification-link/status.
+ *
+ * Consulter la validation d’un lien sur un autre appareil
+ *
+ * Retourne uniquement un booléen pour le watchId opaque émis avec la demande de code. Ne révèle aucun détail de compte.
+ */
+export type AuthControllerVerificationLinkStatusEndpointBody = NonNullable<
+  O['AuthController_verificationLinkStatusEndpoint']['requestBody']
 >['content']['application/json'];
-export type AuthControllerVerifyContactEndpointResponse =
-  O['AuthController_verifyContactEndpoint']['responses']['200']['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/verification-link/status.
+ *
+ * Consulter la validation d’un lien sur un autre appareil
+ *
+ * Retourne uniquement un booléen pour le watchId opaque émis avec la demande de code. Ne révèle aucun détail de compte.
+ */
+export type AuthControllerVerificationLinkStatusEndpointResponse =
+  O['AuthController_verificationLinkStatusEndpoint']['responses']['200']['content']['application/json'];
 
-// POST /v1/auth/verify-contact/resend
-export type AuthControllerVerifyContactResendEndpointBody = NonNullable<
-  O['AuthController_verifyContactResendEndpoint']['requestBody']
+// POST /v1/auth/verify
+/**
+ * Corps JSON de la requête de POST /v1/auth/verify.
+ *
+ * Vérifier un code de contact
+ *
+ * Consomme le challenge `signup` (ou `contact_change`) et active le compte si `pending_verification`. Ne crée pas de session.
+ */
+export type AuthControllerVerifyEndpointBody = NonNullable<
+  O['AuthController_VerifyEndpoint']['requestBody']
 >['content']['application/json'];
-export type AuthControllerVerifyContactResendEndpointResponse =
-  O['AuthController_verifyContactResendEndpoint']['responses']['200']['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/verify.
+ *
+ * Vérifier un code de contact
+ *
+ * Consomme le challenge `signup` (ou `contact_change`) et active le compte si `pending_verification`. Ne crée pas de session.
+ *
+ * Contact vérifié — compte activé si nécessaire.
+ */
+export type AuthControllerVerifyEndpointResponse =
+  O['AuthController_VerifyEndpoint']['responses']['200']['content']['application/json'];
+
+// POST /v1/auth/verify/link
+/**
+ * Corps JSON de la requête de POST /v1/auth/verify/link.
+ *
+ * Vérifier un compte avec un lien signé
+ *
+ * Consomme un jeton HMAC lié au challenge signup actif. Le code OTP ne figure pas dans l’URL.
+ */
+export type AuthControllerVerifyLinkEndpointBody = NonNullable<
+  O['AuthController_VerifyLinkEndpoint']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/verify/link.
+ *
+ * Vérifier un compte avec un lien signé
+ *
+ * Consomme un jeton HMAC lié au challenge signup actif. Le code OTP ne figure pas dans l’URL.
+ */
+export type AuthControllerVerifyLinkEndpointResponse =
+  O['AuthController_VerifyLinkEndpoint']['responses']['200']['content']['application/json'];
+
+// POST /v1/auth/verify/resend
+/**
+ * Corps JSON de la requête de POST /v1/auth/verify/resend.
+ *
+ * Renvoyer un code de vérification de contact
+ *
+ * Redemande un nouveau code OTP `signup` / `contact_change` pour un contact déjà en attente de vérification. Utilise le même endpoint que `POST /v1/auth/verify` mais SANS le code. Rate-limited : 429 `auth.resend_too_early` si trop tôt. Ancien challenge invalidé — seul le nouveau code est valide.
+ */
+export type AuthControllerVerifyResendEndpointBody = NonNullable<
+  O['AuthController_VerifyResendEndpoint']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/verify/resend.
+ *
+ * Renvoyer un code de vérification de contact
+ *
+ * Redemande un nouveau code OTP `signup` / `contact_change` pour un contact déjà en attente de vérification. Utilise le même endpoint que `POST /v1/auth/verify` mais SANS le code. Rate-limited : 429 `auth.resend_too_early` si trop tôt. Ancien challenge invalidé — seul le nouveau code est valide.
+ *
+ * Demande de livraison du nouveau code enregistrée — `resendAvailableAt` (ISO 8601) pour piloter le countdown du bouton « Renvoyer ».
+ */
+export type AuthControllerVerifyResendEndpointResponse =
+  O['AuthController_VerifyResendEndpoint']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // BusinessPartiesController
 // ─────────────────────────────────────────────────────────────
 // DELETE /v1/accounting/business-parties/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/accounting/business-parties/{id}.
+ *
+ * Archiver un tiers (soft-delete)
+ *
+ * Archive le tiers (`archived_at = now()`). Le tiers reste lisible en base (FK historiques préservées) mais est exclu de `list` par défaut. Opération TERMINALE en V1 (pas d’unarchive).
+ */
 export type BusinessPartiesControllerArchivePathParams = NonNullable<
   O['BusinessPartiesController_archive']['parameters']['path']
 >;
 
 // POST /v1/accounting/business-parties
+/**
+ * Corps JSON de la requête de POST /v1/accounting/business-parties.
+ *
+ * Créer un tiers (client / fournisseur)
+ *
+ * Ajoute un tiers `manual` (sans compte lié). Au moins un de `isCustomer` / `isSupplier` doit être vrai. `taxIdentifier` et `taxIdentifierScheme` vont par paire.
+ */
 export type BusinessPartiesControllerCreateBody = NonNullable<
   O['BusinessPartiesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/accounting/business-parties.
+ *
+ * Créer un tiers (client / fournisseur)
+ *
+ * Ajoute un tiers `manual` (sans compte lié). Au moins un de `isCustomer` / `isSupplier` doit être vrai. `taxIdentifier` et `taxIdentifierScheme` vont par paire.
+ */
 export type BusinessPartiesControllerCreateResponse =
   O['BusinessPartiesController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/accounting/business-parties/{id}
+/**
+ * Paramètres de chemin de GET /v1/accounting/business-parties/{id}.
+ *
+ * Détail d’un tiers
+ *
+ * Retourne le tiers identifié par `:id` (tous les champs métier, y compris nullables pour la traçabilité). Inclut les tiers archivés.
+ */
 export type BusinessPartiesControllerFindByIdPathParams = NonNullable<
   O['BusinessPartiesController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/business-parties/{id}.
+ *
+ * Détail d’un tiers
+ *
+ * Retourne le tiers identifié par `:id` (tous les champs métier, y compris nullables pour la traçabilité). Inclut les tiers archivés.
+ */
 export type BusinessPartiesControllerFindByIdResponse =
   O['BusinessPartiesController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/accounting/business-parties
+/**
+ * Paramètres de requête de GET /v1/accounting/business-parties.
+ *
+ * Liste paginée des tiers (clients / fournisseurs)
+ *
+ * Retourne les tiers de l’organisation courante avec filtres (`isCustomer`, `isSupplier`, `includeArchived`, `hasUser`, `q`, `countryCode`) et pagination keyset. Tri : `createdAt DESC, id DESC`. Les tiers archivés sont exclus par défaut (`includeArchived=false`).
+ */
 export type BusinessPartiesControllerListQuery = NonNullable<
   O['BusinessPartiesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/business-parties.
+ *
+ * Liste paginée des tiers (clients / fournisseurs)
+ *
+ * Retourne les tiers de l’organisation courante avec filtres (`isCustomer`, `isSupplier`, `includeArchived`, `hasUser`, `q`, `countryCode`) et pagination keyset. Tri : `createdAt DESC, id DESC`. Les tiers archivés sont exclus par défaut (`includeArchived=false`).
+ */
 export type BusinessPartiesControllerListResponse =
   O['BusinessPartiesController_list']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/accounting/business-parties/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/accounting/business-parties/{id}.
+ *
+ * Mettre à jour un tiers
+ *
+ * Patch partiel. Si `rowVersion` est fourni dans le body, applique un verrou optimiste (WHERE row_version = $N) — 409 si la version a changé entre-temps. Sinon last-write-wins. Body vide accepté (idempotent).
+ */
 export type BusinessPartiesControllerUpdatePathParams = NonNullable<
   O['BusinessPartiesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/accounting/business-parties/{id}.
+ *
+ * Mettre à jour un tiers
+ *
+ * Patch partiel. Si `rowVersion` est fourni dans le body, applique un verrou optimiste (WHERE row_version = $N) — 409 si la version a changé entre-temps. Sinon last-write-wins. Body vide accepté (idempotent).
+ */
 export type BusinessPartiesControllerUpdateBody = NonNullable<
   O['BusinessPartiesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/accounting/business-parties/{id}.
+ *
+ * Mettre à jour un tiers
+ *
+ * Patch partiel. Si `rowVersion` est fourni dans le body, applique un verrou optimiste (WHERE row_version = $N) — 409 si la version a changé entre-temps. Sinon last-write-wins. Body vide accepté (idempotent).
+ */
 export type BusinessPartiesControllerUpdateResponse =
   O['BusinessPartiesController_update']['responses']['200']['content']['application/json'];
 
@@ -828,55 +3657,172 @@ export type BusinessPartiesControllerUpdateResponse =
 // CatalogItemsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/marketplace/catalog-items
+/**
+ * Corps JSON de la requête de POST /v1/marketplace/catalog-items.
+ *
+ * Créer un article du catalogue (produit ou service)
+ *
+ * Ajoute un article au catalogue. `kind` requis (product/service). `currency` requis. `unitPrice` en chaîne décimale 18,4. `sku` optionnel mais unique quand fourni.
+ */
 export type CatalogItemsControllerCreateBody = NonNullable<
   O['CatalogItemsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/marketplace/catalog-items.
+ *
+ * Créer un article du catalogue (produit ou service)
+ *
+ * Ajoute un article au catalogue. `kind` requis (product/service). `currency` requis. `unitPrice` en chaîne décimale 18,4. `sku` optionnel mais unique quand fourni.
+ *
+ * Article créé
+ */
 export type CatalogItemsControllerCreateResponse =
   O['CatalogItemsController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/marketplace/catalog-items/{id}
+/**
+ * Paramètres de chemin de GET /v1/marketplace/catalog-items/{id}.
+ *
+ * Détail d’un article du catalogue (admin)
+ *
+ * Retourne l’article identifié par `:id` (tous les champs métier, y compris nullables). Inclut les articles désactivés (historique).
+ */
 export type CatalogItemsControllerFindByIdPathParams = NonNullable<
   O['CatalogItemsController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/catalog-items/{id}.
+ *
+ * Détail d’un article du catalogue (admin)
+ *
+ * Retourne l’article identifié par `:id` (tous les champs métier, y compris nullables). Inclut les articles désactivés (historique).
+ *
+ * Article retourné
+ */
 export type CatalogItemsControllerFindByIdResponse =
   O['CatalogItemsController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/{slug}/catalog-items/{itemSlug}
+/**
+ * Paramètres de chemin de GET /v1/marketplace/{slug}/catalog-items/{itemSlug}.
+ *
+ * Fiche publique d’un article (galerie + attributs)
+ *
+ * Retourne la fiche détaillée d’un article publié (galerie d’images, attributs structurés, description longue, stock). Résolu par `(orgSlug, itemSlug)`. Aucune authentification requise.
+ */
 export type CatalogItemsControllerFindPublicBySlugAndIdPathParams = NonNullable<
   O['CatalogItemsController_findPublicBySlugAndId']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/{slug}/catalog-items/{itemSlug}.
+ *
+ * Fiche publique d’un article (galerie + attributs)
+ *
+ * Retourne la fiche détaillée d’un article publié (galerie d’images, attributs structurés, description longue, stock). Résolu par `(orgSlug, itemSlug)`. Aucune authentification requise.
+ *
+ * Fiche publique complète
+ */
 export type CatalogItemsControllerFindPublicBySlugAndIdResponse =
   O['CatalogItemsController_findPublicBySlugAndId']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/catalog-items
+/**
+ * Paramètres de requête de GET /v1/marketplace/catalog-items.
+ *
+ * Liste paginée des articles (admin, org-scoped)
+ *
+ * Retourne les articles (produits et services) de l’organisation courante avec filtres (`kind`, `categoryId`, `productTypeCode`, `isActive`, `search`) et pagination keyset. `isActive` absent retourne TOUS les articles (actifs + désactivés).
+ */
 export type CatalogItemsControllerListQuery = NonNullable<
   O['CatalogItemsController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/catalog-items.
+ *
+ * Liste paginée des articles (admin, org-scoped)
+ *
+ * Retourne les articles (produits et services) de l’organisation courante avec filtres (`kind`, `categoryId`, `productTypeCode`, `isActive`, `search`) et pagination keyset. `isActive` absent retourne TOUS les articles (actifs + désactivés).
+ *
+ * Liste paginée des articles
+ */
 export type CatalogItemsControllerListResponse =
   O['CatalogItemsController_list']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/{slug}/catalog-items
+/**
+ * Paramètres de requête de GET /v1/marketplace/{slug}/catalog-items.
+ *
+ * Liste publique des articles d’une organisation publiée
+ *
+ * Liste paginée des articles actifs de la vitrine d’une organisation publiée, résolue par son slug. Filtres : `categoryCode`, `productTypeCode`, `tag`, `featured`, `search`. Aucune authentification requise — lecture via `v_public_catalog_items` (filtre déjà `is_active = TRUE AND is_marketplace_public = TRUE AND closed_at IS NULL`).
+ */
 export type CatalogItemsControllerListPublicBySlugQuery = NonNullable<
   O['CatalogItemsController_listPublicBySlug']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/marketplace/{slug}/catalog-items.
+ *
+ * Liste publique des articles d’une organisation publiée
+ *
+ * Liste paginée des articles actifs de la vitrine d’une organisation publiée, résolue par son slug. Filtres : `categoryCode`, `productTypeCode`, `tag`, `featured`, `search`. Aucune authentification requise — lecture via `v_public_catalog_items` (filtre déjà `is_active = TRUE AND is_marketplace_public = TRUE AND closed_at IS NULL`).
+ */
 export type CatalogItemsControllerListPublicBySlugPathParams = NonNullable<
   O['CatalogItemsController_listPublicBySlug']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/{slug}/catalog-items.
+ *
+ * Liste publique des articles d’une organisation publiée
+ *
+ * Liste paginée des articles actifs de la vitrine d’une organisation publiée, résolue par son slug. Filtres : `categoryCode`, `productTypeCode`, `tag`, `featured`, `search`. Aucune authentification requise — lecture via `v_public_catalog_items` (filtre déjà `is_active = TRUE AND is_marketplace_public = TRUE AND closed_at IS NULL`).
+ *
+ * Liste paginée des articles publiés
+ */
 export type CatalogItemsControllerListPublicBySlugResponse =
   O['CatalogItemsController_listPublicBySlug']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/marketplace/catalog-items/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/marketplace/catalog-items/{id}.
+ *
+ * Désactiver un article du catalogue (soft-disable)
+ *
+ * Désactive l’article (`is_active = false`). L’article reste lisible en base (factures historiques préservées) mais n’est plus proposé dans les nouvelles lignes de facture. Réversible via `PATCH { isActive: true }`.
+ */
 export type CatalogItemsControllerSoftDisablePathParams = NonNullable<
   O['CatalogItemsController_softDisable']['parameters']['path']
 >;
 
 // PATCH /v1/marketplace/catalog-items/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/marketplace/catalog-items/{id}.
+ *
+ * Mettre à jour un article du catalogue
+ *
+ * Patch partiel : `sku`, `name`, `slug`, `description`, `unit`, `unitPrice`, `imageUrl`, `defaultTaxRatePercent`, `categoryId`, `productTypeCode`, `metadata`, `tags`, `isFeatured`, `stockQuantity`, `isActive`. `kind` et `currency` sont IMMUABLES (tentative → 400 par Zod `.strict()`). `isActive: true` réactive un article désactivé. Body vide accepté (idempotent).
+ */
 export type CatalogItemsControllerUpdatePathParams = NonNullable<
   O['CatalogItemsController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/marketplace/catalog-items/{id}.
+ *
+ * Mettre à jour un article du catalogue
+ *
+ * Patch partiel : `sku`, `name`, `slug`, `description`, `unit`, `unitPrice`, `imageUrl`, `defaultTaxRatePercent`, `categoryId`, `productTypeCode`, `metadata`, `tags`, `isFeatured`, `stockQuantity`, `isActive`. `kind` et `currency` sont IMMUABLES (tentative → 400 par Zod `.strict()`). `isActive: true` réactive un article désactivé. Body vide accepté (idempotent).
+ */
 export type CatalogItemsControllerUpdateBody = NonNullable<
   O['CatalogItemsController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/marketplace/catalog-items/{id}.
+ *
+ * Mettre à jour un article du catalogue
+ *
+ * Patch partiel : `sku`, `name`, `slug`, `description`, `unit`, `unitPrice`, `imageUrl`, `defaultTaxRatePercent`, `categoryId`, `productTypeCode`, `metadata`, `tags`, `isFeatured`, `stockQuantity`, `isActive`. `kind` et `currency` sont IMMUABLES (tentative → 400 par Zod `.strict()`). `isActive: true` réactive un article désactivé. Body vide accepté (idempotent).
+ *
+ * Article mis à jour
+ */
 export type CatalogItemsControllerUpdateResponse =
   O['CatalogItemsController_update']['responses']['200']['content']['application/json'];
 
@@ -884,47 +3830,150 @@ export type CatalogItemsControllerUpdateResponse =
 // CategoriesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/marketplace/categories
+/**
+ * Corps JSON de la requête de POST /v1/marketplace/categories.
+ *
+ * Créer une catégorie
+ *
+ * Ajoute une catégorie. `code` immuable après création (référence stable exports/webhooks). `parentId` optionnel (racine si absent). Unicité `(organization_id, code)` → 409 si doublon.
+ */
 export type CategoriesControllerCreateBody = NonNullable<
   O['CategoriesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/marketplace/categories.
+ *
+ * Créer une catégorie
+ *
+ * Ajoute une catégorie. `code` immuable après création (référence stable exports/webhooks). `parentId` optionnel (racine si absent). Unicité `(organization_id, code)` → 409 si doublon.
+ *
+ * Catégorie créée
+ */
 export type CategoriesControllerCreateResponse =
   O['CategoriesController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/marketplace/categories/{id}
+/**
+ * Paramètres de chemin de GET /v1/marketplace/categories/{id}.
+ *
+ * Détail d’une catégorie
+ *
+ * Retourne la catégorie identifiée par `:id`. Inclut les catégories désactivées (audit / réactivation).
+ */
 export type CategoriesControllerFindByIdPathParams = NonNullable<
   O['CategoriesController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/categories/{id}.
+ *
+ * Détail d’une catégorie
+ *
+ * Retourne la catégorie identifiée par `:id`. Inclut les catégories désactivées (audit / réactivation).
+ *
+ * Catégorie retournée
+ */
 export type CategoriesControllerFindByIdResponse =
   O['CategoriesController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/categories/tree
+/**
+ * Paramètres de requête de GET /v1/marketplace/categories/tree.
+ *
+ * Arbre complet des catégories (racines + descendants)
+ *
+ * Retourne la hiérarchie des catégories en une seule requête (`WITH RECURSIVE`). Filtres : `includeInactive` (défaut `false`), `maxDepth` (1–10, défaut 5). Pas de pagination — arbre borné.
+ */
 export type CategoriesControllerFindTreeQuery = NonNullable<
   O['CategoriesController_findTree']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/categories/tree.
+ *
+ * Arbre complet des catégories (racines + descendants)
+ *
+ * Retourne la hiérarchie des catégories en une seule requête (`WITH RECURSIVE`). Filtres : `includeInactive` (défaut `false`), `maxDepth` (1–10, défaut 5). Pas de pagination — arbre borné.
+ *
+ * Arbre complet des catégories
+ */
 export type CategoriesControllerFindTreeResponse =
   O['CategoriesController_findTree']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/categories
+/**
+ * Paramètres de requête de GET /v1/marketplace/categories.
+ *
+ * Liste paginée des catégories (plates)
+ *
+ * Retourne les catégories de l’organisation courante avec filtres (`parentId` — 3 états, `isActive`, `search`) et pagination keyset (sortOrder ASC, name ASC, id ASC). `isActive` absent retourne TOUTES les catégories (actives + désactivées). Pour l’arbre hiérarchique, utiliser `/tree`.
+ */
 export type CategoriesControllerListQuery = NonNullable<
   O['CategoriesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/categories.
+ *
+ * Liste paginée des catégories (plates)
+ *
+ * Retourne les catégories de l’organisation courante avec filtres (`parentId` — 3 états, `isActive`, `search`) et pagination keyset (sortOrder ASC, name ASC, id ASC). `isActive` absent retourne TOUTES les catégories (actives + désactivées). Pour l’arbre hiérarchique, utiliser `/tree`.
+ *
+ * Liste paginée des catégories
+ */
 export type CategoriesControllerListResponse =
   O['CategoriesController_list']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/marketplace/categories/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/marketplace/categories/{id}.
+ *
+ * Désactiver une catégorie (soft-disable)
+ *
+ * Désactive la catégorie (`is_active = false`). Les articles et sous-catégories référencés restent en base (historique préservé). Pas de cascade. Réversible via `PATCH { isActive: true }`. Retourne la catégorie désactivée (200 OK avec body).
+ */
 export type CategoriesControllerSoftDisablePathParams = NonNullable<
   O['CategoriesController_softDisable']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/marketplace/categories/{id}.
+ *
+ * Désactiver une catégorie (soft-disable)
+ *
+ * Désactive la catégorie (`is_active = false`). Les articles et sous-catégories référencés restent en base (historique préservé). Pas de cascade. Réversible via `PATCH { isActive: true }`. Retourne la catégorie désactivée (200 OK avec body).
+ *
+ * Catégorie désactivée (avec body)
+ */
 export type CategoriesControllerSoftDisableResponse =
   O['CategoriesController_softDisable']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/marketplace/categories/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/marketplace/categories/{id}.
+ *
+ * Mettre à jour une catégorie
+ *
+ * Patch partiel : `name`, `parentId`, `description`, `imageUrl`, `iconName`, `sortOrder`, `isActive`. `code` est IMMUABLE. `parentId` est validé contre les cycles (`wouldCreateCycle`) — cycle → 422 `categories.cycle_detected`. Body vide accepté (idempotent).
+ */
 export type CategoriesControllerUpdatePathParams = NonNullable<
   O['CategoriesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/marketplace/categories/{id}.
+ *
+ * Mettre à jour une catégorie
+ *
+ * Patch partiel : `name`, `parentId`, `description`, `imageUrl`, `iconName`, `sortOrder`, `isActive`. `code` est IMMUABLE. `parentId` est validé contre les cycles (`wouldCreateCycle`) — cycle → 422 `categories.cycle_detected`. Body vide accepté (idempotent).
+ */
 export type CategoriesControllerUpdateBody = NonNullable<
   O['CategoriesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/marketplace/categories/{id}.
+ *
+ * Mettre à jour une catégorie
+ *
+ * Patch partiel : `name`, `parentId`, `description`, `imageUrl`, `iconName`, `sortOrder`, `isActive`. `code` est IMMUABLE. `parentId` est validé contre les cycles (`wouldCreateCycle`) — cycle → 422 `categories.cycle_detected`. Body vide accepté (idempotent).
+ *
+ * Catégorie mise à jour
+ */
 export type CategoriesControllerUpdateResponse =
   O['CategoriesController_update']['responses']['200']['content']['application/json'];
 
@@ -932,46 +3981,134 @@ export type CategoriesControllerUpdateResponse =
 // CountriesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/countries
+/**
+ * Corps JSON de la requête de POST /v1/reference/countries.
+ *
+ * Créer un pays (admin plateforme)
+ *
+ * Crée un nouveau pays. Défauts : `isCemac/isOhada/isEnabled = false` — un `PATCH` explicite est requis pour l’activer. Requiert un rôle plateforme actif.
+ */
 export type CountriesControllerCreateBody = NonNullable<
   O['CountriesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/reference/countries.
+ *
+ * Créer un pays (admin plateforme)
+ *
+ * Crée un nouveau pays. Défauts : `isCemac/isOhada/isEnabled = false` — un `PATCH` explicite est requis pour l’activer. Requiert un rôle plateforme actif.
+ */
 export type CountriesControllerCreateResponse =
   O['CountriesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/reference/countries/{code}
+/**
+ * Paramètres de chemin de DELETE /v1/reference/countries/{code}.
+ *
+ * Supprimer un pays (admin plateforme)
+ *
+ * Supprime définitivement un pays. Échoue (409) si le pays est référencé par une organisation, un taux de change, un tiers, etc. Pour « retirer » un pays d’usage, préférer `PATCH { isEnabled: false }`.
+ */
 export type CountriesControllerDeletePathParams = NonNullable<
   O['CountriesController_delete']['parameters']['path']
 >;
 
 // GET /v1/reference/countries/{code}
+/**
+ * Paramètres de chemin de GET /v1/reference/countries/{code}.
+ *
+ * Détail d’un pays
+ *
+ * Retourne le pays identifié par `:code` (ISO 3166-1 alpha-2, 2 lettres majuscules).
+ */
 export type CountriesControllerFindByCodePathParams = NonNullable<
   O['CountriesController_findByCode']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/countries/{code}.
+ *
+ * Détail d’un pays
+ *
+ * Retourne le pays identifié par `:code` (ISO 3166-1 alpha-2, 2 lettres majuscules).
+ */
 export type CountriesControllerFindByCodeResponse =
   O['CountriesController_findByCode']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/countries
+/**
+ * Paramètres de requête de GET /v1/reference/countries.
+ *
+ * Liste paginée des pays
+ *
+ * Retourne les pays avec filtres (`isCemac`, `isOhada`, `isEnabled`, recherche par nom) et pagination keyset. Tri : `code ASC`.
+ */
 export type CountriesControllerListQuery = NonNullable<
   O['CountriesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/countries.
+ *
+ * Liste paginée des pays
+ *
+ * Retourne les pays avec filtres (`isCemac`, `isOhada`, `isEnabled`, recherche par nom) et pagination keyset. Tri : `code ASC`.
+ */
 export type CountriesControllerListResponse =
   O['CountriesController_list']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/countries/cemac
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/countries/cemac.
+ *
+ * Pays membres de la CEMAC
+ *
+ * Retourne les 6 pays CEMAC (`is_cemac = TRUE`). Utilisé par la page marketing « zone CEMAC » et les règles fiscales régionales.
+ *
+ * Liste des pays CEMAC
+ */
 export type CountriesControllerListCemacResponse =
   O['CountriesController_listCemac']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/countries/enabled
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/countries/enabled.
+ *
+ * Pays activés (public)
+ *
+ * Retourne les pays activés (`is_enabled = TRUE`) — endpoint anonyme utilisé par le formulaire d’inscription. Pas de pagination.
+ *
+ * Liste des pays activés
+ */
 export type CountriesControllerListEnabledResponse =
   O['CountriesController_listEnabled']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/reference/countries/{code}
+/**
+ * Paramètres de chemin de PATCH /v1/reference/countries/{code}.
+ *
+ * Mettre à jour un pays (admin plateforme)
+ *
+ * Met à jour partiellement un pays. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type CountriesControllerUpdatePathParams = NonNullable<
   O['CountriesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/reference/countries/{code}.
+ *
+ * Mettre à jour un pays (admin plateforme)
+ *
+ * Met à jour partiellement un pays. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type CountriesControllerUpdateBody = NonNullable<
   O['CountriesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/reference/countries/{code}.
+ *
+ * Mettre à jour un pays (admin plateforme)
+ *
+ * Met à jour partiellement un pays. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type CountriesControllerUpdateResponse =
   O['CountriesController_update']['responses']['200']['content']['application/json'];
 
@@ -979,42 +4116,121 @@ export type CountriesControllerUpdateResponse =
 // CurrenciesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/currencies
+/**
+ * Corps JSON de la requête de POST /v1/reference/currencies.
+ *
+ * Créer une devise (admin plateforme)
+ *
+ * Crée une nouvelle devise. `isEnabled = true` par défaut — la devise est immédiatement sélectionnable. Requiert un rôle plateforme actif.
+ */
 export type CurrenciesControllerCreateBody = NonNullable<
   O['CurrenciesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/reference/currencies.
+ *
+ * Créer une devise (admin plateforme)
+ *
+ * Crée une nouvelle devise. `isEnabled = true` par défaut — la devise est immédiatement sélectionnable. Requiert un rôle plateforme actif.
+ */
 export type CurrenciesControllerCreateResponse =
   O['CurrenciesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/reference/currencies/{code}
+/**
+ * Paramètres de chemin de DELETE /v1/reference/currencies/{code}.
+ *
+ * Supprimer une devise (admin plateforme)
+ *
+ * Supprime définitivement une devise. Échoue (409) si référencée par une organisation, un taux de change, une facture, etc. Pour « retirer » une devise d’usage, préférer `PATCH { isEnabled: false }`.
+ */
 export type CurrenciesControllerDeletePathParams = NonNullable<
   O['CurrenciesController_delete']['parameters']['path']
 >;
 
 // GET /v1/reference/currencies/{code}
+/**
+ * Paramètres de chemin de GET /v1/reference/currencies/{code}.
+ *
+ * Détail d’une devise
+ *
+ * Retourne la devise identifiée par `:code` (ISO 4217 alpha-3, 3 lettres majuscules).
+ */
 export type CurrenciesControllerFindByCodePathParams = NonNullable<
   O['CurrenciesController_findByCode']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/currencies/{code}.
+ *
+ * Détail d’une devise
+ *
+ * Retourne la devise identifiée par `:code` (ISO 4217 alpha-3, 3 lettres majuscules).
+ */
 export type CurrenciesControllerFindByCodeResponse =
   O['CurrenciesController_findByCode']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/currencies
+/**
+ * Paramètres de requête de GET /v1/reference/currencies.
+ *
+ * Liste paginée des devises
+ *
+ * Retourne les devises avec filtre `isEnabled` et pagination keyset. Tri : `code ASC`.
+ */
 export type CurrenciesControllerListQuery = NonNullable<
   O['CurrenciesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/currencies.
+ *
+ * Liste paginée des devises
+ *
+ * Retourne les devises avec filtre `isEnabled` et pagination keyset. Tri : `code ASC`.
+ */
 export type CurrenciesControllerListResponse =
   O['CurrenciesController_list']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/currencies/enabled
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/currencies/enabled.
+ *
+ * Devises activées (public)
+ *
+ * Retourne les devises activées — endpoint anonyme utilisé par le formulaire d’inscription. Pas de pagination.
+ *
+ * Liste des devises activées
+ */
 export type CurrenciesControllerListEnabledResponse =
   O['CurrenciesController_listEnabled']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/reference/currencies/{code}
+/**
+ * Paramètres de chemin de PATCH /v1/reference/currencies/{code}.
+ *
+ * Mettre à jour une devise (admin plateforme)
+ *
+ * Met à jour partiellement une devise. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type CurrenciesControllerUpdatePathParams = NonNullable<
   O['CurrenciesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/reference/currencies/{code}.
+ *
+ * Mettre à jour une devise (admin plateforme)
+ *
+ * Met à jour partiellement une devise. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type CurrenciesControllerUpdateBody = NonNullable<
   O['CurrenciesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/reference/currencies/{code}.
+ *
+ * Mettre à jour une devise (admin plateforme)
+ *
+ * Met à jour partiellement une devise. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type CurrenciesControllerUpdateResponse =
   O['CurrenciesController_update']['responses']['200']['content']['application/json'];
 
@@ -1022,87 +4238,314 @@ export type CurrenciesControllerUpdateResponse =
 // DevicesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/me/devices/{id}/heartbeat
+/**
+ * Paramètres de chemin de POST /v1/me/devices/{id}/heartbeat.
+ *
+ * Heartbeat
+ *
+ * Met à jour `last_seen_at` (throttlé à 1 min) et `app_version` si fourni. Retourne l’état actualisé du device.
+ */
 export type DevicesControllerHeartbeatPathParams = NonNullable<
   O['DevicesController_heartbeat']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/me/devices/{id}/heartbeat.
+ *
+ * Heartbeat
+ *
+ * Met à jour `last_seen_at` (throttlé à 1 min) et `app_version` si fourni. Retourne l’état actualisé du device.
+ */
 export type DevicesControllerHeartbeatBody = NonNullable<
   O['DevicesController_heartbeat']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/me/devices/{id}/heartbeat.
+ *
+ * Heartbeat
+ *
+ * Met à jour `last_seen_at` (throttlé à 1 min) et `app_version` si fourni. Retourne l’état actualisé du device.
+ */
 export type DevicesControllerHeartbeatResponse =
   O['DevicesController_heartbeat']['responses']['200']['content']['application/json'];
 
 // GET /v1/me/devices
+/**
+ * Paramètres de requête de GET /v1/me/devices.
+ *
+ * Liste des appareils
+ *
+ * Retourne les appareils de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`, filtrés par `platform` si fourni). Chaque device est enrichi : `isCurrent` (session courante), `activeSessionsCount`, `ageInDays`, `pushEnabled`.
+ */
 export type DevicesControllerListQuery = NonNullable<
   O['DevicesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/devices.
+ *
+ * Liste des appareils
+ *
+ * Retourne les appareils de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`, filtrés par `platform` si fourni). Chaque device est enrichi : `isCurrent` (session courante), `activeSessionsCount`, `ageInDays`, `pushEnabled`.
+ */
 export type DevicesControllerListResponse =
   O['DevicesController_list']['responses']['200']['content']['application/json'];
 
 // POST /v1/me/devices
+/**
+ * Corps JSON de la requête de POST /v1/me/devices.
+ *
+ * Enregistrer un appareil
+ *
+ * Crée un nouvel appareil (limite `DEVICE_LIMIT_PER_USER`). `platform` est immuable. Le `pushTokenReference` est une référence opaque (vault key) — jamais renvoyé par l’API.
+ */
 export type DevicesControllerRegisterBody = NonNullable<
   O['DevicesController_register']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/me/devices.
+ *
+ * Enregistrer un appareil
+ *
+ * Crée un nouvel appareil (limite `DEVICE_LIMIT_PER_USER`). `platform` est immuable. Le `pushTokenReference` est une référence opaque (vault key) — jamais renvoyé par l’API.
+ */
 export type DevicesControllerRegisterResponse =
   O['DevicesController_register']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/me/devices/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/me/devices/{id}.
+ *
+ * Révoquer un appareil
+ *
+ * Révoque l’appareil ET ses sessions actives (cascade atomique). Utile après perte ou vol.
+ */
 export type DevicesControllerRevokePathParams = NonNullable<
   O['DevicesController_revoke']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de DELETE /v1/me/devices/{id}.
+ *
+ * Révoquer un appareil
+ *
+ * Révoque l’appareil ET ses sessions actives (cascade atomique). Utile après perte ou vol.
+ */
 export type DevicesControllerRevokeBody = NonNullable<
   O['DevicesController_revoke']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/me/devices/{id}.
+ *
+ * Révoquer un appareil
+ *
+ * Révoque l’appareil ET ses sessions actives (cascade atomique). Utile après perte ou vol.
+ */
 export type DevicesControllerRevokeResponse =
   O['DevicesController_revoke']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/me/devices
+/**
+ * Corps JSON de la requête de DELETE /v1/me/devices.
+ *
+ * Révoquer tous les autres appareils
+ *
+ * Révoque tous les devices sauf celui de la session courante, avec cascade sur les sessions. Requiert que la session courante ait un device associé.
+ */
 export type DevicesControllerRevokeAllExceptCurrentBody = NonNullable<
   O['DevicesController_revokeAllExceptCurrent']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/me/devices.
+ *
+ * Révoquer tous les autres appareils
+ *
+ * Révoque tous les devices sauf celui de la session courante, avec cascade sur les sessions. Requiert que la session courante ait un device associé.
+ */
 export type DevicesControllerRevokeAllExceptCurrentResponse =
   O['DevicesController_revokeAllExceptCurrent']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/me/devices/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/me/devices/{id}.
+ *
+ * Mise à jour partielle (config)
+ *
+ * Met à jour `label`, `appVersion` ou `pushTokenReference`. `null` efface le champ. **NE bump PAS** `last_seen_at` — utiliser `POST /:id/heartbeat` pour l’activité.
+ */
 export type DevicesControllerUpdatePathParams = NonNullable<
   O['DevicesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/me/devices/{id}.
+ *
+ * Mise à jour partielle (config)
+ *
+ * Met à jour `label`, `appVersion` ou `pushTokenReference`. `null` efface le champ. **NE bump PAS** `last_seen_at` — utiliser `POST /:id/heartbeat` pour l’activité.
+ */
 export type DevicesControllerUpdateBody = NonNullable<
   O['DevicesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/me/devices/{id}.
+ *
+ * Mise à jour partielle (config)
+ *
+ * Met à jour `label`, `appVersion` ou `pushTokenReference`. `null` efface le champ. **NE bump PAS** `last_seen_at` — utiliser `POST /:id/heartbeat` pour l’activité.
+ */
 export type DevicesControllerUpdateResponse =
   O['DevicesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// DocumentsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/documents/{id}/download
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/documents/{id}/download.
+ *
+ * Télécharger un document analysé
+ */
+export type DocumentsControllerDownloadPathParams = NonNullable<
+  O['DocumentsController_download']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/documents/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/documents/{id}.
+ *
+ * Lire les métadonnées d’un document
+ */
+export type DocumentsControllerGetPathParams = NonNullable<
+  O['DocumentsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/documents
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/documents.
+ *
+ * Lister les documents de l’organisation
+ */
+export type DocumentsControllerListQuery = NonNullable<
+  O['DocumentsController_list']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/documents.
+ *
+ * Lister les documents de l’organisation
+ */
+export type DocumentsControllerListPathParams = NonNullable<
+  O['DocumentsController_list']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/documents
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/documents.
+ *
+ * Importer un document dans une organisation
+ *
+ * Accepte PDF, images JPEG/PNG/WebP, texte/CSV et formats bureautiques courants (10 Mo maximum). Le fichier demeure privé et en attente d’analyse antivirus.
+ */
+export type DocumentsControllerUploadPathParams = NonNullable<
+  O['DocumentsController_upload']['parameters']['path']
+>;
 
 // ─────────────────────────────────────────────────────────────
 // DocumentSequencesController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/accounting/document-sequences/peek
+/**
+ * Paramètres de requête de GET /v1/accounting/document-sequences/peek.
+ *
+ * Prévisualiser le prochain numéro d’une séquence
+ *
+ * Retourne le prochain numéro qui SERA alloué par `nextValue()` pour ce triplet `(org, key, year)`. `"1"` pour la première allocation, `"N+1"` sinon (BigInt préservé). **Prévisualisation** — pas d’engagement : entre deux appels, un autre utilisateur peut consommer le numéro. Ne pas persister.
+ */
 export type DocumentSequencesControllerPeekQuery = NonNullable<
   O['DocumentSequencesController_peek']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/accounting/document-sequences/peek.
+ *
+ * Prévisualiser le prochain numéro d’une séquence
+ *
+ * Retourne le prochain numéro qui SERA alloué par `nextValue()` pour ce triplet `(org, key, year)`. `"1"` pour la première allocation, `"N+1"` sinon (BigInt préservé). **Prévisualisation** — pas d’engagement : entre deux appels, un autre utilisateur peut consommer le numéro. Ne pas persister.
+ */
 export type DocumentSequencesControllerPeekResponse =
   O['DocumentSequencesController_peek']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// EmailWebhookController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/webhooks/email/{provider}
+/**
+ * Paramètres de chemin de POST /v1/webhooks/email/{provider}.
+ */
+export type EmailWebhookControllerHandlePathParams = NonNullable<
+  O['EmailWebhookController_handle']['parameters']['path']
+>;
 
 // ─────────────────────────────────────────────────────────────
 // ExchangeRatesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/exchange-rates/convert
+/**
+ * Corps JSON de la requête de POST /v1/reference/exchange-rates/convert.
+ *
+ * Convertir un montant (gate souscription sur taux non-fixes)
+ *
+ * Convertit `amount` de `from` vers `to`. **Les conversions à parité fixe (ex. EUR→XAF) sont gratuites.** Les taux provenant de banques centrales / providers / saisie manuelle nécessitent une souscription active à un plan dont les capacités incluent `fx.rates.fetch` — 403 sinon.
+ */
 export type ExchangeRatesControllerConvertBody = NonNullable<
   O['ExchangeRatesController_convert']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/reference/exchange-rates/convert.
+ *
+ * Convertir un montant (gate souscription sur taux non-fixes)
+ *
+ * Convertit `amount` de `from` vers `to`. **Les conversions à parité fixe (ex. EUR→XAF) sont gratuites.** Les taux provenant de banques centrales / providers / saisie manuelle nécessitent une souscription active à un plan dont les capacités incluent `fx.rates.fetch` — 403 sinon.
+ */
 export type ExchangeRatesControllerConvertResponse =
   O['ExchangeRatesController_convert']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/exchange-rates/rate
+/**
+ * Paramètres de requête de GET /v1/reference/exchange-rates/rate.
+ *
+ * Taux de change spécifique (paire + date)
+ *
+ * Retourne le taux le plus récent ≤ `date` pour la paire `base → quote`. Utilise le fallback « dernier taux connu » — un taux publié il y a 3 jours reste valide tant qu’aucun nouveau n’est publié. 404 si aucun taux n’existe à cette date ou avant.
+ */
 export type ExchangeRatesControllerGetRateQuery = NonNullable<
   O['ExchangeRatesController_getRate']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/exchange-rates/rate.
+ *
+ * Taux de change spécifique (paire + date)
+ *
+ * Retourne le taux le plus récent ≤ `date` pour la paire `base → quote`. Utilise le fallback « dernier taux connu » — un taux publié il y a 3 jours reste valide tant qu’aucun nouveau n’est publié. 404 si aucun taux n’existe à cette date ou avant.
+ *
+ * Taux le plus récent ≤ date
+ */
 export type ExchangeRatesControllerGetRateResponse =
   O['ExchangeRatesController_getRate']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/exchange-rates
+/**
+ * Paramètres de requête de GET /v1/reference/exchange-rates.
+ *
+ * Liste paginée des taux de change
+ *
+ * Retourne les taux avec filtres `baseCurrency`, `quoteCurrency`, `rateDateFrom`, `rateDateTo`, `source`. Pagination keyset opaque base64url, tri `rateDate DESC, id DESC`.
+ */
 export type ExchangeRatesControllerListQuery = NonNullable<
   O['ExchangeRatesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/exchange-rates.
+ *
+ * Liste paginée des taux de change
+ *
+ * Retourne les taux avec filtres `baseCurrency`, `quoteCurrency`, `rateDateFrom`, `rateDateTo`, `source`. Pagination keyset opaque base64url, tri `rateDate DESC, id DESC`.
+ */
 export type ExchangeRatesControllerListResponse =
   O['ExchangeRatesController_list']['responses']['200']['content']['application/json'];
 
@@ -1110,32 +4553,99 @@ export type ExchangeRatesControllerListResponse =
 // FiscalYearsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/organizations/{organizationId}/fiscal-years/{fiscalYearId}/close
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/fiscal-years/{fiscalYearId}/close.
+ *
+ * Clôturer un exercice fiscal
+ *
+ * Passe le statut `open → closed` de manière terminale. Pose `closed_at` + `closed_by` ensemble (trigger DB). Aucune réouverture n’est supportée. Le motif `note` est journalisé dans `audit_events` mais non persisté en base.
+ */
 export type FiscalYearsControllerClosePathParams = NonNullable<
   O['FiscalYearsController_close']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/fiscal-years/{fiscalYearId}/close.
+ *
+ * Clôturer un exercice fiscal
+ *
+ * Passe le statut `open → closed` de manière terminale. Pose `closed_at` + `closed_by` ensemble (trigger DB). Aucune réouverture n’est supportée. Le motif `note` est journalisé dans `audit_events` mais non persisté en base.
+ */
 export type FiscalYearsControllerCloseBody = NonNullable<
   O['FiscalYearsController_close']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/organizations/{organizationId}/fiscal-years/{fiscalYearId}/close.
+ *
+ * Clôturer un exercice fiscal
+ *
+ * Passe le statut `open → closed` de manière terminale. Pose `closed_at` + `closed_by` ensemble (trigger DB). Aucune réouverture n’est supportée. Le motif `note` est journalisé dans `audit_events` mais non persisté en base.
+ *
+ * Exercice clôturé (status=closed)
+ */
 export type FiscalYearsControllerCloseResponse =
   O['FiscalYearsController_close']['responses']['200']['content']['application/json'];
 
 // GET /v1/organizations/{organizationId}/fiscal-years
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/fiscal-years.
+ *
+ * Liste paginée des exercices fiscaux
+ *
+ * Retourne les exercices fiscaux de l’organisation avec filtres (`status`) et pagination par curseur. Les exercices les plus récents en tête.
+ */
 export type FiscalYearsControllerListQuery = NonNullable<
   O['FiscalYearsController_list']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/fiscal-years.
+ *
+ * Liste paginée des exercices fiscaux
+ *
+ * Retourne les exercices fiscaux de l’organisation avec filtres (`status`) et pagination par curseur. Les exercices les plus récents en tête.
+ */
 export type FiscalYearsControllerListPathParams = NonNullable<
   O['FiscalYearsController_list']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/fiscal-years.
+ *
+ * Liste paginée des exercices fiscaux
+ *
+ * Retourne les exercices fiscaux de l’organisation avec filtres (`status`) et pagination par curseur. Les exercices les plus récents en tête.
+ */
 export type FiscalYearsControllerListResponse =
   O['FiscalYearsController_list']['responses']['200']['content']['application/json'];
 
 // POST /v1/organizations/{organizationId}/fiscal-years
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/fiscal-years.
+ *
+ * Ouvrir un exercice fiscal
+ *
+ * Crée un exercice fiscal en statut `open`. La période (`to` exclusif) ne doit chevaucher aucun exercice existant pour cette organisation — sinon 409 avec le label de l’exercice en conflit.
+ */
 export type FiscalYearsControllerOpenPathParams = NonNullable<
   O['FiscalYearsController_open']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/fiscal-years.
+ *
+ * Ouvrir un exercice fiscal
+ *
+ * Crée un exercice fiscal en statut `open`. La période (`to` exclusif) ne doit chevaucher aucun exercice existant pour cette organisation — sinon 409 avec le label de l’exercice en conflit.
+ */
 export type FiscalYearsControllerOpenBody = NonNullable<
   O['FiscalYearsController_open']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations/{organizationId}/fiscal-years.
+ *
+ * Ouvrir un exercice fiscal
+ *
+ * Crée un exercice fiscal en statut `open`. La période (`to` exclusif) ne doit chevaucher aucun exercice existant pour cette organisation — sinon 409 avec le label de l’exercice en conflit.
+ *
+ * Exercice fiscal créé (status=open)
+ */
 export type FiscalYearsControllerOpenResponse =
   O['FiscalYearsController_open']['responses']['201']['content']['application/json'];
 
@@ -1143,45 +4653,131 @@ export type FiscalYearsControllerOpenResponse =
 // IdentifierSchemesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/identifier-schemes
+/**
+ * Corps JSON de la requête de POST /v1/reference/identifier-schemes.
+ *
+ * Créer un schéma d’identifiant (admin plateforme)
+ *
+ * Crée un schéma. `formatRegex` nécessite `formatConfirmed = true` (invariant Zod + CHECK DB). `isEnabled = true` par défaut. Requiert un rôle plateforme actif.
+ */
 export type IdentifierSchemesControllerCreateBody = NonNullable<
   O['IdentifierSchemesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/reference/identifier-schemes.
+ *
+ * Créer un schéma d’identifiant (admin plateforme)
+ *
+ * Crée un schéma. `formatRegex` nécessite `formatConfirmed = true` (invariant Zod + CHECK DB). `isEnabled = true` par défaut. Requiert un rôle plateforme actif.
+ */
 export type IdentifierSchemesControllerCreateResponse =
   O['IdentifierSchemesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/reference/identifier-schemes/{code}
+/**
+ * Paramètres de chemin de DELETE /v1/reference/identifier-schemes/{code}.
+ *
+ * Supprimer un schéma d’identifiant (admin plateforme)
+ *
+ * Supprime définitivement un schéma. Échoue (409) si référencé par un identifiant d’organisation ou un tiers. Pour « retirer » un schéma d’usage, préférer `PATCH { isEnabled: false }`.
+ */
 export type IdentifierSchemesControllerDeletePathParams = NonNullable<
   O['IdentifierSchemesController_delete']['parameters']['path']
 >;
 
 // GET /v1/reference/identifier-schemes/{code}
+/**
+ * Paramètres de chemin de GET /v1/reference/identifier-schemes/{code}.
+ *
+ * Détail d’un schéma d’identifiant
+ *
+ * Retourne le schéma identifié par son code technique unique global (snake_case, ex. `cm_niu`).
+ */
 export type IdentifierSchemesControllerFindByCodePathParams = NonNullable<
   O['IdentifierSchemesController_findByCode']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/identifier-schemes/{code}.
+ *
+ * Détail d’un schéma d’identifiant
+ *
+ * Retourne le schéma identifié par son code technique unique global (snake_case, ex. `cm_niu`).
+ */
 export type IdentifierSchemesControllerFindByCodeResponse =
   O['IdentifierSchemesController_findByCode']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/identifier-schemes
+/**
+ * Paramètres de requête de GET /v1/reference/identifier-schemes.
+ *
+ * Liste paginée des schémas d’identifiant
+ *
+ * Retourne les schémas avec filtres `countryCode`, `kind`, `isEnabled` et pagination keyset (tri `code ASC`, curseur brut).
+ */
 export type IdentifierSchemesControllerListQuery = NonNullable<
   O['IdentifierSchemesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/identifier-schemes.
+ *
+ * Liste paginée des schémas d’identifiant
+ *
+ * Retourne les schémas avec filtres `countryCode`, `kind`, `isEnabled` et pagination keyset (tri `code ASC`, curseur brut).
+ */
 export type IdentifierSchemesControllerListResponse =
   O['IdentifierSchemesController_list']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/identifier-schemes/country/{countryCode}
+/**
+ * Paramètres de chemin de GET /v1/reference/identifier-schemes/country/{countryCode}.
+ *
+ * Schémas d’identifiant d’un pays
+ *
+ * Retourne les schémas **nationaux** d’un pays (`country_code = code`), triés par `code ASC`. Les schémas globaux (`country_code = NULL`) ne sont **pas** inclus. Pas de pagination (2–6 schémas par pays).
+ */
 export type IdentifierSchemesControllerListByCountryPathParams = NonNullable<
   O['IdentifierSchemesController_listByCountry']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/identifier-schemes/country/{countryCode}.
+ *
+ * Schémas d’identifiant d’un pays
+ *
+ * Retourne les schémas **nationaux** d’un pays (`country_code = code`), triés par `code ASC`. Les schémas globaux (`country_code = NULL`) ne sont **pas** inclus. Pas de pagination (2–6 schémas par pays).
+ *
+ * Schémas nationaux du pays
+ */
 export type IdentifierSchemesControllerListByCountryResponse =
   O['IdentifierSchemesController_listByCountry']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/reference/identifier-schemes/{code}
+/**
+ * Paramètres de chemin de PATCH /v1/reference/identifier-schemes/{code}.
+ *
+ * Mettre à jour un schéma d’identifiant (admin plateforme)
+ *
+ * Met à jour partiellement un schéma. `code` et `countryCode` sont immuables. Invariant `formatRegex ⇔ formatConfirmed` enforcé par Zod. Requiert un rôle plateforme actif.
+ */
 export type IdentifierSchemesControllerUpdatePathParams = NonNullable<
   O['IdentifierSchemesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/reference/identifier-schemes/{code}.
+ *
+ * Mettre à jour un schéma d’identifiant (admin plateforme)
+ *
+ * Met à jour partiellement un schéma. `code` et `countryCode` sont immuables. Invariant `formatRegex ⇔ formatConfirmed` enforcé par Zod. Requiert un rôle plateforme actif.
+ */
 export type IdentifierSchemesControllerUpdateBody = NonNullable<
   O['IdentifierSchemesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/reference/identifier-schemes/{code}.
+ *
+ * Mettre à jour un schéma d’identifiant (admin plateforme)
+ *
+ * Met à jour partiellement un schéma. `code` et `countryCode` sont immuables. Invariant `formatRegex ⇔ formatConfirmed` enforcé par Zod. Requiert un rôle plateforme actif.
+ */
 export type IdentifierSchemesControllerUpdateResponse =
   O['IdentifierSchemesController_update']['responses']['200']['content']['application/json'];
 
@@ -1189,58 +4785,182 @@ export type IdentifierSchemesControllerUpdateResponse =
 // ImagesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/marketplace/catalog-items/{itemId}/images
+/**
+ * Paramètres de chemin de POST /v1/marketplace/catalog-items/{itemId}/images.
+ *
+ * Ajouter une image à un article
+ *
+ * Ajoute une image à la galerie de l’article. `position` (0..20) obligatoire et **unique** dans la galerie — 409 si occupée. Au plus une image `isPrimary=true` par article — 409 si déjà définie. Pour changer la primaire : `POST /:id/primary`.
+ */
 export type ImagesControllerCreatePathParams = NonNullable<
   O['ImagesController_create']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/marketplace/catalog-items/{itemId}/images.
+ *
+ * Ajouter une image à un article
+ *
+ * Ajoute une image à la galerie de l’article. `position` (0..20) obligatoire et **unique** dans la galerie — 409 si occupée. Au plus une image `isPrimary=true` par article — 409 si déjà définie. Pour changer la primaire : `POST /:id/primary`.
+ */
 export type ImagesControllerCreateBody = NonNullable<
   O['ImagesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/marketplace/catalog-items/{itemId}/images.
+ *
+ * Ajouter une image à un article
+ *
+ * Ajoute une image à la galerie de l’article. `position` (0..20) obligatoire et **unique** dans la galerie — 409 si occupée. Au plus une image `isPrimary=true` par article — 409 si déjà définie. Pour changer la primaire : `POST /:id/primary`.
+ *
+ * Image créée
+ */
 export type ImagesControllerCreateResponse =
   O['ImagesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/marketplace/catalog-items/{itemId}/images/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/marketplace/catalog-items/{itemId}/images/{id}.
+ *
+ * Supprimer une image (hard DELETE)
+ *
+ * Supprime physiquement l’image. Si elle était primaire, `catalog_items.image_url` est mis à NULL par le trigger `catalog_item_images_sync` (aucune auto-promotion). 204 sans body en cas de succès, 404 strict si absente.
+ */
 export type ImagesControllerDeletePathParams = NonNullable<
   O['ImagesController_delete']['parameters']['path']
 >;
 
 // GET /v1/marketplace/catalog-items/{itemId}/images/{id}
+/**
+ * Paramètres de chemin de GET /v1/marketplace/catalog-items/{itemId}/images/{id}.
+ *
+ * Détail d’une image
+ *
+ * Retourne l’image identifiée par `:id`. Le path `:itemId` est décoratif (l’UUID image est unique globalement, la RLS filtre par organisation).
+ */
 export type ImagesControllerFindByIdPathParams = NonNullable<
   O['ImagesController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/catalog-items/{itemId}/images/{id}.
+ *
+ * Détail d’une image
+ *
+ * Retourne l’image identifiée par `:id`. Le path `:itemId` est décoratif (l’UUID image est unique globalement, la RLS filtre par organisation).
+ *
+ * Image retournée
+ */
 export type ImagesControllerFindByIdResponse =
   O['ImagesController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/catalog-items/{itemId}/images
+/**
+ * Paramètres de chemin de GET /v1/marketplace/catalog-items/{itemId}/images.
+ *
+ * Lister la galerie d’images d’un article
+ *
+ * Retourne la galerie **complète** de l’article triée par `position ASC`. Pas de pagination — 21 images max par article. Liste vide si aucune image, PAS 404 (RLS filtre 0 row).
+ */
 export type ImagesControllerListForItemPathParams = NonNullable<
   O['ImagesController_listForItem']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/catalog-items/{itemId}/images.
+ *
+ * Lister la galerie d’images d’un article
+ *
+ * Retourne la galerie **complète** de l’article triée par `position ASC`. Pas de pagination — 21 images max par article. Liste vide si aucune image, PAS 404 (RLS filtre 0 row).
+ *
+ * Galerie complète (vide si aucune image)
+ */
 export type ImagesControllerListForItemResponse =
   O['ImagesController_listForItem']['responses']['200']['content']['application/json'];
 
 // PUT /v1/marketplace/catalog-items/{itemId}/images/reorder
+/**
+ * Paramètres de chemin de PUT /v1/marketplace/catalog-items/{itemId}/images/reorder.
+ *
+ * Réordonner les images d’un article (atomique)
+ *
+ * Réaffecte les positions d’une partie ou de la totalité des images d’un article. `items` non vide, IDs uniques, positions uniques. Opération atomique via `SET CONSTRAINTS DEFERRED` (permet les swaps A:0 ↔ B:1). Retourne la galerie complète en état final.
+ */
 export type ImagesControllerReorderPathParams = NonNullable<
   O['ImagesController_reorder']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PUT /v1/marketplace/catalog-items/{itemId}/images/reorder.
+ *
+ * Réordonner les images d’un article (atomique)
+ *
+ * Réaffecte les positions d’une partie ou de la totalité des images d’un article. `items` non vide, IDs uniques, positions uniques. Opération atomique via `SET CONSTRAINTS DEFERRED` (permet les swaps A:0 ↔ B:1). Retourne la galerie complète en état final.
+ */
 export type ImagesControllerReorderBody = NonNullable<
   O['ImagesController_reorder']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PUT /v1/marketplace/catalog-items/{itemId}/images/reorder.
+ *
+ * Réordonner les images d’un article (atomique)
+ *
+ * Réaffecte les positions d’une partie ou de la totalité des images d’un article. `items` non vide, IDs uniques, positions uniques. Opération atomique via `SET CONSTRAINTS DEFERRED` (permet les swaps A:0 ↔ B:1). Retourne la galerie complète en état final.
+ *
+ * Galerie complète réordonnée
+ */
 export type ImagesControllerReorderResponse =
   O['ImagesController_reorder']['responses']['200']['content']['application/json'];
 
 // POST /v1/marketplace/catalog-items/{itemId}/images/{id}/primary
+/**
+ * Paramètres de chemin de POST /v1/marketplace/catalog-items/{itemId}/images/{id}/primary.
+ *
+ * Définir une image comme primaire (action idempotente)
+ *
+ * Bascule l’image `:id` en primaire de l’article. Transactionnel : désactive l’ancienne primaire puis active la nouvelle. **POST retourne 200 OK** (action idempotente, pas de création). Retourne la galerie complète en état final.
+ */
 export type ImagesControllerSetPrimaryPathParams = NonNullable<
   O['ImagesController_setPrimary']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/marketplace/catalog-items/{itemId}/images/{id}/primary.
+ *
+ * Définir une image comme primaire (action idempotente)
+ *
+ * Bascule l’image `:id` en primaire de l’article. Transactionnel : désactive l’ancienne primaire puis active la nouvelle. **POST retourne 200 OK** (action idempotente, pas de création). Retourne la galerie complète en état final.
+ *
+ * Galerie complète avec `:id` en primaire
+ */
 export type ImagesControllerSetPrimaryResponse =
   O['ImagesController_setPrimary']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/marketplace/catalog-items/{itemId}/images/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/marketplace/catalog-items/{itemId}/images/{id}.
+ *
+ * Mettre à jour une image
+ *
+ * Patch partiel : `url`, `altText`, `position`, `width`, `height`. `isPrimary` EXCLU — utiliser `POST /:id/primary`. La position peut échouer avec 409 si occupée — utiliser `/reorder` pour les swaps. Body vide accepté (idempotent).
+ */
 export type ImagesControllerUpdatePathParams = NonNullable<
   O['ImagesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/marketplace/catalog-items/{itemId}/images/{id}.
+ *
+ * Mettre à jour une image
+ *
+ * Patch partiel : `url`, `altText`, `position`, `width`, `height`. `isPrimary` EXCLU — utiliser `POST /:id/primary`. La position peut échouer avec 409 si occupée — utiliser `/reorder` pour les swaps. Body vide accepté (idempotent).
+ */
 export type ImagesControllerUpdateBody = NonNullable<
   O['ImagesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/marketplace/catalog-items/{itemId}/images/{id}.
+ *
+ * Mettre à jour une image
+ *
+ * Patch partiel : `url`, `altText`, `position`, `width`, `height`. `isPrimary` EXCLU — utiliser `POST /:id/primary`. La position peut échouer avec 409 si occupée — utiliser `/reorder` pour les swaps. Body vide accepté (idempotent).
+ *
+ * Image mise à jour
+ */
 export type ImagesControllerUpdateResponse =
   O['ImagesController_update']['responses']['200']['content']['application/json'];
 
@@ -1248,46 +4968,141 @@ export type ImagesControllerUpdateResponse =
 // InvitationsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/organizations/{organizationId}/invitations
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/invitations.
+ *
+ * Créer une invitation
+ *
+ * Crée une invitation avec un jeton HMAC-SHA256 opaque. Le jeton brut est retourné EN CLAIR **une seule fois** (dans `response.token` + `response.previewUrl`) — après ce retour, aucune API ne permet de le récupérer. Refuse 409 si une invitation pending existe déjà pour ce contact.
+ */
 export type InvitationsControllerCreatePathParams = NonNullable<
   O['InvitationsController_create']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/invitations.
+ *
+ * Créer une invitation
+ *
+ * Crée une invitation avec un jeton HMAC-SHA256 opaque. Le jeton brut est retourné EN CLAIR **une seule fois** (dans `response.token` + `response.previewUrl`) — après ce retour, aucune API ne permet de le récupérer. Refuse 409 si une invitation pending existe déjà pour ce contact.
+ */
 export type InvitationsControllerCreateBody = NonNullable<
   O['InvitationsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations/{organizationId}/invitations.
+ *
+ * Créer une invitation
+ *
+ * Crée une invitation avec un jeton HMAC-SHA256 opaque. Le jeton brut est retourné EN CLAIR **une seule fois** (dans `response.token` + `response.previewUrl`) — après ce retour, aucune API ne permet de le récupérer. Refuse 409 si une invitation pending existe déjà pour ce contact.
+ *
+ * Invitation créée — jeton en clair retourné une seule fois
+ */
 export type InvitationsControllerCreateResponse =
   O['InvitationsController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/organizations/{organizationId}/invitations/{invitationId}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invitations/{invitationId}.
+ *
+ * Détail d’une invitation
+ *
+ * Retourne l’invitation identifiée par `:invitationId` (RLS org-scoped). Le hash du jeton et le jeton brut ne sont jamais exposés.
+ */
 export type InvitationsControllerFindByIdPathParams = NonNullable<
   O['InvitationsController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/invitations/{invitationId}.
+ *
+ * Détail d’une invitation
+ *
+ * Retourne l’invitation identifiée par `:invitationId` (RLS org-scoped). Le hash du jeton et le jeton brut ne sont jamais exposés.
+ */
 export type InvitationsControllerFindByIdResponse =
   O['InvitationsController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/organizations/{organizationId}/invitations
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invitations.
+ *
+ * Liste paginée des invitations
+ *
+ * Retourne les invitations de l’organisation avec filtres (`kind`, `status`) et pagination par curseur. Le `status` est calculé : `pending` (encore actionnable), `accepted`, `revoked`, `expired`.
+ */
 export type InvitationsControllerListQuery = NonNullable<
   O['InvitationsController_list']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invitations.
+ *
+ * Liste paginée des invitations
+ *
+ * Retourne les invitations de l’organisation avec filtres (`kind`, `status`) et pagination par curseur. Le `status` est calculé : `pending` (encore actionnable), `accepted`, `revoked`, `expired`.
+ */
 export type InvitationsControllerListPathParams = NonNullable<
   O['InvitationsController_list']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/invitations.
+ *
+ * Liste paginée des invitations
+ *
+ * Retourne les invitations de l’organisation avec filtres (`kind`, `status`) et pagination par curseur. Le `status` est calculé : `pending` (encore actionnable), `accepted`, `revoked`, `expired`.
+ */
 export type InvitationsControllerListResponse =
   O['InvitationsController_list']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/organizations/{organizationId}/invitations/{invitationId}
+/**
+ * Paramètres de chemin de DELETE /v1/organizations/{organizationId}/invitations/{invitationId}.
+ *
+ * Révoquer une invitation
+ *
+ * Révoque une invitation encore actionnable (`accepted_at IS NULL` ET `revoked_at IS NULL`). Idempotent — une seconde révocation retourne 404. Aucune suppression physique (audit trail).
+ */
 export type InvitationsControllerRevokePathParams = NonNullable<
   O['InvitationsController_revoke']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/organizations/{organizationId}/invitations/{invitationId}.
+ *
+ * Révoquer une invitation
+ *
+ * Révoque une invitation encore actionnable (`accepted_at IS NULL` ET `revoked_at IS NULL`). Idempotent — une seconde révocation retourne 404. Aucune suppression physique (audit trail).
+ *
+ * Invitation révoquée (revokedAt non null)
+ */
 export type InvitationsControllerRevokeResponse =
   O['InvitationsController_revoke']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/organizations/{organizationId}/invitations/{invitationId}
+/**
+ * Paramètres de chemin de PATCH /v1/organizations/{organizationId}/invitations/{invitationId}.
+ *
+ * Mettre à jour une invitation
+ *
+ * Modifie la période et/ou le TTL d’une invitation encore actionnable. Les champs `kind`, contacts et `roleId` sont immuables — pour les changer, révoquer puis recréer. Une invitation consommée (acceptée, révoquée, expirée) déclenche 409.
+ */
 export type InvitationsControllerUpdatePathParams = NonNullable<
   O['InvitationsController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/organizations/{organizationId}/invitations/{invitationId}.
+ *
+ * Mettre à jour une invitation
+ *
+ * Modifie la période et/ou le TTL d’une invitation encore actionnable. Les champs `kind`, contacts et `roleId` sont immuables — pour les changer, révoquer puis recréer. Une invitation consommée (acceptée, révoquée, expirée) déclenche 409.
+ */
 export type InvitationsControllerUpdateBody = NonNullable<
   O['InvitationsController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/organizations/{organizationId}/invitations/{invitationId}.
+ *
+ * Mettre à jour une invitation
+ *
+ * Modifie la période et/ou le TTL d’une invitation encore actionnable. Les champs `kind`, contacts et `roleId` sont immuables — pour les changer, révoquer puis recréer. Une invitation consommée (acceptée, révoquée, expirée) déclenche 409.
+ */
 export type InvitationsControllerUpdateResponse =
   O['InvitationsController_update']['responses']['200']['content']['application/json'];
 
@@ -1295,16 +5110,48 @@ export type InvitationsControllerUpdateResponse =
 // InvitationsPublicController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/invitations/{token}/accept
+/**
+ * Paramètres de chemin de POST /v1/invitations/{token}/accept.
+ *
+ * Accepter une invitation
+ *
+ * Consomme l’invitation et crée la ressource correspondante : `membership` + `grant` (kind=staff) ou `business_party` (kind=customer/supplier). Requiert une session authentifiée (SessionGuard) ET que l’email/téléphone du compte corresponde à celui de l’invitation (anti-fuite).
+ */
 export type InvitationsPublicControllerAcceptPathParams = NonNullable<
   O['InvitationsPublicController_accept']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/invitations/{token}/accept.
+ *
+ * Accepter une invitation
+ *
+ * Consomme l’invitation et crée la ressource correspondante : `membership` + `grant` (kind=staff) ou `business_party` (kind=customer/supplier). Requiert une session authentifiée (SessionGuard) ET que l’email/téléphone du compte corresponde à celui de l’invitation (anti-fuite).
+ *
+ * Invitation consommée — ressource créée
+ */
 export type InvitationsPublicControllerAcceptResponse =
   O['InvitationsPublicController_accept']['responses']['200']['content']['application/json'];
 
 // GET /v1/invitations/{token}/preview
+/**
+ * Paramètres de chemin de GET /v1/invitations/{token}/preview.
+ *
+ * Aperçu d’une invitation (anonyme)
+ *
+ * Retourne les métadonnées publiques de l’invitation (nom/logo org, kind, roleCode, contacts invitee, expiresAt) pour afficher la page d’accueil avant authentification. Ne consomme PAS l’invitation. Distingue token inconnu (404) de invitation expirée/consommée (410).
+ */
 export type InvitationsPublicControllerPreviewPathParams = NonNullable<
   O['InvitationsPublicController_preview']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/invitations/{token}/preview.
+ *
+ * Aperçu d’une invitation (anonyme)
+ *
+ * Retourne les métadonnées publiques de l’invitation (nom/logo org, kind, roleCode, contacts invitee, expiresAt) pour afficher la page d’accueil avant authentification. Ne consomme PAS l’invitation. Distingue token inconnu (404) de invitation expirée/consommée (410).
+ *
+ * Aperçu retourné
+ */
 export type InvitationsPublicControllerPreviewResponse =
   O['InvitationsPublicController_preview']['responses']['200']['content']['application/json'];
 
@@ -1312,42 +5159,121 @@ export type InvitationsPublicControllerPreviewResponse =
 // LocalesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/locales
+/**
+ * Corps JSON de la requête de POST /v1/reference/locales.
+ *
+ * Créer une locale (admin plateforme)
+ *
+ * Crée une nouvelle locale. `isRtl = false` et `isEnabled = true` par défaut. Requiert un rôle plateforme actif.
+ */
 export type LocalesControllerCreateBody = NonNullable<
   O['LocalesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/reference/locales.
+ *
+ * Créer une locale (admin plateforme)
+ *
+ * Crée une nouvelle locale. `isRtl = false` et `isEnabled = true` par défaut. Requiert un rôle plateforme actif.
+ */
 export type LocalesControllerCreateResponse =
   O['LocalesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/reference/locales/{code}
+/**
+ * Paramètres de chemin de DELETE /v1/reference/locales/{code}.
+ *
+ * Supprimer une locale (admin plateforme)
+ *
+ * Supprime définitivement une locale. Échoue (409) si référencée par un utilisateur, un pays ou un modèle de message. Pour « retirer » une locale d’usage, préférer `PATCH { isEnabled: false }`.
+ */
 export type LocalesControllerDeletePathParams = NonNullable<
   O['LocalesController_delete']['parameters']['path']
 >;
 
 // GET /v1/reference/locales/{code}
+/**
+ * Paramètres de chemin de GET /v1/reference/locales/{code}.
+ *
+ * Détail d’une locale (public)
+ *
+ * Retourne la locale identifiée par `:code` (ISO 639, 2–3 lettres minuscules). Endpoint anonyme.
+ */
 export type LocalesControllerFindByCodePathParams = NonNullable<
   O['LocalesController_findByCode']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/locales/{code}.
+ *
+ * Détail d’une locale (public)
+ *
+ * Retourne la locale identifiée par `:code` (ISO 639, 2–3 lettres minuscules). Endpoint anonyme.
+ */
 export type LocalesControllerFindByCodeResponse =
   O['LocalesController_findByCode']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/locales
+/**
+ * Paramètres de requête de GET /v1/reference/locales.
+ *
+ * Liste paginée des locales (public)
+ *
+ * Retourne les locales avec filtres `isEnabled` et `isRtl`, et pagination keyset. Endpoint anonyme — utilisé par les pages de login/register.
+ */
 export type LocalesControllerListQuery = NonNullable<
   O['LocalesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/locales.
+ *
+ * Liste paginée des locales (public)
+ *
+ * Retourne les locales avec filtres `isEnabled` et `isRtl`, et pagination keyset. Endpoint anonyme — utilisé par les pages de login/register.
+ */
 export type LocalesControllerListResponse =
   O['LocalesController_list']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/locales/enabled
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/locales/enabled.
+ *
+ * Locales activées (public)
+ *
+ * Retourne les locales activées (`is_enabled = TRUE`) — endpoint anonyme critique pour le sélecteur de langue du login/register. Pas de pagination.
+ *
+ * Liste des locales activées
+ */
 export type LocalesControllerListEnabledResponse =
   O['LocalesController_listEnabled']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/reference/locales/{code}
+/**
+ * Paramètres de chemin de PATCH /v1/reference/locales/{code}.
+ *
+ * Mettre à jour une locale (admin plateforme)
+ *
+ * Met à jour partiellement une locale. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type LocalesControllerUpdatePathParams = NonNullable<
   O['LocalesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/reference/locales/{code}.
+ *
+ * Mettre à jour une locale (admin plateforme)
+ *
+ * Met à jour partiellement une locale. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type LocalesControllerUpdateBody = NonNullable<
   O['LocalesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/reference/locales/{code}.
+ *
+ * Mettre à jour une locale (admin plateforme)
+ *
+ * Met à jour partiellement une locale. Le `code` est immuable. Requiert un rôle plateforme actif.
+ */
 export type LocalesControllerUpdateResponse =
   O['LocalesController_update']['responses']['200']['content']['application/json'];
 
@@ -1355,102 +5281,373 @@ export type LocalesControllerUpdateResponse =
 // MeController
 // ─────────────────────────────────────────────────────────────
 // PATCH /v1/me/password
+/**
+ * Corps JSON de la requête de PATCH /v1/me/password.
+ *
+ * Changer ou définir son mot de passe
+ *
+ * Change (ou définit) le mot de passe de l’utilisateur courant. Révoque toutes les AUTRES sessions actives. Utilisé notamment pour débloquer l’unlink du dernier provider OAuth (`oauth.last_auth_method`).
+ */
 export type MeControllerChangePasswordEndpointBody = NonNullable<
   O['MeController_changePasswordEndpoint']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/me/password.
+ *
+ * Changer ou définir son mot de passe
+ *
+ * Change (ou définit) le mot de passe de l’utilisateur courant. Révoque toutes les AUTRES sessions actives. Utilisé notamment pour débloquer l’unlink du dernier provider OAuth (`oauth.last_auth_method`).
+ *
+ * Mot de passe changé (ou défini), autres sessions révoquées.
+ */
 export type MeControllerChangePasswordEndpointResponse =
   O['MeController_changePasswordEndpoint']['responses']['200']['content']['application/json'];
 
 // GET /v1/me/oauth/identities
+/**
+ * Paramètres de requête de GET /v1/me/oauth/identities.
+ *
+ * Lister les liens OAuth de l’utilisateur
+ *
+ * Retourne les liens OAuth actifs de l’utilisateur (3 max — un par provider whitelisté). Le champ `subject` n’est jamais exposé (anti-fingerprinting).
+ */
 export type MeControllerListOAuthIdentitiesQuery = NonNullable<
   O['MeController_listOAuthIdentities']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/oauth/identities.
+ *
+ * Lister les liens OAuth de l’utilisateur
+ *
+ * Retourne les liens OAuth actifs de l’utilisateur (3 max — un par provider whitelisté). Le champ `subject` n’est jamais exposé (anti-fingerprinting).
+ */
 export type MeControllerListOAuthIdentitiesResponse =
   O['MeController_listOAuthIdentities']['responses']['200']['content']['application/json'];
 
 // GET /v1/me/sessions
+/**
+ * Paramètres de requête de GET /v1/me/sessions.
+ *
+ * Liste des sessions de l'utilisateur
+ *
+ * Retourne les sessions actives (ou toutes avec `includeRevoked=true`). La session courante porte `isCurrent=true`.
+ */
 export type MeControllerListSessionsQuery = NonNullable<
   O['MeController_listSessions']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/sessions.
+ *
+ * Liste des sessions de l'utilisateur
+ *
+ * Retourne les sessions actives (ou toutes avec `includeRevoked=true`). La session courante porte `isCurrent=true`.
+ */
 export type MeControllerListSessionsResponse =
   O['MeController_listSessions']['responses']['200']['content']['application/json'];
 
 // GET /v1/me/permissions
+/**
+ * Paramètres de requête de GET /v1/me/permissions.
+ *
+ * Mes permissions effectives
+ *
+ * Retourne les codes de permission effectifs de l’utilisateur authentifié dans l’organisation ciblée (filtre par période optionnel). Source de vérité : vue `v_user_effective_permissions`. Renvoie `{ permissions: [] }` si aucune permission (membre suspendu, org inconnue, etc.) — fail-closed, pas de 404.
+ */
 export type MeControllerMyPermissionsQuery = NonNullable<
   O['MeController_myPermissions']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/permissions.
+ *
+ * Mes permissions effectives
+ *
+ * Retourne les codes de permission effectifs de l’utilisateur authentifié dans l’organisation ciblée (filtre par période optionnel). Source de vérité : vue `v_user_effective_permissions`. Renvoie `{ permissions: [] }` si aucune permission (membre suspendu, org inconnue, etc.) — fail-closed, pas de 404.
+ *
+ * Codes de permission effectifs (triés alphabétiquement)
+ */
 export type MeControllerMyPermissionsResponse =
   O['MeController_myPermissions']['responses']['200']['content']['application/json'];
 
 // POST /v1/me/oauth/{provider}/authorize
+/**
+ * Paramètres de chemin de POST /v1/me/oauth/{provider}/authorize.
+ *
+ * Obtenir l’URL d’autorisation OAuth (link popup)
+ *
+ * Génère `{ authorizationUrl, state }` pour lier un provider OAuth à un compte existant (flow popup). Consomme un nonce Redis ; state à renvoyer au `POST /v1/auth/oauth/:provider/link`.
+ */
 export type MeControllerOauthAuthorizeJsonPathParams = NonNullable<
   O['MeController_oauthAuthorizeJson']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/me/oauth/{provider}/authorize.
+ *
+ * Obtenir l’URL d’autorisation OAuth (link popup)
+ *
+ * Génère `{ authorizationUrl, state }` pour lier un provider OAuth à un compte existant (flow popup). Consomme un nonce Redis ; state à renvoyer au `POST /v1/auth/oauth/:provider/link`.
+ *
+ * URL d’autorisation + state générés
+ */
 export type MeControllerOauthAuthorizeJsonResponse =
   O['MeController_oauthAuthorizeJson']['responses']['200']['content']['application/json'];
 
 // GET /v1/me
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me.
+ *
+ * Profil de l'utilisateur courant
+ *
+ * Retourne la fiche complète (sans champ sensible) de l'utilisateur authentifié.
+ */
 export type MeControllerProfileResponse =
   O['MeController_profile']['responses']['200']['content']['application/json'];
 
+// POST /v1/me/contact-change/request
+/**
+ * Corps JSON de la requête de POST /v1/me/contact-change/request.
+ *
+ * Demander un changement d’email ou de téléphone
+ *
+ * Étape 1 du flow de changement de contact sécurisé. Met en file un code de vérification au NOUVEAU contact (mail si email, SMS si téléphone) et envoie une notification à l’ANCIEN email avec un lien d’annulation valide 24 h. Le code expirera en 15 min. Le changement effectif n’a lieu qu’après `POST /me/contact-change/verify` (mode session) OU `POST /auth/contact-change/verify` (mode token).
+ */
+export type MeControllerRequestContactChangeEndpointBody = NonNullable<
+  O['MeController_requestContactChangeEndpoint']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/me/contact-change/request.
+ *
+ * Demander un changement d’email ou de téléphone
+ *
+ * Étape 1 du flow de changement de contact sécurisé. Met en file un code de vérification au NOUVEAU contact (mail si email, SMS si téléphone) et envoie une notification à l’ANCIEN email avec un lien d’annulation valide 24 h. Le code expirera en 15 min. Le changement effectif n’a lieu qu’après `POST /me/contact-change/verify` (mode session) OU `POST /auth/contact-change/verify` (mode token).
+ *
+ * Demande de livraison du code enregistrée pour le nouveau contact. Une notification de sécurité est envoyée à l’ancien contact (si applicable).
+ */
+export type MeControllerRequestContactChangeEndpointResponse =
+  O['MeController_requestContactChangeEndpoint']['responses']['200']['content']['application/json'];
+
 // DELETE /v1/me/sessions
+/**
+ * Corps JSON de la requête de DELETE /v1/me/sessions.
+ *
+ * Déconnecter tous les autres appareils
+ *
+ * Révoque toutes les sessions actives de l'utilisateur sauf la session courante. Utile après détection d’une compromission.
+ */
 export type MeControllerRevokeAllOtherSessionsBody = NonNullable<
   O['MeController_revokeAllOtherSessions']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/me/sessions.
+ *
+ * Déconnecter tous les autres appareils
+ *
+ * Révoque toutes les sessions actives de l'utilisateur sauf la session courante. Utile après détection d’une compromission.
+ *
+ * Nombre de sessions révoquées
+ */
 export type MeControllerRevokeAllOtherSessionsResponse =
   O['MeController_revokeAllOtherSessions']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/me/sessions/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/me/sessions/{id}.
+ *
+ * Révoquer une session
+ *
+ * Révoque la session identifiée par `id`. Retourne 404 si la session n'existe pas ou n'appartient pas à l'utilisateur.
+ */
 export type MeControllerRevokeSessionPathParams = NonNullable<
   O['MeController_revokeSession']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de DELETE /v1/me/sessions/{id}.
+ *
+ * Révoquer une session
+ *
+ * Révoque la session identifiée par `id`. Retourne 404 si la session n'existe pas ou n'appartient pas à l'utilisateur.
+ */
 export type MeControllerRevokeSessionBody = NonNullable<
   O['MeController_revokeSession']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/me/sessions/{id}.
+ *
+ * Révoquer une session
+ *
+ * Révoque la session identifiée par `id`. Retourne 404 si la session n'existe pas ou n'appartient pas à l'utilisateur.
+ */
 export type MeControllerRevokeSessionResponse =
   O['MeController_revokeSession']['responses']['200']['content']['application/json'];
 
+// PATCH /v1/me/sessions/current/organization
+/**
+ * Corps JSON de la requête de PATCH /v1/me/sessions/current/organization.
+ *
+ * Choisir l’organisation active sur cet appareil
+ *
+ * Associe une organisation accessible à la session courante. La sélection est validée côté serveur et sera conservée avec cette session.
+ */
+export type MeControllerSetCurrentSessionOrganizationBody = NonNullable<
+  O['MeController_setCurrentSessionOrganization']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/me/sessions/current/organization.
+ *
+ * Choisir l’organisation active sur cet appareil
+ *
+ * Associe une organisation accessible à la session courante. La sélection est validée côté serveur et sera conservée avec cette session.
+ */
+export type MeControllerSetCurrentSessionOrganizationResponse =
+  O['MeController_setCurrentSessionOrganization']['responses']['200']['content']['application/json'];
+
 // PATCH /v1/me
+/**
+ * Corps JSON de la requête de PATCH /v1/me.
+ *
+ * Mise à jour du profil
+ *
+ * Met à jour `fullName` ou `locale`.
+ */
 export type MeControllerUpdateProfileBody = NonNullable<
   O['MeController_updateProfile']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/me.
+ *
+ * Mise à jour du profil
+ *
+ * Met à jour `fullName` ou `locale`.
+ */
 export type MeControllerUpdateProfileResponse =
   O['MeController_updateProfile']['responses']['200']['content']['application/json'];
+
+// POST /v1/me/contact-change/verify
+/**
+ * Corps JSON de la requête de POST /v1/me/contact-change/verify.
+ *
+ * Vérifier le code de changement de contact (mode session)
+ *
+ * Étape 2 du flow de changement de contact — mode session. Vérifie le code à 6 chiffres reçu au NOUVEAU contact ET applique effectivement le changement. Révoque les AUTRES sessions (la session courante est préservée). Pour le mode « clic sur lien email », voir `POST /v1/auth/contact-change/verify`.
+ */
+export type MeControllerVerifyContactChangeEndpointBody = NonNullable<
+  O['MeController_verifyContactChangeEndpoint']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/me/contact-change/verify.
+ *
+ * Vérifier le code de changement de contact (mode session)
+ *
+ * Étape 2 du flow de changement de contact — mode session. Vérifie le code à 6 chiffres reçu au NOUVEAU contact ET applique effectivement le changement. Révoque les AUTRES sessions (la session courante est préservée). Pour le mode « clic sur lien email », voir `POST /v1/auth/contact-change/verify`.
+ *
+ * Changement appliqué, sessions autres révoquées.
+ */
+export type MeControllerVerifyContactChangeEndpointResponse =
+  O['MeController_verifyContactChangeEndpoint']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // MfaFactorsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/me/mfa/factors/{id}/confirm
+/**
+ * Paramètres de chemin de POST /v1/me/mfa/factors/{id}/confirm.
+ *
+ * Confirmer un facteur TOTP
+ *
+ * Vérifie le premier code TOTP généré par l’authenticator de l’utilisateur, puis marque le facteur comme actif.
+ */
 export type MfaFactorsControllerConfirmPathParams = NonNullable<
   O['MfaFactorsController_confirm']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/me/mfa/factors/{id}/confirm.
+ *
+ * Confirmer un facteur TOTP
+ *
+ * Vérifie le premier code TOTP généré par l’authenticator de l’utilisateur, puis marque le facteur comme actif.
+ */
 export type MfaFactorsControllerConfirmBody = NonNullable<
   O['MfaFactorsController_confirm']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/me/mfa/factors/{id}/confirm.
+ *
+ * Confirmer un facteur TOTP
+ *
+ * Vérifie le premier code TOTP généré par l’authenticator de l’utilisateur, puis marque le facteur comme actif.
+ */
 export type MfaFactorsControllerConfirmResponse =
   O['MfaFactorsController_confirm']['responses']['200']['content']['application/json'];
 
 // POST /v1/me/mfa/factors
+/**
+ * Corps JSON de la requête de POST /v1/me/mfa/factors.
+ *
+ * Enrôler un facteur TOTP
+ *
+ * Génère un secret TOTP et 10 codes de secours, à afficher à l’utilisateur. Le facteur reste non confirmé jusqu’à `POST /:id/confirm` avec un premier code valide.
+ */
 export type MfaFactorsControllerEnrollBody = NonNullable<
   O['MfaFactorsController_enroll']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/me/mfa/factors.
+ *
+ * Enrôler un facteur TOTP
+ *
+ * Génère un secret TOTP et 10 codes de secours, à afficher à l’utilisateur. Le facteur reste non confirmé jusqu’à `POST /:id/confirm` avec un premier code valide.
+ */
 export type MfaFactorsControllerEnrollResponse =
   O['MfaFactorsController_enroll']['responses']['201']['content']['application/json'];
 
 // GET /v1/me/mfa/factors
+/**
+ * Paramètres de requête de GET /v1/me/mfa/factors.
+ *
+ * Liste des facteurs MFA
+ *
+ * Retourne les facteurs MFA de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`).
+ */
 export type MfaFactorsControllerListQuery = NonNullable<
   O['MfaFactorsController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/mfa/factors.
+ *
+ * Liste des facteurs MFA
+ *
+ * Retourne les facteurs MFA de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`).
+ */
 export type MfaFactorsControllerListResponse =
   O['MfaFactorsController_list']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/me/mfa/factors/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/me/mfa/factors/{id}.
+ *
+ * Révoquer un facteur MFA
+ *
+ * Révoque le facteur. Si c’est un TOTP, ses codes de secours sont supprimés dans la foulée.
+ */
 export type MfaFactorsControllerRevokePathParams = NonNullable<
   O['MfaFactorsController_revoke']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de DELETE /v1/me/mfa/factors/{id}.
+ *
+ * Révoquer un facteur MFA
+ *
+ * Révoque le facteur. Si c’est un TOTP, ses codes de secours sont supprimés dans la foulée.
+ */
 export type MfaFactorsControllerRevokeBody = NonNullable<
   O['MfaFactorsController_revoke']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/me/mfa/factors/{id}.
+ *
+ * Révoquer un facteur MFA
+ *
+ * Révoque le facteur. Si c’est un TOTP, ses codes de secours sont supprimés dans la foulée.
+ */
 export type MfaFactorsControllerRevokeResponse =
   O['MfaFactorsController_revoke']['responses']['200']['content']['application/json'];
 
@@ -1458,13 +5655,34 @@ export type MfaFactorsControllerRevokeResponse =
 // MfaRecoveryCodesController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/me/mfa/recovery-codes
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/mfa/recovery-codes.
+ *
+ * Liste des codes de secours (métadonnées)
+ *
+ * Retourne le nombre de codes restants et les métadonnées de chaque code. Les codes en clair ne sont jamais renvoyés ici.
+ */
 export type MfaRecoveryCodesControllerListResponse =
   O['MfaRecoveryCodesController_list']['responses']['200']['content']['application/json'];
 
 // POST /v1/me/mfa/recovery-codes
+/**
+ * Corps JSON de la requête de POST /v1/me/mfa/recovery-codes.
+ *
+ * Régénérer les codes de secours
+ *
+ * Supprime les anciens codes et génère 10 nouveaux codes en clair (retournés UNE SEULE FOIS).
+ */
 export type MfaRecoveryCodesControllerRegenerateBody = NonNullable<
   O['MfaRecoveryCodesController_regenerate']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/me/mfa/recovery-codes.
+ *
+ * Régénérer les codes de secours
+ *
+ * Supprime les anciens codes et génère 10 nouveaux codes en clair (retournés UNE SEULE FOIS).
+ */
 export type MfaRecoveryCodesControllerRegenerateResponse =
   O['MfaRecoveryCodesController_regenerate']['responses']['201']['content']['application/json'];
 
@@ -1472,6 +5690,15 @@ export type MfaRecoveryCodesControllerRegenerateResponse =
 // MyOrganizationsController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/me/organizations
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/organizations.
+ *
+ * Mes organisations
+ *
+ * Retourne toutes les organisations accessibles au compte authentifié : celles où il est membre staff (backoffice) ET celles où il est client ou fournisseur (portail). Un compte peut apparaître deux fois pour la même organisation (staff + client) — utiliser `(id, kind)` comme clé de liste. Les détails et exercices respectent `organization.read`, les compteurs de membres et invitations `members.read`; les entrées client/fournisseur n'exposent que leurs propres notifications non lues.
+ *
+ * Liste des organisations accessibles au compte
+ */
 export type MyOrganizationsControllerListResponse =
   O['MyOrganizationsController_list']['responses']['200']['content']['application/json'];
 
@@ -1479,40 +5706,133 @@ export type MyOrganizationsControllerListResponse =
 // OAuthController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/auth/oauth/{provider}
+/**
+ * Paramètres de requête de GET /v1/auth/oauth/{provider}.
+ *
+ * Initie un flow OAuth (redirection provider)
+ *
+ * Redirige l’utilisateur vers le provider OAuth (Google, Facebook, Apple) avec un state CSRF signé HMAC + nonce Redis. Si le client envoie `Accept: application/json`, retourne `200` avec l’URL d’autorisation (SPA). Sinon, `302` vers le provider (browser). Query optionnelle `?org=<slug>` pour un login org-scoped.
+ */
 export type OAuthControllerAuthorizeQuery = NonNullable<
   O['OAuthController_authorize']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/auth/oauth/{provider}.
+ *
+ * Initie un flow OAuth (redirection provider)
+ *
+ * Redirige l’utilisateur vers le provider OAuth (Google, Facebook, Apple) avec un state CSRF signé HMAC + nonce Redis. Si le client envoie `Accept: application/json`, retourne `200` avec l’URL d’autorisation (SPA). Sinon, `302` vers le provider (browser). Query optionnelle `?org=<slug>` pour un login org-scoped.
+ */
 export type OAuthControllerAuthorizePathParams = NonNullable<
   O['OAuthController_authorize']['parameters']['path']
 >;
+/**
+ * En-têtes de requête de GET /v1/auth/oauth/{provider}.
+ *
+ * Initie un flow OAuth (redirection provider)
+ *
+ * Redirige l’utilisateur vers le provider OAuth (Google, Facebook, Apple) avec un state CSRF signé HMAC + nonce Redis. Si le client envoie `Accept: application/json`, retourne `200` avec l’URL d’autorisation (SPA). Sinon, `302` vers le provider (browser). Query optionnelle `?org=<slug>` pour un login org-scoped.
+ */
+export type OAuthControllerAuthorizeHeader = NonNullable<
+  O['OAuthController_authorize']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/auth/oauth/{provider}.
+ *
+ * Initie un flow OAuth (redirection provider)
+ *
+ * Redirige l’utilisateur vers le provider OAuth (Google, Facebook, Apple) avec un state CSRF signé HMAC + nonce Redis. Si le client envoie `Accept: application/json`, retourne `200` avec l’URL d’autorisation (SPA). Sinon, `302` vers le provider (browser). Query optionnelle `?org=<slug>` pour un login org-scoped.
+ *
+ * URL d’autorisation + state (mode JSON — SPA)
+ */
 export type OAuthControllerAuthorizeResponse =
   O['OAuthController_authorize']['responses']['200']['content']['application/json'];
 
 // GET /v1/auth/oauth/{provider}/callback
+/**
+ * Paramètres de requête de GET /v1/auth/oauth/{provider}/callback.
+ *
+ * Callback OAuth (retour provider)
+ *
+ * Reçoit le code d’autorisation (ou `access_denied`) du provider. Pose le cookie `guc_session` et redirige vers `oauth.successRedirectUri` si succès. Sinon redirige vers `/login?oauth_link=...` (compte existant, anti-takeover) ou `/login?oauth_cancelled=...` (refus utilisateur).
+ */
 export type OAuthControllerCallbackQuery = NonNullable<
   O['OAuthController_callback']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/auth/oauth/{provider}/callback.
+ *
+ * Callback OAuth (retour provider)
+ *
+ * Reçoit le code d’autorisation (ou `access_denied`) du provider. Pose le cookie `guc_session` et redirige vers `oauth.successRedirectUri` si succès. Sinon redirige vers `/login?oauth_link=...` (compte existant, anti-takeover) ou `/login?oauth_cancelled=...` (refus utilisateur).
+ */
 export type OAuthControllerCallbackPathParams = NonNullable<
   O['OAuthController_callback']['parameters']['path']
 >;
 
 // POST /v1/auth/oauth/{provider}/link
+/**
+ * Paramètres de chemin de POST /v1/auth/oauth/{provider}/link.
+ *
+ * Lie un provider OAuth à un compte existant
+ *
+ * Finalise une liaison OAuth depuis les paramètres. Le frontend a fait sa propre OAuth dance (popup), POST `{ code, state }` pour rattacher le provider au compte authentifié. Anti-CSRF : `state.userId` doit matcher `ctx.userId`.
+ */
 export type OAuthControllerLinkPathParams = NonNullable<
   O['OAuthController_link']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/auth/oauth/{provider}/link.
+ *
+ * Lie un provider OAuth à un compte existant
+ *
+ * Finalise une liaison OAuth depuis les paramètres. Le frontend a fait sa propre OAuth dance (popup), POST `{ code, state }` pour rattacher le provider au compte authentifié. Anti-CSRF : `state.userId` doit matcher `ctx.userId`.
+ */
 export type OAuthControllerLinkBody = NonNullable<
   O['OAuthController_link']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/auth/oauth/{provider}/link.
+ *
+ * Lie un provider OAuth à un compte existant
+ *
+ * Finalise une liaison OAuth depuis les paramètres. Le frontend a fait sa propre OAuth dance (popup), POST `{ code, state }` pour rattacher le provider au compte authentifié. Anti-CSRF : `state.userId` doit matcher `ctx.userId`.
+ *
+ * Provider lié
+ */
 export type OAuthControllerLinkResponse =
   O['OAuthController_link']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/auth/oauth/{provider}/unlink
+/**
+ * Paramètres de chemin de DELETE /v1/auth/oauth/{provider}/unlink.
+ *
+ * Délie un provider OAuth du compte
+ *
+ * Retire le lien OAuth pour l’utilisateur courant. Refuse 422 si c’est le dernier moyen d’authentification (compte sans password). Retourne 404 si le lien n’existe pas.
+ */
 export type OAuthControllerUnlinkPathParams = NonNullable<
   O['OAuthController_unlink']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de DELETE /v1/auth/oauth/{provider}/unlink.
+ *
+ * Délie un provider OAuth du compte
+ *
+ * Retire le lien OAuth pour l’utilisateur courant. Refuse 422 si c’est le dernier moyen d’authentification (compte sans password). Retourne 404 si le lien n’existe pas.
+ */
 export type OAuthControllerUnlinkBody = NonNullable<
   O['OAuthController_unlink']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/auth/oauth/{provider}/unlink.
+ *
+ * Délie un provider OAuth du compte
+ *
+ * Retire le lien OAuth pour l’utilisateur courant. Refuse 422 si c’est le dernier moyen d’authentification (compte sans password). Retourne 404 si le lien n’existe pas.
+ *
+ * Provider délié
+ */
 export type OAuthControllerUnlinkResponse =
   O['OAuthController_unlink']['responses']['200']['content']['application/json'];
 
@@ -1520,49 +5840,149 @@ export type OAuthControllerUnlinkResponse =
 // OrganizationIdentifiersController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/organizations/{organizationId}/identifiers
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/identifiers.
+ *
+ * Créer un identifiant officiel
+ *
+ * Ajoute un identifiant (NIU, RCCM, etc.) à l’organisation. Un seul identifiant par schéma et par organisation. Un seul identifiant marqué `is_primary=true` par organisation.
+ */
 export type OrganizationIdentifiersControllerCreatePathParams = NonNullable<
   O['OrganizationIdentifiersController_create']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/identifiers.
+ *
+ * Créer un identifiant officiel
+ *
+ * Ajoute un identifiant (NIU, RCCM, etc.) à l’organisation. Un seul identifiant par schéma et par organisation. Un seul identifiant marqué `is_primary=true` par organisation.
+ */
 export type OrganizationIdentifiersControllerCreateBody = NonNullable<
   O['OrganizationIdentifiersController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations/{organizationId}/identifiers.
+ *
+ * Créer un identifiant officiel
+ *
+ * Ajoute un identifiant (NIU, RCCM, etc.) à l’organisation. Un seul identifiant par schéma et par organisation. Un seul identifiant marqué `is_primary=true` par organisation.
+ */
 export type OrganizationIdentifiersControllerCreateResponse =
   O['OrganizationIdentifiersController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/organizations/{organizationId}/identifiers/{identifierId}
+/**
+ * Paramètres de chemin de DELETE /v1/organizations/{organizationId}/identifiers/{identifierId}.
+ *
+ * Désactiver un identifiant (soft-delete)
+ *
+ * Marque l’identifiant comme inactif (`active=FALSE`). La ligne reste en base pour l’audit. Aucune suppression physique.
+ */
 export type OrganizationIdentifiersControllerDeactivatePathParams = NonNullable<
   O['OrganizationIdentifiersController_deactivate']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/organizations/{organizationId}/identifiers/{identifierId}.
+ *
+ * Désactiver un identifiant (soft-delete)
+ *
+ * Marque l’identifiant comme inactif (`active=FALSE`). La ligne reste en base pour l’audit. Aucune suppression physique.
+ *
+ * Identifiant désactivé (active=false)
+ */
 export type OrganizationIdentifiersControllerDeactivateResponse =
   O['OrganizationIdentifiersController_deactivate']['responses']['200']['content']['application/json'];
 
 // GET /v1/organizations/{organizationId}/identifiers
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/identifiers.
+ *
+ * Liste des identifiants officiels
+ *
+ * Retourne les identifiants de l’organisation (NIU, RCCM, etc.) avec filtres et pagination par curseur.
+ */
 export type OrganizationIdentifiersControllerListQuery = NonNullable<
   O['OrganizationIdentifiersController_list']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/identifiers.
+ *
+ * Liste des identifiants officiels
+ *
+ * Retourne les identifiants de l’organisation (NIU, RCCM, etc.) avec filtres et pagination par curseur.
+ */
 export type OrganizationIdentifiersControllerListPathParams = NonNullable<
   O['OrganizationIdentifiersController_list']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/identifiers.
+ *
+ * Liste des identifiants officiels
+ *
+ * Retourne les identifiants de l’organisation (NIU, RCCM, etc.) avec filtres et pagination par curseur.
+ */
 export type OrganizationIdentifiersControllerListResponse =
   O['OrganizationIdentifiersController_list']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/organizations/{organizationId}/identifiers/{identifierId}
+/**
+ * Paramètres de chemin de PATCH /v1/organizations/{organizationId}/identifiers/{identifierId}.
+ *
+ * Mise à jour partielle d’un identifiant
+ *
+ * Met à jour `value` ou `isPrimary`. Le `schemeCode` est immuable après création.
+ */
 export type OrganizationIdentifiersControllerUpdatePathParams = NonNullable<
   O['OrganizationIdentifiersController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/organizations/{organizationId}/identifiers/{identifierId}.
+ *
+ * Mise à jour partielle d’un identifiant
+ *
+ * Met à jour `value` ou `isPrimary`. Le `schemeCode` est immuable après création.
+ */
 export type OrganizationIdentifiersControllerUpdateBody = NonNullable<
   O['OrganizationIdentifiersController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/organizations/{organizationId}/identifiers/{identifierId}.
+ *
+ * Mise à jour partielle d’un identifiant
+ *
+ * Met à jour `value` ou `isPrimary`. Le `schemeCode` est immuable après création.
+ */
 export type OrganizationIdentifiersControllerUpdateResponse =
   O['OrganizationIdentifiersController_update']['responses']['200']['content']['application/json'];
 
 // POST /v1/organizations/{organizationId}/identifiers/{identifierId}/verify
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/identifiers/{identifierId}/verify.
+ *
+ * Enregistrer une vérification sur un identifiant
+ *
+ * Met à jour `verification_result` (+ `source` + `verified_at`) et écrit une ligne d’audit append-only dans `organization_verifications`. `result=verified` exige `source`.
+ */
 export type OrganizationIdentifiersControllerVerifyPathParams = NonNullable<
   O['OrganizationIdentifiersController_verify']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/identifiers/{identifierId}/verify.
+ *
+ * Enregistrer une vérification sur un identifiant
+ *
+ * Met à jour `verification_result` (+ `source` + `verified_at`) et écrit une ligne d’audit append-only dans `organization_verifications`. `result=verified` exige `source`.
+ */
 export type OrganizationIdentifiersControllerVerifyBody = NonNullable<
   O['OrganizationIdentifiersController_verify']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/organizations/{organizationId}/identifiers/{identifierId}/verify.
+ *
+ * Enregistrer une vérification sur un identifiant
+ *
+ * Met à jour `verification_result` (+ `source` + `verified_at`) et écrit une ligne d’audit append-only dans `organization_verifications`. `result=verified` exige `source`.
+ */
 export type OrganizationIdentifiersControllerVerifyResponse =
   O['OrganizationIdentifiersController_verify']['responses']['200']['content']['application/json'];
 
@@ -1570,29 +5990,87 @@ export type OrganizationIdentifiersControllerVerifyResponse =
 // OrganizationMembershipsController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/organizations/{organizationId}/memberships
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/memberships.
+ *
+ * Liste paginée des memberships
+ *
+ * Retourne les memberships de l’organisation avec filtres (`status`) et pagination par curseur. Par défaut, tous les statuts (actifs, suspendus, révoqués).
+ */
 export type OrganizationMembershipsControllerListQuery = NonNullable<
   O['OrganizationMembershipsController_list']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/memberships.
+ *
+ * Liste paginée des memberships
+ *
+ * Retourne les memberships de l’organisation avec filtres (`status`) et pagination par curseur. Par défaut, tous les statuts (actifs, suspendus, révoqués).
+ */
 export type OrganizationMembershipsControllerListPathParams = NonNullable<
   O['OrganizationMembershipsController_list']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/memberships.
+ *
+ * Liste paginée des memberships
+ *
+ * Retourne les memberships de l’organisation avec filtres (`status`) et pagination par curseur. Par défaut, tous les statuts (actifs, suspendus, révoqués).
+ */
 export type OrganizationMembershipsControllerListResponse =
   O['OrganizationMembershipsController_list']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/organizations/{organizationId}/memberships/{membershipId}
+/**
+ * Paramètres de chemin de DELETE /v1/organizations/{organizationId}/memberships/{membershipId}.
+ *
+ * Révoquer un membership (terminal)
+ *
+ * Révoque définitivement le membership. Le dernier `org_owner` actif ne peut pas être révoqué (trigger DB → 409). Aucune réouverture possible après révocation.
+ */
 export type OrganizationMembershipsControllerRevokePathParams = NonNullable<
   O['OrganizationMembershipsController_revoke']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/organizations/{organizationId}/memberships/{membershipId}.
+ *
+ * Révoquer un membership (terminal)
+ *
+ * Révoque définitivement le membership. Le dernier `org_owner` actif ne peut pas être révoqué (trigger DB → 409). Aucune réouverture possible après révocation.
+ *
+ * Membership révoqué (status=revoked)
+ */
 export type OrganizationMembershipsControllerRevokeResponse =
   O['OrganizationMembershipsController_revoke']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/organizations/{organizationId}/memberships/{membershipId}
+/**
+ * Paramètres de chemin de PATCH /v1/organizations/{organizationId}/memberships/{membershipId}.
+ *
+ * Changer le statut d’un membership
+ *
+ * Bascule `active ↔ suspended` (réversible). Une révocation doit passer par `DELETE /:membershipId` (sémantique distincte, motif journalisé). `revoked` est terminal.
+ */
 export type OrganizationMembershipsControllerUpdateStatusPathParams = NonNullable<
   O['OrganizationMembershipsController_updateStatus']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/organizations/{organizationId}/memberships/{membershipId}.
+ *
+ * Changer le statut d’un membership
+ *
+ * Bascule `active ↔ suspended` (réversible). Une révocation doit passer par `DELETE /:membershipId` (sémantique distincte, motif journalisé). `revoked` est terminal.
+ */
 export type OrganizationMembershipsControllerUpdateStatusBody = NonNullable<
   O['OrganizationMembershipsController_updateStatus']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/organizations/{organizationId}/memberships/{membershipId}.
+ *
+ * Changer le statut d’un membership
+ *
+ * Bascule `active ↔ suspended` (réversible). Une révocation doit passer par `DELETE /:membershipId` (sémantique distincte, motif journalisé). `revoked` est terminal.
+ */
 export type OrganizationMembershipsControllerUpdateStatusResponse =
   O['OrganizationMembershipsController_updateStatus']['responses']['200']['content']['application/json'];
 
@@ -1600,120 +6078,416 @@ export type OrganizationMembershipsControllerUpdateStatusResponse =
 // OrganizationsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/organizations
+/**
+ * Corps JSON de la requête de POST /v1/organizations.
+ *
+ * Créer une organisation
+ *
+ * Crée une organisation contribuable et optionnellement un exercice fiscal initial pour l’année courante. Aucune permission requise — tout utilisateur authentifié peut créer sa propre organisation (il en devient propriétaire).
+ */
 export type OrganizationsControllerCreateBody = NonNullable<
   O['OrganizationsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations.
+ *
+ * Créer une organisation
+ *
+ * Crée une organisation contribuable et optionnellement un exercice fiscal initial pour l’année courante. Aucune permission requise — tout utilisateur authentifié peut créer sa propre organisation (il en devient propriétaire).
+ *
+ * Organisation créée (et exercice fiscal si demandé)
+ */
 export type OrganizationsControllerCreateResponse =
   O['OrganizationsController_create']['responses']['201']['content']['application/json'];
 
+// DELETE /v1/organizations/assets/{assetId}
+/**
+ * Paramètres de chemin de DELETE /v1/organizations/assets/{assetId}.
+ *
+ * Supprimer une image d’organisation
+ */
+export type OrganizationsControllerDeleteAssetPathParams = NonNullable<
+  O['OrganizationsController_deleteAsset']['parameters']['path']
+>;
+
 // GET /v1/organizations/{organizationId}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}.
+ *
+ * Détail d’une organisation
+ *
+ * Retourne le profil complet de l’organisation identifiée par `:organizationId` (profil fiscal + branding + marketplace). Un user ne peut lire que les organisations dont il est membre.
+ */
 export type OrganizationsControllerFindByIdPathParams = NonNullable<
   O['OrganizationsController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}.
+ *
+ * Détail d’une organisation
+ *
+ * Retourne le profil complet de l’organisation identifiée par `:organizationId` (profil fiscal + branding + marketplace). Un user ne peut lire que les organisations dont il est membre.
+ *
+ * Organisation retournée
+ */
 export type OrganizationsControllerFindByIdResponse =
   O['OrganizationsController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/organizations/marketplace/{slug}
+/**
+ * Paramètres de requête de GET /v1/organizations/marketplace/{slug}.
+ *
+ * Fiche publique d’une organisation publiée (marketplace)
+ *
+ * Retourne la fiche publique d’une organisation (branding, contact, thème, hero de connexion, catalogue optionnel). Aucune donnée fiscale exposée (anti-leak). Aucune authentification requise.
+ */
 export type OrganizationsControllerFindPublicBySlugQuery = NonNullable<
   O['OrganizationsController_findPublicBySlug']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/organizations/marketplace/{slug}.
+ *
+ * Fiche publique d’une organisation publiée (marketplace)
+ *
+ * Retourne la fiche publique d’une organisation (branding, contact, thème, hero de connexion, catalogue optionnel). Aucune donnée fiscale exposée (anti-leak). Aucune authentification requise.
+ */
 export type OrganizationsControllerFindPublicBySlugPathParams = NonNullable<
   O['OrganizationsController_findPublicBySlug']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/marketplace/{slug}.
+ *
+ * Fiche publique d’une organisation publiée (marketplace)
+ *
+ * Retourne la fiche publique d’une organisation (branding, contact, thème, hero de connexion, catalogue optionnel). Aucune donnée fiscale exposée (anti-leak). Aucune authentification requise.
+ *
+ * Fiche publique complète
+ */
 export type OrganizationsControllerFindPublicBySlugResponse =
   O['OrganizationsController_findPublicBySlug']['responses']['200']['content']['application/json'];
 
 // GET /v1/organizations/marketplace/{slug}/lookup
+/**
+ * Paramètres de chemin de GET /v1/organizations/marketplace/{slug}/lookup.
+ *
+ * Lookup ultra-léger d’une organisation publiée
+ *
+ * Retourne le branding minimal (logo, cover, thème, hero login, countryCode) pour les pages de connexion personnalisées. Payload < 1 KB. TTL cache HTTP recommandé : 60 s. Aucune authentification requise.
+ */
 export type OrganizationsControllerFindPublicBySlugForLookupPathParams = NonNullable<
   O['OrganizationsController_findPublicBySlugForLookup']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/marketplace/{slug}/lookup.
+ *
+ * Lookup ultra-léger d’une organisation publiée
+ *
+ * Retourne le branding minimal (logo, cover, thème, hero login, countryCode) pour les pages de connexion personnalisées. Payload < 1 KB. TTL cache HTTP recommandé : 60 s. Aucune authentification requise.
+ *
+ * Branding minimal de l’organisation
+ */
 export type OrganizationsControllerFindPublicBySlugForLookupResponse =
   O['OrganizationsController_findPublicBySlugForLookup']['responses']['200']['content']['application/json'];
 
 // GET /v1/organizations/marketplace
+/**
+ * Paramètres de requête de GET /v1/organizations/marketplace.
+ *
+ * Liste publique des organisations publiées (marketplace)
+ *
+ * Liste paginée des organisations rendues publiques. Tri marketplace (is_featured DESC, sort_order ASC, id ASC). Aucune authentification requise — lecture via v_public_organizations (filtre déjà is_marketplace_public = TRUE AND closed_at IS NULL).
+ */
 export type OrganizationsControllerListPublicQuery = NonNullable<
   O['OrganizationsController_listPublic']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/marketplace.
+ *
+ * Liste publique des organisations publiées (marketplace)
+ *
+ * Liste paginée des organisations rendues publiques. Tri marketplace (is_featured DESC, sort_order ASC, id ASC). Aucune authentification requise — lecture via v_public_organizations (filtre déjà is_marketplace_public = TRUE AND closed_at IS NULL).
+ *
+ * Liste paginée des organisations publiées
+ */
 export type OrganizationsControllerListPublicResponse =
   O['OrganizationsController_listPublic']['responses']['200']['content']['application/json'];
 
 // POST /v1/organizations/{organizationId}/publish
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/publish.
+ *
+ * Publie l’organisation dans la marketplace
+ *
+ * Publie l’organisation dans la marketplace publique avec un slug URL-safe. Le slug devient l’identifiant public de l’org (`<slug>.guc.cm`, `/marketplace/<slug>`, `/login/<slug>`). Idempotent — re-publier avec le même slug = no-op. Un slug déjà pris par une autre org active → 409.
+ */
 export type OrganizationsControllerPublishMarketplacePathParams = NonNullable<
   O['OrganizationsController_publishMarketplace']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/publish.
+ *
+ * Publie l’organisation dans la marketplace
+ *
+ * Publie l’organisation dans la marketplace publique avec un slug URL-safe. Le slug devient l’identifiant public de l’org (`<slug>.guc.cm`, `/marketplace/<slug>`, `/login/<slug>`). Idempotent — re-publier avec le même slug = no-op. Un slug déjà pris par une autre org active → 409.
+ */
 export type OrganizationsControllerPublishMarketplaceBody = NonNullable<
   O['OrganizationsController_publishMarketplace']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/organizations/{organizationId}/publish.
+ *
+ * Publie l’organisation dans la marketplace
+ *
+ * Publie l’organisation dans la marketplace publique avec un slug URL-safe. Le slug devient l’identifiant public de l’org (`<slug>.guc.cm`, `/marketplace/<slug>`, `/login/<slug>`). Idempotent — re-publier avec le même slug = no-op. Un slug déjà pris par une autre org active → 409.
+ *
+ * Organisation publiée (état final)
+ */
 export type OrganizationsControllerPublishMarketplaceResponse =
   O['OrganizationsController_publishMarketplace']['responses']['200']['content']['application/json'];
 
+// PUT /v1/organizations/assets/{assetId}
+/**
+ * Paramètres de chemin de PUT /v1/organizations/assets/{assetId}.
+ *
+ * Remplacer une image d’organisation
+ */
+export type OrganizationsControllerReplaceAssetPathParams = NonNullable<
+  O['OrganizationsController_replaceAsset']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de PUT /v1/organizations/assets/{assetId}.
+ *
+ * Remplacer une image d’organisation
+ */
+export type OrganizationsControllerReplaceAssetResponse =
+  O['OrganizationsController_replaceAsset']['responses']['200']['content']['application/json'];
+
 // DELETE /v1/organizations/{organizationId}
+/**
+ * Paramètres de chemin de DELETE /v1/organizations/{organizationId}.
+ *
+ * Fermeture logique (soft-close)
+ *
+ * Ferme définitivement l’organisation. Cascade sur les identifiants et les invitations pending. Aucune réouverture n’est supportée. Le motif (optionnel) est persisté dans `closed_reason` et journalisé dans `audit_events`.
+ */
 export type OrganizationsControllerSoftClosePathParams = NonNullable<
   O['OrganizationsController_softClose']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de DELETE /v1/organizations/{organizationId}.
+ *
+ * Fermeture logique (soft-close)
+ *
+ * Ferme définitivement l’organisation. Cascade sur les identifiants et les invitations pending. Aucune réouverture n’est supportée. Le motif (optionnel) est persisté dans `closed_reason` et journalisé dans `audit_events`.
+ */
 export type OrganizationsControllerSoftCloseBody = NonNullable<
   O['OrganizationsController_softClose']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/organizations/{organizationId}.
+ *
+ * Fermeture logique (soft-close)
+ *
+ * Ferme définitivement l’organisation. Cascade sur les identifiants et les invitations pending. Aucune réouverture n’est supportée. Le motif (optionnel) est persisté dans `closed_reason` et journalisé dans `audit_events`.
+ *
+ * Organisation fermée
+ */
 export type OrganizationsControllerSoftCloseResponse =
   O['OrganizationsController_softClose']['responses']['200']['content']['application/json'];
 
 // POST /v1/organizations/{organizationId}/unpublish
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/unpublish.
+ *
+ * Dépublie l’organisation de la marketplace
+ *
+ * Retire l’organisation de la marketplace publique. Le slug est conservé (l’org peut re-publier avec le même slug). La curation (isFeatured, sortOrder) est préservée. Idempotent — no-op 200 sur org déjà dépubliée.
+ */
 export type OrganizationsControllerUnpublishMarketplacePathParams = NonNullable<
   O['OrganizationsController_unpublishMarketplace']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/unpublish.
+ *
+ * Dépublie l’organisation de la marketplace
+ *
+ * Retire l’organisation de la marketplace publique. Le slug est conservé (l’org peut re-publier avec le même slug). La curation (isFeatured, sortOrder) est préservée. Idempotent — no-op 200 sur org déjà dépubliée.
+ */
 export type OrganizationsControllerUnpublishMarketplaceBody = NonNullable<
   O['OrganizationsController_unpublishMarketplace']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/organizations/{organizationId}/unpublish.
+ *
+ * Dépublie l’organisation de la marketplace
+ *
+ * Retire l’organisation de la marketplace publique. Le slug est conservé (l’org peut re-publier avec le même slug). La curation (isFeatured, sortOrder) est préservée. Idempotent — no-op 200 sur org déjà dépubliée.
+ *
+ * Organisation dépubliée (état final)
+ */
 export type OrganizationsControllerUnpublishMarketplaceResponse =
   O['OrganizationsController_unpublishMarketplace']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/organizations/{organizationId}
+/**
+ * Paramètres de chemin de PATCH /v1/organizations/{organizationId}.
+ *
+ * Mise à jour partielle du profil fiscal
+ *
+ * Met à jour les champs du profil fiscal modifiables. Les champs `kind`, `countryCode` et `baseCurrency` sont immuables après création et rejetés par le schéma Zod.
+ */
 export type OrganizationsControllerUpdatePathParams = NonNullable<
   O['OrganizationsController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/organizations/{organizationId}.
+ *
+ * Mise à jour partielle du profil fiscal
+ *
+ * Met à jour les champs du profil fiscal modifiables. Les champs `kind`, `countryCode` et `baseCurrency` sont immuables après création et rejetés par le schéma Zod.
+ */
 export type OrganizationsControllerUpdateBody = NonNullable<
   O['OrganizationsController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/organizations/{organizationId}.
+ *
+ * Mise à jour partielle du profil fiscal
+ *
+ * Met à jour les champs du profil fiscal modifiables. Les champs `kind`, `countryCode` et `baseCurrency` sont immuables après création et rejetés par le schéma Zod.
+ *
+ * Organisation mise à jour
+ */
 export type OrganizationsControllerUpdateResponse =
   O['OrganizationsController_update']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/organizations/{organizationId}/branding
+/**
+ * Paramètres de chemin de PATCH /v1/organizations/{organizationId}/branding.
+ *
+ * Mise à jour du branding et de la marketplace
+ *
+ * Met à jour les champs de branding (logo, cover, thème, hero de connexion) et le slug URL-safe. Les images utilisent les URLs publiques Supabase Storage ; le site web doit être HTTPS. Retirer le slug d’une org publiée est interdit (400).
+ */
 export type OrganizationsControllerUpdateBrandingPathParams = NonNullable<
   O['OrganizationsController_updateBranding']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/organizations/{organizationId}/branding.
+ *
+ * Mise à jour du branding et de la marketplace
+ *
+ * Met à jour les champs de branding (logo, cover, thème, hero de connexion) et le slug URL-safe. Les images utilisent les URLs publiques Supabase Storage ; le site web doit être HTTPS. Retirer le slug d’une org publiée est interdit (400).
+ */
 export type OrganizationsControllerUpdateBrandingBody = NonNullable<
   O['OrganizationsController_updateBranding']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/organizations/{organizationId}/branding.
+ *
+ * Mise à jour du branding et de la marketplace
+ *
+ * Met à jour les champs de branding (logo, cover, thème, hero de connexion) et le slug URL-safe. Les images utilisent les URLs publiques Supabase Storage ; le site web doit être HTTPS. Retirer le slug d’une org publiée est interdit (400).
+ *
+ * Branding mis à jour
+ */
 export type OrganizationsControllerUpdateBrandingResponse =
   O['OrganizationsController_updateBranding']['responses']['200']['content']['application/json'];
+
+// POST /v1/organizations/assets
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations/assets.
+ *
+ * Téléverser une image d’organisation
+ *
+ * Accepte PNG, JPEG et WebP valides (5 Mo maximum). Le fichier est stocké dans le bucket public dédié aux images d’organisation. L’URL retournée est une URL directe de Supabase Storage.
+ */
+export type OrganizationsControllerUploadAssetResponse =
+  O['OrganizationsController_uploadAsset']['responses']['201']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // OrganizationVerificationsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/organizations/{organizationId}/verifications
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/verifications.
+ *
+ * Enregistrer une vérification (append-only)
+ *
+ * Ajoute une ligne dans l’historique des vérifications. `checkedBy` est déduit de `source` par le service (`manual_review` → user authentifié, `integration` → null). Aucune mise à jour ni suppression possible (trigger append-only).
+ */
 export type OrganizationVerificationsControllerCreatePathParams = NonNullable<
   O['OrganizationVerificationsController_create']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/verifications.
+ *
+ * Enregistrer une vérification (append-only)
+ *
+ * Ajoute une ligne dans l’historique des vérifications. `checkedBy` est déduit de `source` par le service (`manual_review` → user authentifié, `integration` → null). Aucune mise à jour ni suppression possible (trigger append-only).
+ */
 export type OrganizationVerificationsControllerCreateBody = NonNullable<
   O['OrganizationVerificationsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations/{organizationId}/verifications.
+ *
+ * Enregistrer une vérification (append-only)
+ *
+ * Ajoute une ligne dans l’historique des vérifications. `checkedBy` est déduit de `source` par le service (`manual_review` → user authentifié, `integration` → null). Aucune mise à jour ni suppression possible (trigger append-only).
+ */
 export type OrganizationVerificationsControllerCreateResponse =
   O['OrganizationVerificationsController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/organizations/{organizationId}/verifications/latest/{checkType}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/verifications/latest/{checkType}.
+ *
+ * Dernière vérification d’un type donné
+ *
+ * Retourne la vérification la plus récente pour le `checkType` spécifié. Utilisé par les widgets de statut du tableau de bord (« dernière vérification NIU », etc.). 404 si aucune vérification de ce type n’existe encore.
+ */
 export type OrganizationVerificationsControllerFindLatestByTypePathParams = NonNullable<
   O['OrganizationVerificationsController_findLatestByType']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/verifications/latest/{checkType}.
+ *
+ * Dernière vérification d’un type donné
+ *
+ * Retourne la vérification la plus récente pour le `checkType` spécifié. Utilisé par les widgets de statut du tableau de bord (« dernière vérification NIU », etc.). 404 si aucune vérification de ce type n’existe encore.
+ */
 export type OrganizationVerificationsControllerFindLatestByTypeResponse =
   O['OrganizationVerificationsController_findLatestByType']['responses']['200']['content']['application/json'];
 
 // GET /v1/organizations/{organizationId}/verifications
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/verifications.
+ *
+ * Liste des vérifications (paginée)
+ *
+ * Retourne l’historique complet des vérifications de l’organisation avec filtres (`checkType`, `result`) et pagination par curseur. Les plus récentes en tête.
+ */
 export type OrganizationVerificationsControllerListQuery = NonNullable<
   O['OrganizationVerificationsController_list']['parameters']['query']
 >;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/verifications.
+ *
+ * Liste des vérifications (paginée)
+ *
+ * Retourne l’historique complet des vérifications de l’organisation avec filtres (`checkType`, `result`) et pagination par curseur. Les plus récentes en tête.
+ */
 export type OrganizationVerificationsControllerListPathParams = NonNullable<
   O['OrganizationVerificationsController_list']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/verifications.
+ *
+ * Liste des vérifications (paginée)
+ *
+ * Retourne l’historique complet des vérifications de l’organisation avec filtres (`checkType`, `result`) et pagination par curseur. Les plus récentes en tête.
+ */
 export type OrganizationVerificationsControllerListResponse =
   O['OrganizationVerificationsController_list']['responses']['200']['content']['application/json'];
 
@@ -1721,42 +6495,121 @@ export type OrganizationVerificationsControllerListResponse =
 // PermissionsController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/access/permissions/catalog
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/permissions/catalog.
+ *
+ * Catalogue complet des permissions
+ *
+ * Retourne les 36 permissions actuelles (ou plus après ajout de features) sans pagination, triées par `code ASC`. Utilisé par le frontend pour construire l’UI de gestion des rôles.
+ *
+ * Catalogue complet
+ */
 export type PermissionsControllerCatalogResponse =
   O['PermissionsController_catalog']['responses']['200']['content']['application/json'];
 
 // POST /v1/access/permissions
+/**
+ * Corps JSON de la requête de POST /v1/access/permissions.
+ *
+ * Créer une permission (admin plateforme)
+ *
+ * Ajoute une permission au catalogue. Convention : préfixe `platform.` → `scopeKind=platform`, sinon `scopeKind=organization`. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
+ */
 export type PermissionsControllerCreateBody = NonNullable<
   O['PermissionsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/access/permissions.
+ *
+ * Créer une permission (admin plateforme)
+ *
+ * Ajoute une permission au catalogue. Convention : préfixe `platform.` → `scopeKind=platform`, sinon `scopeKind=organization`. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
+ */
 export type PermissionsControllerCreateResponse =
   O['PermissionsController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/access/permissions/{code}
+/**
+ * Paramètres de chemin de DELETE /v1/access/permissions/{code}.
+ *
+ * Supprimer une permission (admin plateforme)
+ *
+ * Supprime une permission du catalogue. Échoue (409) si elle est encore référencée par au moins un rôle. Requiert un rôle plateforme actif.
+ */
 export type PermissionsControllerDeletePathParams = NonNullable<
   O['PermissionsController_delete']['parameters']['path']
 >;
 
 // GET /v1/access/permissions/{code}
+/**
+ * Paramètres de chemin de GET /v1/access/permissions/{code}.
+ *
+ * Détail d’une permission
+ *
+ * Retourne la permission identifiée par `:code` (format `domaine.verbe`, ex. `organization.read`).
+ */
 export type PermissionsControllerFindByCodePathParams = NonNullable<
   O['PermissionsController_findByCode']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/permissions/{code}.
+ *
+ * Détail d’une permission
+ *
+ * Retourne la permission identifiée par `:code` (format `domaine.verbe`, ex. `organization.read`).
+ */
 export type PermissionsControllerFindByCodeResponse =
   O['PermissionsController_findByCode']['responses']['200']['content']['application/json'];
 
 // GET /v1/access/permissions
+/**
+ * Paramètres de requête de GET /v1/access/permissions.
+ *
+ * Liste paginée des permissions
+ *
+ * Retourne le catalogue de permissions avec filtres (`scopeKind`, `q`) et pagination keyset. Tri : `code ASC`. Endpoint authentifié — toute session valide suffit.
+ */
 export type PermissionsControllerListQuery = NonNullable<
   O['PermissionsController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/permissions.
+ *
+ * Liste paginée des permissions
+ *
+ * Retourne le catalogue de permissions avec filtres (`scopeKind`, `q`) et pagination keyset. Tri : `code ASC`. Endpoint authentifié — toute session valide suffit.
+ */
 export type PermissionsControllerListResponse =
   O['PermissionsController_list']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/access/permissions/{code}
+/**
+ * Paramètres de chemin de PATCH /v1/access/permissions/{code}.
+ *
+ * Mettre à jour une permission (admin plateforme)
+ *
+ * Met à jour la description d’une permission. Le `code` et le `scopeKind` sont immuables. Requiert un rôle plateforme actif.
+ */
 export type PermissionsControllerUpdatePathParams = NonNullable<
   O['PermissionsController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/access/permissions/{code}.
+ *
+ * Mettre à jour une permission (admin plateforme)
+ *
+ * Met à jour la description d’une permission. Le `code` et le `scopeKind` sont immuables. Requiert un rôle plateforme actif.
+ */
 export type PermissionsControllerUpdateBody = NonNullable<
   O['PermissionsController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/access/permissions/{code}.
+ *
+ * Mettre à jour une permission (admin plateforme)
+ *
+ * Met à jour la description d’une permission. Le `code` et le `scopeKind` sont immuables. Requiert un rôle plateforme actif.
+ */
 export type PermissionsControllerUpdateResponse =
   O['PermissionsController_update']['responses']['200']['content']['application/json'];
 
@@ -1764,29 +6617,91 @@ export type PermissionsControllerUpdateResponse =
 // PlatformOrganizationsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/platform/organizations/{id}/marketplace/unpublish
+/**
+ * Paramètres de chemin de POST /v1/platform/organizations/{id}/marketplace/unpublish.
+ *
+ * Retire une organisation de la marketplace (force unpublish, motif obligatoire)
+ *
+ * Retire une organisation de la marketplace publique avec un motif obligatoire tracé dans l'audit. Action RÉVERSIBLE (slug conservé, l'org peut re-publier). Idempotent — no-op 200 sur org déjà dépubliée, audit écrit quand même. Réservé aux rôles plateforme disposant de `platform.manage_marketplace`.
+ */
 export type PlatformOrganizationsControllerForceUnpublishPathParams = NonNullable<
   O['PlatformOrganizationsController_forceUnpublish']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/platform/organizations/{id}/marketplace/unpublish.
+ *
+ * Retire une organisation de la marketplace (force unpublish, motif obligatoire)
+ *
+ * Retire une organisation de la marketplace publique avec un motif obligatoire tracé dans l'audit. Action RÉVERSIBLE (slug conservé, l'org peut re-publier). Idempotent — no-op 200 sur org déjà dépubliée, audit écrit quand même. Réservé aux rôles plateforme disposant de `platform.manage_marketplace`.
+ */
 export type PlatformOrganizationsControllerForceUnpublishBody = NonNullable<
   O['PlatformOrganizationsController_forceUnpublish']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/organizations/{id}/marketplace/unpublish.
+ *
+ * Retire une organisation de la marketplace (force unpublish, motif obligatoire)
+ *
+ * Retire une organisation de la marketplace publique avec un motif obligatoire tracé dans l'audit. Action RÉVERSIBLE (slug conservé, l'org peut re-publier). Idempotent — no-op 200 sur org déjà dépubliée, audit écrit quand même. Réservé aux rôles plateforme disposant de `platform.manage_marketplace`.
+ *
+ * Organisation retirée (DTO admin complet, `isMarketplacePublic: false`)
+ */
 export type PlatformOrganizationsControllerForceUnpublishResponse =
   O['PlatformOrganizationsController_forceUnpublish']['responses']['200']['content']['application/json'];
 
 // GET /v1/platform/organizations
+/**
+ * Paramètres de requête de GET /v1/platform/organizations.
+ *
+ * Liste globale des organisations (admin plateforme)
+ *
+ * Retourne toutes les organisations de la plateforme avec filtres fiscaux (kind, verificationStatus, countryCode) ET filtres de curation (isPublished, isFeatured) + pagination keyset. Réservé aux rôles plateforme actifs disposant de `platform.manage_users` ET `platform.manage_marketplace`.
+ */
 export type PlatformOrganizationsControllerListQuery = NonNullable<
   O['PlatformOrganizationsController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/organizations.
+ *
+ * Liste globale des organisations (admin plateforme)
+ *
+ * Retourne toutes les organisations de la plateforme avec filtres fiscaux (kind, verificationStatus, countryCode) ET filtres de curation (isPublished, isFeatured) + pagination keyset. Réservé aux rôles plateforme actifs disposant de `platform.manage_users` ET `platform.manage_marketplace`.
+ *
+ * Liste paginée
+ */
 export type PlatformOrganizationsControllerListResponse =
   O['PlatformOrganizationsController_list']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/platform/organizations/{id}/marketplace/feature
+/**
+ * Paramètres de chemin de PATCH /v1/platform/organizations/{id}/marketplace/feature.
+ *
+ * Met à jour la curation éditoriale d'une organisation
+ *
+ * Met à jour `isFeatured` et/ou `sortOrder` d'une organisation. Réservé aux rôles plateforme disposant de `platform.manage_marketplace`. Fonctionne sur org non publiée / fermée (flags stockés, effet à la prochaine publication). Idempotent — no-op 200 sur état identique, audit écrit quand même.
+ */
 export type PlatformOrganizationsControllerUpdateFeaturePathParams = NonNullable<
   O['PlatformOrganizationsController_updateFeature']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/organizations/{id}/marketplace/feature.
+ *
+ * Met à jour la curation éditoriale d'une organisation
+ *
+ * Met à jour `isFeatured` et/ou `sortOrder` d'une organisation. Réservé aux rôles plateforme disposant de `platform.manage_marketplace`. Fonctionne sur org non publiée / fermée (flags stockés, effet à la prochaine publication). Idempotent — no-op 200 sur état identique, audit écrit quand même.
+ */
 export type PlatformOrganizationsControllerUpdateFeatureBody = NonNullable<
   O['PlatformOrganizationsController_updateFeature']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/organizations/{id}/marketplace/feature.
+ *
+ * Met à jour la curation éditoriale d'une organisation
+ *
+ * Met à jour `isFeatured` et/ou `sortOrder` d'une organisation. Réservé aux rôles plateforme disposant de `platform.manage_marketplace`. Fonctionne sur org non publiée / fermée (flags stockés, effet à la prochaine publication). Idempotent — no-op 200 sur état identique, audit écrit quand même.
+ *
+ * Organisation mise à jour (DTO admin complet)
+ */
 export type PlatformOrganizationsControllerUpdateFeatureResponse =
   O['PlatformOrganizationsController_updateFeature']['responses']['200']['content']['application/json'];
 
@@ -1794,33 +6709,98 @@ export type PlatformOrganizationsControllerUpdateFeatureResponse =
 // PlatformRoleAssignmentsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/access/platform-roles
+/**
+ * Corps JSON de la requête de POST /v1/access/platform-roles.
+ *
+ * Attribuer un rôle plateforme (admin plateforme)
+ *
+ * Attribue un rôle plateforme à un utilisateur. Si une assignation active existe déjà pour ce couple (userId, roleId), elle est révoquée puis remplacée (append-only : l’ancienne reste en base pour l’audit). Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.
+ */
 export type PlatformRoleAssignmentsControllerCreateBody = NonNullable<
   O['PlatformRoleAssignmentsController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/access/platform-roles.
+ *
+ * Attribuer un rôle plateforme (admin plateforme)
+ *
+ * Attribue un rôle plateforme à un utilisateur. Si une assignation active existe déjà pour ce couple (userId, roleId), elle est révoquée puis remplacée (append-only : l’ancienne reste en base pour l’audit). Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.
+ */
 export type PlatformRoleAssignmentsControllerCreateResponse =
   O['PlatformRoleAssignmentsController_create']['responses']['201']['content']['application/json'];
 
 // GET /v1/access/platform-roles/{id}
+/**
+ * Paramètres de chemin de GET /v1/access/platform-roles/{id}.
+ *
+ * Détail d’une assignation plateforme
+ *
+ * Retourne l’assignation identifiée par `:id` (active ou révoquée — l’historique est lisible). `PlatformRoleGuard`-only.
+ */
 export type PlatformRoleAssignmentsControllerFindByIdPathParams = NonNullable<
   O['PlatformRoleAssignmentsController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/platform-roles/{id}.
+ *
+ * Détail d’une assignation plateforme
+ *
+ * Retourne l’assignation identifiée par `:id` (active ou révoquée — l’historique est lisible). `PlatformRoleGuard`-only.
+ */
 export type PlatformRoleAssignmentsControllerFindByIdResponse =
   O['PlatformRoleAssignmentsController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/access/platform-roles
+/**
+ * Paramètres de requête de GET /v1/access/platform-roles.
+ *
+ * Liste paginée des assignations plateforme
+ *
+ * Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.
+ */
 export type PlatformRoleAssignmentsControllerListQuery = NonNullable<
   O['PlatformRoleAssignmentsController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/platform-roles.
+ *
+ * Liste paginée des assignations plateforme
+ *
+ * Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.
+ */
 export type PlatformRoleAssignmentsControllerListResponse =
   O['PlatformRoleAssignmentsController_list']['responses']['200']['content']['application/json'];
 
 // DELETE /v1/access/platform-roles/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/access/platform-roles/{id}.
+ *
+ * Révoquer une assignation plateforme (admin plateforme)
+ *
+ * Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.
+ */
 export type PlatformRoleAssignmentsControllerRevokePathParams = NonNullable<
   O['PlatformRoleAssignmentsController_revoke']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de DELETE /v1/access/platform-roles/{id}.
+ *
+ * Révoquer une assignation plateforme (admin plateforme)
+ *
+ * Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.
+ */
 export type PlatformRoleAssignmentsControllerRevokeBody = NonNullable<
   O['PlatformRoleAssignmentsController_revoke']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/access/platform-roles/{id}.
+ *
+ * Révoquer une assignation plateforme (admin plateforme)
+ *
+ * Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.
+ *
+ * Assignation révoquée (row avec revokedAt renseigné)
+ */
 export type PlatformRoleAssignmentsControllerRevokeResponse =
   O['PlatformRoleAssignmentsController_revoke']['responses']['200']['content']['application/json'];
 
@@ -1828,46 +6808,139 @@ export type PlatformRoleAssignmentsControllerRevokeResponse =
 // PlatformUsersController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/platform/users/{id}/anonymize
+/**
+ * Paramètres de chemin de POST /v1/platform/users/{id}/anonymize.
+ *
+ * Anonymisation RGPD (irréversible)
+ *
+ * Efface toutes les données personnelles et passe le statut à `anonymized`. Opération idempotente si déjà anonymisé.
+ */
 export type PlatformUsersControllerAnonymizePathParams = NonNullable<
   O['PlatformUsersController_anonymize']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/platform/users/{id}/anonymize.
+ *
+ * Anonymisation RGPD (irréversible)
+ *
+ * Efface toutes les données personnelles et passe le statut à `anonymized`. Opération idempotente si déjà anonymisé.
+ */
 export type PlatformUsersControllerAnonymizeBody = NonNullable<
   O['PlatformUsersController_anonymize']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/users/{id}/anonymize.
+ *
+ * Anonymisation RGPD (irréversible)
+ *
+ * Efface toutes les données personnelles et passe le statut à `anonymized`. Opération idempotente si déjà anonymisé.
+ */
 export type PlatformUsersControllerAnonymizeResponse =
   O['PlatformUsersController_anonymize']['responses']['200']['content']['application/json'];
 
 // POST /v1/platform/users/{id}/status
+/**
+ * Paramètres de chemin de POST /v1/platform/users/{id}/status.
+ *
+ * Changement de statut d'un utilisateur
+ *
+ * Transitions autorisées : pending_verification→active/locked/disabled, active→locked/disabled, locked→active/disabled, disabled→active, anonymized→(aucune). Motif journalisé dans `audit_events`.
+ */
 export type PlatformUsersControllerChangeStatusPathParams = NonNullable<
   O['PlatformUsersController_changeStatus']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/platform/users/{id}/status.
+ *
+ * Changement de statut d'un utilisateur
+ *
+ * Transitions autorisées : pending_verification→active/locked/disabled, active→locked/disabled, locked→active/disabled, disabled→active, anonymized→(aucune). Motif journalisé dans `audit_events`.
+ */
 export type PlatformUsersControllerChangeStatusBody = NonNullable<
   O['PlatformUsersController_changeStatus']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/users/{id}/status.
+ *
+ * Changement de statut d'un utilisateur
+ *
+ * Transitions autorisées : pending_verification→active/locked/disabled, active→locked/disabled, locked→active/disabled, disabled→active, anonymized→(aucune). Motif journalisé dans `audit_events`.
+ */
 export type PlatformUsersControllerChangeStatusResponse =
   O['PlatformUsersController_changeStatus']['responses']['200']['content']['application/json'];
 
 // GET /v1/platform/users/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/users/{id}.
+ *
+ * Détail d'un utilisateur
+ *
+ * Retourne la fiche complète d'un utilisateur (sans champ sensible).
+ */
 export type PlatformUsersControllerGetPathParams = NonNullable<
   O['PlatformUsersController_get']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/users/{id}.
+ *
+ * Détail d'un utilisateur
+ *
+ * Retourne la fiche complète d'un utilisateur (sans champ sensible).
+ */
 export type PlatformUsersControllerGetResponse =
   O['PlatformUsersController_get']['responses']['200']['content']['application/json'];
 
 // GET /v1/platform/users
+/**
+ * Paramètres de requête de GET /v1/platform/users.
+ *
+ * Liste paginée des utilisateurs
+ *
+ * Retourne les utilisateurs de la plateforme avec filtres et pagination par curseur. Les utilisateurs ne sont pas scopés par organisation : `users` est une table plateforme.
+ */
 export type PlatformUsersControllerListQuery = NonNullable<
   O['PlatformUsersController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/users.
+ *
+ * Liste paginée des utilisateurs
+ *
+ * Retourne les utilisateurs de la plateforme avec filtres et pagination par curseur. Les utilisateurs ne sont pas scopés par organisation : `users` est une table plateforme.
+ *
+ * Liste paginée
+ */
 export type PlatformUsersControllerListResponse =
   O['PlatformUsersController_list']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/platform/users/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/users/{id}.
+ *
+ * Mise à jour d'un utilisateur
+ *
+ * Met à jour `fullName`, `email`, `phoneE164` ou `locale`. Modifier l'email ou le téléphone efface leur vérification.
+ */
 export type PlatformUsersControllerUpdatePathParams = NonNullable<
   O['PlatformUsersController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/users/{id}.
+ *
+ * Mise à jour d'un utilisateur
+ *
+ * Met à jour `fullName`, `email`, `phoneE164` ou `locale`. Modifier l'email ou le téléphone efface leur vérification.
+ */
 export type PlatformUsersControllerUpdateBody = NonNullable<
   O['PlatformUsersController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/users/{id}.
+ *
+ * Mise à jour d'un utilisateur
+ *
+ * Met à jour `fullName`, `email`, `phoneE164` ou `locale`. Modifier l'email ou le téléphone efface leur vérification.
+ */
 export type PlatformUsersControllerUpdateResponse =
   O['PlatformUsersController_update']['responses']['200']['content']['application/json'];
 
@@ -1875,16 +6948,48 @@ export type PlatformUsersControllerUpdateResponse =
 // ProductTypesController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/marketplace/product-types/{code}
+/**
+ * Paramètres de chemin de GET /v1/marketplace/product-types/{code}.
+ *
+ * Détail d’un type de produit (par code)
+ *
+ * Retourne le type identifié par `:code`. Inclut les types désactivés (articles historiques). Le code est une string snake_case, PAS un UUID. Aucune authentification requise.
+ */
 export type ProductTypesControllerFindByCodePathParams = NonNullable<
   O['ProductTypesController_findByCode']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/product-types/{code}.
+ *
+ * Détail d’un type de produit (par code)
+ *
+ * Retourne le type identifié par `:code`. Inclut les types désactivés (articles historiques). Le code est une string snake_case, PAS un UUID. Aucune authentification requise.
+ *
+ * Type de produit retourné
+ */
 export type ProductTypesControllerFindByCodeResponse =
   O['ProductTypesController_findByCode']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/product-types
+/**
+ * Paramètres de requête de GET /v1/marketplace/product-types.
+ *
+ * Lister les types de produits (référentiel global)
+ *
+ * Retourne les types de produits disponibles (28 rows stables, seed migration 0018). Pagination simple `limit` + `offset`. Tri déterministe `(sort_order ASC, code ASC)`. `isActive` absent → actifs seulement (default applicatif). Aucune authentification requise.
+ */
 export type ProductTypesControllerListQuery = NonNullable<
   O['ProductTypesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/product-types.
+ *
+ * Lister les types de produits (référentiel global)
+ *
+ * Retourne les types de produits disponibles (28 rows stables, seed migration 0018). Pagination simple `limit` + `offset`. Tri déterministe `(sort_order ASC, code ASC)`. `isActive` absent → actifs seulement (default applicatif). Aucune authentification requise.
+ *
+ * Liste paginée des types de produits
+ */
 export type ProductTypesControllerListResponse =
   O['ProductTypesController_list']['responses']['200']['content']['application/json'];
 
@@ -1892,9 +6997,25 @@ export type ProductTypesControllerListResponse =
 // RolePermissionsController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/access/roles/{roleId}/permissions
+/**
+ * Paramètres de chemin de GET /v1/access/roles/{roleId}/permissions.
+ *
+ * Permissions d’un rôle
+ *
+ * Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. La modification se fait via PUT /v1/access/roles/:id/permissions (rôle custom uniquement — les rôles système sont immuables).
+ */
 export type RolePermissionsControllerListByRolePathParams = NonNullable<
   O['RolePermissionsController_listByRole']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/roles/{roleId}/permissions.
+ *
+ * Permissions d’un rôle
+ *
+ * Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. La modification se fait via PUT /v1/access/roles/:id/permissions (rôle custom uniquement — les rôles système sont immuables).
+ *
+ * Codes de permission du rôle (triés alphabétiquement)
+ */
 export type RolePermissionsControllerListByRoleResponse =
   O['RolePermissionsController_listByRole']['responses']['200']['content']['application/json'];
 
@@ -1902,96 +7023,297 @@ export type RolePermissionsControllerListByRoleResponse =
 // RolesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/access/roles
+/**
+ * Corps JSON de la requête de POST /v1/access/roles.
+ *
+ * Créer un rôle (admin plateforme)
+ *
+ * Crée un rôle système (`isSystem=true`) ou un rôle custom pour n’importe quelle organisation. La convention `platform.*` → `scopeKind=platform` est vérifiée par Zod. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
+ */
 export type RolesControllerCreateBody = NonNullable<
   O['RolesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/access/roles.
+ *
+ * Créer un rôle (admin plateforme)
+ *
+ * Crée un rôle système (`isSystem=true`) ou un rôle custom pour n’importe quelle organisation. La convention `platform.*` → `scopeKind=platform` est vérifiée par Zod. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
+ */
 export type RolesControllerCreateResponse =
   O['RolesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/access/roles/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/access/roles/{id}.
+ *
+ * Supprimer un rôle custom (admin plateforme)
+ *
+ * Supprime définitivement un rôle custom. Les rôles système sont immuables → 409. Échoue (409) si le rôle est référencé par un member, une invitation ou une assignation plateforme. Requiert un rôle plateforme actif.
+ */
 export type RolesControllerDeletePathParams = NonNullable<
   O['RolesController_delete']['parameters']['path']
 >;
 
 // GET /v1/access/roles/{id}
+/**
+ * Paramètres de chemin de GET /v1/access/roles/{id}.
+ *
+ * Détail d’un rôle
+ *
+ * Retourne le rôle identifié par son UUID (système ou custom).
+ */
 export type RolesControllerFindByIdPathParams = NonNullable<
   O['RolesController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/roles/{id}.
+ *
+ * Détail d’un rôle
+ *
+ * Retourne le rôle identifié par son UUID (système ou custom).
+ */
 export type RolesControllerFindByIdResponse =
   O['RolesController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/access/roles
+/**
+ * Paramètres de requête de GET /v1/access/roles.
+ *
+ * Liste paginée des rôles
+ *
+ * Retourne les rôles (système + custom) avec filtres (`scopeKind`, `organizationId`, `isSystem`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
+ */
 export type RolesControllerListQuery = NonNullable<
   O['RolesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/roles.
+ *
+ * Liste paginée des rôles
+ *
+ * Retourne les rôles (système + custom) avec filtres (`scopeKind`, `organizationId`, `isSystem`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
+ */
 export type RolesControllerListResponse =
   O['RolesController_list']['responses']['200']['content']['application/json'];
 
 // GET /v1/access/roles/org/{organizationId}
+/**
+ * Paramètres de chemin de GET /v1/access/roles/org/{organizationId}.
+ *
+ * Rôles custom d’une organisation
+ *
+ * Retourne les rôles custom (`is_system = FALSE`) créés par une organisation donnée, triés par `code ASC`. Pas de pagination (< 20 rôles par org typique).
+ */
 export type RolesControllerListCustomPathParams = NonNullable<
   O['RolesController_listCustom']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/roles/org/{organizationId}.
+ *
+ * Rôles custom d’une organisation
+ *
+ * Retourne les rôles custom (`is_system = FALSE`) créés par une organisation donnée, triés par `code ASC`. Pas de pagination (< 20 rôles par org typique).
+ */
 export type RolesControllerListCustomResponse =
   O['RolesController_listCustom']['responses']['200']['content']['application/json'];
 
 // GET /v1/access/roles/system
+/**
+ * Réponse JSON HTTP 200 de GET /v1/access/roles/system.
+ *
+ * Rôles système (modèles GUC)
+ *
+ * Retourne les 9 rôles système seedés (org_owner, org_admin, accountant, preparer, approver, viewer, platform_admin, rules_validator, support_agent) triés par `code ASC`. Pas de pagination.
+ */
 export type RolesControllerListSystemResponse =
   O['RolesController_listSystem']['responses']['200']['content']['application/json'];
 
 // PUT /v1/access/roles/{id}/permissions
+/**
+ * Paramètres de chemin de PUT /v1/access/roles/{id}/permissions.
+ *
+ * Remplacer les permissions d’un rôle custom (admin plateforme)
+ *
+ * Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.
+ */
 export type RolesControllerSetPermissionsPathParams = NonNullable<
   O['RolesController_setPermissions']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PUT /v1/access/roles/{id}/permissions.
+ *
+ * Remplacer les permissions d’un rôle custom (admin plateforme)
+ *
+ * Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.
+ */
 export type RolesControllerSetPermissionsBody = NonNullable<
   O['RolesController_setPermissions']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PUT /v1/access/roles/{id}/permissions.
+ *
+ * Remplacer les permissions d’un rôle custom (admin plateforme)
+ *
+ * Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.
+ */
 export type RolesControllerSetPermissionsResponse =
   O['RolesController_setPermissions']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/access/roles/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/access/roles/{id}.
+ *
+ * Mettre à jour le libellé d’un rôle custom (admin plateforme)
+ *
+ * Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.
+ */
 export type RolesControllerUpdatePathParams = NonNullable<
   O['RolesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/access/roles/{id}.
+ *
+ * Mettre à jour le libellé d’un rôle custom (admin plateforme)
+ *
+ * Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.
+ */
 export type RolesControllerUpdateBody = NonNullable<
   O['RolesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/access/roles/{id}.
+ *
+ * Mettre à jour le libellé d’un rôle custom (admin plateforme)
+ *
+ * Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.
+ */
 export type RolesControllerUpdateResponse =
   O['RolesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// SmsWebhookController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/webhooks/sms/{provider}
+/**
+ * Paramètres de chemin de POST /v1/webhooks/sms/{provider}.
+ */
+export type SmsWebhookControllerHandlePathParams = NonNullable<
+  O['SmsWebhookController_handle']['parameters']['path']
+>;
 
 // ─────────────────────────────────────────────────────────────
 // SuggestionsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/marketplace/suggestions/{id}/accept
+/**
+ * Paramètres de chemin de POST /v1/marketplace/suggestions/{id}/accept.
+ *
+ * Accepter une suggestion (décision terminale)
+ *
+ * Marque la suggestion `accepted=true, accepted_at=now()`. **POST retourne 200 OK** (action terminale, pas de création). Une suggestion déjà décidée → 409 `suggestions.already_resolved`.
+ */
 export type SuggestionsControllerAcceptPathParams = NonNullable<
   O['SuggestionsController_accept']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/marketplace/suggestions/{id}/accept.
+ *
+ * Accepter une suggestion (décision terminale)
+ *
+ * Marque la suggestion `accepted=true, accepted_at=now()`. **POST retourne 200 OK** (action terminale, pas de création). Une suggestion déjà décidée → 409 `suggestions.already_resolved`.
+ */
 export type SuggestionsControllerAcceptBody = NonNullable<
   O['SuggestionsController_accept']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/marketplace/suggestions/{id}/accept.
+ *
+ * Accepter une suggestion (décision terminale)
+ *
+ * Marque la suggestion `accepted=true, accepted_at=now()`. **POST retourne 200 OK** (action terminale, pas de création). Une suggestion déjà décidée → 409 `suggestions.already_resolved`.
+ *
+ * Suggestion acceptée (état final, `accepted=true`)
+ */
 export type SuggestionsControllerAcceptResponse =
   O['SuggestionsController_accept']['responses']['200']['content']['application/json'];
 
 // GET /v1/marketplace/suggestions
+/**
+ * Paramètres de requête de GET /v1/marketplace/suggestions.
+ *
+ * Lister les suggestions IA de l’organisation
+ *
+ * Retourne l’historique paginé des suggestions (tri `created_at DESC`). Filtres : `accepted` (tri-state : `true`/`false`/`pending`), `hasSuggestion`, `suggestedTypeCode`, `search`. Pagination keyset opaque (`nextCursor`).
+ */
 export type SuggestionsControllerListQuery = NonNullable<
   O['SuggestionsController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/suggestions.
+ *
+ * Lister les suggestions IA de l’organisation
+ *
+ * Retourne l’historique paginé des suggestions (tri `created_at DESC`). Filtres : `accepted` (tri-state : `true`/`false`/`pending`), `hasSuggestion`, `suggestedTypeCode`, `search`. Pagination keyset opaque (`nextCursor`).
+ *
+ * Liste paginée des suggestions
+ */
 export type SuggestionsControllerListResponse =
   O['SuggestionsController_list']['responses']['200']['content']['application/json'];
 
 // POST /v1/marketplace/suggestions/{id}/reject
+/**
+ * Paramètres de chemin de POST /v1/marketplace/suggestions/{id}/reject.
+ *
+ * Refuser une suggestion (décision terminale)
+ *
+ * Marque la suggestion `accepted=false, accepted_at=now()`. **POST retourne 200 OK** (action terminale, pas de création). Une suggestion déjà décidée → 409 `suggestions.already_resolved`.
+ */
 export type SuggestionsControllerRejectPathParams = NonNullable<
   O['SuggestionsController_reject']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/marketplace/suggestions/{id}/reject.
+ *
+ * Refuser une suggestion (décision terminale)
+ *
+ * Marque la suggestion `accepted=false, accepted_at=now()`. **POST retourne 200 OK** (action terminale, pas de création). Une suggestion déjà décidée → 409 `suggestions.already_resolved`.
+ */
 export type SuggestionsControllerRejectBody = NonNullable<
   O['SuggestionsController_reject']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/marketplace/suggestions/{id}/reject.
+ *
+ * Refuser une suggestion (décision terminale)
+ *
+ * Marque la suggestion `accepted=false, accepted_at=now()`. **POST retourne 200 OK** (action terminale, pas de création). Une suggestion déjà décidée → 409 `suggestions.already_resolved`.
+ *
+ * Suggestion refusée (état final, `accepted=false`)
+ */
 export type SuggestionsControllerRejectResponse =
   O['SuggestionsController_reject']['responses']['200']['content']['application/json'];
 
 // POST /v1/marketplace/suggestions/suggest
+/**
+ * Corps JSON de la requête de POST /v1/marketplace/suggestions/suggest.
+ *
+ * Demander une suggestion IA de classification produit
+ *
+ * Envoie la description + les images à l'IA (OpenAI structuré ou mock si `MARKETPLACE_AI_ENABLED=false`) et persiste la suggestion (accepted=NULL → pending). Fallback silencieux vers suggestion vide en cas d'échec LLM — le 201 Created est toujours retourné. Consomme des tokens IA (rate limiting V2 à venir).
+ */
 export type SuggestionsControllerSuggestBody = NonNullable<
   O['SuggestionsController_suggest']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/marketplace/suggestions/suggest.
+ *
+ * Demander une suggestion IA de classification produit
+ *
+ * Envoie la description + les images à l'IA (OpenAI structuré ou mock si `MARKETPLACE_AI_ENABLED=false`) et persiste la suggestion (accepted=NULL → pending). Fallback silencieux vers suggestion vide en cas d'échec LLM — le 201 Created est toujours retourné. Consomme des tokens IA (rate limiting V2 à venir).
+ *
+ * Suggestion créée (peut avoir `suggestedTypeCode: null` si l'IA n'a pas pu classifier)
+ */
 export type SuggestionsControllerSuggestResponse =
   O['SuggestionsController_suggest']['responses']['201']['content']['application/json'];
 
@@ -1999,52 +7321,152 @@ export type SuggestionsControllerSuggestResponse =
 // TaxAuthoritiesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/tax-authorities
+/**
+ * Corps JSON de la requête de POST /v1/reference/tax-authorities.
+ *
+ * Créer une administration fiscale (admin plateforme)
+ *
+ * Crée une administration. Le `code` (snake_case) est unique global et immuable. Le `countryCode` doit exister dans `countries`. Requiert un rôle plateforme actif.
+ */
 export type TaxAuthoritiesControllerCreateBody = NonNullable<
   O['TaxAuthoritiesController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/reference/tax-authorities.
+ *
+ * Créer une administration fiscale (admin plateforme)
+ *
+ * Crée une administration. Le `code` (snake_case) est unique global et immuable. Le `countryCode` doit exister dans `countries`. Requiert un rôle plateforme actif.
+ */
 export type TaxAuthoritiesControllerCreateResponse =
   O['TaxAuthoritiesController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/reference/tax-authorities/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/reference/tax-authorities/{id}.
+ *
+ * Supprimer une administration fiscale (admin plateforme)
+ *
+ * Supprime définitivement une administration. Échoue (409) si référencée par une organisation, un centre fiscal, un jeu de règles ou un dossier de déclaration. Pas de soft-disable (pas de colonne `is_enabled`).
+ */
 export type TaxAuthoritiesControllerDeletePathParams = NonNullable<
   O['TaxAuthoritiesController_delete']['parameters']['path']
 >;
 
 // GET /v1/reference/tax-authorities/code/{code}
+/**
+ * Paramètres de chemin de GET /v1/reference/tax-authorities/code/{code}.
+ *
+ * Détail d’une administration par code technique
+ *
+ * Retourne l’administration identifiée par son code technique unique global (snake_case, ex. `cm_dgi`). Utilisé par les seed scripts et les lookups cross-feature.
+ */
 export type TaxAuthoritiesControllerFindByCodePathParams = NonNullable<
   O['TaxAuthoritiesController_findByCode']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/tax-authorities/code/{code}.
+ *
+ * Détail d’une administration par code technique
+ *
+ * Retourne l’administration identifiée par son code technique unique global (snake_case, ex. `cm_dgi`). Utilisé par les seed scripts et les lookups cross-feature.
+ */
 export type TaxAuthoritiesControllerFindByCodeResponse =
   O['TaxAuthoritiesController_findByCode']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/tax-authorities/{id}
+/**
+ * Paramètres de chemin de GET /v1/reference/tax-authorities/{id}.
+ *
+ * Détail d’une administration par UUID
+ *
+ * Retourne l’administration identifiée par son UUID (PK).
+ */
 export type TaxAuthoritiesControllerFindByIdPathParams = NonNullable<
   O['TaxAuthoritiesController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/tax-authorities/{id}.
+ *
+ * Détail d’une administration par UUID
+ *
+ * Retourne l’administration identifiée par son UUID (PK).
+ */
 export type TaxAuthoritiesControllerFindByIdResponse =
   O['TaxAuthoritiesController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/tax-authorities
+/**
+ * Paramètres de requête de GET /v1/reference/tax-authorities.
+ *
+ * Liste paginée des administrations fiscales
+ *
+ * Retourne les administrations avec filtres `countryCode` et `kind`, et pagination keyset (curseur opaque base64url, tri `createdAt DESC, id DESC`).
+ */
 export type TaxAuthoritiesControllerListQuery = NonNullable<
   O['TaxAuthoritiesController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/tax-authorities.
+ *
+ * Liste paginée des administrations fiscales
+ *
+ * Retourne les administrations avec filtres `countryCode` et `kind`, et pagination keyset (curseur opaque base64url, tri `createdAt DESC, id DESC`).
+ */
 export type TaxAuthoritiesControllerListResponse =
   O['TaxAuthoritiesController_list']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/tax-authorities/country/{countryCode}
+/**
+ * Paramètres de chemin de GET /v1/reference/tax-authorities/country/{countryCode}.
+ *
+ * Administrations fiscales d’un pays
+ *
+ * Retourne toutes les administrations d’un pays (DGI, douanes, CNPS, trésor) — utilisé par le formulaire de rattachement fiscal. Pas de pagination (1–5 administrations par pays).
+ */
 export type TaxAuthoritiesControllerListByCountryPathParams = NonNullable<
   O['TaxAuthoritiesController_listByCountry']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/tax-authorities/country/{countryCode}.
+ *
+ * Administrations fiscales d’un pays
+ *
+ * Retourne toutes les administrations d’un pays (DGI, douanes, CNPS, trésor) — utilisé par le formulaire de rattachement fiscal. Pas de pagination (1–5 administrations par pays).
+ *
+ * Administrations du pays
+ */
 export type TaxAuthoritiesControllerListByCountryResponse =
   O['TaxAuthoritiesController_listByCountry']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/reference/tax-authorities/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/reference/tax-authorities/{id}.
+ *
+ * Mettre à jour une administration fiscale (admin plateforme)
+ *
+ * Met à jour partiellement une administration. `code` et `countryCode` sont immuables. Requiert un rôle plateforme actif.
+ */
 export type TaxAuthoritiesControllerUpdatePathParams = NonNullable<
   O['TaxAuthoritiesController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/reference/tax-authorities/{id}.
+ *
+ * Mettre à jour une administration fiscale (admin plateforme)
+ *
+ * Met à jour partiellement une administration. `code` et `countryCode` sont immuables. Requiert un rôle plateforme actif.
+ */
 export type TaxAuthoritiesControllerUpdateBody = NonNullable<
   O['TaxAuthoritiesController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/reference/tax-authorities/{id}.
+ *
+ * Mettre à jour une administration fiscale (admin plateforme)
+ *
+ * Met à jour partiellement une administration. `code` et `countryCode` sont immuables. Requiert un rôle plateforme actif.
+ */
 export type TaxAuthoritiesControllerUpdateResponse =
   O['TaxAuthoritiesController_update']['responses']['200']['content']['application/json'];
 
@@ -2052,45 +7474,131 @@ export type TaxAuthoritiesControllerUpdateResponse =
 // TaxCentresController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/tax-centres
+/**
+ * Corps JSON de la requête de POST /v1/reference/tax-centres.
+ *
+ * Créer un centre fiscal (admin plateforme)
+ *
+ * Crée un centre. L’unicité métier est le couple `(authorityId, code)` — deux administrations peuvent avoir un centre de même code. `isActive = true` par défaut. Requiert un rôle plateforme actif.
+ */
 export type TaxCentresControllerCreateBody = NonNullable<
   O['TaxCentresController_create']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/reference/tax-centres.
+ *
+ * Créer un centre fiscal (admin plateforme)
+ *
+ * Crée un centre. L’unicité métier est le couple `(authorityId, code)` — deux administrations peuvent avoir un centre de même code. `isActive = true` par défaut. Requiert un rôle plateforme actif.
+ */
 export type TaxCentresControllerCreateResponse =
   O['TaxCentresController_create']['responses']['201']['content']['application/json'];
 
 // DELETE /v1/reference/tax-centres/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/reference/tax-centres/{id}.
+ *
+ * Supprimer un centre fiscal (admin plateforme)
+ *
+ * Supprime définitivement un centre. Échoue (409) si référencé par une organisation. Pour « retirer » un centre d’usage, préférer `PATCH { isActive: false }`.
+ */
 export type TaxCentresControllerDeletePathParams = NonNullable<
   O['TaxCentresController_delete']['parameters']['path']
 >;
 
 // GET /v1/reference/tax-centres/authority/{authorityId}
+/**
+ * Paramètres de chemin de GET /v1/reference/tax-centres/authority/{authorityId}.
+ *
+ * Centres d’une administration fiscale
+ *
+ * Retourne les centres d’une administration (triés par `code ASC`). Utilisé par le formulaire de rattachement fiscal. Pas de pagination (1–20 centres par administration).
+ */
 export type TaxCentresControllerFindByAuthorityPathParams = NonNullable<
   O['TaxCentresController_findByAuthority']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/tax-centres/authority/{authorityId}.
+ *
+ * Centres d’une administration fiscale
+ *
+ * Retourne les centres d’une administration (triés par `code ASC`). Utilisé par le formulaire de rattachement fiscal. Pas de pagination (1–20 centres par administration).
+ *
+ * Centres de l’administration
+ */
 export type TaxCentresControllerFindByAuthorityResponse =
   O['TaxCentresController_findByAuthority']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/tax-centres/{id}
+/**
+ * Paramètres de chemin de GET /v1/reference/tax-centres/{id}.
+ *
+ * Détail d’un centre fiscal
+ *
+ * Retourne le centre identifié par son UUID (PK).
+ */
 export type TaxCentresControllerFindByIdPathParams = NonNullable<
   O['TaxCentresController_findById']['parameters']['path']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/tax-centres/{id}.
+ *
+ * Détail d’un centre fiscal
+ *
+ * Retourne le centre identifié par son UUID (PK).
+ */
 export type TaxCentresControllerFindByIdResponse =
   O['TaxCentresController_findById']['responses']['200']['content']['application/json'];
 
 // GET /v1/reference/tax-centres
+/**
+ * Paramètres de requête de GET /v1/reference/tax-centres.
+ *
+ * Liste plafonnée des centres fiscaux
+ *
+ * Retourne les centres avec filtres `authorityId` et `isActive`. ⚠️ Pas de pagination keyset (pas de `created_at` sur cette table) — `limit` plafonné à 500. La réponse expose `{ items, count }` (pas de `nextCursor`). Pour un volume important, filtrer par `authorityId`.
+ */
 export type TaxCentresControllerListQuery = NonNullable<
   O['TaxCentresController_list']['parameters']['query']
 >;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/reference/tax-centres.
+ *
+ * Liste plafonnée des centres fiscaux
+ *
+ * Retourne les centres avec filtres `authorityId` et `isActive`. ⚠️ Pas de pagination keyset (pas de `created_at` sur cette table) — `limit` plafonné à 500. La réponse expose `{ items, count }` (pas de `nextCursor`). Pour un volume important, filtrer par `authorityId`.
+ */
 export type TaxCentresControllerListResponse =
   O['TaxCentresController_list']['responses']['200']['content']['application/json'];
 
 // PATCH /v1/reference/tax-centres/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/reference/tax-centres/{id}.
+ *
+ * Mettre à jour un centre fiscal (admin plateforme)
+ *
+ * Met à jour partiellement un centre. `authorityId` et `code` sont immuables. `isActive: false` = soft-disable. Requiert un rôle plateforme actif.
+ */
 export type TaxCentresControllerUpdatePathParams = NonNullable<
   O['TaxCentresController_update']['parameters']['path']
 >;
+/**
+ * Corps JSON de la requête de PATCH /v1/reference/tax-centres/{id}.
+ *
+ * Mettre à jour un centre fiscal (admin plateforme)
+ *
+ * Met à jour partiellement un centre. `authorityId` et `code` sont immuables. `isActive: false` = soft-disable. Requiert un rôle plateforme actif.
+ */
 export type TaxCentresControllerUpdateBody = NonNullable<
   O['TaxCentresController_update']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/reference/tax-centres/{id}.
+ *
+ * Mettre à jour un centre fiscal (admin plateforme)
+ *
+ * Met à jour partiellement un centre. `authorityId` et `code` sont immuables. `isActive: false` = soft-disable. Requiert un rôle plateforme actif.
+ */
 export type TaxCentresControllerUpdateResponse =
   O['TaxCentresController_update']['responses']['200']['content']['application/json'];
 
@@ -2098,13 +7606,36 @@ export type TaxCentresControllerUpdateResponse =
 // UserConsentsController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/me/consents
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/consents.
+ *
+ * Liste des consentements (CGU, RGPD)
+ *
+ * Retourne un item par type de consentement avec la version attendue, la dernière version acceptée, le statut calculé et l’historique complet des acceptations.
+ */
 export type UserConsentsControllerListResponse =
   O['UserConsentsController_list']['responses']['200']['content']['application/json'];
 
 // POST /v1/me/consents
+/**
+ * Corps JSON de la requête de POST /v1/me/consents.
+ *
+ * Enregistrer une acceptation
+ *
+ * Enregistre l’acceptation d’une version précise d’un document contractuel. Idempotent : re-poster la même paire retourne l’acceptation existante (`200 OK` avec `idempotent: true`).
+ */
 export type UserConsentsControllerRecordBody = NonNullable<
   O['UserConsentsController_record']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/me/consents.
+ *
+ * Enregistrer une acceptation
+ *
+ * Enregistre l’acceptation d’une version précise d’un document contractuel. Idempotent : re-poster la même paire retourne l’acceptation existante (`200 OK` avec `idempotent: true`).
+ *
+ * Acceptation déjà enregistrée (`idempotent: true`).
+ */
 export type UserConsentsControllerRecordResponse =
   O['UserConsentsController_record']['responses']['200']['content']['application/json'];
 
@@ -2112,11 +7643,32 @@ export type UserConsentsControllerRecordResponse =
 // UssdSessionsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/ussd/webhook
+/**
+ * En-têtes de requête de POST /v1/ussd/webhook.
+ *
+ * Webhook USSD
+ *
+ * Point d’entrée unique pour les agrégateurs télécom. Signé en HMAC-SHA256 (`X-USSD-Signature`). Retourne un texte à afficher et un drapeau `endSession`.
+ */
 export type UssdSessionsControllerWebhookHeader = NonNullable<
   O['UssdSessionsController_webhook']['parameters']['header']
 >;
+/**
+ * Corps JSON de la requête de POST /v1/ussd/webhook.
+ *
+ * Webhook USSD
+ *
+ * Point d’entrée unique pour les agrégateurs télécom. Signé en HMAC-SHA256 (`X-USSD-Signature`). Retourne un texte à afficher et un drapeau `endSession`.
+ */
 export type UssdSessionsControllerWebhookBody = NonNullable<
   O['UssdSessionsController_webhook']['requestBody']
 >['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/ussd/webhook.
+ *
+ * Webhook USSD
+ *
+ * Point d’entrée unique pour les agrégateurs télécom. Signé en HMAC-SHA256 (`X-USSD-Signature`). Retourne un texte à afficher et un drapeau `endSession`.
+ */
 export type UssdSessionsControllerWebhookResponse =
   O['UssdSessionsController_webhook']['responses']['200']['content']['application/json'];

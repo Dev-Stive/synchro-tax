@@ -7,18 +7,21 @@
  *
  * 3 exports principaux :
  *
- *   1. **`getSession(locale?)`** — charge en parallèle `user`, `organizations`,
- *      session courante (`/v1/me`, `/v1/me/organizations`, `/v1/me/sessions`)
- *      PUIS charge les permissions de CHAQUE organisation en parallèle
+ *   1. **`getSession(locale?)`** — vérifie d'abord `/v1/me`, puis charge
+ *      en parallèle les organisations et la session courante. Charge ensuite
+ *      les permissions de CHAQUE organisation en parallèle
  *      (`/v1/me/permissions?organizationId=X`) et les agrège dans
  *      `Session.permissions` (union, dédupliquée). **Cached** par requête
  *      (`React.cache`).
  *
- *   2. **`requireSession(locale?)`** — idem mais **redirige** vers
- *      `authPaths.login` si la session est nulle (401/403). À utiliser
- *      dans les layouts/pages qui exigent une session valide.
+ *   2. **`hasSession(locale?)`** — vérifie uniquement `/v1/me`, pour les
+ *      pages publiques qui doivent seulement rediriger un utilisateur connecté.
  *
- *   3. **`getOrgPermissions(orgId, locale?)`** — charge les permissions
+ *   3. **`requireSession(locale?)`** — redirige vers la reprise de session
+ *      si un cookie existe après un 401/403, sinon vers `authPaths.login`.
+ *      À utiliser dans les layouts/pages qui exigent une session valide.
+ *
+ *   4. **`getOrgPermissions(orgId, locale?)`** — charge les permissions
  *      effectives pour UNE organisation. **Cached** par `(orgId, locale)`
  *      — fail-closed sur 401/403 (retourne un Set vide). Source unique de
  *      vérité pour le gating UI **dans le contexte d'une org**.
@@ -29,8 +32,8 @@
  *    que l'utilisateur a cette permission dans N'IMPORTE QUELLE org.
  *    Utilisations légitimes :
  *      - afficher/masquer un **menu global** (« Mes factures ») ;
- *      - router l'atterrissage post-login (staff → `/o/:id/dashboard`,
- *        customer → `/portal/:slug`) ;
+ *      - charger les organisations disponibles après le login
+ *        (`/dashboard`) ;
  *      - dériver des **capacités transverses** (« peut créer une org ? »).
  *    Utilisations INTERDITES :
  *      - afficher un bouton « Nouvelle facture » DANS le contexte
@@ -46,10 +49,11 @@
  *
  * ⚠️ **Comportement sur erreurs** :
  *      - `401` / `403` sur `/v1/me` → `getSession` retourne `null` ;
- *        `requireSession` redirige vers `/{locale}/login` ;
- *      - network / timeout / `502` / `503` / `504` → avertissement côté
- *        serveur puis `null`, afin qu'une panne API ne bloque pas le
- *        rendu initial ; `requireSession` redirige alors vers login ;
+ *        `requireSession` tente la reprise si le cookie existe, sinon
+ *        redirige vers `/{locale}/login` ;
+ *      - network / timeout / `502` / `503` / `504` → erreur propagée ;
+ *        une panne temporaire ne doit pas être interprétée comme une
+ *        session absente ni rediriger l'utilisateur vers login ;
  *      - autres erreurs API inattendues → re-throw vers
  *        `app/[locale]/(app)/error.tsx` ;
  *      - `401` / `403` sur `/v1/me/permissions?organizationId=X` →
@@ -69,10 +73,9 @@
  *    `_loadSession` et `getOrgPermissions` l'appellent tous les deux).
  *
  * ⚠️ **Types contractuels** — `MeControllerProfileResponse`,
- *    `MyOrganizationsControllerListResponse`,
- *    `MePermissionsControllerMyPermissionsResponse` et
- *    `SessionResponseDto` sont importés de `@workspace/contracts`.
- *    Aucun type dupliqué à la main.
+ *    `MeControllerMyPermissionsResponse` et `SessionResponseDto` sont
+ *    importés de `@workspace/contracts`; les DTO organisations sont
+ *    manipulés par `listMyOrganizations`.
  *
  * ⚠️ **Filtrage runtime des permissions** — `isPermission()` filtre les
  *    codes reçus. Un code inconnu (backend en avance sur frontend) est
@@ -95,10 +98,10 @@
  *   - `app/[locale]/(app)/o/[organizationId]/layout.tsx` —
  *     `requireOrganization(orgId, locale)` + `getOrgPermissions(orgId, locale)`
  *   - `app/[locale]/(app)/me/page.tsx` — `requireSession(locale)`
- *   - `app/[locale]/(auth)/login/page.tsx` — `getSession(locale)` pour
- *     rediriger les users déjà connectés
+ *   - `app/[locale]/(auth)/_/page.tsx` — `hasSession(locale)` pour
+ *     rediriger rapidement les utilisateurs déjà connectés
  *   - `providers/auth-provider.tsx` — fallback client
- *   - `lib/auth/permissions.ts` — `hasOrgPermission()` (via `getOrgPermissions`)
+ *   - `lib/auth/permissions.server.ts` — `hasOrgPermission()`
  *   - `proxy.ts` — protection des routes authentifiées (via `getSession`)
  *
  * Migrations d'origine :
@@ -107,23 +110,28 @@
  *   - `0024_organization_marketplace` (`/v1/me/organizations`)
  */
 
+import 'server-only';
+
 import { hasLocale } from 'next-intl';
-import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 
 import type {
   MeControllerProfileResponse,
   MeControllerMyPermissionsResponse,
   MyOrganizationItemDto,
-  MyOrganizationsControllerListResponse,
   SessionResponseDto,
 } from '@workspace/contracts';
 
+import { listMyOrganizations } from '@/features/me/organizations/api';
 import { routing, type Locale } from '@/i18n/routing';
-import { isApiError, isNetworkError, isTimeoutError } from '@/lib/api/errors';
+import { isApiError } from '@/lib/api/errors';
 import { serverRequest } from '@/lib/api/server';
+import { COOKIE } from '@/lib/constants/config';
 import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
-import { authPaths, mePaths } from '@/lib/constants/routes';
+import { authPaths, dashboardPaths } from '@/lib/constants/routes';
+import { currentOrganizationPath } from '@/lib/utils/organization-path';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -133,7 +141,7 @@ import { authPaths, mePaths } from '@/lib/constants/routes';
  * Utilisateur authentifié — projection publique du profil backend.
  * Alias de `MeControllerProfileResponse` (= `UserResponse`).
  */
-export type SessionUser = MeControllerProfileResponse;
+export type User = MeControllerProfileResponse;
 
 /**
  * Organisation accessible par l'utilisateur (staff, client ou fournisseur).
@@ -143,7 +151,7 @@ export type SessionUser = MeControllerProfileResponse;
  *    seulement `id`. L'agrégation des permissions déduplique sur `id`
  *    (une seule requête `/v1/me/permissions` par org).
  */
-export type SessionOrganization = MyOrganizationItemDto;
+export type Organization = MyOrganizationItemDto;
 
 /**
  * Session composite — utilisateur + organisations + permissions agrégées.
@@ -158,8 +166,10 @@ export type SessionOrganization = MyOrganizationItemDto;
  *    l'org courante, mis en cache et partagé avec l'agrégation.
  */
 export interface Session {
-  user: SessionUser;
-  organizations: SessionOrganization[];
+  user: User;
+  organizations: Organization[];
+  /** Organization selected for the current backend session, if any. */
+  currentOrganizationId?: string | null;
   /**
    * Union (dédupliquée) des permissions effectives sur **toutes** les
    * organisations de l'utilisateur + fallback plateforme éventuel
@@ -274,95 +284,122 @@ export function getOrgPermissions(
 // SESSION LOADER
 // ════════════════════════════════════════════════════════════════════════════
 
+const _loadCurrentUser = cache((locale: Locale): Promise<MeControllerProfileResponse> =>
+  serverRequest<MeControllerProfileResponse>('/v1/me', {
+    locale,
+    redirectOn401: false,
+  }),
+);
+
+const _loadCurrentSessions = cache((locale: Locale): Promise<SessionResponseDto[]> =>
+  serverRequest<SessionResponseDto[]>('/v1/me/sessions', {
+    locale,
+    redirectOn401: false,
+  }),
+);
+
 /**
  * Charge la session (user + organizations + permissions agrégées) —
  * **cached par requête**.
  *
  * Ordre :
- *   1. `Promise.all` sur `/v1/me`, `/v1/me/organizations`,
- *      `/v1/me/sessions` (3 calls parallèles).
- *   2. Dédup des `organizationId` (un user peut avoir 2 entrées pour
+ *   1. Vérifie `/v1/me` avant de charger les ressources de session.
+ *      Si l'authentification est refusée, retourne `null` sans appeler
+ *      inutilement `/v1/me/organizations` et `/v1/me/sessions`.
+ *   2. `Promise.all` sur les organisations et sessions. Le fetch
+ *      organisations est partagé avec la page via `listMyOrganizations`
+ *      (React.cache).
+ *   3. Dédup des `organizationId` (un user peut avoir 2 entrées pour
  *      la même org : staff + customer).
- *   3. `Promise.all` sur `_loadOrgPermissions` par org unique
+ *   4. `Promise.all` sur `_loadOrgPermissions` par org unique
  *      (N calls parallèles — dédupliqués par le cache React si un
  *      composant enfant appelle aussi `getOrgPermissions`).
- *   4. Union des Sets → `Session.permissions`.
+ *   5. Union des Sets → `Session.permissions`.
  *
- * ⚠️ **Coût** — 3 + N HTTP calls par première session chargée dans le
- *    render-tree (N = nombre d'orgs uniques). Les Server Components
+ * ⚠️ **Coût** — 3 + N HTTP calls par session authentifiée dans le
+ *    render-tree (N = nombre d'orgs uniques), et un seul appel `/v1/me`
+ *    si le backend refuse la session. Les Server Components
  *    enfants qui appellent `getOrgPermissions(orgId)` **ne re-fetchent
  *    PAS** (cache React dédupliqué).
  *
- * Les erreurs réseau/timeout et les réponses 502/503/504 rendent `null`
- * après journalisation afin de ne pas bloquer le rendu initial.
+ * Les erreurs réseau/timeout et les réponses 502/503/504 sont propagées :
+ * seul un refus d'authentification explicite peut invalider une session.
  *
  * @throws `ApiError` sur les autres erreurs inattendues de l'API.
  *         Les erreurs 401/403 sur `/v1/me/permissions` sont absorbées
  *         par `_loadOrgPermissions` (fail-closed → Set vide).
  */
 const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
+  // ── 1. Vérifier l'identité avant les appels dépendants ──────────────
+  let user: User;
   try {
-    // ── 1. Trois appels parallèles (cache React partagé) ────────────────
-    const [user, orgsRes, sessionsRes] = await Promise.all([
-      serverRequest<MeControllerProfileResponse>('/v1/me', {
-        locale,
-        redirectOn401: false,
-      }),
-      serverRequest<MyOrganizationsControllerListResponse>('/v1/me/organizations', {
-        locale,
-        redirectOn401: false,
-      }),
-      serverRequest<SessionResponseDto[]>('/v1/me/sessions', {
-        locale,
-        redirectOn401: false,
-      }),
-    ]);
-
-    const organizations = Array.isArray(orgsRes.items) ? orgsRes.items : [];
-    const current = sessionsRes.find((session) => session.isCurrent);
-
-    // Fallback 24h si le backend ne retourne pas la session courante
-    // (défensif — SessionGuard + listForUser() la garantissent normalement).
-    const expiresAt =
-      current?.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
-    // ── 2. Org ids dédupliqués (staff + customer = 1 seul appel) ────────
-    const uniqueOrgIds = Array.from(new Set(organizations.map((o) => o.id)));
-
-    // ── 3. Chargement parallèle des permissions par org ─────────────────
-    //         Fail-closed : une erreur 401/403 sur une org → Set vide
-    //         pour cette org, sans casser le reste.
-    const perOrgSets = await Promise.all(
-      uniqueOrgIds.map((orgId) => _loadOrgPermissions(orgId, locale)),
-    );
-
-    // ── 4. Union — dédupliquée ──────────────────────────────────────────
-    const permissions = new Set<PermissionCode>();
-    for (const set of perOrgSets) {
-      for (const code of set) {
-        permissions.add(code);
-      }
+    user = await _loadCurrentUser(locale);
+  } catch (error) {
+    if (isApiError(error) && [401, 403].includes(error.status)) {
+      return null;
     }
+    throw error;
+  }
 
-    return { user, organizations, expiresAt, permissions };
+  // ── 2. Organisations et sessions en parallèle ───────────────────────
+  const [organizationsResult, sessionsResult] = await Promise.allSettled([
+    listMyOrganizations(locale),
+    _loadCurrentSessions(locale),
+  ]);
+  // Une réponse 401 d'un endpoint annexe ne signifie pas que /v1/me
+  // a refusé la session; conserver le comportement strict existant.
+  if (organizationsResult.status === 'rejected') throw organizationsResult.reason;
+  if (sessionsResult.status === 'rejected') throw sessionsResult.reason;
+
+  const { value: organizations } = organizationsResult;
+  const { value: sessionsRes } = sessionsResult;
+
+  const current = sessionsRes.find((session) => session.isCurrent);
+
+  // Fallback 24h si le backend ne retourne pas la session courante
+  // (défensif — SessionGuard + listForUser() la garantissent normalement).
+  const expiresAt = current?.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  // ── 3. Org ids dédupliqués (staff + customer = 1 seul appel) ────────
+  const uniqueOrgIds = Array.from(new Set(organizations.map((o) => o.id)));
+
+  // ── 4. Chargement parallèle des permissions par org ─────────────────
+  //         Fail-closed : une erreur 401/403 sur une org → Set vide
+  //         pour cette org, sans casser le reste.
+  const perOrgSets = await Promise.all(
+    uniqueOrgIds.map((orgId) => _loadOrgPermissions(orgId, locale)),
+  );
+
+  // ── 5. Union — dédupliquée ──────────────────────────────────────────
+  const permissions = new Set<PermissionCode>();
+  for (const set of perOrgSets) {
+    for (const code of set) {
+      permissions.add(code);
+    }
+  }
+
+  return {
+    user,
+    organizations,
+    currentOrganizationId: current?.organizationId ?? null,
+    expiresAt,
+    permissions,
+  };
+});
+
+/**
+ * Vérifie uniquement si l'utilisateur est connecté, sans charger ses
+ * organisations, sessions ni permissions. À réserver aux pages publiques
+ * qui ne font qu'éviter de réafficher un formulaire d'authentification.
+ */
+const _hasSession = cache(async (locale: Locale): Promise<boolean> => {
+  try {
+    await _loadCurrentUser(locale);
+    return true;
   } catch (err) {
-    // 401/403 sur /v1/me → null (le caller requireSession redirigera).
     if (isApiError(err) && (err.status === 401 || err.status === 403)) {
-      return null;
+      return false;
     }
-    if (
-      isNetworkError(err) ||
-      isTimeoutError(err) ||
-      (isApiError(err) && [502, 503, 504].includes(err.status))
-    ) {
-      console.warn('[getSession] API indisponible; rendu sans session.', {
-        status: isApiError(err) ? err.status : undefined,
-        code: isApiError(err) ? err.code : undefined,
-      });
-      return null;
-    }
-
-    // Erreur API inattendue → propage (error boundary affiche error.tsx).
     throw err;
   }
 });
@@ -375,7 +412,7 @@ const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
  *    Rare en pratique (la locale vient de `params.locale`).
  *
  * @param locale - Locale d'affichage. Défaut : `routing.defaultLocale`.
- * @returns `Session` ou `null` si 401/403 ou API temporairement indisponible.
+ * @returns `Session` ou `null` si le backend confirme 401/403.
  *
  * @throws `ApiError` sur les autres erreurs inattendues de l'API.
  *
@@ -394,24 +431,83 @@ export function getSession(locale?: string): Promise<Session | null> {
 }
 
 /**
- * Exige une session valide — **redirige vers `/login`** si nulle.
+ * Vérifie la présence d'une session par `/v1/me` uniquement — **cached**.
+ *
+ * @param locale - Locale d'affichage. Défaut : `routing.defaultLocale`.
+ * @returns `true` si `/v1/me` confirme une session valide.
+ * @throws `ApiError` sur les erreurs inattendues de l'API.
+ */
+export function hasSession(locale?: string): Promise<boolean> {
+  return _hasSession(normalizeLocale(locale));
+}
+
+/**
+ * Destination initiale d'une session authentifiée, en tenant compte
+ * de son organisation courante et du type d'appartenance.
+ */
+export async function getAuthenticatedHomePath(locale?: string): Promise<string | null> {
+  const session = await getSession(locale);
+  if (!session) return null;
+
+  return (
+    currentOrganizationPath(session.organizations, session.currentOrganizationId) ??
+    dashboardPaths.home
+  );
+}
+
+/**
+ * Exige une session valide — tente une reprise si le cookie est présent,
+ * puis redirige vers `/login` si aucune session ne peut être récupérée.
  *
  * ⚠️ **`redirect()` throw `NEXT_REDIRECT`** — ne PAS catcher dans un
  *    `try/catch` générique.
  *
- * ⚠️ **`getSession` retourne `null` sur réseau / timeout / 502 / 503 / 504** ;
- *    `requireSession` redirige alors vers login.
+ * ⚠️ **Seul un 401/403 explicite redirige vers login** — une panne
+ *    réseau ou backend est propagée vers l'error boundary et ne détruit
+ *    pas le contexte d'une session potentiellement encore valide.
  *
- * @throws `NEXT_REDIRECT` si 401/403 → `/{locale}/login`.
- * @throws `ApiError` sur les autres erreurs inattendues de l'API.
+ * @throws `NEXT_REDIRECT` si 401/403 → session recovery ou `/{locale}/login`.
+ * @throws `ApiError` si l'état de session n'a pas pu être vérifié.
  */
 export async function requireSession(locale?: string): Promise<Session> {
   const l = normalizeLocale(locale);
   const session = await getSession(l);
   if (!session) {
+    const cookieStore = await cookies();
+    if (cookieStore.has(COOKIE.sessionName)) {
+      redirect(`/${l}${authPaths.sessionRecovery}`);
+    }
     redirect(`/${l}${authPaths.login}`);
   }
   return session;
+}
+
+/**
+ * Exige une session dotée d'un rôle plateforme actif.
+ *
+ * L'endpoint de gestion des assignations est protégé par le même
+ * `PlatformRoleGuard` que les ressources d'administration : son
+ * contrôle serveur évite de déduire un rôle admin des permissions
+ * agrégées entre organisations.
+ *
+ * @throws `NEXT_REDIRECT` si la session est absente.
+ * @throws `NEXT_NOT_FOUND` si aucun rôle plateforme actif.
+ * @throws `ApiError` sur les erreurs inattendues de l'API.
+ */
+export async function requirePlatformRole(locale?: string): Promise<void> {
+  const l = normalizeLocale(locale);
+  await requireSession(l);
+
+  try {
+    await serverRequest<unknown>('/v1/access/platform-roles', {
+      query: { limit: 1 },
+      locale: l,
+      redirectOn401: false,
+    });
+  } catch (error) {
+    if (isApiError(error) && error.status === 403) notFound();
+    throw error;
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -428,19 +524,19 @@ export async function requireSession(locale?: string): Promise<Session> {
  *
  * @throws `NEXT_REDIRECT` :
  *   - vers `/{locale}/login` si 401/403 (via `requireSession`) ;
- *   - vers `/{locale}/me/organizations` si l'org n'est pas accessible.
+ *   - vers `/{locale}/dashboard` si l'org n'est pas accessible.
  * @throws `ApiError` sur les erreurs API inattendues.
  */
 export async function requireOrganization(
   organizationId: string,
   locale?: string,
-): Promise<{ session: Session; organization: SessionOrganization }> {
+): Promise<{ session: Session; organization: Organization }> {
   const session = await requireSession(locale);
   const organization = session.organizations.find((o) => o.id === organizationId);
 
   if (!organization) {
     const l = normalizeLocale(locale);
-    redirect(`/${l}${mePaths.organizations}`);
+    redirect(`/${l}${dashboardPaths.home}`);
   }
 
   return { session, organization };

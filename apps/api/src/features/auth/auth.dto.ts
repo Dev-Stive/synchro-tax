@@ -16,7 +16,7 @@
  *    `recoveryCode`. **Aucune re-validation du mot de passe**.
  *
  * ⚠️ **Périmètre strict** — ce fichier ne contient QUE les DTOs de la
- *    façade publique `/v1/auth/*` (login, register, verify-contact,
+ *    façade publique `/v1/auth/*` (login, register, verify,
  *    password-reset, mfa/challenge, refresh, logout). Les DTOs **internes**
  *    aux services restent dans leurs dossiers respectifs :
  *      - `verification-challenges/verification-challenges.dto.ts`
@@ -73,6 +73,7 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsEmail,
+  IsEnum,
   IsIn,
   IsOptional,
   IsString,
@@ -200,11 +201,11 @@ export const AUTH_PASSWORD_RESET_TOKEN_TTL_SECONDS = 600;
 /**
  * Cooldown minimum entre deux renvois de code OTP (secondes).
  *
- * ⚠️ **Réplique de la règle backend** — le backend applique ce cooldown
- *    en dur (retourne 429 `auth.resend_too_early` si trop tôt) ET le
- *    frontend pilote le countdown du bouton « Renvoyer » via
- *    `resendAvailableAt`. Changer cette valeur ICI ne change PAS la
- *    règle côté backend — les deux doivent être alignés manuellement.
+ * ⚠️ **Réplique de la règle backend** — les renvois de vérification
+ *    retournent 429 si trop tôt ; le reset de mot de passe applique le
+ *    même cooldown sans révéler l'état du compte. Le frontend pilote
+ *    le countdown via `resendAvailableAt`. Les deux règles doivent
+ *    rester alignées manuellement.
  *
  * ⚠️ **Pourquoi 60 s** — équilibre entre « l'utilisateur peut réessayer
  *    rapidement si le code n'est pas arrivé » et « protection contre le
@@ -212,6 +213,60 @@ export const AUTH_PASSWORD_RESET_TOKEN_TTL_SECONDS = 600;
  *    envoi — 60 s = 60 renvois max par heure par utilisateur.
  */
 export const AUTH_RESEND_COOLDOWN_SECONDS = 60;
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CONTACT CHANGE — Secure flow (email / phone)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * TTL du challenge de changement de contact (secondes) — 15 min.
+ *
+ * ⚠️ **Aligné sur les templates email** — `expiresLabel` dans
+ *    `email-change-verify.html` / `phone-change-verify.html` affiche
+ *    « 15 minutes ». Changer cette constante nécessite de mettre à
+ *    jour les payloads des services email/SMS en conséquence.
+ *
+ * ⚠️ **Différent de signup (10 min) et password_reset (10 min)** —
+ *    ici l'utilisateur doit d'abord recevoir le code sur le NOUVEAU
+ *    contact, le lire, puis le saisir dans l'app — 15 min couvre
+ *    l'aller-retour email/SMS + saisie avec marge.
+ */
+export const AUTH_CONTACT_CHANGE_TTL_SECONDS = 900;
+
+/**
+ * Cooldown entre deux demandes de changement (secondes) — 60 s.
+ *
+ * ⚠️ **Aligné sur `AUTH_RESEND_COOLDOWN_SECONDS`** (même philosophie :
+ *    équilibre UX / protection spam email+SMS).
+ */
+export const AUTH_CONTACT_CHANGE_RESEND_COOLDOWN_SECONDS = 60;
+
+/**
+ * TTL du `cancelToken` signé dans le mail de notification à l'ANCIEN
+ * contact (secondes) — 24 h.
+ *
+ * ⚠️ **Plus long que le challenge (15 min)** — le `cancelToken` est
+ *    généré à la création du challenge et inclus dans le mail à
+ *    l'ancien contact. Un utilisateur qui ouvre son mail 30 min
+ *    après le début du flow doit pouvoir annuler (le challenge est
+ *    expiré, mais l'annulation explicite rassure l'utilisateur
+ *    qu'aucun changement n'a eu lieu).
+ *
+ * ⚠️ **24 h = fenêtre raisonnable** — au-delà, le token est
+ *    inutile : soit le challenge a expiré (rien à annuler), soit le
+ *    changement a déjà été confirmé (le token peut encore annuler
+ *    l'email actuel ? NON — documenté dans
+ *    `CancelContactChangeUseCase` V2 : annuler après succès = rollback
+ *    = nouveau flow de changement).
+ */
+export const AUTH_CONTACT_CHANGE_CANCEL_TOKEN_TTL_SECONDS = 86_400;
+
+/**
+ * Canaux supportés par le flow contact change — discriminant du
+ * `RequestContactChangeSchema`.
+ */
+export const CONTACT_CHANGE_CHANNELS = ['email', 'phone'] as const;
+export type ContactChangeChannel = (typeof CONTACT_CHANGE_CHANNELS)[number];
 
 // ══════════════════════════════════════════════════════════════════════════════
 // SCHÉMAS ZOD — SOURCE DE VÉRITÉ RUNTIME
@@ -296,7 +351,10 @@ export interface LoginUseCaseInput extends LoginBody {
   ipAddress: string | null;
   /** User-Agent de la requête (tronqué à 512 chars par la DB). */
   userAgent: string | null;
-  /** UUID de l'appareil (Phase 4 : lu depuis `X-Device-Id` header). */
+  /**
+   * UUID opaque du navigateur lu depuis l'en-tête `X-Device-Id`
+   * par le contrôleur.
+   */
   deviceId: string | null;
   /** TTL de session (`session.ttlSeconds` de config). */
   ttlSeconds: number;
@@ -322,7 +380,10 @@ export interface MfaChallengeUseCaseInput extends MfaChallengeBody {
   ipAddress: string | null;
   /** User-Agent de la requête (tronqué à 512 chars par la DB). */
   userAgent: string | null;
-  /** UUID de l'appareil (Phase 4 : lu depuis `X-Device-Id` header). */
+  /**
+   * UUID opaque du navigateur lu depuis l'en-tête `X-Device-Id`
+   * par le contrôleur.
+   */
   deviceId: string | null;
   /** TTL de session (`session.ttlSeconds` de config). */
   ttlSeconds: number;
@@ -359,12 +420,21 @@ export interface RefreshSessionResult {
 }
 
 /**
- * Résultat de `executeRequest()`. Volontairement vide — la réponse HTTP
- * est la même que le compte existe ou non (anti-énumération).
+ * Résultat de `executeRequest()`. Les propriétés restent uniformes pour
+ * un contact connu ou inconnu; `nextStep` indique volontairement si un
+ * contact connu doit d'abord être vérifié.
  */
 export interface PasswordResetRequestResult {
-  /** Indicateur interne (log only) — jamais retourné au client. */
-  sent: boolean;
+  /** Toujours vrai pour les réponses acceptées. */
+  ok: true;
+  /** Étape que le frontend doit afficher après la demande. */
+  nextStep: 'verify_contact' | 'reset_password';
+  /** Identifiant opaque pour observer la validation du lien sur un autre appareil. */
+  linkWatchId: string;
+  /** Expiration indicative du challenge OTP, ISO 8601. */
+  challengeExpiresAt: string;
+  /** Fin indicative du cooldown de renvoi, ISO 8601. */
+  resendAvailableAt: string;
 }
 
 /**
@@ -428,7 +498,7 @@ export interface LogoutUseCaseInput {
  * et à la version courante.
  *
  * ⚠️ Le compte est créé en `pending_verification` — pas de session
- * après `register`. Le client doit `verify-contact` puis `login`.
+ * après `register`. Le client doit `verify` puis `login`.
  */
 export const RegisterSchema = z
   .object({
@@ -518,7 +588,7 @@ export const RegisterSchema = z
 export type RegisterBody = z.infer<typeof RegisterSchema>;
 
 /**
- * Corps de `POST /v1/auth/verify-contact`.
+ * Corps de `POST /v1/auth/verify`.
  *
  * Le client fournit l'email OU le téléphone ciblé + le code à 6 chiffres
  * reçu. Le serveur résout l'utilisateur, retrouve les challenges actifs
@@ -532,7 +602,7 @@ export type RegisterBody = z.infer<typeof RegisterSchema>;
  * ⚠️ Anti-énumération : un email/téléphone inconnu renvoie la même
  *    erreur `auth.challenge_invalid` qu'un code faux.
  */
-export const VerifyContactSchema = z
+export const VerifySchema = z
   .object({
     /** Email ciblé (exactement un de email/phoneE164). */
     email: z
@@ -562,12 +632,32 @@ export const VerifyContactSchema = z
   });
 
 /**
- * Type inféré du body de verify-contact.
+ * Type inféré du body de verify.
  */
-export type VerifyContactBody = z.infer<typeof VerifyContactSchema>;
+export type VerifyBody = z.infer<typeof VerifySchema>;
+
+export const AuthVerificationLinkSchema = z
+  .object({
+    token: z.string().min(1).max(2048),
+  })
+  .strict();
+
+export type AuthVerificationLinkBody = z.infer<
+  typeof AuthVerificationLinkSchema
+>;
+
+export const AuthVerificationLinkStatusSchema = z
+  .object({
+    watchId: z.uuid(),
+  })
+  .strict();
+
+export type AuthVerificationLinkStatusBody = z.infer<
+  typeof AuthVerificationLinkStatusSchema
+>;
 
 /**
- * Corps de `POST /v1/auth/verify-contact/resend` — redemande un nouveau
+ * Corps de `POST /v1/auth/verify/resend` — redemande un nouveau
  * code OTP `signup` / `contact_change` **sans refaire l'inscription
  * complète**.
  *
@@ -581,7 +671,7 @@ export type VerifyContactBody = z.infer<typeof VerifyContactSchema>;
  *    email existant).
  *
  * ⚠️ **XOR email/phone** — exactement UN des deux. Le serveur utilise
- *    la même résolution que `verify-contact` (`findByEmail` /
+ *    la même résolution que `verify` (`findByEmail` /
  *    `findByPhone`).
  *
  * ⚠️ **Cooldown 60 s** — 429 `auth.resend_too_early` si trop tôt. Le
@@ -594,7 +684,7 @@ export type VerifyContactBody = z.infer<typeof VerifyContactSchema>;
  *   { "phoneE164": "+237655000000" }
  *   ```
  */
-export const VerifyContactResendSchema = z
+export const VerifyResendSchema = z
   .object({
     /** Email ciblé (exactement un de email/phoneE164). */
     email: z
@@ -610,6 +700,9 @@ export const VerifyContactResendSchema = z
       .trim()
       .regex(AUTH_PHONE_E164_REGEX, 'Format E.164 requis')
       .optional(),
+
+    /** Conserve le parcours mot de passe oublié sur le lien de vérification. */
+    next: z.enum(['password-reset']).optional(),
   })
   .strict()
   .refine((d) => Boolean(d.email) !== Boolean(d.phoneE164), {
@@ -618,16 +711,16 @@ export const VerifyContactResendSchema = z
   });
 
 /**
- * Type inféré du body `POST /v1/auth/verify-contact/resend`.
+ * Type inféré du body `POST /v1/auth/verify/resend`.
  */
-export type VerifyContactResendBody = z.infer<typeof VerifyContactResendSchema>;
+export type VerifyResendBody = z.infer<typeof VerifyResendSchema>;
 
 /**
  * Corps de `POST /v1/auth/password-reset/request`.
  *
  * **Anti-énumération** : la réponse est TOUJOURS `200 { ok: true }`,
- * que le compte existe ou non. Le serveur envoie un code si le compte
- * existe, ne fait rien sinon — sans le révéler au client.
+ * que le compte existe ou non. Le serveur met en file un code si le
+ * compte existe, ne fait rien sinon — sans le révéler au client.
  */
 export const PasswordResetRequestSchema = z
   .object({
@@ -741,13 +834,9 @@ export type PasswordResetVerifyCodeBody = z.infer<
  *
  * ⚠️ **XOR email/phone** — exactement UN des deux.
  *
- * ⚠️ **Cooldown 60 s** — 429 `auth.resend_too_early` si trop tôt. Note :
- *    contrairement à la stricte anti-énum, ce 429 EST révélateur — si
- *    un attaquant reçoit 429, c'est qu'un challenge existe (donc le
- *    compte existe). Mais le cooldown est appliqué APRÈS la vérification
- *    anti-énum, donc un attaquant ne peut apprendre qu'après avoir
- *    réussi à déclencher un premier envoi (qui est silencieux). Le 429
- *    est un faux positif accepté.
+ * ⚠️ **Cooldown 60 s silencieux** — aucun nouvel envoi n'a lieu avant
+ *    la fin du délai, mais le statut et le corps de la réponse restent
+ *    identiques pour ne pas révéler l'existence du compte.
  *
  * @example
  *   ```json
@@ -867,6 +956,180 @@ export const ChangePasswordSchema = z
 
 /** Type inféré du body `PATCH /v1/me/password`. */
 export type ChangePasswordBody = z.infer<typeof ChangePasswordSchema>;
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CONTACT CHANGE — SCHÉMAS ZOD (source de vérité runtime)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Schéma de **demande de changement** de contact (email OU phone) —
+ * `POST /v1/me/contact-change/request`.
+ *
+ * **Séquence backend** (dans `RequestContactChangeUseCase`) :
+ *   1. Vérifie `currentPassword` (argon2id) — 401 si faux et si
+ *      l'utilisateur a un password.
+ *   2. Vérifie que la nouvelle valeur est disponible
+ *      (`users_email_key` / `users_phone_key`) — 409 si déjà utilisée
+ *      par un AUTRE compte.
+ *   3. **Invalide** tout challenge `contact_change` actif du même
+ *      (user, channel) — une nouvelle demande remplace l'ancienne.
+ *   4. Crée un challenge `contact_change` (TTL 15 min, max 5
+ *      tentatives, code 6 chiffres).
+ *   5. Envoie le **code de vérification au NOUVEAU contact** :
+ *      - `channel='email'` → mail `email-change-verify.html` à
+ *        `newEmail` ;
+ *      - `channel='phone'` → SMS via gateway au `newPhoneE164`.
+ *   6. Envoie une **notification à l'ANCIEN contact email** (si
+ *      différent du nouveau) :
+ *      - `channel='email'` → mail `email-change-notify.html` à
+ *        `user.email` (ancien) ;
+ *      - `channel='phone'` → mail `phone-change-notify.html` à
+ *        `user.email` (ancien email).
+ *   7. Retourne `{ ok, channel, expiresAt, resendAvailableAt }`.
+ *
+ * ⚠️ **`currentPassword` requis conditionnellement** — si
+ *    `user.passwordHash !== null` (compte avec password), requis et
+ *    vérifié. Si `user.passwordHash === null` (OAuth-only), ignoré
+ *    (l'utilisateur n'a pas de password à fournir). Le use-case
+ *    vérifie l'état AVANT de lire le champ.
+ *
+ *    **Raison** — un session token volé (XSS, malware) ne doit PAS
+ *    suffire à changer l'email/phone. Le password courant est la
+ *    dernière ligne de défense pour les comptes password. Pour
+ *    OAuth-only, la défense repose sur : session + code nouveau
+ *    contact + notification ancien email.
+ *
+ * ⚠️ **Discriminated union sur `channel`** — `newEmail` requis si
+ *    `channel='email'`, `newPhoneE164` requis si `channel='phone'`.
+ *    Zod rejette les combinaisons incohérentes (`channel='email'` +
+ *    `newPhoneE164` seul = erreur).
+ */
+export const RequestContactChangeSchema = z.discriminatedUnion('channel', [
+  z
+    .object({
+      channel: z.literal('email'),
+      newEmail: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(AUTH_EMAIL_REGEX, 'Format email invalide')
+        .max(320, 'Email trop long (max 320 caractères)'),
+      currentPassword: z
+        .string()
+        .min(1)
+        .max(AUTH_MAX_PASSWORD_LENGTH)
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      channel: z.literal('phone'),
+      newPhoneE164: z
+        .string()
+        .trim()
+        .regex(
+          AUTH_PHONE_E164_REGEX,
+          'Format E.164 requis (ex: +237655000000)',
+        ),
+      currentPassword: z
+        .string()
+        .min(1)
+        .max(AUTH_MAX_PASSWORD_LENGTH)
+        .optional(),
+    })
+    .strict(),
+]);
+
+/**
+ * Type inféré du body de `POST /v1/me/contact-change/request`.
+ */
+export type RequestContactChangeBody = z.infer<
+  typeof RequestContactChangeSchema
+>;
+
+/**
+ * Schéma de **vérification du code** de changement — 2 modes
+ * mutuellement exclusifs :
+ *
+ *   1. **`code`** — 6 chiffres saisis par l'utilisateur après
+ *      réception. Endpoint `POST /v1/me/contact-change/verify`
+ *      (**session requise** — l'app authentifiée est la source de
+ *      vérité, cohérent avec `PATCH /v1/me/password`).
+ *
+ *   2. **`changeToken`** — token HMAC signé inclus dans le lien
+ *      `{{verifyUrl}}` du mail de vérification. Endpoint
+ *      `POST /v1/auth/contact-change/verify`
+ *      (**`@Public()`** — le token EST la preuve d'identité, pas
+ *      besoin de session. Utile quand l'utilisateur clique le lien
+ *      depuis un device où il n'est pas connecté — rare mais réel).
+ *
+ * ⚠️ **Le challenge est CONSOMMÉ** au verify réussi — un rejeu
+ *    échoue (`auth.challenge_invalid`). Le `changeToken` est usage
+ *    unique de fait (le challenge sous-jacent est consumed).
+ *
+ * ⚠️ **TTL 15 min** — au-delà, `auth.challenge_expired` →
+ *    l'utilisateur doit refaire une demande (`/request`).
+ */
+export const VerifyContactChangeSchema = z
+  .object({
+    code: z
+      .string()
+      .regex(AUTH_CODE_6_DIGITS_REGEX, 'Code à 6 chiffres requis')
+      .optional(),
+    changeToken: z
+      .string()
+      .min(1, 'changeToken requis')
+      .max(2048, 'changeToken trop long')
+      .optional(),
+  })
+  .strict()
+  .refine((d) => (d.code !== undefined) !== (d.changeToken !== undefined), {
+    message: 'Fournir exactement un des deux : `code` OU `changeToken`',
+    path: ['code'],
+  });
+
+/**
+ * Type inféré du body de `POST /v1/me/contact-change/verify` (et
+ * `POST /v1/auth/contact-change/verify`).
+ */
+export type VerifyContactChangeBody = z.infer<typeof VerifyContactChangeSchema>;
+
+/**
+ * Schéma d'**annulation** d'un changement de contact en attente.
+ *
+ * Appelé depuis le lien `{{cancelUrl}}` du mail `*-change-notify.html`
+ * envoyé à l'ANCIEN contact. Endpoint
+ * `POST /v1/auth/contact-change/cancel` (**`@Public()`** — le token
+ * signé porte la preuve, aucune session requise).
+ *
+ * ⚠️ **Pas de session requise** — l'utilisateur légitime peut
+ *    cliquer depuis n'importe quel device (nouveau browser, tel
+ *    d'un ami, etc.). Le `cancelToken` (HMAC signé, TTL 24 h) est
+ *    la preuve.
+ *
+ * ⚠️ **GET vs POST** — le lien dans l'email est un `GET` (page de
+ *    confirmation frontend `/me/contact-change/cancel?token=…`), mais
+ *    l'annulation RÉELLE est un `POST` (pour éviter les prefetchers
+ *    email — Gmail, Outlook — qui déclencheraient l'annulation sur
+ *    simple ouverture du mail). Le frontend :
+ *      1. `GET /me/contact-change/cancel?token=…` → page avec bouton
+ *         « Confirmer l'annulation ».
+ *      2. Clic → `POST /v1/auth/contact-change/cancel { cancelToken }`.
+ *      3. Succès → page « Changement annulé ».
+ */
+export const CancelContactChangeSchema = z
+  .object({
+    cancelToken: z
+      .string()
+      .min(1, 'cancelToken requis')
+      .max(2048, 'cancelToken trop long'),
+  })
+  .strict();
+
+/**
+ * Type inféré du body de `POST /v1/auth/contact-change/cancel`.
+ */
+export type CancelContactChangeBody = z.infer<typeof CancelContactChangeSchema>;
 
 /**
  * Corps de `POST /v1/auth/mfa/challenge` — **étape 2 du flow MFA**.
@@ -1163,9 +1426,9 @@ export class RegisterRequest {
 }
 
 /**
- * Corps OpenAPI de `POST /v1/auth/verify-contact`.
+ * Corps OpenAPI de `POST /v1/auth/verify`.
  */
-export class VerifyContactRequest {
+export class VerifyRequest {
   /**
    * Email ciblé (exactement un de email/phoneE164).
    */
@@ -1205,17 +1468,43 @@ export class VerifyContactRequest {
   code!: string;
 }
 
+export class AuthVerificationLinkRequest {
+  @ApiProperty({
+    description: 'Jeton HMAC de vérification, à usage unique.',
+    maxLength: 2048,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2048)
+  token!: string;
+}
+
 /**
- * Corps OpenAPI de `POST /v1/auth/verify-contact/resend`.
+ * Corps de `POST /v1/auth/verification-link/status`.
  *
- * Voir `VerifyContactResendSchema` (Zod) pour la validation runtime.
+ * Le watchId autorise uniquement la lecture d'un booléen de statut; il ne
+ * permet ni de vérifier un code ni d'obtenir un token d'authentification.
+ */
+export class AuthVerificationLinkStatusRequest {
+  @ApiProperty({
+    description: 'UUID opaque retourné avec la demande de code.',
+    format: 'uuid',
+  })
+  @IsString()
+  watchId!: string;
+}
+
+/**
+ * Corps OpenAPI de `POST /v1/auth/verify/resend`.
+ *
+ * Voir `VerifyResendSchema` (Zod) pour la validation runtime.
  * Cette classe sert UNIQUEMENT à documenter OpenAPI (Swagger UI +
  * contrats SDK auto-générés).
  *
  * ⚠️ **XOR email/phoneE164** — exactement un des deux. Le backend
  *    rejette 400 si les deux ou aucun ne sont fournis.
  */
-export class VerifyContactResendRequest {
+export class VerifyResendRequest {
   /**
    * Email ciblé (exactement un de email/phoneE164).
    */
@@ -1245,6 +1534,15 @@ export class VerifyContactResendRequest {
   @IsString()
   @Matches(AUTH_PHONE_E164_REGEX)
   phoneE164?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Destination de reprise après vérification. Valeur autorisée: `password-reset`.',
+    enum: ['password-reset'],
+  })
+  @IsOptional()
+  @IsString()
+  next?: 'password-reset';
 }
 
 /**
@@ -1519,6 +1817,130 @@ export class ChangePasswordRequest {
   newPassword!: string;
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// CONTACT CHANGE — DTOs class-validator (OpenAPI)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Corps OpenAPI de `POST /v1/me/contact-change/request`.
+ *
+ * ⚠️ **Pas de discriminated union côté class-validator** — OpenAPI
+ *    ne modélise pas bien `oneOf` avec discriminator via
+ *    `@nestjs/swagger`. On documente `channel` + les 2 champs
+ *    optionnels (`newEmail` / `newPhoneE164`) et on laisse la
+ *    contrainte « exactement un des deux » au Zod `ZodValidationPipe`
+ *    (runtime). Swagger affichera les deux champs comme optionnels —
+ *    acceptable (un dev qui lit la description comprend).
+ */
+export class RequestContactChangeRequest {
+  @ApiProperty({
+    description:
+      'Canal de contact à modifier. `email` → `newEmail` requis. ' +
+      '`phone` → `newPhoneE164` requis.',
+    enum: CONTACT_CHANGE_CHANNELS,
+    example: 'email',
+  })
+  @IsEnum(CONTACT_CHANGE_CHANNELS)
+  channel!: ContactChangeChannel;
+
+  @ApiPropertyOptional({
+    description:
+      'Nouvelle adresse email (requis si `channel=email`). Normalisée ' +
+      'en minuscules. Rejet 409 `auth.email_taken` si déjà utilisée ' +
+      'par un autre compte.',
+    format: 'email',
+    example: 'new.email@example.cm',
+    maxLength: 320,
+  })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(320)
+  newEmail?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Nouveau numéro de téléphone E.164 (requis si `channel=phone`). ' +
+      'Rejet 409 `auth.phone_taken` si déjà utilisé.',
+    example: '+237699999999',
+    pattern: '^\\+[1-9][0-9]{7,14}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AUTH_PHONE_E164_REGEX)
+  newPhoneE164?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Mot de passe actuel (argon2id). **Requis si le compte a un ' +
+      'password** (mode CHANGE). **Ignoré** si le compte est OAuth-only ' +
+      '(pas de password à vérifier). Le use-case rejette 400 ' +
+      '`auth.password_required` si le password est requis mais absent, ' +
+      'et 400 `auth.password_unexpected` s’il est fourni sur un compte ' +
+      'sans password.',
+    example: 'CurrentPassword&123',
+    minLength: 1,
+    maxLength: AUTH_MAX_PASSWORD_LENGTH,
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(AUTH_MAX_PASSWORD_LENGTH)
+  currentPassword?: string;
+}
+
+/**
+ * Corps OpenAPI de `POST /v1/me/contact-change/verify` (et
+ * `POST /v1/auth/contact-change/verify`).
+ */
+export class VerifyContactChangeRequest {
+  @ApiPropertyOptional({
+    description:
+      'Code à 6 chiffres reçu sur le NOUVEAU contact. Exactement un ' +
+      'de `code` / `changeToken`. Mode session (`/v1/me/...`).',
+    example: '482913',
+    pattern: '^[0-9]{6}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AUTH_CODE_6_DIGITS_REGEX)
+  code?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Token HMAC signé, inclus dans le lien `{{verifyUrl}}` du mail de ' +
+      'vérification. Exactement un de `code` / `changeToken`. Mode ' +
+      'public (`/v1/auth/...`) — pas besoin de session.',
+    example: 'eyJ1c2VySWQiOiIuLi4ifQ.abc123',
+    minLength: 1,
+    maxLength: 2048,
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2048)
+  changeToken?: string;
+}
+
+/**
+ * Corps OpenAPI de `POST /v1/auth/contact-change/cancel`.
+ */
+export class CancelContactChangeRequest {
+  @ApiProperty({
+    description:
+      'Token HMAC signé, inclus dans le lien `{{cancelUrl}}` du mail de ' +
+      'notification envoyé à l’ANCIEN contact. TTL 24 h. Le lien ' +
+      'dans le mail est un `GET` (page de confirmation), l’annulation ' +
+      'réelle est ce `POST` (prévention des prefetchers email).',
+    example: 'eyJ1c2VySWQiOiIuLi4ifQ.cancel123',
+    minLength: 1,
+    maxLength: 2048,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2048)
+  cancelToken!: string;
+}
+
 /**
  * Corps OpenAPI de `POST /v1/auth/mfa/challenge` — **étape 2 du flow MFA**.
  *
@@ -1750,16 +2172,14 @@ export class MfaRequiredResponse {
  * `pending_verification` (utilisateur n'a pas validé son email/téléphone
  * depuis `POST /v1/auth/register`).
  *
- * Le client doit rediriger l'utilisateur vers `/verify-contact` avec
- * les infos de contact + `resendAvailableAt`, pour qu'il saisisse le
- * code reçu. **Aucune session n'est créée** — le cookie n'est PAS
- * posé.
+ * Le client doit rediriger l'utilisateur vers `/verify` avec les infos
+ * de contact + `resendAvailableAt`, pour qu'il saisisse le code.
+ * `deliveryQueued` distingue une livraison différée.
+ * **Aucune session n'est créée** — le cookie n'est PAS posé.
  *
- * ⚠️ **Un code est TOUJOURS valide à la réception** — le backend a
- *    soit réutilisé le challenge `signup` encore actif (code envoyé à
- *    `register`), soit créé un NOUVEAU challenge (code envoyé à cet
- *    instant). Le client peut donc afficher « Entrez le code que vous
- *    venez de recevoir » sans ambiguïté.
+ * ⚠️ Le challenge est valide à la réception. `deliveryQueued` confirme
+ *    que la demande de livraison a été enregistrée durablement; il ne
+ *    confirme pas l'acceptation du message par le fournisseur.
  *
  * ⚠️ **Anti-énumération** — cette réponse n'est émise QUE si le mot
  *    de passe est correct. Un attaquant ne peut PAS sonder l'état
@@ -1790,7 +2210,7 @@ export class PendingVerificationResponse {
   /** Instruction pour le client. */
   @ApiProperty({
     description:
-      'Instruction pour le client (rediriger vers `/verify-contact` ' +
+      'Instruction pour le client (rediriger vers `/verify` ' +
       'pour saisir le code reçu).',
     example: 'Votre compte n’est pas activé. Vérifiez votre email.',
   })
@@ -1815,13 +2235,13 @@ export class PendingVerificationResponse {
 
   /**
    * Email du compte (peut être null si inscrit uniquement par téléphone).
-   * Utilisé par le frontend pour pré-remplir `/verify-contact`.
+   * Utilisé par le frontend pour pré-remplir `/verify`.
    */
   @ApiPropertyOptional({
     description:
       'Email du compte (peut être `null` si l’utilisateur s’est ' +
       'inscrit uniquement par téléphone). Utilisé par le frontend ' +
-      'pour pré-remplir `/verify-contact`.',
+      'pour pré-remplir `/verify`.',
     nullable: true,
     type: String,
     format: 'email',
@@ -1849,7 +2269,7 @@ export class PendingVerificationResponse {
    * ⚠️ **Un code est TOUJOURS valide** — `resendAvailableAt` est
    *    purement UX (contrôle du bouton), pas un indicateur de validité
    *    du code. Le code reste utilisable jusqu'à la consommation
-   *    (verify-contact réussi) ou l'expiration (10 min).
+   *    (verify réussi) ou l'expiration (10 min).
    */
   @ApiProperty({
     description:
@@ -1860,6 +2280,38 @@ export class PendingVerificationResponse {
     example: '2026-06-01T10:01:00.000Z',
   })
   resendAvailableAt!: string;
+
+  /** UUID opaque pour écouter la validation du lien sur un autre appareil. */
+  @ApiPropertyOptional({
+    description:
+      'UUID opaque valable 10 minutes; permet uniquement de suivre la validation du lien.',
+    format: 'uuid',
+  })
+  linkWatchId?: string;
+
+  /**
+   * Indique qu'une demande durable existe et attend le worker d'envoi.
+   * `true` ne signifie pas que le fournisseur a déjà accepté le message.
+   */
+  @ApiProperty({
+    description:
+      'Vrai si la demande de livraison du code a été enregistrée durablement. ' +
+      'Le worker livre le code indépendamment de la requête de login.',
+    example: true,
+  })
+  deliveryQueued!: boolean;
+
+  /**
+   * Indique que les tentatives automatiques sont terminées sans acceptation
+   * par le fournisseur. Le client peut alors proposer une nouvelle demande.
+   */
+  @ApiProperty({
+    description:
+      'Vrai si la livraison en file a échoué après les tentatives automatiques; ' +
+      'le client peut proposer une nouvelle demande.',
+    example: false,
+  })
+  deliveryFailed!: boolean;
 }
 
 /**
@@ -1867,7 +2319,7 @@ export class PendingVerificationResponse {
  * et `POST /v1/auth/register/:slug`.
  *
  * ⚠️ Pas de session créée à ce stade — le compte est
- *    `pending_verification` et le client doit `verify-contact` puis
+ *    `pending_verification` et le client doit `verify` puis
  *    `login` pour obtenir un cookie.
  *
  * ⚠️ Ne contient AUCUN champ sensible (`passwordHash`,
@@ -1929,7 +2381,7 @@ export class RegisterUserDto {
   @ApiProperty({
     description:
       'Statut du compte (toujours `pending_verification` à l’inscription). ' +
-      'Passe `active` après `verify-contact`.',
+      'Passe `active` après `verify`.',
     enum: [
       'pending_verification',
       'active',
@@ -1943,13 +2395,27 @@ export class RegisterUserDto {
     'pending_verification' | 'active' | 'locked' | 'disabled' | 'anonymized';
 }
 
+export class RegisterLinkWatchIdsDto {
+  @ApiPropertyOptional({
+    description:
+      'WatchId du lien de vérification email, si un email est présent.',
+    format: 'uuid',
+  })
+  email?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'WatchId du lien de vérification SMS, si un téléphone est présent.',
+    format: 'uuid',
+  })
+  phone?: string;
+}
+
 /**
  * Réponse de `POST /v1/auth/register` — succès (201).
  *
- * ⚠️ **Les codes de vérification en clair (`challenges[].code`) sont
- *    retournés UNIQUEMENT en environnement de développement**. En
- *    production, ils sont envoyés par le gateway SMS/email (Phase 4)
- *    et absents du body.
+ * ⚠️ Les codes de vérification sont mis en file durable pour être livrés
+ *    par le worker SMS/email; ils ne sont jamais inclus dans la réponse HTTP.
  */
 export class RegisterResponse {
   /**
@@ -1968,31 +2434,18 @@ export class RegisterResponse {
   })
   user!: RegisterUserDto;
 
-  /**
-   * Codes de vérification en clair (dev uniquement — à supprimer en
-   * production).
-   */
-  @ApiPropertyOptional({
+  @ApiProperty({
     description:
-      'Codes de vérification en clair (dev uniquement — à supprimer ' +
-      'en production). En production, ces codes partent par le gateway ' +
-      'SMS/email (Phase 4) et sont ABSENTS du body.',
-    example: [
-      {
-        channel: 'email',
-        target: 'amina@example.cm',
-        purpose: 'signup',
-        code: '482913',
-      },
-    ],
+      'Identifiants opaques à utiliser uniquement pour écouter la validation du lien correspondant.',
+    type: () => RegisterLinkWatchIdsDto,
   })
-  challenges?: object[];
+  linkWatchIds!: RegisterLinkWatchIdsDto;
 }
 
 /**
- * Réponse de `POST /v1/auth/verify-contact` — succès (200).
+ * Réponse de `POST /v1/auth/verify` — succès (200).
  */
-export class VerifyContactResponse {
+export class VerifyResponse {
   /**
    * Vrai si la vérification a réussi.
    */
@@ -2035,23 +2488,20 @@ export class VerifyContactResponse {
 }
 
 /**
- * Réponse de `POST /v1/auth/verify-contact/resend` — succès (200).
+ * Réponse de `POST /v1/auth/verify/resend` — succès (200).
  *
- * ⚠️ **Le backend a CONSOMMÉ l'ancien challenge et créé un NOUVEAU** —
- *    l'ancien code envoyé par email/SMS est invalide. L'utilisateur
- *    doit utiliser le NOUVEAU code.
+ * ⚠️ **Le backend a remplacé l'ancien challenge et créé une nouvelle
+ *    demande de livraison durable** — l'ancien code est invalide;
+ *    l'utilisateur doit utiliser le nouveau code lorsqu'il arrive.
  *
  * ⚠️ **`resendAvailableAt` — pilote le countdown frontend** — le
  *    frontend affiche `Renvoyer dans Ns` jusqu'à ce timestamp. Le
  *    composant appelant doit mettre à jour son state (`resendAvailableAt`
  *    côté session storage + `useCountdown({ targetIso })`).
  *
- * ⚠️ **Pas de `expiresAt` dans la réponse** — le frontend calcule
- *    localement `Date.now() + DEFAULT_CHALLENGE_TTL_SECONDS` (constante
- *    partagée = 10 min). Si le backend change le TTL, mettre à jour
- *    la constante côté frontend aussi.
+ * Les deux dates proviennent du challenge nouvellement créé.
  */
-export class VerifyContactResendResponse {
+export class VerifyResendResponse {
   /**
    * Toujours `true` — une erreur est levée sinon.
    */
@@ -2076,42 +2526,118 @@ export class VerifyContactResendResponse {
     example: '2026-06-01T10:01:00.000Z',
   })
   resendAvailableAt!: string;
+
+  /**
+   * ISO 8601 — expiration du nouveau challenge créé par le renvoi.
+   */
+  @ApiProperty({
+    description: 'ISO 8601 — expiration du nouveau challenge.',
+    format: 'date-time',
+    example: '2026-06-01T10:10:00.000Z',
+  })
+  challengeExpiresAt!: string;
 }
 
 /**
  * Réponse de `POST /v1/auth/password-reset/request` — succès (200).
  *
- * Toujours `{ ok: true }` — anti-énumération (ne révèle pas si le
- * compte existe).
+ * La forme reste stable; `nextStep` guide le parcours. Pour un compte
+ * inconnu, la valeur reste `reset_password` et aucun challenge n'existe.
+ * `verify_contact` divulgue volontairement l'état de vérification afin
+ * de guider l'utilisateur vers la vérification requise.
  */
 export class PasswordResetRequestResponse {
   /**
    * Toujours `true`.
    */
   @ApiProperty({
-    description:
-      'Toujours `true` (anti-énumération — ne révèle pas si le compte ' +
-      'existe).',
+    description: 'Toujours `true`.',
     example: true,
   })
   ok!: true;
+
+  /**
+   * Parcours à continuer. `verify_contact` correspond à un challenge
+   * `signup` dédié; le reset ne commence qu'après vérification.
+   */
+  @ApiProperty({
+    description:
+      'Étape suivante: `verify_contact` pour vérifier d’abord le contact, ou `reset_password` pour saisir directement le code de réinitialisation.',
+    enum: ['verify_contact', 'reset_password'],
+    example: 'reset_password',
+  })
+  nextStep!: 'verify_contact' | 'reset_password';
+
+  /**
+   * Jeton opaque, à durée courte, qui permet uniquement de savoir si le
+   * challenge associé a été validé par lien sur un autre appareil.
+   */
+  @ApiProperty({
+    description:
+      'UUID opaque valable 10 minutes; permet uniquement de vérifier si le lien associé a été utilisé.',
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  linkWatchId!: string;
+
+  /**
+   * Échéance d'affichage du code OTP. Identique en forme pour tout contact;
+   * seul le backend décide si un challenge existe et vérifie son expiration.
+   */
+  @ApiProperty({
+    description:
+      'ISO 8601 — échéance indicative du code. La valeur est toujours ' +
+      'présente pour préserver une réponse uniforme; le backend reste ' +
+      'l’autorité pour valider le challenge.',
+    format: 'date-time',
+    example: '2026-06-01T10:10:00.000Z',
+  })
+  challengeExpiresAt!: string;
+
+  /**
+   * Fin indicative du cooldown de renvoi, retournée uniformément pour éviter
+   * d'exposer si le compte ou le challenge existe.
+   */
+  @ApiProperty({
+    description:
+      'ISO 8601 — prochaine date indicative de renvoi (60 s après la demande), ' +
+      'retournée dans tous les cas pour préserver l’anti-énumération.',
+    format: 'date-time',
+    example: '2026-06-01T10:01:00.000Z',
+  })
+  resendAvailableAt!: string;
+}
+
+/**
+ * Réponse de `POST /v1/auth/verification-link/status`.
+ *
+ * La valeur est toujours booléenne; un identifiant inconnu n'indique jamais
+ * si un compte ou un challenge existe.
+ */
+export class AuthVerificationLinkStatusResponse {
+  @ApiProperty({
+    description: 'Vrai si le lien du challenge a été validé.',
+    example: false,
+  })
+  verified!: boolean;
 }
 
 /**
  * Réponse de `POST /v1/auth/password-reset/resend-code` — succès (200).
  *
  * ⚠️ **Anti-énumération stricte** — le backend retourne TOUJOURS
- *    `{ ok: true, resendAvailableAt }`, que le compte existe ou non
+ *    `{ ok: true, challengeExpiresAt, resendAvailableAt }`, que le compte existe ou non
  *    ET qu'un challenge actif existe ou non. Le client NE DOIT PAS
  *    afficher « Code envoyé » (sous-entendrait que le compte existe)
  *    → afficher « Si un compte existe… ».
  *
- * ⚠️ **`resendAvailableAt` — pilote le countdown frontend** — le
- *    frontend affiche `Renvoyer dans Ns` jusqu'à ce timestamp.
+ * ⚠️ **Les échéances pilotent l'interface** — `challengeExpiresAt`
+ *    indique l'expiration du code et `resendAvailableAt` le prochain
+ *    renvoi possible. Le backend reste l'autorité de validation.
  */
 export class PasswordResetResendResponse {
   /**
-   * Toujours `true` — une erreur est levée sinon (sauf 429 cooldown).
+   * Toujours `true` — la réponse reste uniforme, y compris pendant le cooldown.
    */
   @ApiProperty({
     description: 'Toujours `true` (une erreur est levée sinon).',
@@ -2121,19 +2647,32 @@ export class PasswordResetResendResponse {
   ok!: true;
 
   /**
-   * ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi
-   * est autorisé (cooldown 60 s appliqué par le backend).
+   * ISO 8601 — timestamp d'affichage du cooldown (60 s après la
+   * requête). Le backend n'émet pas de nouveau code avant la fin du
+   * délai et garde la réponse identique dans tous les cas.
    */
   @ApiProperty({
     description:
-      'ISO 8601 — prochain timestamp à partir duquel un nouveau renvoi ' +
-      'est autorisé (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le ' +
+      'ISO 8601 — timestamp de fin du cooldown (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le ' +
       'frontend pilote le countdown du bouton « Renvoyer » avec cette ' +
       'valeur.',
     format: 'date-time',
     example: '2026-06-01T10:01:00.000Z',
   })
   resendAvailableAt!: string;
+
+  /**
+   * Échéance indicative du code après le renvoi ou le challenge actuellement
+   * actif. Le backend valide toujours l'expiration réelle.
+   */
+  @ApiProperty({
+    description:
+      'ISO 8601 — échéance indicative du code OTP. Le backend vérifie ' +
+      'l’expiration réelle du challenge.',
+    format: 'date-time',
+    example: '2026-06-01T10:10:00.000Z',
+  })
+  challengeExpiresAt!: string;
 }
 
 /**
@@ -2208,6 +2747,111 @@ export class ChangePasswordResponse {
     example: 2,
   })
   sessionsRevoked!: number;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CONTACT CHANGE — RESPONSES (OpenAPI)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Réponse de `POST /v1/me/contact-change/request` — succès (200).
+ *
+ * ⚠️ **Ne révèle PAS les identifiants exacts de challenge ou de
+ *    token** — le client sait seulement que la demande est acceptée
+ *    et quand le challenge expire. Les détails (challengeId, code
+ *    en clair) restent côté serveur; la livraison est asynchrone.
+ *
+ * ⚠️ Le challenge est durablement enregistré avec sa demande de livraison.
+ *    Le client doit indiquer que le code est en cours d'acheminement et
+ *    ne pas prétendre qu'il a déjà été accepté par le fournisseur.
+ */
+export class RequestContactChangeResponse {
+  @ApiProperty({ example: true, enum: [true] })
+  ok!: true;
+
+  @ApiProperty({
+    description: 'Canal effectivement traité (copie du body).',
+    enum: CONTACT_CHANGE_CHANNELS,
+    example: 'email',
+  })
+  channel!: ContactChangeChannel;
+
+  @ApiProperty({
+    description:
+      'Date d’expiration du challenge (ISO 8601). TTL 15 min ' +
+      '(`AUTH_CONTACT_CHANGE_TTL_SECONDS`). Au-delà, l’utilisateur ' +
+      'doit refaire une demande.',
+    format: 'date-time',
+    example: '2026-06-01T10:15:00.000Z',
+  })
+  expiresAt!: string;
+
+  @ApiProperty({
+    description:
+      'Date à partir de laquelle un nouveau renvoi est autorisé ' +
+      '(cooldown 60 s, `AUTH_CONTACT_CHANGE_RESEND_COOLDOWN_SECONDS`). ' +
+      'Le frontend pilote un countdown sur le bouton « Renvoyer ».',
+    format: 'date-time',
+    example: '2026-06-01T10:01:00.000Z',
+  })
+  resendAvailableAt!: string;
+}
+
+/**
+ * Réponse de `POST /v1/me/contact-change/verify` — succès (200).
+ *
+ * ⚠️ **Le challenge est consommé et le contact effectivement changé**
+ *    à ce stade. Un mail de confirmation est envoyé à l'ANCIEN contact.
+ *    Un rejeu échoue (challenge consumed → `auth.challenge_invalid`).
+ */
+export class VerifyContactChangeResponse {
+  @ApiProperty({ example: true, enum: [true] })
+  ok!: true;
+
+  @ApiProperty({
+    description: 'Canal effectivement traité.',
+    enum: CONTACT_CHANGE_CHANNELS,
+    example: 'email',
+  })
+  channel!: ContactChangeChannel;
+
+  @ApiProperty({
+    description:
+      'Nouvelle valeur appliquée (email normalisé en minuscules ou ' +
+      'E.164 selon le canal).',
+    example: 'new.email@example.cm',
+  })
+  newValue!: string;
+
+  @ApiProperty({
+    description:
+      'Date du changement effectif (ISO 8601). Un mail de confirmation ' +
+      'a été envoyé à l’ANCIEN contact (s’il existe et diffère du nouveau).',
+    format: 'date-time',
+    example: '2026-06-01T10:02:00.000Z',
+  })
+  changedAt!: string;
+}
+
+/**
+ * Réponse de `POST /v1/auth/contact-change/cancel` — succès (200).
+ *
+ * ⚠️ **Idempotent** — `{ cancelled: false }` si aucun challenge actif
+ *    n'existe (déjà annulé, expiré, ou déjà confirmé). Le client peut
+ *    afficher « Aucun changement en attente » sans erreur.
+ */
+export class CancelContactChangeResponse {
+  @ApiProperty({ example: true, enum: [true] })
+  ok!: true;
+
+  @ApiProperty({
+    description:
+      '`true` si un changement en attente a été effectivement annulé. ' +
+      '`false` si aucun changement en attente n’existait (challenge ' +
+      'expiré, déjà annulé, ou changement déjà confirmé — idempotent).',
+    example: true,
+  })
+  cancelled!: boolean;
 }
 
 /**

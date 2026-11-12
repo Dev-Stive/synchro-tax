@@ -15,9 +15,9 @@
  *      - `staleTime: 30_000` — les données restent fraîches 30 s
  *        avant un refetch automatique (évite les requêtes en rafale
  *        sur les navigations rapides).
- *      - `retry: 1` — 1 seule tentative supplémentaire sur échec
- *        réseau/5xx (l'API backend a ses propres retries via
- *        `Idempotency-Key` + `Retry-After`).
+ *      - au plus 2 retries, uniquement pour réseau/timeout/429/502-504 ;
+ *        aucune relance sur 401/403 ni autres erreurs 4xx définitives ;
+ *      - backoff exponentiel borné à 8 s.
  *      - `refetchOnWindowFocus: false` — pas de refetch intempestif
  *        quand l'utilisateur revient sur l'onglet (le realtime est
  *        géré par WebSocket/SSE si nécessaire, pas par focus events).
@@ -51,6 +51,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { useState, type ReactNode } from 'react';
 
+import { shouldRetryTransientQuery, transientQueryRetryDelay } from '@/lib/api/errors';
+
 /**
  * Props de `<QueryProvider>`.
  */
@@ -81,7 +83,8 @@ export function QueryProvider({ children }: QueryProviderProps) {
         defaultOptions: {
           queries: {
             staleTime: 30_000,
-            retry: 1,
+            retry: shouldRetryTransientQuery,
+            retryDelay: transientQueryRetryDelay,
             refetchOnWindowFocus: false,
           },
         },

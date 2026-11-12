@@ -10,7 +10,7 @@
  *      (détail d'une session, formulaire de préférences).
  *
  *   2. **`default`** — `max-w-5xl` (1024px) — majorité des pages app
- *      (`/me/profile`, `/o/:id/invoices`, `/platform/users`).
+ *      (`/me/profile`, `/o/:id/invoices`, `/admin/users`).
  *
  *   3. **`wide`** — `max-w-[1440px]` (custom) — landing page, dashboard
  *      multi-colonnes, pages marketplace. Aligné sur le `landing-page`

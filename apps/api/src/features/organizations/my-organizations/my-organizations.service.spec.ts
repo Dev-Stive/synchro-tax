@@ -37,6 +37,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantContext } from '../../../database/tenant-context';
 import { MyOrganizationsService } from './my-organizations.service';
 import type { MyOrganizationRow } from './my-organizations.repository';
+import type {
+  MyOrganizationDetailsDto,
+  MyOrganizationOverviewDto,
+} from './my-organizations.dto';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HELPERS
@@ -47,6 +51,49 @@ function makeCtx(overrides: Partial<TenantContext> = {}): TenantContext {
     userId: 'user-uuid',
     organizationIds: [],
     ...overrides,
+  };
+}
+
+function makeDetails(): MyOrganizationDetailsDto {
+  return {
+    organizationKind: 'legal_entity',
+    legalName: 'Acme SARL',
+    tradeName: null,
+    sector: null,
+    region: null,
+    city: null,
+    address: null,
+    baseCurrency: 'XAF',
+    verificationStatus: 'verified',
+    verifiedAt: '2026-01-01T00:00:00.000Z',
+    requireDeclarationReview: false,
+    fiscalYearStartMonth: 1,
+    contactEmail: null,
+    contactPhone: null,
+    websiteUrl: null,
+    shortDescription: null,
+    longDescription: null,
+    isMarketplacePublic: false,
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+function makeOverview(): MyOrganizationOverviewDto {
+  return {
+    members: { active: 3, suspended: 1 },
+    pendingInvitations: { total: 1, staff: 1, customer: 0, supplier: 0 },
+    fiscalYears: {
+      open: 1,
+      closed: 2,
+      current: {
+        id: 'fiscal-year-uuid',
+        label: 'Exercice 2026',
+        startsAt: '2026-01-01',
+        endsAt: '2026-12-31',
+      },
+    },
+    alerts: { unreadNotificationsCount: 2, verificationNeedsAction: false },
   };
 }
 
@@ -63,6 +110,8 @@ function makeRow(
     status: 'active',
     joinedAt: new Date('2026-01-01T00:00:00Z'),
     roleCode: 'accountant',
+    details: makeDetails(),
+    overview: makeOverview(),
     ...overrides,
   };
 }
@@ -196,6 +245,51 @@ describe('MyOrganizationsService', () => {
       const result = await service.list(makeCtx());
 
       expect(result.items[0].joinedAt).toBe('2026-06-15T10:30:00.000Z');
+    });
+
+    it('transmet les détails et la synthèse calculée', async () => {
+      const details = makeDetails();
+      const overview = makeOverview();
+      harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
+      harness.repo.listForUser.mockResolvedValue([
+        makeRow({ details, overview }),
+      ]);
+
+      const result = await service.list(makeCtx());
+
+      expect(result.items[0].details).toEqual(details);
+      expect(result.items[0].overview).toEqual(overview);
+    });
+
+    it('ne transmet pas les détails internes aux accès client/fournisseur', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
+      harness.repo.listForUser.mockResolvedValue([
+        makeRow({
+          kind: 'customer',
+          roleCode: null,
+          details: null,
+          overview: {
+            members: null,
+            pendingInvitations: null,
+            fiscalYears: null,
+            alerts: {
+              unreadNotificationsCount: 1,
+              verificationNeedsAction: null,
+            },
+          },
+        }),
+      ]);
+
+      const result = await service.list(makeCtx());
+
+      expect(result.items[0].details).toBeNull();
+      expect(result.items[0].overview.members).toBeNull();
+      expect(result.items[0].overview.pendingInvitations).toBeNull();
+      expect(result.items[0].overview.fiscalYears).toBeNull();
+      expect(result.items[0].overview.alerts).toEqual({
+        unreadNotificationsCount: 1,
+        verificationNeedsAction: null,
+      });
     });
   });
 });

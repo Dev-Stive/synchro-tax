@@ -19,8 +19,7 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "migrate:secrets": "tsx scripts/migrate-secrets.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
   },
   "dependencies": {
     "@nestjs/bullmq": "^12.0.0",
@@ -32,6 +31,7 @@
     "@nestjs/schedule": "^12.0.2",
     "@nestjs/swagger": "^12.0.2",
     "@nestjs/throttler": "^6.7.1",
+    "@ngrok/ngrok": "^1.7.0",
     "@node-rs/argon2": "^2.2.2",
     "@supabase/supabase-js": "^2.118.0",
     "bullmq": "6.3.19",
