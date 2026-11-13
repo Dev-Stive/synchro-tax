@@ -32,8 +32,9 @@
  *    est vide (`OrganizationGuard` no-op). Le service pré-charge les
  *    IDs d'orgs accessibles via
  *    `repo.listUserOrgIds(ctx, ctx.userId)` (RLS-safe : policies
- *    `user_id = app_user_id()` sur `organization_memberships` et
- *    `business_parties`), puis construit un `TenantContext` scopé pour
+ *    `organization_memberships_self_read` et `business_parties_self_read`
+ *    filtrées par `user_id = app_user_id()`), puis construit un
+ *    `TenantContext` scopé pour
  *    `repo.listForUser`. Sans ce pré-chargement, le JOIN
  *    `organizations × organization_memberships` retournerait 0 ligne
  *    (RLS bloque tout sauf les orgs publiées marketplace).
@@ -62,6 +63,7 @@
  *   - `0003_organizations_access` (memberships + access_grants)
  *   - `0024_organization_marketplace` (business_parties.user_id + slug
  *     + logo_url)
+ *   - `0030_organization_memberships_self_read` (lecture self-service)
  */
 
 import { Controller, Get } from '@nestjs/common';
@@ -106,6 +108,11 @@ export class MyOrganizationsController {
    *    mais des `kind` différents. Le frontend doit utiliser
    *    `(id, kind)` comme clé de liste, pas `id` seul.
    *
+   * Les détails métier et exercices fiscaux respectent `organization.read`;
+   * les effectifs et invitations respectent `members.read`. Les entrées
+   * client/fournisseur n'exposent pas ces données internes; elles ne
+   * contiennent que le nombre de notifications non lues de l'utilisateur.
+   *
    * ⚠️ **Pas de filtre** — la liste complète est retournée en une
    *    fois. Le tri est `joinedAt DESC, displayName ASC` (les
    *    adhésions les plus récentes en tête, alphabétique ensuite).
@@ -131,7 +138,10 @@ export class MyOrganizationsController {
       'authentifié : celles où il est membre staff (backoffice) ET ' +
       'celles où il est client ou fournisseur (portail). Un compte ' +
       'peut apparaître deux fois pour la même organisation (staff + ' +
-      'client) — utiliser `(id, kind)` comme clé de liste.',
+      'client) — utiliser `(id, kind)` comme clé de liste. Les détails et ' +
+      'exercices respectent `organization.read`, les compteurs de membres ' +
+      'et invitations `members.read`; les entrées client/fournisseur ' +
+      "n'exposent que leurs propres notifications non lues.",
   })
   @ApiResponse({
     status: 200,

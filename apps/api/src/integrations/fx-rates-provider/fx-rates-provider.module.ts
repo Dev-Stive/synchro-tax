@@ -24,8 +24,6 @@
  */
 
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-
 import {
   BeacAdapter,
   EcbAdapter,
@@ -33,7 +31,6 @@ import {
 } from './fx-rates-provider.client.js';
 
 @Module({
-  imports: [ConfigModule],
   providers: [EcbAdapter, OpenExchangeAdapter, BeacAdapter],
   exports: [EcbAdapter, OpenExchangeAdapter, BeacAdapter],
 })

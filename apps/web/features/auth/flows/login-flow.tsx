@@ -1,48 +1,74 @@
 /**
- * Rôle : **Flow de login** — orchestre le formulaire (`LoginForm`) avec
- * le hook réseau (`useLogin`). Gère :
+ * Rôle : **Flow de login** — orchestre le formulaire (`LoginForm`), le
+ * flow OAuth (`OAuthFlow`) et le hook réseau (`useLogin`). Les boutons
+ * OAuth sont masqués avec le formulaire pendant les transitions post-login.
+ * Gère :
  *
  *   - **Erreur initiale depuis l'URL** — si la page arrive avec
  *     `?error=<message>`, le flow affiche ce message immédiatement
- *     dans `<FormError>` (via le prop `initialError`). Cas typiques :
- *     session expirée (`?error=Session+expirée`), compte verrouillé,
- *     redirection depuis un BFF en échec, etc.
+ *     dans la bannière `<FormAlert variant="error">` du form (via la
+ *     prop `initialError`). Cas typiques : session expirée
+ *     (`?error=Session+expirée`), compte verrouillé, redirection
+ *     depuis un BFF en échec, `?oauth_error=` remappé par la page, etc.
  *   - **Notice initiale depuis l'URL** — si la page arrive avec
- *     `?reset=1` (retour de password-reset), le flow affiche une
- *     bannière succès au-dessus du form (« Mot de passe mis à jour,
- *     reconnectez-vous »). Message déjà traduit par la page.
+ *     `?reset=1` (retour de password-reset) OU `?verified=1` (retour
+ *     de verify-contact), le flow affiche une bannière succès DANS
+ *     le form (`<FormAlert variant="success">`, via la prop `notice`
+ *     du `LoginForm`). Le texte est DÉJÀ traduit par la page
+ *     (`getTranslations()` server-side). Le flow ne connaît PAS les
+ *     namespaces i18n.
+ *   - **Pré-remplissage du contact** — `?email=<adresse>` et
+ *     `?phone=<E.164>` initialisent le formulaire (canal détecté +
+ *     champ pré-rempli) via les props `defaultEmail` /
+ *     `defaultPhoneE164` transmises au `LoginForm`. Évite à
+ *     l'utilisateur de retaper son contact après activation de
+ *     compte.
  *   - **Appel de la mutation** — `login.mutate({ ...formValues, orgSlug? })`.
  *     `orgSlug` n'est passé QUE si `organization` est fourni (login
  *     org-scoped). Sinon, login générique.
  *   - **MFA handoff** — sur 401 `auth.mfa_required`, le hook `useLogin`
  *     redirige automatiquement vers `/mfa?token=<challengeToken>`. Le
- *     flow IGNORE cette erreur côté UI (pas de bannière) pour éviter
- *     un flash de message avant la navigation.
+ *     flow affiche brièvement un `FormTransitionStatus` (spinner
+ *     localisé) mais PAS de bannière d'erreur (évite un flash).
+ *   - **Pending verification handoff** — sur 403
+ *     `auth.pending_verification`, le hook redirige vers
+ *     `/verify?email=...&phone=...&org=...&resend_at=...&from=login`.
+ *     Le flow affiche `FormTransitionStatus` (« Activation requise »)
+ *     pendant la navigation.
  *   - **Validation 400** — l'`ApiError` complet est transmis pour
  *     afficher le détail backend et les erreurs par champ.
- *   - **Erreurs serveur (5xx)** — message générique traduit selon la
- *     langue active de la page.
- *   - **Autres erreurs** — message backend affiché dans le `<FormError>`.
+ *   - **Erreurs serveur (5xx)** — message générique traduit
+ *     (`apiErrors.serviceUnavailable`).
+ *   - **Autres erreurs** — message backend affiché dans la bannière.
  *   - **Session déjà active** — détectée côté Server Component (page
  *     parente avec `getSession()`), PAS dans le flow. Le flow suppose
  *     qu'il est monté dans un contexte non authentifié.
  *
- * **Cycle de vie de l'erreur** :
+ * **Cycle de vie de l'erreur / notice** :
  *
  *   1. **Mount** — `error` initialisé à `initialError ?? null` (depuis
  *      `?error=`). `notice` initialisé à `initialNotice ?? null`
- *      (depuis `?reset=1`).
- *   2. **Submit** — `setError(null)` + `setNotice(null)` AVANT
- *      `login.mutate()`. Évite qu'un ancien message reste affiché
- *      pendant la nouvelle tentative.
- *   3. **Mutation échoue** — `onError` (callback hook) →
- *      un message traduit pour les 5xx ; les identifiants invalides
- *      sont transmis sous forme de code pour une traduction
- *      contextualisée au canal actif ; les autres utilisent le
- *      message backend.
- *      Remplace l'ancien état.
- *   4. **Mutation réussit** — le hook navigue (`router.push`), le
- *      flow est démonté, l'état est GC.
+ *      (depuis `?reset=1` ou `?verified=1`). `defaultEmail` /
+ *      `defaultPhoneE164` transmis au form → pré-remplissage via
+ *      `useState(() => …)` (lazy init, mount-only).
+ *   2. **Submit** — `setError(null)` + `setNotice(null)` +
+ *      `setTransitionMessage(null)` AVANT `login.mutate()`. Évite
+ *      qu'un ancien message reste affiché pendant la nouvelle
+ *      tentative.
+ *   3. **Mutation échoue** — `onError` (callback hook) :
+ *      - `AUTH_MFA_REQUIRED` → `setTransitionMessage('mfaRequired')`,
+ *        pas d'erreur (le hook navigue) ;
+ *      - `AUTH_PENDING_VERIFICATION` → `setTransitionMessage('accountActivationRequired')`,
+ *        pas d'erreur (le hook navigue) ;
+ *      - `status >= 500` → `apiErrors.serviceUnavailable` ;
+ *      - `status === 400` avec `problem.errors[]` → l'`ApiError` complet
+ *        (permet le rendu par champ) ;
+ *      - `AUTH_INVALID_CREDENTIALS` → code transmis (traduit selon le
+ *        canal actif par le form) ;
+ *      - autres → `getErrorMessage(apiErr)`.
+ *   4. **Mutation réussit** — `setTransitionMessage('loginSuccess')`
+ *      puis le hook navigue (`router.push`). Le flow est démonté,
+ *      l'état est GC.
  *
  * ⚠️ **PAS de `useEffect` pour synchroniser `initialError`** — les
  *    props sont utilisées UNIQUEMENT comme état initial. React ne
@@ -51,43 +77,56 @@
  *    ne doit PAS écraser l'erreur courante (sinon l'utilisateur qui
  *    tape du texte verrait son erreur précédente réapparaître).
  *
- * ⚠️ **PAS de nettoyage de l'URL** — on laisse `?error=` / `?reset=`
- *    dans l'URL. Raison : si l'utilisateur recharge la page, le
- *    message réapparaît (comportement attendu — c'est l'info qu'il
- *    voulait voir). Un nettoyage casserait cette UX.
+ * ⚠️ **Nettoyage de l'URL au dismiss d'erreur** — `handleDismissError()`
+ *    supprime `?error=` de l'URL (`history.replaceState`) APRÈS avoir
+ *    mis `error` à `null`. Raison : si l'utilisateur recharge après
+ *    avoir explicitement dismissé, le message ne doit PAS réapparaître
+ *    (comportement attendu : il l'a vu, il l'a fermé).
+ *
+ *    En revanche, `?reset=1` / `?verified=1` ne sont PAS nettoyés —
+ *    ce sont des notices informatives (« Mot de passe mis à jour »,
+ *    « Compte activé »). Un reload les réaffiche, c'est cohérent
+ *    (l'utilisateur veut se rappeler ce qui s'est passé).
  *
  * ⚠️ **`initialNotice` — traduit par la page** — le flow reçoit une
  *    chaîne DÉJÀ traduite (ex. « Mot de passe mis à jour »), pas un
  *    code i18n. La page a accès à `getTranslations()` côté serveur,
  *    c'est son rôle. Le flow ne connaît PAS les namespaces i18n.
  *
- * ⚠️ **Bannière notice vs erreur** — la notice (succès) est rendue
- *    DANS le flow, au-dessus du form, avec un style `emerald`
- *    (succès). L'erreur est rendue DANS le form via
- *    `<FormError error={error} />` (style `destructive`). Les deux
- *    ne s'affichent JAMAIS simultanément : `{notice && !error && …}`.
+ * ⚠️ **Bannière notice vs erreur** — la notice (succès) et l'erreur
+ *    sont TOUTES DEUX rendues DANS le form (via la prop `notice` /
+ *    prop `error` du `LoginForm`). Le form choisit lequel afficher :
+ *    `{errorMessage ? <FormAlert error /> : notice ? <FormAlert success /> : null}`.
+ *    Priorité visuelle à l'erreur — un utilisateur qui arrive avec
+ *    `?reset=1` puis commet une erreur de saisie ne voit QUE l'erreur.
  *
  * ⚠️ **PAS de redirection post-login dans le flow** — `useLogin` gère
- *    déjà les `router.push('/')` ou `router.push('/me/organizations')`
- *    (cas `needsOnboarding`) dans son `onSuccess`. Le flow n'a PAS à
- *    re-router.
+ *    le `router.push('/dashboard')` après l'hydratation de la
+ *    session. Le flow n'a PAS à re-router.
  *
- * ⚠️ **Lecture des paramètres initiale côté Server Component** —
- *    la page fournit `?error=` / `?reset=` / `?oauth_error=` en props.
- *    Seul le contact du lien forgot-password est sérialisé par le form
- *    dans l'URL de récupération.
+ * ⚠️ **Pré-remplissage — priorité email > phone** — si `defaultEmail`
+ *    ET `defaultPhoneE164` sont fournis non vides, le canal email
+ *    gagne (design : l'email est le canal par défaut historique).
+ *    Voir `LoginForm` pour la logique exacte (`useState(() => …)`).
  *
- * ⚠️ **`react-hook-form` — PAS utilisé** — la validation est faite
- *    backend (Zod + ZodValidationPipe). Le flow transmet les valeurs
- *    brutes au hook. Un `LoginFormValues` avec `email: ''` (ou
- *    `phoneE164: ''`) serait rejeté 400 par le backend — le form
- *    empêche déjà ce cas via `canSubmit` (bouton disabled).
+ * ⚠️ **Pré-remplissage — pas de synchro sur re-render** — le
+ *    `LoginForm` lit `defaultEmail` / `defaultPhoneE164` UNIQUEMENT
+ *    au mount (lazy initializers). Une navigation vers `/login` avec
+ *    des params différents remonte un nouveau flow donc un nouveau
+ *    form. Pas de cas où les props changent sans remount en pratique.
+ *
+ * ⚠️ **`react-hook-form` — PAS utilisé** — `LoginForm` vérifie
+ *    localement les champs requis et formats, affiche les erreurs
+ *    traduites et focalise le premier champ invalide avant d'appeler
+ *    ce flow. Le backend reste la source de vérité métier.
  *
  * Dépend de :
  *   - `next/navigation` (`useRouter`)
  *   - `next-intl` (`useTranslations`)
  *   - `react` (`useState`, `useCallback`)
  *   - `@/components/auth/login-form` (`LoginForm`, `LoginFormValues`)
+ *   - `@/components/form/form-alert` (`FormAlertValue` — type seulement)
+ *   - `@/components/form/form-transition-status` (`FormTransitionStatus`)
  *   - `@/features/auth/hooks/auth/use-login` (`useLogin`)
  *   - `@/lib/api/errors` (`toApiError`, `getErrorCode`,
  *     `getErrorMessage`, `ErrorCode`)
@@ -110,10 +149,13 @@ import { useTranslations } from 'next-intl';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
-import type { FormErrorValue } from '@/components/form/form-error';
+import type { FormAlertValue } from '@/components/form/form-alert';
+import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { LoginForm, type LoginFormValues } from '@/components/auth/login-form';
+import { OAuthFlow } from '@/features/auth/flows/oauth-flow';
 import { useLogin } from '@/features/auth/hooks/auth/use-login';
 import { ErrorCode, getErrorCode, getErrorMessage, toApiError } from '@/lib/api/errors';
+import { AnimatePresence } from 'framer-motion';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -158,18 +200,28 @@ export interface LoginFlowProps {
    * ⚠️ **Effacé au submit** — `setError(null)` AVANT
    *    `login.mutate()`. L'erreur n'est donc pas "collante" — elle
    *    disparaît dès que l'utilisateur retente sa chance.
+   *
+   * ⚠️ **Effacé au dismiss** — le `X` de la bannière appelle
+   *    `handleDismissError()` qui vide `error` ET supprime `?error=`
+   *    de l'URL (`history.replaceState`). Un reload ne réaffiche
+   *    PAS l'erreur (l'utilisateur l'a explicitement fermée).
    */
   initialError?: string | null;
 
   /**
-   * Message de succès à afficher IMMÉDIATEMENT au mount (au-dessus
-   * du form). Provient de `?reset=1` dans l'URL (retour de
-   * password-reset).
+   * Message de succès à afficher IMMÉDIATEMENT au mount (DANS le form,
+   * bannière verte au-dessus du switch de canal). Provient de `?reset=1`
+   * (retour de password-reset) OU `?verified=1` (retour de
+   * verify-contact) dans l'URL.
    *
    * ⚠️ **DÉJÀ TRADUIT par la page** — le flow ne connaît PAS les
    *    namespaces i18n. La page utilise `getTranslations()` (server)
-   *    pour résoudre `auth.login.resetSuccess` → « Mot de passe mis
-   *    à jour, reconnectez-vous » et passe la chaîne finale.
+   *    pour résoudre :
+   *      - `?reset=1` → `auth.login.resetSuccess` (« Mot de passe
+   *        mis à jour, reconnectez-vous ») ;
+   *      - `?verified=1` → `auth.login.verifiedNotice` (« Votre compte
+   *        a été activé. Connectez-vous pour continuer. »).
+   *    et passe la chaîne finale en prop.
    *
    * ⚠️ **`null` / `undefined` = pas de notice** — le bandeau succès
    *    n'est pas rendu.
@@ -177,12 +229,84 @@ export interface LoginFlowProps {
    * ⚠️ **Effacé au submit** — `setNotice(null)` AVANT
    *    `login.mutate()`, comme l'erreur.
    *
+   * ⚠️ **PAS nettoyé de l'URL au dismiss** — contrairement à
+   *    `?error=`, un reload RÉAFFICHE la notice (comportement
+   *    attendu : c'est une info informative, pas une erreur
+   *    éphémère).
+   *
    * ⚠️ **Masqué si `error` non-null** — la priorité visuelle va à
-   *    l'erreur (`{notice && !error && …}`). Un utilisateur qui
-   *    arrive avec un `?reset=1` puis commet une erreur de saisie
-   *    ne voit QUE l'erreur, pas les 2 messages empilés.
+   *    l'erreur. Un utilisateur qui arrive avec un `?reset=1` puis
+   *    commet une erreur de saisie ne voit QUE l'erreur (géré par
+   *    `LoginForm` via `{errorMessage ? <FormAlert error /> : notice ? <FormAlert success /> : null}`).
    */
   initialNotice?: string | null;
+
+  /**
+   * Propose l'enrôlement MFA facultatif après une connexion réussie
+   * depuis la vérification d'inscription (`verified=1`).
+   */
+  offerMfaEnrollmentAfterLogin?: boolean;
+
+  /**
+   * Email initial à pré-remplir dans le champ email (canal `email`).
+   * Provient de `?email=<adresse>` dans l'URL.
+   *
+   * ⚠️ **Émis par** :
+   *      - `useVerify` / `useVerifyContactLink` (post-verify-contact
+   *        réussi) → `/login?email=amina@example.cm&verified=1` ;
+   *      - `use-login` (redirect pending_verification → verify →
+   *        login OK) ;
+   *      - tout redirect applicatif qui veut pré-remplir l'email.
+   *
+   * ⚠️ **Prioritaire sur `defaultPhoneE164`** — si les deux sont
+   *    fournis non vides, le canal email gagne (design : email
+   *    est le canal par défaut historique).
+   *
+   * ⚠️ **`null` / `undefined` = pas de pré-remplissage** — le champ
+   *    email démarre vide, canal email par défaut.
+   *
+   * ⚠️ **Lecture UNIQUE au mount** — le `LoginForm` utilise
+   *    `useState(() => defaultEmail?.trim() ?? '')`. Un re-render
+   *    sans remount est ignoré (protection de la saisie utilisateur).
+   *    En pratique, chaque navigation vers `/login` remonte le flow
+   *    donc le mount se fait bien à chaque URL différente.
+   */
+  defaultEmail?: string | null;
+
+  /**
+   * Téléphone E.164 initial à pré-remplir dans le champ téléphone
+   * (canal `phone`). Provient de `?phone=<E.164>` dans l'URL.
+   *
+   * ⚠️ **Émis par** :
+   *      - `useVerify` / `useVerifyContactLink` (post-verify-contact
+   *        par SMS) → `/login?phone=%2B237655000000&verified=1` ;
+   *      - tout redirect applicatif qui veut pré-remplir le téléphone.
+   *
+   * ⚠️ **Format E.164** — avec le `+` initial. Le `<PhoneInput>`
+   *    détecte le pays depuis le préfixe. La valeur est trimée au
+   *    mount (protection copier-coller).
+   *
+   * ⚠️ **Ignoré si `defaultEmail` fourni** — le canal email gagne
+   *    la priorité.
+   *
+   * ⚠️ **`null` / `undefined` = pas de pré-remplissage**.
+   *
+   * ⚠️ **Lecture UNIQUE au mount** — idem `defaultEmail`.
+   */
+  defaultPhoneE164?: string | null;
+
+  /**
+   * Erreur OAuth retournée dans l'URL de login. Elle est affichée par
+   * le flow OAuth, qui reste monté uniquement tant que le login n'est
+   * pas en transition.
+   */
+  oauthError?: string | null;
+
+  /**
+   * Provider concerné par l'erreur OAuth, transmis depuis
+   * `?oauth_provider=`.
+   */
+  oauthProvider?: string | null;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -212,14 +336,50 @@ export interface LoginFlowProps {
  *     initialNotice="Mot de passe mis à jour, reconnectez-vous"
  *   />
  *   ```
+ *
+ * @example Retour verify-contact (email) — notice + prefill email
+ *   ```tsx
+ *   // URL: /login?email=amina@example.cm&verified=1&resend=0
+ *   <LoginFlow
+ *     defaultEmail="amina@example.cm"
+ *     initialNotice="Votre compte a été activé. Connectez-vous pour continuer."
+ *   />
+ *   // → canal 'email' sélectionné, champ pré-rempli, notice verte affichée
+ *   ```
+ *
+ * @example Retour verify-contact (phone) — notice + prefill téléphone
+ *   ```tsx
+ *   // URL: /login?phone=%2B237655000000&verified=1&resend=0
+ *   <LoginFlow
+ *     defaultPhoneE164="+237655000000"
+ *     initialNotice="Votre compte a été activé. Connectez-vous pour continuer."
+ *   />
+ *   // → canal 'phone' sélectionné, champ pré-rempli, notice verte affichée
+ *   ```
+ *
+ * @example Login org-scoped + prefill + notice
+ *   ```tsx
+ *   // URL: /login/acme-cm?email=amina@example.cm&verified=1
+ *   <LoginFlow
+ *     organization={org}
+ *     defaultEmail="amina@example.cm"
+ *     initialNotice="Votre compte a été activé. Connectez-vous pour continuer."
+ *   />
+ *   ```
  */
 export function LoginFlow({
   organization,
   initialError = null,
   initialNotice = null,
+  offerMfaEnrollmentAfterLogin = false,
+  defaultEmail,
+  defaultPhoneE164,
+  oauthError = null,
+  oauthProvider = null,
 }: LoginFlowProps) {
   const router = useRouter();
   const apiErrorsT = useTranslations('apiErrors');
+  const transitionsT = useTranslations('common.authTransitions');
 
   // ══════════════════════════════════════════════════════════════════════════
   // STATE — initialisé depuis les props (URL)
@@ -234,37 +394,62 @@ export function LoginFlow({
   // ⚠️ **Sur submit → clear** — l'utilisateur qui retente sa chance
   //    efface l'erreur initiale. Sinon elle resterait collée au form
   //    jusqu'à un changement d'URL (confus).
-  const [error, setError] = useState<FormErrorValue>(initialError);
+  //
+  // ⚠️ **`defaultEmail` / `defaultPhoneE164` NE SONT PAS dans le
+  //    state du flow** — ils sont transmis TELS QUELS au `LoginForm`
+  //    qui fait son propre lazy init (`useState(() => …)`). Le flow
+  //    n'a pas besoin de les tracker ; un re-render du flow avec
+  //    des props changées ne remonterait PAS le form (React préserve
+  //    l'instance), donc les valeurs utilisateur sont préservées.
+  const [error, setError] = useState<FormAlertValue>(initialError);
   const [notice, setNotice] = useState<string | null>(initialNotice);
+  const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
 
   // ══════════════════════════════════════════════════════════════════════════
   // HOOK — useLogin (mutation + MFA handoff + redirect post-success)
   // ══════════════════════════════════════════════════════════════════════════
 
   const login = useLogin({
+    offerMfaEnrollmentAfterLogin,
+    onSuccess: () => {
+      setTransitionMessage(transitionsT('loginSuccess'));
+    },
     /**
      * Sur erreur :
-     *   - **MFA requise** — IGNORÉE (le hook redirige vers `/mfa?token=`).
-     *     Afficher une bannière créerait un flash avant la navigation.
-     *   - **Validation 400** — l'`ApiError` complet est transmis pour
-     *     afficher le détail backend et les erreurs par champ.
-     *   - **Erreurs serveur (5xx)** — message générique localisé selon
-     *     la langue active de la page.
-     *   - **Autres erreurs** — message inline via `<FormError>`.
+     *   - **MFA requise** — `setTransitionMessage('mfaRequired')` +
+     *     le hook redirige vers `/mfa?token=`. Pas d'erreur affichée.
+     *   - **Pending verification** — `setTransitionMessage('accountActivationRequired')`
+     *     + le hook redirige vers `/verify?...`. Pas d'erreur affichée.
+     *   - **Validation 400** — l'`ApiError` complet est transmis si
+     *     `problem.errors[]` existe (rendu par champ), sinon message
+     *     générique `apiErrors.requestNotProcessed`.
+     *   - **Erreurs serveur (5xx)** — `apiErrors.serviceUnavailable`
+     *     (message générique localisé).
+     *   - **Identifiants invalides** — code transmis pour traduction
+     *     par le form (message contextualisé au canal actif).
+     *   - **Autres erreurs** — message inline via `<FormAlert>`.
      *     Remplace l'état courant (y compris `initialError`).
      */
     onError: (err) => {
       const apiErr = toApiError(err);
       const code = getErrorCode(apiErr);
 
-      // MFA — le hook redirige, on n'affiche rien côté flow.
+      // MFA — le hook redirige, on affiche le transition status.
       if (code === ErrorCode.AUTH_MFA_REQUIRED) {
+        if (apiErr.problem.challengeToken) {
+          setTransitionMessage(transitionsT('mfaRequired'));
+        }
         return;
       }
 
-      // ← AJOUTER : pending verification — le hook redirige vers
-      //              /verify, on n'affiche rien.
+      // Pending verification — le hook redirige vers /verify.
       if (code === ErrorCode.AUTH_PENDING_VERIFICATION) {
+        const hasPendingContact =
+          ('email' in apiErr.problem && typeof apiErr.problem.email === 'string') ||
+          ('phoneE164' in apiErr.problem && typeof apiErr.problem.phoneE164 === 'string');
+        if (hasPendingContact) {
+          setTransitionMessage(transitionsT('accountActivationRequired'));
+        }
         return;
       }
 
@@ -273,6 +458,8 @@ export function LoginFlow({
         setError(apiErrorsT('serviceUnavailable'));
       } else if (apiErr.status === 400) {
         setError(apiErr.problem.errors?.length ? apiErr : apiErrorsT('requestNotProcessed'));
+      } else if (code === ErrorCode.AUTH_PASSWORD_LOGIN_UNAVAILABLE) {
+        setError(code);
       } else if (code === ErrorCode.AUTH_INVALID_CREDENTIALS) {
         setError(code);
       } else {
@@ -286,20 +473,28 @@ export function LoginFlow({
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Soumission du form — reset erreur + notice, appelle la mutation.
+   * Soumission du form — reset erreur + notice + transition, appelle la
+   * mutation.
    *
    * ⚠️ **`orgSlug` conditionnel** — passé UNIQUEMENT si `organization`
    *    est présent (login org-scoped). Le hook choisit alors
    *    `authApi.loginByOrg(orgSlug, body)` au lieu de `authApi.login(body)`.
    *
-   * ⚠️ **`setError(null)` + `setNotice(null)`** — efface les messages
-   *    d'URL. L'utilisateur retente, on ne veut pas garder un message
+   * ⚠️ **`setError(null)` + `setNotice(null)` + `setTransitionMessage(null)`**
+   *    — efface les messages d'URL ET tout transition status résiduel.
+   *    L'utilisateur retente, on ne veut pas garder un message
    *    potentiellement obsolète pendant la nouvelle requête.
+   *
+   * ⚠️ **`useCallback` avec `[login, organization]`** — `login` est
+   *    stable (retourné par `useLogin` qui mémoïse), `organization`
+   *    change rarement (une fois au mount). Pas de re-création du
+   *    handler à chaque render.
    */
   const handleSubmit = useCallback(
     (values: LoginFormValues) => {
       setError(null);
       setNotice(null);
+      setTransitionMessage(null);
       login.mutate({
         ...values,
         ...(organization ? { orgSlug: organization.slug } : {}),
@@ -308,6 +503,24 @@ export function LoginFlow({
     [login, organization],
   );
 
+  /**
+   * Dismiss de l'erreur — vide l'état ET nettoie `?error=` de l'URL.
+   *
+   * ⚠️ **`history.replaceState`** (pas `router.replace`) — on ne veut
+   *    PAS déclencher une navigation Next.js (re-render, re-fetch). Le
+   *    but est uniquement de retirer le param de l'URL courante pour
+   *    qu'un reload ne le réaffiche pas.
+   *
+   * ⚠️ **Préserve les autres params** — `?reset=`, `?verified=`,
+   *    `?email=`, `?phone=` restent intacts (seul `error` est
+   *    supprimé). Ces params sont des notices informatives qu'on
+   *    VEUT garder (voir JSDoc d'en-tête).
+   *
+   * ⚠️ **Ne nettoie PAS `?reset=` / `?verified=`** — le clic sur le
+   *    `X` d'une bannière SUCCÈS n'est pas exposé par `LoginForm`
+   *    (les notices succès n'ont pas de bouton dismiss). Seules les
+   *    erreurs sont dismissables.
+   */
   const handleDismissError = useCallback(() => {
     setError(null);
     const url = new URL(window.location.href);
@@ -321,7 +534,13 @@ export function LoginFlow({
    * l'avait déjà saisi.
    *
    * ⚠️ **`?email=` ou `?phone=` optionnel** — le flow de récupération
-   *    initialise le canal et le champ depuis le paramètre correspondant.
+   *    initialise le canal et le champ depuis le paramètre
+   *    correspondant. Si l'utilisateur n'avait rien saisi, pas de
+   *    param (le formulaire forgot démarre vide).
+   *
+   * ⚠️ **Préserve le contexte org ?** — NON. `/password/forgot` est
+   *    générique (le compte cible est trouvé par lookup). L'org n'est
+   *    pas pertinente pour la récupération.
    */
   const handleForgotPassword = useCallback(
     (contact: { email?: string; phoneE164?: string }) => {
@@ -338,27 +557,46 @@ export function LoginFlow({
   // RENDU
   // ══════════════════════════════════════════════════════════════════════════
   //
-  // ⚠️ **Wrapper `flex flex-col gap-4`** — permet d'empiler la
-  //    notice (optionnelle) au-dessus du form sans casser le layout
-  //    du form lui-même (qui a son propre `gap-8` interne).
+  // ⚠️ **Layout `gap-8`** — empile le formulaire et les boutons OAuth
+  //    avec le même espacement qu'avant leur regroupement dans ce flow.
+  //
+  // ⚠️ **Transition OU flows de login, jamais les deux** — pendant une
+  //    transition (MFA, vérification ou succès), le formulaire et OAuth
+  //    sont masqués pour éviter les actions concurrentes.
+  //
+  // ⚠️ **`defaultEmail` / `defaultPhoneE164` passés TELS QUELS** —
+  //    pas de transformation dans le flow. Le `LoginForm` fait son
+  //    propre `trim()` + lazy init (`useState(() => …)`). Si le flow
+  //    re-render (sans remount du form), ces props ne sont pas
+  //    réévaluées — la saisie utilisateur est préservée.
   return (
-    <div className="flex flex-col gap-4">
-      {notice && !error && (
-        <div
-          role="status"
-          className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200"
-        >
-          {notice}
-        </div>
-      )}
-      <LoginForm
-        organization={organization}
-        onSubmit={handleSubmit}
-        isPending={login.isPending}
-        error={error}
-        onDismiss={handleDismissError}
-        onForgotPassword={handleForgotPassword}
-      />
+    <div className="flex flex-col gap-8">
+      <AnimatePresence mode="wait" initial={false}>
+        {transitionMessage ? (
+          <FormTransitionStatus key="transition" label={transitionMessage} variant="default" />
+        ) : (
+          <>
+            <div className="flex flex-col gap-4">
+              <LoginForm
+                organization={organization}
+                onSubmit={handleSubmit}
+                isPending={login.isPending}
+                error={error}
+                notice={notice}
+                defaultEmail={defaultEmail}
+                defaultPhoneE164={defaultPhoneE164}
+                onDismiss={handleDismissError}
+                onForgotPassword={handleForgotPassword}
+              />
+            </div>
+            <OAuthFlow
+              organization={organization}
+              oauthError={oauthError}
+              oauthProvider={oauthProvider}
+            />
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

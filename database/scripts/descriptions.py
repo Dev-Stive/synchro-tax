@@ -253,7 +253,7 @@ COLUMN_RULES_EXACT = {
     "embedded_url": "Adresse HTTPS de l'interface intégrée de l'application.",
     "website_url": "Adresse du site officiel.",
     "base_url": "Adresse HTTPS de base de l'API distante.",
-    "secret_reference": "Nom du secret dans le gestionnaire de secrets. Jamais la valeur.",
+    "secret_reference": "Opaque Supabase Vault reference in the form vault://<uuid>; never store plaintext credentials.",
     "timeout_ms": "Délai maximal d'un appel, en millisecondes.",
     "max_retries": "Nombre maximal de nouvelles tentatives.",
     "breaker_threshold": "Nombre d'échecs consécutifs qui ouvre le disjoncteur.",

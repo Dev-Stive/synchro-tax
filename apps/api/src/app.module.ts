@@ -46,7 +46,7 @@ import { OrganizationsModule } from './features/organizations/organizations.modu
 import { ReferenceModule } from './features/reference/reference.module.js';
 import { AccessControlModule } from './features/access-control/access-control.module.js';
 import { AccountingModule } from './features/accounting/accounting.module.js';
-// import { DocumentsModule } from './features/documents/documents.module.js';
+import { DocumentsModule } from './features/documents/documents.module.js';
 // import { InvoicingModule } from './features/invoicing/invoicing.module.js';
 // import { TaxModule } from './features/tax/tax.module.js';
 // import { DeclarationsModule } from './features/declarations/declarations.module.js';
@@ -154,7 +154,7 @@ import { CronModule } from './cron/cron.module.js';
     ReferenceModule,
     AccessControlModule,
     AccountingModule,
-    // DocumentsModule,
+    DocumentsModule,
     // InvoicingModule,
     // TaxModule,
     // DeclarationsModule,

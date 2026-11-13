@@ -190,11 +190,9 @@ import { OrganizationsService } from './organizations.service';
  *    - un rôle plateforme actif (`PlatformRoleGuard` local — posé au
  *      niveau classe via `@UseGuards(PlatformRoleGuard)`).
  *
- * ⚠️ **`PermissionsGuard` est no-op** sur ce controller — `ctx.membershipId`
- *    est `null` (pas d'org context). Les `@RequirePermission(...)` sont
- *    **documentaires** (Swagger/OpenAPI) et servent de référence pour
- *    les audits de sécurité — l'enforcement réel passe par
- *    `PlatformRoleGuard`.
+ * ⚠️ Les `@RequirePermission(...)` sont résolues par `PermissionsGuard`
+ *    depuis les assignations plateforme actives. `PlatformRoleGuard`
+ *    reste une vérification complémentaire de rôle actif.
  *
  * ⚠️ **Accès global sans RLS tenant** — toutes les requêtes du service
  *    sous-jacent bypassent la RLS (le contexte a `organizationIds: []`

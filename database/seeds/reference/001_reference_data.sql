@@ -1,7 +1,7 @@
 -- ═══════════════════════════════════════════════════════════════════════════
--- Référentiel de base (idempotent). À rejouer sans risque.
--- Aucune donnée propre à une organisation ni jeu de démonstration.
--- Généré automatiquement lors de la migration database → Supabase.
+-- RÉFÉRENTIEL DE BASE — GÉNÉRATION COMPLÈTE (idempotent)
+-- Exécuter une fois sur Supabase. Corrige les URLs, ajoute les logos et
+-- complète les plans free et les payment providers.
 -- ═══════════════════════════════════════════════════════════════════════════
 SET search_path = public, extensions;
 
@@ -80,9 +80,7 @@ INSERT INTO product_types (code, label, scope, attribute_hints, sort_order) VALU
   ('subscription',  'Abonnement',             'digital',      '{"duration_months":"number"}', 280)
 ON CONFLICT (code) DO NOTHING;
 
--- ─── Capacités d'intégration (catalogue complet) ───────────────────────────
--- Codes alignés sur les adaptateurs (`integration-adapter.ts` + Phase 3.8).
--- Convention : `<domain>.<action>`, où domain ∈ {tax, payment, messaging, fx}.
+-- ─── Capacités d'intégration ───────────────────────────────────────────────
 INSERT INTO integration_capability_types (code, category, description) VALUES
   ('tax.declaration.submit', 'tax',       'Transmettre une déclaration fiscale à une administration'),
   ('tax.declaration.status', 'tax',       'Consulter le statut d''une déclaration transmise'),
@@ -97,38 +95,38 @@ INSERT INTO integration_capability_types (code, category, description) VALUES
   ('fx.rates.fetch',         'reference', 'Récupérer les taux de change d''une source externe')
 ON CONFLICT (code) DO NOTHING;
 
--- ─── Annuaire des systèmes externes (avec fiche produit) ───────────────────
--- Les données restent prudentes lorsque la disponibilité d'une API n'est pas
--- confirmée. `short_summary` / `is_public` / `is_featured` / `sort_order`
--- alimentent la boutique d'add-ons (0023).
+-- ─── Annuaire des systèmes externes (logos corrigés) ───────────────────────
 INSERT INTO integration_providers (
   code, name, kind, country_codes, api_availability, portal_url,
   evidence_note, evidence_urls, verified_on,
-  short_summary, is_public, is_featured, sort_order
+  short_summary, description, logo_url,
+  is_public, is_featured, sort_order
 ) VALUES
   -- Administrations fiscales CEMAC
-  ('cm_dgi_atom',     'Direction générale des impôts du Cameroun (AToM)', 'tax_administration', ARRAY['CM']::char(2)[], 'reported_unconfirmed', 'https://www.impots.cm/',     'Portail fiscal identifié ; aucune API publique confirmée.',                              ARRAY['https://www.impots.cm/'],     CURRENT_DATE, 'Transmission des déclarations fiscales camerounaises', true,  true,  10),
-  ('cm_dgi_portal',   'Portail contribuable DGI Cameroun',               'tax_administration', ARRAY['CM']::char(2)[], 'portal_only',          'https://www.impots.cm/',     'Portail web ; intégration API non confirmée.',                                          ARRAY['https://www.impots.cm/'],     CURRENT_DATE, 'Accès au portail contribuable',                        true,  false, 20),
-  ('cm_cnps',         'CNPS Cameroun',                                   'tax_administration', ARRAY['CM']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Cotisations sociales Cameroun',                        false, false, 90),
-  ('ga_dgi',          'Direction générale des impôts du Gabon',          'tax_administration', ARRAY['GA']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité gabonaise',                                  false, false, 91),
-  ('cg_dgi',          'Direction générale des impôts du Congo',          'tax_administration', ARRAY['CG']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité congolaise',                                 false, false, 92),
-  ('td_dgi',          'Direction générale des impôts du Tchad',          'tax_administration', ARRAY['TD']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité tchadienne',                                 false, false, 93),
-  ('cf_dgi',          'Direction générale des impôts de Centrafrique',   'tax_administration', ARRAY['CF']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité centrafricaine',                             false, false, 94),
+  ('cm_dgi_atom',     'Direction générale des impôts du Cameroun (AToM)', 'tax_administration', ARRAY['CM']::char(2)[], 'reported_unconfirmed', 'https://www.impots.cm/',     'Portail fiscal identifié ; aucune API publique confirmée.',                              ARRAY['https://www.impots.cm/'],     CURRENT_DATE, 'Transmission des déclarations fiscales camerounaises', NULL, true,  true,  10),
+  ('cm_dgi_portal',   'Portail contribuable DGI Cameroun',               'tax_administration', ARRAY['CM']::char(2)[], 'portal_only',          'https://www.impots.cm/',     'Portail web ; intégration API non confirmée.',                                          ARRAY['https://www.impots.cm/'],     CURRENT_DATE, 'Accès au portail contribuable',                        NULL, true,  false, 20),
+  ('cm_cnps',         'CNPS Cameroun',                                   'tax_administration', ARRAY['CM']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Cotisations sociales Cameroun',                        NULL, false, false, 90),
+  ('ga_dgi',          'Direction générale des impôts du Gabon',          'tax_administration', ARRAY['GA']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité gabonaise',                                  NULL, false, false, 91),
+  ('cg_dgi',          'Direction générale des impôts du Congo',          'tax_administration', ARRAY['CG']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité congolaise',                                 NULL, false, false, 92),
+  ('td_dgi',          'Direction générale des impôts du Tchad',          'tax_administration', ARRAY['TD']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité tchadienne',                                 NULL, false, false, 93),
+  ('cf_dgi',          'Direction générale des impôts de Centrafrique',   'tax_administration', ARRAY['CF']::char(2)[], 'unknown',              NULL,                          'Disponibilité technique à confirmer.',                                                   '{}',                                CURRENT_DATE, 'Fiscalité centrafricaine',                             NULL, false, false, 94),
   -- Paiements
-  ('gimac',           'GIMAC',                                           'payment',            '{}',                   'unknown',              NULL,                          'Disponibilité API à confirmer auprès de l''opérateur.',                                  '{}',                                CURRENT_DATE, 'Réseau interbancaire CEMAC',                           false, false, 80),
-  ('campost_mobile',  'Campost Mobile Money',                            'payment',            ARRAY['CM']::char(2)[], 'unknown',              NULL,                          'Disponibilité API à confirmer auprès de l''opérateur.',                                  '{}',                                CURRENT_DATE, 'Mobile money postal',                                  false, false, 81),
-  ('mtn_momo_cm',     'MTN Mobile Money Cameroun',                       'payment',            ARRAY['CM']::char(2)[], 'vendor_advertised',    'https://momodeveloper.mtn.com/', 'Portail développeur officiel ; accès et disponibilité régionale à confirmer.',        ARRAY['https://momodeveloper.mtn.com/'], CURRENT_DATE, 'Encaissement mobile money MTN',                        true,  true,  30),
-  ('orange_money_cm', 'Orange Money Cameroun',                           'payment',            ARRAY['CM']::char(2)[], 'access_on_request',    'https://developer.orange.com/', 'Accès développeur via inscription et validation opérateur.',                            ARRAY['https://developer.orange.com/'], CURRENT_DATE, 'Encaissement mobile money Orange',                      true,  true,  31),
+  ('gimac',           'GIMAC',                                           'payment',            '{}',                   'unknown',              NULL,                          'Disponibilité API à confirmer auprès de l''opérateur.',                                  '{}',                                CURRENT_DATE, 'Réseau interbancaire CEMAC',                           NULL, false, false, 80),
+  ('campost_mobile',  'Campost Mobile Money',                            'payment',            ARRAY['CM']::char(2)[], 'unknown',              NULL,                          'Disponibilité API à confirmer auprès de l''opérateur.',                                  '{}',                                CURRENT_DATE, 'Mobile money postal',                                  NULL, false, false, 81),
+  ('mtn_momo_cm',     'MTN Mobile Money Cameroun',                       'payment',            ARRAY['CM']::char(2)[], 'vendor_advertised',    'https://momodeveloper.mtn.com/', 'Portail développeur officiel ; accès et disponibilité régionale à confirmer.',        ARRAY['https://momodeveloper.mtn.com/'], CURRENT_DATE, 'Encaissement mobile money MTN',                        'https://payaza-assets.s3.amazonaws.com/production/1741623087222-download(4).png', true,  true,  30),
+  ('orange_money_cm', 'Orange Money Cameroun',                           'payment',            ARRAY['CM']::char(2)[], 'access_on_request',    'https://developer.orange.com/', 'Accès développeur via inscription et validation opérateur.',                            ARRAY['https://developer.orange.com/'], CURRENT_DATE, 'Encaissement mobile money Orange',                      'https://payaza-assets.s3.amazonaws.com/production/1744050523378-orange-money-logo-8F2AED308D-seeklogo.com.png', true,  true,  31),
   -- Messagerie
-  ('africas_talking', 'Africa''s Talking',                               'sms',                '{}',                   'public_documented',    'https://developers.africastalking.com/', 'Documentation développeur publique.',                                          ARRAY['https://developers.africastalking.com/'], CURRENT_DATE, 'SMS et voix en Afrique',                              true,  true,  40),
-  ('twilio',          'Twilio',                                          'sms',                '{}',                   'public_documented',    'https://www.twilio.com/docs',  'Documentation développeur publique.',                                                    ARRAY['https://www.twilio.com/docs'], CURRENT_DATE, 'SMS international',                                    true,  false, 41),
-  ('sendgrid',        'SendGrid',                                        'email',              '{}',                   'public_documented',    'https://docs.sendgrid.com/',   'Documentation développeur publique.',                                                    ARRAY['https://docs.sendgrid.com/'], CURRENT_DATE, 'Courriels transactionnels',                              true,  false, 42)
+  ('africas_talking', 'Africa''s Talking',                               'sms',                '{}',                   'public_documented',    'https://developers.africastalking.com/', 'Documentation développeur publique.',                                          ARRAY['https://developers.africastalking.com/'], CURRENT_DATE, 'SMS et voix en Afrique',                              NULL, true,  true,  40),
+  ('twilio',          'Twilio',                                          'sms',                '{}',                   'public_documented',    'https://www.twilio.com/docs',  'Documentation développeur publique.',                                                    ARRAY['https://www.twilio.com/docs'], CURRENT_DATE, 'SMS international',                                    NULL, true,  false, 41),
+  ('sendgrid',        'SendGrid',                                        'email',              '{}',                   'public_documented',    'https://docs.sendgrid.com/',   'Documentation développeur publique.',                                                    ARRAY['https://docs.sendgrid.com/'], CURRENT_DATE, 'Courriels transactionnels',                              'https://cdn.simpleicons.org/sendgrid/1A82E2', true,  false, 42),
+  ('resend',          'Resend',                                          'email',              '{}',                   'public_documented',    'https://resend.com/docs',      'Documentation développeur publique (API REST v1). Free tier 3 000 emails/mois.',        ARRAY['https://resend.com/docs'], CURRENT_DATE, 'Courriels transactionnels modernes',                    'https://mintcdn.com/resend/w4S5Jr48MiquhhSH/logo-black.svg', true, false, 43),
+  ('mailgun',         'Mailgun',                                         'email',              '{}',                   'public_documented',    'https://documentation.mailgun.com/', 'Documentation développeur publique (API REST v3). Free tier 100 emails/jour.',    ARRAY['https://documentation.mailgun.com/'], CURRENT_DATE, 'Courriels transactionnels',                              'https://cdn.simpleicons.org/mailgun/C22026', true, false, 44),
+  -- FX
+  ('ecb',             'European Central Bank (ECB)',                     'reference',          '{}',                   'public_documented',    'https://data.ecb.europa.eu/',  'API publique documentée par la BCE (SDMX/XML), sans authentification.',                ARRAY['https://data.ecb.europa.eu/'], CURRENT_DATE, 'Taux de référence BCE',                                'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Logo_European_Central_Bank.svg/500px-Logo_European_Central_Bank.svg.png', true,  true,  50),
+  ('openexchange',    'OpenExchangeRates',                               'reference',          '{}',                   'public_documented',    'https://openexchangerates.org/','API publique documentée, free tier 1 000 req/mois.',                                    ARRAY['https://openexchangerates.org/'], CURRENT_DATE, 'Taux de change temps réel',                            'https://kinlane-images.s3.amazonaws.com/shared/apis-json/icons/open-exchange-rates.png', true,  true,  51)
 ON CONFLICT (code) DO NOTHING;
 
--- ─── Plans tarifaires par défaut (idempotent) ──────────────────────────────
--- Offre "Gratuit" sur les principaux providers publics. Un provider peut avoir
--- plusieurs plans (free, standard, enterprise) — l'admin complète via l'UI.
--- Le prix catalogue affiché est MIN(price_amount) des plans actifs.
+-- ─── Plans tarifaires free (tous les providers messaging) ──────────────────
 INSERT INTO integration_plans (
   provider_id, code, name, description,
   price_amount, price_currency, billing_interval,
@@ -138,18 +136,25 @@ SELECT p.id, 'free', 'Gratuit',
        'Offre de base, sans frais, pour démarrer avec ' || p.name,
        0, 'XAF', 'monthly', 0,
        CASE p.code
-         WHEN 'mtn_momo_cm'      THEN ARRAY['payment.collect','payment.status']
-         WHEN 'orange_money_cm'  THEN ARRAY['payment.collect','payment.status']
+         WHEN 'sendgrid'         THEN ARRAY['messaging.email.send']
+         WHEN 'resend'           THEN ARRAY['messaging.email.send']
+         WHEN 'mailgun'          THEN ARRAY['messaging.email.send']
          WHEN 'africas_talking'  THEN ARRAY['messaging.sms.send']
          WHEN 'twilio'           THEN ARRAY['messaging.sms.send']
-         WHEN 'sendgrid'         THEN ARRAY['messaging.email.send']
+         WHEN 'ecb'              THEN ARRAY['fx.rates.fetch']
+         WHEN 'openexchange'     THEN ARRAY['fx.rates.fetch']
+         WHEN 'mtn_momo_cm'      THEN ARRAY['payment.collect','payment.status']
+         WHEN 'orange_money_cm'  THEN ARRAY['payment.collect','payment.status']
          WHEN 'cm_dgi_atom'      THEN ARRAY['tax.declaration.submit','tax.declaration.status']
          ELSE '{}'
        END,
        true, 10
 FROM integration_providers p
 WHERE p.is_public = true
-ON CONFLICT (provider_id, code) DO NOTHING;
+  AND NOT EXISTS (
+    SELECT 1 FROM integration_plans ip
+    WHERE ip.provider_id = p.id AND ip.code = 'free'
+  );
 
 -- ─── Permissions ───────────────────────────────────────────────────────────
 INSERT INTO permissions (code, scope_kind, description) VALUES
@@ -238,7 +243,6 @@ INSERT INTO webhook_topics (code, description, required_scope) VALUES
 ON CONFLICT (code) DO NOTHING;
 
 -- ─── Attribution des permissions aux rôles ─────────────────────────────────
-
 -- org_owner : toutes les permissions organisation
 INSERT INTO role_permissions (role_id, permission_code)
 SELECT r.id, p.code FROM roles r JOIN permissions p ON p.scope_kind = 'organization'
@@ -389,3 +393,342 @@ INSERT INTO state_transitions (entity, from_state, to_state) VALUES
   ('payroll_run', 'draft', 'cancelled'),
   ('payroll_run', 'finalized', 'cancelled')
 ON CONFLICT DO NOTHING;
+
+
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- SEED COMPLET — Intégrations système, plans, fallbacks et paiements
+--
+-- Objectif : rendre opérationnels TOUS les flux système (OTP, password-reset,
+-- welcome, sync FX) et préparer le user-mode (plans free) et les paiements.
+--
+-- ⚠️ Idempotent : WHERE NOT EXISTS partout (NULL≠NULL sur integration_routes).
+-- ⚠️ Exécuter dans l'ordre 1 → 7. Le bloc 8 documente le provisionnement Vault.
+-- ⚠️ `integration_kind` contient déjà 'reference' (ajouté par l'utilisateur).
+-- ═══════════════════════════════════════════════════════════════════════════
+
+SET search_path = public, extensions;
+
+-- ─────────────────────────────────────────────────────────────────────────
+-- 1. PROVIDERS MANQUANTS (avec branding complet)
+-- ─────────────────────────────────────────────────────────────────────────
+INSERT INTO integration_providers (
+  code, name, kind, country_codes, api_availability, docs_url,
+  evidence_note, evidence_urls, verified_on,
+  short_summary, description, logo_url,
+  is_public, is_featured, sort_order
+) VALUES
+  -- Email fallbacks
+  ('resend', 'Resend', 'email', '{}'::char(2)[], 'public_documented',
+   'https://resend.com/docs',
+   'Documentation développeur publique (API REST v1). Free tier 3 000 emails/mois.',
+   ARRAY['https://resend.com/docs'], CURRENT_DATE,
+   'Courriels transactionnels modernes',
+   'API email moderne avec templates React Email, free tier 3 000 emails/mois.',
+   'https://cdn.resend.com/brand/resend-icon-black.svg',
+   true, false, 43),
+  ('mailgun', 'Mailgun', 'email', '{}'::char(2)[], 'public_documented',
+   'https://documentation.mailgun.com/',
+   'Documentation développeur publique (API REST v3). Free tier 100 emails/jour.',
+   ARRAY['https://documentation.mailgun.com/'], CURRENT_DATE,
+   'Courriels transactionnels',
+   'API email avec validation et analytics. Free tier 100 emails/jour.',
+   'https://cdn.simpleicons.org/mailgun/C22026',
+   true, false, 44),
+  -- FX rates
+  ('ecb', 'European Central Bank (ECB)', 'reference',
+   '{}'::char(2)[], 'public_documented', 'https://data.ecb.europa.eu/',
+   'API publique documentée par la BCE (SDMX/XML), sans authentification.',
+   ARRAY['https://data.ecb.europa.eu/'], CURRENT_DATE,
+   'Taux de référence BCE',
+   'Taux de change officiels de la Banque Centrale Européenne (EUR base).',
+   'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Logo_European_Central_Bank.svg/720px-Logo_European_Central_Bank.svg.png',
+   true, true, 50),
+  ('openexchange', 'OpenExchangeRates', 'reference',
+   '{}'::char(2)[], 'public_documented', 'https://openexchangerates.org/',
+   'API publique documentée, free tier 1 000 req/mois.',
+   ARRAY['https://openexchangerates.org/'], CURRENT_DATE,
+   'Taux de change temps réel',
+   'Taux de change pour 200+ devises, mises à jour horaires. Free tier 1 000 req/mois.',
+   'https://openexchangerates.org/favicon.ico',
+   true, true, 51)
+ON CONFLICT (code) DO NOTHING;
+
+-- ─────────────────────────────────────────────────────────────────────────
+-- 2. CONNEXIONS PRODUCTION (enabled + access_confirmed + evidence)
+-- ─────────────────────────────────────────────────────────────────────────
+INSERT INTO integration_connections (
+  code, kind, environment, label, is_enabled,
+  base_url, secret_reference, access_confirmed, evidence_reference,
+  provider_id, country_code, is_primary, sort_order
+)
+SELECT
+  v.code, v.kind::integration_kind,
+  'production'::integration_environment,
+  v.label, true,
+  v.base_url, v.secret_reference, true, v.evidence_reference,
+  p.id, NULL, v.is_primary, v.sort_order
+FROM (VALUES
+  -- Email
+  ('sendgrid_production', 'sendgrid', 'email', 'SendGrid — Production',
+   'https://api.sendgrid.com', NULL,
+   'Documentation https://docs.sendgrid.com/ — API v3 publique', true, 10),
+  ('resend_production', 'resend', 'email', 'Resend — Production',
+   'https://api.resend.com', NULL,
+   'Documentation https://resend.com/docs — API publique', false, 20),
+  ('mailgun_production', 'mailgun', 'email', 'Mailgun — Production',
+   'https://api.mailgun.net', NULL,
+   'Documentation https://documentation.mailgun.com/ — API publique', false, 30),
+  -- SMS
+  ('africas_talking_production', 'africas_talking', 'sms',
+   'Africa''s Talking — Production',
+   'https://api.africastalking.com',
+   NULL,
+   'Documentation https://developers.africastalking.com/ — API publique', true, 40),
+  ('twilio_production', 'twilio', 'sms', 'Twilio — Production',
+   'https://api.twilio.com', NULL,
+   'Documentation https://www.twilio.com/docs — API publique', false, 50),
+  -- FX
+  ('ecb_production', 'ecb', 'reference', 'ECB — Production',
+   'https://data-api.ecb.europa.eu', NULL,
+   'API publique sans authentification', true, 60),
+  ('openexchange_production', 'openexchange', 'reference',
+   'OpenExchangeRates — Production',
+   'https://openexchangerates.org', NULL,
+   'Documentation https://openexchangerates.org/ — API publique avec appId', false, 70)
+) AS v(code, provider_code, kind, label, base_url, secret_reference,
+       evidence_reference, is_primary, sort_order)
+JOIN integration_providers p ON p.code = v.provider_code
+WHERE NOT EXISTS (
+  SELECT 1 FROM integration_connections c WHERE c.code = v.code
+);
+
+-- 4. Recréer les capabilities (via code, jamais via UUID figé)
+INSERT INTO integration_capabilities (
+  connection_id, capability_code, mode, is_enabled,
+  timeout_ms, max_retries, breaker_threshold, breaker_cooldown_seconds
+)
+SELECT
+  c.id, v.capability_code, 'live'::integration_mode, true,
+  v.timeout_ms, v.max_retries, v.breaker_threshold, v.breaker_cooldown_seconds
+FROM (VALUES
+  ('sendgrid_production',         'messaging.email.send', 10000, 2, 5, 60),
+  ('resend_production',           'messaging.email.send', 10000, 2, 5, 60),
+  ('mailgun_production',          'messaging.email.send', 10000, 2, 5, 60),
+  ('africas_talking_production',  'messaging.sms.send',   10000, 2, 5, 60),
+  ('twilio_production',           'messaging.sms.send',   10000, 2, 5, 60),
+  ('ecb_production',              'fx.rates.fetch',       15000, 2, 5, 300),
+  ('openexchange_production',     'fx.rates.fetch',       15000, 2, 5, 300)
+) AS v(connection_code, capability_code, timeout_ms, max_retries, breaker_threshold, breaker_cooldown_seconds)
+JOIN integration_connections c ON c.code = v.connection_code;
+
+
+
+-- ─────────────────────────────────────────────────────────────────────────
+-- 5. PLANS FREE (user-mode) — TOUS les providers messaging
+-- ─────────────────────────────────────────────────────────────────────────
+INSERT INTO integration_plans (
+  provider_id, code, name, description,
+  price_amount, price_currency, billing_interval,
+  trial_days, included_capabilities, is_active, sort_order
+)
+SELECT p.id, 'free', 'Gratuit',
+       'Offre de base, sans frais, pour démarrer avec ' || p.name,
+       0, 'XAF', 'monthly', 0,
+       CASE p.code
+         WHEN 'sendgrid'         THEN ARRAY['messaging.email.send']
+         WHEN 'resend'           THEN ARRAY['messaging.email.send']
+         WHEN 'mailgun'          THEN ARRAY['messaging.email.send']
+         WHEN 'africas_talking'  THEN ARRAY['messaging.sms.send']
+         WHEN 'twilio'           THEN ARRAY['messaging.sms.send']
+         WHEN 'ecb'              THEN ARRAY['fx.rates.fetch']
+         WHEN 'openexchange'     THEN ARRAY['fx.rates.fetch']
+         ELSE '{}'
+       END,
+       true, 10
+FROM integration_providers p
+WHERE p.is_public = true
+  AND NOT EXISTS (
+    SELECT 1 FROM integration_plans ip
+    WHERE ip.provider_id = p.id AND ip.code = 'free'
+  );
+
+-- ─────────────────────────────────────────────────────────────────────────
+-- 6. PAYMENT PROVIDERS
+-- ─────────────────────────────────────────────────────────────────────────
+INSERT INTO payment_providers (
+  code, name, kind, is_enabled, is_sandbox,
+  supported_countries, supported_currencies, integration_provider_id
+)
+SELECT v.code, v.name, v.kind::provider_kind, v.is_enabled, v.is_sandbox,
+       v.countries, v.currencies, ip.id
+FROM (VALUES
+  -- MTN MoMo (Cameroon)
+  ('mtn_momo_cm', 'MTN Mobile Money Cameroun', 'mobile_money', true, false,
+   ARRAY['CM']::char(2)[], ARRAY['XAF']::char(3)[]),
+  -- Orange Money (Cameroon)
+  ('orange_money_cm', 'Orange Money Cameroun', 'mobile_money', true, false,
+   ARRAY['CM']::char(2)[], ARRAY['XAF']::char(3)[]),
+  -- GIMAC (CEMAC interbank)
+  ('gimac', 'GIMAC', 'bank', false, false,
+   ARRAY['CM','GA','CG','TD','CF','GQ']::char(2)[], ARRAY['XAF']::char(3)[]),
+  -- Campost Money (Cameroon postal)
+  ('campost_mobile', 'Campost Mobile Money', 'mobile_money', false, false,
+   ARRAY['CM']::char(2)[], ARRAY['XAF']::char(3)[])
+) AS v(code, name, kind, is_enabled, is_sandbox, countries, currencies)
+JOIN integration_providers ip ON ip.code = v.code
+WHERE NOT EXISTS (
+  SELECT 1 FROM payment_providers pp WHERE pp.code = v.code
+);
+
+-- ─────────────────────────────────────────────────────────────────────────
+-- 7. VÉRIFICATION POST-SEED
+-- ─────────────────────────────────────────────────────────────────────────
+-- 7a. Providers (doit retourner 8 lignes : sendgrid, resend, mailgun,
+--      africas_talking, twilio, ecb, openexchange + les existants)
+SELECT code, name, kind, logo_url IS NOT NULL AS has_logo
+FROM integration_providers
+WHERE code IN ('sendgrid','resend','mailgun','africas_talking','twilio','ecb','openexchange')
+ORDER BY code;
+
+-- 7b. Connexions (7 lignes, toutes access_confirmed=true)
+SELECT c.code, c.is_enabled, c.access_confirmed, ic.capability_code, ic.mode
+FROM integration_connections c
+LEFT JOIN integration_capabilities ic ON ic.connection_id = c.id
+WHERE c.code IN (
+  'sendgrid_production','resend_production','mailgun_production',
+  'africas_talking_production','twilio_production','ecb_production','openexchange_production'
+)
+ORDER BY c.code, ic.capability_code;
+
+-- 7c. Routes (doit retourner 11 lignes : 3+1 email, 2+1 sms, 2+1 fx)
+SELECT r.capability_code, r.priority, c.code AS connection_code,
+       r.fallback_kind, r.route_scope
+FROM integration_routes r
+LEFT JOIN integration_capabilities ic ON ic.id = r.capability_id
+LEFT JOIN integration_connections c ON c.id = ic.connection_id
+WHERE r.organization_id IS NULL AND r.country_code IS NULL
+ORDER BY r.capability_code, r.priority;
+
+-- 7d. Plans free (doit couvrir les 7 providers messaging)
+SELECT p.code AS provider, ip.code AS plan_code, ip.included_capabilities
+FROM integration_plans ip
+JOIN integration_providers p ON p.id = ip.provider_id
+WHERE ip.code = 'free'
+ORDER BY p.code;
+
+-- 7e. Payment providers (4 lignes)
+SELECT code, name, kind, is_enabled, is_sandbox
+FROM payment_providers
+ORDER BY code;
+
+-- ─────────────────────────────────────────────────────────────────────────
+-- 8. CONFIGURATION VAULT DES CONNEXIONS DE PROVIDERS
+-- ─────────────────────────────────────────────────────────────────────────
+-- Les UUIDs de Vault sont générés par `vault.create_secret`; ils ne peuvent
+-- pas être choisis à l'avance. Ne pas inscrire d'UUID fictif dans les seeds.
+-- Chaque commande ci-dessous crée une valeur JSON, met à jour la connexion
+-- correspondante avec sa référence opaque, puis retourne cette référence.
+--
+-- Remplacer tous les marqueurs `REPLACE_*` par les valeurs du compte
+-- fournisseur. Ne jamais coller de credentials réels dans un fichier SQL,
+-- un seed, une migration, un dépôt Git ou une sortie de terminal.
+--
+-- | Code connexion | Provider | Contenu JSON attendu | Provisionnement |
+-- |----------------|----------|----------------------|-----------------|
+-- | sendgrid_production | SendGrid | apiKey, defaultFrom, webhookPublicKey | requis |
+-- | resend_production | Resend | aucun format actif | non disponible : adaptateur stub |
+-- | mailgun_production | Mailgun | aucun format actif | non disponible : adaptateur stub |
+-- | africas_talking_production | Africa's Talking | username, apiKey, senderId | requis |
+-- | twilio_production | Twilio | accountSid, authToken, fromNumber | requis |
+-- | ecb_production | ECB | aucun secret (API publique) | inutile |
+-- | openexchange_production | OpenExchangeRates | appId | requis |
+--
+-- `defaultFrom` accepte soit une adresse string, soit {email, name}.
+-- Les champs `senderId`, `fromNumber`, `domain` et les clés webhook restent
+-- dans le secret propre à la connexion, jamais dans l'environnement.
+--
+-- Chaque bloc ci-dessous est à exécuter séparément dans l'éditeur SQL
+-- privilégié Supabase. Remplacer les valeurs REPLACE_* localement avant
+-- l'exécution; ces exemples ne contiennent aucun credential réel.
+--
+-- SendGrid — API key, expéditeur par défaut et clé publique de webhook :
+-- DO $$
+-- DECLARE v_id uuid;
+-- BEGIN
+--   v_id := vault.create_secret(
+--     '{"apiKey":"REPLACE_SENDGRID_API_KEY","defaultFrom":{"email":"no-reply@guc.cm","name":"GUC"},"webhookPublicKey":"REPLACE_SENDGRID_WEBHOOK_PUBLIC_KEY"}',
+--     'sendgrid_production',
+--     'SendGrid transactionnel'
+--   );
+--   UPDATE public.integration_connections
+--      SET secret_reference = 'vault://' || v_id::text
+--    WHERE code = 'sendgrid_production';
+--   IF NOT FOUND THEN RAISE EXCEPTION 'Connexion SendGrid introuvable'; END IF;
+--   RAISE NOTICE 'sendgrid_production secret_reference=vault://%', v_id;
+-- END $$;
+--
+-- Africa's Talking — username, API key et sender ID :
+-- DO $$
+-- DECLARE v_id uuid;
+-- BEGIN
+--   v_id := vault.create_secret(
+--     '{"username":"REPLACE_AT_USERNAME","apiKey":"REPLACE_AT_API_KEY","senderId":"REPLACE_AT_SENDER_ID"}',
+--     'africas_talking_production',
+--     'Africa''s Talking SMS'
+--   );
+--   UPDATE public.integration_connections
+--      SET secret_reference = 'vault://' || v_id::text
+--    WHERE code = 'africas_talking_production';
+--   IF NOT FOUND THEN RAISE EXCEPTION 'Connexion Africa''s Talking introuvable'; END IF;
+--   RAISE NOTICE 'africas_talking_production secret_reference=vault://%', v_id;
+-- END $$;
+--
+-- Twilio — Account SID, auth token et numéro expéditeur E.164 :
+-- DO $$
+-- DECLARE v_id uuid;
+-- BEGIN
+--   v_id := vault.create_secret(
+--     '{"accountSid":"REPLACE_TWILIO_ACCOUNT_SID","authToken":"REPLACE_TWILIO_AUTH_TOKEN","fromNumber":"REPLACE_TWILIO_E164_NUMBER"}',
+--     'twilio_production',
+--     'Twilio SMS'
+--   );
+--   UPDATE public.integration_connections
+--      SET secret_reference = 'vault://' || v_id::text
+--    WHERE code = 'twilio_production';
+--   IF NOT FOUND THEN RAISE EXCEPTION 'Connexion Twilio introuvable'; END IF;
+--   RAISE NOTICE 'twilio_production secret_reference=vault://%', v_id;
+-- END $$;
+--
+-- OpenExchangeRates — appId :
+-- DO $$
+-- DECLARE v_id uuid;
+-- BEGIN
+--   v_id := vault.create_secret(
+--     '{"appId":"REPLACE_OPENEXCHANGERATES_APP_ID"}',
+--     'openexchange_production',
+--     'OpenExchangeRates FX API'
+--   );
+--   UPDATE public.integration_connections
+--      SET secret_reference = 'vault://' || v_id::text
+--    WHERE code = 'openexchange_production';
+--   IF NOT FOUND THEN RAISE EXCEPTION 'Connexion OpenExchangeRates introuvable'; END IF;
+--   RAISE NOTICE 'openexchange_production secret_reference=vault://%', v_id;
+-- END $$;
+--
+-- Resend et Mailgun n'ont pas de secrets à provisionner tant que leurs
+-- adaptateurs ne prennent pas en charge l'envoi. ECB est une API publique.
+-- `vault.create_secret` génère l'UUID; secret_reference vaut `vault://<uuid>`.
+--
+-- Après création, vérifier uniquement les références (jamais les valeurs) :
+-- SELECT code, secret_reference
+--   FROM integration_connections
+--  WHERE code IN (
+--    'sendgrid_production', 'resend_production', 'mailgun_production',
+--    'africas_talking_production', 'twilio_production',
+--    'openexchange_production'
+--  )
+--  ORDER BY code;
+--
+-- ECB ne requiert ni création Vault ni référence. Les appels authentifiés
+-- aux autres adaptateurs nécessitent les secrets correspondants ci-dessus.

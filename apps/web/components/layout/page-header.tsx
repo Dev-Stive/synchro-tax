@@ -1,7 +1,7 @@
 /**
  * Rôle : **Header de page app** — bloc titre + description + eyebrow +
  * slot `actions` (aligné à droite sur `lg+`). Pattern réutilisé sur
- * toutes les pages internes (`/me/*`, `/o/:id/*`, `/platform/*`).
+ * toutes les pages internes (`/me/*`, `/o/:id/*`, `/admin/*`).
  * Standardise le `border-b` de séparation, le `mb-6`, et l'espacement
  * eyebrow/title/description.
  *
@@ -56,7 +56,7 @@
  *   - `app/[locale]/(app)/me/page.tsx`
  *   - `app/[locale]/(app)/me/sessions/page.tsx`
  *   - `app/[locale]/(app)/o/[organizationId]/invoices/page.tsx`
- *   - `app/[locale]/(app)/platform/users/page.tsx`
+ *   - `app/[locale]/(app)/admin/users/page.tsx`
  *   - `app/[locale]/(auth)/reset-password/page.tsx`
  *   - `app/[locale]/(auth)/forgot-password/page.tsx`
  *   - Toute page avec un titre + description + actions

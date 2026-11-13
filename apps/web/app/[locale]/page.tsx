@@ -32,7 +32,7 @@ import {
   DesktopLanguageSwitcher,
   MobileLanguageSwitcher,
 } from '@/components/layout/mobile-language-switcher';
-import { getSession } from '@/lib/auth/session';
+import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { hasLocale } from 'next-intl';
 import { routing } from '@/i18n/routing';
 
@@ -204,16 +204,9 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
 
   if (!hasLocale(routing.locales, locale)) return null;
 
-  let organizationId: string | undefined;
-  try {
-    const session = await getSession();
-    organizationId = session?.organizations?.[0]?.id;
-  } catch {
-    // An unavailable session should not prevent access to the public homepage.
-  }
-
-  if (organizationId) {
-    redirect({ href: `/o/${organizationId}/dashboard`, locale });
+  const homePath = await getAuthenticatedHomePath(locale);
+  if (homePath) {
+    redirect({ href: homePath, locale });
   }
 
   return (

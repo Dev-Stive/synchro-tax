@@ -12,11 +12,9 @@
  *      `platform` actif. La RLS `countries_platform_admin_write`
  *      rejette en dernier recours (42501 → 403 mappé par le filtre).
  *
- * ⚠️ **Pas de `@RequirePermission`** — cette table est plateforme
- *    (pas org-scoped). `PermissionsGuard` est no-op sur ces routes
- *    (`ctx.membershipId = null`). `PlatformRoleGuard` est le seul
- *    guard d'autorisation en écriture. `SessionGuard` (global) est
- *    le seul en lecture (sauf `@Public()`).
+ * ⚠️ Les écritures exigent le rôle plateforme ET
+ *    `platform.manage_references`; les lectures restent accessibles aux
+ *    sessions authentifiées (sauf `GET /enabled`, public).
  *
  * ⚠️ **Ordre des routes CRITIQUE** — les routes statiques (`enabled`,
  *    `cemac`) DOIVENT être déclarées AVANT la route dynamique `:code`.
@@ -77,6 +75,7 @@ import {
   type RequestContext,
 } from '../../../common/decorators/current-context.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
@@ -268,6 +267,7 @@ export class CountriesController {
    */
   @Post()
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Créer un pays (admin plateforme)',
     description:
@@ -309,6 +309,7 @@ export class CountriesController {
    */
   @Patch(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Mettre à jour un pays (admin plateforme)',
     description:
@@ -354,6 +355,7 @@ export class CountriesController {
    */
   @Delete(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Supprimer un pays (admin plateforme)',

@@ -180,34 +180,6 @@ export class UsersService {
       });
     }
 
-    // 2. Unicité email (si changement)
-    if (dto.email !== undefined && dto.email !== current.email) {
-      const other = await this.repo.findByEmail(ctx, dto.email);
-      if (other && other.id !== id) {
-        throw new ConflictException({
-          type: 'https://guc.cm/errors/auth-email-taken',
-          title: 'Email déjà utilisé',
-          status: 409,
-          detail: 'Un autre compte utilise déjà cet email.',
-          code: 'auth.email_taken',
-        });
-      }
-    }
-
-    // 3. Unicité téléphone (si changement)
-    if (dto.phoneE164 !== undefined && dto.phoneE164 !== current.phoneE164) {
-      const other = await this.repo.findByPhone(ctx, dto.phoneE164);
-      if (other && other.id !== id) {
-        throw new ConflictException({
-          type: 'https://guc.cm/errors/auth-phone-taken',
-          title: 'Téléphone déjà utilisé',
-          status: 409,
-          detail: 'Un autre compte utilise déjà ce numéro.',
-          code: 'auth.phone_taken',
-        });
-      }
-    }
-
     // 4. Update
     const updated = await this.repo.update(ctx, id, dto);
     if (!updated) {

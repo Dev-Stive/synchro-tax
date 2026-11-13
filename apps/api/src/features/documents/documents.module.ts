@@ -1,31 +1,29 @@
 /**
- * Rôle : Module NestJS de la feature documents. Importe DatabaseModule, CommonModule et expose les providers/controllers de toutes les tables de la feature. N'exporte que ce qui est réellement consommé par un autre module.
+ * Rôle : module NestJS des documents métier. Regroupe les contrôleurs,
+ * dépôts et cas d'usage qui gèrent l'import et l'accès aux pièces
+ * justificatives, en s'appuyant sur le stockage privé partagé.
  *
  * Dépend de :
- *   - apps/api/src/features/documents/documents.permissions.ts
- *   - apps/api/src/database/database.module.ts
- *   - apps/api/src/common/common.module.ts
+ *   - `DatabaseModule` pour les accès SQL avec RLS
+ *   - `CommonModule` pour les guards et pipes applicatifs
+ *   - `SupabaseModule` pour le stockage objet privé
  *
- * Ressources DB touchées : documents, document_links, document_timestamps
- *
- * À implémenter :
- *   - @Module({...}) export class DocumentsModule
- *
- * À respecter :
- *   - N'exporter que ce qui est consommé par un autre module.
- *   - Feature module importé par AppModule (via AppModule.imports).
- *
- * Migrations d'origine : 0004_accounting, 0008_payments_links, 0016_declarations_advanced
+ * Ressources touchées : table `documents`, bucket `guc-documents`.
  */
 import { Module } from '@nestjs/common';
-import { DatabaseModule } from '../../database/database.module';
-import { CommonModule } from '../../common/common.module';
 
-/** Module Documents — providers/controllers à déclarer. */
+import { CommonModule } from '../../common/common.module';
+import { DatabaseModule } from '../../database/database.module';
+import { SupabaseModule } from '../../supabase/supabase.module';
+import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
+import { DocumentsController } from './documents/documents.controller';
+import { DocumentsRepository } from './documents/documents.repository';
+import { DocumentsService } from './documents/documents.service';
+
 @Module({
-  imports: [DatabaseModule, CommonModule],
-  providers: [],
-  controllers: [],
-  exports: [],
+  imports: [DatabaseModule, CommonModule, SupabaseModule],
+  controllers: [DocumentsController],
+  providers: [DocumentsRepository, DocumentsService, UploadDocumentUseCase],
+  exports: [DocumentsService],
 })
 export class DocumentsModule {}

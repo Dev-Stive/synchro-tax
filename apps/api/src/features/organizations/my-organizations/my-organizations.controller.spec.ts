@@ -101,11 +101,19 @@ function makeItem(
     slug: 'acme-cm',
     displayName: 'Acme SARL',
     logoUrl: null,
+    coverUrl: null,
     countryCode: 'CM',
     kind: 'staff',
     status: 'active',
     joinedAt: '2026-01-01T00:00:00.000Z',
     roleCode: 'accountant',
+    details: null,
+    overview: {
+      members: null,
+      pendingInvitations: null,
+      fiscalYears: null,
+      alerts: { unreadNotificationsCount: 0, verificationNeedsAction: null },
+    },
     ...overrides,
   };
 }
@@ -153,6 +161,7 @@ describe('MyOrganizationsController', () => {
     it('appelle svc.list(ctx) avec le ctx tel quel', async () => {
       const expected: ListMyOrganizationsResponseDto = {
         items: [makeItem()],
+        recentActivity: [],
       };
       harness.svc.list.mockResolvedValue(expected);
       const ctx = makeCtx();
@@ -164,7 +173,7 @@ describe('MyOrganizationsController', () => {
     });
 
     it('le ctx transmis contient bien userId (requis par le service)', async () => {
-      harness.svc.list.mockResolvedValue({ items: [] });
+      harness.svc.list.mockResolvedValue({ items: [], recentActivity: [] });
       const ctx = makeCtx({ userId: 'specific-user-uuid' });
 
       await controller.list(ctx);
@@ -180,6 +189,7 @@ describe('MyOrganizationsController', () => {
           makeItem({ id: 'org-2', kind: 'customer', roleCode: null }),
           makeItem({ id: 'org-3', kind: 'supplier', roleCode: null }),
         ],
+        recentActivity: [],
       };
       harness.svc.list.mockResolvedValue(expected);
 
@@ -200,6 +210,7 @@ describe('MyOrganizationsController', () => {
           makeItem({ id: 'org-same', kind: 'staff', roleCode: 'accountant' }),
           makeItem({ id: 'org-same', kind: 'customer', roleCode: null }),
         ],
+        recentActivity: [],
       };
       harness.svc.list.mockResolvedValue(expected);
 
@@ -213,7 +224,7 @@ describe('MyOrganizationsController', () => {
     });
 
     it("liste vide → items=[] (pas d'erreur)", async () => {
-      harness.svc.list.mockResolvedValue({ items: [] });
+      harness.svc.list.mockResolvedValue({ items: [], recentActivity: [] });
 
       const result = await controller.list(makeCtx());
 

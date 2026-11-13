@@ -142,6 +142,7 @@ import { LocaleSwitcher } from '@/components/layout/locale-switcher';
 import { SiteLogo } from '@/components/layout/site-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Link } from '@/i18n/navigation';
+import { organizationFontFamilyStack } from '@/lib/utils/organization-font-family';
 import { cn } from '@workspace/ui/lib/utils';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -256,12 +257,15 @@ function extractThemeOverrides(theme: Record<string, unknown>): {
   style: React.CSSProperties;
 } {
   const primaryColor = typeof theme.primaryColor === 'string' ? theme.primaryColor : undefined;
-  const fontFamily = typeof theme.fontFamily === 'string' ? theme.fontFamily : undefined;
+  const fontFamily =
+    typeof theme.fontFamily === 'string'
+      ? organizationFontFamilyStack(theme.fontFamily)
+      : undefined;
 
   return {
     style: {
       ...(primaryColor ? { ['--primary' as string]: primaryColor } : {}),
-      ...(fontFamily ? { fontFamily: `${fontFamily}, system-ui, sans-serif` } : {}),
+      ...(fontFamily ? { fontFamily } : {}),
     },
   };
 }
@@ -327,7 +331,7 @@ export function AuthSplitLayout({
   return (
     <div
       className={cn(
-        'bg-muted/30 flex min-h-0 flex-1 overflow-clip p-3 lg:p-2',
+        'bg-muted/30 flex min-h-0 flex-1 overflow-clip p-2 lg:p-1',
         'lg:min-h-0',
         className,
       )}
@@ -336,7 +340,7 @@ export function AuthSplitLayout({
       <div
         className={cn(
           'grid min-h-0 w-full flex-1 grid-rows-1 gap-3 lg:gap-4',
-          showCarousel ? 'lg:grid-cols-3' : 'lg:grid-cols-1',
+          showCarousel ? 'lg:grid-cols-2' : 'lg:grid-cols-1',
         )}
       >
         {/* ════════════════════════════════════════════════════════════
@@ -348,13 +352,13 @@ export function AuthSplitLayout({
             'min-h-0',
             // Col-span et order uniquement utiles en mode 3 colonnes
             showCarousel && 'lg:col-span-1',
-            showCarousel && isReverse && 'lg:order-2',
+            showCarousel && isReverse && 'lg:order-1',
           )}
         >
           {/* ── Top bar : logo + locale + theme ──────────────────── */}
           {(showLogo || showLocale || showTheme) && (
             <div className="flex items-center justify-between gap-2">
-              {showLogo ? <SiteLogo variant="default" size="sm" href="/" /> : <span aria-hidden />}
+              {showLogo ? <SiteLogo variant="default" size="lg" href="/" /> : <span aria-hidden />}
               <div className="flex items-center gap-1">
                 {showTheme && <ThemeToggle variant="dropdown" size="sm" />}
                 {showLocale && (
@@ -388,7 +392,7 @@ export function AuthSplitLayout({
           <div
             className={cn(
               'bg-sidebar-primary relative hidden overflow-hidden rounded-2xl',
-              'lg:col-span-2 lg:block',
+              'lg:col-span-1 lg:block',
               isReverse && 'lg:order-1',
             )}
           >

@@ -103,6 +103,8 @@ import {
   extractSessionToken,
   problemResponse,
   relayBackendResponse,
+  resolveDeviceId,
+  setDeviceIdCookie,
   setSessionCookie,
 } from '@/lib/api/bff';
 import { serverFetchRaw } from '@/lib/api/server';
@@ -113,8 +115,8 @@ import { APP, COOKIE } from '@/lib/constants/config';
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Fallback `maxAge` du cookie (30 j) — utilisé UNIQUEMENT si
- * `session.expiresAt` est absent/malformé (défense en profondeur).
+ * Durée de repli du cookie (30 j + grâce de récupération) — utilisée
+ * UNIQUEMENT si `session.expiresAt` est absent/malformé.
  */
 const SESSION_FALLBACK_MAX_AGE_S = 60 * 60 * 24 * 30;
 
@@ -155,12 +157,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
   }
 
+  const deviceId = resolveDeviceId(request.cookies.get(COOKIE.deviceIdName)?.value);
+  const acceptLanguage = request.headers.get('accept-language');
+  const userAgent = request.headers.get('user-agent');
+
   // ── 2. Forward au backend via serverFetchRaw ─────────────────────────
   let backendRes: Response;
   try {
     backendRes = await serverFetchRaw('/v1/auth/mfa/challenge', {
       method: 'POST',
       body,
+      headers: {
+        'X-Device-Id': deviceId,
+        ...(acceptLanguage ? { 'Accept-Language': acceptLanguage } : {}),
+        ...(userAgent ? { 'User-Agent': userAgent.slice(0, 512) } : {}),
+      },
     });
   } catch {
     return problemResponse({
@@ -226,5 +237,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const maxAge = computeMaxAgeSeconds(data.session.expiresAt, SESSION_FALLBACK_MAX_AGE_S);
   const response = NextResponse.json(data, { status: 200 });
   setSessionCookie(response, COOKIE.sessionName, token, maxAge, APP.isProduction);
+  setDeviceIdCookie(response, COOKIE.deviceIdName, deviceId, APP.isProduction);
   return response;
 }

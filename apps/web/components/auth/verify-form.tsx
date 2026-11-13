@@ -22,13 +22,12 @@
  *   - **Aucun des deux** → le flow affiche un `<EmptyState title="Lien
  *     invalide">` AVANT de rendre ce form (voir `verify-flow.tsx`).
  *
- * **Layout — 6 blocs verticaux** (`gap-8` entre eux) :
+ * **Layout — 7 blocs verticaux** (`gap-8` entre eux) :
  *
  *   1. **Header LEFT-ALIGNED** (brandé si `organization`) — eyebrow
  *      uppercase + titre `text-3xl` + description dynamique
  *      (« Un code a été envoyé à {contact} »).
- *   2. **Bannière erreur** (`<FormError>` wrappée dans
- *      `<AnimatePresence>` pour l'animation exit).
+ *   2. **Bannière erreur** — animée (motion.div wrapper).
  *   3. **Switch canal** (si 2 contacts présents) — pill `rounded-md`
  *      `bg-muted` avec indicateur coulissant framer-motion.
  *   4. **Row timer + renvoyer** — countdown `MM:SS` de
@@ -36,12 +35,29 @@
  *      (cooldown 60s piloté par `resendAvailableAt`).
  *   5. **Input OTP** — 6 slots `h-12 w-12 rounded-md` (décision
  *      design `rounded-md` uniformisé), gap-2.
- *   6. **Actions** — CTA `Vérifier` `h-12 rounded-md` + lien
+ *   6. **Aide code non reçu** — `<details>` repliable avec
+ *      vérifications du contact, dossiers email ou réception SMS,
+ *      délai de renvoi, confidentialité et liens pour modifier le
+ *      contact ou joindre l'assistance.
+ *   7. **Actions** — CTA `Vérifier` `h-12 rounded-md` + lien
  *      « Retour à l'inscription ». **Si expiré** → bouton pleine
  *      largeur « Recommencer l'inscription » (link vers
  *      `/register/<slug>` ou `/register`).
  *
- * **Countdown + Renvoyer — V1.1** :
+ * ⚠️ **Animation de la bannière d'erreur — même pattern que
+ *    `login-form`** — la bannière `<FormAlert>` est wrappée dans un
+ *    `<motion.div>` qui anime `height` + `marginBottom` + `opacity`
+ *    + `y`. Le `marginBottom` négatif (`-2rem`) sur l'exit compense
+ *    le `gap-8` du parent flex : quand l'alerte collapse à
+ *    `height: 0`, elle disparaît **sans faire sauter** le reste du
+ *    formulaire. Le contenu remonte progressivement au lieu de
+ *    "téléporter" à la fin du fade. Aucun layout shift perceptible.
+ *
+ *    Sans cette compensation, à la fin de l'exit, le `<div>` du
+ *    `<motion.div>` laisserait un trou de `2rem` (le `gap`) — le
+ *    formulaire sauterait de 32 px vers le haut.
+ *
+ * ⚠️ **Countdown + Renvoyer — V1.1** :
  *
  *   - **Timer (gauche)** — compte à rebours `MM:SS` de
  *     `challengeExpiresAt`. Gris normal, `text-destructive` quand
@@ -58,6 +74,13 @@
  *     `registerHref` = `/register/<slug>` ou `/register`). Un form
  *     disabled sans CTA alternatif serait une impasse UX.
  *
+ * ⚠️ **Base UI Button — `render` prop** — le CTA « Recommencer
+ *    l'inscription » utilise `render={<Link href={…}>{label}</Link>}`
+ *    au lieu de `<Button><Link></Link></Button>` (HTML invalide :
+ *    anchor dans button). Base UI n'a pas `asChild` (c'est Radix/
+ *    shadcn). Avec `render`, le `<Link>` devient l'élément rendu et
+ *    le `Button` lui applique son style + comportement.
+ *
  * ⚠️ **Design — `rounded-md` uniformisé** — décision design : TOUS
  *    les éléments interactifs (OTP slots, CTA, bouton Renvoyer,
  *    bouton Recommencer) sont `rounded-md` (8px). Plus de
@@ -67,14 +90,6 @@
  *    ⚠️ **Le switch pill** reste `rounded-md` — cohérent avec la
  *       décision globale de ce module (plus de `rounded-full` sur
  *       les onglets).
- *
- * ⚠️ **Animation exit de `<FormError>` — `<AnimatePresence>`
- *    OBLIGATOIRE** — le composant `<FormError>` utilise un
- *    `<motion.div>` avec `exit`. Pour que l'animation de disparition
- *    se déclenche (fade out + collapse height → 0 + layout smooth),
- *    le wrapper `<AnimatePresence initial={false}>` est
- *    **nécessaire**. `initial={false}` empêche l'animation à la
- *    première apparition.
  *
  * ⚠️ **Détection automatique du canal** — `bothChannels = Boolean(email
  *    && phoneE164)`. Le switch n'apparaît QUE si les 2 props sont
@@ -86,22 +101,22 @@
  *        l'inscription » pointent vers `/register/<slug>` (contexte
  *        org préservé).
  *
- * ⚠️ **`formatTime` — helper externe** — importé de
- *    `@/lib/format/date`. Doit retourner `MM:SS` (padding 2
- *    chiffres). Voir `mfa-challenge-form.tsx` pour l'implémentation
- *    de référence.
+ * ⚠️ **`formatTimeSeconds` — helper externe** — importé de
+ *    `@/lib/format/date`. Retourne `MM:SS` (padding 2 chiffres).
+ *    Voir `mfa-challenge-form.tsx` pour l'implémentation de référence.
  *
  * ⚠️ **InputOTP accessible** — chaque slot est focusable
  *    individuellement, la navigation entre slots se fait via Tab.
  *    Le groupe `InputOTPGroup` porte `aria-label="Code de vérification"`.
  *
  * Dépend de :
- *   - `framer-motion` (`AnimatePresence`, `motion`)
+ *   - `framer-motion` (`AnimatePresence`, `motion` — bannière animée)
  *   - `next-intl` (`useTranslations`)
  *   - `@/i18n/navigation` (`Link`)
- *   - `@/components/form/{form-actions,form-error}`
+ *   - `@/components/form/{form-actions,form-alert}`
  *   - `@/hooks/use-countdown` (`useCountdown` — timer 1Hz)
- *   - `@/lib/format/date` (`formatTime` — MM:SS)
+ *   - `@/lib/auth/challenge` (`clearChallengeSession`)
+ *   - `@/lib/format/date` (`formatTimeSeconds` — MM:SS)
  *   - `@workspace/ui/components/{button,input-otp}`
  *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`,
  *     `Mail01Icon`, `SmartPhone01Icon`, `Timer02Icon`,
@@ -109,6 +124,7 @@
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *   - `@workspace/ui/lib/utils` (`cn`)
+ *   - `next/image` (`Image` — logo org)
  *
  * Utilisé par :
  *   - `features/auth/flows/verify-flow.tsx`
@@ -133,18 +149,19 @@ import {
   Timer02Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import Image from 'next/image';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 import { FormActions } from '@/components/form/form-actions';
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { useCountdown } from '@/hooks/use-countdown';
 import { Link } from '@/i18n/navigation';
+import { clearChallengeSession } from '@/lib/auth/challenge';
 import { formatTimeSeconds } from '@/lib/format/date';
 import { Button } from '@workspace/ui/components/button';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@workspace/ui/components/input-otp';
 import { cn } from '@workspace/ui/lib/utils';
-import Image from 'next/image';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -168,7 +185,7 @@ export type VerifyChannel = 'email' | 'phone';
  * Valeurs remontées par `onSubmit` au flow.
  *
  * ⚠️ **`channel` — contexte pour le flow** — le flow traduit vers
- *    le body `VerifyContactRequest` (XOR `email` OU `phoneE164`,
+ *    le body `VerifyRequest` (XOR `email` OU `phoneE164`,
  *    jamais les deux — Zod backend `refine`).
  */
 export interface VerifyFormValues {
@@ -180,7 +197,7 @@ export interface VerifyFormValues {
 
   /**
    * Code OTP à 6 chiffres saisi par l'utilisateur. Aligné backend
-   * `VerifyContactSchema.code` (`z.string().length(6)`).
+   * `VerifySchema.code` (`z.string().length(6)`).
    */
   code: string;
 }
@@ -222,27 +239,27 @@ export interface VerifyFormProps {
 
   /**
    * Callback de soumission — reçoit `{ channel, code }`. Le flow
-   * traduit en body XOR pour le backend (`VerifyContactRequest`).
+   * traduit en body XOR pour le backend (`VerifyRequest`).
    */
   onSubmit: (values: VerifyFormValues) => void;
 
   /**
    * Callback "Renvoyer" — déclenche
-   * `useVerifyContactResend.mutate()`. Le flow PASSE TOUJOURS ce
+   * `useVerifyResend.mutate()`. Le flow PASSE TOUJOURS ce
    * callback (endpoint `POST /v1/auth/verify/resend`).
    */
   onResend?: () => void;
 
   /**
    * `true` pendant la mutation de vérification
-   * (`useVerifyContact.isPending`) — désactive switch, OTP et CTA.
+   * (`useVerify.isPending`) — désactive switch, OTP et CTA.
    * Le CTA affiche un spinner.
    */
   isPending?: boolean;
 
   /**
    * `true` pendant la mutation de renvoi
-   * (`useVerifyContactResend.isPending`) — affiche un spinner inline
+   * (`useVerifyResend.isPending`) — affiche un spinner inline
    * dans le bouton Renvoyer.
    */
   isResending?: boolean;
@@ -270,8 +287,12 @@ export interface VerifyFormProps {
    * Message d'erreur backend (clé i18n `auth.errors.*` OU message
    * brut). `null` / `undefined` → pas d'erreur, la bannière est
    * masquée.
+   *
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`. Voir JSDoc
+   *    en-tête pour le détail de la compensation du `gap-8`.
    */
-  error?: FormErrorValue;
+  error?: FormAlertValue;
 
   /** Callback qui efface l'erreur affichée. */
   onDismiss?: () => void;
@@ -290,6 +311,19 @@ export interface VerifyFormProps {
    *    utilise le ton neutre « Vérifiez votre compte ».
    */
   fromLogin?: boolean;
+
+  /** `true` si le code vient d'être mis en file et n'a pas encore été envoyé. */
+  deliveryQueued?: boolean;
+  /** `true` si la livraison a échoué et qu'un nouvel envoi est nécessaire. */
+  deliveryFailed?: boolean;
+
+  /**
+   * `true` lorsque la vérification de contact fait partie d'une demande
+   * de réinitialisation de mot de passe. Le lien d'aide « Modifier le
+   * contact » renvoie alors vers `/password/forgot` plutôt que vers
+   * l'inscription.
+   */
+  returnToPasswordReset?: boolean;
 
   /**
    * Classe CSS additionnelle sur le `<form>` — utile pour ajuster
@@ -318,7 +352,7 @@ const CHANNEL_OPTIONS: Array<{
 ];
 
 /**
- * Nombre de chiffres du code OTP — 6 (aligné `VerifyContactSchema.code`
+ * Nombre de chiffres du code OTP — 6 (aligné `VerifySchema.code`
  * backend, `z.string().length(6)`).
  */
 const OTP_LENGTH = 6;
@@ -377,6 +411,9 @@ export function VerifyForm({
   error,
   onDismiss,
   fromLogin = false,
+  deliveryQueued = false,
+  deliveryFailed = false,
+  returnToPasswordReset = false,
   className,
 }: VerifyFormProps) {
   const t = useTranslations('auth.verify');
@@ -408,12 +445,23 @@ export function VerifyForm({
 
   const [channel, setChannel] = useState<VerifyChannel>(initialChannel);
   const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   // ── Résolution du message d'erreur (clé i18n ou message brut) ─────
   const errorMessage =
     typeof error === 'string' && errorsT.has(error as Parameters<typeof errorsT>[0])
       ? errorsT(error as Parameters<typeof errorsT>[0])
       : error;
+
+  // ── Objet `activeAlert` unifié — pilote l'AnimatePresence ────────
+  //
+  // ⚠️ **Pattern identique à `login-form.tsx`** — un seul objet
+  //    `{ key, alert, variant, onDismiss }` alimente la bannière
+  //    animée. Prêt à accueillir d'autres variantes (info, warning)
+  //    si le flow en ajoute (ex. « trop de tentatives » → warning).
+  const activeAlert = errorMessage
+    ? { key: 'error' as const, alert: errorMessage, variant: 'error' as const, onDismiss }
+    : null;
 
   // ── Détection dual-channel ────────────────────────────────────────
   const bothChannels = Boolean(email && phoneE164);
@@ -430,13 +478,20 @@ export function VerifyForm({
   const resendCooldown = useCountdown({ targetIso: resendAvailableAt });
   const canResend = Boolean(onResend) && !isPending && !isResending && resendCooldown === 0;
 
-  // ── canSubmit strict ──────────────────────────────────────────────
-  const canSubmit = code.length === OTP_LENGTH && !isPending && !isExpired;
-
   // ── Soumission ────────────────────────────────────────────────────
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (isPending || isExpired) return;
+    if (code.length !== OTP_LENGTH) {
+      setCodeError(
+        code.length === 0
+          ? errorsT('verificationCodeRequired')
+          : errorsT('invalidVerificationCode'),
+      );
+      e.currentTarget.querySelector<HTMLInputElement>('#verify-code')?.focus();
+      return;
+    }
+    setCodeError(null);
     onSubmit({ channel, code });
   };
 
@@ -444,6 +499,7 @@ export function VerifyForm({
   const registerHref = organization
     ? (`/register/${organization.slug}` as const)
     : ('/register' as const);
+  const changeContactHref = returnToPasswordReset ? '/password/forgot' : registerHref;
 
   // ── Contact actif (description dynamique du header) ───────────────
   const activeContact = channel === 'email' ? email : phoneE164;
@@ -467,19 +523,49 @@ export function VerifyForm({
         </p>
         <h1 className="text-3xl font-semibold tracking-tight">{headerTitle}</h1>
         <p className="text-muted-foreground max-w-sm text-sm">
-          {activeContact
-            ? channel === 'email'
-              ? t('descriptionEmail', { email: activeContact })
-              : t('descriptionPhone', { phone: activeContact })
-            : t('description')}
+          {deliveryFailed
+            ? t('deliveryFailed')
+            : deliveryQueued && activeContact
+              ? channel === 'email'
+                ? t('deliveryQueuedEmail', { email: activeContact })
+                : t('deliveryQueuedPhone', { phone: activeContact })
+              : activeContact
+                ? channel === 'email'
+                  ? t('descriptionEmail', { email: activeContact })
+                  : t('descriptionPhone', { phone: activeContact })
+                : t('description')}
         </p>
       </header>
 
       {/* ════════════════════════════════════════════════════════════════
-       *  BANNIÈRE ERREUR — wrappée dans <AnimatePresence> pour l'exit
+       *  BANNIÈRE ERREUR ANIMÉE — même pattern que login-form
+       *
+       *  ⚠️ `height: 0 → 'auto'` + `marginBottom: 0 → -2rem` (exit) —
+       *     le `-2rem` compense le `gap-8` du parent flex. Sans ça,
+       *     le form sauterait de 32 px vers le haut à la fin du fade.
        * ════════════════════════════════════════════════════════════════ */}
       <AnimatePresence initial={false}>
-        {errorMessage && <FormError error={errorMessage} onDismiss={onDismiss} />}
+        {activeAlert && (
+          <motion.div
+            key={activeAlert.key}
+            initial={{ height: 0, opacity: 0, y: -6 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-2rem' }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert
+              alert={activeAlert.alert}
+              variant={activeAlert.variant}
+              onDismiss={activeAlert.onDismiss}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* ════════════════════════════════════════════════════════════════
@@ -557,10 +643,16 @@ export function VerifyForm({
         <InputOTP
           id="verify-code"
           maxLength={OTP_LENGTH}
+          inputMode="numeric"
+          pattern="^[0-9]*$"
           value={code}
-          onChange={setCode}
+          onChange={(value) => {
+            setCode(value.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH));
+            setCodeError(null);
+          }}
           disabled={isPending || isExpired}
           aria-label={t('codeLabel')}
+          aria-invalid={!!codeError}
         >
           <InputOTPGroup className="relative flex w-full gap-2 rounded-md p-1">
             {Array.from({ length: OTP_LENGTH }, (_, i) => (
@@ -568,14 +660,52 @@ export function VerifyForm({
                 key={i}
                 index={i}
                 className={cn(
-                  'border-border bg-background size-14 rounded-md border text-lg font-semibold transition-shadow',
+                  'border-border bg-background size-20 rounded-md border text-lg font-semibold transition-shadow',
+                  codeError && 'border-destructive',
                   'focus:border-ring focus:ring-ring/20 focus:ring-2',
                 )}
               />
             ))}
           </InputOTPGroup>
         </InputOTP>
+        {codeError && (
+          <p className="text-destructive text-sm" role="alert">
+            {codeError}
+          </p>
+        )}
       </div>
+
+      <details className="border-border bg-muted/20 rounded-md border px-4 py-3 text-sm">
+        <summary className="text-primary cursor-pointer font-medium">{t('help.title')}</summary>
+        <div className="text-muted-foreground mt-3 space-y-3 text-xs leading-relaxed">
+          <p>{t('help.intro')}</p>
+          <ul className="list-disc space-y-1.5 ps-5">
+            <li>{t('help.checkContact')}</li>
+            {channel === 'email' ? (
+              <li>{t('help.checkEmailFolders')}</li>
+            ) : (
+              <li>{t('help.checkPhoneReception')}</li>
+            )}
+            <li>{t('help.waitAndResend')}</li>
+          </ul>
+          <p>{t('help.privacy')}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <Link
+              href={changeContactHref}
+              onClick={() => clearChallengeSession('verify')}
+              className="text-primary font-medium underline-offset-4 hover:underline"
+            >
+              {t('help.editContact')}
+            </Link>
+            <Link
+              href="/support"
+              className="text-primary font-medium underline-offset-4 hover:underline"
+            >
+              {t('help.contactSupport')}
+            </Link>
+          </div>
+        </div>
+      </details>
 
       {/* ════════════════════════════════════════════════════════════════
        *  ACTIONS — 2 cas :
@@ -583,30 +713,38 @@ export function VerifyForm({
        *    - **expiré**  → bouton pleine largeur "Recommencer
        *      l'inscription" (link vers `registerHref`) ;
        *    - **normal**  → CTA Vérifier + lien "Retour à l'inscription".
+       *
+       *  ⚠️ **Base UI Button — `render` prop** — `render={<Link />}`
+       *     au lieu de `<Button><Link /></Button>` (HTML invalide :
+       *     anchor dans button). Le Link devient l'élément rendu, le
+       *     Button lui applique son style.
        * ════════════════════════════════════════════════════════════════ */}
       {isExpired ? (
-        <Button className="h-12 w-full rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md">
-          <Link href={registerHref}>{t('restartButton')}</Link>
-        </Button>
+        <Button
+          render={<Link href={registerHref}>{t('restartButton')}</Link>}
+          className="h-12 w-full rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
+        />
       ) : (
         <FormActions
           submitLabel={t('submit')}
           pendingLabel={t('submitting')}
           isPending={isPending}
-          disabled={!canSubmit}
+          disabled={isPending || isExpired}
           fullWidth
           submitIcon={CheckmarkCircle02Icon}
           submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
         >
-          <p className="text-muted-foreground text-center text-sm">
-            {t('wrongContact')}{' '}
-            <Link
-              href={registerHref}
-              className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
-            >
-              {t('backToRegister')}
-            </Link>
-          </p>
+          {!returnToPasswordReset && (
+            <p className="text-muted-foreground text-center text-sm">
+              {t('wrongContact')}{' '}
+              <Link
+                href={registerHref}
+                className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
+              >
+                {t('backToRegister')}
+              </Link>
+            </p>
+          )}
         </FormActions>
       )}
 
@@ -648,6 +786,11 @@ interface ChannelSwitchProps {
  *
  * ⚠️ **`layoutId` framer-motion** — spring rapide (`stiffness: 400,
  *    damping: 30`). L'indicateur coulisse entre les 2 positions.
+ *
+ * ⚠️ **Icônes toujours visibles** — `Mail01Icon` / `SmartPhone01Icon`
+ *    à gauche du label, colorées selon l'état actif. Le z-index
+ *    (`relative z-10`) garantit que l'icône et le label sont
+ *    AU-DESSUS de l'indicateur coulissant (`absolute inset-0`).
  */
 function ChannelSwitch({ value, onChange, disabled }: ChannelSwitchProps) {
   const t = useTranslations('auth.verify');

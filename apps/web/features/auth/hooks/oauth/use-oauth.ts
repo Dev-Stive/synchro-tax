@@ -2,10 +2,10 @@
  * Rôle : **2 hooks OAuth** pour l'initiation du flow login OAuth et la
  * lecture des identités liées. Couvre :
  *
- *   1. **`useOAuthSignIn()`** — helper de **navigation browser** vers
- *      l'URL d'autorisation OAuth (`window.location.href = …`). PAS
- *      une mutation : aucune requête `fetch`, aucun état côté client.
- *      Le provider redirige ensuite vers le backend callback, qui
+ *   1. **`useOAuthSignIn()`** — helper de navigation browser vers le
+ *      BFF d'autorisation OAuth (`window.location.href = …`). PAS une
+ *      mutation : le BFF crée le cookie d'appareil et redirige vers le
+ *      provider. Le callback backend
  *      pose le cookie et redirige vers `/api/auth/callback` (BFF
  *      frontend, `app/api/auth/callback/route.ts`).
  *
@@ -128,8 +128,8 @@ export type OAuthSignInFn = (provider: OAuthProvider, opts?: OAuthAuthorizeOptio
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Retourne une fonction de **navigation browser** vers l'URL
- * d'autorisation OAuth du provider.
+ * Retourne une fonction de navigation browser vers le BFF qui démarre
+ * l'autorisation OAuth et transmet l'identifiant d'appareil au backend.
  *
  * ⚠️ **PAS une mutation** — `window.location.href = …` déclenche une
  *    navigation pleine page. Le backend répond `302` vers Google, qui
@@ -197,8 +197,8 @@ export function useOAuthSignIn(): OAuthSignInFn {
   return useCallback<OAuthSignInFn>(
     (provider, opts) => {
       // ⚠️ **`authApi.oauthAuthorizeUrl` au lieu de construire
-      //    l'URL manuellement** — centralise le path
-      //    (`/v1/auth/oauth/:provider`) + l'encodage du slug `org`.
+      //    l'URL manuellement** — centralise le BFF path
+      //    (`/api/auth/oauth/:provider`) + l'encodage du slug `org`.
       //    Un renommage de route ne touche QUE `routes.ts` + `api.ts`.
       //
       // ⚠️ **`window.location.href` (pas `assign` / `replace`)** —

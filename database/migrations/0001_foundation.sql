@@ -92,7 +92,7 @@ CREATE TYPE ticket_status AS ENUM ('open','waiting_user','resolved');
 CREATE TYPE ticket_priority AS ENUM ('low','normal','high');
 -- Énumération integration kind : tax_administration, taxpayer_identity, payment, sms, email, push,
 -- accounting_import, ussd.
-CREATE TYPE integration_kind AS ENUM ('tax_administration','taxpayer_identity','payment','sms','email','push','accounting_import','ussd');
+CREATE TYPE integration_kind AS ENUM ('tax_administration','taxpayer_identity','payment','sms','email','push','accounting_import','ussd','reference');
 -- Énumération integration environment : sandbox, production.
 CREATE TYPE integration_environment AS ENUM ('sandbox','production');
 -- Énumération exchange direction : outbound, inbound.

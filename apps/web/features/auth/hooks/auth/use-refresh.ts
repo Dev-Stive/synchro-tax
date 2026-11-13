@@ -24,11 +24,11 @@
  *      expiration. Appelé par le layout `(app)/layout.tsx` dans un
  *      `useEffect` qui watch `session.expiresAt`.
  *
- * ⚠️ **Pourquoi un refresh proactif** — le cookie `guc_session` a un
- *    TTL côté serveur (`SESSION_TTL_SECONDS`, 24h par défaut). Sans
- *    refresh, l'utilisateur serait déconnecté au bout de 24h
- *    (prochain appel → 401 `auth.session_required`). Le refresh
- *    proactif évite le 401 au milieu d'une action utilisateur.
+ * ⚠️ **Pourquoi un refresh proactif** — le TTL serveur reste limité
+ *    (`SESSION_TTL_SECONDS`, 24h par défaut). Le cookie est conservé
+ *    jusqu'à 7 jours après cette échéance pour permettre une reprise
+ *    contrôlée après une indisponibilité, sans prolonger les droits
+ *    d'une session révoquée.
  *
  * ⚠️ **Rotation de token = anti-fixation** — `authApi.refresh()`
  *    appelle `POST /v1/auth/refresh` qui `UPDATE user_sessions SET
@@ -128,14 +128,18 @@ const BROADCAST_CHANNEL_NAME = 'guc:refresh';
  * Nom du verrou Web Locks — utilisé par TOUS les onglets du domaine
  * pour élire un leader unique.
  */
-const WEB_LOCK_NAME = 'guc:refresh';
+export const SESSION_REFRESH_LOCK_NAME = 'guc:refresh';
 
 /**
- * Délai minimum entre deux refresh (60s) — évite une boucle infinie
- * si `expiresAt` est dans le passé ou très proche (horloge désynchronisée,
- * session de test avec TTL court).
+ * Intervalle de retry après une erreur transitoire (60s).
  */
 const MIN_REFRESH_DELAY_MS = 60_000;
+
+/**
+ * Une session dans cette fenêtre est renouvelée immédiatement, notamment
+ * au retour d'un onglet suspendu.
+ */
+const REFRESH_WINDOW_MS = 5 * 60_000;
 
 /**
  * Ratio du TTL pour déclencher le refresh proactif — 80 % du TTL.
@@ -196,14 +200,15 @@ export interface UseRefreshResult {
  * Calcule le délai avant le prochain refresh proactif.
  *
  * @param expiresAtIso - Date ISO 8601 d'expiration de la session.
- * @returns Délai en ms (≥ `MIN_REFRESH_DELAY_MS`).
+ * @returns Délai en ms; une session proche de l'expiration est renouvelée
+ *          immédiatement afin de préserver une marge avant son échéance.
  */
 function computeRefreshDelay(expiresAtIso: string): number {
   const expiresAtMs = new Date(expiresAtIso).getTime();
   if (!Number.isFinite(expiresAtMs)) return MIN_REFRESH_DELAY_MS;
   const ttlMs = expiresAtMs - Date.now();
-  if (ttlMs <= 0) return MIN_REFRESH_DELAY_MS;
-  return Math.max(MIN_REFRESH_DELAY_MS, Math.floor(ttlMs * REFRESH_RATIO));
+  if (ttlMs <= REFRESH_WINDOW_MS) return 0;
+  return Math.floor(ttlMs * REFRESH_RATIO);
 }
 
 /**
@@ -269,7 +274,7 @@ async function tryRefreshWithLock(): Promise<RefreshOutcome> {
       reason: 'another-tab-refreshing',
     };
 
-    await nav.locks.request(WEB_LOCK_NAME, { ifAvailable: true }, async (lock) => {
+    await nav.locks.request(SESSION_REFRESH_LOCK_NAME, { ifAvailable: true }, async (lock) => {
       if (!lock) {
         // Un autre onglet a le lock — on skip.
         return;
@@ -333,6 +338,8 @@ export function useRefresh(): UseRefreshResult {
   const queryClient = useQueryClient();
   const { clearSession } = useAuth();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const expiresAtRef = useRef<string | null>(null);
+  const performRefreshRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   // ══════════════════════════════════════════════════════════════════════════
   // PERFORM REFRESH — action principale
@@ -346,6 +353,20 @@ export function useRefresh(): UseRefreshResult {
    *    transient-error) sont gérées en interne.
    */
   const performRefresh = useCallback(async (): Promise<void> => {
+    function scheduleRetry() {
+      const expiresAt = expiresAtRef.current;
+      if (!expiresAt) return;
+
+      const remainingMs = new Date(expiresAt).getTime() - Date.now();
+      if (remainingMs <= 1_000) return;
+
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(
+        () => void performRefreshRef.current(),
+        Math.min(MIN_REFRESH_DELAY_MS, remainingMs - 1_000),
+      );
+    }
+
     const outcome = await tryRefreshWithLock();
 
     switch (outcome.kind) {
@@ -358,6 +379,7 @@ export function useRefresh(): UseRefreshResult {
         // ⚠️ **`void`** — pas d'attente (fire-and-forget). Si la
         //    query n'est pas montée, `invalidateQueries` est un no-op.
         void queryClient.invalidateQueries({ queryKey: authKeys.me() });
+        router.refresh();
 
         // Notifie les autres onglets (no-op pour eux — cookie partagé).
         broadcast({ type: 'refreshed', at: Date.now() });
@@ -369,6 +391,8 @@ export function useRefresh(): UseRefreshResult {
         console.warn('[use-refresh] session expirée/révoquée — logout forcé');
         clearSession();
         queryClient.clear();
+        expiresAtRef.current = null;
+        if (timerRef.current) clearTimeout(timerRef.current);
         router.push('/login');
         router.refresh();
         broadcast({ type: 'session-dead', at: Date.now() });
@@ -379,23 +403,25 @@ export function useRefresh(): UseRefreshResult {
       case 'skipped': {
         // Rien à faire — l'autre onglet va broadcast `refreshed` ou
         // `session-dead`, on sera synchronisé par le listener ci-dessous.
+        scheduleRetry();
         break;
       }
 
-      // ── 4. Transient error — log + retry au prochain schedule ──────
+      // ── 4. Transient error — retry avant expiration ────────────────
       case 'transient-error': {
-        // ⚠️ **PAS de retry immédiat** — créerait une boucle si le
-        //    backend est down pendant plusieurs minutes. Le prochain
-        //    `setTimeout` (via `scheduleRefresh`) réessaiera au cycle
-        //    suivant (dans `MIN_REFRESH_DELAY_MS` = 60s minimum).
         console.warn(
-          '[use-refresh] erreur transitoire (retry au prochain cycle):',
+          '[use-refresh] erreur transitoire (nouvel essai planifié):',
           getErrorMessage(outcome.error),
         );
+        scheduleRetry();
         break;
       }
     }
   }, [router, queryClient, clearSession]);
+
+  useEffect(() => {
+    performRefreshRef.current = performRefresh;
+  }, [performRefresh]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // SCHEDULE REFRESH — programme le prochain cycle
@@ -410,6 +436,7 @@ export function useRefresh(): UseRefreshResult {
    */
   const scheduleRefresh = useCallback(
     (expiresAt: string): void => {
+      expiresAtRef.current = expiresAt;
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
@@ -441,16 +468,14 @@ export function useRefresh(): UseRefreshResult {
       if (msg.type === 'session-dead') {
         clearSession();
         queryClient.clear();
+        expiresAtRef.current = null;
         router.push('/login');
         router.refresh();
       }
 
-      // ── Un autre onglet a refresh ──────────────────────────────
-      //
-      // ⚠️ **No-op** — le cookie est partagé entre onglets par le
-      //    navigateur. L'autre onglet a déjà mis à jour le cookie,
-      //    on n'a rien à faire. Le prochain appel utilisera le
-      //    nouveau token automatiquement.
+      // Le cookie est partagé entre onglets. Recharger l'arbre RSC
+      // synchronise l'échéance locale et reprogramme ce tab.
+      if (msg.type === 'refreshed') router.refresh();
     };
 
     channel.addEventListener('message', handleMessage);
@@ -459,6 +484,22 @@ export function useRefresh(): UseRefreshResult {
       channel.close();
     };
   }, [router, queryClient, clearSession]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const expiresAt = expiresAtRef.current;
+      if (
+        document.visibilityState === 'visible' &&
+        expiresAt &&
+        new Date(expiresAt).getTime() - Date.now() <= REFRESH_WINDOW_MS
+      ) {
+        void performRefresh();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [performRefresh]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // CLEANUP — annule le timer au démontage

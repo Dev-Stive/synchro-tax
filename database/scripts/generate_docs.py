@@ -2,7 +2,7 @@
 """Génère le dictionnaire de données et les diagrammes ERD depuis le catalogue PostgreSQL.
 
 Usage : DATABASE_URL=postgresql://... python3 generate_docs.py <dossier docs> <dossier diagrammes>
-Le schéma doit être migré (migrations 0001 à 0024). Les fichiers produits ne se modifient pas à la main.
+Le schéma doit être migré (migrations 0001 à 0026). Les fichiers produits ne se modifient pas à la main.
 
 Produit :
   - 04-dictionnaire-donnees.md : doc complète du schéma, regroupée par domaine métier.
@@ -241,6 +241,7 @@ FUNCTION_DOMAINS = {
     "app_user_id": "core",
     "app_organization_ids": "core",
     "publish_domain_event": "core",
+    "resolve_secret": "core",
     # ── Référence (FX) ──────────────────────────────────────────────────────
     "fx_rate": "reference",
     "fx_tolerance": "reference",
@@ -596,7 +597,7 @@ def callable_label(result):
 lines = [
     "# Dictionnaire de données GUC",
     "",
-    "Document généré depuis le catalogue PostgreSQL migré (migrations 0001 à 0024) "
+    "Document généré depuis le catalogue PostgreSQL migré (migrations 0001 à 0026) "
     "par `database/scripts/generate_docs.py`. Ne pas modifier à la main : corriger "
     "la migration ou son commentaire puis régénérer.",
     "",

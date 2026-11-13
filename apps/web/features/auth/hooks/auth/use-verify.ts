@@ -1,8 +1,8 @@
 /**
- * Rôle : Hook `useMutation` pour **`POST /v1/auth/verify`** —
- * valide le code OTP reçu par email ou SMS après inscription
- * (`use-register` → `/verify?email=...&org=...`). Active le
- * compte backend (`pending_verification` → `active`).
+ * Rôle : Hooks `useMutation` pour la vérification signup par OTP
+ * (`POST /v1/auth/verify`) et par lien public
+ * (`POST /v1/auth/verify/link`). Activent le compte backend
+ * (`pending_verification` → `active`).
  *
  * **Flow complet (3 étapes)** :
  *
@@ -10,7 +10,8 @@
  *      `pending_verification`, OTP envoyé, redirect
  *      `/verify?email=...&org=...`.
  *   2. **`POST /v1/auth/verify`** (CE HOOK) → code validé,
- *      compte activé, redirect `/login?email=...&org=...`.
+ *      compte activé, redirect `/login?email=...&org=...`, sauf
+ *      si `returnToPasswordReset` reprend le parcours de reset.
  *   3. `POST /api/auth/login` (`use-login`) → cookie + session.
  *
  * **2 branches gérées** :
@@ -89,15 +90,17 @@
  * Dépend de :
  *   - `@tanstack/react-query` (`useMutation`)
  *   - `next/navigation` (`useRouter`)
- *   - `@workspace/contracts` (`VerifyContactRequest`,
- *     `VerifyContactResponse`)
- *   - `@/features/auth/api/api` (`authApi.verifyContact`)
+ *   - `@workspace/contracts` (`VerifyRequest`,
+ *     `VerifyResponse`)
+ *   - `@/features/auth/api/api`
+ * (`authApi.Verify`, `authApi.verifyLink`)
  *   - `@/lib/api/errors` (`getErrorMessage`, `toApiError`)
  *
  * Utilisé par :
  *   - `app/[locale]/(auth)/verify/page.tsx` (page verify —
  *     lit `?email` / `?phone` / `?org` via `useSearchParams()`)
- *   - `features/auth/flows/verify-flow.tsx` (orchestrateur UI)
+ *   - `features/auth/flows/verify-flow.tsx` (OTP)
+ *   - `features/auth/flows/verify-link-flow.tsx` (lien signup)
  *
  * Migrations d'origine :
  *   - `0002_identity` (users, verification_challenges, contact_channel)
@@ -110,9 +113,10 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import type {
-  VerifyContactRequest,
-  VerifyContactResponse,
-  VerifyContactResendResponse,
+  VerifyRequest,
+  VerifyResponse,
+  VerifyResendResponse,
+  AuthVerificationLinkRequest,
 } from '@workspace/contracts';
 
 import { authApi } from '@/features/auth/api/api';
@@ -123,9 +127,9 @@ import { getErrorMessage, toApiError } from '@/lib/api/errors';
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Variables de la mutation — body verify-contact + `orgSlug` optionnel.
+ * Variables de la mutation — body verify + `orgSlug` optionnel.
  *
- * ⚠️ **XOR `email` / `phoneE164`** — le backend (`VerifyContactSchema`,
+ * ⚠️ **XOR `email` / `phoneE164`** — le backend (`VerifySchema`,
  *    Zod `refine`) rejette 400 si les DEUX ou AUCUN ne sont fournis.
  *    Le caller doit passer exactement un des deux, correspondant au
  *    contact que l'utilisateur a choisi de vérifier.
@@ -135,7 +139,7 @@ import { getErrorMessage, toApiError } from '@/lib/api/errors';
  *    l'utilisateur serait redirigé vers `/login` générique (perte du
  *    contexte org entre register et login).
  */
-export interface VerifyContactVariables extends VerifyContactRequest {
+export interface VerifyVariables extends VerifyRequest {
   /** Slug d'organisation — préservé pour `/login?org=<slug>`. */
   orgSlug?: string;
 }
@@ -143,48 +147,74 @@ export interface VerifyContactVariables extends VerifyContactRequest {
 /**
  * Callbacks optionnels passés par le composant appelant.
  */
-export interface UseVerifyContactOptions {
+export interface UseVerifyOptions {
   /** Appelé sur succès, AVANT la redirection vers `/login`. */
-  onSuccess?: (data: VerifyContactResponse) => void;
+  onSuccess?: (data: VerifyResponse) => void;
   /** Appelé sur erreur, AVANT que le composant n'affiche un toast. */
   onError?: (error: unknown) => void;
+  /** Reprend un reset de mot de passe au lieu de rediriger vers le login. */
+  returnToPasswordReset?: boolean;
 }
 
 /**
- * Variables de la mutation `useVerifyContactResend`.
+ * Callbacks optionnels du hook.
+ */
+export interface UseVerifyLinkOptions {
+  /**
+   * Appelé sur succès — `{ verified: true, userId, alreadyActive, channel }`.
+   *
+   * ⚠️ **`alreadyActive: true`** si le compte était déjà actif
+   *    (re-clic sur le lien après un premier succès — impossible
+   *    en pratique car le challenge est consommé, mais défensif).
+   */
+  onSuccess?: (data: VerifyResponse) => void;
+
+  /**
+   * Appelé sur erreur — 400 `auth.challenge_invalid` (token
+   * invalide/expiré/déjà consommé/mismatch purpose), 5xx.
+   */
+  onError?: (error: unknown) => void;
+  /** Reprend un reset de mot de passe après validation du lien. */
+  returnToPasswordReset?: boolean;
+  /** Contact vérifié, à restaurer dans le parcours mot de passe oublié. */
+  contact?: { email?: string; phoneE164?: string };
+}
+
+/**
+ * Variables de la mutation `useVerifyResend`.
  *
  * ⚠️ **XOR `email` / `phoneE164`** — le backend rejette 400 si les
  *    DEUX ou AUCUN ne sont fournis (Zod `refine`). Le caller doit
  *    passer exactement un des deux.
  *
- * ⚠️ **Même shape que `VerifyContactVariables` sans `code`** — la
- *    différence est sémantique : `VerifyContactVariables` valide un
- *    code OTP ; `VerifyContactResendVariables` redemande un nouveau
+ * ⚠️ **Même shape que `VerifyVariables` sans `code`** — la
+ *    différence est sémantique : `VerifyVariables` valide un
+ *    code OTP ; `VerifyResendVariables` redemande un nouveau
  *    code. On garde un type distinct pour ne PAS confondre les deux
  *    dans les call-sites.
  */
-export interface VerifyContactResendVariables {
+export interface VerifyResendVariables {
   /** Email ciblé (exactement un de email/phoneE164). */
   email?: string;
   /** Téléphone E.164 ciblé (exactement un de email/phoneE164). */
   phoneE164?: string;
+  /** Reprend le parcours mot de passe oublié après le renvoi. */
+  next?: 'password-reset';
 }
 
 /**
  * Callbacks optionnels passés par le composant appelant.
  */
-export interface UseVerifyContactResendOptions {
+export interface UseVerifyResendOptions {
   /**
-   * Appelé sur succès — `{ ok: true, resendAvailableAt }`. Le caller
-   * DOIT mettre à jour son state local (`resendAvailableAt` +
-   * `expiresAt` si le backend le renvoie) pour piloter le cooldown
-   * du bouton Renvoyer et le timer.
+   * Appelé sur succès — `{ ok: true, challengeExpiresAt, resendAvailableAt }`.
+   * Le caller met à jour les deux échéances du nouveau challenge.
    *
    * ⚠️ **Aucun redirect** — le hook ne navigue PAS. L'utilisateur
    *    reste sur `/verify` avec le form pré-rempli, le
    *    nouveau code arrive par email/SMS.
    */
-  onSuccess?: (data: VerifyContactResendResponse) => void;
+  onSuccess?: (data: VerifyResendResponse) => void;
   /**
    * Appelé sur erreur (400 `auth.resend_too_early`, 404
    * `auth.no_active_challenge`, 5xx).
@@ -201,19 +231,19 @@ export interface UseVerifyContactResendOptions {
  * compte puis redirige vers `/login`.
  *
  * @param options - `{ onSuccess?, onError? }`. Optionnel.
- * @returns `useMutation<VerifyContactResponse, Error, VerifyContactVariables>`.
+ * @returns `useMutation<VerifyResponse, Error, VerifyVariables>`.
  *
  * @example Vérification par email (pré-rempli depuis `?email=`)
  *   ```tsx
  *   'use client';
- *   function VerifyContactForm() {
+ *   function VerifyForm() {
  *     const searchParams = useSearchParams();
  *     const email = searchParams.get('email') ?? '';
  *     const org = searchParams.get('org') ?? undefined;
  *
  *     const [code, setCode] = useState('');
  *     const [error, setError] = useState<string | null>(null);
- *     const verify = useVerifyContact({
+ *     const verify = useVerify({
  *       onError: (err) => setError(toApiError(err).problem.detail ?? 'Code invalide'),
  *     });
  *
@@ -253,7 +283,7 @@ export interface UseVerifyContactResendOptions {
  *
  * @example Feedback contextuel sur succès
  *   ```tsx
- *   const verify = useVerifyContact({
+ *   const verify = useVerify({
  *     onSuccess: (data) => {
  *       if (data.alreadyActive) {
  *         toast.info('Ce compte était déjà vérifié. Connectez-vous.');
@@ -264,10 +294,10 @@ export interface UseVerifyContactResendOptions {
  *   });
  *   ```
  */
-export function useVerifyContact(options: UseVerifyContactOptions = {}) {
+export function useVerify(options: UseVerifyOptions = {}) {
   const router = useRouter();
 
-  return useMutation<VerifyContactResponse, Error, VerifyContactVariables>({
+  return useMutation<VerifyResponse, Error, VerifyVariables>({
     // ══════════════════════════════════════════════════════════════════════
     // MUTATION FN — appel direct backend via la façade API
     // ══════════════════════════════════════════════════════════════════════
@@ -275,15 +305,15 @@ export function useVerifyContact(options: UseVerifyContactOptions = {}) {
     mutationFn: async ({ orgSlug: _orgSlug, ...body }) => {
       // ⚠️ **`_orgSlug` destructuring** — on isole `orgSlug` pour ne PAS
       //    le transmettre au backend (il n'est PAS dans le schéma
-      //    `VerifyContactSchema` — Zod `.strict()` → 400 si champ
+      //    `VerifySchema` — Zod `.strict()` → 400 si champ
       //    inconnu). Le underscore préfixe indique volontairement
       //    "extrait mais pas utilisé dans cette fonction" (règle
       //    ESLint `no-unused-vars` avec `argsIgnorePattern: '^_'`).
       //
-      // ⚠️ **`authApi.verifyContact` au lieu de `http.post` direct** —
+      // ⚠️ **`authApi.Verify` au lieu de `http.post` direct** —
       //    centralise le path dans `api.ts`. Un renommage de route
       //    ne touche QUE `routes.ts` + `api.ts`.
-      return authApi.verifyContact(body);
+      return authApi.Verify(body);
     },
 
     // ══════════════════════════════════════════════════════════════════════
@@ -300,7 +330,7 @@ export function useVerifyContact(options: UseVerifyContactOptions = {}) {
       //    une concaténation naïve. `URLSearchParams` est safe.
       //
       // ⚠️ **`data.channel` — source de vérité du canal vérifié** —
-      //    le backend renvoie `channel: 'email' | 'phone'` (`VerifyContactResponse`).
+      //    le backend renvoie `channel: 'email' | 'phone'` (`VerifyResponse`).
       //    On l'utilise pour savoir QUEL contact pré-remplir sur
       //    `/login`. Une seule des 2 clés sera posée (XOR), cohérent
       //    avec le formulaire login qui accepte `email` XOR `phoneE164`.
@@ -335,8 +365,15 @@ export function useVerifyContact(options: UseVerifyContactOptions = {}) {
       //    `channel` sans contact correspondant (bug — impossible
       //    par Zod `refine`), on navigue vers `/login` sans params
       //    (formulaire vide). Défense en profondeur.
-      const qs = params.toString();
-      router.push(qs ? `/login?${qs}` : '/login');
+      if (options.returnToPasswordReset) {
+        params.set('verified', '1');
+        params.set('resume', '1');
+        const query = params.toString();
+        router.replace(`/password/forgot?${query}`);
+      } else {
+        const qs = params.toString();
+        router.push(qs ? `/login?${qs}` : '/login');
+      }
 
       // ⚠️ **PAS de `router.refresh()`** — la page login est un
       //    NOUVEAU render RSC (pas un refresh d'une page existante).
@@ -374,7 +411,122 @@ export function useVerifyContact(options: UseVerifyContactOptions = {}) {
       //    Le composant peut narrow sur `err.problem.code` pour
       //    afficher un bouton "Renvoyer un code" conditionnel.
       options.onError?.(err);
-      console.warn('[use-verify-contact] erreur:', getErrorMessage(err));
+      console.warn('[use-verify] erreur:', getErrorMessage(err));
+    },
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// VERIFY LINK — validation publique depuis le mail signup
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Hook de vérification par lien — consomme `?token=…` cliqué depuis
+ * le mail `verify-code`.
+ *
+ * **Différence avec `useVerify` (code)** :
+ *   - `useVerify` — le user TAPE un code 6 chiffres sur `/verify`,
+ *     POST `/v1/auth/verify` avec `{ email|phoneE164, code }`.
+ *   - `useVerifyLink` (ce hook) — le user CLIQUE un lien du
+ *     mail, POST `/v1/auth/verify/link` avec `{ token }`. **Aucune
+ *     saisie.**
+ *
+ * **Comportement identique à `useVerify`** :
+ *   - **PAS de session créée**, **PAS de cookie posé** — le compte
+ *     est activé (`pending_verification` → `active`), l'utilisateur
+ *     DOIT se reconnecter (`/login`).
+ *   - **Redirect automatique** géré par le hook
+ *     (`router.push('/login?verified=1')`). Le flow appelant NE DOIT
+ *     PAS rediriger — il affiche juste l'état pending/error pendant
+ *     la mutation.
+ *   - **Aucun state client propagé** — pas de `setSession`, pas de
+ *     `setQueryData`, pas d'invalidation TanStack Query.
+ *
+ * ⚠️ **Redirect `?verified=1`** — flag lu par la page `/login`
+ *    pour afficher un toast « Votre compte a été activé.
+ *    Connectez-vous. ».
+ *
+ * ⚠️ **`retry: 0` explicite** — le token est à usage unique
+ *    (consommé au premier essai réussi). Un retry échouerait avec
+ *    `auth.challenge_invalid`.
+ *
+ * ⚠️ **Anti-énumération backend** — token invalide, expiré, déjà
+ *    consommé, purpose incorrect → tous `400 auth.challenge_invalid`
+ *    (message uniforme, pas de narrowing possible côté front).
+ *
+ * ⚠️ **Pas de `router.refresh()`** — la page `/login` est un
+ *    NOUVEAU render RSC. Aucun cache serveur à invalider (pas de
+ *    session posée).
+ *
+ * @param options - `{ onSuccess?, onError? }`. Optionnel.
+ * @returns `useMutation<VerifyResponse, Error, AuthVerificationLinkRequest>`.
+ *
+ * @example
+ *   ```tsx
+ *   // Dans un flow — le hook gère le redirect, le flow ne fait que
+ *   // l'affichage.
+ *   function VerifyContactLinkFlow() {
+ *     const searchParams = useSearchParams();
+ *     const token = searchParams.get('token') ?? '';
+ *     const hasSubmittedRef = useRef(false);
+ *     const [error, setError] = useState<FormAlertValue>(null);
+ *
+ *     const verify = useVerifyLink({
+ *       onError: (err) => setError(toApiError(err)),
+ *     });
+ *
+ *     useEffect(() => {
+ *       if (!token || hasSubmittedRef.current) return;
+ *       hasSubmittedRef.current = true;
+ *       verify.mutate({ token });
+ *     }, [token]);
+ *
+ *     if (error) return <FormAlert alert={error} />;
+ *     return <Loading />;
+ *   }
+ *   ```
+ */
+export function useVerifyLink(options: UseVerifyLinkOptions = {}) {
+  const router = useRouter();
+
+  return useMutation<VerifyResponse, Error, AuthVerificationLinkRequest>({
+    mutationFn: (body) => authApi.VerifyLink(body),
+
+    // ⚠️ `retry: 0` — le token est single-use, un retry échouerait.
+    retry: 0,
+
+    onSuccess: (data) => {
+      options.onSuccess?.(data);
+
+      // ── Redirect vers la suite du parcours ─────────────────────────
+      //
+      // ⚠️ **Responsabilité du hook** — le flow appelant ne redirige
+      //    PAS (contrairement à l'ancien pattern où les 2 faisaient
+      //    `router.push`, causant une navigation en double).
+      //
+      // ⚠️ **`?verified=1`** — flag lu par la page `/login` pour
+      //    afficher un toast « Compte vérifié. Connectez-vous. ».
+      //
+      // ⚠️ **`router.replace`** (pas `push`) — l'utilisateur ne doit
+      //    PAS pouvoir revenir en arrière sur `/verify?token=…` (le
+      //    token est consommé, `back()` échouerait en boucle avec
+      //    `challenge_invalid`).
+      if (options.returnToPasswordReset && options.contact) {
+        const params = new URLSearchParams({ verified: '1', resume: '1' });
+        if (options.contact.email) params.set('email', options.contact.email);
+        if (options.contact.phoneE164) {
+          params.set('phone', options.contact.phoneE164);
+        }
+        router.replace(`/password/forgot?${params.toString()}`);
+      } else {
+        router.replace('/login?verified=1');
+      }
+    },
+
+    onError: (raw) => {
+      const err = toApiError(raw);
+      options.onError?.(err);
+      console.warn('[use-verify-link] erreur:', getErrorMessage(err));
     },
   });
 }
@@ -387,55 +539,49 @@ export function useVerifyContact(options: UseVerifyContactOptions = {}) {
  * Hook de renvoi de code OTP `signup` — redemande un nouveau code
  * après inscription, sans refaire tout le flow `/register`.
  *
- * **Différence avec `useVerifyContact`** :
- *   - `useVerifyContact` → valide un CODE, active le compte, redirect `/login`.
- *   - `useVerifyContactResend` → redemande un CODE, reste sur la page,
+ * **Différence avec `useVerify`** :
+ *   - `useVerify` → valide un CODE, active le compte, redirect `/login`.
+ *   - `useVerifyResend` → redemande un CODE, reste sur la page,
  *     met à jour le cooldown UI.
  *
- * ⚠️ **Backend à implémenter** — endpoint
- *    `POST /v1/auth/verify/resend` (voir JSDoc
- *    `AUTH_BACKEND.verifyContactResend` dans `api.ts`). En attendant
- *    le backend, l'appel retournera 404/501 — le bouton Renvoyer du
- *    form affichera une erreur claire (`auth.no_active_challenge` /
- *    message générique).
+ * Le backend implémente `POST /v1/auth/verify/resend`; le bouton
+ * Renvoyer reçoit ses deux nouvelles échéances.
  *
- * ⚠️ **Anti-énumération backend** — l'endpoint retourne 200
- *    `{ ok: true }` MÊME SI aucun challenge actif n'existe (même
- *    philosophie que `/password-reset/request`). Le client NE DOIT
- *    PAS afficher « Code envoyé » — mais « Si un compte existe… ».
+ * ⚠️ **Aucun challenge actif** — l'endpoint retourne
+ *    `auth.no_active_challenge`. Le composant doit afficher cette
+ *    erreur et laisser l'utilisateur relancer la demande depuis le
+ *    parcours approprié.
  *
  * ⚠️ **Cooldown 60 s** — le backend applique un cooldown entre 2
  *    renvois. Le hook NE gère PAS le timer (c'est le rôle du form via
  *    `useCountdown({ targetIso: resendAvailableAt })`). Le hook met
  *    juste à jour `resendAvailableAt` côté caller.
  *
- * ⚠️ **`expiresAt` optionnel dans la réponse** — si le backend crée
- *    un NOUVEAU challenge, il peut renvoyer une nouvelle `expiresAt`
- *    (TTL 10 min frais). Si absent, le caller recalcule localement
- *    (10 min from now).
+ * Le champ `next=password-reset` optionnel préserve l'intention de
+ * réinitialisation dans le lien renvoyé par email/SMS.
  *
  * ⚠️ **Aucun state client à propager** — pas de `setSession`, pas de
  *    `setQueryData`, pas d'invalidation cache. L'utilisateur n'est
  *    PAS authentifié à ce stade.
  *
  * @param options - `{ onSuccess?, onError? }`. Optionnel.
- * @returns `useMutation<VerifyContactResendResponse, Error, VerifyContactResendVariables>`.
+ * @returns `useMutation<VerifyResendResponse, Error, VerifyResendVariables>`.
  *
  * @example
  *   ```tsx
  *   'use client';
- *   function VerifyContactForm() {
+ *   function VerifyForm() {
  *     const [error, setError] = useState<string | null>(null);
  *     const [challenge, setChallenge] = useState(() =>
- *       readChallengeSession('verify-contact')
+ *       readChallengeSession('verify')
  *     );
  *
- *     const resend = useVerifyContactResend({
+ *     const resend = useVerifyResend({
  *       onSuccess: (data) => {
  *         if (challenge) {
  *           const next = {
  *             ...challenge,
- *             expiresAt: 'expiresAt' in data ? data.expiresAt : new Date(Date.now() + 600_000).toISOString(),
+ *             expiresAt: data.challengeExpiresAt,
  *             resendAvailableAt: data.resendAvailableAt,
  *           };
  *           setChallenge(next);
@@ -457,11 +603,11 @@ export function useVerifyContact(options: UseVerifyContactOptions = {}) {
  *   }
  *   ```
  */
-export function useVerifyContactResend(options: UseVerifyContactResendOptions = {}) {
-  return useMutation<VerifyContactResendResponse, Error, VerifyContactResendVariables>({
-    // ⚠️ **`authApi.verifyContactResend` au lieu de `http.post` direct**
+export function useVerifyResend(options: UseVerifyResendOptions = {}) {
+  return useMutation<VerifyResendResponse, Error, VerifyResendVariables>({
+    // ⚠️ **`authApi.VerifyResend` au lieu de `http.post` direct**
     //    — centralise le path dans `api.ts`.
-    mutationFn: (body) => authApi.verifyContactResend(body),
+    mutationFn: (body) => authApi.VerifyResend(body),
 
     onSuccess: (data) => {
       // ⚠️ **Pas de redirect** — l'utilisateur reste sur
@@ -484,7 +630,7 @@ export function useVerifyContactResend(options: UseVerifyContactResendOptions = 
       //        déjà un lien vers `/register`) ;
       //      - 5xx → « Service indisponible ».
       options.onError?.(err);
-      console.warn('[use-verify-contact/resend] erreur:', getErrorMessage(err));
+      console.warn('[use-verify/resend] erreur:', getErrorMessage(err));
     },
   });
 }

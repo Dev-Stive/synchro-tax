@@ -40,10 +40,16 @@
  */
 
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TenantContextRunner } from '../../database/tenant-context';
 import { SessionTokenService } from '../../auth/session-token.service';
+import { getOrInitContext } from '../decorators/current-context.decorator';
+import {
+  ALLOW_EXPIRED_SESSION_REFRESH_KEY,
+  SESSION_REFRESH_GRACE_SECONDS,
+} from '../../auth/session-policy';
 import { SessionGuard } from './session.guard';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
@@ -293,6 +299,58 @@ describe('SessionGuard', () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
+    it('autorise une session expirée dans la fenêtre de grâce sur le refresh', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === ALLOW_EXPIRED_SESSION_REFRESH_KEY ? true : undefined,
+      );
+      harness.respondWith([
+        makeSessionRow({ expires_at: new Date(Date.now() - 60 * 60 * 1000) }),
+      ]);
+
+      await expect(
+        guard.canActivate(
+          makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } }),
+        ),
+      ).resolves.toBe(true);
+    });
+
+    it('refuse une session révoquée même dans la fenêtre de grâce', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === ALLOW_EXPIRED_SESSION_REFRESH_KEY ? true : undefined,
+      );
+      harness.respondWith([
+        makeSessionRow({
+          expires_at: new Date(Date.now() - 60 * 60 * 1000),
+          revoked_at: new Date(Date.now() - 30 * 60 * 1000),
+        }),
+      ]);
+
+      await expect(
+        guard.canActivate(
+          makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } }),
+        ),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('refuse une session expirée au-delà de la fenêtre de grâce', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === ALLOW_EXPIRED_SESSION_REFRESH_KEY ? true : undefined,
+      );
+      harness.respondWith([
+        makeSessionRow({
+          expires_at: new Date(
+            Date.now() - (SESSION_REFRESH_GRACE_SECONDS + 1) * 1000,
+          ),
+        }),
+      ]);
+
+      await expect(
+        guard.canActivate(
+          makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } }),
+        ),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
     it('401 si user status=locked', async () => {
       harness.respondWith([makeSessionRow({ status: 'locked' })]);
       await expect(
@@ -347,16 +405,12 @@ describe('SessionGuard', () => {
       const result = await guard.canActivate(ctx);
 
       expect(result).toBe(true);
-      const request = ctx.switchToHttp().getRequest() as {
-        context?: {
-          userId: string;
-          sessionId: string;
-          organizationId: string | null;
-        };
-      };
-      expect(request.context?.userId).toBe('user-uuid');
-      expect(request.context?.sessionId).toBe('session-uuid');
-      expect(request.context?.organizationId).toBe('org-uuid');
+      const requestContext = getOrInitContext(
+        ctx.switchToHttp().getRequest<Request>(),
+      );
+      expect(requestContext.userId).toBe('user-uuid');
+      expect(requestContext.sessionId).toBe('session-uuid');
+      expect(requestContext.organizationId).toBe('org-uuid');
     });
 
     it('pose ctx.user avec les champs exposables (sans secret)', async () => {
@@ -364,10 +418,8 @@ describe('SessionGuard', () => {
       const ctx = makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } });
       await guard.canActivate(ctx);
 
-      const request = ctx.switchToHttp().getRequest() as {
-        context?: { user: unknown };
-      };
-      const user = request.context?.user as Record<string, unknown>;
+      const user = getOrInitContext(ctx.switchToHttp().getRequest<Request>())
+        .user as Record<string, unknown>;
       expect(user).toBeDefined();
       expect(user.id).toBe('user-uuid');
       expect(user.email).toBe('amina@example.cm');
@@ -384,10 +436,10 @@ describe('SessionGuard', () => {
       const ctx = makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } });
       await guard.canActivate(ctx);
 
-      const request = ctx.switchToHttp().getRequest() as {
-        context?: { organizationId: string | null };
-      };
-      expect(request.context?.organizationId).toBeNull();
+      const requestContext = getOrInitContext(
+        ctx.switchToHttp().getRequest<Request>(),
+      );
+      expect(requestContext.organizationId).toBeNull();
     });
   });
 

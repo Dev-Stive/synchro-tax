@@ -373,12 +373,49 @@ export const payrollKeys = {
 // REFERENCE — données de référence (devises, pays, locales, taux)
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Clés pour **reference** (devises, pays, locales, taux de taxe). */
+/**
+ * Clés TanStack Query des ressources **reference**.
+ *
+ * Les listes conservent leurs filtres dans la clé; les routes auxiliaires
+ * (`enabled`, `cemac`, `byCountry`, etc.) ont des clés dédiées sous la
+ * racine de leur ressource afin que `all()` les invalide aussi.
+ */
 export const referenceKeys = {
   all: ['reference'] as const,
-  currencies: () => ['reference', 'currencies'] as const,
-  countries: () => ['reference', 'countries'] as const,
-  locales: () => ['reference', 'locales'] as const,
+  countries: {
+    ...resource('reference', 'countries'),
+    enabled: () => ['reference', 'countries', 'enabled'] as const,
+    cemac: () => ['reference', 'countries', 'cemac'] as const,
+  },
+  currencies: {
+    ...resource('reference', 'currencies'),
+    enabled: () => ['reference', 'currencies', 'enabled'] as const,
+  },
+  locales: {
+    ...resource('reference', 'locales'),
+    enabled: () => ['reference', 'locales', 'enabled'] as const,
+  },
+  taxAuthorities: {
+    ...resource('reference', 'tax-authorities'),
+    byCountry: (countryCode: string) =>
+      ['reference', 'tax-authorities', 'country', countryCode] as const,
+    byCode: (code: string) => ['reference', 'tax-authorities', 'code', code] as const,
+  },
+  taxCentres: {
+    ...resource('reference', 'tax-centres'),
+    byAuthority: (authorityId: string) =>
+      ['reference', 'tax-centres', 'authority', authorityId] as const,
+  },
+  identifierSchemes: {
+    ...resource('reference', 'identifier-schemes'),
+    byCountry: (countryCode: string) =>
+      ['reference', 'identifier-schemes', 'country', countryCode] as const,
+  },
+  exchangeRates: {
+    ...resource('reference', 'exchange-rates'),
+    rate: (base: string, quote: string, date?: string) =>
+      ['reference', 'exchange-rates', 'rate', base, quote, date ?? 'today'] as const,
+  },
   taxRates: resource('reference', 'tax-rates'),
 } as const;
 

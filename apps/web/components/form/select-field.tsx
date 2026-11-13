@@ -7,7 +7,7 @@
  *    (`google`, `facebook`, `apple`) sont des BOUTONS D'ACTION
  *    (`OAuthButtons`), pas une liste sélectionnable. Ce composant
  *    sert aux choix fermés multi-valeurs : consentements, filtres,
- *    rôles, permissions.
+ *    rôles, permissions et catégories personnalisables.
  *
  * ⚠️ **Mode multi (défaut `multiple: true`)** — les valeurs
  *    sélectionnées apparaissent en `Badge` dans un conteneur
@@ -19,7 +19,12 @@
  *    les items non sélectionnés sont `disabled` dans la liste.
  *
  * ⚠️ **`scrollAreaClassName`** — hauteur de la liste scrollable
- *    (défaut `max-h-72`). Utile pour les listes longues (pays, rôles).
+ *    (défaut `h-72`). Utile pour les listes longues (pays, rôles).
+ *
+ * ⚠️ **`allowCustomValues`** — autorise la saisie manuelle en plus des
+ *    options. L'action « Ajouter » valide directement une valeur saisie;
+ *    en mode multiple, Entrée l'ajoute et une virgule valide le segment
+ *    courant, ce qui facilite aussi le collage d'une liste.
  *
  * ⚠️ **Accessibilité** — `aria-expanded` sur le trigger,
  *    `aria-describedby` pour l'erreur, chaque `CommandItem` a
@@ -36,7 +41,7 @@
  *   - `@workspace/ui/components/scroll-area` (`ScrollArea`)
  *   - `@workspace/ui/components/button` (`Button`)
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
- *     (`Cancel01Icon`, `ChevronDownIcon`, `Search01Icon`)
+ *     (`Cancel01Icon`, `CheckmarkCircle02Icon`, `ChevronDownIcon`)
  *
  * Utilisé par :
  *   - `components/auth/register-form.tsx` (consentements RGPD)
@@ -92,6 +97,26 @@ export interface SelectFieldProps {
   placeholder?: string;
   /** Nombre max de sélections (mode multiple). */
   maxSelected?: number;
+  /** Classes additionnelles appliquées à la zone défilante. */
+  scrollAreaClassName?: string;
+  /** Autorise l'ajout d'une valeur absente des options, par Entrée. */
+  allowCustomValues?: boolean;
+  /** Limite la longueur totale des valeurs jointes par une virgule. */
+  maxValueLength?: number;
+  /** Message affiché si l'ajout dépasse `maxValueLength` ou `maxSelected`. */
+  selectionLimitMessage?: string;
+  /** Libellé de recherche. */
+  searchPlaceholder?: string;
+  /** Message affiché si aucun choix ne correspond. */
+  emptyMessage?: string;
+  /** Fabrique le texte de l'action d'ajout libre. */
+  addCustomValueLabel?: (value: string) => string;
+  /** Fabrique le nom accessible du bouton de retrait d'une puce. */
+  removeValueLabel?: (label: string) => string;
+  /** Fabrique le libellé de déclencheur avec le nombre de choix. */
+  selectedValuesLabel?: (count: number) => string;
+  /** Nom accessible de la liste des choix actuels. */
+  selectedListLabel?: string;
   disabled?: boolean;
   required?: boolean;
   error?: string;
@@ -140,25 +165,54 @@ export function SelectField({
   multiple = true,
   placeholder = 'Sélectionner…',
   maxSelected,
+  scrollAreaClassName,
+  allowCustomValues = false,
+  maxValueLength,
+  selectionLimitMessage,
+  searchPlaceholder = 'Rechercher…',
+  emptyMessage = 'Aucun résultat.',
+  addCustomValueLabel = (customValue) => `Ajouter « ${customValue} »`,
+  removeValueLabel = (label) => `Retirer ${label}`,
+  selectedValuesLabel = (count) => `${count} sélectionné${count > 1 ? 's' : ''}`,
+  selectedListLabel = 'Sélections actuelles',
   disabled = false,
   required = false,
   error,
   className,
 }: SelectFieldProps) {
   const [open, setOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState('');
+  const [selectionLimitError, setSelectionLimitError] = useState('');
 
   const selectedOptions = useMemo(
-    () => options.filter((o) => value.includes(o.value)),
+    () =>
+      value.map(
+        (selectedValue) =>
+          options.find((option) => option.value === selectedValue) ?? {
+            value: selectedValue,
+            label: selectedValue,
+          },
+      ),
     [options, value],
   );
 
   const toggle = (optionValue: string) => {
     if (value.includes(optionValue)) {
       onChange(value.filter((v) => v !== optionValue));
+      setSelectionLimitError('');
     } else {
       if (multiple) {
-        if (maxSelected && value.length >= maxSelected) return;
-        onChange([...value, optionValue]);
+        if (maxSelected !== undefined && value.length >= maxSelected) {
+          setSelectionLimitError(selectionLimitMessage ?? '');
+          return;
+        }
+        const nextValues = [...value, optionValue];
+        if (maxValueLength !== undefined && nextValues.join(', ').length > maxValueLength) {
+          setSelectionLimitError(selectionLimitMessage ?? '');
+          return;
+        }
+        onChange(nextValues);
+        setSelectionLimitError('');
       } else {
         onChange([optionValue]);
         setOpen(false);
@@ -168,23 +222,120 @@ export function SelectField({
 
   const remove = (optionValue: string) => {
     onChange(value.filter((v) => v !== optionValue));
+    setSelectionLimitError('');
   };
+
+  const addCustomValue = () => {
+    const customValue = searchValue.trim();
+    if (
+      !customValue ||
+      value.some((entry) => entry.toLocaleLowerCase() === customValue.toLocaleLowerCase())
+    ) {
+      return;
+    }
+    if (maxSelected !== undefined && value.length >= maxSelected) {
+      setSelectionLimitError(selectionLimitMessage ?? '');
+      return;
+    }
+    const nextValues = [...value, customValue];
+    if (maxValueLength !== undefined && nextValues.join(', ').length > maxValueLength) {
+      setSelectionLimitError(selectionLimitMessage ?? '');
+      return;
+    }
+    onChange(nextValues);
+    setSelectionLimitError('');
+    setSearchValue('');
+  };
+
+  const handleSearchValueChange = (nextValue: string) => {
+    if (!allowCustomValues || !multiple || !nextValue.includes(',')) {
+      setSelectionLimitError('');
+      setSearchValue(nextValue);
+      return;
+    }
+
+    const lastComma = nextValue.lastIndexOf(',');
+    const completedValues = nextValue
+      .slice(0, lastComma)
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    const additions: string[] = [];
+    let rejectedValues: string[] = [];
+
+    for (const [index, completedValue] of completedValues.entries()) {
+      const option = options.find(
+        (candidate) =>
+          candidate.label.toLocaleLowerCase() === completedValue.toLocaleLowerCase() ||
+          candidate.value.toLocaleLowerCase() === completedValue.toLocaleLowerCase(),
+      );
+      const nextEntry = option?.value ?? completedValue;
+      if (
+        value.some((entry) => entry.toLocaleLowerCase() === nextEntry.toLocaleLowerCase()) ||
+        additions.some((entry) => entry.toLocaleLowerCase() === nextEntry.toLocaleLowerCase())
+      ) {
+        continue;
+      }
+
+      const candidateValues = [...value, ...additions, nextEntry];
+      if (
+        (maxSelected !== undefined && candidateValues.length > maxSelected) ||
+        (maxValueLength !== undefined && candidateValues.join(', ').length > maxValueLength)
+      ) {
+        setSelectionLimitError(selectionLimitMessage ?? '');
+        rejectedValues = completedValues.slice(index);
+        break;
+      }
+      additions.push(nextEntry);
+    }
+
+    if (additions.length > 0) {
+      onChange([...value, ...additions]);
+    }
+    if (rejectedValues.length > 0) {
+      setSearchValue(
+        [...rejectedValues, nextValue.slice(lastComma + 1)].filter(Boolean).join(', ').trimStart(),
+      );
+    } else {
+      setSelectionLimitError('');
+      setSearchValue(nextValue.slice(lastComma + 1).trimStart());
+    }
+  };
+
+  const canAddCustomValue =
+    allowCustomValues &&
+    multiple &&
+    searchValue.trim().length > 0 &&
+    !options.some(
+      (option) =>
+        option.label.toLocaleLowerCase() === searchValue.trim().toLocaleLowerCase() ||
+        option.value.toLocaleLowerCase() === searchValue.trim().toLocaleLowerCase(),
+    ) &&
+    !value.some((entry) => entry.toLocaleLowerCase() === searchValue.trim().toLocaleLowerCase());
 
   const triggerLabel =
     value.length === 0
       ? placeholder
       : multiple
-        ? `${value.length} sélectionné${value.length > 1 ? 's' : ''}`
+        ? selectedValuesLabel(value.length)
         : (selectedOptions[0]?.label ?? placeholder);
+  const selectionLimitErrorId = id ? `${id}-selection-limit-error` : undefined;
+  const describedBy =
+    [
+      error && id ? `${id}-error` : undefined,
+      selectionLimitError ? selectionLimitErrorId : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('w-full min-w-0 space-y-1.5', className)}>
       {/* ── Chips scrollables (mode multiple) ────────────────────────── */}
       {multiple && value.length > 0 && (
         <div
-          className="flex gap-1 overflow-x-auto pb-1"
+          className="no-scrollbar flex w-full gap-1 overflow-x-auto pb-1"
           role="list"
-          aria-label="Sélections actuelles"
+          aria-label={selectedListLabel}
         >
           {selectedOptions.map((opt) => (
             <Badge
@@ -198,7 +349,7 @@ export function SelectField({
                 type="button"
                 onClick={() => remove(opt.value)}
                 disabled={disabled}
-                aria-label={`Retirer ${opt.label}`}
+                aria-label={removeValueLabel(opt.label)}
                 className="hover:bg-muted-foreground/20 rounded-sm p-0.5"
               >
                 <HugeiconsIcon icon={Cancel01Icon} className="size-3" aria-hidden />
@@ -209,7 +360,13 @@ export function SelectField({
       )}
 
       {/* ── Trigger + Popover ────────────────────────────────────────── */}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) setSearchValue('');
+        }}
+      >
         <PopoverTrigger
           render={
             <Button
@@ -217,10 +374,11 @@ export function SelectField({
               type="button"
               variant="outline"
               disabled={disabled}
-              aria-invalid={!!error}
+              aria-invalid={!!error || !!selectionLimitError}
               aria-required={required}
               aria-expanded={open}
-              className="w-full justify-between font-normal"
+              aria-describedby={describedBy}
+              className="group-data-[variant=underline]/field:border-input h-12 w-full min-w-0 justify-between px-4 text-base font-normal group-data-[variant=underline]/field:rounded-none group-data-[variant=underline]/field:border-0 group-data-[variant=underline]/field:border-b group-data-[variant=underline]/field:bg-transparent group-data-[invalid=true]/field:bg-[linear-gradient(var(--color-destructive),var(--color-destructive))] group-data-[variant=underline]/field:bg-[linear-gradient(var(--color-primary),var(--color-primary))] group-data-[variant=underline]/field:bg-[length:0%_2px] group-data-[variant=underline]/field:bg-[left_bottom] group-data-[variant=underline]/field:bg-no-repeat group-data-[variant=underline]/field:transition-[background-size] group-data-[variant=underline]/field:duration-300 group-data-[variant=underline]/field:focus:bg-[length:100%_2px] group-data-[variant=underline]/field:focus-visible:ring-0"
             />
           }
         >
@@ -233,13 +391,27 @@ export function SelectField({
             aria-hidden
           />
         </PopoverTrigger>
-        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+        <PopoverContent className="w-(--anchor-width) min-w-0 p-0" align="start">
           <Command>
-            <CommandInput placeholder="Rechercher…" />
+            <CommandInput
+              placeholder={searchPlaceholder}
+              value={searchValue}
+              onValueChange={handleSearchValueChange}
+              className="text-sm"
+            />
             <CommandList>
-              <CommandEmpty>Aucun résultat.</CommandEmpty>
-              <ScrollArea className="h-72">
+              <CommandEmpty>{emptyMessage}</CommandEmpty>
+              <ScrollArea className={cn('h-72', scrollAreaClassName)}>
                 <CommandGroup>
+                  {canAddCustomValue && (
+                    <CommandItem
+                      value={searchValue.trim()}
+                      onSelect={addCustomValue}
+                      className="text-sm font-medium"
+                    >
+                      {addCustomValueLabel(searchValue.trim())}
+                    </CommandItem>
+                  )}
                   {options.map((opt) => {
                     const isSelected = value.includes(opt.value);
                     const isDisabled =
@@ -255,7 +427,7 @@ export function SelectField({
                         onSelect={() => !isDisabled && toggle(opt.value)}
                         disabled={isDisabled}
                         aria-selected={isSelected}
-                        className="flex items-start gap-2"
+                        className="flex items-start gap-2 text-sm"
                       >
                         {multiple ? (
                           <Checkbox
@@ -292,8 +464,13 @@ export function SelectField({
       </Popover>
 
       {error && (
-        <p className="text-destructive text-xs" role="alert">
+        <p id={id ? `${id}-error` : undefined} className="text-destructive text-xs" role="alert">
           {error}
+        </p>
+      )}
+      {selectionLimitError && (
+        <p id={selectionLimitErrorId} className="text-destructive text-xs" role="alert">
+          {selectionLimitError}
         </p>
       )}
     </div>

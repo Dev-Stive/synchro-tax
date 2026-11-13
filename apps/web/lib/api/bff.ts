@@ -56,7 +56,7 @@
  *   - `app/api/auth/callback/route.ts`               → OAuth landing
  *
  * ⚠️ **Non utilisé par les endpoints auth DIRECTS** — `register`,
- *    `verify-contact`, `password-reset/*`, `oauth/{authorize,link,unlink}`,
+ *    `verify`, `password-reset/*`, `oauth/{authorize,link,unlink}`,
  *    `me/oauth/identities` sont appelés **directement depuis le client**
  *    via `@/features/auth/api/api.ts` (`http.post('/v1/...')`) — pas
  *    de BFF, pas de cookie à manipuler côté frontend (session déjà
@@ -67,7 +67,10 @@
 
 import 'server-only';
 
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
+
+export const SESSION_REFRESH_GRACE_SECONDS = 7 * 24 * 60 * 60;
 import type { MfaRequiredResponse } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -189,17 +192,19 @@ export function extractSessionToken(
  *    léger et plus précis.
  *
  * @param expiresAtIso - Date d'expiration ISO 8601 (ex. `'2026-06-02T10:00:00.000Z'`).
- * @param fallbackSeconds - Fallback si `expiresAtIso` invalide. Défaut : 30 j.
- * @returns Durée de vie en secondes (≥ 60).
+ * @param fallbackSeconds - Durée de repli si `expiresAtIso` est invalide. Défaut : 30 j.
+ * @returns Durée de vie en secondes, expiration + grâce de récupération (≥ 60).
  */
 export function computeMaxAgeSeconds(
   expiresAtIso: string,
   fallbackSeconds: number = 60 * 60 * 24 * 30,
 ): number {
   const expiresAtMs = new Date(expiresAtIso).getTime();
-  if (!Number.isFinite(expiresAtMs)) return fallbackSeconds;
+  if (!Number.isFinite(expiresAtMs)) {
+    return fallbackSeconds + SESSION_REFRESH_GRACE_SECONDS;
+  }
   const seconds = Math.floor((expiresAtMs - Date.now()) / 1000);
-  return Math.max(60, seconds);
+  return Math.max(60, seconds + SESSION_REFRESH_GRACE_SECONDS);
 }
 
 /**
@@ -279,6 +284,35 @@ export function clearSessionCookie(
     sameSite: 'lax',
     path: '/',
     maxAge: 0,
+  });
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Récupère l'identifiant persistant d'appareil du cookie BFF, ou en
+ * crée un nouveau si le cookie est absent/invalide.
+ */
+export function resolveDeviceId(value: string | undefined): string {
+  return value && UUID_PATTERN.test(value) ? value : randomUUID();
+}
+
+/**
+ * Pose l'identifiant d'appareil dans un cookie HttpOnly. Cet identifiant
+ * sert uniquement à reconnaître l'appareil et n'autorise aucune session.
+ */
+export function setDeviceIdCookie(
+  response: NextResponse,
+  cookieName: string,
+  deviceId: string,
+  isProduction: boolean,
+): void {
+  response.cookies.set(cookieName, deviceId, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 365,
   });
 }
 

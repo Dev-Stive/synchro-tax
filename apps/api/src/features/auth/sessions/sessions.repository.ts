@@ -68,7 +68,7 @@ const SELECT_COLUMNS = `
   expires_at               AS "expiresAt",
   revoked_at               AS "revokedAt",
   revocation_reason        AS "revocationReason",
-  device_id                AS "deviceId"
+  device_id                AS "deviceId",
   organization_id          AS "organizationId"
 `;
 
@@ -131,6 +131,22 @@ export class SessionsRepository extends SqlRepository {
     );
   }
 
+  async countActiveForUser(
+    ctx: TenantContext,
+    userId: string,
+  ): Promise<number> {
+    const rows = await this.query<{ count: string }>(
+      ctx,
+      `SELECT COUNT(*)::text AS count
+         FROM user_sessions
+        WHERE user_id = $1
+          AND revoked_at IS NULL
+          AND expires_at > now()`,
+      [userId],
+    );
+    return Number(rows[0]?.count ?? 0);
+  }
+
   /**
    * Cherche une session par ID, en vérifiant qu'elle appartient bien à
    * l'utilisateur (défense en profondeur — la RLS l'impose aussi).
@@ -151,6 +167,47 @@ export class SessionsRepository extends SqlRepository {
         WHERE id = $1 AND user_id = $2`,
       [id, userId],
     );
+  }
+
+  /**
+   * Associe ou désassocie une organisation sur une session active de l'utilisateur.
+   */
+  async setCurrentOrganization(
+    ctx: TenantContext,
+    userId: string,
+    sessionId: string,
+    organizationId: string | null,
+  ): Promise<SessionRow | null> {
+    return this.queryOne<SessionRow>(
+      ctx,
+      `UPDATE user_sessions
+          SET organization_id = $3
+        WHERE id = $1
+          AND user_id = $2
+          AND revoked_at IS NULL
+          AND expires_at > now()
+        RETURNING ${SELECT_COLUMNS}`,
+      [sessionId, userId, organizationId],
+    );
+  }
+
+  async findLatestOrganizationForDevice(
+    ctx: TenantContext,
+    userId: string,
+    deviceId: string,
+  ): Promise<string | null> {
+    const row = await this.queryOne<{ organizationId: string }>(
+      ctx,
+      `SELECT organization_id AS "organizationId"
+         FROM user_sessions
+        WHERE user_id = $1
+          AND device_id = $2
+          AND organization_id IS NOT NULL
+        ORDER BY last_seen_at DESC, created_at DESC
+        LIMIT 1`,
+      [userId, deviceId],
+    );
+    return row?.organizationId ?? null;
   }
 
   // ══════════════════════════════════════════════════════════════════════════

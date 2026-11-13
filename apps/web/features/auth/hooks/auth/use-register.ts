@@ -11,7 +11,7 @@
  *          est dev-only, absent en production) ;
  *        - redirect vers `/verify?email=<email>&org=<slug>`
  *          (ou `phone=<phone>` si l'utilisateur s'est inscrit par
- *          téléphone) — la page `verify-contact` pré-remplit le
+ *          téléphone) — la page `verify` pré-remplit le
  *          formulaire et l'utilisateur tape le code reçu.
  *
  *   2. **Erreur backend (409 email_taken, 422 password_weak, 400…)** :
@@ -30,7 +30,7 @@
  * ⚠️ **Flow complet (3 étapes post-register)** :
  *      1. `POST /v1/auth/register` → user en `pending_verification`
  *         (cette mutation).
- *      2. `POST /v1/auth/verify` (`use-verify-contact`) →
+ *      2. `POST /v1/auth/verify` (`use-verify`) →
  *         active le compte (`status: 'active'`).
  *      3. `POST /api/auth/login` (`use-login`) → cookie + session.
  *    La destination après register est donc `/verify`, PAS
@@ -59,7 +59,7 @@
  *    n'est PAS un secret (l'utilisateur vient de le taper), mais il
  *    reste dans l'historique du navigateur et les logs serveur.
  *    Alternative plus privacy-safe : `sessionStorage` + navigation
- *    programmatique (plus de code, `use-verify-contact` lit le
+ *    programmatique (plus de code, `use-verify` lit le
  *    storage). On garde l'URL pour la simplicité — c'est du
  *    self-service, pas de PII tierce.
  *
@@ -276,6 +276,13 @@ export function useRegister(options: UseRegisterOptions = {}) {
       }
       if (variables.orgSlug) {
         params.set('org', variables.orgSlug);
+      }
+      params.set('delivery', 'queued');
+      if (data.linkWatchIds?.email) {
+        params.append('watch_id', data.linkWatchIds.email);
+      }
+      if (data.linkWatchIds?.phone) {
+        params.append('watch_id', data.linkWatchIds.phone);
       }
 
       // ── 2. Redirect vers la page de vérification OTP ───────────────

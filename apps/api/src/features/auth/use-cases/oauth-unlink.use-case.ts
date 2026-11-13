@@ -140,6 +140,7 @@ import {
 } from '../oauth/oauth.dto';
 import { OAuthRepository } from '../oauth/oauth.repository';
 import { UsersRepository } from '../users/users.repository';
+import { AuthEmailService } from '../auth-email.service';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
@@ -175,6 +176,7 @@ export class OAuthUnlinkUseCase {
     private readonly config: ConfigService<AppConfiguration, true>,
     private readonly identities: OAuthRepository,
     private readonly users: UsersRepository,
+    private readonly authEmail: AuthEmailService,
   ) {}
 
   /**
@@ -355,6 +357,30 @@ export class OAuthUnlinkUseCase {
           'Ce lien vient d’être retiré (probablement depuis une autre ' +
           'session). Rafraîchissez la page pour vérifier l’état actuel.',
         code: 'oauth.not_linked',
+      });
+    }
+
+    if (user.email && user.emailVerifiedAt) {
+      await this.authEmail.send({
+        template: 'oauth-provider-unlinked',
+        to: user.email,
+        locale: user.locale,
+        translationParams: {
+          firstName: user.fullName.trim().split(/\s+/)[0] ?? user.fullName,
+          provider,
+        },
+        data: {
+          email: user.email,
+          provider,
+          occurredAt: new Date().toLocaleString(user.locale, {
+            timeZone: 'Africa/Douala',
+            dateStyle: 'long',
+            timeStyle: 'short',
+          }),
+          deviceName: this.authEmail.commonText('unknownDevice', user.locale),
+          ipAddress: this.authEmail.commonText('unknownValue', user.locale),
+          location: this.authEmail.commonText('unknownValue', user.locale),
+        },
       });
     }
 

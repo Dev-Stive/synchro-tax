@@ -66,6 +66,14 @@ export interface AccessGrantsRow {
   revokedBy: string | null;
 }
 
+/**
+ * Données persistées pour la création d'un grant : champs métier du DTO
+ * d'attribution, complétés des identifiants internes et de la date déjà
+ * normalisée par le service.
+ */
+export type CreateAccessGrantInput = Omit<CreateAccessGrantDto, 'validUntil'> &
+  Pick<AccessGrantsRow, 'membershipId' | 'grantedBy' | 'validUntil'>;
+
 /** Colonnes sélectionnées par les SELECT du dépôt. */
 const SELECT_COLUMNS = `
   id,
@@ -221,14 +229,7 @@ export class AccessGrantsRepository extends SqlRepository {
    */
   async create(
     ctx: TenantContext,
-    input: {
-      membershipId: string;
-      roleId: string;
-      periodFrom: string | null;
-      periodTo: string | null;
-      validUntil: Date | null;
-      grantedBy: string;
-    },
+    input: CreateAccessGrantInput,
   ): Promise<AccessGrantsRow> {
     const row = await this.queryOne<AccessGrantsRow>(
       ctx,
@@ -239,8 +240,8 @@ export class AccessGrantsRepository extends SqlRepository {
       [
         input.membershipId,
         input.roleId,
-        input.periodFrom,
-        input.periodTo,
+        input.periodFrom ?? null,
+        input.periodTo ?? null,
         input.validUntil,
         input.grantedBy,
       ],

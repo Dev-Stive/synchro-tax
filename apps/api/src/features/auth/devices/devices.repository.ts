@@ -31,6 +31,7 @@
  *
  * À implémenter :
  *   - `findByIdForUser(ctx, userId, id)`
+ *   - `findAndTouchByClientDeviceId(ctx, userId, clientDeviceId)`
  *   - `listForUser(ctx, userId, { includeRevoked, platform })`
  *   - `countActiveForUser(ctx, userId)` → nombre (limite)
  *   - `create(ctx, input)`
@@ -98,11 +99,16 @@ const SELECT_COLUMNS = `
  * Entrée de `create()`. Appelée par `DevicesService.register()`.
  */
 export interface CreateDeviceInput {
+  clientDeviceId?: string | null;
   userId: string;
   platform: DevicePlatform;
   label: string | null;
   appVersion: string | null;
   pushTokenReference: string | null;
+}
+
+export interface LoginDeviceRow extends DeviceRow {
+  created: boolean;
 }
 
 /**
@@ -153,6 +159,35 @@ export class DevicesRepository extends SqlRepository {
          FROM devices
         WHERE id = $1 AND user_id = $2`,
       [id, userId],
+    );
+  }
+
+  async findAndTouchByClientDeviceId(
+    ctx: TenantContext,
+    userId: string,
+    clientDeviceId: string,
+  ): Promise<LoginDeviceRow | null> {
+    return this.queryOne<LoginDeviceRow>(
+      ctx,
+      `WITH existing AS (
+         SELECT id
+           FROM devices
+          WHERE user_id = $1
+            AND client_device_id = $2
+            AND revoked_at IS NULL
+       ),
+       touched AS (
+         UPDATE devices
+            SET last_seen_at = now()
+          WHERE id IN (SELECT id FROM existing)
+            AND (last_seen_at IS NULL
+                 OR last_seen_at < now() - interval '1 minute')
+          RETURNING id
+       )
+       SELECT ${SELECT_COLUMNS}, false AS created
+         FROM devices
+        WHERE id IN (SELECT id FROM existing)`,
+      [userId, clientDeviceId],
     );
   }
 
@@ -290,8 +325,8 @@ export class DevicesRepository extends SqlRepository {
     const row = await this.queryOne<DeviceRow>(
       ctx,
       `INSERT INTO devices
-         (user_id, platform, label, app_version, push_token_reference)
-       VALUES ($1, $2, $3, $4, $5)
+         (user_id, platform, label, app_version, push_token_reference, client_device_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING ${SELECT_COLUMNS}`,
       [
         input.userId,
@@ -299,10 +334,39 @@ export class DevicesRepository extends SqlRepository {
         input.label,
         input.appVersion,
         input.pushTokenReference,
+        input.clientDeviceId ?? null,
       ],
     );
     if (!row) {
       throw new Error('devices: INSERT sans RETURNING');
+    }
+    return row;
+  }
+
+  async createOrFindForLogin(
+    ctx: TenantContext,
+    input: CreateDeviceInput & { clientDeviceId: string },
+  ): Promise<LoginDeviceRow> {
+    const row = await this.queryOne<LoginDeviceRow>(
+      ctx,
+      `INSERT INTO devices
+         (user_id, platform, label, app_version, push_token_reference, client_device_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (user_id, client_device_id)
+         WHERE client_device_id IS NOT NULL
+       DO UPDATE SET last_seen_at = now()
+       RETURNING ${SELECT_COLUMNS}, (xmax = 0) AS created`,
+      [
+        input.userId,
+        input.platform,
+        input.label,
+        input.appVersion,
+        input.pushTokenReference,
+        input.clientDeviceId,
+      ],
+    );
+    if (!row) {
+      throw new Error('devices: INSERT/UPSERT sans RETURNING');
     }
     return row;
   }
@@ -408,7 +472,8 @@ export class DevicesRepository extends SqlRepository {
       ctx,
       `WITH device_update AS (
          UPDATE devices
-            SET revoked_at = now()
+            SET revoked_at = now(),
+                client_device_id = NULL
           WHERE id = $1
             AND user_id = $2
             AND revoked_at IS NULL
@@ -453,7 +518,8 @@ export class DevicesRepository extends SqlRepository {
       ctx,
       `WITH revoked_devices AS (
          UPDATE devices
-            SET revoked_at = now()
+            SET revoked_at = now(),
+                client_device_id = NULL
           WHERE user_id = $1
             AND revoked_at IS NULL
             AND id <> $2::uuid

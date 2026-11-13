@@ -144,7 +144,7 @@ export class AdminPool extends PgPool implements OnModuleDestroy {
       max: 2,
       min: 0,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 30_000,
       statement_timeout: 5_000,
       application_name: 'guc-api-system',
       allowExitOnIdle: false,
@@ -160,7 +160,7 @@ export class AdminPool extends PgPool implements OnModuleDestroy {
     });
 
     this.logger.log(
-      `AdminPool initialisé (role=postgres, max=${config.max}, bypass RLS disponible)`,
+      `AdminPool initialisé (role=postgres, max=${config.max}, connectionTimeout=${config.connectionTimeoutMillis}ms, bypass RLS disponible)`,
     );
   }
 

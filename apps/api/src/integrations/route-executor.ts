@@ -116,6 +116,126 @@ import {
 } from './integration-adapter.js';
 
 // ════════════════════════════════════════════════════════════════════════════
+// UTILITAIRES PARTAGÉS — System mode + Normalisation des résultats
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Nil UUID — utilisé comme `organizationId` en **system mode** (jobs
+ * plateforme : sync FX, audits, cleanup). Ne matchera aucune route
+ * org-spécifique ; seules les routes plateforme
+ * (`integration_routes.organization_id IS NULL`) passent.
+ *
+ * ⚠️ **Exporté** — partagé par tous les callers en system mode
+ *    (`EmailGatewayService`, `SmsGatewayService`, workers FX). Ne PAS
+ *    dupliquer la constante dans chaque service.
+ *
+ * @example
+ *   ```typescript
+ *   const result = await this.emailGatewayService.send({
+ *     to: 'amina@example.cm',
+ *     subject: 'OTP',
+ *     templateCode: 'auth/verify-code',
+ *     // organizationId omis → system mode → SYSTEM_ORGANIZATION_ID utilisé en interne
+ *   });
+ *   ```
+ */
+export const SYSTEM_ORGANIZATION_ID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Résultat normalisé d'un appel `RouteExecutor.execute()` — forme
+ * stable, prête à être consommée par les callers (gateways, use-cases,
+ * workers).
+ *
+ * ⚠️ **`outcome` reste brut** — c'est `ExecuteOutcome` (`confirmed |
+ *    pending | failed | fallback`). Les callers qui veulent une
+ *    sémantique « métier » (`sent | rejected | failed` pour messaging)
+ *    doivent mapper eux-mêmes — voir `mapExecuteResult()` et son
+ *    usage dans `EmailGatewayService` / `SmsGatewayService`.
+ *
+ * ⚠️ **`providerCode`** — code du DERNIER provider tenté (celui qui a
+ *    effectivement reçu la requête, ou le dernier de la chaîne de
+ *    fallback). `undefined` si `attempts` est vide (aucune route
+ *    chargée).
+ *
+ * ⚠️ **`error.code`** — stables et exploitables pour les callers :
+ *      - `'provider_rejected'` — dernier attempt status = `'rejected'`
+ *        (4xx du provider) ;
+ *      - `'provider_error'` — dernier attempt = `'failed'` (réseau /
+ *        5xx / timeout) ;
+ *      - `'all_providers_failed'` — outcome = `'fallback'` (tous les
+ *        providers ont échoué, fallback appliqué).
+ */
+export interface MappedExecuteResult {
+  /**
+   * Outcome brut du `RouteExecutor` :
+   *   - `'confirmed'` — provider a accepté ET confirmé (ex. `201
+   *     Created` SendGrid) ;
+   *   - `'pending'` — provider a accepté, confirmation différée
+   *     (webhook delivery, polling status — ex. AT `Submitted`,
+   *     Twilio `queued`) ;
+   *   - `'failed'` — aucun provider n'a accepté (network / 5xx /
+   *     timeout / 4xx refusé) ;
+   *   - `'fallback'` — fallback manuel / queue appliqué après échec
+   *     de tous les providers.
+   */
+  readonly outcome: ExecuteOutcome;
+
+  /**
+   * Référence externe du provider (ID pour matcher un webhook delivery
+   * plus tard). Présent UNIQUEMENT si `outcome === 'confirmed'` ou
+   * `'pending'`.
+   *
+   * ⚠️ **À PERSISTER par le caller** (`user_verification_challenges.
+   *    provider_reference`, `integration_outbound_events.provider_
+   *    reference`, etc.) pour la corrélation webhook.
+   */
+  readonly providerReference?: string;
+
+  /**
+   * Code du DERNIER provider tenté (`sendgrid`, `twilio`,
+   * `africas_talking`…). `undefined` si aucun attempt (routes vides).
+   */
+  readonly providerCode?: string;
+
+  /**
+   * Erreur détaillée — présent UNIQUEMENT si `outcome !== 'confirmed'`
+   * et `outcome !== 'pending'`.
+   *
+   * - `code: 'provider_rejected'` → provider a explicitement refusé
+   *   (4xx, email invalide, numéro hors zone, etc.) ;
+   * - `code: 'provider_error'` → erreur réseau / 5xx / timeout ;
+   * - `code: 'all_providers_failed'` → fallback appliqué.
+   */
+  readonly error?: {
+    readonly code: string;
+    readonly message: string;
+  };
+
+  /**
+   * Correlation ID propagé depuis le `RouteExecutor` — utilisé pour
+   * tracer dans `integration_exchanges` et les logs applicatifs.
+   */
+  readonly correlationId: string;
+
+  /**
+   * Raison du failure — présent UNIQUEMENT si `outcome === 'failed'`.
+   * Utile pour distinguer « pas de souscription » de « toutes les
+   * routes ont échoué » dans les logs / dashboards.
+   */
+  readonly reason?: ExecuteFailureReason;
+
+  /**
+   * Détail du fallback — présent UNIQUEMENT si `outcome === 'fallback'`.
+   * `kind: 'manual'` = action humaine attendue, `'queue'` = retry async
+   * programmé.
+   */
+  readonly fallback?: {
+    readonly kind: 'manual' | 'queue';
+    readonly reason: string;
+  };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
 // TYPES D'ENTRÉE / SORTIE
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -300,39 +420,33 @@ export interface SubscriptionRow {
   included_capabilities: string[];
 }
 
-/** Ligne `integration_routes` JOIN capabilities + connections + providers. */
-interface RouteRow {
-  // integration_routes
+/**
+ * Ligne retournée par `resolve_integration_route()` — reflète exactement
+ * les colonnes du RETURNS TABLE (V2). Champs `null` autorisés pour les
+ * fallbacks (capability_id NULL, provider NULL, connection NULL).
+ */
+interface ResolvedRouteRow {
+  step: number;
   route_id: string;
-  priority: number;
   capability_id: string | null;
-  fallback_kind: string | null;
-  route_enabled: boolean;
-  // integration_capabilities (NULL si fallback step)
-  capability_code: string | null;
-  mode: string | null;
-  capability_enabled: boolean | null;
-  timeout_ms: number | null;
-  max_retries: number | null;
-  breaker_threshold: number | null;
-  breaker_cooldown_seconds: number | null;
-  // integration_connections (organization_id n'existe plus depuis 0023)
   connection_id: string | null;
+  mode: string | null;
+  fallback_kind: string | null;
+  is_probe: boolean;
+  health_state: string | null;
+  route_priority: number;
+  provider_id: string | null;
+  provider_code: string | null;
   connection_code: string | null;
   environment: string | null;
   base_url: string | null;
   secret_reference: string | null;
   access_confirmed: boolean | null;
-  // integration_providers
-  provider_code: string | null;
-}
-
-/** État du circuit breaker pour une capacité. */
-interface HealthState {
-  state: 'closed' | 'open' | 'half_open';
-  consecutive_failures: number;
-  last_failure_at: Date | null;
-  next_probe_at: Date | null;
+  timeout_ms: number | null;
+  max_retries: number | null;
+  breaker_threshold: number | null;
+  breaker_cooldown_seconds: number | null;
+  capability_code: string | null;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -393,7 +507,7 @@ export class RouteExecutor {
     const correlationId = input.correlationId ?? crypto.randomUUID();
     const attempts: RouteAttempt[] = [];
 
-    // ── 0. Détermine le mode : user (gate subscription) ou system (bypass)
+    // ── 1. Détermine le mode : user (gate subscription) ou system (bypass)
     //
     //    `providerIds` est :
     //      - un tableau d'UUIDs (user mode) → filtre `ip.id = ANY($4)`
@@ -447,18 +561,17 @@ export class RouteExecutor {
       providerIds = covering.map((s) => s.provider_id);
     }
 
-    // ── 1. Charge les routes applicables ──────────────────────────────
+    // ── 2. Charge les routes applicables ──────────────────────────────
     //
     //    - User mode : `providerIds` = UUIDs des providers souscrits →
     //      seules les routes de ces providers passent.
     //    - System mode : `providerIds` = null → toutes les routes
     //      plateforme passent (`$4 IS NULL OR ip.id = ANY($4)`).
-    const routes = await this.loadRoutes(
-      input.capability,
-      input.organizationId,
-      input.countryCode,
-      providerIds,
-    );
+    //
+    // ⚠️ `resolve_integration_route()` gère TOUT : scope org/pays/
+    //    plateforme, priorité, filtre provider, filtre breaker ouvert.
+    //    Plus de SQL répliqué côté TS.
+    const routes = await this.resolveRoutes(input, providerIds);
 
     if (routes.length === 0) {
       this.logger.warn(
@@ -474,12 +587,12 @@ export class RouteExecutor {
       };
     }
 
-    // ── 2. Parcourt les routes dans l'ordre ───────────────────────────
+    // ── 3. Parcourt les routes dans l'ordre ───────────────────────────
     let routeStep = 0;
     for (const route of routes) {
       routeStep++;
 
-      // ── 2a. Étape de fallback → on s'arrête ici ───────────────────
+      // ── 3a. Étape de fallback → on s'arrête ici ───────────────────
       if (route.capability_id === null) {
         const kind = (route.fallback_kind ?? 'manual') as 'manual' | 'queue';
         await this.logExchange({
@@ -509,7 +622,7 @@ export class RouteExecutor {
         };
       }
 
-      // ── 2b. Résout l'adaptateur ───────────────────────────────────
+      // ── 3b. Route incomplète (défense — ne devrait pas arriver) ──
       if (!route.provider_code || !route.connection_id) {
         this.logger.warn(
           `Route ${route.route_id} incomplète (provider/connection NULL) — skip`,
@@ -517,6 +630,7 @@ export class RouteExecutor {
         continue;
       }
 
+      // ── 3c. Résout l'adaptateur ───────────────────────────────────
       const adapter = this.resolveAdapter(
         route.provider_code,
         input.capability,
@@ -529,7 +643,7 @@ export class RouteExecutor {
         continue;
       }
 
-      // ── 2c. Vérifie access_confirmed (contrat provider) ───────────
+      // ── 3d. Vérifie access_confirmed (contrat provider) ───────────
       //
       //    ⚠️ **Actif AUSSI en system mode** — le fait d'être un job
       //    système ne dispense pas d'avoir un contrat/documentation
@@ -552,26 +666,7 @@ export class RouteExecutor {
         continue;
       }
 
-      // ── 2d. Vérifie le circuit breaker (actif AUSSI en system mode)
-      const breaker = await this.checkBreaker(route.capability_id);
-      if (breaker === 'skip') {
-        attempts.push({
-          routeStep,
-          providerCode: route.provider_code,
-          mode: route.mode ?? 'live',
-          durationMs: 0,
-          status: 'skipped',
-          attempts: 0,
-          error: 'circuit_breaker_open',
-        });
-        continue;
-      }
-
       // ── 2e. Construit le contexte d'intégration ──────────────────
-      //
-      //    Depuis 0023, les connexions n'ont plus d'organization_id
-      //    (elles sont toutes plateforme). On expose `null` pour
-      //    signaler qu'il n'y a pas d'org propriétaire côté provider.
       const connection: IntegrationConnectionInfo = {
         id: route.connection_id,
         code: route.connection_code ?? '',
@@ -579,7 +674,6 @@ export class RouteExecutor {
           'sandbox' | 'production',
         baseUrl: route.base_url,
         secretReference: route.secret_reference,
-        organizationId: null,
         accessConfirmed: route.access_confirmed,
       };
 
@@ -592,6 +686,14 @@ export class RouteExecutor {
         relatedObject: input.relatedObject,
       };
 
+      // ── 3f. Exécute avec retries (log is_probe si pertinent) ─────
+      if (route.is_probe) {
+        this.logger.log(
+          `Route ${routeStep} (${route.provider_code}) — probe ` +
+            `(breaker ${route.health_state})`,
+        );
+      }
+
       // ── 2f. Exécute avec retries ─────────────────────────────────
       const result = await this.executeRoute(
         adapter,
@@ -599,7 +701,6 @@ export class RouteExecutor {
         input.payload,
         route,
         routeStep,
-        breaker === 'probe',
       );
 
       attempts.push({
@@ -612,7 +713,7 @@ export class RouteExecutor {
         error: result.error?.message,
       });
 
-      // ── 2g. Succès ou pending → on retourne ──────────────────────
+      // ── 3g. Succès ou pending → on retourne ──────────────────────
       if (result.status === 'confirmed' || result.status === 'pending') {
         return {
           outcome: result.status,
@@ -622,14 +723,14 @@ export class RouteExecutor {
         };
       }
 
-      // ── 2h. Échec → passe à la route suivante ────────────────────
+      // ── 3h. Échec → passe à la route suivante ────────────────────
       this.logger.warn(
         `Route ${routeStep} (${route.provider_code}) échouée : ` +
           `${result.error?.message ?? 'unknown'}`,
       );
     }
 
-    // ── 3. Aucune route n'a réussi, pas de fallback configurée ────────
+    // ── 4. Aucune route n'a réussi, pas de fallback configurée ────────
     return {
       outcome: 'failed',
       reason: 'all_routes_failed',
@@ -692,140 +793,56 @@ export class RouteExecutor {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // CHARGEMENT DES ROUTES
+  // SÉLECTION DES ROUTES — déléguée à resolve_integration_route()
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Charge les routes applicables depuis `integration_routes` + jointures.
+   * Sélectionne les routes via la fonction SQL `resolve_integration_route`.
    *
-   * **Deux comportements selon `providerIds`** :
+   * ⚠️ **Remplace l'ancienne méthode `loadRoutes`** — la fonction SQL
+   *    gère déjà : scope (org / pays / plateforme), tri par priorité,
+   *    filtre par provider souscrit (user mode), filtre breaker ouvert,
+   *    filtre mode/sandbox. Plus besoin de dupliquer cette logique en
+   *    TS.
    *
-   *   - **`providerIds = [uuid1, uuid2, ...]`** (user mode) :
-   *     seules les routes pointant vers ces providers sont retournées
-   *     (clause `ip.id = ANY($4::uuid[])`). Un provider non souscrit est
-   *     exclu même si sa route est `is_enabled = TRUE`.
+   * ⚠️ **Retourne TOUTES les routes retournées par la fonction** —
+   *    y compris les routes `access_confirmed=false` (le caller doit
+   *    les filtrer pour produire un attempt `skipped`). La fonction
+   *    SQL ne filtre QUE sur `access_confirmed` indirectement (via
+   *    `integration_capability_guard` : `mode='live'` exige
+   *    `access_confirmed=true`). Une connexion `access_confirmed=false`
+   *    avec `mode<>'live'` (ex. sandbox) peut donc apparaître si
+   *    `p_allow_sandbox=true`.
    *
-   *   - **`providerIds = null`** (system mode) :
-   *     toutes les routes plateforme sont retournées (clause
-   *     `$4::uuid[] IS NULL OR ip.id = ANY($4::uuid[])` — le `IS NULL`
-   *     à gauche fait que tout passe). Les routes org-spécifiques
-   *     restent filtrées par `organization_id IS NULL` (system mode
-   *     passe l'orgId nil → aucune route org-spécifique ne matche, ce
-   *     qui est le comportement voulu).
+   * ⚠️ **`p_allow_sandbox` = false** — comportement par défaut, on ne
+   *    tente JAMAIS une connexion sandbox en prod. Si nécessaire, une
+   *    future itération pourra exposer ce flag via `ExecuteInput`.
    *
-   * Filtre (dans les deux modes) :
-   *   - `capability_code = $1`
-   *   - `is_enabled = TRUE`
-   *   - `country_code IS NULL OR country_code = $2`
-   *   - `organization_id IS NULL OR organization_id = $3`
-   *   - **Fallback steps** (`capability_id IS NULL`) → toujours retournés.
-   *
-   * Si `routes.length === 0`, `execute()` renvoie `failed/no_route`.
-   *
-   * Tri : `priority ASC` (les plus petites priorités d'abord).
-   *
-   * @param capability         Code de capacité
-   * @param organizationId     UUID de l'org (RLS + routes org)
-   * @param countryCode        Code pays (filtre `country_code`)
-   * @param providerIds        UUIDs des providers souscrits (user mode)
-   *                           OU `null` (system mode → toutes les routes
-   *                           plateforme)
+   * @param input       Input du `execute()`
+   * @param providerIds UUIDs des providers souscrits (user mode)
+   *                    OU `null` (system mode → toutes les routes)
+   * @returns Lignes brutes de `resolve_integration_route()`
+   * @internal
    */
-  private async loadRoutes(
-    capability: string,
-    organizationId: string,
-    countryCode: string | undefined,
+  private async resolveRoutes(
+    input: ExecuteInput,
     providerIds: readonly string[] | null,
-  ): Promise<RouteRow[]> {
+  ): Promise<ResolvedRouteRow[]> {
     return this.runner.run(
-      { userId: null, organizationIds: [organizationId] },
+      { userId: null, organizationIds: [input.organizationId] },
       async (q) => {
-        const { rows } = await q.query<RouteRow>(
-          `SELECT
-             r.id                              AS route_id,
-             r.priority,
-             r.capability_id,
-             r.fallback_kind,
-             r.is_enabled                      AS route_enabled,
-             c.capability_code,
-             c.mode,
-             c.is_enabled                      AS capability_enabled,
-             c.timeout_ms,
-             c.max_retries,
-             c.breaker_threshold,
-             c.breaker_cooldown_seconds,
-             ic.id                             AS connection_id,
-             ic.code                           AS connection_code,
-             ic.environment,
-             ic.base_url,
-             ic.secret_reference,
-             ic.access_confirmed,
-             ip.code                           AS provider_code
-           FROM integration_routes r
-           LEFT JOIN integration_capabilities c
-             ON c.id = r.capability_id
-           LEFT JOIN integration_connections ic
-             ON ic.id = c.connection_id
-           LEFT JOIN integration_providers ip
-             ON ip.id = ic.provider_id
-           WHERE r.capability_code = $1
-             AND r.is_enabled = TRUE
-             AND (r.country_code IS NULL OR r.country_code = $2)
-             AND (r.organization_id IS NULL OR r.organization_id = $3)
-             AND (
-               r.capability_id IS NULL
-               OR $4::uuid[] IS NULL
-               OR ip.id = ANY($4::uuid[])
-             )
-           ORDER BY r.priority ASC`,
-          [capability, countryCode ?? null, organizationId, providerIds],
+        const { rows } = await q.query<ResolvedRouteRow>(
+          `SELECT * FROM resolve_integration_route($1, $2, $3, $4)`,
+          [
+            input.organizationId,
+            input.capability,
+            false, // p_allow_sandbox
+            providerIds,
+          ],
         );
         return rows;
       },
     );
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // CIRCUIT BREAKER
-  // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * Évalue l'état du circuit breaker pour une capacité.
-   *
-   * ⚠️ **Actif dans les deux modes** (user et system) — un provider en
-   *    panne ne doit pas être martelé, même par un job système. Seul le
-   *    gate de souscription diffère entre les modes.
-   *
-   * @returns
-   *   - `'proceed'` : breaker fermé → tentative normale
-   *   - `'probe'`   : breaker half-open (cooldown écoulé) → sonde unique
-   *   - `'skip'`    : breaker ouvert (cooldown pas écoulé) → ignorer
-   */
-  private async checkBreaker(
-    capabilityId: string,
-  ): Promise<'proceed' | 'probe' | 'skip'> {
-    const state = await this.runner.run(
-      { userId: null, organizationIds: [] },
-      async (q) => {
-        const { rows } = await q.query<HealthState>(
-          `SELECT state, consecutive_failures, last_failure_at, next_probe_at
-             FROM integration_health
-            WHERE capability_id = $1`,
-          [capabilityId],
-        );
-        return rows[0] ?? null;
-      },
-    );
-
-    if (!state) return 'proceed';
-    if (state.state === 'closed') return 'proceed';
-    if (state.state === 'half_open') return 'probe';
-
-    const now = Date.now();
-    if (state.next_probe_at && state.next_probe_at.getTime() <= now) {
-      return 'probe';
-    }
-    return 'skip';
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -838,20 +855,29 @@ export class RouteExecutor {
    * ⚠️ **Logique identique dans les deux modes** (user et system) — seule
    *    la sélection des routes (et donc les `route` passées ici) diffère.
    *
-   * @param adapter       Adaptateur à appeler
-   * @param context       Contexte d'intégration
-   * @param payload       Payload métier
-   * @param route         Ligne de route complète
-   * @param routeStep     Index dans la chaîne (1-based)
-   * @param isProbe       Vrai si le breaker est en half-open
+   * ⚠️ **Délègue la mise à jour du circuit breaker** à
+   *    `record_integration_result()` — plus de SQL health dupliqué
+   *    côté TS. Un seul appel par issue finale (succès OU échec),
+   *    jamais par retry.
+   *
+   * ⚠️ **Probe mode** — `route.is_probe=true` (breaker open avec
+   *    cooldown écoulé OU half_open). Aucun comportement spécial côté
+   *    TS : `record_integration_result()` gère la transition (closed
+   *    au succès, réouverture avec nouveau cooldown à l'échec).
+   *
+   * @param adapter    Adaptateur à appeler
+   * @param context    Contexte d'intégration
+   * @param payload    Payload métier
+   * @param route      Ligne de route (détails complets)
+   * @param routeStep  Index dans la chaîne (1-based, pour le log)
+   * @internal
    */
   private async executeRoute(
     adapter: IntegrationAdapter,
     context: IntegrationContext,
     payload: Readonly<Record<string, unknown>>,
-    route: RouteRow,
+    route: ResolvedRouteRow,
     routeStep: number,
-    isProbe: boolean,
   ): Promise<{
     status: IntegrationStatus;
     providerReference?: string;
@@ -861,8 +887,6 @@ export class RouteExecutor {
   }> {
     const timeoutMs = route.timeout_ms ?? 10_000;
     const maxRetries = route.max_retries ?? 3;
-    const breakerThreshold = route.breaker_threshold ?? 5;
-    const breakerCooldown = route.breaker_cooldown_seconds ?? 60;
 
     const startedAt = Date.now();
     let lastError: IntegrationError | undefined;
@@ -880,7 +904,7 @@ export class RouteExecutor {
 
         const durationMs = Date.now() - attemptStart;
 
-        await this.logExchange({
+        const exchangeLog = this.logExchange({
           connectionId: context.connection.id,
           direction: 'outbound',
           operation: 'collect',
@@ -900,7 +924,7 @@ export class RouteExecutor {
           httpStatus: result.error?.httpStatus ?? null,
           errorCode: result.error?.code ?? null,
           durationMs,
-          capabilityCode: route.capability_id!,
+          capabilityCode: route.capability_code ?? context.capability,
           routeStep,
           attemptNo: attempt,
           fallbackReason: null,
@@ -908,11 +932,10 @@ export class RouteExecutor {
 
         // Succès confirmé / pending
         if (result.status === 'confirmed' || result.status === 'pending') {
-          if (!isProbe) {
-            await this.updateHealthOnSuccess(route.capability_id!);
-          } else {
-            await this.updateHealthOnSuccess(route.capability_id!, true);
-          }
+          await Promise.all([
+            exchangeLog,
+            this.recordHealthResult(route.capability_id!, true, null),
+          ]);
           return {
             status: result.status,
             providerReference: result.providerReference,
@@ -925,12 +948,14 @@ export class RouteExecutor {
         lastError = result.error;
         if (result.status === 'rejected') {
           // Échec définitif → pas de retry
-          await this.updateHealthOnFailure(
-            route.capability_id!,
-            result.error?.code ?? 'rejected',
-            breakerThreshold,
-            breakerCooldown,
-          );
+          await Promise.all([
+            exchangeLog,
+            this.recordHealthResult(
+              route.capability_id!,
+              false,
+              result.error?.code ?? 'rejected',
+            ),
+          ]);
           return {
             status: 'rejected',
             error: lastError,
@@ -939,6 +964,7 @@ export class RouteExecutor {
           };
         }
         // failed → retry
+        await exchangeLog;
       } catch (err: unknown) {
         const durationMs = Date.now() - attemptStart;
 
@@ -965,7 +991,7 @@ export class RouteExecutor {
           httpStatus: null,
           errorCode,
           durationMs,
-          capabilityCode: route.capability_id!,
+          capabilityCode: route.capability_code ?? context.capability,
           routeStep,
           attemptNo: attempt,
           fallbackReason: null,
@@ -985,11 +1011,10 @@ export class RouteExecutor {
     }
 
     // ── Toutes les tentatives ont échoué ─────────────────────────────
-    await this.updateHealthOnFailure(
+    await this.recordHealthResult(
       route.capability_id!,
+      false,
       lastError?.code ?? 'unknown',
-      breakerThreshold,
-      breakerCooldown,
     );
 
     return {
@@ -1005,6 +1030,8 @@ export class RouteExecutor {
 
   /**
    * Enveloppe un appel dans un timeout via `AbortSignal` + `Promise.race`.
+   *
+   * @internal
    */
   private async withTimeout<T>(
     fn: (signal: AbortSignal) => Promise<T>,
@@ -1029,89 +1056,56 @@ export class RouteExecutor {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // HEALTH UPDATES
+  // HEALTH — déléguée à record_integration_result()
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Marque la capacité comme saine (breaker fermé).
+   * Enregistre le résultat d'une tentative dans `integration_health` via
+   * la fonction SQL `record_integration_result()`.
+   *
+   * ⚠️ **Remplace `updateHealthOnSuccess` + `updateHealthOnFailure`** —
+   *    la fonction SQL gère :
+   *      - reset à `state='closed'` au succès (même si half_open avant) ;
+   *      - increment `consecutive_failures` à l'échec ;
+   *      - passage à `state='open'` si seuil atteint (lit
+   *        `breaker_threshold` et `breaker_cooldown_seconds` sur
+   *        `integration_capabilities`) ;
+   *      - calcul de `next_probe_at` (`now() + cooldown`) à l'ouverture ;
+   *      - transition half_open → probe automatique.
+   *
+   * ⚠️ **Un seul appel par issue finale** (succès OU échec total des
+   *    retries) — jamais par retry intermédiaire. C'est le contrat de
+   *    `record_integration_result()` : la fonction transitionne l'état
+   *    UNE fois par tentative complète.
+   *
+   * ⚠️ **Best-effort** — un échec d'UPDATE est logué en WARN mais ne
+   *    bloque pas l'exécution (l'effet métier a déjà eu lieu côté
+   *    distant ; le health sera rattrapé au prochain attempt).
+   *
+   * @param capabilityId UUID de `integration_capabilities.id`
+   * @param success      `true` au succès, `false` à l'échec
+   * @param errorCode    Code d'erreur (nullable au succès)
+   * @internal
    */
-  private async updateHealthOnSuccess(
+  private async recordHealthResult(
     capabilityId: string,
-    resetHalfOpen = false,
+    success: boolean,
+    errorCode: string | null,
   ): Promise<void> {
     try {
       await this.runner.run(
         { userId: null, organizationIds: [] },
         async (q) => {
-          await q.query(
-            `UPDATE integration_health
-                SET state = 'closed',
-                    consecutive_failures = 0,
-                    last_success_at = now(),
-                    last_error_code = NULL,
-                    opened_at = NULL,
-                    next_probe_at = NULL,
-                    updated_at = now()
-              WHERE capability_id = $1
-                ${resetHalfOpen ? "AND state IN ('half_open', 'open')" : ''}`,
-            [capabilityId],
-          );
+          await q.query(`SELECT record_integration_result($1, $2, $3)`, [
+            capabilityId,
+            success,
+            errorCode,
+          ]);
         },
       );
     } catch (err) {
       this.logger.warn(
-        `Health update success échoué (capability=${capabilityId}) : ` +
-          `${(err as Error).message}`,
-      );
-    }
-  }
-
-  /**
-   * Incrémente le compteur d'échecs et ouvre le breaker si seuil atteint.
-   */
-  private async updateHealthOnFailure(
-    capabilityId: string,
-    errorCode: string,
-    threshold: number,
-    cooldownSeconds: number,
-  ): Promise<void> {
-    try {
-      await this.runner.run(
-        { userId: null, organizationIds: [] },
-        async (q) => {
-          await q.query(
-            `INSERT INTO integration_health
-               (capability_id, state, consecutive_failures, last_failure_at,
-                last_error_code, opened_at, next_probe_at, updated_at)
-             VALUES ($1, 'closed', 1, now(), $2, NULL, NULL, now())
-             ON CONFLICT (capability_id) DO UPDATE
-               SET consecutive_failures = integration_health.consecutive_failures + 1,
-                   last_failure_at = now(),
-                   last_error_code = EXCLUDED.last_error_code,
-                   state = CASE
-                     WHEN integration_health.consecutive_failures + 1 >= $3
-                       THEN 'open'
-                     ELSE integration_health.state
-                   END,
-                   opened_at = CASE
-                     WHEN integration_health.consecutive_failures + 1 >= $3
-                          AND integration_health.state = 'closed'
-                       THEN now()
-                     ELSE integration_health.opened_at
-                   END,
-                   next_probe_at = CASE
-                     WHEN integration_health.consecutive_failures + 1 >= $3
-                       THEN now() + make_interval(secs => $4)
-                     ELSE integration_health.next_probe_at
-                   END,
-                   updated_at = now()`,
-            [capabilityId, errorCode, threshold, cooldownSeconds],
-          );
-        },
-      );
-    } catch (err) {
-      this.logger.warn(
-        `Health update failure échoué (capability=${capabilityId}) : ` +
+        `Health update échoué (capability=${capabilityId}) : ` +
           `${(err as Error).message}`,
       );
     }
@@ -1130,6 +1124,8 @@ export class RouteExecutor {
    * ⚠️ **Actif dans les deux modes** (user et system) — un exchange
    *    système doit aussi être auditable. Les `correlationId` permettent
    *    de tracer les appels cron ↔ tentatives.
+   *
+   * @internal
    */
   private async logExchange(input: {
     connectionId: string | null;
@@ -1205,6 +1201,8 @@ export class RouteExecutor {
    * Trouve l'adaptateur enregistré pour un `(providerCode, capability)`.
    *
    * Vérifie que l'adaptateur déclare la capacité en mode non `disabled`.
+   *
+   * @internal
    */
   private resolveAdapter(
     providerCode: string,
@@ -1219,4 +1217,106 @@ export class RouteExecutor {
     }
     return null;
   }
+}
+
+/**
+ * Normalise un `ExecuteResult` en forme stable pour les callers.
+ *
+ * ⚠️ **Mapping `outcome`** — le `outcome` BRUT est conservé (jamais
+ *    transformé). C'est le caller qui décide comment le traduire en
+ *    sémantique métier. Pour messaging (email + SMS), la traduction
+ *    usuelle est :
+ *      - `confirmed` → `sent` ;
+ *      - `pending`   → `sent` (provider a accepté, delivery report
+ *        arrive plus tard par webhook) ;
+ *      - `failed`    → `rejected` si `error.code === 'provider_rejected'`
+ *        sinon `failed` ;
+ *      - `fallback`  → `failed`.
+ *
+ * ⚠️ **Détection du rejet provider** — un `outcome: 'failed'` avec un
+ *    dernier attempt `status === 'rejected'` signifie que le provider
+ *    a explicitement refusé le payload (4xx — email invalide, numéro
+ *    hors zone, domaine non vérifié). On expose `code:
+ *    'provider_rejected'` pour que le caller puisse mapper en `rejected`
+ *    plutôt qu'en `failed`. Sinon (network, 5xx, timeout) →
+ *    `code: 'provider_error'`.
+ *
+ * ⚠️ **`providerReference` conservé** — c'est l'ID fourni par le
+ *    provider pour matcher un webhook delivery plus tard. À persister
+ *    côté caller (voir JSDoc `MappedExecuteResult.providerReference`).
+ *
+ * ⚠️ **Pas d'exception** — la fonction est pure, aucun throw.
+ *
+ * @param execResult Résultat brut du `RouteExecutor.execute()`.
+ * @returns Forme normalisée stable.
+ *
+ * @example Utilisation côté gateway
+ *   ```typescript
+ *   const execResult = await this.routeExecutor.execute({ ... });
+ *   const normalized = mapExecuteResult(execResult);
+ *
+ *   let status: 'sent' | 'rejected' | 'failed';
+ *   if (normalized.outcome === 'confirmed' || normalized.outcome === 'pending') {
+ *     status = 'sent';
+ *   } else if (normalized.error?.code === 'provider_rejected') {
+ *     status = 'rejected';
+ *   } else {
+ *     status = 'failed';
+ *   }
+ *   ```
+ */
+export function mapExecuteResult(
+  execResult: ExecuteResult,
+): MappedExecuteResult {
+  const lastAttempt = execResult.attempts[execResult.attempts.length - 1];
+  const providerCode = lastAttempt?.providerCode;
+
+  // ── Cas 1 — Succès confirmé ou pending ──────────────────────────
+  if (execResult.outcome === 'confirmed' || execResult.outcome === 'pending') {
+    return {
+      outcome: execResult.outcome,
+      providerReference: execResult.providerReference,
+      providerCode,
+      correlationId: execResult.correlationId,
+    };
+  }
+
+  // ── Cas 2 — Fallback appliqué (tous les providers ont échoué) ───
+  if (execResult.outcome === 'fallback') {
+    return {
+      outcome: 'fallback',
+      providerCode,
+      error: {
+        code: 'all_providers_failed',
+        message: execResult.fallback?.reason ?? 'Aucun provider n’a accepté',
+      },
+      correlationId: execResult.correlationId,
+      fallback: execResult.fallback,
+    };
+  }
+
+  // ── Cas 3 — Failed (network, 5xx, timeout, OU provider a rejeté 4xx)
+  //
+  // ⚠️ On distingue les deux cas via `lastAttempt.status` :
+  //    - `'rejected'` → provider a EXPLICITEMENT refusé le payload
+  //      (4xx côté provider : email bounce, numéro invalide, etc.) ;
+  //    - `'failed'`   → erreur réseau / 5xx / timeout.
+  //    Le caller peut ainsi mapper `provider_rejected` → `rejected`
+  //    (pas de retry utile) vs `provider_error` → `failed` (retry
+  //    possible côté caller).
+  const wasRejected = lastAttempt?.status === 'rejected';
+
+  return {
+    outcome: 'failed',
+    providerCode,
+    error: {
+      code: wasRejected ? 'provider_rejected' : 'provider_error',
+      message:
+        lastAttempt?.error ??
+        execResult.reason ??
+        'Erreur provider (réseau ou 5xx)',
+    },
+    correlationId: execResult.correlationId,
+    reason: execResult.reason,
+  };
 }

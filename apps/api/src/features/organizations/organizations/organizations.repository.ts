@@ -186,6 +186,7 @@ import type {
   ListMarketplaceOrganizationsQuery,
   ListOrganizationsQuery,
   OrganizationKind,
+  ThemeDto,
   UpdateFeatureDto,
   UpdateOrganizationBrandingDto,
   UpdateOrganizationDto,
@@ -1275,17 +1276,35 @@ export class OrganizationsRepository extends SqlRepository {
       region?: string | null;
       city?: string | null;
       address?: string | null;
+      slug?: string | null;
+      websiteUrl?: string | null;
+      contactEmail?: string | null;
+      contactPhone?: string | null;
+      shortDescription?: string | null;
+      longDescription?: string | null;
+      logoUrl?: string | null;
+      coverUrl?: string | null;
+      loginHeroText?: string | null;
+      loginBackgroundUrl?: string | null;
+      theme?: ThemeDto;
       baseCurrency: string;
       createdBy: string;
       fiscalYearStartMonth?: number;
+      requireDeclarationReview?: boolean;
+      taxAuthorityId?: string | null;
+      taxCentreId?: string | null;
     },
   ): Promise<OrganizationsRow> {
     const row = await this.queryOne<OrganizationsRow>(
       ctx,
       `INSERT INTO organizations
          (kind, legal_name, trade_name, sector, country_code, region, city,
-          address, base_currency, created_by, fiscal_year_start_month)
-       VALUES ($1::organization_kind, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          address, slug, website_url, contact_email, contact_phone, short_description,
+          long_description, logo_url, cover_url, login_hero_text, login_background_url,
+          theme, base_currency, created_by, fiscal_year_start_month,
+          require_declaration_review, tax_authority_id, tax_centre_id)
+       VALUES ($1::organization_kind, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+               $13, $14, $15, $16, $17, $18, $19::jsonb, $20, $21, $22, $23, $24, $25)
        RETURNING ${SELECT_COLUMNS}`,
       [
         input.kind,
@@ -1296,9 +1315,23 @@ export class OrganizationsRepository extends SqlRepository {
         input.region ?? null,
         input.city ?? null,
         input.address ?? null,
+        input.slug ?? null,
+        input.websiteUrl ?? null,
+        input.contactEmail ?? null,
+        input.contactPhone ?? null,
+        input.shortDescription ?? null,
+        input.longDescription ?? null,
+        input.logoUrl ?? null,
+        input.coverUrl ?? null,
+        input.loginHeroText ?? null,
+        input.loginBackgroundUrl ?? null,
+        JSON.stringify(input.theme ?? {}),
         input.baseCurrency,
         input.createdBy,
         input.fiscalYearStartMonth ?? 1,
+        input.requireDeclarationReview ?? false,
+        input.taxAuthorityId ?? null,
+        input.taxCentreId ?? null,
       ],
     );
     if (!row) {

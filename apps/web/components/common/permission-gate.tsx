@@ -330,7 +330,7 @@ export type WithPermissionProps<P extends object> = P & {
  *
  * @example Wrapper une page entière
  *   ```tsx
- *   // app/[locale]/(app)/platform/users/page.tsx
+ *   // app/[locale]/(app)/admin/users/page.tsx
  *   function PlatformUsersPage() {
  *     return <UsersTable />;
  *   }

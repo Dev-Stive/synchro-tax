@@ -40,6 +40,7 @@ Rappels manuels (dashboard Supabase) :
   1. Database → Roles → créer :
        CREATE ROLE guc_api LOGIN PASSWORD '<motdepasse>' IN ROLE guc_app;
   2. Settings → API → désactiver "Data API" (seule l'API NestJS doit y accéder)
-  3. Storage → créer un bucket privé nommé "guc-documents"
+  3. Storage → vérifier/créer le bucket privé "guc-documents".
+     La migration provisionne "guc-organization-assets" en bucket public.
   4. Mettre à jour DATABASE_URL dans .env (utilisateur = guc_api)
 EOF

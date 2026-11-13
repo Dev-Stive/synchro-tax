@@ -1,8 +1,7 @@
 /**
  * Rôle : Cas d'usage « résoudre les permissions effectives d'un
  * utilisateur » — lit la vue PostgreSQL `v_user_effective_permissions`
- * (source de vérité unique), avec **fallback plateforme** si la
- * requête org-scoped retourne un set vide.
+ * pour les organisations, et résout séparément les droits de plateforme.
  *
  * ⚠️ **Source de vérité = la VUE, pas l'application** — la vue
  *    `v_user_effective_permissions` consolide :
@@ -16,33 +15,11 @@
  *    (ex. « un grant expiré ne compte plus ») se fait dans la
  *    migration DB, pas ici.
  *
- * ⚠️ **Fallback plateforme — conditionnel et documenté** :
- *    Si `organizationId` est fourni ET que le set org-scoped est vide,
- *    le use-case tente une **seconde requête** :
- *
- *    ```sql
- *    SELECT DISTINCT p.code
- *      FROM platform_role_assignments pra
- *      JOIN role_permissions rp ON rp.role_id = pra.role_id
- *      JOIN permissions p ON p.code = rp.permission_code
- *     WHERE pra.user_id = $1
- *       AND pra.revoked_at IS NULL
- *       AND p.scope_kind = 'platform'
- *    ```
- *
- *    **Rationnelle** : un admin plateforme qui consulte une route
- *    org-scoped (`GET /v1/organizations/:orgId/...`) peut ne pas avoir
- *    d'`access_grant` org-scoped (il n'est pas membre actif de l'org).
- *    Sans ce fallback, il recevrait un 403 inexplicable alors que son
- *    rôle plateforme devrait lui permettre de lire/auditer.
- *
- *    ⚠️ **Le fallback ne s'active QUE si le set org est vide.** Si
- *    l'utilisateur a au moins une permission org (même une seule), le
- *    set org est retourné tel quel, sans union avec le set plateforme.
- *    C'est volontaire : un admin d'org qui a `organization.read` ne
- *    devient PAS admin plateforme « par le fait ». Le fallback est un
- *    **safety net pour les cas dégénérés** (admin plateforme pas
- *    encore membre, org pas encore créée), pas une fusion.
+ * ⚠️ **Scopes strictement séparés** — une permission plateforme ne
+ *    devient jamais une permission d'organisation, y compris quand
+ *    l'utilisateur n'a aucun grant organisation. Les accès plateforme
+ *    sont chargés par `executePlatform()` et ne doivent pas autoriser
+ *    les routes `/o/:organizationId/*`.
  *
  * ⚠️ **Pas de cache — le guard a son propre chemin inline** :
  *    Ce use-case n'est PAS utilisé par `PermissionsGuard` (qui garde
@@ -80,9 +57,8 @@
  *
  * Ressources DB touchées :
  *   - `v_user_effective_permissions` (SELECT)
- *   - `platform_role_assignments` (SELECT, via fallback)
- *   - `role_permissions` (SELECT, via fallback)
- *   - `permissions` (SELECT, via fallback)
+ *   - `platform_role_assignments`, `role_permissions`, `permissions`
+ *     (SELECT dans `executePlatform`)
  *
  * Migrations d'origine :
  *   - `0003_organizations_access`
@@ -136,14 +112,12 @@ export class ResolvePermissionsUseCase {
   constructor(private readonly runner: TenantContextRunner) {}
 
   /**
-   * Résout les permissions effectives d'un utilisateur dans une
-   * organisation (avec fallback plateforme si vide).
+   * Résout uniquement les permissions effectives dans une organisation.
    *
    * @param ctx   Contexte tenant (RLS appliquée par le runner)
    * @param input Cible de la résolution (`userId`, `organizationId?`,
    *              `periodFrom?`, `periodTo?`)
-   * @returns Set des codes de permission effectifs. **Jamais `null`** —
-   *          vide si aucune permission trouvée (ni org, ni plateforme).
+   * @returns Set des codes de permission organisationnels.
    */
   async execute(
     ctx: TenantContext,
@@ -157,26 +131,18 @@ export class ResolvePermissionsUseCase {
       return new Set();
     }
 
-    // ── 2. Query org-scoped via la vue ──────────────────────────────
-    const orgPermissions = await this.queryOrgPermissions(ctx, input);
-    if (orgPermissions.size > 0) {
-      this.logger.debug(
-        `resolve-permissions : ${orgPermissions.size} permission(s) ` +
-          `org-scoped pour user=${input.userId} org=${input.organizationId}`,
-      );
-      return orgPermissions;
-    }
+    return this.queryOrgPermissions(ctx, input);
+  }
 
-    // ── 3. Fallback plateforme (set org vide) ───────────────────────
-    const platformPermissions = await this.queryPlatformPermissions(
-      ctx,
-      input.userId,
-    );
-    this.logger.debug(
-      `resolve-permissions : fallback plateforme pour user=${input.userId} ` +
-        `→ ${platformPermissions.size} permission(s)`,
-    );
-    return platformPermissions;
+  /**
+   * Résout les permissions plateforme actives, sans contexte organisation.
+   * Les lignes révoquées et les rôles organisationnels sont exclus côté SQL.
+   */
+  async executePlatform(
+    ctx: TenantContext,
+    userId: string,
+  ): Promise<Set<string>> {
+    return this.queryPlatformPermissions(ctx, userId);
   }
 
   // ══════════════════════════════════════════════════════════════════════════

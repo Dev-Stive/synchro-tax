@@ -300,8 +300,11 @@ BusinessPartiesRepository). Chaque use-case + spec.
 Ordre = par dépendance interne (bas niveau d'abord).
 
 - [ ] `use-cases/create-organization.use-case.ts`
-  - Input : `{ kind, legalName, tradeName?, sector?, countryCode, region?,
-    city?, address?, baseCurrency, createDefaultFiscalYear? }`
+  - Input : données légales, de contact et de présentation, slug et thème
+    (`kind`, `legalName`, `tradeName`, `sector`, `countryCode`, `region`,
+    `city`, `address`, `websiteUrl`, `contactEmail`, `contactPhone`,
+    `shortDescription`, `longDescription`, URLs de branding, `theme`),
+    paramètres fiscaux et création facultative du premier exercice.
   - Crée : `organizations` + (optionnel) `fiscal_years` initial
   - Dépend de : `OrganizationsRepository`, `FiscalYearsRepository`,
     `UsersRepository.findByIdSystem`

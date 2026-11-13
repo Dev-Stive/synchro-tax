@@ -81,6 +81,7 @@ import type { TenantContext } from '../../../database/tenant-context';
 import { SessionsService } from '../sessions/sessions.service';
 import { UsersRepository } from '../users/users.repository';
 import { ChangePasswordInput, ChangePasswordResult } from '../auth.dto';
+import { AuthEmailService } from '../auth-email.service';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // USE-CASE
@@ -94,6 +95,7 @@ export class ChangePasswordUseCase {
     private readonly users: UsersRepository,
     private readonly sessions: SessionsService,
     private readonly password: PasswordService,
+    private readonly authEmail: AuthEmailService,
   ) {}
 
   /**
@@ -241,6 +243,29 @@ export class ChangePasswordUseCase {
         { reason: 'password_changed' },
       );
       sessionsRevoked = result.revoked;
+    }
+
+    if (user.email && user.emailVerifiedAt) {
+      await this.authEmail.send({
+        template: 'password-changed',
+        to: user.email,
+        locale: user.locale,
+        translationParams: {
+          firstName: user.fullName.trim().split(/\s+/)[0] ?? user.fullName,
+        },
+        data: {
+          email: user.email,
+          occurredAt: new Date().toLocaleString(user.locale, {
+            timeZone: 'Africa/Douala',
+            dateStyle: 'long',
+            timeStyle: 'short',
+          }),
+          deviceName: this.authEmail.commonText('unknownDevice', user.locale),
+          ipAddress: this.authEmail.commonText('unknownValue', user.locale),
+          location: this.authEmail.commonText('unknownValue', user.locale),
+          sessionsRevoked: String(sessionsRevoked),
+        },
+      });
     }
 
     // ── 8. Réponse ────────────────────────────────────────────────────

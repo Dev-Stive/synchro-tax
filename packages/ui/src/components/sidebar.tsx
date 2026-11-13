@@ -24,8 +24,8 @@ import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = '16rem';
-const SIDEBAR_WIDTH_MOBILE = '18rem';
+const SIDEBAR_WIDTH = '13.5rem';
+const SIDEBAR_WIDTH_MOBILE = '16rem';
 const SIDEBAR_WIDTH_ICON = '3rem';
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 
@@ -37,6 +37,9 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  registerOnClose: (callback: () => void) => () => void;
+  subnavOpen: boolean;
+  setSubnavOpen: (open: boolean) => void;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -65,6 +68,14 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+  const [subnavOpen, setSubnavOpen] = React.useState(false);
+  const closeCallbacks = React.useRef(new Set<() => void>());
+  const registerOnClose = React.useCallback((callback: () => void) => {
+    closeCallbacks.current.add(callback);
+    return () => {
+      closeCallbacks.current.delete(callback);
+    };
+  }, []);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -73,6 +84,8 @@ function SidebarProvider({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value;
+      if (open && !openState) closeCallbacks.current.forEach((callback) => callback());
+
       if (setOpenProp) {
         setOpenProp(openState);
       } else {
@@ -116,8 +129,22 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      registerOnClose,
+      subnavOpen,
+      setSubnavOpen,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [
+      state,
+      open,
+      setOpen,
+      isMobile,
+      openMobile,
+      setOpenMobile,
+      toggleSidebar,
+      registerOnClose,
+      subnavOpen,
+      setSubnavOpen,
+    ],
   );
 
   return (
@@ -128,6 +155,7 @@ function SidebarProvider({
           {
             '--sidebar-width': SIDEBAR_WIDTH,
             '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
+            '--sidebar-inset-gap': '0.5rem',
             ...style,
           } as React.CSSProperties
         }
@@ -147,7 +175,9 @@ function Sidebar({
   side = 'left',
   variant = 'sidebar',
   collapsible = 'offcanvas',
+  extensionOpen = false,
   className,
+  style,
   children,
   dir,
   ...props
@@ -155,8 +185,15 @@ function Sidebar({
   side?: 'left' | 'right';
   variant?: 'sidebar' | 'floating' | 'inset';
   collapsible?: 'offcanvas' | 'icon' | 'none';
+  extensionOpen?: boolean;
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, setSubnavOpen } = useSidebar();
+  const registerSubnavOpen = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      if (element) setSubnavOpen(extensionOpen);
+    },
+    [extensionOpen, setSubnavOpen],
+  );
 
   if (collapsible === 'none') {
     return (
@@ -166,6 +203,7 @@ function Sidebar({
           'w-(--sidebar-width) bg-sidebar text-sidebar-foreground flex h-full flex-col',
           className,
         )}
+        style={style}
         {...props}
       >
         {children}
@@ -184,6 +222,7 @@ function Sidebar({
           className="w-(--sidebar-width) bg-sidebar text-sidebar-foreground p-0 [&>button]:hidden"
           style={
             {
+              ...style,
               '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
@@ -199,13 +238,23 @@ function Sidebar({
     );
   }
 
+  const extensionWidth = extensionOpen
+    ? `calc(${state === 'collapsed' ? 'var(--sidebar-width-icon)' : 'var(--sidebar-width)'} + var(--sidebar-width))`
+    : undefined;
+
   return (
     <div
-      className="text-sidebar-foreground group peer hidden md:block"
+      ref={registerSubnavOpen}
+      className={cn(
+        'text-sidebar-foreground group peer hidden md:block',
+        variant === 'sidebar' &&
+          'md:w-(--sidebar-width) md:data-[collapsible=icon]:w-(--sidebar-width-icon) md:shrink-0 md:data-[collapsible=offcanvas]:w-0',
+      )}
       data-state={state}
       data-collapsible={state === 'collapsed' ? collapsible : ''}
       data-variant={variant}
       data-side={side}
+      data-extension-open={extensionOpen ? 'true' : undefined}
       data-slot="sidebar"
     >
       {/* This is what handles the sidebar gap on desktop */}
@@ -224,13 +273,14 @@ function Sidebar({
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
-          'w-(--sidebar-width) fixed inset-y-0 z-10 hidden h-svh transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=right]:right-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex',
+          'w-(--sidebar-width) data-[side=left]:group-data-[collapsible=offcanvas]:-left-(--sidebar-width) data-[side=right]:group-data-[collapsible=offcanvas]:-right-(--sidebar-width) fixed inset-y-0 z-10 hidden h-svh transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=right]:right-0 md:flex',
           // Adjust the padding for floating and inset variants.
           variant === 'floating' || variant === 'inset'
-            ? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
+            ? 'p-0 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
             : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l',
           className,
         )}
+        style={{ ...style, ...(extensionWidth ? { width: extensionWidth } : {}) }}
         {...props}
       >
         <div
@@ -261,7 +311,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       }}
       {...props}
     >
-      <HugeiconsIcon icon={SidebarLeftIcon} strokeWidth={2} />
+      <HugeiconsIcon icon={SidebarLeftIcon} className="size-full" strokeWidth={2} />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   );
@@ -292,12 +342,20 @@ function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
   );
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<'main'>) {
+function SidebarInset({ className, style, ...props }: React.ComponentProps<'main'>) {
+  const { subnavOpen } = useSidebar();
+
   return (
     <main
       data-slot="sidebar-inset"
+      style={
+        {
+          ...style,
+          '--sidebar-extension-offset': subnavOpen ? 'var(--sidebar-width)' : '0px',
+        } as React.CSSProperties
+      }
       className={cn(
-        'bg-background relative flex w-full flex-1 flex-col md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm',
+        'bg-background relative flex w-full flex-1 flex-col md:peer-data-[variant=inset]:m-[var(--sidebar-inset-gap)] md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-[var(--sidebar-inset-gap)] md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm',
         className,
       )}
       {...props}

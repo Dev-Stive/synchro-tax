@@ -11,20 +11,25 @@
  *
  * À respecter :
  *   - Chaque test crée un module Nest isolé (`beforeEach`).
- *   - `overrideGuard(SessionGuard)` injecte un contexte minimal
- *     (`userId`, `sessionId`) — pas de DB.
+ *   - Un guard de test injecte un contexte minimal (`userId`, `sessionId`).
  *   - `supertest` sur l'adaptateur Express pour valider le HTTP réel.
  *
  * Migrations d'origine : 0002_identity
  */
 
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, NotFoundException } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ProblemDetailsFilter } from '../../../common/filters/problem-details.filter';
-import { SessionGuard } from '../../../common/guards/session.guard';
+import { getOrInitContext } from '../../../common/decorators/current-context.decorator';
+import { ResolvePermissionsUseCase } from '../../access-control/use-cases/resolve-permissions.use-case';
+import { OAuthAuthorizeUseCase } from '../use-cases/oauth-authorize.use-case';
+import { OAuthListIdentitiesUseCase } from '../use-cases/oauth-list-identities.use-case';
+import { ChangePasswordUseCase } from '../use-cases/change-password.use-case';
+import { RequestContactChangeUseCase } from '../use-cases/request-contact-change.use-case';
+import { VerifyContactChangeUseCase } from '../use-cases/verify-contact-change.use-case';
 import { UsersService } from '../users/users.service';
 import { MeController } from './me.controller';
 import { SessionsService } from './sessions.service';
@@ -40,42 +45,44 @@ async function createTestApp(): Promise<INestApplication> {
   };
   const sessions = {
     listForUser: vi.fn(),
+    setCurrentOrganization: vi.fn(),
     revokeSession: vi.fn(),
     revokeAllExceptCurrent: vi.fn(),
   };
-
+  const resolvePermissions = {
+    executePlatform: vi
+      .fn()
+      .mockResolvedValue(
+        new Set(['platform.handle_support', 'platform.read_audit']),
+      ),
+  };
   const moduleRef = await Test.createTestingModule({
     controllers: [MeController],
     providers: [
       { provide: UsersService, useValue: users },
       { provide: SessionsService, useValue: sessions },
+      { provide: ChangePasswordUseCase, useValue: {} },
+      { provide: OAuthListIdentitiesUseCase, useValue: {} },
+      { provide: OAuthAuthorizeUseCase, useValue: {} },
+      { provide: ResolvePermissionsUseCase, useValue: resolvePermissions },
+      { provide: RequestContactChangeUseCase, useValue: {} },
+      { provide: VerifyContactChangeUseCase, useValue: {} },
     ],
-  })
-    .overrideGuard(SessionGuard)
-    .useValue({
-      canActivate: (ctx: {
-        switchToHttp: () => { getRequest: () => unknown };
-      }) => {
-        const req = ctx.switchToHttp().getRequest() as {
-          context?: unknown;
-        };
-        req.context = {
-          userId: 'user-uuid',
-          sessionId: 'current-session',
-          organizationIds: [],
-        };
-        return true;
-      },
-    })
-    .compile();
+  }).compile();
 
   const app = moduleRef.createNestApplication({ logger: false });
-  app.useGlobalFilters(
-    new ProblemDetailsFilter(
-      { get: () => 'test' } as never,
-      { getDefaultLocale: () => 'fr', translateOrNull: () => null } as never,
-    ),
-  );
+  app.setGlobalPrefix('v1');
+  app.useGlobalGuards({
+    canActivate: (context: ExecutionContext) => {
+      const req = context.switchToHttp().getRequest();
+      Object.assign(getOrInitContext(req), {
+        userId: 'user-uuid',
+        sessionId: 'current-session',
+        organizationIds: [],
+      });
+      return true;
+    },
+  });
   await app.init();
   return app;
 }
@@ -91,6 +98,7 @@ const SAMPLE_SESSION = {
   revokedAt: null,
   revocationReason: null,
   deviceId: null,
+  organizationId: null,
   isCurrent: true,
 };
 
@@ -119,6 +127,23 @@ describe('MeController', () => {
 
     expect(res.body.id).toBe('user-uuid');
     expect(users.findById).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-uuid' }),
+      'user-uuid',
+    );
+  });
+
+  it('GET /v1/me/platform-permissions retourne les permissions plateforme triées', async () => {
+    const resolvePermissions = app.get(ResolvePermissionsUseCase);
+
+    const res = await request(app.getHttpServer())
+      .get('/v1/me/platform-permissions')
+      .expect(200);
+
+    expect(res.body.permissions).toEqual([
+      'platform.handle_support',
+      'platform.read_audit',
+    ]);
+    expect(resolvePermissions.executePlatform).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-uuid' }),
       'user-uuid',
     );
@@ -193,6 +218,72 @@ describe('MeController', () => {
     );
   });
 
+  it('PATCH /v1/me/sessions/current/organization valide puis met à jour la session', async () => {
+    const sessions = app.get(SessionsService);
+    const organizationId = '11111111-1111-4111-8111-111111111111';
+    (
+      sessions.setCurrentOrganization as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      ...SAMPLE_SESSION,
+      organizationId,
+    });
+
+    const res = await request(app.getHttpServer())
+      .patch('/v1/me/sessions/current/organization')
+      .send({ organizationId })
+      .expect(200);
+
+    expect(res.body.organizationId).toBe(organizationId);
+    expect(sessions.setCurrentOrganization).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-uuid',
+      'current-session',
+      { organizationId },
+    );
+  });
+
+  it('PATCH /v1/me/sessions/current/organization accepte null pour désélectionner', async () => {
+    const sessions = app.get(SessionsService);
+    (
+      sessions.setCurrentOrganization as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      ...SAMPLE_SESSION,
+      organizationId: null,
+    });
+
+    const res = await request(app.getHttpServer())
+      .patch('/v1/me/sessions/current/organization')
+      .send({ organizationId: null })
+      .expect(200);
+
+    expect(res.body.organizationId).toBeNull();
+    expect(sessions.setCurrentOrganization).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-uuid',
+      'current-session',
+      { organizationId: null },
+    );
+  });
+
+  it('PATCH /v1/me/sessions/current/organization délègue la validation au service', async () => {
+    const sessions = app.get(SessionsService);
+    (
+      sessions.setCurrentOrganization as ReturnType<typeof vi.fn>
+    ).mockRejectedValue(new NotFoundException());
+
+    await request(app.getHttpServer())
+      .patch('/v1/me/sessions/current/organization')
+      .send({ organizationId: '11111111-1111-4111-8111-111111111111' })
+      .expect(404);
+
+    expect(sessions.setCurrentOrganization).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-uuid',
+      'current-session',
+      { organizationId: '11111111-1111-4111-8111-111111111111' },
+    );
+  });
+
   // ══════════════════════════════════════════════════════════════════════════
   // DELETE /v1/me/sessions
   // ══════════════════════════════════════════════════════════════════════════
@@ -205,6 +296,7 @@ describe('MeController', () => {
 
     const res = await request(app.getHttpServer())
       .delete('/v1/me/sessions')
+      .send({})
       .expect(200);
 
     expect(res.body.revoked).toBe(3);
@@ -215,6 +307,7 @@ describe('MeController', () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   it('DELETE /v1/me/sessions/:id révoque une session', async () => {
+    const sessionId = '22222222-2222-4222-8222-222222222222';
     const sessions = app.get(SessionsService);
     (sessions.revokeSession as ReturnType<typeof vi.fn>).mockResolvedValue({
       ...SAMPLE_SESSION,
@@ -223,7 +316,7 @@ describe('MeController', () => {
     });
 
     const res = await request(app.getHttpServer())
-      .delete('/v1/me/sessions/other-session')
+      .delete(`/v1/me/sessions/${sessionId}`)
       .send({ reason: 'user_logout' })
       .expect(200);
 
@@ -231,7 +324,7 @@ describe('MeController', () => {
     expect(sessions.revokeSession).toHaveBeenCalledWith(
       expect.anything(),
       'user-uuid',
-      'other-session',
+      sessionId,
       { reason: 'user_logout' },
       'current-session',
     );

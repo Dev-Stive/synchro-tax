@@ -1,8 +1,10 @@
+'use client';
+
 /**
  * Rôle : Texte d'aide (hint) sous un champ ou au-dessus d'une section.
  * Contrairement à `FormField.description` qui est INLINE sous un input
  * spécifique, `FormHelp` est un bloc indépendant (ex. « Le mot de passe
- * doit contenir 12 caractères » sous un form d'inscription).
+ * doit contenir 8 caractères » sous un form d'inscription).
  *
  * ⚠️ **Pas d'icône par défaut** — un hint n'est pas une alerte. Le
  *    style est muted-foreground, taille sm, pas de bordure. Si vous
@@ -27,7 +29,26 @@
 import type { ReactNode } from 'react';
 import type { IconSvgElement } from '@hugeicons/react';
 
+import { InformationCircleIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@workspace/ui/components/dialog';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@workspace/ui/components/drawer';
+import { Button } from '@workspace/ui/components/button';
+import { useIsMobile } from '@workspace/ui/hooks/use-mobile';
 import { cn } from '@workspace/ui/lib/utils';
 
 export interface FormHelpProps {
@@ -44,7 +65,7 @@ export interface FormHelpProps {
  *
  * @example Hint simple
  *   ```tsx
- *   <FormHelp>Utilisez au moins 12 caractères.</FormHelp>
+ *   <FormHelp>Utilisez au moins 8 caractères.</FormHelp>
  *   ```
  *
  * @example Hint avec icône
@@ -68,5 +89,105 @@ export function FormHelp({ children, icon, className }: FormHelpProps) {
       )}
       <span>{children}</span>
     </p>
+  );
+}
+
+export interface FormHelpDialogProps {
+  /** Titre accessible affiché dans le Dialog ou le Drawer. */
+  title: string;
+  /** Libellé traduit du bouton ouvrant l'aide. */
+  triggerLabel: string;
+  /** Contenu du panneau : texte ou contenu React riche. */
+  children: ReactNode;
+  /** Classe CSS additionnelle appliquée au bouton déclencheur. */
+  className?: string;
+}
+
+/**
+ * Aide contextuelle accessible, présentée dans un Dialog sur ordinateur
+ * et dans un Drawer sur mobile. Le titre nomme le panneau, le déclencheur
+ * est un bouton clavier-accessible et les primitives gèrent le focus,
+ * l'échappement et le retour du focus à la fermeture.
+ *
+ * @example Aide textuelle
+ *   ```tsx
+ *   <FormHelpDialog
+ *     title="Adresse e-mail"
+ *     triggerLabel={t('help')}
+ *   >
+ *     Nous utiliserons cette adresse pour vous contacter.
+ *   </FormHelpDialog>
+ *   ```
+ *
+ * @example Aide riche avec instructions
+ *   ```tsx
+ *   <FormHelpDialog title="Mot de passe" triggerLabel={t('passwordHelp')}>
+ *     <p>Choisissez un mot de passe unique.</p>
+ *     <ul>
+ *       <li>Au moins 12 caractères</li>
+ *       <li>Une combinaison de lettres et de chiffres</li>
+ *     </ul>
+ *   </FormHelpDialog>
+ *   ```
+ */
+export function FormHelpDialog({ title, triggerLabel, children, className }: FormHelpDialogProps) {
+  const isMobile = useIsMobile();
+  const contentClassName =
+    'max-h-[min(80dvh,36rem)] overflow-y-auto p-4 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_h3]:text-foreground [&_h3]:font-medium [&_li]:ml-4 [&_li]:list-disc [&_p+p]:mt-2';
+
+  if (isMobile) {
+    return (
+      <Drawer>
+        <DrawerTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={triggerLabel}
+              className={className}
+            />
+          }
+        >
+          <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+        </DrawerTrigger>
+        <DrawerContent className={contentClassName}>
+          <DrawerHeader className="shrink-0 px-4 pb-2 pt-4 text-left">
+            <DrawerTitle>{title}</DrawerTitle>
+            <DrawerDescription className="sr-only">{triggerLabel}</DrawerDescription>
+          </DrawerHeader>
+          <div className="text-muted-foreground space-y-3 px-4 pb-5 text-xs/relaxed leading-relaxed">
+            {children}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={triggerLabel}
+            className={className}
+          />
+        }
+      >
+        <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+      </DialogTrigger>
+      <DialogContent className={contentClassName}>
+        <DialogHeader className="pr-6">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="sr-only">{triggerLabel}</DialogDescription>
+        </DialogHeader>
+        <div className="text-muted-foreground space-y-3 text-xs/relaxed leading-relaxed">
+          {children}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

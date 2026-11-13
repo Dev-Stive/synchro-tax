@@ -79,6 +79,9 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
   let mfa: ReturnType<typeof makeMfa>;
   let password: ReturnType<typeof makePassword>;
   let challengeToken: ReturnType<typeof makeChallengeToken>;
+  let devices: ReturnType<typeof makeDevices>;
+  let authEmail: ReturnType<typeof makeAuthEmail>;
+  let challenges: ReturnType<typeof makeChallenges>;
   let useCase: LoginUseCase;
 
   // ── Factories de mocks ────────────────────────────────────────────────
@@ -93,7 +96,28 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
     };
   }
   function makeSessions() {
-    return { createForUser: vi.fn() };
+    return {
+      createForUser: vi.fn(),
+      countActiveForUser: vi.fn(),
+      findLatestOrganizationForDevice: vi.fn(),
+    };
+  }
+  function makeChallenges() {
+    return {
+      findActiveByPurpose: vi.fn(),
+      createForDelivery: vi.fn(),
+    };
+  }
+  function makeDevices() {
+    return { ensureForLogin: vi.fn() };
+  }
+  function makeAuthEmail() {
+    return {
+      send: vi.fn().mockResolvedValue(true),
+      localizedUrl: vi.fn((path: string) => `https://example.test${path}`),
+      sendNewDeviceNotification: vi.fn().mockResolvedValue(true),
+      commonText: vi.fn(() => 'inconnu'),
+    };
   }
   function makeMfa() {
     // ⚠️ Le use-case n'utilise QUE `hasConfirmedTotp`.
@@ -121,12 +145,23 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
     mfa = makeMfa();
     password = makePassword();
     challengeToken = makeChallengeToken();
+    devices = makeDevices();
+    authEmail = makeAuthEmail();
+    challenges = makeChallenges();
     useCase = new LoginUseCase(
       users as never,
       sessions as never,
       mfa as never,
       password as never,
       challengeToken as never,
+      authEmail as never,
+      challenges as never,
+      devices as never,
+      { issue: vi.fn(async (id: string) => `watch-${id}`) } as never,
+    );
+    devices.ensureForLogin.mockImplementation(
+      (_ctx: unknown, _userId: string, deviceId: string | null) =>
+        Promise.resolve({ deviceId, isNew: false }),
     );
   });
 
@@ -138,6 +173,111 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
     deviceId: null,
     ttlSeconds: 86_400,
   };
+
+  it('pending email login durably queues verification without waiting for delivery', async () => {
+    users.findByEmail.mockResolvedValue(
+      makeUserRow({
+        status: 'pending_verification',
+        emailVerifiedAt: null,
+        phoneVerifiedAt: null,
+      }),
+    );
+    password.verify.mockResolvedValue(true);
+    password.needsRehash.mockReturnValue(false);
+    challenges.findActiveByPurpose.mockResolvedValue(null);
+    challenges.createForDelivery.mockResolvedValue({
+      challengeId: 'challenge-uuid',
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 600_000),
+    });
+
+    const error = await useCase
+      .execute(makeCtx(), baseInput)
+      .catch((err) => err);
+    expect(error).toBeInstanceOf(ForbiddenException);
+    if (error instanceof ForbiddenException) {
+      expect(error.getResponse()).toMatchObject({
+        code: 'auth.pending_verification',
+        deliveryQueued: true,
+      });
+    }
+
+    expect(authEmail.send).not.toHaveBeenCalled();
+    expect(challenges.createForDelivery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        purpose: 'signup',
+        channel: 'email',
+      }),
+    );
+  });
+
+  it('pending phone login queues verification without waiting for SMS delivery', async () => {
+    users.findByPhone.mockResolvedValue(
+      makeUserRow({
+        email: null,
+        emailVerifiedAt: null,
+        phoneVerifiedAt: null,
+        status: 'pending_verification',
+      }),
+    );
+    password.verify.mockResolvedValue(true);
+    password.needsRehash.mockReturnValue(false);
+    challenges.findActiveByPurpose.mockResolvedValue(null);
+    challenges.createForDelivery.mockResolvedValue({
+      challengeId: 'challenge-uuid',
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 600_000),
+    });
+
+    await expect(
+      useCase.execute(makeCtx(), {
+        ...baseInput,
+        email: undefined,
+        phoneE164: '+237655000000',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(authEmail.send).not.toHaveBeenCalled();
+    expect(challenges.createForDelivery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        purpose: 'signup',
+        channel: 'phone',
+      }),
+    );
+  });
+
+  it('pending login reports an already queued delivery without replacing its challenge', async () => {
+    users.findByEmail.mockResolvedValue(
+      makeUserRow({
+        status: 'pending_verification',
+        emailVerifiedAt: null,
+        phoneVerifiedAt: null,
+      }),
+    );
+    password.verify.mockResolvedValue(true);
+    password.needsRehash.mockReturnValue(false);
+    challenges.findActiveByPurpose.mockResolvedValue({
+      id: 'existing-challenge',
+      createdAt: new Date(Date.now() - 10_000),
+      expiresAt: new Date(Date.now() + 590_000),
+      deliveryPending: true,
+    });
+
+    const error = await useCase
+      .execute(makeCtx(), baseInput)
+      .catch((err) => err);
+
+    expect(error).toBeInstanceOf(ForbiddenException);
+    if (error instanceof ForbiddenException) {
+      expect(error.getResponse()).toMatchObject({
+        code: 'auth.pending_verification',
+        deliveryQueued: true,
+      });
+    }
+    expect(challenges.createForDelivery).not.toHaveBeenCalled();
+  });
 
   // ══════════════════════════════════════════════════════════════════════
   // Anti-énumération
@@ -245,11 +385,29 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
     });
   });
 
-  it('compte OAuth-only (pas de passwordHash) → 401 auth.invalid_credentials', async () => {
+  it('compte OAuth-only par email → 401 auth.password_login_unavailable', async () => {
     users.findByEmail.mockResolvedValue(makeUserRow({ passwordHash: null }));
     password.verify.mockResolvedValue(false);
 
     await expect(useCase.execute(makeCtx(), baseInput)).rejects.toMatchObject({
+      response: { code: 'auth.password_login_unavailable', status: 401 },
+    });
+    expect(password.verify).toHaveBeenCalledOnce();
+  });
+
+  it('compte sans mot de passe par téléphone garde la réponse générique', async () => {
+    users.findByPhone.mockResolvedValue(
+      makeUserRow({ passwordHash: null, emailVerifiedAt: null }),
+    );
+    password.verify.mockResolvedValue(false);
+
+    await expect(
+      useCase.execute(makeCtx(), {
+        ...baseInput,
+        email: undefined,
+        phoneE164: '+237655000000',
+      }),
+    ).rejects.toMatchObject({
       response: { code: 'auth.invalid_credentials' },
     });
   });
@@ -374,6 +532,7 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
         isCurrent: true,
       },
     });
+    sessions.countActiveForUser.mockResolvedValue(1);
 
     const result = await useCase.execute(makeCtx(), baseInput);
 
@@ -394,6 +553,89 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
     );
     // ⚠️ challengeToken.generate PAS appelé — pas de MFA.
     expect(challengeToken.generate).not.toHaveBeenCalled();
+  });
+
+  it('notifie un nouvel appareil après une connexion réussie', async () => {
+    users.findByEmail.mockResolvedValue(makeUserRow());
+    password.verify.mockResolvedValue(true);
+    mfa.hasConfirmedTotp.mockResolvedValue(false);
+    password.needsRehash.mockReturnValue(false);
+    devices.ensureForLogin.mockResolvedValue({
+      deviceId: 'device-uuid',
+      isNew: true,
+    });
+    sessions.createForUser.mockResolvedValue({
+      token: 'guc_abc',
+      session: {
+        id: 'session-uuid',
+        ipAddress: '203.0.113.7',
+        userAgent: 'Mozilla/5.0',
+        createdAt: '2026-06-01T10:00:00.000Z',
+        lastSeenAt: '2026-06-01T10:00:00.000Z',
+        expiresAt: '2026-06-02T10:00:00.000Z',
+        revokedAt: null,
+        revocationReason: null,
+        deviceId: 'device-uuid',
+        isCurrent: true,
+      },
+    });
+    sessions.countActiveForUser.mockResolvedValue(3);
+
+    await useCase.execute(makeCtx(), {
+      ...baseInput,
+      deviceId: 'device-uuid',
+    });
+
+    expect(sessions.createForUser).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ deviceId: 'device-uuid' }),
+    );
+    await vi.waitFor(() => {
+      expect(sessions.countActiveForUser).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-uuid',
+      );
+      expect(authEmail.sendNewDeviceNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'amina@example.cm',
+          activeSessions: 3,
+          userAgent: 'Mozilla/5.0',
+        }),
+      );
+    });
+  });
+
+  it('does not wait for the new-device notification before returning the session', async () => {
+    users.findByEmail.mockResolvedValue(makeUserRow());
+    password.verify.mockResolvedValue(true);
+    mfa.hasConfirmedTotp.mockResolvedValue(false);
+    password.needsRehash.mockReturnValue(false);
+    devices.ensureForLogin.mockResolvedValue({
+      deviceId: 'device-uuid',
+      isNew: true,
+    });
+    sessions.createForUser.mockResolvedValue({
+      token: 'guc_abc',
+      session: {} as never,
+    });
+
+    let resolveSessionCount!: (count: number) => void;
+    sessions.countActiveForUser.mockReturnValue(
+      new Promise<number>((resolve) => {
+        resolveSessionCount = resolve;
+      }),
+    );
+
+    const result = await useCase.execute(makeCtx(), baseInput);
+
+    expect(result.kind).toBe('session');
+    expect(sessions.countActiveForUser).toHaveBeenCalledOnce();
+    expect(authEmail.sendNewDeviceNotification).not.toHaveBeenCalled();
+
+    resolveSessionCount(1);
+    await vi.waitFor(() => {
+      expect(authEmail.sendNewDeviceNotification).toHaveBeenCalledOnce();
+    });
   });
 
   it('pas de TOTP + org-scoped → session porte organizationId', async () => {

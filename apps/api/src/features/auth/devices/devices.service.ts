@@ -94,6 +94,11 @@ export interface DeviceResponse {
   revokedAt: string | null;
 }
 
+export interface LoginDeviceResult {
+  deviceId: string | null;
+  isNew: boolean;
+}
+
 @Injectable()
 export class DevicesService {
   private readonly logger = new Logger(DevicesService.name);
@@ -148,6 +153,41 @@ export class DevicesService {
   // ENREGISTREMENT
   // ══════════════════════════════════════════════════════════════════════════
 
+  async ensureForLogin(
+    ctx: TenantContext,
+    userId: string,
+    deviceId: string | null,
+  ): Promise<LoginDeviceResult> {
+    if (!deviceId) return { deviceId: null, isNew: false };
+
+    const existing = await this.repo.findAndTouchByClientDeviceId(
+      ctx,
+      userId,
+      deviceId,
+    );
+    if (existing) {
+      return { deviceId: existing.id, isNew: false };
+    }
+
+    const activeCount = await this.repo.countActiveForUser(ctx, userId);
+    this.assertDeviceCapacity(activeCount);
+
+    const device = await this.repo.createOrFindForLogin(ctx, {
+      clientDeviceId: deviceId,
+      userId,
+      platform: 'web',
+      label: null,
+      appVersion: null,
+      pushTokenReference: null,
+    });
+
+    this.logger.log(
+      `Device ${device.created ? 'créé' : 'reconnu'} au login ` +
+        `(user=${userId}, id=${device.id})`,
+    );
+    return { deviceId: device.id, isNew: device.created };
+  }
+
   /**
    * Enregistre un nouveau device.
    *
@@ -170,17 +210,7 @@ export class DevicesService {
     // 1. Vérifie la limite AVANT l'INSERT (course acceptée — la limite
     //    peut être dépassée de 1 en cas de POST concurrents).
     const count = await this.repo.countActiveForUser(ctx, userId);
-    if (count >= DEVICE_LIMIT_PER_USER) {
-      throw new ConflictException({
-        type: 'https://guc.cm/errors/auth-device-limit-reached',
-        title: 'Limite d’appareils atteinte',
-        status: 409,
-        detail:
-          `Vous avez déjà ${DEVICE_LIMIT_PER_USER} appareils actifs. ` +
-          'Révoquez un appareil inutilisé avant d’en ajouter un nouveau.',
-        code: 'auth.device_limit_reached',
-      });
-    }
+    this.assertDeviceCapacity(count);
 
     // 2. INSERT.
     const row = await this.repo.create(ctx, {
@@ -198,6 +228,17 @@ export class DevicesService {
     return this.toResponse(row, {
       isCurrent: true, // le client qui appelle POST est nécessairement sur ce device
       activeSessionsCount: 0,
+    });
+  }
+
+  private assertDeviceCapacity(count: number): void {
+    if (count < DEVICE_LIMIT_PER_USER) return;
+
+    throw new ConflictException({
+      type: 'https://guc.cm/errors/auth-device-limit-reached',
+      title: 'Limite d’appareils atteinte',
+      status: 409,
+      code: 'auth.device_limit_reached',
     });
   }
 

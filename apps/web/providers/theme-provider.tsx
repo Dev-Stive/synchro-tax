@@ -17,8 +17,8 @@
  *   - `enableSystem` → permet le mode "système" explicite.
  *   - `disableTransitionOnChange` → évite le flash de transition CSS
  *     quand on bascule (FOUC).
- *   - `scriptProps.type` conditionnel → évite l'exécution du script
- *     d'initialisation côté SSR (où `window` n'existe pas).
+ *   - Le script d'initialisation intégré à `next-themes` applique le
+ *     thème persisté avant le premier affichage, y compris au rechargement.
  *   - Le raccourci `D` est **ignoré** dans :
  *       - les champs de saisie (`INPUT`, `TEXTAREA`, `SELECT`),
  *       - les éléments `contentEditable`,
@@ -41,9 +41,6 @@ function ThemeProvider({ children, ...props }: React.ComponentProps<typeof NextT
       defaultTheme="light"
       enableSystem
       disableTransitionOnChange
-      scriptProps={{
-        type: typeof window === 'undefined' ? 'text/javascript' : 'text/plain',
-      }}
       {...props}
     >
       <ThemeHotkey />

@@ -7,8 +7,9 @@
  *   - `POST /v1/auth/login`                          → LoginUseCase (retourne 200 + cookie OU 401 mfa_required + challengeToken)
  *   - `POST /v1/auth/register`                       → RegisterUseCase (201, ne pose PAS de cookie)  
  *   - `POST /v1/auth/logout`                         → LogoutUseCase (session requise, 200 + clearCookie)
- *   - `POST /v1/auth/verify-contact`                 → VerifyContactUseCase (@Public, active le compte)
- *   - `POST /v1/auth/verify-contact/resend`          → VerifyContactUseCase.executeResend (@Public, renvoie OTP signup)
+ *   - `POST /v1/auth/verify`                         → VerifyUseCase (@Public, active le compte)
+ *   - `POST /v1/auth/verify/link`                    → VerifyUseCase.executeLink (@Public, consomme le token signup)
+ *   - `POST /v1/auth/verify/resend`                  → VerifyUseCase.executeResend (@Public, renvoie OTP signup)
  *   - `POST /v1/auth/password-reset/request`         → PasswordResetUseCase.executeRequest (anti-énum, toujours 200)
  *   - `POST /v1/auth/password-reset/resend-code`     → PasswordResetUseCase.executeResend (anti-énum, toujours 200)
  *   - `POST /v1/auth/password-reset/verify-code`     → PasswordResetUseCase.executeVerifyCode (code → resetToken)
@@ -36,7 +37,7 @@
  *   - `./use-cases/login.use-case.ts`
  *   - `./use-cases/register.use-case.ts`
  *   - `./use-cases/logout.use-case.ts`
- *   - `./use-cases/verify-contact.use-case.ts`
+ *   - `./use-cases/verify.use-case.ts`
  *   - `./use-cases/password-reset.use-case.ts`
  *   - `./use-cases/mfa-challenge.use-case.ts`
  *   - `../common/decorators/current-context.decorator.ts`
@@ -49,7 +50,7 @@
  * `mfa_recovery_codes`, `verification_challenges`, `user_consents`).
  *
  * À respecter :
- *   - **`@Public()`** sur : `login`, `register`, `verify-contact`,
+ *   - **`@Public()`** sur : `login`, `register`, `verify`,
  *     `password-reset/request`, `password-reset/confirm`,
  *     `mfa/challenge`. Sans ce décorateur, `SessionGuard` (global)
  *     rejette en 401 avant même d'atteindre le handler.
@@ -57,7 +58,7 @@
  *     `ctx.userId` et `ctx.sessionId` sinon 401.
  *   - **Cookie de session** : après `login` (sans MFA) / `mfa/challenge`
  *     réussi, poser `Set-Cookie: <cookieName>=<token>; HttpOnly;
- *     Secure; SameSite=Lax; Max-Age=<ttl>; Path=/`. Le `token`
+ *     Secure; SameSite=Lax; Max-Age=<ttl + grâce>; Path=/`. Le `token`
  *     n'apparaît JAMAIS dans le body — un XSS ne peut pas le lire.
  *   - **`clearCookie`** après `logout` réussi (le jeton est déjà
  *     révoqué côté serveur, on nettoie côté client).
@@ -67,7 +68,7 @@
  *   - **Anti-énumération `password-reset/request`** : retourne TOUJOURS
  *     `{ ok: true }` (200), que le compte existe ou non.
  *   - **`register` ne pose PAS de cookie** : le compte est
- *     `pending_verification`. Le client doit `verify-contact` puis
+ *     `pending_verification`. Le client doit `verify` puis
  *     `login`.
  *   - **i18n** : les erreurs sont traduites via `ProblemDetailsFilter`
  *     (RFC 9457) avec les clés `errors.auth-*`.
@@ -82,6 +83,7 @@
  */
 
 import {
+  BadRequestException,
   Body,
   Controller,
   HttpCode,
@@ -90,12 +92,14 @@ import {
   Req,
   Res,
   Param,
+  SetMetadata,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ApiBody,
   ApiCookieAuth,
   ApiExtraModels,
+  ApiHeader,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -103,7 +107,13 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { ProblemDetailsResponse } from '../../common/openapi/problem-details.dto';
+import { AuthLinkWatchService } from './auth-link-watch.service';
+import {
+  ALLOW_EXPIRED_SESSION_REFRESH_KEY,
+  SESSION_REFRESH_GRACE_SECONDS,
+} from '../../auth/session-policy';
 
 import {
   CurrentContext,
@@ -119,25 +129,30 @@ import {
   // Schémas Zod
   LoginSchema,
   RegisterSchema,
-  VerifyContactSchema,
+  VerifySchema,
   PasswordResetRequestSchema,
   PasswordResetConfirmSchema,
   MfaChallengeSchema,
   PasswordResetVerifyCodeSchema,
   PasswordResetResendSchema,
-  VerifyContactResendSchema,
+  VerifyResendSchema,
+  AuthVerificationLinkStatusSchema,
+  CancelContactChangeSchema,
+  VerifyContactChangeSchema,
   LogoutSchema,
 
   // Classes body (OpenAPI)
   LoginRequest,
   RegisterRequest,
-  VerifyContactRequest,
+  VerifyRequest,
   PasswordResetRequest,
   PasswordResetVerifyCodeRequest,
   PasswordResetConfirmRequest,
   PasswordResetResendRequest,
-  VerifyContactResendRequest,
+  VerifyResendRequest,
   MfaChallengeRequest,
+  VerifyContactChangeRequest,
+  CancelContactChangeRequest,
   LogoutRequest,
   // Classes réponse (OpenAPI)
   LoginResponse,
@@ -145,27 +160,37 @@ import {
   RegisterForOrgResponse,
   MfaRequiredResponse,
   RegisterResponse,
-  VerifyContactResponse,
+  VerifyResponse,
+  AuthVerificationLinkRequest,
+  AuthVerificationLinkSchema,
+  AuthVerificationLinkStatusRequest,
+  AuthVerificationLinkStatusResponse,
   PasswordResetRequestResponse,
   PasswordResetVerifyCodeResponse,
   PasswordResetConfirmResponse,
   PasswordResetResendResponse,
-  VerifyContactResendResponse,
+  VerifyResendResponse,
   LogoutResponse,
   MfaChallengeResponse,
   RefreshSessionResponse,
+  PendingVerificationResponse,
+  VerifyContactChangeResponse,
+  CancelContactChangeResponse,
   // Types inférés (signatures)
   type LoginBody,
   type RegisterBody,
-  type VerifyContactBody,
+  type VerifyBody,
+  type AuthVerificationLinkBody,
+  type AuthVerificationLinkStatusBody,
   type PasswordResetRequestBody,
   type PasswordResetConfirmBody,
   type PasswordResetResendBody,
-  type VerifyContactResendBody,
+  type VerifyResendBody,
   type MfaChallengeBody,
   type LogoutBody,
   type PasswordResetVerifyCodeBody,
-  PendingVerificationResponse,
+  type CancelContactChangeBody,
+  type VerifyContactChangeBody,
 } from './auth.dto';
 
 import { LoginUseCase } from './use-cases/login.use-case';
@@ -175,8 +200,26 @@ import { RegisterForOrgUseCase } from './use-cases/register-for-org.use-case';
 import { MfaChallengeUseCase } from './use-cases/mfa-challenge.use-case';
 import { PasswordResetUseCase } from './use-cases/password-reset.use-case';
 import { RegisterUseCase } from './use-cases/register.use-case';
-import { VerifyContactUseCase } from './use-cases/verify-contact.use-case';
+import { VerifyUseCase } from './use-cases/verify.use-case';
 import { RefreshSessionUseCase } from './use-cases/refresh-session.use-case';
+import { VerifyContactChangeUseCase } from './use-cases/verify-contact-change.use-case';
+import { CancelContactChangeUseCase } from './use-cases/cancel-contact-change.use-case';
+
+function getDeviceIdHeader(request: Request): string | null {
+  const rawDeviceId = request.headers['x-device-id'];
+  if (rawDeviceId === undefined) return null;
+
+  const parsed = z.uuid().safeParse(rawDeviceId);
+  if (!parsed.success) {
+    throw new BadRequestException({
+      type: 'https://guc.cm/errors/auth-device-id-invalid',
+      status: 400,
+      code: 'auth.device_id_invalid',
+    });
+  }
+
+  return parsed.data;
+}
 
 /**
  * Contrôleur agrégateur `/v1/auth/*`.
@@ -200,12 +243,15 @@ export class AuthController {
     private readonly login: LoginUseCase,
     private readonly register: RegisterUseCase,
     private readonly logout: LogoutUseCase,
-    private readonly verifyContact: VerifyContactUseCase,
+    private readonly Verify: VerifyUseCase,
     private readonly passwordReset: PasswordResetUseCase,
     private readonly mfaChallenge: MfaChallengeUseCase,
     private readonly loginByOrg: LoginByOrgUseCase,
     private readonly registerForOrg: RegisterForOrgUseCase,
     private readonly refresh: RefreshSessionUseCase,
+    private readonly verifyContactChange: VerifyContactChangeUseCase,
+    private readonly cancelContactChange: CancelContactChangeUseCase,
+    private readonly linkWatch: AuthLinkWatchService,
   ) {
     this.cookieName = config.get('session.cookieName', { infer: true });
     this.cookieSecure = config.get('session.cookieSecure', { infer: true });
@@ -238,6 +284,14 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @ApiHeader({
+    name: 'X-Device-Id',
+    required: false,
+    description:
+      'UUID opaque du navigateur, transmis par le BFF pour reconnaître ' +
+      'les appareils web. Ne constitue pas une preuve d’authentification.',
+    schema: { type: 'string', format: 'uuid' },
+  })
   @ApiOperation({
     summary: 'Connexion',
     description:
@@ -256,8 +310,9 @@ export class AuthController {
     status: 401,
     type: MfaRequiredResponse,
     description:
-      'Identifiants invalides OU second facteur requis ' +
-      '(`requiresMfa: true` + `challengeToken`).',
+      'Identifiants invalides, mot de passe local indisponible pour un ' +
+      'compte OAuth-only (`auth.password_login_unavailable`) OU second ' +
+      'facteur requis (`requiresMfa: true` + `challengeToken`).',
   })
   @ApiResponse({
     status: 403,
@@ -269,8 +324,16 @@ export class AuthController {
     type: PendingVerificationResponse,
     description:
       'Compte en attente de vérification (`auth.pending_verification`) — ' +
-      'rediriger vers `/verify-contact` avec les champs `email` / ' +
-      '`phoneE164` / `resendAvailableAt`.',
+      'rediriger vers `/verify` avec les champs `email` / ' +
+      '`phoneE164` / `resendAvailableAt`; `deliveryQueued` indique ' +
+      'si le code attend encore son envoi et `deliveryFailed` si les ' +
+      'tentatives automatiques ont échoué.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Limite de 10 appareils atteinte (`auth.device_limit_reached`). ' +
+      'Connectez-vous depuis un appareil déjà connu pour en révoquer un.',
   })
   async loginEndpoint(
     @Body(new ZodValidationPipe(LoginSchema)) body: LoginBody,
@@ -284,7 +347,7 @@ export class AuthController {
       password: body.password,
       ipAddress: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
-      deviceId: null, // Phase 4 : lire `X-Device-Id` header
+      deviceId: getDeviceIdHeader(req),
       ttlSeconds: this.sessionTtlSeconds,
     });
 
@@ -292,7 +355,7 @@ export class AuthController {
       httpOnly: true,
       secure: this.cookieSecure,
       sameSite: 'lax',
-      maxAge: this.sessionTtlSeconds * 1000,
+      maxAge: (this.sessionTtlSeconds + SESSION_REFRESH_GRACE_SECONDS) * 1000,
       path: '/',
     });
 
@@ -309,9 +372,9 @@ export class AuthController {
   /**
    * Inscription — crée un compte `pending_verification`.
    *
-   * Enregistre les consentements (2 obligatoires), envoie un code par
-   * email/SMS. **Ne pose PAS de cookie** — le client doit
-   * `verify-contact` puis `login`.
+   * Enregistre les consentements (2 obligatoires) et met en file la
+   * livraison du code par email/SMS. **Ne pose PAS de cookie** — le client doit
+   * `verify` puis `login`.
    */
   @Public()
   @Post('register')
@@ -320,13 +383,14 @@ export class AuthController {
     summary: 'Inscription',
     description:
       'Crée un compte en `pending_verification`, enregistre les 2 ' +
-      'consentements obligatoires et envoie un code de vérification.',
+      'consentements obligatoires et met en file la livraison du code de vérification.',
   })
   @ApiBody({ type: RegisterRequest })
   @ApiResponse({
     status: 201,
     type: RegisterResponse,
-    description: 'Compte créé — code de vérification envoyé.',
+    description:
+      'Compte créé et demande de livraison du code enregistrée durablement.',
   })
   @ApiResponse({
     status: 400,
@@ -371,11 +435,12 @@ export class AuthController {
       acceptedConsents: body.acceptedConsents,
     });
 
-    // TODO(Phase 4) : envoyer `result.challenges` via NotificationService.
-    // Ne JAMAIS retourner les codes dans la réponse HTTP en production.
+    // RegisterUseCase a durablement enregistré les livraisons demandées.
+    // Le worker envoie les codes hors du chemin HTTP; ils ne sont jamais
+    // inclus dans la réponse.
     return {
       user: result.user,
-      // challenges: result.challenges, // debug local uniquement
+      linkWatchIds: result.linkWatchIds,
     };
   }
 
@@ -403,6 +468,14 @@ export class AuthController {
   @Public()
   @Post('login/:slug')
   @HttpCode(HttpStatus.OK)
+  @ApiHeader({
+    name: 'X-Device-Id',
+    required: false,
+    description:
+      'UUID opaque du navigateur, transmis par le BFF pour reconnaître ' +
+      'les appareils web. Ne constitue pas une preuve d’authentification.',
+    schema: { type: 'string', format: 'uuid' },
+  })
   @ApiOperation({
     summary: 'Connexion depuis le landing d’une organisation',
     description:
@@ -428,6 +501,11 @@ export class AuthController {
     status: 404,
     description: 'Slug inconnu ou organisation non publiée.',
   })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Limite de 10 appareils atteinte (`auth.device_limit_reached`).',
+  })
   async loginByOrgEndpoint(
     @Param('slug') slug: string,
     @Body(new ZodValidationPipe(LoginSchema)) body: LoginBody,
@@ -443,6 +521,7 @@ export class AuthController {
       {
         ipAddress: req.ip ?? null,
         userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
+        deviceId: getDeviceIdHeader(req),
       },
       this.sessionTtlSeconds,
     );
@@ -451,7 +530,7 @@ export class AuthController {
       httpOnly: true,
       secure: this.cookieSecure,
       sameSite: 'lax',
-      maxAge: this.sessionTtlSeconds * 1000,
+      maxAge: (this.sessionTtlSeconds + SESSION_REFRESH_GRACE_SECONDS) * 1000,
       path: '/',
     });
 
@@ -484,7 +563,7 @@ export class AuthController {
     status: 201,
     type: RegisterForOrgResponse,
     description:
-      'Compte et business_party créés — code de vérification envoyé.',
+      'Compte et business_party créés — demande de livraison du code enregistrée.',
   })
   @ApiResponse({
     status: 400,
@@ -573,7 +652,7 @@ export class AuthController {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // POST /v1/auth/verify-contact
+  // POST /v1/auth/verify
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -585,7 +664,7 @@ export class AuthController {
    * renvoie la même erreur `auth.challenge_invalid` qu'un code faux.
    */
   @Public()
-  @Post('verify-contact')
+  @Post('verify')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Vérifier un code de contact',
@@ -593,10 +672,10 @@ export class AuthController {
       'Consomme le challenge `signup` (ou `contact_change`) et active ' +
       'le compte si `pending_verification`. Ne crée pas de session.',
   })
-  @ApiBody({ type: VerifyContactRequest })
+  @ApiBody({ type: VerifyRequest })
   @ApiResponse({
     status: 200,
-    type: VerifyContactResponse,
+    type: VerifyResponse,
     description: 'Contact vérifié — compte activé si nécessaire.',
   })
   @ApiResponse({
@@ -606,19 +685,41 @@ export class AuthController {
       'tentatives (`auth.challenge_attempts_exceeded`) ou mauvais purpose ' +
       '(`auth.challenge_wrong_purpose`).',
   })
-  async verifyContactEndpoint(
-    @Body(new ZodValidationPipe(VerifyContactSchema)) body: VerifyContactBody,
-  ): Promise<VerifyContactResponse> {
+  async VerifyEndpoint(
+    @Body(new ZodValidationPipe(VerifySchema)) body: VerifyBody,
+  ): Promise<VerifyResponse> {
     const ctx: TenantContext = { userId: null, organizationIds: [] };
-    return this.verifyContact.execute(ctx, {
+    return this.Verify.execute(ctx, {
       email: body.email,
       phoneE164: body.phoneE164,
       code: body.code,
     });
   }
 
+  @Public()
+  @Post('verify/link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Vérifier un compte avec un lien signé',
+    description:
+      'Consomme un jeton HMAC lié au challenge signup actif. Le code OTP ne figure pas dans l’URL.',
+  })
+  @ApiBody({ type: AuthVerificationLinkRequest })
+  @ApiResponse({ status: 200, type: VerifyResponse })
+  @ApiResponse({
+    status: 400,
+    description: 'Lien invalide, expiré ou déjà utilisé.',
+  })
+  async VerifyLinkEndpoint(
+    @Body(new ZodValidationPipe(AuthVerificationLinkSchema))
+    body: AuthVerificationLinkBody,
+  ): Promise<VerifyResponse> {
+    const ctx: TenantContext = { userId: null, organizationIds: [] };
+    return this.Verify.executeLink(ctx, body.token);
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
-  // POST /v1/auth/verify-contact/resend
+  // POST /v1/auth/verify/resend
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -635,29 +736,30 @@ export class AuthController {
    * ⚠️ **Cooldown 60 s** — 429 `auth.resend_too_early` si trop tôt.
    *    Le frontend affiche le compteur avant d'appeler.
    *
-   * ⚠️ **Ancien challenge invalidé** — le NOUVEAU code envoyé par
+   * ⚠️ **Ancien challenge invalidé** — le nouveau code mis en file pour
    *    email/SMS remplace l'ancien. Si l'utilisateur avait tapé le
    *    bon code mais n'avait pas encore validé, il doit utiliser le
    *    nouveau.
    */
   @Public()
-  @Post('verify-contact/resend')
+  @Post('verify/resend')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Renvoyer un code de vérification de contact',
     description:
       'Redemande un nouveau code OTP `signup` / `contact_change` pour ' +
       'un contact déjà en attente de vérification. Utilise le même ' +
-      'endpoint que `POST /v1/auth/verify-contact` mais SANS le code. ' +
+      'endpoint que `POST /v1/auth/verify` mais SANS le code. ' +
       'Rate-limited : 429 `auth.resend_too_early` si trop tôt. ' +
       'Ancien challenge invalidé — seul le nouveau code est valide.',
   })
-  @ApiBody({ type: VerifyContactResendRequest })
+  @ApiBody({ type: VerifyResendRequest })
   @ApiResponse({
     status: 200,
-    type: VerifyContactResendResponse,
+    type: VerifyResendResponse,
     description:
-      'Nouveau code envoyé — `resendAvailableAt` (ISO 8601) pour ' +
+      'Demande de livraison du nouveau code enregistrée — ' +
+      '`resendAvailableAt` (ISO 8601) pour ' +
       'piloter le countdown du bouton « Renvoyer ».',
   })
   @ApiResponse({
@@ -676,12 +778,12 @@ export class AuthController {
     description:
       'Un renvoi a eu lieu il y a moins de 60 s (`auth.resend_too_early`).',
   })
-  async verifyContactResendEndpoint(
-    @Body(new ZodValidationPipe(VerifyContactResendSchema))
-    body: VerifyContactResendBody,
-  ): Promise<VerifyContactResendResponse> {
+  async VerifyResendEndpoint(
+    @Body(new ZodValidationPipe(VerifyResendSchema))
+    body: VerifyResendBody,
+  ): Promise<VerifyResendResponse> {
     const ctx: TenantContext = { userId: null, organizationIds: [] };
-    return this.verifyContact.executeResend(ctx, body);
+    return this.Verify.executeResend(ctx, body);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -689,7 +791,7 @@ export class AuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Demande de reset — envoie un code à 6 chiffres si le compte existe.
+   * Demande de reset — met en file un code à 6 chiffres si le compte existe.
    *
    * **Anti-énumération stricte** : retourne TOUJOURS `{ ok: true }` (200),
    * que le compte existe ou non.
@@ -700,25 +802,55 @@ export class AuthController {
   @ApiOperation({
     summary: 'Demander un reset de mot de passe',
     description:
-      'Envoie un code à 6 chiffres si le compte existe. Réponse TOUJOURS ' +
-      '200 (anti-énumération).',
+      'Met en file un code si le compte peut réinitialiser son mot de passe. ' +
+      'Un compte en attente reçoit d’abord un code de vérification de contact. ' +
+      'Le champ nextStep guide la suite du parcours. Les comptes sans mot de passe ' +
+      'retournent 401 auth.password_login_unavailable.',
   })
   @ApiBody({ type: PasswordResetRequest })
   @ApiResponse({
     status: 200,
     type: PasswordResetRequestResponse,
-    description: 'Requête acceptée (code envoyé si compte existant).',
+    description:
+      'Réponse uniforme avec dates indicatives et étape suivante. Un compte en attente reçoit un code de vérification de contact avant le reset.',
+  })
+  @ApiResponse({
+    status: 401,
+    description:
+      'Le compte e-mail ne prend pas en charge la connexion par mot de passe (`auth.password_login_unavailable`).',
   })
   async passwordResetRequestEndpoint(
     @Body(new ZodValidationPipe(PasswordResetRequestSchema))
     body: PasswordResetRequestBody,
   ): Promise<PasswordResetRequestResponse> {
     const ctx: TenantContext = { userId: null, organizationIds: [] };
-    await this.passwordReset.executeRequest(ctx, {
+    return this.passwordReset.executeRequest(ctx, {
       email: body.email,
       phoneE164: body.phoneE164,
     });
-    return { ok: true };
+  }
+
+  /**
+   * État de validation d'un lien demandé sur un autre appareil.
+   *
+   * L'identifiant est aléatoire et limité à un booléen; les identifiants
+   * inconnus et connus non vérifiés ont exactement la même réponse.
+   */
+  @Public()
+  @Post('verification-link/status')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Consulter la validation d’un lien sur un autre appareil',
+    description:
+      'Retourne uniquement un booléen pour le watchId opaque émis avec la demande de code. Ne révèle aucun détail de compte.',
+  })
+  @ApiBody({ type: AuthVerificationLinkStatusRequest })
+  @ApiResponse({ status: 200, type: AuthVerificationLinkStatusResponse })
+  async verificationLinkStatusEndpoint(
+    @Body(new ZodValidationPipe(AuthVerificationLinkStatusSchema))
+    body: AuthVerificationLinkStatusBody,
+  ): Promise<AuthVerificationLinkStatusResponse> {
+    return { verified: await this.linkWatch.isVerified(body.watchId) };
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -726,11 +858,13 @@ export class AuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Renvoie un nouveau code OTP `password_reset` sans refaire l'étape 1
-   * (`/password-reset/request`).
+   * Renvoie un nouveau code OTP sans refaire l'étape 1
+   * (`/password-reset/request`). Le code sert à vérifier le contact
+   * pour un compte en attente, ou à réinitialiser le mot de passe si
+   * le compte est actif et le contact vérifié.
    *
    * **Anti-énumération STRICTE** — retourne TOUJOURS
-   * `{ ok: true, resendAvailableAt }` (200), que le compte existe ou
+   * `{ ok: true, challengeExpiresAt, resendAvailableAt }` (200), que le compte existe ou
    * non ET qu'un challenge actif existe ou non. Cohérent avec
    * `POST /password-reset/request` (même philosophie).
    *
@@ -738,12 +872,11 @@ export class AuthController {
    *    sous-entendrait que le compte existe. Afficher « Si un compte
    *    existe… » (même message que l'étape 1).
    *
-   * ⚠️ **Cooldown 60 s** — 429 `auth.resend_too_early` si trop tôt.
-   *    Note : le 429 révèle indirectement l'existence du compte, mais
-   *    c'est un faux positif accepté (le coût pour l'attaquant est
-   *    trop élevé pour une énumération efficace).
+   * ⚠️ **Cooldown 60 s silencieux** — si le délai n'est pas écoulé,
+   *    aucune nouvelle émission n'a lieu, mais la réponse reste
+   *    identique afin de ne pas révéler l'existence du compte.
    *
-   * ⚠️ **Ancien challenge invalidé** — le NOUVEAU code envoyé par
+   * ⚠️ **Ancien challenge invalidé** — le nouveau code mis en file pour
    *    email/SMS remplace l'ancien.
    */
   @Public()
@@ -753,10 +886,10 @@ export class AuthController {
     summary: 'Renvoyer un code de reset de mot de passe',
     description:
       'Étape 1bis du flow password-reset. Redemande un nouveau code ' +
-      'OTP `password_reset` pour un contact déjà en attente. ' +
+      'OTP pour vérifier un compte en attente ou réinitialiser le mot de passe d’un compte actif. ' +
       '**Anti-énumération stricte** : 200 même si le compte est ' +
-      'inconnu ou qu’aucun challenge actif n’existe. Rate-limited : ' +
-      '429 `auth.resend_too_early` si trop tôt. Ancien challenge ' +
+      'inconnu ou qu’aucun challenge actif n’existe. Le cooldown de ' +
+      '60 s est silencieux. Ancien challenge ' +
       'invalidé — seul le nouveau code est valide.',
   })
   @ApiBody({ type: PasswordResetResendRequest })
@@ -764,18 +897,14 @@ export class AuthController {
     status: 200,
     type: PasswordResetResendResponse,
     description:
-      'Requête acceptée (code envoyé SI le compte existe + challenge ' +
-      'actif). `resendAvailableAt` (ISO 8601) pour pilote le countdown ' +
+      'Réponse uniforme avec les échéances indicatives du code et du cooldown. Une demande de livraison est enregistrée uniquement si le ' +
+      'compte est éligible et le cooldown écoulé. `resendAvailableAt` ' +
+      '(ISO 8601) pilote le countdown ' +
       'du bouton « Renvoyer ».',
   })
   @ApiResponse({
     status: 400,
     description: 'XOR `email` / `phoneE164` non respecté (validation Zod).',
-  })
-  @ApiResponse({
-    status: 429,
-    description:
-      'Un renvoi a eu lieu il y a moins de 60 s (`auth.resend_too_early`).',
   })
   async passwordResetResendEndpoint(
     @Body(new ZodValidationPipe(PasswordResetResendSchema))
@@ -883,6 +1012,196 @@ export class AuthController {
     return this.passwordReset.executeVerifyCode(ctx, body);
   }
 
+  @Public()
+  @Post('password-reset/verify-link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Valider un lien de réinitialisation signé',
+    description:
+      'Consomme le challenge password_reset lié au jeton et retourne le resetToken de l’étape finale.',
+  })
+  @ApiBody({ type: AuthVerificationLinkRequest })
+  @ApiResponse({ status: 200, type: PasswordResetVerifyCodeResponse })
+  @ApiResponse({
+    status: 400,
+    description: 'Lien invalide, expiré ou déjà utilisé.',
+  })
+  async passwordResetVerifyLinkEndpoint(
+    @Body(new ZodValidationPipe(AuthVerificationLinkSchema))
+    body: AuthVerificationLinkBody,
+  ): Promise<PasswordResetVerifyCodeResponse> {
+    const ctx: TenantContext = { userId: null, organizationIds: [] };
+    return this.passwordReset.executeVerifyLink(ctx, body.token);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CONTACT CHANGE — flow public (clic depuis le mail)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * **Étape 2 (Mode B)** — vérifie le `changeToken` cliqué depuis le
+   * mail de vérification. **`@Public()` — pas de session requise.**
+   *
+   * **Cas d'usage** — l'utilisateur reçoit un mail de vérification
+   * sur son NOUVEAU contact (`email-change-verify` si email, SMS si
+   * téléphone). Il clique le lien `{{verifyUrl}}` du mail, qui pointe
+   * sur une page frontend `/{locale}/me/security/{email|phone}/verify?token=…`.
+   * La page frontend appelle CET endpoint avec le token.
+   *
+   * **Séquence backend** :
+   *   1. Vérifie le `changeToken` HMAC (TTL 15 min — aligné sur le
+   *      challenge).
+   *   2. Consomme le challenge de manière atomique
+   *      (`challenges.consumeIfActive()` — race-safe).
+   *   3. Charge `channel` + `target` du challenge consommé.
+   *   4. UPDATE `users.email` / `users.phone_e164`.
+   *   5. Révoque **TOUTES** les sessions (`revokeAllForUser`) — le
+   *      device qui clique n'est PAS authentifié, toutes les sessions
+   *      sont suspectes. Le user devra re-login.
+   *   6. Envoie un mail de confirmation à l'ancien contact (best-effort).
+   *   7. Retourne `{ ok, channel, newValue, changedAt }`.
+   *
+   * ⚠️ **Pourquoi `@Public()` ?** — le user peut cliquer depuis un
+   *    téléphone où il n'est pas connecté (lecteur mail mobile), un
+   *    ordinateur partagé, ou l'appareil d'un proche. Le token HMAC
+   *    signé (TTL 15 min, `purpose='contact_change_verify'`) est la
+   *    preuve d'identité. Aucune session requise.
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un rejeu du même token échoue
+   *    avec `auth.challenge_invalid` (le challenge est `consumed_at
+   *    IS NOT NULL`). Le user doit refaire une demande
+   *    (`/me/contact-change/request`).
+   *
+   * ⚠️ **Révocation TOTALE des sessions** (contrairement au Mode A
+   *    qui préserve la session courante) — cohérent : en Mode B le
+   *    user n'est pas authentifié sur ce device, donc la "session
+   *    courante" à préserver n'existe pas. Toutes les sessions sont
+   *    suspectes (compromission potentielle).
+   *
+   * ⚠️ **Anti-énumération** — toutes les erreurs de token (invalide,
+   *    expiré, purpose incorrect) renvoient `auth.change_token_invalid`.
+   *    Toutes les erreurs de challenge (consommé, expiré, mismatch
+   *    channel) renvoient `auth.challenge_invalid`. Pas de fuite.
+   */
+  @Post('contact-change/verify')
+  @Public()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Vérifier le token de changement de contact (mode public)',
+    description:
+      'Étape 2 du flow de changement de contact — mode token (clic ' +
+      'depuis le mail). Vérifie le `changeToken` HMAC reçu dans le ' +
+      'lien `{{verifyUrl}}`, consomme le challenge, applique le ' +
+      'changement ET révoque TOUTES les sessions de l’utilisateur. ' +
+      'Endpoint `@Public()` — aucune session requise (le token est la ' +
+      'preuve d’identité). Pour le mode saisie manuelle du code, voir ' +
+      '`POST /v1/me/contact-change/verify`.',
+  })
+  @ApiBody({ type: VerifyContactChangeRequest })
+  @ApiResponse({
+    status: 200,
+    type: VerifyContactChangeResponse,
+    description:
+      'Changement appliqué, toutes les sessions révoquées, mail de ' +
+      'confirmation envoyé à l’ancien contact (best-effort).',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      '`auth.change_token_invalid` (token invalide / expiré / purpose ' +
+      'incorrect) · `auth.challenge_invalid` (challenge consommé / ' +
+      'expiré / mismatch channel) · `auth.contact_value_missing` ' +
+      '(body incohérent — `code` et `changeToken` envoyés ensemble).',
+  })
+  async contactChangeVerifyByTokenEndpoint(
+    @Body(new ZodValidationPipe(VerifyContactChangeSchema))
+    body: VerifyContactChangeBody,
+  ): Promise<VerifyContactChangeResponse> {
+    return this.verifyContactChange.verifyWithToken(body);
+  }
+
+  /**
+   * **Annulation** d'un changement de contact en attente — clic sur
+   * le lien `{{cancelUrl}}` du mail de notification à l'ANCIEN
+   * contact. **`@Public()` — pas de session requise.**
+   *
+   * **Cas d'usage** — l'utilisateur légitime reçoit un mail
+   * (`email-change-notify` / `phone-change-notify`) sur son ANCIEN
+   * email, disant « un changement est en cours ». Il clique « Annuler
+   * le changement » pour bloquer une tentative d'attaque (session
+   * volée, malware, XSS).
+   *
+   * **Séquence backend** :
+   *   1. Vérifie le `cancelToken` HMAC (TTL 24 h — plus long que le
+   *      change token car le user peut ouvrir le mail tard).
+   *   2. Consomme le challenge de manière atomique
+   *      (`challenges.consumeIfActive()` — race-safe).
+   *   3. Si challenge déjà consommé/expiré/inexistant →
+   *      `{ cancelled: false }` (idempotent, pas d'erreur).
+   *   4. Sinon → `{ cancelled: true }`.
+   *
+   * ⚠️ **Idempotence stricte** — rejeu du même token OU clic après
+   *    expiration renvoie `cancelled: false` (200 OK). L'utilisateur
+   *    ne doit PAS voir d'erreur pour une annulation déjà effective
+   *    ou une fenêtre expirée.
+   *
+   * ⚠️ **Race-safe** — UPDATE atomique
+   *    (`WHERE consumed_at IS NULL AND expires_at > now()`). Un
+   *    concurrent `cancel` + `verify` → un seul réussit. Si `verify`
+   *    gagne, l'utilisateur voit `cancelled: false` (change effectué
+   *    — qu'il peut contester via support). Si `cancel` gagne, le
+   *    `verify` ultérieur échouera avec `auth.challenge_invalid`.
+   *
+   * ⚠️ **GET vs POST** — le lien dans l'email est un `GET` (page de
+   *    confirmation frontend `/{locale}/contact-change/cancel?token=…`).
+   *    L'annulation RÉELLE est ce `POST` — pour éviter que les
+   *    prefetchers email (Gmail, Outlook) ne déclenchent
+   *    l'annulation sur simple ouverture du mail. Le frontend :
+   *      1. `GET` → page de confirmation avec bouton.
+   *      2. Clic → `POST` (cet endpoint).
+   *      3. Succès → page « Changement annulé ».
+   *
+   * ⚠️ **Pas de notification post-annulation** — le user qui vient
+   *    d'annuler SAIT qu'il a annulé (page de confirmation). Un mail
+   *    supplémentaire serait du bruit. V2 possible : notifier le
+   *    DEMANDEUR (attaquant présumé) — non implémenté V1.
+   */
+  @Post('contact-change/cancel')
+  @Public()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Annuler un changement de contact en attente (mode public)',
+    description:
+      'Annule un changement de contact en attente identifié par le ' +
+      '`cancelToken` HMAC reçu dans le lien `{{cancelUrl}}` du mail de ' +
+      'notification à l’ancien contact. **Idempotent** — un rejeu ou ' +
+      'un clic après expiration renvoie `cancelled: false` (pas ' +
+      'd’erreur). Endpoint `@Public()` — aucune session requise ' +
+      '(le token signé, TTL 24 h, est la preuve).',
+  })
+  @ApiBody({ type: CancelContactChangeRequest })
+  @ApiResponse({
+    status: 200,
+    type: CancelContactChangeResponse,
+    description:
+      '`cancelled: true` si un changement en attente a été annulé, ' +
+      '`cancelled: false` si aucun changement n’était en attente ' +
+      '(déjà confirmé, déjà annulé, ou expiré — idempotent).',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      '`auth.cancel_token_invalid` (token invalide / expiré / purpose ' +
+      'incorrect). **Seul cas d’erreur** — tous les autres cas ' +
+      'renvoient 200 (idempotent).',
+  })
+  async contactChangeCancelEndpoint(
+    @Body(new ZodValidationPipe(CancelContactChangeSchema))
+    body: CancelContactChangeBody,
+  ): Promise<CancelContactChangeResponse> {
+    return this.cancelContactChange.execute(body);
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // POST /v1/auth/mfa/challenge
   // ══════════════════════════════════════════════════════════════════════════
@@ -901,6 +1220,14 @@ export class AuthController {
   @Public()
   @Post('mfa/challenge')
   @HttpCode(HttpStatus.OK)
+  @ApiHeader({
+    name: 'X-Device-Id',
+    required: false,
+    description:
+      'UUID opaque du navigateur, transmis par le BFF pour reconnaître ' +
+      'les appareils web. Ne constitue pas une preuve d’authentification.',
+    schema: { type: 'string', format: 'uuid' },
+  })
   @ApiOperation({
     summary: 'Second facteur (TOTP ou recovery code)',
     description:
@@ -916,6 +1243,12 @@ export class AuthController {
   @ApiResponse({
     status: 400,
     description: 'Ni `totpCode` ni `recoveryCode` fourni.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Limite de 10 appareils atteinte (`auth.device_limit_reached`). ' +
+      'Connectez-vous depuis un appareil déjà connu pour en révoquer un.',
   })
   @ApiResponse({
     status: 401,
@@ -936,7 +1269,7 @@ export class AuthController {
       recoveryCode: body.recoveryCode,
       ipAddress: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
-      deviceId: null,
+      deviceId: getDeviceIdHeader(req),
       ttlSeconds: this.sessionTtlSeconds,
     });
 
@@ -944,7 +1277,7 @@ export class AuthController {
       httpOnly: true,
       secure: this.cookieSecure,
       sameSite: 'lax',
-      maxAge: this.sessionTtlSeconds * 1000,
+      maxAge: (this.sessionTtlSeconds + SESSION_REFRESH_GRACE_SECONDS) * 1000,
       path: '/',
     });
 
@@ -959,8 +1292,9 @@ export class AuthController {
    * Rafraîchit la session courante — rotation du token + extension
    * du TTL.
    *
-   * **Session requise** (pas de `@Public()`) — `SessionGuard` a déjà
-   * validé le cookie et posé `ctx.userId` + `ctx.sessionId`.
+   * **Session requise** (pas de `@Public()`) — `SessionGuard` valide le
+   * cookie, y compris pendant la fenêtre de grâce de 7 jours, et pose
+   * `ctx.userId` + `ctx.sessionId`. Les sessions révoquées restent refusées.
    *
    * ⚠️ **Rotation du token** — l'ancien `guc_session` devient invalide.
    *    Le client DOIT utiliser le nouveau cookie (retourné dans
@@ -978,14 +1312,15 @@ export class AuthController {
    *    n'appeler `refresh` qu'UNE fois par cycle.
    */
   @Post('refresh')
+  @SetMetadata(ALLOW_EXPIRED_SESSION_REFRESH_KEY, true)
   @HttpCode(HttpStatus.OK)
   @ApiCookieAuth('sessionCookie')
   @ApiOperation({
     summary: 'Rafraîchir la session',
     description:
       'Prolonge la durée de vie de la session en ROTANT le token. ' +
-      'L’ancien cookie `guc_session` devient invalide. Session ' +
-      'requise — `SessionGuard` doit avoir validé le cookie.',
+      'L’ancien cookie `guc_session` devient invalide. Une session ' +
+      'expirée peut être récupérée pendant 7 jours si elle n’a pas été révoquée.',
   })
   @ApiResponse({
     status: 200,
@@ -995,8 +1330,8 @@ export class AuthController {
   @ApiResponse({
     status: 401,
     description:
-      'Session absente ou expirée (`auth.session_required`). ' +
-      'Le client doit se reconnecter.',
+      'Session absente, révoquée, expirée au-delà de la grâce de 7 jours, ' +
+      'ou compte inactif (`auth.session_required`).',
   })
   async refreshEndpoint(
     @CurrentContext() ctx: RequestContext,
@@ -1011,7 +1346,7 @@ export class AuthController {
       httpOnly: true,
       secure: this.cookieSecure,
       sameSite: 'lax',
-      maxAge: this.sessionTtlSeconds * 1000,
+      maxAge: (this.sessionTtlSeconds + SESSION_REFRESH_GRACE_SECONDS) * 1000,
       path: '/',
     });
 

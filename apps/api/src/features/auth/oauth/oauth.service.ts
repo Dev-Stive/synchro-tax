@@ -226,6 +226,7 @@ export class OAuthService {
     _ctx: TenantContext,
     provider: OAuthProvider,
     query: OAuthAuthorizationQuery,
+    clientDeviceId: string | null = null,
   ): Promise<OAuthAuthorizationResponse> {
     // ── 1. Fail-fast config OAuth global ──────────────────────────────
     this.assertOAuthEnabled();
@@ -261,6 +262,7 @@ export class OAuthService {
     const state = await this.state.buildState({
       flow: 'login',
       ...(query.org ? { orgSlug: query.org } : {}),
+      clientDeviceId,
     });
 
     // ── 5. Build URL d'autorisation (dépend du provider) ──────────────

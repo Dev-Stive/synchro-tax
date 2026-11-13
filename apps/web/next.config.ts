@@ -48,6 +48,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com' },
       { protocol: 'https', hostname: new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname },
+      { protocol: 'https', hostname: 'www.google.com', pathname: '/s2/favicons' },
+      { protocol: 'https', hostname: '*.supabase.co', pathname: '/storage/**' },
     ],
   },
 };

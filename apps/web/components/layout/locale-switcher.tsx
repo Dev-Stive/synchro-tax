@@ -1,110 +1,82 @@
 /**
- * Rôle : **Sélecteur de langue unifié** — remplace l'ancienne paire
- * `locale-switcher.tsx` + `mobile-language-switcher.tsx`. Un seul
- * composant exporte **2 entrées** :
+ * Rôle : **Sélecteur de langue standalone** — 4 variants pour tous
+ * les contextes UI (header, footer, settings). **La navigation
+ * inline du menu utilisateur est gérée dans `<UserMenu>`**
  *
- *   1. **`<LocaleSwitcher />`** — composant standalone avec 4 variants
- *      (`dropdown` / `compact` / `inline` / `pills`). Utilisé dans le
- *      header public, l'`app-header` desktop, la `public-site-header`.
+ * **4 variants** :
  *
- *   2. **`<LocaleSwitcherMenuItem />`** — rendu comme **sub-menu**
- *      d'un `<DropdownMenu>` parent. Utilisé dans les menus mobiles
- *      (`app-header` mobile dropdown, `public-site-header` mobile
- *      dropdown) : la langue devient une option de navigation dans
- *      le menu principal, avec navigation vers la sous-liste puis
- *      retour automatique au menu parent via le comportement natif
- *      `<DropdownMenuSub>`.
+ *   1. **`dropdown`** (défaut) — trigger `flag + CODE + chevron`,
+ *      ouvre un `<Popover>` avec `<Command>` (recherche + liste).
+ *      Option active avec checkmark.
  *
- * **4 variants pour `<LocaleSwitcher />`** :
+ *   2. **`compact`** — trigger `flag + chevron` (dense). Usage :
+ *      sidebar repliée, header dense.
  *
- *   1. **`dropdown`** (défaut) — trigger `flag + CODE + chevron` (h-9),
- *      ouvre un `<Popover>` avec `<Command>` (recherche + liste
- *      scrollable). L'option active porte un checkmark.
- *
- *   2. **`compact`** — trigger `flag + chevron` uniquement (h-8, dense),
- *      même Popover/Command. Usage : sidebar repliée, header dense.
- *
- *   3. **`inline`** — chips `FR | EN | ES | …` en ligne, PAS de
- *      dropdown. `<Link>` directs avec `locale={code}`. Chips actifs
- *      en `bg-primary text-primary-foreground`.
+ *   3. **`inline`** — chips `FR | EN | ES | …` en ligne, `<Link>`
+ *      directs. Chips actifs `bg-primary text-primary-foreground`.
  *
  *   4. **`pills`** — pills `flag + label natif` en ligne. Même
- *      principe que `inline` mais plus expressif visuellement
- *      (utilise l'espace horizontal). Usage : footer, page settings.
+ *      principe que `inline` mais plus expressif (footer, settings).
  *
- * ⚠️ **Suppression de `mobile-language-switcher.tsx`** — l'ancien
- *    composant (2 exports `DesktopLanguageSwitcher` /
- *    `MobileLanguageSwitcher`) est DÉPRÉCIÉ. Tous les consommateurs
- *    doivent migrer vers :
- *      - `<LocaleSwitcher variant="dropdown" />` (remplace `Desktop…`) ;
- *      - `<LocaleSwitcherMenuItem />` INSIDE un `<DropdownMenuContent>`
- *        parent (remplace `Mobile…`).
+ * ⚠️ **Distinct de `<UserMenu>`'s inline locale navigation** — ce
+ *    composant est pour un accès RAPIDE (header, footer). `<UserMenu>`
+ *    fait sa propre navigation pour rester DANS le menu ouvert. Les
+ *    deux coexistent (accessibilité + ergonomie).
  *
- * ⚠️ **Chevron indicateur** — le trigger des variants `dropdown` et
- *    `compact` porte un `<ChevronDownIcon className="size-3 opacity-60" />`,
- *    aligné sur `<PhoneInput>` (`components/form/phone-input.tsx`).
- *    Signale visuellement l'ouverture d'une liste. Ne PAS omettre.
+ *    ⚠️ **Recommandation header** — retirer `<LocaleSwitcher>` du
+ *    header (déjà dans `<UserMenu>`). Garder `<ThemeToggle>` du
+ *    header pour l'accessibilité rapide.
  *
- * ⚠️ **Drapeaux emoji — pas d'images** — `LOCALES[locale].flag` contient
- *    un emoji (`'🇫🇷'`). Aucun asset SVG, aucune requête réseau. Rendu
- *    dans un `<span aria-hidden>` — le nom natif du label porte
- *    l'information accessible.
+ * ⚠️ **Switch locale = `<Link locale={code}>`** — `usePathname()`
+ *    (next-intl) retourne le path SANS préfixe locale, donc
+ *    `<Link locale="en">` navigue vers `/en/...` sans perdre la
+ *    page. Un `router.replace(pathname)` brut atterrirait sur 404
+ *    (préfixe locale absent).
  *
- * ⚠️ **Switch locale = `<Link locale={code} href={pathname}>`** —
- *    `usePathname()` (next-intl) retourne le path SANS préfixe locale
- *    (`/o/abc/invoices`), donc `<Link locale="en">` navigue vers
- *    `/en/o/abc/invoices` **sans perdre la page courante**. Si on
- *    utilisait `router.replace(pathname)` avec pathname brut, on
- *    atterrirait sur une 404 (préfixe locale absent).
+ * ⚠️ **Preserve query string** — les pages auth portent parfois
+ *    `?error=`, `?token=`, `?email=`. Le changement de langue
+ *    préserve ces paramètres (`router.replace(`${pathname}${search}`)`).
  *
- * ⚠️ **`<DropdownMenuSub>` — comportement back natif** — quand le
- *    `LocaleSwitcherMenuItem` est placé dans un `<DropdownMenuContent>`
- *    parent, shadcn fournit AUTOMATIQUEMENT :
- *      - ouverture de la sous-liste au clic ;
- *      - bouton back (chevron) sur les sous-items ;
- *      - clavier (`ArrowRight` pour entrer, `ArrowLeft` pour sortir).
- *    Ne PAS réimplémenter — juste composer `DropdownMenuSub` +
- *    `DropdownMenuSubTrigger` + `DropdownMenuSubContent`.
+ * ⚠️ **Drapeaux emoji** — `LOCALES[locale].flag` = emoji (`'🇫🇷'`).
+ *    Aucun asset SVG, aucune requête réseau. Rendu `<span aria-hidden>`
+ *    — le label natif porte l'information accessible.
  *
- * ⚠️ **Recherche — `Command` filtrage natif** — `CommandInput`
- *    filtre côté client (fuzzy match sur `value`). On passe
- *    `value={`${code} ${nativeLabel} ${label}`}` sur chaque
- *    `CommandItem` pour matcher code ISO, nom natif ET nom français
- *    (ex. taper « arabe » trouve « العربية »).
+ * ⚠️ **Recherche `Command`** — filtre client fuzzy sur
+ *    `value={`${code} ${label} ${nativeLabel}`}` (taper « arabe »
+ *    trouve `العربية`).
  *
- * ⚠️ **SSR-safe** — `useLocale()` retourne la locale serveur au
- *    premier rendu (pas de mismatch). `usePathname()` retourne le
- *    path sans préfixe. Aucun accès `window` / `document`.
+ * ⚠️ **SSR-safe** — `useLocale()` + `usePathname()` disponibles au
+ *    premier render (pas de mismatch). `window.location.search` lu
+ *    uniquement dans le handler de clic (client).
  *
  * Dépend de :
  *   - `next-intl` (`useLocale`, `useTranslations`)
- *   - `@/i18n/navigation` (`Link`, `usePathname`)
+ *   - `react` (`useState`, `MouseEvent`)
+ *   - `@/i18n/navigation` (`Link`, `usePathname`, `useRouter`)
  *   - `@/i18n/routing` (`routing`, `Locale`)
  *   - `@/lib/constants/config` (`LOCALES`)
- *   - `@workspace/ui/components/{button,command,dropdown-menu,popover}`
- *   - `@hugeicons/core-free-icons` (`ChevronDownIcon`,
- *     `CheckmarkIcon`, `LanguageCircleIcon`)
+ *   - `@workspace/ui/components/{button,command,popover}`
+ *   - `@hugeicons/core-free-icons` (`Checkmark`, `ChevronDownIcon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
- *   - `components/layout/public-site-header.tsx` — `<LocaleSwitcher variant="dropdown" />` (desktop), `<LocaleSwitcherMenuItem />` dans le Sheet mobile
- *   - `components/layout/app-header.tsx` — `<LocaleSwitcher variant="compact" />`
+ *   - `components/layout/public-site-header.tsx` — `<LocaleSwitcher variant="dropdown" />`
  *   - `components/layout/app-footer.tsx` — `<LocaleSwitcher variant="pills" />`
- *   - `app/[locale]/settings/preferences/page.tsx` — `<LocaleSwitcher variant="pills" />`
+ *   - `app/[locale]/(app)/me/preferences/page.tsx` — `<LocaleSwitcher variant="pills" />`
  *
  * Migrations d'origine : aucune (composant de présentation pur).
  */
 
 'use client';
 
-import { useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useState, type MouseEvent } from 'react';
+import { useLocale } from 'next-intl';
 
-import { Checkmark, ChevronDownIcon, LanguageCircleIcon } from '@hugeicons/core-free-icons';
+import { Checkmark, ChevronDownIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
-import { Link, usePathname } from '@/i18n/navigation';
+import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { routing, type Locale } from '@/i18n/routing';
 import { LOCALES } from '@/lib/constants/config';
 import { Button } from '@workspace/ui/components/button';
@@ -116,12 +88,6 @@ import {
   CommandItem,
   CommandList,
 } from '@workspace/ui/components/command';
-import {
-  DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from '@workspace/ui/components/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@workspace/ui/components/popover';
 import { cn } from '@workspace/ui/lib/utils';
 
@@ -133,125 +99,57 @@ import { cn } from '@workspace/ui/lib/utils';
  * Variante visuelle du sélecteur de langue.
  *
  *   - `'dropdown'` — trigger `flag + CODE + chevron` + Popover/Command ;
- *   - `'compact'` — trigger `flag + chevron` (dense) + Popover/Command ;
- *   - `'inline'` — chips `FR | EN | …` en ligne, Link directs ;
- *   - `'pills'` — pills `flag + label natif` en ligne, Link directs.
+ *   - `'compact'` — trigger `flag + chevron` (dense) ;
+ *   - `'inline'` — chips `FR | EN | …` en ligne ;
+ *   - `'pills'` — pills `flag + label natif` en ligne.
  */
 export type LocaleSwitcherVariant = 'dropdown' | 'compact' | 'inline' | 'pills';
 
 /**
- * Taille du trigger (variants `dropdown` et `compact` uniquement).
+ * Taille du trigger (variants `dropdown` et `compact`).
  */
 export type LocaleSwitcherSize = 'sm' | 'md' | 'lg';
 
 /**
- * Props du `<LocaleSwitcher />`.
+ * Props du `<LocaleSwitcher>`.
  */
 export interface LocaleSwitcherProps {
-  /**
-   * Variante visuelle (défaut `'dropdown'`).
-   */
+  /** Variante visuelle (défaut `'dropdown'`). */
   variant?: LocaleSwitcherVariant;
 
-  /**
-   * Taille du trigger (défaut `'md'`). Ignorée pour `inline` et `pills`.
-   */
+  /** Taille (défaut `'md'`). Ignorée pour `inline` / `pills`. */
   size?: LocaleSwitcherSize;
 
-  /**
-   * Alignement du Popover sur le trigger (défaut `'end'`).
-   * Ignoré pour `inline` / `pills`.
-   */
+  /** Alignement du Popover (défaut `'end'`). */
   align?: 'start' | 'center' | 'end';
 
-  /**
-   * Côté d'ouverture du Popover (défaut `'bottom'`).
-   * Ignoré pour `inline` / `pills`.
-   */
+  /** Côté d'ouverture (défaut `'bottom'`). */
   side?: 'top' | 'bottom' | 'left' | 'right';
 
-  /**
-   * Activer la recherche `Command` (défaut `true`).
-   *
-   * ⚠️ Ignoré pour `inline` / `pills`. `compact` et `dropdown`
-   *    affichent toujours la recherche si `true`. Passer `false`
-   *    pour une liste simple sans barre de recherche.
-   */
+  /** Activer la recherche `Command` (défaut `true`). */
   showSearch?: boolean;
 
-  /**
-   * Afficher le drapeau emoji (défaut `true`).
-   * Utile de le désactiver si l'environnement cible ne rend pas les
-   * emojis correctement (ex. vieux terminals, certains OS).
-   */
+  /** Afficher le drapeau emoji (défaut `true`). */
   showFlag?: boolean;
 
-  /**
-   * Afficher le nom natif à côté du drapeau (défaut `true`).
-   * Ignoré pour `compact` (affiche uniquement le drapeau) et
-   * `inline` (affiche uniquement le code).
-   */
+  /** Afficher le nom natif (défaut `true`). */
   showNativeLabel?: boolean;
 
-  /**
-   * Callback après changement de locale. Utile pour fermer un Sheet
-   * parent, tracker l'usage (`posthog.capture('locale_switch')`),
-   * etc. N'affecte PAS la navigation (qui passe par `<Link>`).
-   */
+  /** Callback après changement de locale. */
   onLocaleChange?: (next: Locale) => void;
 
-  /**
-   * Classe CSS additionnelle sur le conteneur racine.
-   */
+  /** Classe CSS additionnelle sur le conteneur. */
   className?: string;
 
-  /**
-   * Classe CSS additionnelle sur le trigger (variants `dropdown` /
-   * `compact`). Utile pour forcer `w-full` dans un Sheet / dialog.
-   */
+  /** Classe CSS additionnelle sur le trigger. */
   triggerClassName?: string;
-}
-
-/**
- * Props du `<LocaleSwitcherMenuItem />` — sub-menu dans un
- * `<DropdownMenu>` parent.
- */
-export interface LocaleSwitcherMenuItemProps {
-  /**
-   * Label affiché sur le `<DropdownMenuSubTrigger>`.
-   * Défaut : clé i18n `navigation.language` (« Langue »), avec
-   * fallback `'Langue'` si la clé est absente.
-   */
-  label?: string;
-
-  /**
-   * Afficher le drapeau dans la sous-liste (défaut `true`).
-   */
-  showFlag?: boolean;
-
-  /**
-   * Callback après changement de locale (avant fermeture du menu
-   * parent). Utile pour analytics.
-   */
-  onLocaleChange?: (next: Locale) => void;
-
-  /**
-   * Classe CSS additionnelle sur le `<DropdownMenuSubTrigger>`.
-   */
-  className?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
 // CONSTANTES INTERNES
 // ════════════════════════════════════════════════════════════════════════════
 
-/**
- * Mapping taille → classes de trigger.
- *
- * ⚠️ **Aligné sur les boutons shadcn** — `sm` : `h-8 px-2 text-xs`,
- *    `md` : `h-9 px-3 text-sm`, `lg` : `h-10 px-4 text-sm`. Le
- *    `font-medium` vient du `Button` par défaut.
- */
+/** Classes trigger (variants `dropdown` / `compact`). */
 const TRIGGER_SIZE_CLASSES: Record<LocaleSwitcherSize, string> = {
   sm: 'h-8 gap-1 rounded-md px-2 text-xs',
   md: 'h-9 gap-1.5 rounded-md px-3 text-sm',
@@ -259,7 +157,7 @@ const TRIGGER_SIZE_CLASSES: Record<LocaleSwitcherSize, string> = {
 };
 
 // ════════════════════════════════════════════════════════════════════════════
-// COMPOSANT PRINCIPAL — LocaleSwitcher
+// COMPOSANT
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
@@ -300,8 +198,19 @@ export function LocaleSwitcher({
   const currentLocale = useLocale() as Locale;
   const current = LOCALES[currentLocale];
   const pathname = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
 
-  // ── Variants inline / pills — Link directs, pas de dropdown ────────
+  const handleLocaleLinkClick = (event: MouseEvent<HTMLAnchorElement>, code: Locale) => {
+    onLocaleChange?.(code);
+    const search = window.location.search;
+    if (!search) return;
+
+    event.preventDefault();
+    router.replace(`${pathname}${search}`, { locale: code });
+  };
+
+  // ── Variants inline / pills — Link directs ─────────────────────────
   if (variant === 'inline' || variant === 'pills') {
     const isPills = variant === 'pills';
     return (
@@ -318,7 +227,7 @@ export function LocaleSwitcher({
               key={code}
               href={pathname}
               locale={code}
-              onClick={() => onLocaleChange?.(code)}
+              onClick={(event) => handleLocaleLinkClick(event, code)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'inline-flex items-center gap-1.5 transition-colors',
@@ -343,9 +252,8 @@ export function LocaleSwitcher({
     );
   }
 
-  // ── Variants dropdown / compact — Popover + Command ───────────────
+  // ── Variants dropdown / compact — Popover + Command ────────────────
   const isCompact = variant === 'compact';
-  const [open, setOpen] = useState(false);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -356,7 +264,7 @@ export function LocaleSwitcher({
             variant="ghost"
             size="sm"
             aria-label={`Changer de langue (actuelle : ${current.nativeLabel})`}
-            className={cn(TRIGGER_SIZE_CLASSES[size], 'font-medium', triggerClassName)}
+            className={cn(TRIGGER_SIZE_CLASSES[size], 'rounded-full font-medium', triggerClassName)}
           />
         }
       >
@@ -378,13 +286,15 @@ export function LocaleSwitcher({
                   <CommandItem
                     key={code}
                     value={`${code} ${info.label} ${info.nativeLabel}`}
-                    onSelect={() => {
-                      setOpen(false);
-                      onLocaleChange?.(code);
-                    }}
+                    onSelect={() => setOpen(false)}
                     asChild
                   >
-                    <Link href={pathname} locale={code} className="cursor-pointer">
+                    <Link
+                      href={pathname}
+                      locale={code}
+                      onClick={(event) => handleLocaleLinkClick(event, code)}
+                      className="cursor-pointer"
+                    >
                       {showFlag && (
                         <span aria-hidden className="text-base leading-none">
                           {info.flag}
@@ -416,100 +326,3 @@ export function LocaleSwitcher({
 }
 
 LocaleSwitcher.displayName = 'LocaleSwitcher';
-
-// ════════════════════════════════════════════════════════════════════════════
-// COMPOSANT SECONDAIRE — LocaleSwitcherMenuItem
-// ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Sélecteur de langue comme **sub-menu** d'un `<DropdownMenu>` parent
- * (mobiles / menus denses).
- *
- * ⚠️ **Doit être rendu DANS un `<DropdownMenuContent>`** — shadcn
- *    fournit le comportement back natif (`DropdownMenuSub`).
- *
- * ⚠️ **Pas de Popover / Command** — le parent gère déjà l'overlay et
- *    la fermeture. Le sous-menu est une simple liste de
- *    `<DropdownMenuItem>` avec Link.
- *
- * @example Menu mobile (parent = DropdownMenu)
- *   ```tsx
- *   <DropdownMenu>
- *     <DropdownMenuTrigger asChild>
- *       <Button variant="ghost" size="icon">
- *         <MenuIcon />
- *       </Button>
- *     </DropdownMenuTrigger>
- *     <DropdownMenuContent align="end" className="w-56">
- *       <DropdownMenuItem asChild>
- *         <Link href="/me">Profil</Link>
- *       </DropdownMenuItem>
- *       <LocaleSwitcherMenuItem />
- *       <DropdownMenuSeparator />
- *       <DropdownMenuItem onClick={logout}>Déconnexion</DropdownMenuItem>
- *     </DropdownMenuContent>
- *   </DropdownMenu>
- *   ```
- */
-export function LocaleSwitcherMenuItem({
-  label,
-  showFlag = true,
-  onLocaleChange,
-  className,
-}: LocaleSwitcherMenuItemProps) {
-  const t = useTranslations('navigation');
-  const currentLocale = useLocale() as Locale;
-  const pathname = usePathname();
-
-  // Fallback si la clé i18n est absente (preview / dev)
-  let displayLabel = label;
-  if (!displayLabel) {
-    try {
-      displayLabel = t('language');
-    } catch {
-      displayLabel = 'Langue';
-    }
-  }
-
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger className={cn('gap-2', className)}>
-        <HugeiconsIcon icon={LanguageCircleIcon} className="size-4" aria-hidden />
-        <span>{displayLabel}</span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-56">
-        {routing.locales.map((code) => {
-          const info = LOCALES[code];
-          const isActive = code === currentLocale;
-          return (
-            <DropdownMenuItem key={code}>
-              <Link
-                href={pathname}
-                locale={code}
-                onClick={() => onLocaleChange?.(code)}
-                aria-current={isActive ? 'page' : undefined}
-                className="cursor-pointer"
-              >
-                {showFlag && (
-                  <span aria-hidden className="text-base leading-none">
-                    {info.flag}
-                  </span>
-                )}
-                <span className="flex-1 truncate">{info.nativeLabel}</span>
-                {isActive && (
-                  <HugeiconsIcon
-                    icon={Checkmark}
-                    className="text-primary size-4 shrink-0"
-                    aria-hidden
-                  />
-                )}
-              </Link>
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
-  );
-}
-
-LocaleSwitcherMenuItem.displayName = 'LocaleSwitcherMenuItem';

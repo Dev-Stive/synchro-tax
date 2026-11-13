@@ -1,8 +1,8 @@
 /**
  * Rôle : **Helpers de vérification de permissions** — source UNIQUE de la
  * logique d'autorisation côté UI. Fonctions pures (`has*`), normalisation
- * (`toPermissionSet`), et helpers session-aware (`hasOrgPermission`,
- * `isStaffInOrg`…). **Jamais frontière de sécurité** — le vrai contrôle
+ * (`toPermissionSet`) et helpers d'appartenance (`isStaffInOrg`…).
+ * **Jamais frontière de sécurité** — le vrai contrôle
  * est fait côté backend (RLS PostgreSQL + guards NestJS).
  *
  * ⚠️ **Ne JAMAIS s'appuyer sur ces helpers pour l'autorisation réelle** —
@@ -20,19 +20,9 @@
  *    les orgs. Pour gater DANS une org (`/o/:orgId/…`), utiliser
  *    `getOrgPermissions(orgId)` (cached, filtré) et non la session.
  *
- * ⚠️ **`hasOrgPermission` — async + cached** — fait un appel backend si
- *    pas déjà en cache. Préférer `getOrgPermissions` + checks synchrones
- *    quand plusieurs permissions sont testées sur la même page :
- *
- *    ```ts
- *    const perms = await getOrgPermissions(orgId); // 1 fetch
- *    if (hasPermission(perms, PERMISSION.INVOICES_WRITE)) { … }
- *    if (hasPermission(perms, PERMISSION.INVOICES_ISSUE)) { … }
- *    ```
- *
  * Dépend de :
  *   - `@/lib/constants/permissions` (`PermissionCode`, `isPermission`)
- *   - `@/lib/auth/session` (`Session`, `getOrgPermissions`)
+ *   - `@/lib/auth/session` (`Session` — type uniquement)
  *
  * Utilisé par :
  *   - `components/common/permission-gate.tsx` — `<PermissionGate>`
@@ -46,7 +36,7 @@
 
 import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
 
-import { getOrgPermissions, type Session } from './session';
+import type { Session } from './session';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -130,45 +120,6 @@ export function hasAnyPermission(perms: PermissionSet, codes: readonly Permissio
  */
 export function hasAllPermissions(perms: PermissionSet, codes: readonly PermissionCode[]): boolean {
   return codes.every((c) => perms.has(c));
-}
-
-// ════════════════════════════════════════════════════════════════════════════
-// SESSION-AWARE HELPERS (async, cache)
-// ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Vérifie qu'une permission est accordée dans une organisation —
- * **fetch backend si pas déjà en cache**.
- *
- * ⚠️ **Async + cache** — utilise `getOrgPermissions` (cached par
- *    `(orgId, locale)`). Si la même page appelle `hasOrgPermission`
- *    pour 3 permissions, 3 appels → 1 seul HTTP (déduplication
- *    `React.cache`). Préférer la version synchrone quand plusieurs
- *    checks portent sur la même org :
- *
- *    ```ts
- *    const perms = await getOrgPermissions(orgId); // 1 fetch
- *    hasPermission(perms, PERMISSION.INVOICES_WRITE); // sync
- *    hasPermission(perms, PERMISSION.INVOICES_ISSUE); // sync
- *    ```
- *
- * @example Guard inline dans une Server Action
- *   ```ts
- *   'use server';
- *   export async function createInvoice(data: CreateInvoiceInput) {
- *     const ok = await hasOrgPermission(data.organizationId, PERMISSION.INVOICES_WRITE);
- *     if (!ok) throw new Error('Forbidden');
- *     return serverRequest('/v1/invoicing/invoices', { method: 'POST', body: data });
- *   }
- *   ```
- */
-export async function hasOrgPermission(
-  organizationId: string,
-  code: PermissionCode,
-  locale?: string,
-): Promise<boolean> {
-  const perms = await getOrgPermissions(organizationId, locale);
-  return perms.has(code);
 }
 
 // ════════════════════════════════════════════════════════════════════════════

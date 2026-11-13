@@ -27,7 +27,7 @@
  * ⚠️ **Clear session sur succès** — `useMfaChallenge.onSuccess`
  *    (option passée au hook) clear la session storage AVANT la
  *    redirection (le hook appelle `options.onSuccess` PUIS fait
- *    `setSession` + `router.push('/')`). Résultat : après un MFA
+ *    `setSession` + `router.push('/dashboard')`). Résultat : après un MFA
  *    réussi, un `router.back()` ne peut pas rejouer la page MFA
  *    (session absente → redirect `/login`).
  *
@@ -79,10 +79,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
-import type { FormErrorValue } from '@/components/form/form-error';
+import type { FormAlertValue } from '@/components/form/form-alert';
+import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import {
   MfaChallengeForm,
   type MfaChallengeFormValues,
@@ -147,6 +149,7 @@ export function MfaChallengeFlow({
   organization,
 }: MfaChallengeFlowProps) {
   const router = useRouter();
+  const transitionsT = useTranslations('common.authTransitions');
 
   // ── State ────────────────────────────────────────────────────────
   //
@@ -155,9 +158,10 @@ export function MfaChallengeFlow({
   //    immédiatement (pas de flash). Sinon, on attend le `useEffect`
   //    qui lit la session (SSR-safe).
   const [isReady, setIsReady] = useState<boolean>(Boolean(propToken));
-  const [error, setError] = useState<FormErrorValue>(null);
+  const [error, setError] = useState<FormAlertValue>(null);
   const [challengeToken, setChallengeToken] = useState<string>(propToken);
   const [challengeExpiresAt, setChallengeExpiresAt] = useState<string | undefined>('');
+  const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
 
   // ── Session guard (mount) ────────────────────────────────────────
   //
@@ -172,6 +176,7 @@ export function MfaChallengeFlow({
   useEffect(() => {
     const session = readChallengeSession('mfa-challenge');
     if (session) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setChallengeToken(session.challengeToken);
       setChallengeExpiresAt(session.expiresAt);
       setIsReady(true);
@@ -201,6 +206,10 @@ export function MfaChallengeFlow({
   const mfa = useMfaChallenge({
     onSuccess: () => {
       clearChallengeSession('mfa-challenge');
+      setTransitionMessage(transitionsT('loginSuccess'));
+    },
+    onRedirecting: () => {
+      setTransitionMessage(transitionsT('redirectingToSignIn'));
     },
     onInvalidCode: (apiError) => {
       setError(apiError);
@@ -236,6 +245,10 @@ export function MfaChallengeFlow({
         <p className="text-muted-foreground text-sm">Chargement…</p>
       </div>
     );
+  }
+
+  if (transitionMessage) {
+    return <FormTransitionStatus label={transitionMessage} />;
   }
 
   // ── Form ─────────────────────────────────────────────────────────

@@ -14,7 +14,7 @@
  *   4. Crée la `business_party` liant le user à l'org (`is_customer = true`,
  *      `signup_source = 'landing'`, `invited_by = null`).
  *   5. Retourne `RegisterForOrgResponse` — pas de session : le compte
- *      reste `pending_verification`. Le client doit `verify-contact`
+ *      reste `pending_verification`. Le client doit `verify`
  *      puis `login/:slug`.
  *
  * ⚠️ **Aucune connexion automatique** : pas de cookie posé. Le compte
@@ -48,11 +48,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { TenantContext } from '../../../database/tenant-context';
 import { BusinessPartiesRepository } from '../../accounting/business-parties/business-parties.repository';
 import { OrganizationsRepository } from '../../organizations/organizations/organizations.repository';
-import type {
-  RegisterBody,
-  RegisterForOrgResponse,
-  RegisterResponse,
-} from '../auth.dto';
+import type { RegisterBody, RegisterForOrgResponse } from '../auth.dto';
 import { RegisterUseCase } from './register.use-case';
 
 @Injectable()
@@ -131,7 +127,7 @@ export class RegisterForOrgUseCase {
 
     return {
       user: registered.user,
-      challenges: registered.challenges,
+      linkWatchIds: registered.linkWatchIds,
       organization: {
         id: org.id,
         slug: org.slug!,

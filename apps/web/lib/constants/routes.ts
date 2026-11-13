@@ -30,11 +30,9 @@
  *    et redirige vers `/{locale}/dashboard`. Voir
  *    `BFF.oauthCallbackRoute` et `authPaths.oauthCallback` ci-dessous.
  *
- * ⚠️ **Anomalie connue** — `me/users` et `me/user-sessions` existent
- *    dans le FS mais leur emplacement sémantique est incorrect (`users`
- *    devrait être sous `platform/`, `sessions` est déjà sous `me/`).
- *    Ces routes sont conservées telles quelles pour ne pas casser
- *    l'existant — refactor séparé à prévoir.
+ * Les routes self-service sont sous `/me`, les outils GUC réservés
+ * aux administrateurs sous `/admin`, et les ressources d'organisation
+ * sous `/o/:organizationId`.
  *
  * Dépend de :
  *   - rien (fichier pur de constantes)
@@ -91,6 +89,8 @@ export const authPaths = {
   resetPasswordConfirm: '/reset-password/confirm',
   /** Second facteur (TOTP ou recovery code). */
   mfa: '/mfa',
+  /** Reprise automatique d'une session expirée mais récupérable. */
+  sessionRecovery: '/session-recovery',
 
   /**
    * Landing OAuth — cible des redirections backend en cas d'erreur
@@ -102,6 +102,18 @@ export const authPaths = {
    *    via `useSearchParams()`. Exposé ici pour documentation.
    */
   oauthLinkLanding: '/login', // ← même route que `login`, params différents
+} as const;
+
+// ════════════════════════════════════════════════════════════════════════════
+// DASHBOARD — espace de travail (`[locale]/(app)/dashboard/*`)
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Routes du tableau de bord global, avant sélection d'une organisation. */
+export const dashboardPaths = {
+  /** Sélecteur principal des organisations accessibles par l'utilisateur. */
+  home: '/dashboard',
+  /** Création d'une nouvelle organisation. */
+  newOrganization: '/dashboard/new',
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -117,8 +129,18 @@ export const authPaths = {
  *    consentements, ses liens OAuth multi-orgs).
  */
 export const mePaths = {
+  /** Tableau de bord personnel et point d'entrée de l'espace utilisateur. */
+  home: '/me',
   /** Profil utilisateur (nom, email, téléphone, locale, avatar). */
   profile: '/me/profile',
+  /** Changement de l'adresse e-mail du compte. */
+  securityEmail: '/me/security/email',
+  /** Changement du numéro de téléphone du compte. */
+  securityPhone: '/me/security/phone',
+  /** Changement ou définition du mot de passe. */
+  securityPassword: '/me/security/password',
+  /** Enrôlement de l'authentification multifacteur. */
+  securityMfa: '/me/security/mfa',
   /** Sessions actives (révocation ciblée ou globale). */
   sessions: '/me/sessions',
   /** Appareils enregistrés (push notifications, révocation). */
@@ -133,8 +155,6 @@ export const mePaths = {
   notificationPreferences: '/me/notification-preferences',
   /** Historique d'envois notifications (email, SMS, push). */
   notificationDeliveries: '/me/notification-deliveries',
-  /** Organisations accessibles (staff + client + fournisseur). */
-  organizations: '/me/organizations',
   /** Préférences utilisateur (thème, locale, timezone). */
   preferences: '/me/preferences',
   /** Demandes RGPD (accès, export, effacement). */
@@ -154,17 +174,6 @@ export const mePaths = {
    *   - `DELETE /v1/auth/oauth/:provider/unlink` — retrait
    */
   oauthIdentities: '/me/oauth-identities',
-
-  // ── Anomalies legacy (ne pas retirer sans refactor) ──────────────────
-  /**
-   * @deprecated Emplacement incorrect — devrait être `platform/users`.
-   * Utiliser `platformPaths.users` (à créer en refactor).
-   */
-  usersLegacy: '/me/users',
-  /**
-   * @deprecated Doublon de `me/sessions` — probablement legacy.
-   */
-  userSessionsLegacy: '/me/user-sessions',
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -195,12 +204,13 @@ export function orgPaths(organizationId: string) {
     // ── Dashboard ──────────────────────────────────────────────────────
     dashboard: `${base}/dashboard`,
     settings: `${base}/settings`,
+    marketplaceSettings: `${base}/settings/marketplace`,
 
     // ── Comptabilité ───────────────────────────────────────────────────
     accounting: `${base}/accounting`,
-    accountingCategories: `${base}/accounting/categories`,
-    accountingEntries: `${base}/accounting/entries`,
-    accountingPeriods: `${base}/accounting/periods`,
+    accountingCategories: `${base}/accounting/accounting-categories`,
+    accountingEntries: `${base}/accounting/accounting-entries`,
+    accountingPeriods: `${base}/accounting/accounting-periods`,
     businessParties: `${base}/accounting/business-parties`,
 
     // ── Facturation ────────────────────────────────────────────────────
@@ -218,8 +228,8 @@ export function orgPaths(organizationId: string) {
 
     // ── Fiscalité ──────────────────────────────────────────────────────
     tax: `${base}/tax`,
-    taxObligations: `${base}/tax/obligations`,
-    taxCalculations: `${base}/tax/calculations`,
+    taxObligations: `${base}/tax/organization-obligations`,
+    taxCalculations: `${base}/tax/tax-calculations`,
 
     // ── Paiements ──────────────────────────────────────────────────────
     payments: `${base}/payments`,
@@ -253,7 +263,7 @@ export function orgPaths(organizationId: string) {
 
     // ── App Platform (add-ons) ─────────────────────────────────────────
     appPlatform: `${base}/app-platform`,
-    installedApps: `${base}/app-platform/installed-apps`,
+    installedApps: `${base}/app-platform/app-installations`,
 
     // ── Marketplace (NOUVEAU — arbre entier) ───────────────────────────
     //
@@ -310,68 +320,91 @@ export function orgPaths(organizationId: string) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// PLATFORM — pages administrateur GUC (`[locale]/(app)/platform/*`)
+// ADMIN — pages administrateur GUC (`[locale]/(app)/admin/*`)
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Routes du groupe `[locale]/(app)/platform/*` — outils réservés aux
- * `platform_admin` (via `PlatformRoleGuard`).
- *
- * ⚠️ **Anomalie connue** — `platform/users` N'EXISTE PAS (le FS a
- *    `me/users` à la place, ce qui est sémantiquement faux). Ce fichier
- *    documente `platform/users` comme la cible correcte, mais ne crée
- *    PAS la page (refactor séparé à prévoir).
+ * Routes du groupe `[locale]/(app)/admin/*` — outils réservés aux
+ * utilisateurs disposant d'un rôle plateforme actif.
  */
-export const platformPaths = {
+export const adminPaths = {
+  /** Tableau de bord général de l'administration GUC. */
+  home: '/admin',
   /** Organisations (listing, curation marketplace). */
-  organizations: '/platform/organizations',
-  organizationDetail: (id: string) => `/platform/organizations/${id}`,
-  /** Utilisateurs (listing, statut, anonymisation) — **À CRÉER**. */
-  users: '/platform/users',
-  userDetail: (id: string) => `/platform/users/${id}`,
+  organizations: '/admin/organizations',
+  organizationDetail: (id: string) => `/admin/organizations/${id}`,
+  /** Utilisateurs (listing, statut, anonymisation). */
+  users: '/admin/users',
+  userDetail: (id: string) => `/admin/users/${id}`,
+  userSessions: '/admin/user-sessions',
+  userConsents: '/admin/user-consents',
   /** Référentiels. */
-  reference: '/platform/reference',
-  referenceCountries: '/platform/reference/countries',
-  referenceCurrencies: '/platform/reference/currencies',
-  referenceLocales: '/platform/reference/locales',
-  referenceLocalesNew: '/platform/reference/locales/new',
-  referenceLocalesDetail: (id: string) => `/platform/reference/locales/${id}`,
-  referenceExchangeRates: '/platform/reference/exchange-rates',
-  referenceExchangeRatesNew: '/platform/reference/exchange-rates/new',
-  referenceExchangeRatesDetail: (id: string) => `/platform/reference/exchange-rates/${id}`,
-  referenceIdentifierSchemes: '/platform/reference/identifier-schemes',
-  referenceTaxAuthorities: '/platform/reference/tax-authorities',
-  referenceTaxCentres: '/platform/reference/tax-centres',
-  referenceTaxCentresNew: '/platform/reference/tax-centres/new',
-  referenceTaxCentresDetail: (id: string) => `/platform/reference/tax-centres/${id}`,
+  reference: '/admin/reference',
+  referenceCountries: '/admin/reference/countries',
+  referenceCurrencies: '/admin/reference/currencies',
+  referenceLocales: '/admin/reference/locales',
+  referenceLocalesNew: '/admin/reference/locales/new',
+  referenceLocalesDetail: (id: string) => `/admin/reference/locales/${id}`,
+  referenceExchangeRates: '/admin/reference/exchange-rates',
+  referenceExchangeRatesNew: '/admin/reference/exchange-rates/new',
+  referenceExchangeRatesDetail: (id: string) => `/admin/reference/exchange-rates/${id}`,
+  referenceIdentifierSchemes: '/admin/reference/identifier-schemes',
+  referenceTaxAuthorities: '/admin/reference/tax-authorities',
+  referenceTaxCentres: '/admin/reference/tax-centres',
+  referenceTaxCentresNew: '/admin/reference/tax-centres/new',
+  referenceTaxCentresDetail: (id: string) => `/admin/reference/tax-centres/${id}`,
   /** Access control (permissions, rôles, platform_role_assignments). */
-  accessControl: '/platform/access-control',
-  permissions: '/platform/access-control/permissions',
-  permissionNew: '/platform/access-control/permissions/new',
-  permissionDetail: (id: string) => `/platform/access-control/permissions/${id}`,
-  roles: '/platform/access-control/roles',
-  rolePermissions: '/platform/access-control/role-permissions',
-  platformRoleAssignments: '/platform/access-control/platform-role-assignments',
-  platformRoleAssignmentNew: '/platform/access-control/platform-role-assignments/new',
+  accessControl: '/admin/access-control',
+  permissions: '/admin/access-control/permissions',
+  permissionNew: '/admin/access-control/permissions/new',
+  permissionDetail: (id: string) => `/admin/access-control/permissions/${id}`,
+  roles: '/admin/access-control/roles',
+  rolePermissions: '/admin/access-control/role-permissions',
+  platformRoleAssignments: '/admin/access-control/platform-role-assignments',
+  platformRoleAssignmentNew: '/admin/access-control/platform-role-assignments/new',
   platformRoleAssignmentDetail: (id: string) =>
-    `/platform/access-control/platform-role-assignments/${id}`,
+    `/admin/access-control/platform-role-assignments/${id}`,
   /** Support (tickets masqués via `v_support_tickets_masked`). */
-  support: '/platform/support',
+  support: '/admin/support',
+  supportTickets: '/admin/support/support-tickets',
+  supportTicketMessages: '/admin/support/support-ticket-messages',
   /** Audit, anomalies, conformité. */
-  compliance: '/platform/compliance',
+  compliance: '/admin/compliance',
+  auditEvents: '/admin/compliance/audit-events',
+  retentionPolicies: '/admin/compliance/retention-policies',
   /** Intégrations plateforme (providers, connections, routes). */
-  integrations: '/platform/integrations',
+  integrations: '/admin/integrations',
+  integrationProviders: '/admin/integrations/integration-providers',
+  integrationCapabilityTypes: '/admin/integrations/integration-capability-types',
   /** Notifications plateforme (templates, deliveries). */
-  notifications: '/platform/notifications',
+  notifications: '/admin/notifications',
+  messageTemplates: '/admin/notifications/message-templates',
   /** App Platform (apps, installations, webhooks). */
-  appPlatform: '/platform/app-platform',
+  appPlatform: '/admin/app-platform',
+  appListings: '/admin/app-platform/app-listings',
+  extensionPoints: '/admin/app-platform/extension-points',
+  appPlans: '/admin/app-platform/app-plans',
+  appVersions: '/admin/app-platform/app-versions',
+  appCredentials: '/admin/app-platform/app-credentials',
+  apiScopes: '/admin/app-platform/api-scopes',
+  webhookTopics: '/admin/app-platform/webhook-topics',
+  apiRateLimitPolicies: '/admin/app-platform/api-rate-limit-policies',
   /** Comptabilité plateforme (audit entrées, plans). */
-  ledger: '/platform/ledger',
+  ledger: '/admin/ledger',
+  accountPlans: '/admin/ledger/account-plans',
   /** Paiements plateforme (providers, attempts). */
-  payments: '/platform/payments',
+  payments: '/admin/payments',
+  paymentProviders: '/admin/payments/payment-providers',
   /** Fiscalité plateforme (rules, rule sets). */
-  tax: '/platform/tax',
+  tax: '/admin/tax',
+  taxRules: '/admin/tax/tax-rules',
+  taxRegimes: '/admin/tax/tax-regimes',
+  taxRuleSets: '/admin/tax/tax-rule-sets',
+  taxObligationTypes: '/admin/tax/tax-obligation-types',
+  taxRuleTestCases: '/admin/tax/tax-rule-test-cases',
 } as const;
+
+export type AdminPath = (typeof adminPaths)[keyof typeof adminPaths];
 
 // ════════════════════════════════════════════════════════════════════════════
 // PUBLIC — pages accessibles SANS session (`[locale]/(public)/*` + `(portal)`)
@@ -453,6 +486,8 @@ export const BFF = {
     // ── MFA (2ᵉ facteur) ───────────────────────────────────────────────
     /** `POST /api/auth/mfa/challenge` — pose le cookie si challenge OK. */
     mfaChallenge: '/api/auth/mfa/challenge',
+    /** `GET /api/auth/oauth/{provider}` — démarre OAuth avec l'identifiant d'appareil. */
+    oauthAuthorize: (provider: string) => `/api/auth/oauth/${provider}`,
 
     // ── Session ────────────────────────────────────────────────────────
     /** `POST /api/auth/logout` — efface le cookie (`Max-Age=0`). */
@@ -511,7 +546,6 @@ export type PublicPath =
   | ReturnType<typeof publicPaths.portalOrg>;
 
 /** Toutes les routes plateforme. */
-export type PlatformPath = (typeof platformPaths)[keyof typeof platformPaths];
 
 /**
  * Check helper — path appartient-il à un groupe ?

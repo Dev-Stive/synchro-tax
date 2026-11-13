@@ -83,10 +83,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
-import type { FormErrorValue } from '@/components/form/form-error';
+import type { FormAlertValue } from '@/components/form/form-alert';
+import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { ResetPasswordForm } from '@/components/auth/reset-password-form';
 import { Loading } from '@/components/common/loading';
 import { usePasswordResetConfirm } from '@/features/auth/hooks/auth/use-password-reset';
@@ -113,12 +114,18 @@ import { toApiError } from '@/lib/api/errors';
  */
 export function ResetPasswordFlow() {
   const router = useRouter();
-  const t = useTranslations('common.states');
+  const searchParams = useSearchParams();
+  const tStates = useTranslations('common.states');
+  const tReset = useTranslations('auth.resetPassword');
+  const transitionsT = useTranslations('common.authTransitions');
+
+  const fromLink = searchParams.get('from') === 'link';
 
   // ── State ────────────────────────────────────────────────────────
-  const [error, setError] = useState<FormErrorValue>(null);
+  const [error, setError] = useState<FormAlertValue>(null);
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(true);
+  const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
 
   // ── Lecture du token au mount (SSR-safe) ─────────────────────────
   //
@@ -143,6 +150,7 @@ export function ResetPasswordFlow() {
     }
 
     // ── Valide — on peut rendre le form ─────────────────────────
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setResetToken(challenge.resetToken);
     setIsChecking(false);
   }, [router]);
@@ -154,12 +162,16 @@ export function ResetPasswordFlow() {
   //    d'appeler `options.onError?.(err)`. L'appel à `toApiError()`
   //    dans notre callback est idempotent.
   const confirm = usePasswordResetConfirm({
+    onSuccess: () => {
+      setTransitionMessage(transitionsT('passwordUpdated'));
+    },
     onError: (raw) => {
       const err = toApiError(raw);
 
       // ── Token invalide/expiré → retour étape 1 ────────────────
       if (err.problem.code === 'auth.reset_token_invalid') {
         clearChallengeSession('password-reset-token');
+        setTransitionMessage(transitionsT('redirectingToPasswordReset'));
         router.replace('/password/forgot');
         return;
       }
@@ -180,9 +192,13 @@ export function ResetPasswordFlow() {
   if (isChecking || !resetToken) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loading size="lg" label={t('loading')} />
+        <Loading size="lg" label={tStates('loading')} />
       </div>
     );
+  }
+
+  if (transitionMessage) {
+    return <FormTransitionStatus label={transitionMessage} />;
   }
 
   // ── Rendu du form ─────────────────────────────────────────────────
@@ -190,6 +206,7 @@ export function ResetPasswordFlow() {
     <ResetPasswordForm
       onSubmit={handleSubmit}
       isPending={confirm.isPending}
+      notice={fromLink ? tReset('contextFromLink') : tReset('contextFromCode')}
       error={error}
       onDismiss={() => setError(null)}
     />

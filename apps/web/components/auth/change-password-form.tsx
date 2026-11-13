@@ -15,7 +15,7 @@
  *      (pas de `currentPassword` — il n'y en a pas).
  *
  * Le flow **auto-détecte** le bon mode au 1er submit :
- *   - `mode="change"` + `404 auth.invalid_credentials` → mauvais mot
+ *   - `mode="change"` + `401 auth.invalid_credentials` → mauvais mot
  *     de passe actuel (l'user reste en mode `change` et corrige) ;
  *   - `mode="change"` + `400 auth.password_change_invalid` → l'user
  *     n'a PAS de mot de passe → flow bascule en `mode="set"` +
@@ -24,32 +24,44 @@
  *     un mot de passe → flow bascule en `mode="change"` + bannière
  *     info « Ce compte a déjà un mot de passe… ».
  *
- * **Layout — 6 blocs verticaux** (`gap-6` entre eux) :
+ * **Layout — 5 blocs verticaux** (`gap-6` entre eux) :
  *
- *   1. **Bannière erreur** (rouge, `<FormError>` wrappé dans
- *      `<AnimatePresence>` pour l'animation exit).
- *   2. **Bannière succès** (vert, après mutation réussie).
- *   3. **Bannière info** (bleu, après auto-switch de mode).
- *   4. **Champs** (2 ou 3 selon `mode`) — `PasswordInput` avec force
+ *   1. **Bannière unique animée** — erreur OU succès OU info, dans
+ *      cet ordre de priorité (voir ⚠️ ci-dessous).
+ *   2. **Champs** (2 ou 3 selon `mode`) — `PasswordInput` avec force
  *      + checklist sur `newPassword` uniquement.
- *   5. **Actions** — CTA `rounded-md` `h-12` + lien « Vous n'avez pas
+ *   3. **Actions** — CTA `rounded-md` `h-12` + lien « Vous n'avez pas
  *      encore de mot de passe ? » / « Vous avez déjà un mot de
  *      passe ? » (mode switch).
- *   6. **Footnote sécurité** — rappel muted.
+ *   4. **Footnote sécurité** — rappel muted.
  *
- * ⚠️ **Pas de header dans le form** — contrairement aux forms auth
- *    (login, register, reset…), ce form est rendu dans une **page
- *    authentifiée** `me/security/password`. C'est la PAGE qui porte
- *    le header (eyebrow + titre + description). Le form reste
- *    présentation pure des champs + actions.
+ * ⚠️ **Animation de bannière — même pattern que `login-form`** —
+ *    les 3 variantes (error / success / info) sont désormais
+ *    **unifiées en une seule bannière animée**. Un `<motion.div>`
+ *    wrappe un `<FormAlert>` dont le `variant` change selon la
+ *    priorité. L'animation `height` + `marginBottom` + `opacity` +
+ *    `y` s'applique à chaque changement de contenu (avec `key`
+ *    stable : `'error' | 'success' | 'info'`), et le `marginBottom`
+ *    négatif (`-1.5rem`) sur l'exit compense le `gap-6` du parent
+ *    flex. Le reste du formulaire remonte progressivement, sans
+ *    layout shift perceptible.
  *
- * ⚠️ **`canSubmit` strict** — disabled tant que :
- *      - `newPassword` respecte les 5 règles GUC (`PASSWORD_RULES`) ;
- *      - `confirmPassword === newPassword` ET non vide ;
- *      - `currentPassword.length > 0` (mode `change` uniquement) ;
- *      - `!isPending`.
- *    Évite les 400 `auth.password_weak` / `auth.password_change_required`
- *    évitables.
+ *    **Pourquoi 1 bannière au lieu de 3** — avant, `error` +
+ *    `success` pouvaient s'afficher simultanément (bug UX : un
+ *    succès suivi d'une erreur immédiate montrait 2 blocs empilés).
+ *    Avec une priorité `error > success > info`, seule la bannière
+ *    la plus importante reste visible. Le flux de l'utilisateur est
+ *    linéaire : une action = un feedback.
+ *
+ * ⚠️ **Priorité des bannières** — `error` prime sur `success` qui
+ *    prime sur `info`. Un submit qui échoue immédiatement après un
+ *    succès remplace la bannière verte par la rouge (pas d'empilement).
+ *
+ * ⚠️ **Validation avant soumission** — mot de passe actuel requis en
+ *    mode change, nouveau mot de passe conforme et confirmation
+ *    identique. Les erreurs sont affichées sous les champs concernés,
+ *    le focus va au premier champ invalide et le CTA est désactivé
+ *    pendant la mutation.
  *
  * ⚠️ **Pas de vérification backend pré-emptive** — `PASSWORD_RULES`
  *    est une **aide UX**, pas la politique complète (dictionnaire,
@@ -57,11 +69,6 @@
  *    applique la vraie politique — ses rejets remontent en 400
  *    `auth.password_weak` et sont affichés tel quel par le flow via
  *    `err.problem.detail`.
- *
- * ⚠️ **`info` — bannière après auto-switch** — affichée par le flow
- *    quand la détection automatique a changé le mode (ex. compte
- *    OAuth-only détecté). Bleu ciel (informative), **PAS** rouge
- *    (destructive) — ce n'est pas une erreur, c'est une clarification.
  *
  * ⚠️ **`success` — bannière persistante** — reste affichée jusqu'à
  *    ce que l'user retente un submit (le flow reset `success` avant
@@ -82,22 +89,22 @@
  *    AUCUN `useRouter`. La redirection post-succès n'existe pas ici
  *    (l'user reste sur la page pour lire la bannière de succès).
  *
- * ⚠️ **Design `rounded-md`** — CTA et inputs sont `rounded-md`
- *    (cohérent avec les forms auth `verify-reset-code-form.tsx`,
- *    `reset-password-form.tsx`, `forgot-password-form.tsx`).
+ * ⚠️ **Pas de header dans le form** — contrairement aux forms auth
+ *    (login, register, reset…), ce form est rendu dans une **page
+ *    authentifiée** `me/security/password`. C'est la PAGE qui porte
+ *    le header (eyebrow + titre + description). Le form reste
+ *    présentation pure des champs + actions.
  *
  * Dépend de :
+ *   - `framer-motion` (`AnimatePresence`, `motion` — animation bannière)
  *   - `next-intl` (`useTranslations`)
- *   - `framer-motion` (`AnimatePresence` pour l'exit de `<FormError>`)
  *   - `@/components/form/password-input` (`PasswordInput`,
  *     `PASSWORD_RULES`)
  *   - `@/components/form/form-field` (`FormField`)
- *   - `@/components/form/form-error` (`FormError`)
+ *   - `@/components/form/form-alert` (`FormAlert`, `FormAlertValue`)
  *   - `@/components/form/form-actions` (`FormActions`)
- *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`,
- *     `InformationCircleIcon`)
- *   - `@hugeicons/react` (`HugeiconsIcon`)
- *   - `@workspace/ui/lib/utils` (`cn`)
+ *   - `@hugeicons/core-free-icons` (`CheckmarkCircle02Icon`)
+ *   - `@/workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
  *   - `features/auth/flows/change-password-flow.tsx`
@@ -110,13 +117,12 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
-import { AnimatePresence } from 'framer-motion';
-import { CheckmarkCircle02Icon, InformationCircleIcon } from '@hugeicons/core-free-icons';
-import { HugeiconsIcon } from '@hugeicons/react';
+import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 
 import { FormActions } from '@/components/form/form-actions';
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { FormField } from '@/components/form/form-field';
 import { PASSWORD_RULES, PasswordInput } from '@/components/form/password-input';
 import { cn } from '@workspace/ui/lib/utils';
@@ -144,7 +150,8 @@ export type ChangePasswordMode = 'change' | 'set';
  *    (`currentPassword` requis).
  *
  * ⚠️ **`confirmPassword` NON transmis** — pure validation UI (mismatch
- *    bloqué au `canSubmit`). Le backend n'en a pas besoin.
+ *    contrôlé par la validation locale avant soumission. Le backend
+ *    n'en a pas besoin.
  */
 export interface ChangePasswordFormValues {
   /** Mot de passe actuel — `undefined` en mode `'set'`. */
@@ -206,8 +213,14 @@ export interface ChangePasswordFormProps {
 
   /**
    * Message d'erreur backend (clé i18n `auth.errors.*` OU message
-   * brut). `null` = pas d'erreur, la bannière rouge est masquée
-   * (avec animation exit via `<AnimatePresence>`).
+   * brut). `null` = pas d'erreur.
+   *
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`. Voir JSDoc
+   *    en-tête pour le détail de la compensation du `gap-6`.
+   *
+   * ⚠️ **Priorité** — si `error` est non-null, `success` et `info`
+   *    sont **masqués** (une seule bannière affichée à la fois).
    *
    * ⚠️ **Cas typiques relayés par le flow** :
    *      - `auth.invalid_credentials` — mauvais mot de passe actuel
@@ -220,7 +233,7 @@ export interface ChangePasswordFormProps {
    *        mode + affiche une bannière info au lieu d'une erreur ;
    *      - `5xx` / network — « Service indisponible, réessayez ».
    */
-  error?: FormErrorValue;
+  error?: FormAlertValue;
 
   /** Callback qui efface l'erreur affichée. */
   onDismiss?: () => void;
@@ -233,19 +246,20 @@ export interface ChangePasswordFormProps {
    *      - compte avec password détecté (mode `'set'` erroné) → « Ce
    *        compte a déjà un mot de passe… ».
    *
-   * ⚠️ **Distinct de `error`** — info = clarification (bleu), error
-   *    = échec (rouge). Les deux peuvent coexister visuellement mais
-   *    le flow ne les affiche jamais simultanément.
+   * ⚠️ **Priorité** — masqué si `error` ou `success` non-null.
    */
   info?: string | null;
 
   /**
    * Résultat de la dernière mutation réussie — bannière verte.
-   * `null` = pas de succès récent, la bannière est masquée.
+   * `null` = pas de succès récent.
+   *
+   * ⚠️ **Priorité** — masqué si `error` non-null. Prime sur `info`.
    *
    * ⚠️ **Persistante** — reste affichée jusqu'à ce que l'user
    *    retente un submit (le flow reset `success` avant chaque
-   *    `mutate`). Le message utilise `wasFirstPassword` + `sessionsRevoked`.
+   *    `mutate`). Le message utilise `wasFirstPassword` +
+   *    `sessionsRevoked`.
    */
   success?: ChangePasswordFormSuccess | null;
 
@@ -276,7 +290,7 @@ export interface ChangePasswordFormProps {
 
 /**
  * Formulaire de changement / définition de mot de passe — 2 ou 3 champs
- * + CTA + bannières contextuelles.
+ * + CTA + bannière contextuelle unifiée.
  *
  * @example Mode change (compte avec password)
  *   ```tsx
@@ -315,11 +329,46 @@ export function ChangePasswordForm({
   className,
 }: ChangePasswordFormProps) {
   const t = useTranslations('auth.changePassword');
+  const errorsT = useTranslations('auth.errors');
+
+  // ── Objet `activeAlert` unifié — priorité error > success > info ──
+  //
+  // ⚠️ **Pattern identique à `login-form.tsx`** — un seul objet
+  //    `{ key, alert, variant, onDismiss }` alimente la bannière
+  //    animée. Évite l'empilement (avant : error + success pouvaient
+  //    coexister si le flow les setters tous les deux).
+  //
+  // ⚠️ **`key` différencié** — change de clé quand le variant change
+  //    (error→success), ce qui déclenche l'exit du node précédent
+  //    puis l'animation d'entrée du nouveau. Transition douce entre
+  //    les contenus (l'utilisateur ne voit pas de "flash" à la
+  //    hauteur du bloc).
+  //
+  // ⚠️ **Message succès pré-traité i18n** — la traduction est
+  //    résolue ici (via `t()`) pour que `<FormAlert>` reçoive une
+  //    string prête (pas un objet `{ wasFirstPassword, sessionsRevoked }`
+  //    complexe à traiter côté FormAlert).
+  const activeAlert = error
+    ? { key: 'error' as const, alert: error, variant: 'error' as const, onDismiss }
+    : success
+      ? {
+          key: 'success' as const,
+          alert: success.wasFirstPassword
+            ? t('success.firstPassword')
+            : t('success.changed', { count: success.sessionsRevoked }),
+          variant: 'success' as const,
+        }
+      : info
+        ? { key: 'info' as const, alert: info, variant: 'info' as const }
+        : null;
 
   // ── State local — contrôlé ────────────────────────────────────────
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<'currentPassword' | 'newPassword' | 'confirmPassword', string>>
+  >({});
 
   // ── Validations dérivées (pas de state — calcul à chaque render) ──
   const passwordScore = PASSWORD_RULES.filter((rule) => rule.test(newPassword)).length;
@@ -327,19 +376,32 @@ export function ChangePasswordForm({
 
   const passwordMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
 
-  const currentPasswordValid = mode === 'set' || currentPassword.length > 0;
-
-  const canSubmit =
-    passwordValid &&
-    confirmPassword.length > 0 &&
-    !passwordMismatch &&
-    currentPasswordValid &&
-    !isPending;
-
   // ── Handlers ─────────────────────────────────────────────────────
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (isPending) return;
+    const errors: typeof fieldErrors = {};
+    if (mode === 'change' && !currentPassword) {
+      errors.currentPassword = errorsT('requiredField');
+    }
+    if (!newPassword) errors.newPassword = errorsT('requiredField');
+    else if (!passwordValid) errors.newPassword = errorsT('passwordRequirements');
+    if (!confirmPassword) errors.confirmPassword = errorsT('requiredField');
+    else if (newPassword !== confirmPassword) {
+      errors.confirmPassword = t('confirmPassword.mismatch');
+    }
+    setFieldErrors(errors);
+    const firstInvalidField = errors.currentPassword
+      ? 'change-current-password'
+      : errors.newPassword
+        ? 'change-new-password'
+        : errors.confirmPassword
+          ? 'change-confirm-password'
+          : undefined;
+    if (firstInvalidField) {
+      e.currentTarget.querySelector<HTMLInputElement>(`#${firstInvalidField}`)?.focus();
+      return;
+    }
     onSubmit({
       ...(mode === 'change' ? { currentPassword } : {}),
       newPassword,
@@ -349,62 +411,61 @@ export function ChangePasswordForm({
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-6', className)} noValidate>
       {/* ══════════════════════════════════════════════════════════════
-       *  BANNIÈRE ERREUR — wrappée dans <AnimatePresence> pour l'exit
+       *  BANNIÈRE UNIFIÉE ANIMÉE — même pattern que login-form
+       *
+       *  ⚠️ `marginBottom: '-1.5rem'` (exit) compense le `gap-6`
+       *     du parent flex. Sans ça, le form sauterait de 24 px
+       *     vers le haut à la fin du fade.
+       *
+       *  ⚠️ Une seule bannière à la fois (priorité error > success
+       *     > info) — évite l'empilement visuel.
        * ══════════════════════════════════════════════════════════════ */}
       <AnimatePresence initial={false}>
-        {error && <FormError error={error} onDismiss={onDismiss} />}
+        {activeAlert && (
+          <motion.div
+            key={activeAlert.key}
+            initial={{ height: 0, opacity: 0, y: -6 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-1.5rem' }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert
+              alert={activeAlert.alert}
+              variant={activeAlert.variant}
+              onDismiss={activeAlert.onDismiss}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
-
-      {/* ══════════════════════════════════════════════════════════════
-       *  BANNIÈRE SUCCÈS — verte, persistante
-       * ══════════════════════════════════════════════════════════════ */}
-      {success && (
-        <div
-          role="status"
-          className="shadow-xs flex items-start gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-700"
-        >
-          <HugeiconsIcon
-            icon={CheckmarkCircle02Icon}
-            className="mt-0.5 size-4 shrink-0 text-emerald-600"
-            aria-hidden="true"
-          />
-          <p className="text-sm font-medium">
-            {success.wasFirstPassword
-              ? t('success.firstPassword')
-              : t('success.changed', { count: success.sessionsRevoked })}
-          </p>
-        </div>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════
-       *  BANNIÈRE INFO — bleu ciel, après auto-switch de mode
-       * ══════════════════════════════════════════════════════════════ */}
-      {info && !success && !error && (
-        <div
-          role="status"
-          className="shadow-xs flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2.5 text-sky-700"
-        >
-          <HugeiconsIcon
-            icon={InformationCircleIcon}
-            className="mt-0.5 size-4 shrink-0 text-sky-600"
-            aria-hidden="true"
-          />
-          <p className="text-sm">{info}</p>
-        </div>
-      )}
 
       {/* ══════════════════════════════════════════════════════════════
        *  MOT DE PASSE ACTUEL — mode 'change' uniquement
        * ══════════════════════════════════════════════════════════════ */}
       {mode === 'change' && (
-        <FormField id="change-current-password" label={t('currentPassword.label')} required>
+        <FormField
+          id="change-current-password"
+          label={t('currentPassword.label')}
+          required
+          variant="underline"
+        >
           <PasswordInput
             id="change-current-password"
             value={currentPassword}
-            onChange={setCurrentPassword}
+            onChange={(value) => {
+              setCurrentPassword(value);
+              setFieldErrors((current) => ({ ...current, currentPassword: undefined }));
+            }}
             autoComplete="current-password"
             placeholder={t('currentPassword.placeholder')}
             disabled={isPending}
+            required
+            error={fieldErrors.currentPassword}
           />
         </FormField>
       )}
@@ -412,14 +473,24 @@ export function ChangePasswordForm({
       {/* ══════════════════════════════════════════════════════════════
        *  NOUVEAU MOT DE PASSE — force + checklist
        * ══════════════════════════════════════════════════════════════ */}
-      <FormField id="change-new-password" label={t('newPassword.label')} required>
+      <FormField
+        id="change-new-password"
+        label={t('newPassword.label')}
+        required
+        variant="underline"
+      >
         <PasswordInput
           id="change-new-password"
           value={newPassword}
-          onChange={setNewPassword}
+          onChange={(value) => {
+            setNewPassword(value);
+            setFieldErrors((current) => ({ ...current, newPassword: undefined }));
+          }}
           autoComplete="new-password"
           placeholder={t('newPassword.placeholder')}
           disabled={isPending}
+          required
+          error={fieldErrors.newPassword}
           showStrength
           showChecklist
         />
@@ -428,15 +499,27 @@ export function ChangePasswordForm({
       {/* ══════════════════════════════════════════════════════════════
        *  CONFIRMER LE MOT DE PASSE — erreur inline si mismatch
        * ══════════════════════════════════════════════════════════════ */}
-      <FormField id="change-confirm-password" label={t('confirmPassword.label')} required>
+      <FormField
+        id="change-confirm-password"
+        label={t('confirmPassword.label')}
+        required
+        variant="underline"
+      >
         <PasswordInput
           id="change-confirm-password"
           value={confirmPassword}
-          onChange={setConfirmPassword}
+          onChange={(value) => {
+            setConfirmPassword(value);
+            setFieldErrors((current) => ({ ...current, confirmPassword: undefined }));
+          }}
           autoComplete="new-password"
           placeholder={t('confirmPassword.placeholder')}
           disabled={isPending}
-          error={passwordMismatch ? t('confirmPassword.mismatch') : undefined}
+          required
+          error={
+            fieldErrors.confirmPassword ??
+            (passwordMismatch ? t('confirmPassword.mismatch') : undefined)
+          }
         />
       </FormField>
 
@@ -447,7 +530,7 @@ export function ChangePasswordForm({
         submitLabel={mode === 'change' ? t('submit.change') : t('submit.set')}
         pendingLabel={t('submitting')}
         isPending={isPending}
-        disabled={!canSubmit}
+        disabled={isPending}
         fullWidth
         submitIcon={CheckmarkCircle02Icon}
         submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
@@ -457,7 +540,10 @@ export function ChangePasswordForm({
             {mode === 'change' ? t('modeSwitch.toSet') : t('modeSwitch.toChange')}{' '}
             <button
               type="button"
-              onClick={onSwitchMode}
+              onClick={() => {
+                setFieldErrors({});
+                onSwitchMode();
+              }}
               disabled={isPending}
               className="text-primary font-medium underline-offset-4 transition-colors hover:underline disabled:cursor-not-allowed"
             >

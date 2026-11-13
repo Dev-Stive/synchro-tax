@@ -38,7 +38,7 @@
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
  *   - `@/lib/api/server` (`serverRequest`)
- *   - `@/lib/auth/session` (`getSession`)
+ *   - `@/lib/auth/session` (`getAuthenticatedHomePath`)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -56,7 +56,7 @@ import { redirect } from 'next/navigation';
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { MfaChallengeFlow } from '@/features/auth/flows/mfa-challenge-flow';
 import { serverRequest } from '@/lib/api/server';
-import { getSession } from '@/lib/auth/session';
+import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 import type { PublicOrganizationLookup } from '@workspace/contracts';
@@ -133,9 +133,9 @@ export default async function MfaChallengePage({ params, searchParams }: PagePro
   const { token, org } = await searchParams;
 
   // ── Session déjà active → redirect (MFA inutile) ──────────────────
-  const session = await getSession(locale);
-  if (session) {
-    redirect(`/${locale}`);
+  const homePath = await getAuthenticatedHomePath(locale);
+  if (homePath) {
+    redirect(`/${locale}${homePath}`);
   }
 
   // ── Token absent → redirect `/login` (flow MFA impossible) ───────

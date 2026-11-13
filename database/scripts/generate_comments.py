@@ -85,6 +85,7 @@ EXCLUDED_FROM_0022 = {
         {
             "integration_plans",
             "integration_subscriptions",
+            "auth_verification_deliveries",
         }
     ),
     "columns": frozenset(

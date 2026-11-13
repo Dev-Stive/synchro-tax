@@ -15,9 +15,9 @@
  *        `error.stack` + `<CopyButton>` (copie signature complète).
  *      - **Prod** : bloc compact avec `error.digest` (opaque, safe)
  *        + `<CopyButton>` (copie digest seul pour support).
- *   4. **Trois CTAs** — « Réessayer » (primary, `reset()`) +
- *      « Accueil » (outline) + « Support » (ghost).
- *   5. **Footer compact**.
+ *   4. **Deux CTAs localisés** — relancer le rendu du segment via le
+ *      callback Next.js et revenir à l'accueil dans la locale courante.
+ *   5. **Footer compact** avec navigation traduite.
  *
  * **Animations framer-motion** :
  *   - Icône : `scale-in` spring rouge.
@@ -46,28 +46,29 @@
  *    pour ouvrir/fermer. Le navigateur gère l'interaction. A11y
  *    native (`<summary>` focusable, clavier OK).
  *
- * ⚠️ **`reset()` — retry sans rechargement** — `reset()` re-render
- *    le segment en conservant le state parent. Si l'erreur était
- *    transitoire (réseau, DB down), le retry peut réussir. Si c'est
- *    un bug, l'utilisateur retombe sur `error.tsx`. Pas de boucle
- *    infinie — Next.js force un rechargement complet après plusieurs
- *    erreurs successives.
+ * ⚠️ **Retry serveur** — le CTA utilise le callback `retry` fourni par
+ *    Next.js pour relancer le rendu du segment sans recharger tout le document.
  *
- * ⚠️ **Pas de `useAuth()`** — délibéré. Si l'erreur vient du mount
- *    d'`AuthProvider` (ex. `/v1/me` 500), appeler `useAuth()` ici
- *    propagerait une seconde erreur → boucle jusqu'au `global-error`.
- *    `CompactFooter` évite cette dépendance.
+ * ⚠️ **Locale** — chaque libellé est choisi depuis le premier segment de
+ *    l'URL, à l'instar de `RouteLoadingState`; les liens `Link` conservent
+ *    également la locale courante.
+ *
+ * ⚠️ **Footer** — le footer partagé utilise le provider racine. Le boundary
+ *    ne consomme pas directement `useAuth()` afin d'éviter une dépendance
+ *    supplémentaire dans le rendu d'erreur.
  *
  * Dépend de :
  *   - `framer-motion` (`motion`, `useReducedMotion`)
  *   - `next` (`process.env.NODE_ENV`)
+ *   - `next/navigation` (`usePathname`)
  *   - `react` (`useEffect`)
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
  *     (`Alert02Icon`, `RefreshIcon`, `Home01Icon`, `LifeBuoyIcon`,
  *     `ArrowDown01Icon`)
  *   - `@/components/common/copy-button` (`CopyButton`)
- *   - `@/components/layout/compact-footer` (`CompactFooter`)
+ *   - `@/components/layout/app-footer` (`AppFooter`)
  *   - `@/i18n/navigation` (`Link`)
+ *   - `@/i18n/routing` (`routing`, `Locale`)
  *
  * Utilisé par : Next.js automatiquement (App Router `error.tsx`).
  *
@@ -78,18 +79,14 @@
 
 import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import {
-  Alert02Icon,
-  ArrowDown01Icon,
-  Home01Icon,
-  LifeBuoy,
-  RefreshIcon,
-} from '@hugeicons/core-free-icons';
+import { Alert02Icon, ArrowDown01Icon, Home01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { usePathname } from 'next/navigation';
 
 import { CopyButton } from '@/components/common/copy-button';
-import { CompactFooter } from '@/components/layout/compact-footer';
 import { Link } from '@/i18n/navigation';
+import { AppFooter } from '@/components/layout/app-footer';
+import { routing, type Locale } from '@/i18n/routing';
 
 // ════════════════════════════════════════════════════════════════════════════
 // ANIMATION VARIANTS
@@ -121,6 +118,114 @@ const iconVariants = {
   },
 };
 
+/**
+ * Texte de l'error boundary par locale, résolu depuis le segment d'URL
+ * comme dans `RouteLoadingState` (l'erreur peut survenir avant les hooks
+ * de traduction du contenu de page).
+ */
+const ERROR_COPY: Record<
+  Locale,
+  {
+    title: string;
+    development: string;
+    production: string;
+    technicalDetails: string;
+    message: string;
+    stackTrace: string;
+    copyForSupport: string;
+    reference: string;
+    retry: string;
+    home: string;
+  }
+> = {
+  fr: {
+    title: 'Une erreur est survenue',
+    development: "L'erreur ci-dessous est affichée uniquement en mode développement.",
+    production:
+      "L'incident a été enregistré. Réessayez ou contactez l'assistance si le problème persiste.",
+    technicalDetails: 'Détails techniques (développement uniquement)',
+    message: 'Message',
+    stackTrace: 'Trace de la pile',
+    copyForSupport: "Copier pour l'assistance",
+    reference: 'Référence :',
+    retry: 'Réessayer',
+    home: 'Accueil',
+  },
+  en: {
+    title: 'Something went wrong',
+    development: 'The error details below are shown only in development mode.',
+    production: 'The incident was recorded. Try again or contact support if the problem persists.',
+    technicalDetails: 'Technical details (development only)',
+    message: 'Message',
+    stackTrace: 'Stack trace',
+    copyForSupport: 'Copy for support',
+    reference: 'Reference:',
+    retry: 'Try again',
+    home: 'Home',
+  },
+  es: {
+    title: 'Se ha producido un error',
+    development: 'Los detalles del error solo se muestran en modo de desarrollo.',
+    production:
+      'El incidente se ha registrado. Inténtalo de nuevo o contacta con soporte si el problema continúa.',
+    technicalDetails: 'Detalles técnicos (solo en desarrollo)',
+    message: 'Mensaje',
+    stackTrace: 'Traza de la pila',
+    copyForSupport: 'Copiar para soporte',
+    reference: 'Referencia:',
+    retry: 'Reintentar',
+    home: 'Inicio',
+  },
+  pt: {
+    title: 'Ocorreu um erro',
+    development: 'Os detalhes do erro abaixo são apresentados apenas em modo de desenvolvimento.',
+    production:
+      'O incidente foi registado. Tente novamente ou contacte o suporte se o problema persistir.',
+    technicalDetails: 'Detalhes técnicos (apenas em desenvolvimento)',
+    message: 'Mensagem',
+    stackTrace: 'Rasto da pilha',
+    copyForSupport: 'Copiar para o suporte',
+    reference: 'Referência:',
+    retry: 'Tentar novamente',
+    home: 'Início',
+  },
+  ar: {
+    title: 'حدث خطأ',
+    development: 'تُعرض تفاصيل الخطأ أدناه في وضع التطوير فقط.',
+    production: 'تم تسجيل المشكلة. حاول مرة أخرى أو تواصل مع الدعم إذا استمرت المشكلة.',
+    technicalDetails: 'تفاصيل تقنية (للتطوير فقط)',
+    message: 'الرسالة',
+    stackTrace: 'تتبّع المكدس',
+    copyForSupport: 'نسخ إلى الدعم',
+    reference: 'المرجع:',
+    retry: 'إعادة المحاولة',
+    home: 'الرئيسية',
+  },
+  sg: {
+    title: 'Something went wrong',
+    development: 'The error details below are shown only in development mode.',
+    production: 'The incident was recorded. Try again or contact support if the problem persists.',
+    technicalDetails: 'Technical details (development only)',
+    message: 'Message',
+    stackTrace: 'Stack trace',
+    copyForSupport: 'Copy for support',
+    reference: 'Reference:',
+    retry: 'Try again',
+    home: 'Home',
+  },
+};
+
+/**
+ * Lit la locale depuis le premier segment de l'URL.
+ *
+ * @param pathname - Chemin courant fourni par Next.js.
+ * @returns Locale supportée ou locale par défaut.
+ */
+function getPathLocale(pathname: string): Locale {
+  const firstSegment = pathname.split('/').filter(Boolean)[0];
+  return routing.locales.find((locale) => locale === firstSegment) ?? routing.defaultLocale;
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
 // ════════════════════════════════════════════════════════════════════════════
@@ -131,8 +236,10 @@ const iconVariants = {
 export interface LocaleErrorProps {
   /** Erreur capturée (`Error` enrichi par Next.js avec `digest`). */
   error: Error & { digest?: string };
-  /** Re-render le segment (retry sans rechargement complet). */
-  reset: () => void;
+  /** Réessaie le rendu du segment, callback fourni par Next.js. */
+  retry: () => void;
+  /** Destination de retour adaptée au contexte authentifié, si fournie. */
+  homeHref?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -140,13 +247,15 @@ export interface LocaleErrorProps {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Error boundary locale — icône XL rouge + détails (dev) + 3 CTAs +
- * footer compact.
+ * Error boundary locale — icône XL rouge, détails de diagnostic en dev,
+ * actions de reprise localisées et footer compact.
  */
-export default function LocaleError({ error, reset }: LocaleErrorProps) {
+export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErrorProps) {
+  const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
   const initial = shouldReduceMotion ? false : 'hidden';
   const isDev = process.env.NODE_ENV !== 'production';
+  const copy = ERROR_COPY[getPathLocale(pathname)];
 
   // ── Logging — PII-safe en prod ────────────────────────────────────
   //
@@ -186,7 +295,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
        * ══════════════════════════════════════════════════════════════ */}
       <main
         aria-labelledby="error-title"
-        className="flex flex-1 items-center justify-center px-4 py-16 sm:py-24"
+        className="flex flex-1 items-center justify-center px-4 py-6 sm:py-4"
       >
         <motion.div
           initial={initial}
@@ -196,7 +305,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
         >
           {/* ── Icône XL rouge ───────────────────────────────────── */}
           <motion.div variants={iconVariants} className="flex justify-center">
-            <div className="bg-destructive/10 border-destructive/20 flex size-20 items-center justify-center rounded-2xl border shadow-sm">
+            <div className="bg-destructive/10 border-destructive/20 flex size-20 items-center justify-center rounded-full border shadow-sm">
               <HugeiconsIcon
                 icon={Alert02Icon}
                 className="text-destructive size-10"
@@ -213,12 +322,10 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
               role="alert"
               className="text-foreground text-2xl font-semibold tracking-tight"
             >
-              Une erreur est survenue
+              {copy.title}
             </h1>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              {isDev
-                ? "L'erreur ci-dessous est affichée uniquement en mode développement."
-                : "L'incident a été enregistré. Réessayez ou contactez le support si le problème persiste."}
+              {isDev ? copy.development : copy.production}
             </p>
           </motion.div>
 
@@ -234,7 +341,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
                       className="size-4 transition-transform group-open:rotate-180"
                       aria-hidden="true"
                     />
-                    Détails techniques (dev uniquement)
+                    {copy.technicalDetails}
                   </span>
                   {error.digest && (
                     <code className="text-muted-foreground/70 font-mono text-xs">
@@ -245,7 +352,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
                 <div className="border-border space-y-3 border-t px-4 py-3">
                   <div>
                     <p className="text-muted-foreground mb-1 text-xs font-semibold uppercase tracking-wide">
-                      Message
+                      {copy.message}
                     </p>
                     <pre className="text-destructive overflow-x-auto whitespace-pre-wrap font-mono text-xs">
                       {error.message}
@@ -254,7 +361,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
                   {error.stack && (
                     <div>
                       <p className="text-muted-foreground mb-1 text-xs font-semibold uppercase tracking-wide">
-                        Stack trace
+                        {copy.stackTrace}
                       </p>
                       <pre className="text-muted-foreground bg-background/50 max-h-48 overflow-auto whitespace-pre-wrap rounded-sm p-2 font-mono text-[11px]">
                         {error.stack}
@@ -266,7 +373,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
                       value={copySignature}
                       variant="outline"
                       size="sm"
-                      label="Copier pour support"
+                      label={copy.copyForSupport}
                     />
                   </div>
                 </div>
@@ -276,7 +383,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
               error.digest && (
                 <div className="border-border bg-muted/30 flex items-center justify-between gap-3 rounded-md border px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground text-xs">Référence&nbsp;:</span>
+                    <span className="text-muted-foreground text-xs">{copy.reference}&nbsp;</span>
                     <code className="text-foreground font-mono text-xs">{error.digest}</code>
                   </div>
                   <CopyButton value={copySignature} variant="ghost" size="icon-sm" />
@@ -292,7 +399,7 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
           >
             <button
               type="button"
-              onClick={reset}
+              onClick={retry}
               className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring/20 focus-visible:border-ring inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium shadow-sm transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2"
             >
               <HugeiconsIcon
@@ -301,10 +408,10 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              Réessayer
+              {copy.retry}
             </button>
             <Link
-              href="/"
+              href={homeHref}
               className="border-border bg-background hover:bg-muted/50 focus-visible:ring-ring/20 focus-visible:border-ring inline-flex h-11 items-center justify-center gap-2 rounded-md border px-5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2"
             >
               <HugeiconsIcon
@@ -313,28 +420,11 @@ export default function LocaleError({ error, reset }: LocaleErrorProps) {
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              Accueil
-            </Link>
-            <Link
-              href="/support"
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/20 inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2"
-            >
-              <HugeiconsIcon
-                icon={LifeBuoy}
-                className="size-4"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-              Support
+              {copy.home}
             </Link>
           </motion.div>
         </motion.div>
       </main>
-
-      {/* ══════════════════════════════════════════════════════════════
-       *  FOOTER COMPACT
-       * ══════════════════════════════════════════════════════════════ */}
-      <CompactFooter />
     </div>
   );
 }

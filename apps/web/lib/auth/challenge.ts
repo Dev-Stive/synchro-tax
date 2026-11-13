@@ -27,15 +27,17 @@
  *
  * **4 kinds de challenge session** :
  *
- *   - **`'verify-contact'`** — créé après register. Contient
+ *   - **`'verify'`** — créé après register. Contient
  *     `challengeSession` (HMAC opaque), `contacts`, `expiresAt`,
- *     `resendAvailableAt`. Utilisé par `/verify`.
+ *     `resendAvailableAt` et, pour la reprise après rechargement,
+ *     le contexte de navigation du flow. Utilisé par `/verify`.
  *   - **`'mfa-challenge'`** — créé quand login renvoie 401
  *     `auth.mfa_required`. Contient `challengeToken`, `expiresAt`.
  *     Utilisé par `/mfa`.
- *   - **`'password-reset-code'`** — créé après `POST /request`.
- *     Contient `challengeSession`, `contact`, `expiresAt`,
- *     `resendAvailableAt`. Utilisé par `/password/reset`.
+ *   - **`'password-reset-code'`** — contexte local créé après
+ *     `POST /request`. Contient le contact et les limites d'affichage
+ *     du formulaire, mais ne prouve PAS qu'un challenge existe. Seul
+ *     le backend peut valider le code.
  *   - **`'password-reset-token'`** — créé après `verify-code`.
  *     Contient `resetToken`, `expiresAt`. Utilisé par
  *     `/password/new`. **Sans ceci, `/password/new` ne peut PAS
@@ -69,7 +71,7 @@
  *   - `features/auth/flows/verify-reset-code-flow.tsx`
  *   - `features/auth/flows/reset-password-flow.tsx`
  *   - `features/auth/flows/register-flow.tsx` (écrit
- *     `verify-contact` à la sortie)
+ *     `verify` à la sortie)
  *   - `features/auth/flows/password-reset-request-flow.tsx` (écrit
  *     `password-reset-code`)
  *   - `features/auth/hooks/auth/use-login.ts` (écrit
@@ -90,7 +92,7 @@
  * Discriminant des 4 kinds de challenge session.
  */
 export type ChallengeSessionKind =
-  'verify-contact' | 'mfa-challenge' | 'password-reset-code' | 'password-reset-token';
+  'verify' | 'mfa-challenge' | 'password-reset-code' | 'password-reset-token';
 
 /**
  * Contact cible d'un challenge (email ou téléphone).
@@ -103,15 +105,15 @@ export interface ChallengeContact {
 }
 
 /**
- * Session `'verify-contact'` — créée après `POST /register`.
+ * Session `'verify'` — créée après `POST /register`.
  *
  * ⚠️ **Le backend DOIT inclure `challengeSession`** dans la réponse
  *    register (champ additionnel, à implémenter). Sans lui, on retombe
  *    sur la voie URL (backward compat).
  */
-export interface VerifyContactChallenge {
+export interface VerifyChallenge {
   /** Discriminant (kind de la session). */
-  kind: 'verify-contact';
+  kind: 'verify';
   /** Jeton HMAC opaque — preuve backend qu'un challenge existe. */
   challengeSession: string;
   /** Contacts disponibles (email, téléphone, ou les deux). */
@@ -123,6 +125,14 @@ export interface VerifyContactChallenge {
   expiresAt: string;
   /** ISO 8601 — date/heure avant laquelle un resend est refusé. */
   resendAvailableAt: string;
+  /** Reprendre le flow mot de passe oublié après vérification. */
+  returnToPasswordReset?: boolean;
+  /** Adapter le header au parcours de connexion. */
+  fromLogin?: boolean;
+  /** Slug d'organisation à conserver après vérification. */
+  organizationSlug?: string;
+  /** IDs de suivi des liens de vérification. */
+  linkWatchIds?: string[];
 }
 
 /**
@@ -138,26 +148,41 @@ export interface MfaChallengeSession {
 }
 
 /**
- * Session `'password-reset-code'` — créée après `POST /request`.
- *
- * ⚠️ **Le backend DOIT inclure `challengeSession`** dans la réponse
- *    request. Même shape que le compte existe ou non (anti-énumération).
+ * Contexte local `'password-reset-code'` — navigation après
+ * `POST /request`. Ce contexte n'est jamais une preuve d'identité ni
+ * d'existence d'un challenge; le backend valide le code.
  */
 export interface PasswordResetCodeChallenge {
   /** Discriminant (kind de la session). */
   kind: 'password-reset-code';
-  /** Jeton HMAC opaque — preuve backend. */
-  challengeSession: string;
-  /** Contact ciblé. */
+  /** ID opaque permettant d'observer la validation du lien sur un autre appareil. */
+  linkWatchId?: string;
+  /** Contact saisi lors de la demande. */
   contact: ChallengeContact;
-  /** ISO 8601 — fin de validité. */
+  /** ISO 8601 — limite d'affichage locale, non autorité côté serveur. */
   expiresAt: string;
-  /** ISO 8601 — date/heure avant laquelle un resend est refusé. */
+  /** ISO 8601 — limite d'affichage locale, non autorité côté serveur. */
   resendAvailableAt: string;
 }
 
+export const DEFAULT_CHALLENGE_TTL_MS = 10 * 60_000;
+export const DEFAULT_RESEND_COOLDOWN_MS = 60_000;
+
+export function createPasswordResetCodeChallenge(
+  contact: ChallengeContact,
+  now = Date.now(),
+): PasswordResetCodeChallenge {
+  return {
+    kind: 'password-reset-code',
+    contact,
+    expiresAt: new Date(now + DEFAULT_CHALLENGE_TTL_MS).toISOString(),
+    resendAvailableAt: new Date(now + DEFAULT_RESEND_COOLDOWN_MS).toISOString(),
+  };
+}
+
 /**
- * Session `'password-reset-token'` — créée après `POST /verify-code`.
+ * Session `'password-reset-token'` — créée après validation du code ou
+ * du lien de réinitialisation.
  *
  * ⚠️ **OBLIGATOIRE pour `/password/new`** — sans ce jeton, la page
  *    ne peut pas afficher son form (redirect `/password/forgot`).
@@ -167,6 +192,8 @@ export interface PasswordResetTokenChallenge {
   kind: 'password-reset-token';
   /** Reset token HMAC — preuve backend que le code a été validé. */
   resetToken: string;
+  /** Contact utilisé pour préremplir le formulaire de connexion après le reset. */
+  contact?: ChallengeContact;
   /** ISO 8601 — fin de validité. */
   expiresAt: string;
 }
@@ -175,10 +202,7 @@ export interface PasswordResetTokenChallenge {
  * Union discriminée de toutes les sessions.
  */
 export type ChallengeSession =
-  | VerifyContactChallenge
-  | MfaChallengeSession
-  | PasswordResetCodeChallenge
-  | PasswordResetTokenChallenge;
+  VerifyChallenge | MfaChallengeSession | PasswordResetCodeChallenge | PasswordResetTokenChallenge;
 
 // ════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
@@ -194,7 +218,7 @@ const STORAGE_PREFIX = 'guc.challenge.';
  * Mapping kind → clé `sessionStorage`.
  */
 const STORAGE_KEYS: Record<ChallengeSessionKind, string> = {
-  'verify-contact': `${STORAGE_PREFIX}verify-contact`,
+  verify: `${STORAGE_PREFIX}verify`,
   'mfa-challenge': `${STORAGE_PREFIX}mfa-challenge`,
   'password-reset-code': `${STORAGE_PREFIX}password-reset-code`,
   'password-reset-token': `${STORAGE_PREFIX}password-reset-token`,

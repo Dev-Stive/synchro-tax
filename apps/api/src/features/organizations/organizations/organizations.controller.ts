@@ -3,7 +3,7 @@
  * `organizations` (le préfixe global `v1` est posé par `main.ts` →
  * routes effectives `/v1/organizations/...`).
  *
- * ⚠️ **7 endpoints** — périmètre **org-scoped** (sauf `create`) :
+ * ⚠️ **Périmètres d'accès** :
  *
  *    | Verbe  | Route                                                   | Méthode service              | Permission             |
  *    |---|---|---|---|
@@ -14,9 +14,12 @@
  *    | `POST`   | `/v1/organizations/:organizationId/publish`   | `publishMarketplace`     | `marketplace.publish`  |
  *    | `POST`   | `/v1/organizations/:organizationId/unpublish` | `unpublishMarketplace`   | `marketplace.publish`  |
  *    | `DELETE` | `/v1/organizations/:organizationId`                   | `softClose`                  | `organization.update`  |
+ *    | `POST`   | `/v1/organizations/assets`                    | `uploadAsset`                | Session + propriétaire |
+ *    | `PUT`    | `/v1/organizations/assets/:assetId`            | `replaceAsset`               | Session + propriétaire |
+ *    | `DELETE` | `/v1/organizations/assets/:assetId`            | `deleteAsset`                | Session + propriétaire |
  *
- * ⚠️ **Contrôleur org-scoped (sauf create)** — chaque méthode (sauf
- *    `create`) est protégée par :
+ * ⚠️ **Routes org-scoped** — les méthodes avec `:organizationId` sont
+ *    protégées par :
  *    - `SessionGuard` (global) — pose `ctx.userId` + `ctx.user`.
  *    - `OrganizationGuard` (global) — résout `:organizationId`, vérifie
  *      l'appartenance active, pose `ctx.organizationId` +
@@ -30,6 +33,14 @@
  *    `PermissionsGuard` est **no-op** (`ctx.membershipId = null`). Tout
  *    user authentifié peut créer SA PROPRE organisation (il en devient
  *    `created_by` + owner automatiquement).
+ *
+ *    **Assets de création** (`POST /assets`, `PUT|DELETE /assets/:assetId`) —
+ *    session requise, sans organisation dans le chemin. Les fichiers restent
+ *    dans l'espace personnel du déposant jusqu'à ce qu'une organisation soit
+ *    créée. Leur propriétaire est vérifié côté service.
+ *
+ *    **Lecture des images** — URL Supabase directe d'un bucket public dédié ;
+ *    le bucket privé des documents n'est jamais exposé.
  *
  * ⚠️ **Permissions distinctes pour publication** — `publishMarketplace`
  *    et `unpublishMarketplace` utilisent `MARKETPLACE_PUBLISH` (dette
@@ -110,11 +121,16 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
   ApiCookieAuth,
+  ApiConsumes,
   ApiOperation,
   ApiParam,
   ApiQuery,
@@ -142,6 +158,7 @@ import {
   UnpublishMarketplaceSchema,
   UpdateOrganizationBrandingRequest,
   UpdateOrganizationBrandingSchema,
+  OrganizationAssetResponseDto,
   UpdateOrganizationRequest,
   UpdateOrganizationSchema,
   ListMarketplaceOrganizationsQueryDto,
@@ -160,7 +177,11 @@ import {
   type ListMarketplaceOrganizationsQuery,
   type GetMarketplaceOrganizationDetailsQuery,
 } from './organizations.dto';
-import { OrganizationsService } from './organizations.service';
+import {
+  ORGANIZATION_ASSET_MAX_BYTES,
+  OrganizationsService,
+  type OrganizationImageFile,
+} from './organizations.service';
 import { CreateOrganizationUseCase } from '../use-cases/create-organization.use-case';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -170,9 +191,13 @@ import { CreateOrganizationUseCase } from '../use-cases/create-organization.use-
 /**
  * Contrôleur HTTP d'administration d'une organisation.
  *
- * ⚠️ **Toutes les routes (sauf `create`) sont org-scoped**
- *    (`:organizationId` dans le path) et protégées par les 3 guards
- *    globaux (`SessionGuard` + `OrganizationGuard` + `PermissionsGuard`).
+ * ⚠️ **Périmètres d'accès** :
+ *    - les routes de profil et de publication sont org-scoped et protégées
+ *      par `SessionGuard`, `OrganizationGuard` et `PermissionsGuard` ;
+ *    - l'upload d'images de création est user-scoped (`SessionGuard`) car
+ *      l'organisation n'existe pas encore ;
+ *    - la lecture des images enregistrées est publique, limitée à un
+ *      namespace d'UUID et aux formats image autorisés.
  *
  * ⚠️ **`create` n'est PAS org-scoped** — c'est la route racine
  *    `POST /v1/organizations` qui crée la première organisation d'un
@@ -269,6 +294,101 @@ export class OrganizationsController {
     body: CreateOrganizationDto,
   ): Promise<CreateOrganizationResponse> {
     return this.createOrg.execute(ctx, body);
+  }
+
+  /**
+   * Téléverse une image dans l'espace utilisateur avant la création d'une
+   * organisation. La réponse contient son URL publique Supabase.
+   *
+   * @param ctx Contexte de session authentifiée ; l'utilisateur devient
+   *            propriétaire du fichier.
+   * @param file Image multipart PNG, JPEG ou WebP.
+   * @returns Identifiant, nom, taille, MIME et URL Supabase stable.
+   */
+  @Post('assets')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: ORGANIZATION_ASSET_MAX_BYTES, files: 1 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({
+    summary: 'Téléverser une image d’organisation',
+    description:
+      'Accepte PNG, JPEG et WebP valides (5 Mo maximum). Le fichier est ' +
+      'stocké dans le bucket public dédié aux images d’organisation. ' +
+      'L’URL retournée est une URL directe de Supabase Storage.',
+  })
+  @ApiResponse({ status: 201, type: OrganizationAssetResponseDto })
+  @ApiResponse({ status: 400, description: 'Image manquante ou invalide.' })
+  @ApiResponse({ status: 403, description: 'Permission absente.' })
+  @ApiResponse({ status: 413, description: 'Image supérieure à 5 Mo.' })
+  async uploadAsset(
+    @CurrentContext() ctx: RequestContext,
+    @UploadedFile() file: OrganizationImageFile | undefined,
+  ): Promise<OrganizationAssetResponseDto> {
+    return this.svc.uploadOrganizationImage(ctx, file);
+  }
+
+  /**
+   * Remplace une image déjà téléversée par le même utilisateur.
+   *
+   * @param ctx Contexte de session authentifiée.
+   * @param assetId Identifiant de l'image existante.
+   * @param file Nouvelle image multipart.
+   * @returns Les métadonnées et l'URL Supabase stable de l'image remplacée.
+   */
+  @Put('assets/:assetId')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: ORGANIZATION_ASSET_MAX_BYTES, files: 1 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiParam({ name: 'assetId', format: 'uuid' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({ summary: 'Remplacer une image d’organisation' })
+  @ApiResponse({ status: 200, type: OrganizationAssetResponseDto })
+  @ApiResponse({ status: 404, description: 'Image introuvable.' })
+  @ApiResponse({ status: 413, description: 'Image supérieure à 5 Mo.' })
+  async replaceAsset(
+    @CurrentContext() ctx: RequestContext,
+    @Param('assetId') assetId: string,
+    @UploadedFile() file: OrganizationImageFile | undefined,
+  ): Promise<OrganizationAssetResponseDto> {
+    return this.svc.uploadOrganizationImage(ctx, file, assetId);
+  }
+
+  /**
+   * Supprime une image de l'espace utilisateur courant.
+   *
+   * @param ctx Contexte de session authentifiée.
+   * @param assetId UUID de l'image à supprimer.
+   */
+  @Delete('assets/:assetId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiParam({ name: 'assetId', format: 'uuid' })
+  @ApiOperation({ summary: 'Supprimer une image d’organisation' })
+  @ApiResponse({ status: 204, description: 'Image supprimée.' })
+  @ApiResponse({ status: 404, description: 'Image introuvable.' })
+  async deleteAsset(
+    @CurrentContext() ctx: RequestContext,
+    @Param('assetId') assetId: string,
+  ): Promise<void> {
+    await this.svc.deleteOrganizationImage(ctx, assetId);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -660,8 +780,9 @@ export class OrganizationsController {
     summary: 'Mise à jour du branding et de la marketplace',
     description:
       'Met à jour les champs de branding (logo, cover, thème, hero de ' +
-      'connexion) et le slug URL-safe. Toutes les URLs doivent être ' +
-      'HTTPS. Retirer le slug d’une org publiée est interdit (400).',
+      'connexion) et le slug URL-safe. Les images utilisent les URLs ' +
+      'publiques Supabase Storage ; le site web doit être HTTPS. Retirer ' +
+      'le slug d’une org publiée est interdit (400).',
   })
   @ApiParam({
     name: 'organizationId',

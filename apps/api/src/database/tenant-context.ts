@@ -45,12 +45,15 @@ import {
   HttpException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { PoolClient, QueryResultRow } from 'pg';
 import { AdminPool, Pool } from './pool';
 import { PG_NETWORK_CODES } from './pg-errors';
 import { sanitizeDbMessage } from './sanitize';
+
+const logger = new Logger('TenantContextRunner');
 
 // Compat : ancien chemin d'import `'./tenant-context'` pour
 // `sanitizeDbMessage` — évite de casser les appelants existants.
@@ -99,11 +102,16 @@ async function applyRlsContext(
   client: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
   ctx: TenantContext,
 ): Promise<void> {
-  await client.query("SET LOCAL statement_timeout = '5000'");
-  await client.query("SET LOCAL idle_in_transaction_session_timeout = '10000'");
+  // Pose les paramètres locaux à la transaction en un seul aller-retour SQL.
+  // Le login ouvre plusieurs transactions courtes ; séparer ces réglages
+  // multipliait la latence du pooler pour chaque dépôt.
   await client.query(
-    "SELECT set_config('app.user_id', $1, true), set_config('app.organization_ids', $2, true)",
-    [ctx.userId ?? '', ctx.organizationIds],
+    `SELECT
+       set_config('statement_timeout', '5000', true),
+       set_config('idle_in_transaction_session_timeout', '10000', true),
+       set_config('app.user_id', $1, true),
+       set_config('app.organization_ids', $2, true)`,
+    [ctx.userId ?? '', ctx.organizationIds.join(',')],
   );
 }
 
@@ -124,7 +132,11 @@ async function applyRlsContext(
  *
  * @internal
  */
-function toDbException(err: unknown, op: 'connect' | 'query'): never {
+function toDbException(
+  err: unknown,
+  op: 'connect' | 'query',
+  context: 'application' | 'system',
+): never {
   const code =
     typeof (err as { code?: unknown })?.code === 'string'
       ? (err as { code: string }).code
@@ -133,6 +145,12 @@ function toDbException(err: unknown, op: 'connect' | 'query'): never {
   // 1. Acquisition de connexion → toujours 503 (l'API ne peut pas servir)
   // 2. Erreur réseau au milieu d'une requête → 503
   if (op === 'connect' || PG_NETWORK_CODES.has(code)) {
+    const errorName = err instanceof Error ? err.name : 'UnknownError';
+    const detail =
+      err instanceof Error ? sanitizeDbMessage(err.message) : 'unknown cause';
+    logger.error(
+      `Database ${context} ${op} failed (error=${errorName}, code=${code || 'none'}): ${detail}`,
+    );
     throw new ServiceUnavailableException({
       type: 'https://guc.cm/errors/service-unavailable',
       title: 'Base de données indisponible',
@@ -234,7 +252,7 @@ export class TenantContextRunner {
     try {
       client = await this.pool.connect();
     } catch (err) {
-      throw toDbException(err, 'connect');
+      throw toDbException(err, 'connect', 'application');
     }
 
     // 2. Transaction + closure — mappée selon la cause
@@ -258,7 +276,7 @@ export class TenantContextRunner {
       // Domain exception (ConflictException, ForbiddenException…) → inchangée
       if (err instanceof HttpException) throw err;
 
-      throw toDbException(err, 'query');
+      throw toDbException(err, 'query', 'application');
     } finally {
       client.release();
     }
@@ -302,14 +320,17 @@ export class TenantContextRunner {
     try {
       client = await this.adminPool.connect();
     } catch (err) {
-      throw toDbException(err, 'connect');
+      throw toDbException(err, 'connect', 'system');
     }
 
     // 2. Transaction + closure
     try {
       await client.query('BEGIN');
-      await client.query('SET LOCAL row_security = off');
-      await client.query("SET LOCAL statement_timeout = '5000'");
+      await client.query(
+        `SELECT
+           set_config('row_security', 'off', true),
+           set_config('statement_timeout', '5000', true)`,
+      );
       const result = await fn({
         query: async <R extends QueryResultRow = Record<string, unknown>>(
           sql: string,
@@ -326,7 +347,7 @@ export class TenantContextRunner {
 
       if (err instanceof HttpException) throw err;
 
-      throw toDbException(err, 'query');
+      throw toDbException(err, 'query', 'system');
     } finally {
       client.release();
     }

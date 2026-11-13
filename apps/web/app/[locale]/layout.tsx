@@ -27,12 +27,17 @@
 import '@workspace/ui/globals.css';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
+import { Manrope } from 'next/font/google';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 
 import { routing } from '@/i18n/routing';
 import { AppProviders } from '@/providers/app-providers';
-import { getSession } from '@/lib/auth/session';
+
+const manrope = Manrope({
+  subsets: ['latin'],
+  variable: '--font-manrope',
+});
 
 export default async function LocaleLayout({
   children,
@@ -50,16 +55,15 @@ export default async function LocaleLayout({
   // 2. Charge les messages de la locale
   //    (next-intl lit `root-params` en interne — pas besoin de setRequestLocale)
   const messages = await getMessages();
-  const session = await getSession(locale);
 
   // 3. Direction RTL pour l'arabe
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
 
   return (
-    <html lang={locale} dir={dir} suppressHydrationWarning>
+    <html lang={locale} dir={dir} className={manrope.variable} suppressHydrationWarning>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <AppProviders initialSession={session}>{children}</AppProviders>
+          <AppProviders initialSession={null}>{children}</AppProviders>
         </NextIntlClientProvider>
       </body>
     </html>

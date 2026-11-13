@@ -26,16 +26,15 @@
  *        `challenges.findActiveByPurpose(ctx, userId, 'signup')` ;
  *      - s'il existe → retourne `resendAvailableAt` calculé depuis
  *        `challenge.createdAt + AUTH_RESEND_COOLDOWN_SECONDS` (le
- *        code envoyé à l'inscription est toujours valide) ;
+ *        challenge créé à l'inscription reste valide) ;
  *      - s'il n'existe pas (expiré, consommé, jamais créé) → crée un
- *        NOUVEAU challenge `signup` via `challenges.create()` et
- *        envoie un NOUVEAU code (Phase 4 :
- *        `NotificationService`, en attendant log dev-only) ;
+ *        NOUVEAU challenge et une livraison chiffrée dans la même
+ *        transaction, puis laisse le worker envoyer le code ;
  *      - retourne 403 `auth.pending_verification` avec `email`,
  *        `phoneE164`, `resendAvailableAt` et `requiresVerification:
  *        true`.
  *    Le frontend redirige alors l'utilisateur vers
- *    `/verify-contact?email=...&phone=...&org=...&resend_at=...&from=login`
+ *    `/verify?email=...&phone=...&org=...&resend_at=...&from=login`
  *    pour qu'il saisisse le code reçu.
  *
  * ⚠️ **Signature `findActiveByPurpose`** — la méthode prend 3
@@ -89,13 +88,9 @@
  *    ses propres `variables` (le hook le sait), donc pas besoin de
  *    le faire passer dans le problem details.
  *
- * ⚠️ **Code OTP en clair — JAMAIS loggé en prod** — la branche
- *    `pending` crée parfois un nouveau challenge et logue le code
- *    avec un préfixe `[DEV]` à niveau `debug`. En production, le
- *    niveau `debug` est désactivé, ET le code sera envoyé par
- *    `NotificationService` (Phase 4) — le log sera supprimé à ce
- *    moment-là. Ne PAS remonter le niveau de ce log à `info` ou
- *    `warn` en attendant.
+ * ⚠️ **Code OTP en clair — JAMAIS loggé** — il est transmis uniquement
+ *    au gateway du canal sélectionné. Les échecs de livraison sont
+ *    journalisés sans inclure le code ni le contact.
  *
  * Dépend de :
  *   - `../users/users.repository.ts` (`findByEmail`, `findByPhone`,
@@ -104,7 +99,9 @@
  *   - `../sessions/sessions.service.ts` (`createForUser`)
  *   - `../mfa-factors/mfa-factors.service.ts` (`hasConfirmedTotp`)
  *   - `../verification-challenges/verification-challenges.service.ts`
- *     (`findActiveByPurpose(ctx, userId, purpose)`, `create()`)
+ *     (`findActiveByPurpose(ctx, userId, purpose)`,
+ *     `createForDelivery()`)
+ *   - `../auth-email.service.ts` (notification de nouvel appareil)
  *   - `./mfa-challenge-token.service.ts` (`generate`)
  *   - `../../../auth/password.service.ts` (`verify`, `hash`,
  *     `needsRehash`)
@@ -137,6 +134,9 @@ import { UsersRepository, type UserRow } from '../users/users.repository';
 import type { ChallengeChannel } from '../verification-challenges/verification-challenges.dto';
 import { VerificationChallengesService } from '../verification-challenges/verification-challenges.service';
 import { MfaChallengeTokenService } from '../../../auth/mfa-challenge-token.service';
+import { AuthEmailService } from '../auth-email.service';
+import { AuthLinkWatchService } from '../auth-link-watch.service';
+import { DevicesService } from '../devices/devices.service';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES INTERNES
@@ -185,6 +185,21 @@ const LOCK_SECONDS = 900;
 const DUMMY_HASH =
   '$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$' +
   'wJ8+8K9YhTT6gKK0W3nMjJHvWL4gT5U8IyJ6vXBsY1E';
+
+/** Noms fermés des étapes chronométrées, sans donnée utilisateur. */
+type LoginTimingStage =
+  | 'user_lookup'
+  | 'dummy_password_verify'
+  | 'password_verify'
+  | 'record_failed_login'
+  | 'reset_failed_login'
+  | 'password_rehash'
+  | 'store_password_rehash'
+  | 'mfa_factor_lookup'
+  | 'device_resolution'
+  | 'recent_organization_lookup'
+  | 'session_creation'
+  | 'touch_last_login';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -304,18 +319,18 @@ export class LoginUseCase {
      *    émet un.
      */
     private readonly challengeToken: MfaChallengeTokenService,
+    private readonly authEmail: AuthEmailService,
 
     /**
      * Gestion des challenges de vérification OTP (`signup`,
      * `password_reset`, `contact_change`, `mfa_recovery`).
      *
-     * ⚠️ **Utilisé UNIQUEMENT dans la branche pending_verification**
-     *    (étape 4bis) — `findActiveByPurpose()` pour détecter un
-     *    challenge `signup` actif, `create()` pour en émettre un
-     *    nouveau si nécessaire. Aucun autre flow ne fait appel à ce
-     *    service.
+     * ⚠️ **Utilisé dans la branche pending_verification** (étape 4bis)
+     *    pour détecter ou émettre un challenge `signup`.
      */
     private readonly challenges: VerificationChallengesService,
+    private readonly devices: DevicesService,
+    private readonly linkWatch: AuthLinkWatchService,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -341,7 +356,11 @@ export class LoginUseCase {
    *
    * @throws `UnauthorizedException` (401) :
    *   - `auth.invalid_credentials` — email/téléphone inconnu, mot de
-   *     passe faux, ou compte anonymisé ;
+   *     passe faux, compte anonymisé, ou compte sans mot de passe lors
+   *     d'une connexion par téléphone ;
+   *   - `auth.password_login_unavailable` — email vérifié d'un compte
+   *     sans mot de passe local (OAuth-only). Ce message explicite
+   *     volontairement le mode d'authentification disponible ;
    *   - `auth.mfa_required` — mot de passe OK + TOTP enrôlé → le
    *     client doit appeler `POST /v1/auth/mfa/challenge` avec
    *     `challengeToken` + code.
@@ -352,7 +371,8 @@ export class LoginUseCase {
    *   - `auth.pending_verification` — mot de passe OK mais compte
    *     non encore activé (email/téléphone à vérifier). La réponse
    *     contient `email`, `phoneE164`, `resendAvailableAt`,
-   *     `requiresVerification: true` pour le frontend.
+   *     `deliveryQueued`, `deliveryFailed` et
+   *     `requiresVerification: true`.
    */
   async execute(
     ctx: TenantContext,
@@ -363,12 +383,16 @@ export class LoginUseCase {
     // ⚠️ **Résolution AVANT le password check** — un email inconnu
     //    doit passer par le même chemin (fake hash + rejection) qu'un
     //    mot de passe faux pour l'anti-timing.
-    const user = input.email
-      ? await this.users.findByEmail(ctx, input.email)
-      : await this.users.findByPhone(ctx, input.phoneE164 ?? '');
+    const user = await this.measureLoginStage('user_lookup', () =>
+      input.email
+        ? this.users.findByEmail(ctx, input.email)
+        : this.users.findByPhone(ctx, input.phoneE164 ?? ''),
+    );
 
     if (!user) {
-      await this.password.verify(input.password, DUMMY_HASH);
+      await this.measureLoginStage('dummy_password_verify', () =>
+        this.password.verify(input.password, DUMMY_HASH),
+      );
       throw this.invalidCredentials();
     }
 
@@ -407,25 +431,68 @@ export class LoginUseCase {
 
     // ── 3. Vérification du mot de passe ────────────────────────────────
     if (!user.passwordHash) {
-      // Compte OAuth-only — pas de login par mot de passe possible.
-      // Fake verify pour le timing, puis rejection générique.
-      await this.password.verify(input.password, DUMMY_HASH);
+      // Only email login explains that this account must use its linked
+      // provider; phone login keeps the generic response.
+      await this.measureLoginStage('dummy_password_verify', () =>
+        this.password.verify(input.password, DUMMY_HASH),
+      );
+      if (input.email && user.emailVerifiedAt) {
+        throw new UnauthorizedException({
+          type: 'https://guc.cm/errors/auth-password-login-unavailable',
+          title: 'Unauthorized',
+          status: 401,
+          detail: 'Unauthorized',
+          code: 'auth.password_login_unavailable',
+        });
+      }
       throw this.invalidCredentials();
     }
 
-    const passwordOk = await this.password.verify(
-      input.password,
-      user.passwordHash,
+    const passwordOk = await this.measureLoginStage('password_verify', () =>
+      this.password.verify(input.password, user.passwordHash!),
     );
 
     if (!passwordOk) {
-      const failed = await this.users.recordFailedLogin(
-        ctx,
-        user.id,
-        MAX_FAILED_ATTEMPTS,
-        LOCK_SECONDS,
+      const failed = await this.measureLoginStage('record_failed_login', () =>
+        this.users.recordFailedLogin(
+          ctx,
+          user.id,
+          MAX_FAILED_ATTEMPTS,
+          LOCK_SECONDS,
+        ),
       );
       if (failed?.status === 'locked') {
+        if (user.email && user.emailVerifiedAt) {
+          await this.authEmail.send({
+            template: 'account-locked',
+            to: user.email,
+            locale: user.locale,
+            translationParams: {
+              firstName: user.fullName.trim().split(/\s+/)[0] ?? user.fullName,
+              minutes: LOCK_SECONDS / 60,
+              count: MAX_FAILED_ATTEMPTS,
+            },
+            data: {
+              email: user.email,
+              maxAttempts: String(MAX_FAILED_ATTEMPTS),
+              unlockTime: new Date(
+                Date.now() + LOCK_SECONDS * 1000,
+              ).toLocaleString(user.locale, {
+                timeZone: 'Africa/Douala',
+                dateStyle: 'long',
+                timeStyle: 'short',
+              }),
+              occurredAt: new Date().toLocaleString(user.locale, {
+                timeZone: 'Africa/Douala',
+                dateStyle: 'long',
+                timeStyle: 'short',
+              }),
+              ipAddress:
+                input.ipAddress ??
+                this.authEmail.commonText('unknownValue', user.locale),
+            },
+          });
+        }
         throw new ForbiddenException({
           type: 'https://guc.cm/errors/auth-user-locked',
           title: 'Compte verrouillé',
@@ -444,15 +511,21 @@ export class LoginUseCase {
     //    utilisateur qui connaît son mot de passe mais rate son TOTP
     //    (ou n'a pas encore activé son compte) ne doit PAS accumuler
     //    un lockout sur le mot de passe.
-    await this.users.resetFailedLogin(ctx, user.id);
+    await this.measureLoginStage('reset_failed_login', () =>
+      this.users.resetFailedLogin(ctx, user.id),
+    );
 
     if (this.password.needsRehash(user.passwordHash)) {
-      const newHash = await this.password.hash(input.password);
-      await this.users.updatePasswordHash(ctx, user.id, newHash);
+      const newHash = await this.measureLoginStage('password_rehash', () =>
+        this.password.hash(input.password),
+      );
+      await this.measureLoginStage('store_password_rehash', () =>
+        this.users.updatePasswordHash(ctx, user.id, newHash),
+      );
       this.logger.log(`Rehash silencieux (user=${user.id})`);
     }
 
-    // ── 4bis. Pending verification → retour à /verify-contact ──────────
+    // ── 4bis. Pending verification → retour à /verify ──────────
     //
     // ⚠️ **Placement APRÈS le password** — voir le JSDoc d'en-tête.
     //    Un attaquant doit connaître le mot de passe pour découvrir
@@ -474,8 +547,8 @@ export class LoginUseCase {
 
       const active = await this.challenges.findActiveByPurpose(
         userCtx,
-        user.id, // ← ARG 2 : identifiant du propriétaire
-        'signup', // ← ARG 3 : purpose recherchée
+        user.id,
+        'signup',
       );
 
       /**
@@ -489,14 +562,20 @@ export class LoginUseCase {
        *    s'il a déjà attendu à l'inscription.
        */
       let resendAvailableAt: string;
+      let linkWatchId: string;
+      let deliveryQueued = false;
+      let deliveryFailed = false;
 
       if (active) {
+        linkWatchId = await this.linkWatch.issue(active.id);
+        deliveryQueued = active.deliveryPending ?? false;
+        deliveryFailed = active.deliveryFailed ?? false;
         // ── Cas A — Challenge encore valide ────────────────────────────
         //
-        // Le code OTP envoyé à register est TOUJOURS valide (le
-        // challenge est actif et non consommé). On réutilise
+        // Le challenge créé à register est TOUJOURS valide tant qu'il
+        // est actif et non consommé. On réutilise
         // `createdAt` pour calculer quand un NOUVEAU renvoi est
-        // autorisé (cooldown partagé avec `POST /verify-contact/resend`).
+        // autorisé (cooldown partagé avec `POST /verify/resend`).
         resendAvailableAt = new Date(
           active.createdAt.getTime() + AUTH_RESEND_COOLDOWN_SECONDS * 1000,
         ).toISOString();
@@ -510,8 +589,9 @@ export class LoginUseCase {
       } else {
         // ── Cas B — Aucun challenge actif (expiré, consommé, jamais créé)
         //
-        // On en crée un NOUVEAU et on l'envoie immédiatement. Le
-        // cooldown repart de zéro (le frontend verra
+        // On crée un challenge et une demande de livraison durable dans
+        // une transaction. Le worker envoie le code hors du chemin HTTP.
+        // Le cooldown repart de zéro (le frontend verra
         // `resendAvailableAt = now + 60s`).
         //
         // ⚠️ **Canal préféré = email** si présent, sinon phone.
@@ -528,31 +608,19 @@ export class LoginUseCase {
         //    ici. Le `!` documente cette invariant.
         const target = (user.email ?? user.phoneE164)!;
 
-        const created = await this.challenges.create(userCtx, {
+        const created = await this.challenges.createForDelivery(userCtx, {
           userId: user.id,
           channel,
           target,
           purpose: 'signup',
         });
-
-        // ⚠️ **TODO Phase 4** — envoyer `created.code` via
-        //    `NotificationService` (SMS + email gateway).
-        //
-        //    En dev : on log le code pour tests manuels. En prod :
-        //    niveau `debug` désactivé + à supprimer dès que le
-        //    service de notification existe. NE JAMAIS remonter à
-        //    `info` / `warn` (fuite de code OTP en clair).
-        this.logger.debug(
-          `[DEV] Nouveau code signup envoyé sur ${channel}:${target} ` +
-            `(user=${user.id}, challenge=${created.challengeId}, ` +
-            `code=${created.code})`,
-        );
+        linkWatchId = await this.linkWatch.issue(created.challengeId);
+        deliveryQueued = true;
 
         resendAvailableAt = new Date(
-          Date.now() + AUTH_RESEND_COOLDOWN_SECONDS * 1000,
+          created.createdAt.getTime() + AUTH_RESEND_COOLDOWN_SECONDS * 1000,
         ).toISOString();
       }
-
       // ── 403 avec tout ce qu'il faut pour rediriger ────────────────
       //
       // ⚠️ **Le code OTP n'est JAMAIS dans la réponse** — le client
@@ -562,14 +630,21 @@ export class LoginUseCase {
         type: 'https://guc.cm/errors/auth-pending-verification',
         title: 'Activation requise',
         status: 403,
-        detail: user.email
-          ? 'Votre compte n’est pas activé. Vérifiez votre email.'
-          : 'Votre compte n’est pas activé. Vérifiez votre téléphone.',
+        detail: deliveryQueued
+          ? 'Votre demande de vérification est prise en compte. Le code sera envoyé sous peu.'
+          : deliveryFailed
+            ? 'La livraison du code a échoué. Vous pourrez demander un nouvel envoi lorsque le délai de sécurité sera écoulé.'
+            : user.email
+              ? 'Votre compte n’est pas activé. Vérifiez votre email.'
+              : 'Votre compte n’est pas activé. Vérifiez votre téléphone.',
         code: 'auth.pending_verification',
         requiresVerification: true,
         email: user.email,
         phoneE164: user.phoneE164,
         resendAvailableAt,
+        linkWatchId,
+        deliveryQueued,
+        deliveryFailed,
       });
     }
 
@@ -584,7 +659,9 @@ export class LoginUseCase {
     //    ne peut pas être forgé par le client, et
     //    `MfaChallengeUseCase` l'utilisera pour créer la session avec
     //    le bon contexte.
-    const hasTotp = await this.mfa.hasConfirmedTotp(ctx, user.id);
+    const hasTotp = await this.measureLoginStage('mfa_factor_lookup', () =>
+      this.mfa.hasConfirmedTotp(ctx, user.id),
+    );
     if (hasTotp) {
       throw new UnauthorizedException({
         type: 'https://guc.cm/errors/auth-mfa-required',
@@ -606,21 +683,49 @@ export class LoginUseCase {
 
     // ── 6. Création de session (utilisateur sans MFA) ──────────────────
     const sessionCtx: TenantContext = { ...ctx, userId: user.id };
-    const { token, session } = await this.sessions.createForUser(sessionCtx, {
-      userId: user.id,
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      deviceId: input.deviceId,
-      ttlSeconds: input.ttlSeconds,
-      organizationId: input.organizationId ?? null,
-    });
+    const device = await this.measureLoginStage('device_resolution', () =>
+      this.devices.ensureForLogin(sessionCtx, user.id, input.deviceId),
+    );
+    const organizationId =
+      input.organizationId ??
+      (await this.measureLoginStage('recent_organization_lookup', () =>
+        this.sessions.findLatestOrganizationForDevice(
+          sessionCtx,
+          user.id,
+          device.deviceId,
+        ),
+      )) ??
+      null;
+    const { token, session } = await this.measureLoginStage(
+      'session_creation',
+      () =>
+        this.sessions.createForUser(sessionCtx, {
+          userId: user.id,
+          ipAddress: input.ipAddress,
+          userAgent: input.userAgent,
+          deviceId: device.deviceId,
+          ttlSeconds: input.ttlSeconds,
+          organizationId,
+        }),
+    );
 
     // ── 7. Touch last_login (uniquement sur succès complet) ────────────
     //
     // ⚠️ **Placement APRÈS création session** — si `createForUser`
     //    échoue (DB down), on ne veut PAS avoir marqué
     //    `last_login_at` (ce serait un login raté compté comme réussi).
-    await this.users.touchLastLogin(ctx, user.id);
+    await this.measureLoginStage('touch_last_login', () =>
+      this.users.touchLastLogin(ctx, user.id),
+    );
+    if (device.isNew && user.email && user.emailVerifiedAt) {
+      void this.sendNewDeviceNotification(
+        sessionCtx,
+        user,
+        user.email,
+        input.ipAddress,
+        input.userAgent,
+      );
+    }
 
     this.logger.log(`Login réussi (user=${user.id}, session=${session.id})`);
 
@@ -637,13 +742,45 @@ export class LoginUseCase {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
+   * Mesure une étape du login pour distinguer la latence DB, le calcul
+   * du mot de passe et la création de session dans les logs.
+   *
+   * Les noms d'étape sont fixes et aucune donnée d'identité ou credential
+   * n'est ajoutée au log. Le `finally` conserve la mesure si l'étape échoue.
+   *
+   * @param stage Nom stable de l'étape, sans donnée utilisateur.
+   * @param operation Opération asynchrone à mesurer.
+   * @returns Le résultat de l'opération, sans modification.
+   * @throws Toute erreur de l'opération est propagée après journalisation.
+   * @internal
+   */
+  private async measureLoginStage<T>(
+    stage: LoginTimingStage,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const startedAt = Date.now();
+    try {
+      return await operation();
+    } finally {
+      this.logger.debug(
+        `Login timing stage=${stage} duration_ms=${Date.now() - startedAt}`,
+      );
+    }
+  }
+
+  /**
    * Construit l'exception générique anti-énumération.
    *
    * **Le même code et la même forme** pour :
    *   - email/téléphone inconnu ;
    *   - mot de passe faux ;
    *   - compte anonymisé ;
-   *   - compte OAuth-only sans password.
+   *   - compte sans mot de passe lors d'une connexion par téléphone.
+   *
+   * ⚠️ **Exception demandée pour l'UX** — un email vérifié de compte
+   *    OAuth-only reçoit `auth.password_login_unavailable`. Cette
+   *    distinction révèle qu'un compte existe; elle est limitée à
+   *    l'adresse email pour orienter vers le fournisseur attendu.
    *
    * ⚠️ **Ne PAS personnaliser le `detail`** selon le cas — la moindre
    *    différence ouvre une énumération. Le message est figé.
@@ -658,6 +795,40 @@ export class LoginUseCase {
       detail: 'Email/téléphone ou mot de passe incorrect.',
       code: 'auth.invalid_credentials',
     });
+  }
+
+  /**
+   * Envoie la notification de nouvel appareil hors du chemin critique
+   * de connexion : la session est déjà créée et le cookie peut être
+   * délivré sans attendre le comptage des sessions ni le fournisseur email.
+   */
+  private async sendNewDeviceNotification(
+    ctx: TenantContext,
+    user: UserRow,
+    email: string,
+    ipAddress: string | null,
+    userAgent: string | null,
+  ): Promise<void> {
+    try {
+      const activeSessions = await this.sessions.countActiveForUser(
+        ctx,
+        user.id,
+      );
+      await this.authEmail.sendNewDeviceNotification({
+        to: email,
+        locale: user.locale,
+        fullName: user.fullName,
+        ipAddress,
+        userAgent,
+        activeSessions,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Notification nouvel appareil échouée (user=${user.id}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   /**

@@ -1,7 +1,7 @@
 /**
  * Rôle : Module de la feature auth. Déclare les **9 contrôleurs**
  * self-service + platform (dont `OAuthController`), leurs services/
- * repositories, et les **13 use-cases** de la façade `/v1/auth/*` +
+ * repositories, et les **20 use-cases** de la façade `/v1/auth/*` +
  * `/v1/me/*` (dont les 3 use-cases OAuth). Importe `DatabaseModule`
  * (Pool + TenantContextRunner), `CommonModule` (filtre RFC 9457,
  * guards globaux, i18n, Redis), `OrganizationsModule` (résolution
@@ -81,6 +81,7 @@
  *
  * Ressources DB touchées (via les repositories) :
  *   users, user_consents, user_sessions, verification_challenges,
+ *   auth_verification_deliveries, auth_welcome_email_deliveries,
  *   devices, mfa_factors, mfa_recovery_codes, ussd_sessions,
  *   organizations (JOIN public), organization_memberships,
  *   business_parties, user_identity_providers (OAuth),
@@ -100,6 +101,7 @@ import { DatabaseModule } from '../../database/database.module.js';
 import { AccountingModule } from '../accounting/accounting.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { AccessControlModule } from '../access-control/access-control.module.js';
+import { IntegrationsModule } from '../integrations/integrations.module.js';
 
 // ── Controllers ────────────────────────────────────────────────────────
 import { AuthController } from './auth.controller.js';
@@ -116,6 +118,8 @@ import { PlatformUsersController } from './users/users.controller.js';
 import { UsersRepository } from './users/users.repository.js';
 import { SessionsRepository } from './sessions/sessions.repository.js';
 import { VerificationChallengesRepository } from './verification-challenges/verification-challenges.repository.js';
+import { AuthVerificationDeliveriesRepository } from './verification-challenges/auth-verification-deliveries.repository.js';
+import { AuthWelcomeEmailDeliveriesRepository } from './auth-welcome-email-deliveries.repository.js';
 import { MfaFactorsRepository } from './mfa-factors/mfa-factors.repository.js';
 import { MfaRecoveryCodesRepository } from './mfa-recovery-codes/mfa-recovery-codes.repository.js';
 import { DevicesRepository } from './devices/devices.repository.js';
@@ -127,6 +131,9 @@ import { OAuthRepository } from './oauth/oauth.repository.js';
 import { UsersService } from './users/users.service.js';
 import { SessionsService } from './sessions/sessions.service.js';
 import { VerificationChallengesService } from './verification-challenges/verification-challenges.service.js';
+import { AuthVerificationDeliveryCipher } from './verification-challenges/auth-verification-delivery-cipher.js';
+import { AuthVerificationDeliveryCron } from './verification-challenges/auth-verification-delivery.cron.js';
+import { AuthWelcomeEmailDeliveryCron } from './auth-welcome-email-delivery.cron.js';
 import { MfaFactorsService } from './mfa-factors/mfa-factors.service.js';
 import { MfaRecoveryCodesService } from './mfa-recovery-codes/mfa-recovery-codes.service.js';
 import { DevicesService } from './devices/devices.service.js';
@@ -134,6 +141,11 @@ import { UserConsentsService } from './user-consents/user-consents.service.js';
 import { UssdSessionsService } from './ussd-sessions/ussd-sessions.service.js';
 import { OAuthService } from './oauth/oauth.service.js';
 import { OAuthStateService } from './oauth/oauth-state.service.js';
+import { ContactChangeTokenService } from '../../auth/contact-change-token.service.js';
+import { AuthVerificationLinkTokenService } from '../../auth/auth-verification-link-token.service.js';
+import { AuthLinkWatchService } from './auth-link-watch.service.js';
+import { AuthEmailService } from './auth-email.service.js';
+import { AuthSmsService } from './auth-sms.service.js';
 
 // ── OAuth provider adapters ────────────────────────────────────────────
 import { GoogleOAuthProvider } from './oauth/providers/google.provider.js';
@@ -146,7 +158,7 @@ import { RegisterUseCase } from './use-cases/register.use-case.js';
 import { LoginByOrgUseCase } from './use-cases/login-by-org.use-case.js';
 import { RegisterForOrgUseCase } from './use-cases/register-for-org.use-case.js';
 import { LogoutUseCase } from './use-cases/logout.use-case.js';
-import { VerifyContactUseCase } from './use-cases/verify-contact.use-case.js';
+import { VerifyUseCase } from './use-cases/verify.use-case.js';
 import { PasswordResetUseCase } from './use-cases/password-reset.use-case.js';
 import { MfaChallengeUseCase } from './use-cases/mfa-challenge.use-case.js';
 import { MfaEnrollUseCase } from './use-cases/mfa-enroll.use-case.js';
@@ -158,14 +170,18 @@ import { OAuthCallbackUseCase } from './use-cases/oauth-callback.use-case.js';
 import { OAuthLinkUseCase } from './use-cases/oauth-link.use-case.js';
 import { OAuthUnlinkUseCase } from './use-cases/oauth-unlink.use-case.js';
 import { OAuthAuthorizeUseCase } from './use-cases/oauth-authorize.use-case.js';
-import { ChangePasswordUseCase } from './use-cases/change-password.use-case.js';
 import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.use-case.js';
 
+// ── NEW : 3 use-cases contact-change ───────────────────────────────────
+import { ChangePasswordUseCase } from './use-cases/change-password.use-case.js';
+import { RequestContactChangeUseCase } from './use-cases/request-contact-change.use-case.js';
+import { VerifyContactChangeUseCase } from './use-cases/verify-contact-change.use-case.js';
+import { CancelContactChangeUseCase } from './use-cases/cancel-contact-change.use-case.js';
 /**
  * Module de la feature auth.
  *
- * ⚠️ **9 controllers, 9 repositories, 10 services, 13 use-cases,
- *    3 OAuth provider adapters** — 38 providers au total.
+ * ⚠️ **9 controllers, 11 repositories, 18 services/workers, 20 use-cases,
+ *    3 OAuth provider adapters** — 52 providers au total.
  *
  * ⚠️ **Imports** — `DatabaseModule` (Pool + TenantContextRunner
  *    `@Global()`), `CommonModule` (`@Global()` — filtre, guards, i18n,
@@ -192,6 +208,7 @@ import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.us
     OrganizationsModule,
     AccountingModule,
     AccessControlModule,
+    IntegrationsModule,
   ],
   controllers: [
     // ── Auth core (7 endpoints /v1/auth/*) ──────────────────────────
@@ -210,11 +227,13 @@ import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.us
   ],
   providers: [
     // ══════════════════════════════════════════════════════════════════
-    // REPOSITORIES (9)
+    // REPOSITORIES (11)
     // ══════════════════════════════════════════════════════════════════
     UsersRepository,
     SessionsRepository,
     VerificationChallengesRepository,
+    AuthVerificationDeliveriesRepository,
+    AuthWelcomeEmailDeliveriesRepository,
     MfaFactorsRepository,
     MfaRecoveryCodesRepository,
     DevicesRepository,
@@ -223,11 +242,14 @@ import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.us
     OAuthRepository,
 
     // ══════════════════════════════════════════════════════════════════
-    // SERVICES (10)
+    // SERVICES AND WORKERS (18)
     // ══════════════════════════════════════════════════════════════════
     UsersService,
     SessionsService,
     VerificationChallengesService,
+    AuthVerificationDeliveryCipher,
+    AuthVerificationDeliveryCron,
+    AuthWelcomeEmailDeliveryCron,
     MfaFactorsService,
     MfaRecoveryCodesService,
     DevicesService,
@@ -235,6 +257,11 @@ import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.us
     UssdSessionsService,
     OAuthService,
     OAuthStateService,
+    ContactChangeTokenService,
+    AuthEmailService,
+    AuthSmsService,
+    AuthVerificationLinkTokenService,
+    AuthLinkWatchService,
 
     // ══════════════════════════════════════════════════════════════════
     // OAUTH PROVIDERS ADAPTERS (3)
@@ -254,14 +281,14 @@ import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.us
     AppleOAuthProvider,
 
     // ══════════════════════════════════════════════════════════════════
-    // USE-CASES (13 — 10 core + 3 OAuth)
+    // USE-CASES (20 — auth, contact-change et OAuth)
     // ══════════════════════════════════════════════════════════════════
     LoginUseCase,
     RegisterUseCase,
     LoginByOrgUseCase,
     RegisterForOrgUseCase,
     LogoutUseCase,
-    VerifyContactUseCase,
+    VerifyUseCase,
     PasswordResetUseCase,
     ChangePasswordUseCase,
     MfaChallengeUseCase,
@@ -273,6 +300,9 @@ import { OAuthListIdentitiesUseCase } from './use-cases/oauth-list-identities.us
     OAuthUnlinkUseCase,
     OAuthAuthorizeUseCase,
     OAuthListIdentitiesUseCase,
+    RequestContactChangeUseCase,
+    VerifyContactChangeUseCase,
+    CancelContactChangeUseCase,
   ],
   exports: [
     // ══════════════════════════════════════════════════════════════════

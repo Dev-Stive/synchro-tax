@@ -1,33 +1,23 @@
 /**
- * Rôle : Fetch wrapper authentifié pour `GET /v1/me/organizations`.
- * Utilise `credentials: 'include'` (cookie httpOnly de session).
+ * Rôle : Fetch wrapper serveur authentifié pour `GET /v1/me/organizations`.
+ * `serverRequest` transmet le cookie httpOnly depuis la requête entrante.
  *
  * Migration d'origine : 0024
  */
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+import { cache } from 'react';
 
-export type MyOrganizationKind = 'staff' | 'customer' | 'supplier';
+import type { ListMyOrganizationsResponseDto, MyOrganizationItemDto } from '@workspace/contracts';
 
-export interface MyOrganization {
-  id: string;
-  slug: string | null;
-  displayName: string;
-  logoUrl: string | null;
-  countryCode: string;
-  kind: MyOrganizationKind;
-  status: string;
-  joinedAt: string;
-  roleCode: string | null;
-}
+import type { Locale } from '@/i18n/routing';
+import { serverRequest } from '@/lib/api/server';
 
-export async function listMyOrganizations(): Promise<MyOrganization[]> {
-  const res = await fetch(`${API_URL}/v1/me/organizations`, {
-    credentials: 'include',
-    cache: 'no-store',
+export type MyOrganization = MyOrganizationItemDto;
+
+export const listMyOrganizations = cache(async (locale?: Locale): Promise<MyOrganization[]> => {
+  const data = await serverRequest<ListMyOrganizationsResponseDto>('/v1/me/organizations', {
+    locale,
+    redirectOn401: false,
   });
-  if (res.status === 401) return [];
-  if (!res.ok) throw new Error(`me/organizations: ${res.status}`);
-  const data = (await res.json()) as { items: MyOrganization[] };
-  return data.items;
-}
+  return Array.isArray(data.items) ? data.items : [];
+});

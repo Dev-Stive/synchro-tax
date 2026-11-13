@@ -1,14 +1,23 @@
 /**
  * Rôle : Saisie téléphone au format E.164 avec **sélecteur de pays
- * (Popover + recherche + drapeaux emoji)** alimenté par **REST
- * Countries API** (aucune liste hardcodée). L'indicatif sélectionné
- * est préfixé au numéro local.
+ * (Popover + recherche + drapeaux emoji)** alimenté par les pays
+ * activés du référentiel backend (`GET /v1/reference/countries/enabled`).
+ * L'indicatif sélectionné est préfixé au numéro local.
  *
- * ⚠️ **Source des pays** — `fetchCountries()` de
- *    `lib/data/reference-data.ts` (REST Countries, cache module-level).
- *    Le Popover affiche : drapeau emoji + nom + indicatif. Recherche
- *    instantanée via `CommandInput` (filtre côté client, pas de
- *    requête réseau).
+ * ⚠️ **Source des pays** — `useEnabledCountries()` charge les pays
+ *    activés enregistrés en base via l’API GUC. Le drapeau emoji est
+ *    dérivé du code ISO alpha-2; noms et indicatifs viennent du DTO
+ *    backend. La recherche reste locale au Popover.
+ *    Si `allowedCountryCode` est fourni, seul ce pays est proposé. Cela
+ *    permet aux formulaires d’organisation de synchroniser l’indicatif
+ *    avec le pays de l’organisation sans modifier les autres usages; si
+ *    le pays change après la saisie, le numéro local est conservé et
+ *    son indicatif est remplacé.
+ *
+ * ⚠️ **Chargement / erreur** — pendant le chargement, le sélecteur est
+ *    indisponible. En cas d’échec, l’erreur est affichée dans le menu
+ *    avec une action de nouvelle tentative; aucune liste ou donnée de
+ *    secours externe n’est substituée à la réponse backend.
  *
  * ⚠️ **Format E.164** — `onChange` retourne la valeur COMPLÈTE
  *    (`+237655000000`). Le caller la stocke directement dans
@@ -52,7 +61,8 @@
  *   - `@workspace/ui/components/popover` + `command` + `scroll-area`
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
  *     (`ChevronDownIcon`, `SmartPhone01Icon`)
- *   - `lib/data/reference-data.ts` (`fetchCountries`, `Country`)
+ *   - `features/reference/hooks` (`useEnabledCountries`)
+ *   - `lib/utils/country.ts` (`countryCodeToFlagEmoji`)
  *
  * Utilisé par :
  *   - `components/auth/login-form.tsx` (login par téléphone)
@@ -64,6 +74,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useLocale } from 'next-intl';
 
 import { ChevronDownIcon, SmartPhone01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -86,7 +97,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@workspace/ui/component
 import { ScrollArea } from '@workspace/ui/components/scroll-area';
 import { cn } from '@workspace/ui/lib/utils';
 
-import { fetchCountries, type Country } from '@/lib/data/reference';
+import type { CountryResponse } from '@workspace/contracts';
+
+import { Spinner } from '@/components/common/loading';
+import { useEnabledCountries } from '@/features/reference/hooks';
+import { countryCodeToFlagEmoji } from '@/lib/utils/country';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -101,6 +116,8 @@ export interface PhoneInputProps {
   onChange: (value: string) => void;
   /** Code ISO2 du pays par défaut (ex. `CM`, `FR`). */
   defaultCountry?: string;
+  /** Restreint le sélecteur à ce code ISO2 si le contexte l’impose. */
+  allowedCountryCode?: string;
   placeholder?: string;
   autoComplete?: string;
   disabled?: boolean;
@@ -109,16 +126,44 @@ export interface PhoneInputProps {
   className?: string;
 }
 
+interface PhoneCountry {
+  /** Code ISO 3166-1 alpha-2 renvoyé par le référentiel. */
+  iso2: string;
+  /** Nom du pays dans la langue active de l’application. */
+  name: string;
+  /** Emoji dérivé du code ISO, sans donnée de drapeau externe. */
+  flag: string;
+  /** Indicatif téléphonique stocké dans le référentiel backend. */
+  dialCode: string;
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // HELPERS
 // ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Projette le DTO backend en option minimale du sélecteur téléphonique.
+ *
+ * @param country Pays issu de `GET /v1/reference/countries/enabled`.
+ * @param locale Langue courante; le français utilise `nameFr`, les autres
+ *   locales utilisent `nameEn`.
+ * @returns Option avec code ISO partagé, nom, indicatif et drapeau dérivé.
+ */
+function toPhoneCountry(country: CountryResponse, locale: string): PhoneCountry {
+  return {
+    iso2: country.code,
+    name: locale === 'fr' ? country.nameFr : country.nameEn,
+    flag: countryCodeToFlagEmoji(country.code),
+    dialCode: country.phonePrefix,
+  };
+}
 
 /**
  * Trouve le pays dont le `dialCode` est préfixe de `value`, en
  * favorisant les indicatifs les plus longs (évite la collision
  * `+1` vs `+1242` Bahamas, `+7` vs `+76` Kazakhstan, etc.).
  */
-function matchCountryByValue(countries: Country[], value: string): Country | null {
+function matchCountryByValue(countries: PhoneCountry[], value: string): PhoneCountry | null {
   if (!value) return null;
   const matches = countries
     .filter((c) => value.startsWith(c.dialCode))
@@ -160,6 +205,7 @@ export function PhoneInput({
   value,
   onChange,
   defaultCountry = 'CM',
+  allowedCountryCode,
   placeholder = '6XX XX XX XX',
   autoComplete = 'tel',
   disabled = false,
@@ -167,7 +213,19 @@ export function PhoneInput({
   error,
   className,
 }: PhoneInputProps) {
-  const [countries, setCountries] = useState<Country[]>([]);
+  const locale = useLocale();
+  const countriesQuery = useEnabledCountries();
+  const allCountries = useMemo(
+    () => (countriesQuery.data ?? []).map((country) => toPhoneCountry(country, locale)),
+    [countriesQuery.data, locale],
+  );
+  const countries = useMemo(
+    () =>
+      allowedCountryCode
+        ? allCountries.filter((country) => country.iso2 === allowedCountryCode)
+        : allCountries,
+    [allCountries, allowedCountryCode],
+  );
   const [open, setOpen] = useState(false);
 
   // ⚠️ **State interne — drapeau** — source de vérité pour
@@ -175,21 +233,6 @@ export function PhoneInput({
   //    `handleCountrySelect` ET synchronisé depuis `value` (voir
   //    `useEffect` ci-dessous). Initialisé à `defaultCountry`.
   const [selectedIso2, setSelectedIso2] = useState<string>(defaultCountry);
-
-  // ── Charge les pays (cache module-level — 1 requête par session) ────
-  useEffect(() => {
-    let cancelled = false;
-    fetchCountries()
-      .then((list) => {
-        if (!cancelled) setCountries(list);
-      })
-      .catch(() => {
-        /* échec silencieux — fallback indicatif manuel */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // ⚠️ **Sync `selectedIso2` ← `value`** — si le parent met à jour
   //    `value` EXTERNELLEMENT (pré-remplissage API, autofill, reset),
@@ -200,6 +243,9 @@ export function PhoneInput({
     if (!value || countries.length === 0) return;
     const match = matchCountryByValue(countries, value);
     if (match && match.iso2 !== selectedIso2) {
+      // Ce state mémorise le dernier pays détecté après que la valeur
+      // contrôlée est effacée; la mise à jour est donc intentionnelle.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedIso2(match.iso2);
     }
     // ⚠️ `selectedIso2` non inclus dans les deps — l'effet ne doit
@@ -209,28 +255,45 @@ export function PhoneInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, countries]);
 
+  useEffect(() => {
+    if (!allowedCountryCode || !value || countries.length === 0) return;
+    const targetCountry = countries[0];
+    const valueCountry = matchCountryByValue(allCountries, value);
+    if (!targetCountry || valueCountry?.iso2 === targetCountry.iso2) return;
+
+    const localDigits = (valueCountry ? value.slice(valueCountry.dialCode.length) : value).replace(
+      /\D/g,
+      '',
+    );
+    onChange(localDigits ? `${targetCountry.dialCode}${localDigits}` : '');
+  }, [allowedCountryCode, allCountries, countries, onChange, value]);
+
   // ── Pays actif (drapeau affiché + préfixe utilisé) ──────────────────
   //
   // Priorités :
-  //   1. `value` a un préfixe connu → ce pays (source de vérité la
-  //      plus fiable).
-  //   2. `selectedIso2` (dernière sélection utilisateur).
-  //   3. `defaultCountry` (fallback initial).
-  const activeCountry = useMemo<Country | null>(() => {
-    const fromValue = matchCountryByValue(countries, value);
+  //   1. `allowedCountryCode`, quand le parent impose le pays actif ;
+  //   2. le préfixe E.164 de `value`, sinon ;
+  //   3. `selectedIso2` (dernière sélection utilisateur) ;
+  //   4. `defaultCountry` (fallback initial).
+  const activeCountry = useMemo<PhoneCountry | null>(() => {
+    if (allowedCountryCode) {
+      return countries.find((country) => country.iso2 === allowedCountryCode) ?? null;
+    }
+
+    const fromValue = matchCountryByValue(allCountries, value);
     if (fromValue) return fromValue;
 
     const fromSelected = countries.find((c) => c.iso2 === selectedIso2);
     if (fromSelected) return fromSelected;
 
-    return countries.find((c) => c.iso2 === defaultCountry) ?? null;
-  }, [countries, value, selectedIso2, defaultCountry]);
+    return countries.find((c) => c.iso2 === defaultCountry) ?? countries[0] ?? null;
+  }, [allCountries, allowedCountryCode, countries, value, selectedIso2, defaultCountry]);
 
-  // ── Partie locale (chiffres sans le préfixe) ────────────────────────
-  const localValue =
-    activeCountry && value.startsWith(activeCountry.dialCode)
-      ? value.slice(activeCountry.dialCode.length)
-      : value;
+  // ── Partie locale (chiffres sans le préfixe connu) ──────────────────
+  // Utilise tous les pays activés afin de préserver les chiffres locaux
+  // si le parent change le pays autorisé après une saisie.
+  const valueCountry = matchCountryByValue(allCountries, value);
+  const localValue = valueCountry ? value.slice(valueCountry.dialCode.length) : value;
 
   // ── Handler saisie ──────────────────────────────────────────────────
   const handleLocalChange = (local: string) => {
@@ -244,7 +307,7 @@ export function PhoneInput({
   // ⚠️ **Met à jour `selectedIso2` TOUJOURS** — même sans chiffre,
   //    le drapeau doit refléter le choix utilisateur. C'est le fix
   //    principal du bug « sélection non persistée ».
-  const handleCountrySelect = (country: Country) => {
+  const handleCountrySelect = (country: PhoneCountry) => {
     setSelectedIso2(country.iso2);
 
     const digits = localValue;
@@ -284,7 +347,7 @@ export function PhoneInput({
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={disabled}
+                disabled={disabled || countriesQuery.isPending}
                 className="h-10 gap-1.5 rounded-md px-3"
                 aria-label={
                   activeCountry
@@ -300,9 +363,25 @@ export function PhoneInput({
                   {activeCountry.flag}
                 </span>
                 <span className="font-mono text-xs">{activeCountry.dialCode}</span>
+                {countriesQuery.isFetching && (
+                  <Spinner
+                    size="sm"
+                    className="text-muted-foreground"
+                    ariaLabel="Chargement des pays"
+                  />
+                )}
               </>
             ) : (
-              <HugeiconsIcon icon={SmartPhone01Icon} className="size-4" aria-hidden />
+              <>
+                <HugeiconsIcon icon={SmartPhone01Icon} className="size-4" aria-hidden />
+                {countriesQuery.isFetching && (
+                  <Spinner
+                    size="sm"
+                    className="text-muted-foreground"
+                    ariaLabel="Chargement des pays"
+                  />
+                )}
+              </>
             )}
             <HugeiconsIcon icon={ChevronDownIcon} className="size-3 opacity-60" aria-hidden />
           </PopoverTrigger>
@@ -312,7 +391,27 @@ export function PhoneInput({
             <Command>
               <CommandInput placeholder="Rechercher un pays…" />
               <CommandList>
-                <CommandEmpty>Aucun pays trouvé.</CommandEmpty>
+                <CommandEmpty>
+                  {countriesQuery.isError ? (
+                    <span className="flex flex-col items-center gap-2 px-4 py-3">
+                      <span role="alert">Impossible de charger les pays.</span>
+                      <button
+                        type="button"
+                        className="text-primary underline underline-offset-4"
+                        onClick={() => void countriesQuery.refetch()}
+                        disabled={countriesQuery.isFetching}
+                      >
+                        Réessayer
+                      </button>
+                    </span>
+                  ) : countriesQuery.isPending ? (
+                    'Chargement des pays…'
+                  ) : countries.length === 0 ? (
+                    'Aucun pays activé n’est disponible.'
+                  ) : (
+                    'Aucun pays trouvé.'
+                  )}
+                </CommandEmpty>
                 <ScrollArea className="h-72">
                   <CommandGroup>
                     {countries.map((c) => (
@@ -351,7 +450,9 @@ export function PhoneInput({
         onChange={(e) => handleLocalChange(e.target.value)}
         placeholder={placeholder}
         autoComplete={autoComplete}
-        disabled={disabled}
+        disabled={
+          disabled || countriesQuery.isPending || countriesQuery.isError || countries.length === 0
+        }
         required={required}
         aria-invalid={!!error}
         className="h-12 text-sm"

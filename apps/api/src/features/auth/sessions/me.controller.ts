@@ -59,7 +59,9 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   ApiBody,
   ApiCookieAuth,
@@ -76,10 +78,18 @@ import {
 } from '../../../common/decorators/current-context.decorator';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
+  RequestContactChangeRequest,
+  RequestContactChangeResponse,
+  RequestContactChangeSchema,
+  VerifyContactChangeRequest,
+  VerifyContactChangeResponse,
+  VerifyContactChangeSchema,
   ChangePasswordRequest,
   ChangePasswordResponse,
   ChangePasswordSchema,
   type ChangePasswordBody,
+  type RequestContactChangeBody,
+  type VerifyContactChangeBody,
 } from '../auth.dto';
 import {
   ListOAuthIdentitiesQueryDto,
@@ -90,27 +100,35 @@ import {
   type ListOAuthIdentitiesQuery,
   type OAuthProviderParam,
 } from '../oauth/oauth.dto';
-import { OAuthAuthorizeUseCase } from '../use-cases/oauth-authorize.use-case';
-import { ChangePasswordUseCase } from '../use-cases/change-password.use-case';
-import { OAuthListIdentitiesUseCase } from '../use-cases/oauth-list-identities.use-case';
+
 import {
   UpdateUserRequest,
   UpdateUserSchema,
   UserResponse,
   type UpdateUserDto,
 } from '../users/users.dto';
+
+import { OAuthAuthorizeUseCase } from '../use-cases/oauth-authorize.use-case';
+import { ChangePasswordUseCase } from '../use-cases/change-password.use-case';
+import { ResolvePermissionsUseCase } from '../../access-control/use-cases/resolve-permissions.use-case';
+import { OAuthListIdentitiesUseCase } from '../use-cases/oauth-list-identities.use-case';
+import { RequestContactChangeUseCase } from '../use-cases/request-contact-change.use-case';
+import { VerifyContactChangeUseCase } from '../use-cases/verify-contact-change.use-case';
+
 import { UsersService } from '../users/users.service';
 import {
   ListSessionsQueryDto,
   ListSessionsQuerySchema,
   RevokeSessionRequest,
   RevokeSessionSchema,
+  SetCurrentOrganizationRequest,
+  SetCurrentOrganizationSchema,
   SessionResponseDto,
   type ListSessionsQuery,
   type RevokeSessionDto,
+  type SetCurrentOrganizationDto,
 } from './sessions.dto';
 import { SessionsService } from './sessions.service';
-import { ResolvePermissionsUseCase } from '../../access-control/use-cases/resolve-permissions.use-case';
 import {
   type MyPermissionsQuery,
   MyPermissionsQueryDto,
@@ -129,6 +147,8 @@ export class MeController {
     private readonly oauthListIdentities: OAuthListIdentitiesUseCase,
     private readonly oauthAuthorize: OAuthAuthorizeUseCase,
     private readonly resolvePermissions: ResolvePermissionsUseCase,
+    private readonly requestContactChange: RequestContactChangeUseCase,
+    private readonly verifyContactChange: VerifyContactChangeUseCase,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -157,15 +177,11 @@ export class MeController {
   /**
    * Met à jour le profil de l'utilisateur authentifié.
    *
-   * ⚠️ Modifier `email` ou `phoneE164` efface la vérification associée
-   *    — l'utilisateur devra revalider via `verify-contact`.
    */
   @Patch()
   @ApiOperation({
     summary: 'Mise à jour du profil',
-    description:
-      'Met à jour `fullName`, `email`, `phoneE164` ou `locale`. ' +
-      'Modifier l’email ou le téléphone efface leur vérification.',
+    description: 'Met à jour `fullName` ou `locale`. ',
   })
   @ApiBody({ type: UpdateUserRequest })
   @ApiResponse({ status: 200, type: UserResponse })
@@ -220,6 +236,170 @@ export class MeController {
       wasFirstPassword: result.wasFirstPassword,
       sessionsRevoked: result.sessionsRevoked,
     };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // CONTACT CHANGE (email / phone)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * **Étape 1** — demande de changement d'email OU de téléphone.
+   *
+   * **Séquence backend** :
+   *   1. Vérifie `currentPassword` (argon2id) — requis si le compte a
+   *      un password, interdit sinon (OAuth-only).
+   *   2. Vérifie l'unicité de `newEmail` / `newPhoneE164` (409 si
+   *      pris par un autre compte).
+   *   3. Invalide tout challenge `contact_change` actif du même
+   *      canal (une nouvelle demande remplace l'ancienne).
+   *   4. Crée un challenge (TTL 15 min, 5 tentatives, code 6
+   *      chiffres).
+   *   5. Envoie le **code au NOUVEAU contact** (mail
+   *      `email-change-verify` ou SMS inline).
+   *   6. Envoie une **notification à l'ANCIEN email** (mail
+   *      `email-change-notify` / `phone-change-notify` avec lien
+   *      `{{cancelUrl}}` — 24 h de validité).
+   *   7. Retourne `{ ok, channel, expiresAt, resendAvailableAt }`.
+   *
+   * ⚠️ **Endpoint de sécurité critique** — la protection XSS
+   *    repose sur `currentPassword` (si password existe) + code
+   *    reçu au NOUVEAU contact + notification à l'ANCIEN. Un
+   *    session token volé ne suffit PAS à changer le contact.
+   *
+   * ⚠️ **XOR email/phone** — le body est une discriminated union
+   *    sur `channel`. `newEmail` requis si `channel='email'`,
+   *    `newPhoneE164` requis si `channel='phone'`.
+   *
+   * ⚠️ **`currentPassword`** — requis si `user.passwordHash !== null`
+   *    (mode CHANGE), interdit sinon (mode SET — compte OAuth-only).
+   *    Un `currentPassword` incorrect renvoie 401
+   *    `auth.invalid_credentials` (message générique — pas de leak).
+   *
+   * ⚠️ **`req.ip` + `req.headers['user-agent']`** — utilisés
+   *    UNIQUEMENT pour la notification « Appareil / IP » dans le
+   *    mail à l'ancien contact. Pas de stockage DB.
+   */
+  @Post('contact-change/request')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Demander un changement d’email ou de téléphone',
+    description:
+      'Étape 1 du flow de changement de contact sécurisé. Met en file ' +
+      'un code de vérification au NOUVEAU contact (mail si email, SMS si ' +
+      'téléphone) et envoie une notification à l’ANCIEN email avec un lien ' +
+      'd’annulation valide 24 h. Le code expirera en 15 min. Le ' +
+      'changement effectif n’a lieu qu’après `POST /me/contact-change/verify` ' +
+      '(mode session) OU `POST /auth/contact-change/verify` (mode token).',
+  })
+  @ApiBody({ type: RequestContactChangeRequest })
+  @ApiResponse({
+    status: 200,
+    type: RequestContactChangeResponse,
+    description:
+      'Demande de livraison du code enregistrée pour le nouveau contact. ' +
+      'Une notification de sécurité est envoyée à l’ancien contact (si applicable).',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      '`auth.password_required` (mot de passe requis mais absent) · ' +
+      '`auth.password_unexpected` (fourni sur compte OAuth-only) · ' +
+      '`auth.contact_unchanged` (nouvelle valeur = actuelle) · ' +
+      '`auth.contact_value_missing` (champ incohérent avec `channel`).',
+  })
+  @ApiResponse({
+    status: 401,
+    description:
+      'Session absente OU `auth.invalid_credentials` (mot de passe actuel incorrect).',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      '`auth.email_taken` (email déjà utilisé) · `auth.phone_taken` ' +
+      '(téléphone déjà utilisé) par un AUTRE compte.',
+  })
+  async requestContactChangeEndpoint(
+    @CurrentContext() ctx: RequestContext,
+    @Body(new ZodValidationPipe(RequestContactChangeSchema))
+    body: RequestContactChangeBody,
+    @Req() req: Request,
+  ): Promise<RequestContactChangeResponse> {
+    return this.requestContactChange.execute(ctx, body, {
+      ipAddress: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+  }
+
+  /**
+   * **Étape 2 (Mode A)** — vérifie le code reçu au nouveau contact
+   * (session requise).
+   *
+   * **Séquence backend** :
+   *   1. Charge le challenge actif `contact_change` de l'utilisateur.
+   *   2. Vérifie + consomme le code (via
+   *      `challenges.verify(ctx, userId, code, ['contact_change'])`).
+   *   3. Charge `channel` + `target` (nouvelle valeur) du challenge
+   *      consommé.
+   *   4. UPDATE `users.email` OU `users.phone_e164` + SET
+   *      `*_verified_at = now()`.
+   *   5. Révoque les AUTRES sessions (`revokeAllExceptCurrent`) —
+   *      la session courante est préservée.
+   *   6. Envoie un mail de confirmation à l'ancien contact (best-effort).
+   *   7. Retourne `{ ok, channel, newValue, changedAt }`.
+   *
+   * ⚠️ **Mode A vs Mode B** — cet endpoint (Mode A) est
+   *    **session-required** : le user est déjà connecté sur son
+   *    device de confiance, saisit le code reçu. Le Mode B
+   *    (`POST /auth/contact-change/verify`) est `@Public()` : le
+   *    user clique le lien `{{verifyUrl}}` du mail, potentiellement
+   *    depuis un device où il n'est pas connecté — le token HMAC
+   *    signé est la preuve d'identité.
+   *
+   * ⚠️ **Le challenge est CONSOMMÉ** — un rejeu du même code échoue
+   *    avec `auth.challenge_invalid`. Le user doit refaire une
+   *    demande (`/me/contact-change/request`).
+   *
+   * ⚠️ **Anti-énumération** — `challenge_invalid`, `challenge_expired`
+   *    et `challenge_wrong_purpose` sont tous traduits en
+   *    `auth.challenge_invalid` (même forme, même code) — un
+   *    attaquant ne peut pas sonder l'état du compte.
+   *
+   * ⚠️ **`changeToken` refusé** — si le client envoie `changeToken`
+   *    sur cet endpoint, le use-case rejette 400
+   *    `auth.contact_value_missing` (le mode A exige `code`).
+   */
+  @Post('contact-change/verify')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Vérifier le code de changement de contact (mode session)',
+    description:
+      'Étape 2 du flow de changement de contact — mode session. Vérifie ' +
+      'le code à 6 chiffres reçu au NOUVEAU contact ET applique ' +
+      'effectivement le changement. Révoque les AUTRES sessions (la ' +
+      'session courante est préservée). Pour le mode « clic sur lien ' +
+      'email », voir `POST /v1/auth/contact-change/verify`.',
+  })
+  @ApiBody({ type: VerifyContactChangeRequest })
+  @ApiResponse({
+    status: 200,
+    type: VerifyContactChangeResponse,
+    description: 'Changement appliqué, sessions autres révoquées.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      '`auth.session_required` (bug de câblage SessionGuard) · ' +
+      '`auth.challenge_invalid` (code faux, challenge expiré ou déjà consommé) · ' +
+      '`auth.challenge_attempts_exceeded` (> 5 tentatives) · ' +
+      '`auth.contact_value_missing` (body incohérent).',
+  })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  async verifyContactChangeEndpoint(
+    @CurrentContext() ctx: RequestContext,
+    @Body(new ZodValidationPipe(VerifyContactChangeSchema))
+    body: VerifyContactChangeBody,
+  ): Promise<VerifyContactChangeResponse> {
+    return this.verifyContactChange.verifyWithCode(ctx, body, ctx.sessionId);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -299,6 +479,37 @@ export class MeController {
     return { permissions: [...set].sort() };
   }
 
+  /**
+   * Retourne uniquement les permissions plateforme accordées par les rôles
+   * actifs de l'utilisateur courant.
+   */
+  @Get('platform-permissions')
+  @ApiOperation({
+    summary: 'Mes permissions plateforme',
+    description:
+      'Retourne les permissions `platform.*` issues des assignations ' +
+      'de rôle plateforme actives. Ces droits sont distincts des grants ' +
+      'organisationnels et ne donnent aucun accès à une organisation.',
+  })
+  @ApiResponse({
+    status: 200,
+    type: MyPermissionsResponseDto,
+    description: 'Codes de permission plateforme (triés alphabétiquement)',
+  })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  async myPlatformPermissions(
+    @CurrentContext() ctx: RequestContext,
+  ): Promise<MyPermissionsResponseDto> {
+    if (!ctx.userId) {
+      throw new InternalServerErrorException(
+        'MeController : userId manquant (SessionGuard ?)',
+      );
+    }
+
+    const set = await this.resolvePermissions.executePlatform(ctx, ctx.userId);
+    return { permissions: [...set].sort() };
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // SESSIONS
   // ══════════════════════════════════════════════════════════════════════════
@@ -330,6 +541,34 @@ export class MeController {
     query: ListSessionsQuery,
   ): Promise<SessionResponseDto[]> {
     return this.sessions.listForUser(ctx, ctx.userId!, query, ctx.sessionId);
+  }
+
+  @Patch('sessions/current/organization')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Choisir l’organisation active sur cet appareil',
+    description:
+      'Associe une organisation accessible à la session courante ou passe ' +
+      'organizationId à null pour la désassocier. La sélection est validée ' +
+      'côté serveur et conservée avec cette session.',
+  })
+  @ApiBody({ type: SetCurrentOrganizationRequest })
+  @ApiResponse({ status: 200, type: SessionResponseDto })
+  @ApiResponse({
+    status: 404,
+    description: 'Organisation inaccessible ou session introuvable',
+  })
+  async setCurrentSessionOrganization(
+    @CurrentContext() ctx: RequestContext,
+    @Body(new ZodValidationPipe(SetCurrentOrganizationSchema))
+    body: SetCurrentOrganizationDto,
+  ): Promise<SessionResponseDto> {
+    return this.sessions.setCurrentOrganization(
+      ctx,
+      ctx.userId!,
+      ctx.sessionId,
+      body,
+    );
   }
 
   /**

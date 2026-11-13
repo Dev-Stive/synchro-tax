@@ -9,7 +9,7 @@
  *     tous les deux requis par l'UI (le backend accepte au moins un
  *     des deux, l'UI exige les deux pour une meilleure UX de
  *     vérification / récupération de compte) ;
- *   - `password` — politique GUC (12 chars + complexité) ;
+ *   - `password` — politique GUC (8 chars + complexité) ;
  *   - `acceptedConsents` — 2 checkboxes (CGU + politique de
  *     confidentialité).
  *
@@ -34,19 +34,29 @@
  *   4. **Actions** — CTA `h-12 rounded-md` avec icône check +
  *      lien « Déjà un compte ? » en dessous.
  *
+ * ⚠️ **Animation de la bannière d'erreur — même pattern que
+ *    `login-form`** — la bannière `<FormAlert>` est wrappée dans un
+ *    `<motion.div>` qui anime `height` + `marginBottom` + `opacity`
+ *    + `y`. Le `marginBottom` négatif (`-2rem`) sur l'exit compense
+ *    le `gap-8` du parent flex : quand l'alerte collapse à
+ *    `height: 0`, elle disparaît **sans faire sauter** le reste du
+ *    formulaire. Le contenu remonte progressivement au lieu de
+ *    "téléporter" à la fin du fade. Aucun layout shift perceptible.
+ *
+ *    Sans cette compensation, à la fin de l'exit, le `<div>` du
+ *    `<motion.div>` laisserait un trou de `2rem` (le `gap`) — le
+ *    formulaire sauterait de 32 px vers le haut.
+ *
  * ⚠️ **Sections avec séparateurs visuels** — pattern repris du
  *    register-form du collègue (`border-t border-border pt-6`
  *    entre sections). Adapté aux tokens Tailwind, sans hex
  *    hardcodés.
  *
- * ⚠️ **`canSubmit` strict** — bouton disabled tant que :
- *      - `fullName.trim().length >= 2` ;
- *      - `passwordScore === 5` (toutes les règles `PASSWORD_RULES`
- *        passent — 12 chars + maj + min + chiffre + spécial) ;
- *      - `email.trim().length > 0` ;
- *      - `phone.length > 0` (E.164 complet) ;
- *      - les 2 consentements sont cochés.
- *    Évite les 400/422 évitables.
+ * ⚠️ **Validation avant soumission** — les champs requis, formats
+ *    email/téléphone, politique de mot de passe et consentements sont
+ *    vérifiés à la soumission. Les erreurs traduites s'affichent près
+ *    du champ et le focus va au premier champ invalide ; le CTA reste
+ *    activable hors mutation pour que cette validation soit accessible.
  *
  * ⚠️ **PasswordInput — force + checklist activés** — contrairement
  *    au login (user connaît déjà son password), le register guide
@@ -64,15 +74,24 @@
  *      - lien « Se connecter » pointe vers `/login/<slug>` ;
  *      - `defaultCountry` du `<PhoneInput>` utilise `countryCode`.
  *
+ * ⚠️ **`<img>` natif pour le logo — pas `next/image`** — choix
+ *    délibéré : `PublicOrganizationLookup.logoUrl` peut pointer vers
+ *    des domaines arbitraires (logos uploadés par les orgs), ce qui
+ *    nécessiterait une config `next.config.ts > images.remotePatterns`
+ *    dynamique impossible côté client. `<img>` évite la complexité.
+ *    Le chargement reste optimisé par `loading="eager"` (logo
+ *    visible immédiatement, au-dessus du fold).
+ *
  * ⚠️ **Redirection post-succès — HORS FORM** — `useRegister` (côté
  *    flow) redirige vers `/verify?email=...&phone=...&org=...`
  *    sur succès. Le form n'a AUCUNE logique de navigation.
  *
  * Dépend de :
+ *   - `framer-motion` (`AnimatePresence`, `motion` — bannière animée)
  *   - `next-intl` (`useTranslations`)
  *   - `@/i18n/navigation` (`Link`)
  *   - `@/components/form/{email,phone,password}-input`
- *   - `@/components/form/{form-field,form-actions,form-error}`
+ *   - `@/components/form/{form-field,form-actions,form-alert}`
  *   - `@/components/form/password-input` (`PASSWORD_RULES`)
  *   - `@/lib/constants/consents` (`CONSENT_METADATA`,
  *     `CONSENT_ORDER`, `CURRENT_CONSENT_VERSIONS`, `ConsentType`)
@@ -93,6 +112,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { CheckmarkCircle02Icon, UserIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -101,7 +121,7 @@ import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 import { EmailInput } from '@/components/form/email-input';
 import { FormActions } from '@/components/form/form-actions';
-import { FormError, type FormErrorValue } from '@/components/form/form-error';
+import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { FormField } from '@/components/form/form-field';
 import { PASSWORD_RULES, PasswordInput } from '@/components/form/password-input';
 import { PhoneInput } from '@/components/form/phone-input';
@@ -112,9 +132,9 @@ import {
   CURRENT_CONSENT_VERSIONS,
   type ConsentType,
 } from '@/lib/constants/consents';
+import { isE164Phone } from '@/lib/format/phone';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@workspace/ui/components/input-group';
 import { cn } from '@workspace/ui/lib/utils';
-import { AnimatePresence } from 'framer-motion';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -151,19 +171,75 @@ export interface RegisterFormValues {
 
 /**
  * Props du `<RegisterForm>`.
+ *
+ * ⚠️ **JSDoc obligatoire sur chaque attribut** — le form est monté
+ *    dans 2 pages distinctes (register générique + register
+ *    org-scoped). Chaque prop doit être auto-documentée pour que
+ *    le caller sache exactement quoi passer.
  */
 export interface RegisterFormProps {
-  /** Organisation cible (branding + `defaultCountry` + lien login). */
+  /**
+   * Organisation cible — `PublicOrganizationLookup` chargée par la
+   * page Server Component si `?org=` ou `/[slug]` présent.
+   *
+   * Effets :
+   *   - logo + displayName dans le header brandé ;
+   *   - lien « Se connecter » pointe vers `/login/<slug>` ;
+   *   - `defaultCountry` du `<PhoneInput>` utilise `countryCode`.
+   *
+   * ⚠️ **`undefined` = register générique** — pas de branding, pas
+   *    de contexte org, l'utilisateur s'inscrit comme compte
+   *    indépendant (il pourra rejoindre une org plus tard via
+   *    invitation).
+   */
   organization?: PublicOrganizationLookup;
-  /** Callback de soumission. */
+
+  /**
+   * Callback de soumission — reçoit `{ fullName, email, phoneE164,
+   * password, acceptedConsents }`. Le flow ajoute `locale` + `orgSlug`
+   * (si `organization` fourni) et transmet à `useRegister.mutate()`.
+   */
   onSubmit: (values: RegisterFormValues) => void;
-  /** Pendant la mutation — désactive inputs + CTA. */
+
+  /**
+   * `true` pendant la mutation (`useRegister.isPending`) — désactive
+   * tous les inputs, les checkboxes et le CTA. Le CTA affiche un
+   * spinner.
+   */
   isPending?: boolean;
-  /** Erreur backend complète pour afficher titre et détails de validation. */
-  error?: FormErrorValue;
+
+  /**
+   * Message d'erreur backend (clé i18n `auth.errors.*` OU message
+   * brut OU `ApiError` avec `errors[]`). `null` = pas d'erreur, la
+   * bannière est masquée.
+   *
+   * ⚠️ **Animée** — wrappée dans un `<motion.div>` qui anime
+   *    `height` + `marginBottom` + `opacity` + `y`. Voir JSDoc
+   *    en-tête pour le détail de la compensation du `gap-8`.
+   *
+   * ⚠️ **`ApiError` complet recommandé** — le flow passe
+   *    `toApiError(err)` (objet) plutôt que `err.message` (string).
+   *    Le `<FormAlert>` affiche alors `problem.title`, `problem.detail`
+   *    ET la liste des `errors[]` (erreurs par champ — email pris,
+   *    password faible, consentement manquant…).
+   *
+   * ⚠️ **Cas typiques relayés par le flow** :
+   *      - `auth.email_taken` (409) — email déjà utilisé ;
+   *      - `auth.phone_taken` (409) — téléphone déjà utilisé ;
+   *      - `auth.consent_required` (422) — consentement manquant ;
+   *      - `auth.password_weak` (422) — politique GUC non respectée ;
+   *      - `marketplace.organization_not_found` (404) — slug obsolète ;
+   *      - `5xx` / network — « Service indisponible, réessayez ».
+   */
+  error?: FormAlertValue;
+
   /** Callback qui efface l'erreur affichée. */
   onDismiss?: () => void;
-  /** Classe CSS additionnelle sur le `<form>`. */
+
+  /**
+   * Classe CSS additionnelle sur le `<form>` — utile pour ajuster
+   * le spacing ou override le `gap-8` par défaut.
+   */
   className?: string;
 }
 
@@ -206,10 +282,27 @@ export function RegisterForm({
   const errorsT = useTranslations('auth.errors');
 
   // ── Résolution du message d'erreur ────────────────────────────────
+  //
+  // ⚠️ **`errorMessage` vs `error`** — si `error` est une string
+  //    qui matche une clé i18n (`auth.email_taken`), on la traduit.
+  //    Sinon (ApiError, message déjà traduit), on passe tel quel.
+  //    La logique de narrow est dans `<FormAlert>` (détection
+  //    `'problem' in alert`).
   const errorMessage =
     typeof error === 'string' && errorsT.has(error as Parameters<typeof errorsT>[0])
       ? errorsT(error as Parameters<typeof errorsT>[0])
       : error;
+
+  // ── Objet `activeAlert` unifié — pilote l'AnimatePresence ────────
+  //
+  // ⚠️ **Pattern identique à `login-form.tsx`** — un seul objet
+  //    `{ key, alert, variant, onDismiss }` alimente la bannière
+  //    animée. Prêt à accueillir d'autres variantes (info, success)
+  //    si le flow en ajoute (ex. « compte créé, vérifiez votre
+  //    email » — rare, car ce form redirige après succès).
+  const activeAlert = errorMessage
+    ? { key: 'error' as const, alert: errorMessage, variant: 'error' as const, onDismiss }
+    : null;
 
   // ── State contrôlé localement ──────────────────────────────────────
   const [fullName, setFullName] = useState('');
@@ -218,23 +311,47 @@ export function RegisterForm({
   const [password, setPassword] = useState('');
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<'fullName' | 'email' | 'phone' | 'password' | 'consents', string>>
+  >({});
 
   // ── Validation côté client ────────────────────────────────────────
   const passwordScore = PASSWORD_RULES.filter((r) => r.test(password)).length;
   const passwordValid = passwordScore === PASSWORD_RULES.length;
 
-  const canSubmit =
-    fullName.trim().length >= 2 &&
-    passwordValid &&
-    email.trim().length > 0 &&
-    phone.length > 0 &&
-    acceptTerms &&
-    acceptPrivacy;
-
   // ── Soumission ────────────────────────────────────────────────────
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canSubmit || isPending) return;
+    if (isPending) return;
+
+    const form = e.currentTarget;
+    const errors: typeof fieldErrors = {};
+    if (fullName.trim().length < 2) errors.fullName = errorsT('fullNameRequired');
+    const emailInput = form.querySelector<HTMLInputElement>('#register-email');
+    if (!email.trim()) errors.email = errorsT('requiredField');
+    else if (emailInput?.validity.typeMismatch) errors.email = errorsT('invalidEmail');
+    if (!phone.trim()) errors.phone = errorsT('requiredField');
+    else if (!isE164Phone(phone)) errors.phone = errorsT('invalidPhone');
+    if (!password) errors.password = errorsT('requiredField');
+    else if (!passwordValid) errors.password = errorsT('passwordRequirements');
+    if (!acceptTerms || !acceptPrivacy) errors.consents = errorsT('consentRequired');
+    setFieldErrors(errors);
+
+    const firstInvalidField = errors.fullName
+      ? 'register-fullName'
+      : errors.email
+        ? 'register-email'
+        : errors.phone
+          ? 'register-phone'
+          : errors.password
+            ? 'register-password'
+            : errors.consents
+              ? `register-consent-${!acceptTerms ? 'terms_of_use' : 'privacy_policy'}`
+              : undefined;
+    if (firstInvalidField) {
+      form.querySelector<HTMLElement>(`#${firstInvalidField}`)?.focus();
+      return;
+    }
 
     // Format contrat — 2 entrées, versions courantes.
     const acceptedConsents: RegisterFormValues['acceptedConsents'] = CONSENT_ORDER.map(
@@ -291,9 +408,35 @@ export function RegisterForm({
         )}
       </header>
 
-      {/* ── Erreur inline ────────────────────────────────────────────── */}
+      {/* ════════════════════════════════════════════════════════════════
+       *  BANNIÈRE ERREUR ANIMÉE — même pattern que login-form
+       *
+       *  ⚠️ `height: 0 → 'auto'` + `marginBottom: 0 → -2rem` (exit) —
+       *     le `-2rem` compense le `gap-8` du parent flex. Sans ça,
+       *     le form sauterait de 32 px vers le haut à la fin du fade.
+       * ════════════════════════════════════════════════════════════════ */}
       <AnimatePresence initial={false}>
-        {errorMessage && <FormError error={errorMessage} onDismiss={onDismiss} />}
+        {activeAlert && (
+          <motion.div
+            key={activeAlert.key}
+            initial={{ height: 0, opacity: 0, y: -6 }}
+            animate={{ height: 'auto', opacity: 1, y: 0, marginBottom: 0 }}
+            exit={{ height: 0, opacity: 0, y: -6, marginBottom: '-2rem' }}
+            transition={{
+              height: { duration: 0.24, ease: 'easeInOut' },
+              marginBottom: { duration: 0.24, ease: 'easeInOut' },
+              opacity: { duration: 0.16, ease: 'easeOut' },
+              y: { duration: 0.2, ease: 'easeOut' },
+            }}
+            className="overflow-hidden"
+          >
+            <FormAlert
+              alert={activeAlert.alert}
+              variant={activeAlert.variant}
+              onDismiss={activeAlert.onDismiss}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* ════════════════════════════════════════════════════════════════
@@ -311,7 +454,13 @@ export function RegisterForm({
         </div>
 
         {/* FullName — inline InputGroup avec icône User */}
-        <FormField id="register-fullName" label={t('fullName.label')} required>
+        <FormField
+          id="register-fullName"
+          label={t('fullName.label')}
+          required
+          variant="underline"
+          error={fieldErrors.fullName}
+        >
           <InputGroup
             className={cn(
               'border-input bg-background shadow-xs h-12 rounded-md px-1 transition-shadow',
@@ -319,6 +468,7 @@ export function RegisterForm({
               'has-[[data-slot=input-group-control]:focus-visible]:ring-2',
               'has-[[data-slot=input-group-control]:focus-visible]:ring-ring/20',
               'focus-within:shadow-md',
+              fieldErrors.fullName && 'border-destructive',
             )}
           >
             <InputGroupAddon align="inline-start" className="pl-3">
@@ -333,11 +483,15 @@ export function RegisterForm({
               name="fullName"
               type="text"
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                setFieldErrors((current) => ({ ...current, fullName: undefined }));
+              }}
               placeholder={t('fullName.placeholder')}
               autoComplete="name"
               required
               disabled={isPending}
+              aria-invalid={!!fieldErrors.fullName}
               className="h-12 text-sm"
             />
           </InputGroup>
@@ -349,15 +503,21 @@ export function RegisterForm({
           label={t('email.label')}
           description={t('email.hint')}
           required
+          variant="underline"
+          error={fieldErrors.email}
         >
           <EmailInput
             id="register-email"
             value={email}
-            onChange={setEmail}
+            onChange={(value) => {
+              setEmail(value);
+              setFieldErrors((current) => ({ ...current, email: undefined }));
+            }}
             placeholder={t('email.placeholder')}
             autoComplete="email"
             disabled={isPending}
             required
+            error={fieldErrors.email}
           />
         </FormField>
 
@@ -366,27 +526,38 @@ export function RegisterForm({
           label={t('phone.label')}
           description={t('phone.hint')}
           required
+          variant="underline"
+          error={fieldErrors.phone}
         >
           <PhoneInput
             id="register-phone"
             value={phone}
-            onChange={setPhone}
+            onChange={(value) => {
+              setPhone(value);
+              setFieldErrors((current) => ({ ...current, phone: undefined }));
+            }}
             defaultCountry={organization?.countryCode ?? 'CM'}
             placeholder={t('phone.placeholder')}
             disabled={isPending}
             required
+            error={fieldErrors.phone}
           />
         </FormField>
 
         {/* Password — force + checklist activés */}
-        <FormField id="register-password" label={t('password.label')} required>
+        <FormField id="register-password" label={t('password.label')} required variant="underline">
           <PasswordInput
             id="register-password"
             value={password}
-            onChange={setPassword}
+            onChange={(value) => {
+              setPassword(value);
+              setFieldErrors((current) => ({ ...current, password: undefined }));
+            }}
             autoComplete="new-password"
             placeholder={t('password.placeholder')}
             disabled={isPending}
+            required
+            error={fieldErrors.password}
             showStrength
             showChecklist
           />
@@ -407,8 +578,16 @@ export function RegisterForm({
           )}
         </div>
 
-        <fieldset className="space-y-3">
+        <fieldset
+          className="space-y-3"
+          aria-describedby={fieldErrors.consents ? 'register-consents-error' : undefined}
+        >
           <legend className="sr-only">{t('consents.legend')}</legend>
+          {fieldErrors.consents && (
+            <p id="register-consents-error" className="text-destructive text-sm" role="alert">
+              {fieldErrors.consents}
+            </p>
+          )}
 
           {CONSENT_ORDER.map((consent) => {
             const meta = CONSENT_METADATA[consent];
@@ -424,7 +603,10 @@ export function RegisterForm({
                   type="checkbox"
                   id={id}
                   checked={checked}
-                  onChange={(e) => onCheckedChange(e.target.checked)}
+                  onChange={(e) => {
+                    onCheckedChange(e.target.checked);
+                    setFieldErrors((current) => ({ ...current, consents: undefined }));
+                  }}
                   disabled={isPending}
                   className="accent-primary mt-0.5 size-4 shrink-0 cursor-pointer rounded"
                 />
@@ -455,12 +637,14 @@ export function RegisterForm({
         </fieldset>
       </section>
 
-      {/* ── Actions — CTA + lien « Déjà un compte ? » ───────────────── */}
+      {/* ════════════════════════════════════════════════════════════════
+       *  ACTIONS — CTA + lien « Déjà un compte ? »
+       * ════════════════════════════════════════════════════════════════ */}
       <FormActions
         submitLabel={t('submit')}
         pendingLabel={t('submitting')}
         isPending={isPending}
-        disabled={!canSubmit}
+        disabled={isPending}
         fullWidth
         submitIcon={CheckmarkCircle02Icon}
         submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
@@ -476,7 +660,9 @@ export function RegisterForm({
         </p>
       </FormActions>
 
-      {/* ── Footnote sécurité ───────────────────────────────────────── */}
+      {/* ════════════════════════════════════════════════════════════════
+       *  FOOTNOTE SÉCURITÉ — rappel utilisateur
+       * ════════════════════════════════════════════════════════════════ */}
       <p className="text-muted-foreground/70 text-center text-xs">{t('securityNotice')}</p>
     </form>
   );

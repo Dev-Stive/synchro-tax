@@ -9,7 +9,8 @@
  *
  *    Solution : pré-charger les IDs d'orgs accessibles via
  *    `repo.listUserOrgIds(ctx, userId)` (RLS-safe : policies
- *    `user_id = app_user_id()` sur memberships + business_parties),
+ *    `organization_memberships_self_read` et `business_parties_self_read`
+ *    filtrées par `user_id = app_user_id()`),
  *    puis construire un `TenantContext` scopé pour `listForUser`.
  *
  * ⚠️ **Ne PAS construire un `RequestContext` complet** — le repo
@@ -26,6 +27,7 @@
  * Migrations d'origine :
  *   - `0003_organizations_access`
  *   - `0024_organization_marketplace`
+ *   - `0030_organization_memberships_self_read`
  */
 
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
@@ -33,6 +35,7 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type { TenantContext } from '../../../database/tenant-context';
 import type {
   ListMyOrganizationsResponseDto,
+  MyOrganizationActivityEventDto,
   MyOrganizationItemDto,
 } from './my-organizations.dto';
 import {
@@ -82,8 +85,19 @@ export class MyOrganizationsService {
         `${orgIds.length} orgs distinctes)`,
     );
 
+    const recentActivity =
+      orgIds.length > 0
+        ? await this.repo.listRecentActivity(scopedCtx, ctx.userId)
+        : [];
+
     return {
       items: rows.map((r) => this.toItem(r)),
+      recentActivity: recentActivity.map(
+        (event): MyOrganizationActivityEventDto => ({
+          ...event,
+          occurredAt: event.occurredAt.toISOString(),
+        }),
+      ),
     };
   }
 
@@ -97,11 +111,14 @@ export class MyOrganizationsService {
       slug: row.slug,
       displayName: row.displayName,
       logoUrl: row.logoUrl,
+      coverUrl: row.coverUrl,
       countryCode: row.countryCode,
       kind: row.kind,
       status: row.status,
       joinedAt: row.joinedAt.toISOString(),
       roleCode: row.roleCode,
+      details: row.details,
+      overview: row.overview,
     };
   }
 }

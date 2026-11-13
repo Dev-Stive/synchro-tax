@@ -413,6 +413,7 @@ export function LogoutConfirm({
         confirmLabel={confirmLabel ?? t('confirmButton')}
         cancelLabel={cancelLabel ?? t('cancelButton')}
         variant="destructive"
+        size="comfortable"
         isPending={isPending}
         className={className}
       />

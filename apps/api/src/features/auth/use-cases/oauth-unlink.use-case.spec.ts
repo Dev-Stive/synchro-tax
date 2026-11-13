@@ -155,6 +155,7 @@ function createHarness(): Harness {
     mocks.config as unknown as ConfigService<AppConfiguration, true>,
     mocks.identities as never,
     mocks.users as never,
+    { send: vi.fn(), commonText: vi.fn(() => 'inconnu') } as never,
   );
 
   return { useCase, mocks };

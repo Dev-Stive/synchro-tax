@@ -89,9 +89,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import {
-  Cancel01Icon,
   CheckmarkBadge01Icon,
-  CheckmarkCircle02Icon,
   Notification03Icon,
   NotificationOff01Icon,
 } from '@hugeicons/core-free-icons';
@@ -268,7 +266,7 @@ export function NotificationsPopover({
       <PopoverContent
         align="end"
         side="bottom"
-        sideOffset={8}
+        sideOffset={6}
         className={cn('w-96 rounded-lg p-0', contentClassName)}
       >
         {/* ── Header ────────────────────────────────────────────── */}

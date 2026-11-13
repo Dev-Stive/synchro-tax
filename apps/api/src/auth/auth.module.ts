@@ -61,6 +61,7 @@ import { MfaTotpService } from './mfa-totp.service';
 import { MfaChallengeTokenService } from './mfa-challenge-token.service';
 import { MfaChallengeRateLimiter } from './mfa-challenge-rate-limiter.service';
 import { PasswordResetTokenService } from './password-reset-token.service';
+import { ContactChangeTokenService } from './contact-change-token.service';
 
 /**
  * Module global des services d'authentification transverse.
@@ -102,6 +103,7 @@ import { PasswordResetTokenService } from './password-reset-token.service';
     MfaTotpService,
     MfaChallengeTokenService,
     PasswordResetTokenService,
+    ContactChangeTokenService,
     MfaChallengeRateLimiter,
   ],
   exports: [
@@ -110,6 +112,7 @@ import { PasswordResetTokenService } from './password-reset-token.service';
     MfaTotpService,
     MfaChallengeTokenService,
     PasswordResetTokenService,
+    ContactChangeTokenService,
     MfaChallengeRateLimiter,
   ],
 })

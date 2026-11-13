@@ -77,6 +77,9 @@ import {
 
 // ── MODULE FX (fournit les 3 adaptateurs) ────────────────────────────
 import { FxRatesProviderModule } from '../../integrations/fx-rates-provider/fx-rates-provider.module.js';
+import { EmailGatewayModule } from '../../integrations/email-gateway/email-gateway.module.js';
+import { SmsGatewayModule } from '../../integrations/sms-gateway/sms-gateway.module.js';
+import { EmailWebhookController } from '../../integrations/email-gateway/email-gateway.webhook.controller.js';
 
 // ── ADAPTERS FX (pour le token + le type) ────────────────────────────
 import {
@@ -84,6 +87,27 @@ import {
   EcbAdapter,
   OpenExchangeAdapter,
 } from '../../integrations/fx-rates-provider/fx-rates-provider.client.js';
+
+// ── ADAPTERS EMAIL (pour le token + le type) ────────────────────────
+import {
+  MailgunAdapter,
+  ResendAdapter,
+  SendGridAdapter,
+} from '../../integrations/email-gateway/email-gateway.client.js';
+
+// ── ADAPTERS SMS  ──────────────────────────────────────────────
+import {
+  AfricasTalkingAdapter,
+  OrangeSmsAdapter,
+  TwilioAdapter,
+} from '../../integrations/sms-gateway/sms-gateway.client.js';
+
+// ── SEND EMAIL/SMS SERVICES (existants) ────────────────────────────
+import { EmailGatewayService } from '../../integrations/email-gateway/email-gateway.service.js';
+import { SmsGatewayService } from '../../integrations/sms-gateway/sms-gateway.service.js';
+
+// ── FX SERVICE ───────────────────────────────────────────
+import { FxRatesProviderService } from '../../integrations/fx-rates-provider/fx-rates-provider.service.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PHASE 3.6 — IMPORTS CRUD (repositories, services, use-cases)
@@ -166,13 +190,19 @@ import {
     // MtnMomoModule,
     // OrangeMoneyWebpayModule,
     // CmDgiAtomModule,
-    // SmsGatewayModule,
-    // EmailGatewayModule,
+    SmsGatewayModule,
+    EmailGatewayModule,
     // WhatsappGatewayModule,
     FxRatesProviderModule,
   ],
 
   controllers: [
+    /**
+     * Le webhook doit vivre dans ce module : `INTEGRATION_ADAPTERS`
+     * est fourni ici et sert à vérifier les signatures SendGrid/Mailgun.
+     */
+    EmailWebhookController,
+
     // ══════════════════════════════════════════════════════════════════════
     // PHASE 3.6 — Controllers CRUD (une fois implémentés)
     // ══════════════════════════════════════════════════════════════════════
@@ -321,24 +351,37 @@ import {
         //     orange: OrangeMoneyAdapter,
         //     dgi: CmDgiAtomAdapter,
         //     sms: SmsGatewayAdapter,
-        //     email: EmailGatewayAdapter,
         //     whatsapp: WhatsappGatewayAdapter,
 
+        // FX
         ecb: EcbAdapter,
         oex: OpenExchangeAdapter,
         beac: BeacAdapter,
+        // Email
+        sendGrid: SendGridAdapter,
+        resend: ResendAdapter,
+        mailgun: MailgunAdapter,
+        // SMS
+        at: AfricasTalkingAdapter,
+        twilio: TwilioAdapter,
+        orangeSms: OrangeSmsAdapter,
       ): IntegrationAdapter[] => [
         //     notch,
         //     mtn,
         //     orange,
         //     dgi,
         //     sms,
-        //     email,
         //     whatsapp,
         //     fx,
         ecb,
         oex,
         beac,
+        sendGrid,
+        resend,
+        mailgun,
+        at,
+        twilio,
+        orangeSms,
       ],
       inject: [
         //     NotchPayAdapter,
@@ -346,14 +389,29 @@ import {
         //     OrangeMoneyAdapter,
         //     CmDgiAtomAdapter,
         //     SmsGatewayAdapter,
-        //     EmailGatewayAdapter,
         //     WhatsappGatewayAdapter,
         //     FxRatesProviderAdapter,
         EcbAdapter,
         OpenExchangeAdapter,
         BeacAdapter,
+        SendGridAdapter,
+        ResendAdapter,
+        MailgunAdapter,
+        AfricasTalkingAdapter,
+        TwilioAdapter,
+        OrangeSmsAdapter,
       ],
     },
+
+    // ── Send services (NOUVEAU) ─────────────────────────────────
+    // ⚠️ Dépendent de RouteExecutor (fourni ci-dessus) → pas de
+    //    circular dependency. Les fichiers vivent dans
+    //    integrations/email-gateway/ et integrations/sms-gateway/
+    //    mais les providers sont enregistrés ICI (seul endroit où
+    //    RouteExecutor est disponible).
+    EmailGatewayService,
+    SmsGatewayService,
+    FxRatesProviderService,
   ],
 
   exports: [
@@ -400,6 +458,13 @@ import {
      * ```
      */
     RouteExecutor,
+
+    // ⚠️ Export SendEmailService + SendSmsService (NOUVEAU) —
+    //    accessibles à tout module qui importe IntegrationsModule
+    //    (AuthModule, NotificationsModule, BillingModule…)
+    EmailGatewayService,
+    SmsGatewayService,
+    FxRatesProviderService,
   ],
 })
 export class IntegrationsModule {}

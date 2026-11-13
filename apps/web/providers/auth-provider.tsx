@@ -4,25 +4,25 @@
  * Rôle : **Contexte d'authentification client** — expose la session
  * courante (`user` + `organizations`) à tous les Client Components, et
  * fournit les mutations de session (`setSession` / `clearSession`) pour
- * que les hooks d'auth (login, mfa-challenge, logout, refresh) puissent
- * propager les changements d'état sans re-render global de l'arbre
- * serveur.
+ * que les hooks MFA, refresh et logout propagent leurs transitions client.
+ * Le login pose le cookie puis entre dans le layout qui charge la session RSC.
  *
  * **Architecture — 2 sources de vérité complémentaires** :
  *
- *   1. **Server Components** — `getSession(locale)` de
- *      `@/lib/auth/session` charge la session via `/v1/me` +
- *      `/v1/me/organizations` (React.cache, HTTP server-to-server).
- *      Source de vérité pour le rendu RSC initial.
+ *   1. **Routes applicatives** — le layout `(app)` charge
+ *      `getSession(locale)` et passe la session via `initialSession`.
+ *      Le layout localisé garde un provider anonyme pour ne pas bloquer
+ *      le premier rendu sur les appels API.
  *
  *   2. **Client Components** — `useAuth()` (ce fichier) lit l'état
  *      local `session` initialisé par `initialSession` (hydratation
- *      SSR depuis le layout serveur) et mis à jour par les hooks
- *      (`useLogin` → `setSession`, `useLogout` → `clearSession`).
+ *      SSR depuis le layout applicatif). Le login navigue vers ce layout
+ *      après la pose du cookie ; les hooks MFA, refresh et logout
+ *      mettent à jour le contexte pour leurs transitions client.
  *
  * ⚠️ **Sync prop → state via `useEffect`** — `initialSession` vient du
- *    Server Component `app/[locale]/layout.tsx`. Après un
- *    `router.refresh()` (déclenché par les hooks login/logout/refresh),
+ *    Server Component `app/[locale]/(app)/layout.tsx`. Après un
+ *    `router.refresh()` (déclenché par les hooks logout/refresh),
  *    Next.js ré-exécute le layout côté serveur avec le NOUVEAU cookie
  *    (posé ou effacé par le BFF), donc `getSession()` renvoie la
  *    session à jour, donc `initialSession` change côté client. Sans
@@ -32,13 +32,12 @@
  *
  * ⚠️ **Pas de `useQuery` interne** — on pourrait fetcher `/v1/me` via
  *    React Query (`authKeys.me()`) pour un state 100% client. Mais :
- *      - doublonnerait l'appel fait par le layout serveur (2 fetches
- *        pour la même donnée au boot) ;
+ *      - ferait un nouvel appel après le chargement serveur ;
  *      - décalerait le premier render client (attendre le fetch) ;
  *      - compliquerait le logout (`queryClient.clear()` + state
  *        provider à reset, redondant).
- *    Le state local + `router.refresh()` est plus simple et évite
- *    les race conditions entre RSC et client.
+ *    Le state local et l'hydratation RSC évitent les race conditions
+ *    entre le rendu serveur et le client.
  *
  * ⚠️ **`import type` uniquement sur `@/lib/auth/session`** — ce module
  *    importe `@/lib/api/server` (`serverRequest`, `cookies()` —
@@ -47,8 +46,8 @@
  *    importés via `import type` (erased at compile-time).
  *
  * ⚠️ **`setSession` / `clearSession` — callbacks stables** — `useCallback`
- *    pour garantir que les hooks qui les référencent (`useLogin`,
- *    `useLogout`) ne re-créent pas leur mutation à chaque render.
+ *    pour garantir que les hooks qui les référencent (`useMfaChallenge`,
+ *    `useRefresh`, `useLogout`) ne re-créent pas leur mutation à chaque render.
  *
  * ⚠️ **`useAuth()` — throw si hors provider** — erreur explicite au
  *    lieu d'un `undefined` silencieux. Force à wrapper l'arbre dans
@@ -62,12 +61,15 @@
  *
  * Utilisé par :
  *   - `providers/app-providers.tsx` — monté à la racine client
- *   - `app/[locale]/layout.tsx` — passe `initialSession` (via AppProviders)
- *   - `features/auth/hooks/use-login.ts` — `setSession()` après succès
+ *   - `app/[locale]/(app)/layout.tsx` — passe la session initiale SSR
+ *   - `features/auth/hooks/use-login.ts` — cache le profil puis navigue
+ *     vers le layout qui charge la session RSC
  *   - `features/auth/hooks/use-mfa-challenge.ts` — `setSession()` après succès
  *   - `features/auth/hooks/use-refresh.ts` — optionnel (le refresh
  *     prolonge le TTL, le contenu user/orgs ne change pas)
  *   - `features/auth/hooks/use-logout.ts` — `clearSession()` après succès
+ *   - `features/organizations/flows/create-organization-flow.tsx` —
+ *     met à jour immédiatement l'organisation active après sa création
  *   - Tout Client Component qui affiche le nom de l'utilisateur ou
  *     route vers une organisation (`useAuth().user`, `.organizations`)
  *
@@ -84,27 +86,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { Session, SessionOrganization, SessionUser } from '@/lib/auth/session';
-
-// ════════════════════════════════════════════════════════════════════════════
-// TYPES
-// ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Alias sémantique pour la session exposée par le contexte.
- *
- * ⚠️ **Identique à `Session` de `@/lib/auth/session`** (même shape).
- *    On garde un alias distinct pour permettre l'évolution future
- *    (champs additionnels côté client, ex. `preferences` locaux non
- *    persistés côté serveur) sans casser l'API du hook.
- */
-export type AuthSession = Session;
-
-/** Alias sémantique de l'utilisateur exposé par le contexte. */
-export type AuthUser = SessionUser;
-
-/** Alias sémantique d'une organisation exposée par le contexte. */
-export type AuthOrganization = SessionOrganization;
+import type { Session, Organization, User } from '@/lib/auth/session';
 
 /**
  * Valeur du contexte — exposée via `useAuth()`.
@@ -119,23 +101,23 @@ export type AuthOrganization = SessionOrganization;
  */
 export interface AuthContextValue {
   /** Session complète (`null` si non authentifié). */
-  session: AuthSession | null;
+  session: Session | null;
   /** Utilisateur (`null` si non authentifié). */
-  user: AuthUser | null;
+  user: User | null;
   /** Organisations accessibles (vide si non authentifié). */
-  organizations: AuthOrganization[];
+  organizations: Organization[];
   /** Raccourci : `session !== null`. */
   isAuthenticated: boolean;
   /**
-   * Met à jour la session — appelé par les hooks login / mfa / refresh
-   * après succès (state optimiste).
+   * Met à jour la session — appelé par les hooks MFA / refresh après
+   * succès d'une transition client.
    *
    * ⚠️ **Suivi de `router.refresh()`** — le hook qui appelle
    *    `setSession` DOIT aussi appeler `router.refresh()` pour
    *    synchroniser les Server Components. Sinon, les RSC continuent
    *    à afficher l'ancienne session (décalage visible).
    */
-  setSession: (session: AuthSession | null) => void;
+  setSession: (session: Session | null) => void;
   /**
    * Réinitialise la session à `null` — appelé par `useLogout` après
    * le succès du BFF.
@@ -162,7 +144,7 @@ export interface AuthProviderProps {
    *    passe une nouvelle valeur. L'effet interne du provider propage
    *    au state local.
    */
-  initialSession: AuthSession | null;
+  initialSession: Session | null;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -213,7 +195,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
  */
 export function AuthProvider({ children, initialSession }: AuthProviderProps): React.JSX.Element {
   // ── État local — initialisé depuis la prop SSR ─────────────────────
-  const [session, setSessionState] = useState<AuthSession | null>(initialSession);
+  const [session, setSessionState] = useState<Session | null>(initialSession);
 
   // ── Sync prop → state — CRITIQUE pour router.refresh() ─────────────
   //
@@ -231,11 +213,12 @@ export function AuthProvider({ children, initialSession }: AuthProviderProps): R
   //    `initialSession` (nouvelle session après refresh) déclenche
   //    le cycle.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSessionState(initialSession);
   }, [initialSession]);
 
   // ── Actions — stables pour les hooks consommateurs ─────────────────
-  const setSession = useCallback((next: AuthSession | null) => {
+  const setSession = useCallback((next: Session | null) => {
     setSessionState(next);
   }, []);
 

@@ -6,24 +6,25 @@
  *      statut `active`, bien que `SessionGuard` ait déjà validé).
  *   2. INSERT `organizations` avec `created_by = ctx.userId` (RLS
  *      `created_by = app.user_id()`).
- *   3. INSERT `fiscal_years` pour l'exercice courant (opt-in via
+ *   3. Création du membership actif du créateur et de son grant
+ *      `org_owner`, scoped sur la nouvelle organisation.
+ *      Le rôle provient du `RolesRepository` standard, puis le grant
+ *      est créé via `AccessGrantsRepository`.
+ *   4. INSERT `fiscal_years` pour l'exercice courant (opt-in via
  *      `createDefaultFiscalYear`, défaut `true`) — ctx scopé
  *      `organizationIds = [org.id]` pour satisfaire la RLS de
  *      `fiscal_years` (`organization_id = ANY(app_organization_ids())`).
  *
- * ⚠️ **Périmètre strict** : ce use-case ne crée PAS l'`organization_membership`
- *    du créateur (auto-owner). Ce flux est porté par un use-case dédié
- *    (`AcceptInvitationUseCase` pour les invitations acceptées, ou un
- *    futur `BootstrapOwnerUseCase`). La RLS de `organizations` autorise
- *    la lecture par `created_by = app.user_id()`, donc le créateur voit
- *    immédiatement son org — les actions staff (factures, déclarations)
- *    nécessitent l'attribution ultérieure d'un rôle.
+ * ⚠️ **Bootstrap propriétaire** : le créateur reçoit un membership actif
+ *    et le rôle système `org_owner`. Sans ce bootstrap, la liste
+ *    `/v1/me/organizations` et les permissions restaient vides après
+ *    création. La migration 0030 permet à l'utilisateur de découvrir
+ *    ses adhésions sous RLS et rattache les créateurs historiques.
  *
- * ⚠️ **Non transactionnel entre les deux INSERT** : si la création du
- *    fiscal year échoue (RLS, contrainte EXCLUDE, etc.), l'organisation
- *    existe sans exercice fiscal. Récupérable par `FiscalYearsService.create`
- *    côté admin. Un futur refactor peut utiliser `TenantContextRunner.run()`
- *    directement pour rendre la séquence atomique (hors périmètre Vague 4).
+ * ⚠️ **Non transactionnel** : les insertions d'organisation, d'appartenance,
+ *    d'habilitation et d'exercice fiscal sont des opérations distinctes.
+ *    Une erreur en cours de séquence est propagée; les opérations déjà
+ *    validées ne sont pas annulées.
  *
  * ⚠️ **`createDefaultFiscalYear = false`** : l'appelant opte pour un
  *    bootstrap « coquille vide » (ex. migration, création manuelle de
@@ -36,26 +37,33 @@
  *
  * Dépend de :
  *   - `../organizations/organizations.repository.ts` (create)
+ *   - `../organization-memberships/organization-memberships.repository.ts`
+ *   - `../access-grants/access-grants.repository.ts` (create grant)
+ *   - `../../access-control/roles/roles.repository.ts` (find system owner role)
  *   - `../fiscal-years/fiscal-years.repository.ts` (create)
  *   - `../../auth/users/users.repository.ts` (findById — vérif défensive)
  *
- * Ressources DB touchées : `organizations`, `fiscal_years` (via repos).
+ * Ressources DB touchées : `organizations`, `organization_memberships`,
+ *   `access_grants`, `roles`, `fiscal_years` (via repos).
  *
  * Migrations d'origine :
  *   - `0003_organizations_access`
  *   - `0013_cemac_multicountry`
  *   - `0024_organization_marketplace`
+ *   - `0030_organization_memberships_self_read`
  */
 
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 
 import type { TenantContext } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
+import { RolesRepository } from '../../access-control/roles/roles.repository';
 import {
   FiscalYearsRepository,
   type FiscalYearsRow,
@@ -71,22 +79,15 @@ import {
   type OrganizationsRow,
 } from '../organizations/organizations.repository';
 import { CurrenciesRepository } from '../../reference/currencies/currencies.repository';
+import { OrganizationMembershipsRepository } from '../organization-memberships/organization-memberships.repository';
+import { AccessGrantsRepository } from '../access-grants/access-grants.repository';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Mois de démarrage par défaut de l'exercice fiscal (aligné sur le
- * DEFAULT `fiscal_year_start_month = 1` de la table `organizations`).
- * Utilisé pour calculer la période du fiscal year initial.
- *
- * ⚠️ Si l'organisation peut démarrer son exercice à un autre mois
- *    (ex. avril), un `UpdateOrganizationDto` le permet après création,
- *    et les exercices suivants respecteront cette valeur. Le **premier**
- *    exercice créé ici utilise toujours ce défaut (pas exposé en input
- *    Vague 4).
- */
+/** Mois de démarrage par défaut, aligné sur le DEFAULT de la table. */
 const DEFAULT_FISCAL_YEAR_START_MONTH = 1;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -102,6 +103,9 @@ export class CreateOrganizationUseCase {
     private readonly fiscalYears: FiscalYearsRepository,
     private readonly users: UsersRepository,
     private readonly currencies: CurrenciesRepository,
+    private readonly memberships: OrganizationMembershipsRepository,
+    private readonly grants: AccessGrantsRepository,
+    private readonly roles: RolesRepository,
   ) {}
 
   /**
@@ -169,6 +173,13 @@ export class CreateOrganizationUseCase {
       });
     }
 
+    const ownerRole = await this.roles.findByCode(ctx, 'org_owner');
+    if (!ownerRole) {
+      throw new InternalServerErrorException(
+        'Le rôle système org_owner est absent du référentiel.',
+      );
+    }
+
     // ── 4. INSERT organizations (RLS: created_by = app.user_id()) ──────
     const org = await this.orgs.create(ctx, {
       kind: input.kind,
@@ -179,31 +190,58 @@ export class CreateOrganizationUseCase {
       region: input.region ?? null,
       city: input.city ?? null,
       address: input.address ?? null,
+      slug: input.slug ?? null,
+      websiteUrl: input.websiteUrl ?? null,
+      contactEmail: input.contactEmail ?? null,
+      contactPhone: input.contactPhone ?? null,
+      shortDescription: input.shortDescription ?? null,
+      longDescription: input.longDescription ?? null,
+      logoUrl: input.logoUrl ?? null,
+      coverUrl: input.coverUrl ?? null,
+      loginHeroText: input.loginHeroText ?? null,
+      loginBackgroundUrl: input.loginBackgroundUrl ?? null,
+      theme: input.theme,
       baseCurrency: input.baseCurrency,
       createdBy: ctx.userId,
-      // fiscalYearStartMonth omis → défaut repo = 1
+      fiscalYearStartMonth:
+        input.fiscalYearStartMonth ?? DEFAULT_FISCAL_YEAR_START_MONTH,
+      requireDeclarationReview: input.requireDeclarationReview ?? false,
+      taxAuthorityId: input.taxAuthorityId ?? null,
+      taxCentreId: input.taxCentreId ?? null,
     });
 
     this.logger.log(
       `Organisation créée (id=${org.id}, kind=${org.kind}, org=${ctx.userId})`,
     );
 
-    // ── 5. INSERT fiscal_years (opt-in, ctx scopé [org.id]) ────────────
+    // ── 5. Bootstrap propriétaire ──────────────────────────────────────
+    const scopedCtx: TenantContext = {
+      userId: ctx.userId,
+      organizationIds: [org.id],
+    };
+    const membership = await this.memberships.create(scopedCtx, {
+      organizationId: org.id,
+      userId: ctx.userId,
+    });
+    await this.grants.create(scopedCtx, {
+      membershipId: membership.id,
+      roleId: ownerRole.id,
+      periodFrom: null,
+      periodTo: null,
+      validUntil: null,
+      grantedBy: ctx.userId,
+    });
+
+    this.logger.log(
+      `Propriétaire initial attribué (membership=${membership.id}, org=${org.id})`,
+    );
+
+    // ── 6. INSERT fiscal_years (opt-in, ctx scopé [org.id]) ────────────
     let fiscalYear: FiscalYearsRow | null = null;
 
     if (input.createDefaultFiscalYear !== false) {
-      // Contexte scopé : la RLS de `fiscal_years` filtre par
-      // `organization_id = ANY(app_organization_ids())`. On pose
-      // explicitement `[org.id]` pour autoriser l'INSERT — l'org vient
-      // d'être créée, le user n'est pas encore membre, mais il est
-      // `created_by` (donc propriétaire légitime pour le bootstrap).
-      const scopedCtx: TenantContext = {
-        userId: ctx.userId,
-        organizationIds: [org.id],
-      };
-
       const period = computeCurrentFiscalYear(
-        DEFAULT_FISCAL_YEAR_START_MONTH,
+        input.fiscalYearStartMonth ?? DEFAULT_FISCAL_YEAR_START_MONTH,
         new Date(),
       );
 
@@ -220,7 +258,7 @@ export class CreateOrganizationUseCase {
       );
     }
 
-    // ── 6. Réponse ─────────────────────────────────────────────────────
+    // ── 7. Réponse ─────────────────────────────────────────────────────
     return {
       organization: toOrganizationResponse(org),
       fiscalYear: fiscalYear ? toFiscalYearResponse(fiscalYear) : null,

@@ -291,7 +291,7 @@ function extractErrorInfo(error: ErrorStateError): {
  *       description: 'Veuillez vous reconnecter pour continuer.',
  *     }}
  *     retryable={false}
- *     action={<Button asChild><Link href="/login">Se connecter</Link></Button>}
+ *     action={<Button render={<Link href="/login">Se connecter</Link>} />}
  *   />
  *   ```
  */

@@ -217,7 +217,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       'Authentification principale — `POST /v1/auth/login` (générique), ' +
       '`POST /v1/auth/login/:slug` (contextualisé par slug ' +
       'd’organisation), `POST /v1/auth/register` (idem), `POST ' +
-      '/v1/auth/logout`, `POST /v1/auth/verify-contact` (email/téléphone ' +
+      '/v1/auth/logout`, `POST /v1/auth/verify` (email/téléphone ' +
       'OTP), `POST /v1/auth/password-reset/request` + `/confirm`, ' +
       '`POST /v1/auth/mfa/challenge` (vérification TOTP). Pose le ' +
       'cookie httpOnly `guc_session` après succès (Secure en prod, ' +

@@ -1,50 +1,56 @@
 /**
- * Rôle : **Top bar de l'app** — barre sticky en haut du `<SidebarInset>`
+ * Rôle : **Top bar de l'app** — barre de navigation en haut
+ * dans la zone de contenu, à droite de la sidebar
  * contenant : trigger sidebar, breadcrumb, **palette de commandes**
- * (`⌘K`), et les contrôles globaux (thème, langue, notifications,
- * menu utilisateur).
+ * (`⌘K`), thème, notifications et menu utilisateur (qui contient
+ * aussi le sélecteur de langue).
  *
  * **Structure** :
  *
  *   ```
- *   header (sticky top-0 z-30, h-16, backdrop-blur-md, border-b)
+ *   header (h-14, pleine largeur, sans marge externe ni position sticky)
  *   ├── [gauche] flex-1 items-center gap-2 px-4
  *   │   ├── <SidebarTrigger />          (hamburger mobile / collapse desktop)
  *   │   ├── <Separator vertical />
- *   │   ├── <AppBreadcrumb />           (hidden mobile)
- *   │   └── <CommandMenuTrigger />      (centré, max-w-md, hidden mobile)
+ *   │   └── <AppBreadcrumb />           (chemin de page courant)
  *   └── [droite] flex items-center gap-1 px-4
- *       ├── <ThemeToggle variant="icon" />
- *       ├── <LocaleSwitcher variant="compact" />
+ *       ├── <CommandMenuTrigger />      (compact, avec les actions)
+ *       ├── <ThemeToggle variant="dropdown" />
  *       ├── <NotificationsPopover variant="compact" />
  *       ├── <Separator vertical hidden mobile />
  *       └── <UserMenu variant="compact" />
  *   ```
  *
- * **2 variants** :
+ * **2 variants** (les deux utilisent désormais `h-14`) :
  *
- *   1. **`variant="default"`** (défaut) — breadcrumb + command menu
- *      trigger + tous les contrôles, `h-16`.
+ *    1. **`variant="default"`** (défaut) — breadcrumb + palette parmi
+ *      les actions + tous les contrôles, `h-14`.
  *
- *   2. **`variant="compact"`** — sans breadcrumb, sans command trigger
- *      (place limitée), contrôles réduits, `h-14`. Usage : drawers,
- *      sous-layouts denses.
+ *    2. **`variant="compact"`** — variante conservée pour compatibilité,
+ *      avec la même hauteur que la variante par défaut.
  *
- * ⚠️ **CommandMenuTrigger — intégration** — placé dans une zone
- *    `flex-1 justify-center` APRÈS le breadcrumb. Prend `w-full
- *    max-w-md` (assez large pour le placeholder, pas trop pour ne
- *    pas écraser les contrôles de droite). Caché sur mobile
- *    (`hidden md:flex`) — la place est insuffisante, l'utilisateur
- *    tape `⌘K` s'il a un clavier externe.
+ * ⚠️ **CommandMenuTrigger — intégration** — aligné avec les actions à
+ *    droite, en largeur réduite et avec un style pill. Il n'occupe
+ *    plus le centre du header. Caché sur les petits écrans lorsque
+ *    l'espace manque; le raccourci clavier reste disponible.
  *
  * ⚠️ **`CommandMenuTrigger` requiert `<CommandMenu>` parent** — le
  *    shell wrappe déjà. Un header seul (sans shell) throw
  *    `useCommandMenu must be used within <CommandMenu>`. Utiliser
  *    `<AppShell>` OU wrapper manuellement.
  *
- * ⚠️ **`sticky top-0` + `backdrop-blur-md`** — fixé au scroll,
- *    fond semi-transparent + flou. `z-30` (au-dessus du main,
- *    en-dessous des Dialog/Sheet z-50).
+ * ⚠️ **Positionnement** — le header reste dans le flux normal, à droite
+ *    de la sidebar, sans sticky ni marge externe.
+ *
+ * ⚠️ **Hauteur des contrôles** — la recherche, les notifications,
+ *    le thème et l'avatar partagent une cible de `h-9` (36 px), alignée
+ *    sur le trigger de thème. Les contrôles plus grands sont réduits à
+ *    cette hauteur sans masquer le compteur de notifications.
+ *
+ * ⚠️ **Langue dans le menu utilisateur** — le contrôle de langue
+ *    standalone a été retiré de cette barre pour éviter le doublon.
+ *    `showLocale` conserve son API et contrôle l'option de langue du
+ *    menu utilisateur. Le thème et les notifications restent accessibles.
  *
  * ⚠️ **Personnalisation complète** — flags `showBreadcrumb`,
  *    `showCommandMenu`, `showTheme`, `showLocale`,
@@ -56,7 +62,6 @@
  *   - `@/components/layout/command-menu` (`CommandMenuTrigger`)
  *   - `@/components/layout/app-breadcrumb` (`AppBreadcrumb`)
  *   - `@/components/layout/theme-toggle` (`ThemeToggle`)
- *   - `@/components/layout/locale-switcher` (`LocaleSwitcher`)
  *   - `@/components/layout/notifications-popover`
  *   - `@/components/layout/user-menu` (`UserMenu`)
  *   - `@workspace/ui/lib/utils` (`cn`)
@@ -77,10 +82,11 @@ import { cn } from '@workspace/ui/lib/utils';
 
 import { AppBreadcrumb } from '@/components/layout/app-breadcrumb';
 import { CommandMenuTrigger } from '@/components/layout/command-menu';
-import { LocaleSwitcher } from '@/components/layout/locale-switcher';
 import { NotificationsPopover } from '@/components/layout/notifications-popover';
+import { SiteLogo } from '@/components/layout/site-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { UserMenu } from '@/components/layout/user-menu';
+import { dashboardPaths } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -101,11 +107,6 @@ export interface AppHeaderProps {
   variant?: AppHeaderVariant;
 
   /**
-   * `true` (défaut) → `sticky top-0 z-30`.
-   */
-  sticky?: boolean;
-
-  /**
    * Afficher le breadcrumb (défaut `true`, `hidden md:block`).
    */
   showBreadcrumb?: boolean;
@@ -122,7 +123,8 @@ export interface AppHeaderProps {
   showTheme?: boolean;
 
   /**
-   * Afficher le `<LocaleSwitcher />` (défaut `true`).
+   * Afficher l'option de langue dans le `<UserMenu>` (défaut `true`).
+   * Sans menu utilisateur, aucun sélecteur de langue n'est rendu dans le header.
    */
   showLocale?: boolean;
 
@@ -135,6 +137,16 @@ export interface AppHeaderProps {
    * Afficher le `<UserMenu />` (défaut `true`).
    */
   showUserMenu?: boolean;
+
+  /**
+   * Afficher le déclencheur de la sidebar (défaut `true`).
+   */
+  showSidebarTrigger?: boolean;
+
+  /**
+   * Afficher le logo GUC à la place du déclencheur de sidebar.
+   */
+  showSiteLogo?: boolean;
 
   /**
    * Slot custom à droite (avant les contrôles globaux).
@@ -167,46 +179,56 @@ export interface AppHeaderProps {
  */
 export function AppHeader({
   variant = 'default',
-  sticky = true,
   showBreadcrumb = true,
   showCommandMenu = true,
   showTheme = true,
   showLocale = true,
   showNotifications = true,
   showUserMenu = true,
+  showSidebarTrigger = true,
+  showSiteLogo = false,
   actions,
   className,
 }: AppHeaderProps) {
-  const isCompact = variant === 'compact';
-
   return (
     <header
+      data-variant={variant}
       className={cn(
-        'border-border/60 bg-background/80 flex items-center gap-2 border-b backdrop-blur-md',
-        isCompact ? 'h-14' : 'h-16',
-        sticky && 'sticky top-0 z-30',
-        'shrink-0',
+        'border-border/60 bg-background flex w-full shrink-0 items-center gap-2 border-b',
+        'h-14',
         className,
       )}
     >
       {/* ════════════════════════════════════════════════════════════
-       *  GAUCHE — Trigger + Breadcrumb + Command menu
+       *  GAUCHE — Trigger + chemin de page
        * ════════════════════════════════════════════════════════════ */}
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
-        <SidebarTrigger className="-ml-1 shrink-0" />
+      <div className="flex min-w-0 flex-1 items-center gap-1 px-4">
+        {showSidebarTrigger && (
+          <SidebarTrigger
+            aria-label="Ouvrir ou réduire le menu latéral"
+            className="-ml-1 size-8 shrink-0 rounded-xl [&>svg]:size-5"
+          />
+        )}
+        {showSiteLogo && (
+          <SiteLogo
+            href={dashboardPaths.home}
+            variant="default"
+            size="sm"
+            logoSrc="/icons/logo.png"
+            darkLogoSrc="/icons/logo-dark.png"
+            className="shrink-0"
+          />
+        )}
         {showBreadcrumb && (
           <>
-            <Separator
-              orientation="vertical"
-              className="mr-1 shrink-0 data-[orientation=vertical]:h-4"
-            />
-            <AppBreadcrumb variant="compact" className="hidden shrink-0 md:flex" />
+            {(showSidebarTrigger || showSiteLogo) && (
+              <Separator
+                orientation="vertical"
+                className="self-center! mx-1 h-6 shrink-0 data-[orientation=vertical]:h-6"
+              />
+            )}
+            <AppBreadcrumb variant="compact" className="min-w-0" />
           </>
-        )}
-        {showCommandMenu && (
-          <div className="hidden flex-1 justify-center px-4 md:flex">
-            <CommandMenuTrigger className="w-full max-w-md" />
-          </div>
         )}
       </div>
 
@@ -216,19 +238,33 @@ export function AppHeader({
       <div className="flex shrink-0 items-center gap-1 px-4">
         {actions}
 
-        {showTheme && <ThemeToggle variant="icon" size="md" />}
+        {showCommandMenu && (
+          <div className="hidden sm:flex">
+            <CommandMenuTrigger className="h-9 w-48 rounded-full px-2.5 text-sm lg:w-56" />
+          </div>
+        )}
 
-        {showLocale && <LocaleSwitcher variant="compact" size="md" align="end" side="bottom" />}
+        {showNotifications && (
+          <NotificationsPopover variant="default" className="size-9 rounded-full" />
+        )}
 
-        {showNotifications && <NotificationsPopover variant="compact" />}
+        {showTheme && <ThemeToggle variant="dropdown" showLabel={false} size="md" />}
 
         {showUserMenu && (
           <>
             <Separator
               orientation="vertical"
-              className="mx-1 hidden data-[orientation=vertical]:h-6 md:block"
+              className="self-center! mx-1 hidden h-6 data-[orientation=vertical]:h-6 md:block"
             />
-            <UserMenu variant="compact" size="md" side="bottom" align="end" />
+            <UserMenu
+              variant="compact"
+              size="md"
+              side="bottom"
+              align="end"
+              className="size-9 rounded-full"
+              showLocaleSwitcher={showLocale}
+              showThemeSwitcher={showTheme}
+            />
           </>
         )}
       </div>

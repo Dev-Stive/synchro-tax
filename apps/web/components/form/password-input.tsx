@@ -18,7 +18,7 @@
  *      Utile en mode SET d'un mot de passe (register, reset) ; à
  *      masquer en mode login (le user connaît déjà son mot de passe).
  *
- * ⚠️ **Score de force = 5 règles indépendantes** — longueur ≥ 12,
+ * ⚠️ **Score de force = 5 règles indépendantes** — longueur ≥ 8,
  *    majuscule, minuscule, chiffre, caractère spécial. Score 0-5 →
  *    pourcentage 0-100 %. Ce calcul est STRICTEMENT le même que celui
  *    du backend (`PasswordService.validate`) → pas de divergence
@@ -96,7 +96,7 @@ export type PasswordRuleKey =
 export const PASSWORD_RULES: PasswordRule[] = [
   {
     key: 'minimumLength',
-    test: (p) => p.length >= 12,
+    test: (p) => p.length >= 8,
   },
   {
     key: 'uppercase',
@@ -133,6 +133,8 @@ export interface PasswordInputProps {
   autoComplete?: string;
   /** `true` pendant la mutation — désactive l'input et le toggle. */
   disabled?: boolean;
+  /** Champ requis pour les formulaires HTML et les lecteurs d'écran. */
+  required?: boolean;
   /** Message d'erreur (issu de `FormField.error`). */
   error?: string;
   /** `true` = affiche la barre de force sous l'input. */
@@ -240,6 +242,7 @@ export function PasswordInput({
   placeholder = '••••••••',
   autoComplete = 'current-password',
   disabled = false,
+  required = false,
   error,
   showStrength = false,
   showChecklist = false,
@@ -284,6 +287,7 @@ export function PasswordInput({
           placeholder={placeholder}
           autoComplete={autoComplete}
           disabled={disabled}
+          required={required}
           aria-invalid={!!error}
           aria-describedby={showStrength || showChecklist || error ? feedbackId : undefined}
           className="h-12 text-sm"

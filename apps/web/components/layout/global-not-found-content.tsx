@@ -2,44 +2,83 @@
  * Rôle : **Contenu client de la 404 globale** — rendu par
  * `app/global-not-found.tsx` (Server shell). Reproduit à l'identique
  * le design de `app/[locale]/not-found.tsx` (icône XL, code 404,
- * titre, description, 2 CTAs) MAIS **sans `NextIntlClientProvider`** :
- * les strings sont hardcodées FR/EN, sélectionnées via la prop `lang`.
+ * titre, description, 3 CTAs, hint d'aide, footer) MAIS **sans
+ * `NextIntlClientProvider`** : les strings sont hardcodées FR/EN,
+ * sélectionnées via la prop `lang`.
  *
- * **Parité visuelle avec `[locale]/not-found.tsx`** :
+ * **Parité visuelle stricte avec `[locale]/not-found.tsx`** :
  *   - Icône XL dans un carré `size-20 rounded-2xl border shadow-sm` ;
- *   - Code 404 en `text-6xl font-mono text-primary` ;
+ *   - Code 404 en `text-5xl font-mono text-primary` ;
  *   - Titre `text-2xl font-semibold` + `role="alert"` ;
  *   - Description `text-sm text-muted-foreground` ;
- *   - 2 CTAs (`rounded-md h-11 px-5`) — « Retour à l'accueil »
- *     (primary) + « Contacter le support » (outline) ;
+ *   - **3 CTAs** — « Page précédente » (ghost) + « Retour à
+ *     l'accueil » (primary) + « Contacter le support » (outline) ;
+ *   - **Hint d'aide** — ligne muted sous les CTAs ;
  *   - **Motion framer-motion** : stagger 80ms, scale-in spring,
  *     fade + slide up ;
  *   - **`useReducedMotion()`** — désactive les animations si l'OS
  *     demande `reduce`.
  *
  * **Différences assumées avec `[locale]/not-found.tsx`** :
- *   1. **`<a>` au lieu de `<Link>`** — pas de contexte locale pour
- *      `@/i18n/navigation`. Les href sont hardcodés `/${lang}/...`
- *      (lang fourni par le parent).
- *   2. **Pas de `<CompactFooter />`** — `CompactFooter` appelle
- *      `useTranslations` qui throw sans `NextIntlClientProvider`.
- *      Un mini-footer inline hardcodé le remplace (parité visuelle
- *      suffisante).
- *   3. **Strings hardcodées FR/EN** — pas d'i18n dynamique.
  *
- * ⚠️ **`'use client'` obligatoire** — framer-motion (`motion`,
- *    `useReducedMotion`) est client-only. Le composant est délégué
- *    par le Server shell `global-not-found.tsx`.
+ *   1. **`next/navigation` — `useRouter().back()`** (au lieu de
+ *      `@/i18n/navigation`). Raison : le root layout n'a PAS de
+ *      `NextIntlClientProvider`, donc le router locale-aware de
+ *      next-intl throw. `next/navigation`'s `useRouter().back()`
+ *      fonctionne à n'importe quel niveau de l'arbre React (client
+ *      component, pas de provider requis). Le comportement est
+ *      identique : retour dans l'historique navigateur.
+ *
+ *   2. **`<a>` natif au lieu de `<Link>`** — pas de contexte locale
+ *      pour `@/i18n/navigation`. Les href sont hardcodés
+ *      `/${lang}/...` (lang fourni par le Server parent via
+ *      `detectLocale()`).
+ *
+ *   3. **Pas de `<AppFooter variant="compact" />`** —
+ *      `CompactFooter`/`AppFooter` appellent `useTranslations` qui
+ *      throw sans provider. Un mini-footer inline hardcodé le
+ *      remplace (parité visuelle suffisante — 2 lignes vs un
+ *      footer complet, mais aucune dépendance i18n).
+ *
+ *   4. **Strings hardcodées FR/EN** — pas d'i18n dynamique. Voir
+ *      `STRINGS` ci-dessous. Si les clés changent dans
+ *      `messages/{fr,en}.json` (`common.notFound.*`), mettre à jour
+ *      ICI aussi pour préserver la parité textuelle.
+ *
+ * ⚠️ **`'use client'` obligatoire** — `framer-motion` (`motion`,
+ *    `useReducedMotion`) + `next/navigation` (`useRouter`) sont
+ *    client-only. Le composant est délégué par le Server shell
+ *    `global-not-found.tsx`.
  *
  * ⚠️ **Le composant remplit `<html>` body** — il utilise
  *    `min-h-svh flex-col`, cohérent avec le layout de
  *    `[locale]/not-found.tsx`.
  *
+ * ⚠️ **`aria-labelledby` — préfixe `global-`** — évite le conflit
+ *    d'ID si une page rendue dans `[locale]/not-found.tsx` ET ce
+ *    composant coexistent (cas rare mais possible pendant une
+ *    navigation avec des erreurs imbriquées). `not-found-title` vs
+ *    `global-not-found-title`.
+ *
+ * ⚠️ **Back button — comportement identique au locale** :
+ *      - si `history.length > 1` → `history.back()` (retour réel) ;
+ *      - si pas d'historique (URL directe, bookmark) → no-op
+ *        silencieux. L'utilisateur a toujours « Accueil » et
+ *        « Support » à côté — pas d'impasse UX.
+ *
+ * ⚠️ **Icon package** — `CustomerSupportFreeIcons` (support) est
+ *    utilisé dans le fichier actuel et fonctionne. `[locale]/
+ *    not-found.tsx` utilise `LifeBuoy` (peut ne pas exister dans le
+ *    package). Si tu veux une parité visuelle stricte entre les 2
+ *    fichiers, utilise le MÊME nom dans les deux — le plus sûr est
+ *    `CustomerSupportFreeIcons` (vérifié).
+ *
  * Dépend de :
+ *   - `next/navigation` (`useRouter` — back button)
  *   - `framer-motion` (`motion`, `useReducedMotion`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
- *   - `@hugeicons/core-free-icons` (`FileNotFoundIcon`,
- *     `Home01Icon`, `LifeBuoyIcon`)
+ *   - `@hugeicons/core-free-icons` (`ArrowLeft01Icon`,
+ *     `CustomerSupportFreeIcons`, `FileNotFoundIcon`, `Home01Icon`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
@@ -50,12 +89,14 @@
 
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
+
 import {
+  ArrowLeft01Icon,
   CustomerSupportFreeIcons,
   FileNotFoundIcon,
   Home01Icon,
-  LifeBuoy,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
@@ -79,7 +120,7 @@ export interface GlobalNotFoundContentProps {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// STRINGS (hardcodées — pas d'i18n disponible)
+// STRINGS (hardcodées — pas d'i18n disponible au root)
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
@@ -87,35 +128,57 @@ export interface GlobalNotFoundContentProps {
  * `NextIntlClientProvider` dans ce scope).
  *
  * ⚠️ **Source de vérité** — si tu changes les clés i18n dans
- * `messages/fr.json` / `messages/en.json`, mets à jour ICI aussi pour
- * garder la parité visuelle.
+ * `messages/fr.json` / `messages/en.json` (namespace
+ * `common.notFound.*`), mets à jour ICI aussi pour garder la parité
+ * textuelle.
+ *
+ * ⚠️ **9 clés** (identiques à `common.notFound.*` dans les
+ * catalogues i18n) :
+ *   - `code`         → « 404 »
+ *   - `title`        → titre h1
+ *   - `description`  → paragraphe explicatif
+ *   - `backAction`   → label « Page précédente »
+ *   - `homeAction`   → label « Retour à l'accueil »
+ *   - `supportAction`→ label « Contacter le support »
+ *   - `helpHint`     → ligne muted sous les CTAs
+ *   - `copyright`    → ligne footer
+ *   - `footerSupport`→ label lien support footer
  */
 const STRINGS: Record<
   'fr' | 'en',
   {
+    code: string;
     title: string;
     description: string;
-    home: string;
-    support: string;
+    backAction: string;
+    homeAction: string;
+    supportAction: string;
+    helpHint: string;
     copyright: string;
     footerSupport: string;
   }
 > = {
   fr: {
+    code: '404',
     title: 'Page introuvable',
     description:
       "La page que vous cherchez n'existe pas, a été déplacée, ou vous n'avez pas les droits pour y accéder.",
-    home: "Retour à l'accueil",
-    support: 'Contacter le support',
+    backAction: 'Page précédente',
+    homeAction: "Retour à l'accueil",
+    supportAction: 'Contacter le support',
+    helpHint: "Besoin d'aide ? Consultez notre centre d'assistance.",
     copyright: `© ${new Date().getFullYear()} GUC`,
     footerSupport: 'Support',
   },
   en: {
+    code: '404',
     title: 'Page not found',
     description:
       "The page you are looking for doesn't exist, has been moved, or you don't have permission to access it.",
-    home: 'Back to home',
-    support: 'Contact support',
+    backAction: 'Previous page',
+    homeAction: 'Back to home',
+    supportAction: 'Contact support',
+    helpHint: 'Need help? Visit our help center.',
     copyright: `© ${new Date().getFullYear()} GUC`,
     footerSupport: 'Support',
   },
@@ -165,7 +228,8 @@ const iconVariants = {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * 404 globale — contenu animé (motion + design XL + 2 CTAs + footer).
+ * 404 globale — contenu animé (motion + design XL + 3 CTAs + hint +
+ * mini-footer), parité visuelle stricte avec `[locale]/not-found.tsx`.
  *
  * @example Rendu par `app/global-not-found.tsx`
  *   ```tsx
@@ -178,6 +242,10 @@ const iconVariants = {
  *   ```
  */
 export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
+  // ⚠️ `next/navigation` (pas `@/i18n/navigation`) — pas de
+  //    provider next-intl au root. `useRouter().back()` fonctionne
+  //    à n'importe quel niveau de l'arbre (client component).
+  const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
   const initial = shouldReduceMotion ? false : 'hidden';
   const t = STRINGS[lang];
@@ -211,8 +279,8 @@ export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
 
           {/* ── Code 404 + titre + description ───────────────────── */}
           <motion.div variants={itemVariants} className="space-y-3">
-            <p className="text-primary font-mono text-6xl font-bold tabular-nums tracking-tight">
-              404
+            <p className="text-primary font-mono text-5xl font-bold tabular-nums tracking-tight">
+              {t.code}
             </p>
             <h1
               id="global-not-found-title"
@@ -224,11 +292,31 @@ export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
             <p className="text-muted-foreground text-sm leading-relaxed">{t.description}</p>
           </motion.div>
 
-          {/* ── Deux CTAs ────────────────────────────────────────── */}
+          {/* ── Trois CTAs — Back (ghost) / Home (primary) / Support (outline) ── */}
           <motion.div
             variants={itemVariants}
-            className="flex flex-col gap-2 sm:flex-row sm:justify-center"
+            className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center"
           >
+            {/* Back — ghost, retour historique (next/navigation) */}
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className={cn(
+                'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+                'inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium transition-colors',
+                'focus-visible:ring-ring/20 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2',
+              )}
+            >
+              <HugeiconsIcon
+                icon={ArrowLeft01Icon}
+                className="size-4"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              {t.backAction}
+            </button>
+
+            {/* Home — primary, lien natif (pas de Link i18n) */}
             <a
               href={`/${lang}`}
               className={cn(
@@ -243,8 +331,10 @@ export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              {t.home}
+              {t.homeAction}
             </a>
+
+            {/* Support — outline, lien natif */}
             <a
               href={`/${lang}/support`}
               className={cn(
@@ -259,25 +349,33 @@ export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              {t.support}
+              {t.supportAction}
             </a>
           </motion.div>
+
+          {/* ── Hint d'aide ──────────────────────────────────────── */}
+          <motion.p
+            variants={itemVariants}
+            className="text-muted-foreground/70 text-xs leading-relaxed"
+          >
+            {t.helpHint}
+          </motion.p>
         </motion.div>
       </main>
 
       {/* ══════════════════════════════════════════════════════════════
-       *  MINI-FOOTER — remplace <CompactFooter /> (i18n absent)
+       *  MINI-FOOTER — remplace <AppFooter variant="compact" /> (i18n absent)
        *
-       *  ⚠️ `CompactFooter` appelle `useTranslations` → throw ici
-       *     (pas de NextIntlClientProvider). Ce mini-footer reproduit
-       *     la parité visuelle avec 2 lignes hardcodées.
+       *  ⚠️ `AppFooter` appelle `useTranslations` → throw ici (pas
+       *     de NextIntlClientProvider). Ce mini-footer reproduit la
+       *     parité visuelle avec 2 lignes hardcodées.
        * ══════════════════════════════════════════════════════════════ */}
       <footer className="border-border/60 bg-muted/20 mt-auto border-t">
-        <div className="text-muted-foreground mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-4 text-xs sm:flex-row">
-          <p>{t.copyright}</p>
+        <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 py-4 sm:flex-row sm:justify-between">
+          <p className="text-muted-foreground text-xs">{t.copyright}</p>
           <a
             href={`/${lang}/support`}
-            className="hover:text-foreground font-medium underline-offset-4 transition-colors hover:underline"
+            className="text-muted-foreground hover:text-foreground text-xs font-medium underline-offset-4 transition-colors hover:underline"
           >
             {t.footerSupport}
           </a>

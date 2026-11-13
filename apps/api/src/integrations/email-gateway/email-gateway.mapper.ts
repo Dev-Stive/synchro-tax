@@ -1,15 +1,18 @@
 /**
  * Rôle : Transforme les payloads entre GUC et les providers d'email
- * transactionnel (SendGrid V1, Resend/Mailgun V2). Couvre **3 axes** :
+ * transactionnel (SendGrid V1, Mailgun V1, Resend V2 stub). Couvre
+ * **3 axes** :
  *
- *   1. **Outbound (send)** — GUC `GucEmailPayload` → body de l'API
- *      distante (`SendGridMailBody`). Le client (`SendGridAdapter`)
- *      envoie ce body via `POST /v3/mail/send`.
+ *   1. **Outbound (send)** — GUC `EmailPayload` → body de l'API
+ *      distante. `toSendGridBody()` (JSON) pour SendGrid,
+ *      `toMailgunBody()` + `serializeMailgunBody()` (form-urlencoded)
+ *      pour Mailgun. Le client (`{Provider}Adapter.collect()`) envoie
+ *      ce body via `POST` au provider.
  *
  *   2. **Inbound (webhook)** — événements bruts du provider
- *      (`SendGridEvent[]`) → événements normalisés
- *      (`NormalizedEmailEvent[]`). Le controller webhook consomme
- *      ces événements pour mettre à jour le statut d'envoi.
+ *      (`SendGridEvent[]`, `MailgunWebhookPayload`) → événements
+ *      normalisés (`NormalizedEmailEvent[]`). Le controller webhook
+ *      consomme ces événements pour mettre à jour le statut d'envoi.
  *
  *   3. **HTTP normalization** — code HTTP distant → `IntegrationStatus`
  *      + `IntegrationError` (mêmes helpers que fx-rates, dupliqués
@@ -18,37 +21,37 @@
  * ⚠️ **Pure functions uniquement** — pas d'injection NestJS, pas
  *    d'appel réseau, pas d'accès DB. Testable en isolation complète.
  *
- * ⚠️ **V1 = SendGrid actif, Resend/Mailgun stubs** — même philosophie
- *    que fx-rates avec `BeacAdapter` (stub). Les fonctions
- *    `toResendBody` / `fromResendEvents` / `toMailgunBody` /
- *    `fromMailgunEvents` retournent `null` ou `[]` pour signaler
- *    « pas implémenté en V1 ». Le dispatcher `mapInboundEvent` route
- *    selon `providerCode` et rejette les providers non supportés.
+ * ⚠️ **V1 = SendGrid + Mailgun actifs, Resend stub** — Resend
+ *    retourne `null` / `[]` pour signaler « pas implémenté en V1 ».
+ *    Le dispatcher `mapInboundEvent` route selon `providerCode` et
+ *    rejette les providers non supportés.
  *
  * ⚠️ **Statuts unifiés `NormalizedEmailStatus`** — les providers ont
  *    des taxonomies différentes :
  *      - SendGrid : `processed`, `delivered`, `bounce`, `dropped`,
  *        `deferred`, `open`, `click`, `spamreport`, `unsubscribe`
- *      - Resend : `email.sent`, `email.delivered`, `email.bounced`,
- *        `email.opened`, etc.
- *      - Mailgun : `accepted`, `delivered`, `failed`, `opened`, etc.
+ *      - Mailgun : `accepted`, `delivered`, `failed`, `opened`,
+ *        `clicked`, `unsubscribed`, `complained`, `rejected`,
+ *        `stored`
+ *      - Resend (V2) : `email.sent`, `email.delivered`, etc.
  *    Le mapper normalise tout vers un enum stable côté GUC, avec la
  *    nuance `hard` vs `soft` conservée dans `metadata`.
  *
- * ⚠️ **SendGrid = ECDSA P-256, PAS HMAC** — la vérification de
- *    signature dans le client utilise `crypto.createVerify('sha256')`
- *    et non `crypto.createHmac`. Le mapper n'a AUCUN rôle ici (c'est
- *    de la crypto, laissée au client).
+ * ⚠️ **SendGrid = ECDSA P-256, Mailgun = HMAC-SHA256** — la
+ *    vérification de signature dans le client utilise
+ *    `crypto.verify()` (SendGrid) ou `crypto.createHmac()` (Mailgun).
+ *    Le mapper n'a AUCUN rôle ici (c'est de la crypto, laissée au
+ *    client).
  *
- * ⚠️ **Timestamps SendGrid = Unix seconds** — le mapper convertit
- *    en ISO 8601 UTC (`new Date(ts * 1000).toISOString()`). Le
- *    provider utilise aussi `sg_event_id` (idempotence webhook, à
- *    stocker comme `provider_event_id` en DB).
+ * ⚠️ **Timestamps providers = Unix seconds** — SendGrid envoie un
+ *    entier (`number`), Mailgun envoie un float (`number` avec
+ *    partie fractionnaire). Le mapper convertit en ISO 8601 UTC via
+ *    `unixToIso()` (accepte les floats — `Date` JS tronque à ms).
  *
  * ⚠️ **Aucune PII dans `metadata`** — le mapper inclut les champs
  *    utiles pour le debug (`reason`, `url`, `bounceType`) mais PAS
  *    le contenu complet de l'email. Le webhook controller stocke
- *    `metadata` en JSONB, il doit rester compact.
+ *    `metadata` en JSONB, il doit rester compact (< 1 KB).
  *
  * ⚠️ **`normalizeHttpStatus` / `extractIntegrationError` — duplication
  *    délibérée** — les mêmes helpers existent dans
@@ -60,14 +63,20 @@
  *    aucune divergence n'est tolérée (les deux doivent être
  *    IDENTIQUES).
  *
+ * ⚠️ **Pièces jointes Mailgun — V2** — Mailgun supporte les pièces
+ *    jointes mais UNIQUEMENT via `multipart/form-data` (pas via
+ *    form-urlencoded). La V1 n'inclut PAS les attachments
+ *    (`payload.attachments` ignoré). Une V2 introduira un chemin
+ *    `multipart` dédié.
+ *
  * Dépend de : AUCUN (pure functions, zéro import)
  *
  * Ressources DB touchées : AUCUNE (pure transformation)
  *
  * Migrations d'origine :
- *   - `0004_reference_data` (enum `exchange_rate_source` — non utilisé ici)
- *   - `0015_integration_routing` (enum `exchange_direction` — non utilisé ici)
- *   - `0024_notifications` (futur — `email_events` table si ajoutée)
+ *   - `0015_integration_routing` (tables integration_*)
+ *   - `0023_integration_addons` (plans/subscriptions — utilisés par
+ *     RouteExecutor, pas par le mapper)
  *
  * Migrations futures (si ajout) :
  *   - `00XX_email_events` — table `notification_email_events` pour
@@ -80,23 +89,22 @@
 
 /**
  * Payload interne GUC pour un envoi d'email — consommé par
- * `toSendGridBody()` pour construire le body de l'API SendGrid.
+ * `toSendGridBody()` / `toMailgunBody()` pour construire le body de
+ * l'API distante.
  *
  * ⚠️ **Aucune PII tierce** — les champs `to`, `from`, `replyTo`
  *    sont limités à `{ email, name? }`. Pas d'adresse, pas de
  *    téléphone, pas de données métier dans le payload email.
  *
- * ⚠️ **`html` obligatoire, `text` optionnel** — SendGrid exige
- *    `content` non vide. Si `text` absent, on génère une version
- *    plain-text basique depuis `html` (strip tags) ou on laisse
- *    SendGrid le faire via le champ `content` unique. V1 : `html`
- *    obligatoire, `text` optionnel, pas de conversion automatique.
+ * ⚠️ **`html` obligatoire, `text` optionnel** — SendGrid et Mailgun
+ *    exigent un contenu non vide. Si `text` absent, seul le HTML
+ *    est envoyé (les deux providers acceptent HTML seul).
  */
-export interface GucEmailPayload {
+export interface EmailPayload {
   /** Destinataire unique (V1 — pas de batch). */
   readonly to: { readonly email: string; readonly name?: string };
 
-  /** Expéditeur (email doit être vérifié côté SendGrid). */
+  /** Expéditeur (email doit être vérifié côté provider). */
   readonly from: { readonly email: string; readonly name?: string };
 
   /** Adresse de réponse (optionnel). */
@@ -115,22 +123,46 @@ export interface GucEmailPayload {
    * Template SendGrid (d-xxx) — si fourni, SendGrid utilise le
    * template et ignore `subject` / `html` / `text`. `templateData`
    * alimente les variables Handlebars du template.
+   *
+   * ⚠️ **Ignoré par Mailgun V1** — Mailgun a des templates Handlebars
+   *    via `t:name` ou `t:version`, mais le pipeline GUC utilise
+   *    `templateCode` (fichier HTML local) → `html` injecté
+   *    directement. Pas besoin de templates Mailgun côté provider.
    */
   readonly templateId?: string;
 
-  /** Variables du template (Handlebars). */
+  /** Variables du template (Handlebars SendGrid). */
   readonly templateData?: Readonly<Record<string, unknown>>;
 
-  /** Catégories SendGrid (analytics, filtrage). */
+  /** Catégories (SendGrid analytics, Mailgun tags via `o:tag`). */
   readonly categories?: readonly string[];
 
-  /** Custom args (propagés dans les webhooks pour corrélation). */
+  /**
+   * Custom args — propagés dans les webhooks pour corrélation.
+   *
+   * - SendGrid → `custom_args` (body racine + personalization)
+   * - Mailgun → `v:<key>` (user variables, retournées dans
+   *   `event-data.user-variables`)
+   */
   readonly customArgs?: Readonly<Record<string, string>>;
 
-  /** Headers SMTP additionnels (rare — éviter si possible). */
+  /**
+   * Headers SMTP additionnels (rare — éviter si possible).
+   *
+   * - SendGrid → `headers` (body racine)
+   * - Mailgun → `h:<Header-Name>` (préfixe `h:`)
+   */
   readonly headers?: Readonly<Record<string, string>>;
 
-  /** Pièces jointes (base64 + nom + type). */
+  /**
+   * Pièces jointes (base64 + nom + type).
+   *
+   * ⚠️ **Ignoré par Mailgun V1** — Mailgun nécessite un body
+   *    `multipart/form-data` pour les attachments, incompatible avec
+   *    le body `form-urlencoded` utilisé par `serializeMailgunBody()`.
+   *    V2 introduira un chemin dédié. SendGrid les supporte via
+   *    `attachments[]`.
+   */
   readonly attachments?: ReadonlyArray<{
     readonly filename: string;
     /** Contenu base64 (sans préfixe data:). */
@@ -167,9 +199,8 @@ export interface GucEmailPayload {
  *
  * ⚠️ **Aucun ajout/retrait arbitraire** — SendGrid est strict sur
  *    la forme. Un champ inconnu → 400 `invalid_payload`. Ne PAS
- *    sérialiser directement `GucEmailPayload` — passer par
- *    `toSendGridBody()` qui applique les transformations
- *    (timestamp, disposition, etc.).
+ *    sérialiser directement `EmailPayload` — passer par
+ *    `toSendGridBody()` qui applique les transformations.
  *
  * @see https://docs.sendgrid.com/api-reference/mail-send/mail-send
  */
@@ -205,7 +236,7 @@ export interface SendGridMailBody {
   /** Catégories analytics. */
   readonly categories?: readonly string[];
 
-  /** Custom args racine (SendGrid les accepte au niveau body). */
+  /** Custom args racine. */
   readonly custom_args?: Readonly<Record<string, string>>;
 
   /** Headers SMTP additionnels. */
@@ -224,6 +255,64 @@ export interface SendGridMailBody {
   readonly tracking_settings?: {
     readonly open_tracking?: { readonly enable: boolean };
     readonly click_tracking?: { readonly enable: boolean };
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TYPES — BODY MAILGUN (outbound wire format)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Corps de message au format **Mailgun `/v3/{domain}/messages`**.
+ *
+ * ⚠️ **Form-urlencoded, pas JSON** — Mailgun attend un body
+ *    `application/x-www-form-urlencoded` (ou multipart/form-data
+ *    pour les pièces jointes). On utilise `URLSearchParams` via
+ *    `serializeMailgunBody()` pour produire le body final.
+ *
+ * ⚠️ **Champs `h:*` = headers custom** — `h:Reply-To` est
+ *    l'équivalent Mailgun du `Reply-To` standard. Tous les autres
+ *    headers custom (`h:X-Custom`) sont aussi supportés.
+ *
+ * ⚠️ **Champs `v:*` = user variables** — retournées dans les
+ *    webhooks Mailgun (`event-data.user-variables`). Utile pour
+ *    la corrélation (`v:correlationId`).
+ *
+ * ⚠️ **Champs `o:*` = options Mailgun** — `o:tag` (analytics),
+ *    `o:tracking` (global), `o:tracking-opens`, `o:tracking-clicks`.
+ *
+ * ⚠️ **`to` = string unique** — l'interface
+ *    `IntegrationAdapter` est mono-destinataire. Mailgun accepte
+ *    les adresses séparées par virgule, mais on reste mono pour
+ *    cohérence avec SendGrid. Multi-destinataire V2 si besoin.
+ *
+ * ⚠️ **Pas de pièces jointes** — Mailgun nécessite
+ *    `multipart/form-data` pour les attachments, incompatible avec
+ *    ce body `form-urlencoded`. V2 introduira un chemin dédié.
+ */
+export interface MailgunMessageBody {
+  /** Expéditeur — `"Name <email@domain.com>"` ou `"email@domain.com"`. */
+  readonly from: string;
+  /** Destinataire — `"Name <email@domain.com>"` ou `"email@domain.com"`. */
+  readonly to: string;
+  /** Sujet — plain text (pas d'encodage MIME manuel). */
+  readonly subject: string;
+  /** Corps HTML — optionnel si `text` présent. */
+  readonly html?: string;
+  /** Corps texte brut — fallback recommandé. */
+  readonly text?: string;
+  /** `Reply-To` (header custom Mailgun). */
+  readonly 'h:Reply-To'?: string;
+  /** User variables `v:<key>` (retournées dans les webhooks). */
+  readonly userVariables?: Readonly<Record<string, string>>;
+  /** Tags analytics Mailgun (`o:tag`, multi-valeurs). */
+  readonly tags?: readonly string[];
+  /** Headers SMTP additionnels (`h:<Header-Name>`). */
+  readonly customHeaders?: Readonly<Record<string, string>>;
+  /** Options tracking Mailgun. */
+  readonly tracking?: {
+    readonly opens?: boolean;
+    readonly clicks?: boolean;
   };
 }
 
@@ -262,7 +351,7 @@ export interface SendGridEvent {
   readonly reason?: string;
   /** Type de bounce (`bounce` = hard, `blocked` = soft). */
   readonly type?: 'bounce' | 'blocked';
-  /** Classification bounce (`Invalid Address`, `Mailbox Full`, …). */
+  /** Classification bounce. */
   readonly bounce_classification?: string;
   /** URL cliquée (uniquement `click`). */
   readonly url?: string;
@@ -270,9 +359,9 @@ export interface SendGridEvent {
   readonly useragent?: string;
   /** IP du destinataire (uniquement `open` / `click`). */
   readonly ip?: string;
-  /** Catégories (si passées à l'envoi). */
+  /** Catégories. */
   readonly category?: string | readonly string[];
-  /** Custom args (si passés à l'envoi). */
+  /** Custom args. */
   readonly custom_args?: Readonly<Record<string, string>>;
 }
 
@@ -280,14 +369,8 @@ export interface SendGridEvent {
  * Enum exhaustif des événements SendGrid (V1 cible ~10 sur ~20).
  *
  * ⚠️ **Événements ignorés en V1** — `group_unsubscribe`,
- *    `group_resubscribe`, `asynchronous_bounce`. Le mapper les
- *    skip silencieusement (pas d'erreur, pas d'événement généré).
- *
- * ⚠️ **Événements SendGrid non écoutés** — `open`, `click`, `spam`
- *    ne sont générés QUE si le tracking est activé côté envoi.
- *    Pour les emails transactionnels critiques, `tracking: {
- *    opens: false, clicks: false }` → ces événements n'arrivent
- *    jamais, et le mapper n'a rien à normaliser.
+ *    `group_resubscribe`. Le mapper les skip silencieusement (pas
+ *    d'erreur, pas d'événement généré).
  */
 export type SendGridEventType =
   | 'processed'
@@ -303,11 +386,123 @@ export type SendGridEventType =
   | 'group_resubscribe';
 
 // ══════════════════════════════════════════════════════════════════════════════
+// TYPES — WEBHOOK MAILGUN (inbound wire format)
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Payload webhook Mailgun **V3** — structure exacte envoyée par
+ * Mailgun vers l'URL de webhook configurée (JSON).
+ *
+ * ⚠️ **Format V3 nested** — Mailgun V3 envoie UN SEUL événement par
+ *    POST (pas un batch comme SendGrid). Le wrapper `{ signature,
+ *    'event-data' }` est la signature V3. La signature HMAC-SHA256
+ *    est vérifiée par `MailgunAdapter.verifySignature()` sur
+ *    `timestamp + token` avec `webhookSigningKey`.
+ *
+ * ⚠️ **Format V1 legacy** — les webhooks Mailgun plus anciens
+ *    envoyaient un body `application/x-www-form-urlencoded` FLAT
+ *    (`{ event, id, timestamp, token, signature, ... }`). Ce format
+ *    est DÉPRÉCIÉ mais encore accepté par Mailgun pour certains
+ *    comptes. **Le mapper V1 ne supporte QUE le format V3** (JSON
+ *    nested). Pour legacy → `null` (le controller retourne 400,
+ *    l'admin doit migrer vers V3).
+ *
+ * ⚠️ **`timestamp` = float** — `event-data.timestamp` est un float
+ *    (Unix seconds avec partie fractionnaire). `normalizeMailgunEvent()`
+ *    gère ce cas via `unixToIso()`.
+ *
+ * ⚠️ **`message.headers.message-id`** — c'est la valeur avec `<...>`
+ *    qui correspond à `providerReference` retourné par
+ *    `parseMailgunSendResponse()` (après strip des `<` `>`).
+ *
+ * @see https://documentation.mailgun.com/en/latest/user_manual.html#webhooks
+ */
+export interface MailgunWebhookPayload {
+  /** Signature HMAC-SHA256 (V3) — vérifiée par l'adapter. */
+  readonly signature?: {
+    readonly timestamp: string;
+    readonly token: string;
+    readonly signature: string;
+  };
+  /** Événement V3 (nested). */
+  readonly 'event-data': MailgunEventData;
+}
+
+/**
+ * Données d'un événement Mailgun V3.
+ *
+ * ⚠️ **Champs event-specific** — `severity` (uniquement `failed`),
+ *    `url` (uniquement `clicked`), `ip` + `user-agent` (`opened` /
+ *    `clicked`). Le mapper extrait uniquement les champs présents.
+ */
+export interface MailgunEventData {
+  /** ID interne Mailgun (idempotence DB). */
+  readonly id: string;
+  /** Type d'événement — discriminant. */
+  readonly event: MailgunEventType;
+  /** Unix timestamp (float — secondes avec fraction). */
+  readonly timestamp: number;
+  /** Email destinataire. */
+  readonly recipient: string;
+  /** Domaine destinataire. */
+  readonly 'recipient-domain'?: string;
+  /** Détails du message (headers, taille). */
+  readonly message?: {
+    readonly headers?: {
+      readonly 'message-id'?: string;
+      readonly from?: string;
+      readonly to?: string;
+      readonly subject?: string;
+    };
+    readonly size?: number;
+  };
+  /** User variables (`v:*` du payload d'envoi). */
+  readonly 'user-variables'?: Readonly<Record<string, unknown>>;
+  /** Tags Mailgun (`o:tag` du payload d'envoi). */
+  readonly tags?: readonly string[];
+  /** Sévérité bounce (uniquement `failed`). */
+  readonly severity?: 'permanent' | 'temporary';
+  /** Raison (bounce, reject). */
+  readonly reason?: string;
+  /** URL cliquée (uniquement `clicked`). */
+  readonly url?: string;
+  /** IP du destinataire (`opened` / `clicked`). */
+  readonly ip?: string;
+  /** User-Agent (`opened` / `clicked`). */
+  readonly 'user-agent'?: string;
+  /** Delivery status (code SMTP, description). */
+  readonly 'delivery-status'?: {
+    readonly code: number;
+    readonly message: string;
+    readonly description: string;
+    readonly 'attempt-no'?: number;
+  };
+}
+
+/**
+ * Enum exhaustif des événements Mailgun V3.
+ *
+ * ⚠️ **`stored` — événement rare** — apparaît quand Mailgun stocke
+ *    temporairement un message avant retry. Mappé vers `queued`
+ *    (équivalent SendGrid `processed`).
+ */
+export type MailgunEventType =
+  | 'accepted'
+  | 'rejected'
+  | 'delivered'
+  | 'failed'
+  | 'stored'
+  | 'opened'
+  | 'clicked'
+  | 'unsubscribed'
+  | 'complained';
+
+// ══════════════════════════════════════════════════════════════════════════════
 // TYPES — STATUTS UNIFIÉS
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Statut normalisé d'un email — sur-ensemble des 3 providers.
+ * Statut normalisé d'un email — sur-ensemble des providers.
  *
  * ⚠️ **Ordre chronologique** — un email traverse généralement :
  *    `queued` → `sent` → `delivered` → (optionnel : `opened`,
@@ -320,40 +515,42 @@ export type SendGridEventType =
  *    controller décide de désactiver une adresse sur `hard` uniquement.
  */
 export type NormalizedEmailStatus =
-  | 'queued' // Provider a accepté, pas encore tenté
-  | 'sent' // Tentative d'envoi en cours
-  | 'delivered' // Confirmé délivré à la boîte (source de vérité)
-  | 'bounced' // Rejeté par le serveur destinataire (hard/soft dans metadata)
-  | 'deferred' // Temporairement différé (soft, retry automatique provider)
-  | 'rejected' // Refusé avant envoi (spam, invalid recipient, dropped)
-  | 'opened' // Tracking pixel ouvert
-  | 'clicked' // Lien cliqué
-  | 'spam' // Marqué spam par le destinataire
-  | 'unsubscribed' // Désinscription explicite
-  | 'failed'; // Erreur technique (jamais délivré, pas de retry)
+  | 'queued'
+  | 'sent'
+  | 'delivered'
+  | 'bounced'
+  | 'deferred'
+  | 'rejected'
+  | 'opened'
+  | 'clicked'
+  | 'spam'
+  | 'unsubscribed'
+  | 'failed';
 
 /**
  * Événement normalisé — forme unique consommée par le webhook
  * controller pour tous les providers.
  *
  * ⚠️ **Idempotence garantie par `providerEventId`** — le webhook
- *    controller fait `INSERT ... ON CONFLICT (provider_event_id) DO
- *    NOTHING`. Un rejeu SendGrid (rare mais documenté) ne crée pas
- *    de doublon.
+ *    controller fait `INSERT ... ON CONFLICT (connection_id,
+ *    provider_event_id) DO NOTHING`. Un rejeu ne crée pas de doublon.
  *
  * ⚠️ **`timestamp` en ISO 8601 UTC** — normalisé depuis le Unix
- *    seconds SendGrid. Utilisé pour l'ordering des événements en
- *    cas de réception hors-séquence (rare mais possible).
+ *    seconds provider. Utilisé pour l'ordering des événements en
+ *    cas de réception hors-séquence.
+ *
+ * ⚠️ **`providerMessageId` = ID du message original** — pour
+ *    SendGrid c'est `sg_message_id`, pour Mailgun c'est
+ *    `event-data.message.headers.message-id` (sans `<>`). Permet
+ *    la corrélation avec le `providerReference` du `collect()`.
  *
  * ⚠️ **`metadata` JSONB-sérialisable** — champs utiles pour le
  *    debug mais VOLONTAIREMENT compacts (< 1 KB par événement).
- *    Le webhook controller stocke l'événement complet en DB, pas
- *    `metadata` seul.
  */
 export interface NormalizedEmailEvent {
-  /** ID SendGrid (`sg_event_id`) — clé d'idempotence. */
+  /** ID provider (`sg_event_id` / `event-data.id`) — clé d'idempotence. */
   readonly providerEventId: string;
-  /** ID SendGrid message (`sg_message_id`) — corrélation avec l'envoi. */
+  /** ID message provider (corrélation avec `providerReference`). */
   readonly providerMessageId: string;
   /** Email destinataire. */
   readonly recipient: string;
@@ -363,10 +560,7 @@ export interface NormalizedEmailEvent {
   readonly timestamp: string;
   /** Raison humaine (bounce reason, drop reason, spam). */
   readonly reason?: string;
-  /**
-   * Métadonnées additionnelles (bounceType, url, userAgent, ip,
-   * bounceClassification). JSONB-sérialisable.
-   */
+  /** Métadonnées additionnelles. */
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
@@ -377,13 +571,8 @@ export interface NormalizedEmailEvent {
 /**
  * Mapping SendGrid `event` → `NormalizedEmailStatus`.
  *
- * ⚠️ **`bounce` = statut `bounced`, la nuance hard/soft est dans
- *    `metadata.bounceType`** (voir `normalizeSendGridEvent`).
- *
- * ⚠️ **Événements ignorés** — `group_unsubscribe` et
- *    `group_resubscribe` ne sont pas mappés (ignorés). Le
- *    `group_unsubscribe` correspond à un désabonnement de groupe
- *    (ASM SendGrid) qui n'a pas d'équivalent direct côté GUC.
+ * ⚠️ **`bounce` = statut `bounced`** — la nuance hard/soft est dans
+ *    `metadata.bounceType` (voir `normalizeSendGridEvent`).
  */
 const SENDGRID_EVENT_TO_STATUS: Readonly<
   Record<SendGridEventType, NormalizedEmailStatus | null>
@@ -399,6 +588,30 @@ const SENDGRID_EVENT_TO_STATUS: Readonly<
   unsubscribe: 'unsubscribed',
   group_unsubscribe: null, // ignoré V1
   group_resubscribe: null, // ignoré V1
+};
+
+/**
+ * Mapping Mailgun `event-data.event` → `NormalizedEmailStatus`.
+ *
+ * ⚠️ **`failed` = dépend de `severity`** — `permanent` → `bounced`
+ *    (hard), `temporary` → `deferred` (soft). La distinction est
+ *    faite dans `normalizeMailgunEvent()` (pas dans ce mapping
+ *    statique).
+ *
+ * ⚠️ **`stored` → `queued`** — Mailgun stocke temporairement un
+ *    message avant retry (rare). Équivalent SendGrid `processed`.
+ */
+const MAILGUN_EVENT_TO_STATUS: Readonly<
+  Record<Exclude<MailgunEventType, 'failed'>, NormalizedEmailStatus>
+> = {
+  accepted: 'queued',
+  rejected: 'rejected',
+  delivered: 'delivered',
+  stored: 'queued',
+  opened: 'opened',
+  clicked: 'clicked',
+  unsubscribed: 'unsubscribed',
+  complained: 'spam',
 };
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -423,12 +636,14 @@ function normalizeEmail(raw: unknown): string | null {
 }
 
 /**
- * Convertit un Unix timestamp (secondes) en ISO 8601 UTC.
- * Retourne `null` si invalide (négatif, NaN, trop ancien/futur).
+ * Convertit un Unix timestamp (secondes, entier OU float) en ISO
+ * 8601 UTC. Retourne `null` si invalide.
+ *
+ * ⚠️ **Accepte les floats** — Mailgun V3 envoie `1521234567.123`.
+ *    `new Date(float * 1000)` tronque à ms près (JS Date precision).
  *
  * ⚠️ **Bornes** — refuse < 2020-01-01 et > now + 1h (clock skew).
- *    Protège contre les timestamps corrompus qui pourraient casser
- *    l'ordering côté DB.
+ *    Protège contre les timestamps corrompus.
  */
 function unixToIso(raw: unknown): string | null {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
@@ -440,8 +655,9 @@ function unixToIso(raw: unknown): string | null {
 }
 
 /**
- * Extrait `metadata` d'un événement SendGrid — champs utiles pour le
- * debug mais compacts (pas de PII, pas de payload complet).
+ * Extrait `metadata` d'un événement SendGrid.
+ *
+ * @internal
  */
 function extractSendGridMetadata(
   event: SendGridEvent,
@@ -449,8 +665,6 @@ function extractSendGridMetadata(
   const meta: Record<string, unknown> = {};
 
   if (event.event === 'bounce' || event.event === 'dropped') {
-    // Distinction hard/soft — SendGrid utilise `type: 'bounce'` (hard)
-    // et `type: 'blocked'` (soft / deferred).
     if (event.type) meta.bounceType = event.type === 'bounce' ? 'hard' : 'soft';
     if (event.bounce_classification) {
       meta.bounceClassification = event.bounce_classification;
@@ -482,37 +696,101 @@ function extractSendGridMetadata(
   return Object.keys(meta).length > 0 ? meta : undefined;
 }
 
+/**
+ * Extrait `metadata` d'un événement Mailgun.
+ *
+ * @internal
+ */
+function extractMailgunMetadata(
+  event: MailgunEventData,
+): Readonly<Record<string, unknown>> | undefined {
+  const meta: Record<string, unknown> = {};
+
+  if (event.event === 'failed' && event.severity) {
+    meta.bounceType = event.severity === 'permanent' ? 'hard' : 'soft';
+  }
+
+  if (event.event === 'clicked' && typeof event.url === 'string') {
+    meta.url = event.url;
+  }
+
+  if (
+    (event.event === 'opened' || event.event === 'clicked') &&
+    typeof event['user-agent'] === 'string'
+  ) {
+    meta.userAgent = event['user-agent'];
+  }
+
+  if (
+    (event.event === 'opened' || event.event === 'clicked') &&
+    typeof event.ip === 'string'
+  ) {
+    meta.ip = event.ip;
+  }
+
+  if (event['delivery-status']) {
+    meta.deliveryStatus = {
+      code: event['delivery-status'].code,
+      message: event['delivery-status'].message,
+      description: event['delivery-status'].description,
+    };
+  }
+
+  if (event['user-variables'] && typeof event['user-variables'] === 'object') {
+    meta.userVariables = event['user-variables'];
+  }
+
+  if (Array.isArray(event.tags) && event.tags.length > 0) {
+    meta.tags = event.tags;
+  }
+
+  return Object.keys(meta).length > 0 ? meta : undefined;
+}
+
+/**
+ * Formate une adresse email GUC en adresse RFC 5322 pour Mailgun.
+ *
+ * - `{ email: 'a@b.com' }` → `"a@b.com"`
+ * - `{ email: 'a@b.com', name: 'GUC' }` → `"GUC <a@b.com>"`
+ *
+ * ⚠️ **Échappement des caractères spéciaux dans `name`** — les
+ *    `<`, `>`, `"` sont retirés pour éviter la casse du parsing
+ *    Mailgun. Mailgun accepte les noms non-quoted.
+ *
+ * @internal
+ */
+function formatEmailAddress(addr: { email: string; name?: string }): string {
+  const email = addr.email.trim();
+  if (!email) return '';
+  const name = addr.name?.trim().replace(/[<>"]/g, '');
+  return name ? `${name} <${email}>` : email;
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // OUTBOUND — GUC → SendGrid
 // ══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Transforme un `GucEmailPayload` en body `SendGridMailBody` prêt à
+ * Transforme un `EmailPayload` en body `SendGridMailBody` prêt à
  * être envoyé via `POST /v3/mail/send`.
  *
  * ⚠️ **`content` array construit dynamiquement** :
  *      - Si `templateId` fourni → `content: []` (SendGrid utilise le
- *        template, ignore subject/html/text).
- *      - Sinon → `content: [{ html }, { text? }]`. Si `text` absent,
- *        uniquement `[{ html }]` (SendGrid accepte HTML seul).
+ *        template).
+ *      - Sinon → `content: [{ html }, { text? }]`.
  *
  * ⚠️ **`tracking_settings` construits depuis `payload.tracking`** —
- *    défaut `{ opens: true, clicks: true }` si `tracking` absent.
- *    Le caller (use-case) DOIT passer `tracking: { opens: false,
- *    clicks: false }` pour les emails critiques (OTP, factures) qui
- *    ne doivent pas tracker.
+ *    défaut `{ opens: true, clicks: true }` si absent.
  *
  * ⚠️ **Custom args au niveau `personalizations[0]`** — SendGrid
- *    accepte `custom_args` à 2 niveaux (body racine ET
- *    personalization). On choisit le niveau personalization pour
- *    permettre du multi-destinataire futur sans conflit.
+ *    accepte `custom_args` à 2 niveaux, on choisit personalization
+ *    pour permettre du multi-destinataire futur sans conflit.
  *
  * @param payload Payload GUC validé
  * @returns Body SendGrid — prêt à sérialiser JSON
  * @throws `Error` si `payload.to.email` ou `payload.from.email` invalide
- *         (fail-fast — pas d'appel réseau avec un email vide)
  */
-export function toSendGridBody(payload: GucEmailPayload): SendGridMailBody {
+export function toSendGridBody(payload: EmailPayload): SendGridMailBody {
   const toEmail = normalizeEmail(payload.to.email);
   if (!toEmail) {
     throw new Error(`Invalid 'to' email: "${payload.to.email}"`);
@@ -526,7 +804,6 @@ export function toSendGridBody(payload: GucEmailPayload): SendGridMailBody {
     ? normalizeEmail(payload.replyTo.email)
     : null;
 
-  // Content — vide si template, sinon HTML (+ text optionnel).
   const content: Array<{ type: string; value: string }> = [];
   if (!payload.templateId) {
     content.push({ type: 'text/html', value: payload.html });
@@ -535,7 +812,6 @@ export function toSendGridBody(payload: GucEmailPayload): SendGridMailBody {
     }
   }
 
-  // Tracking settings — défaut ON si absent.
   const trackingSettings =
     payload.tracking !== undefined
       ? {
@@ -595,22 +871,191 @@ export function toSendGridBody(payload: GucEmailPayload): SendGridMailBody {
   };
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// OUTBOUND — GUC → Mailgun
+// ══════════════════════════════════════════════════════════════════════════════
+
 /**
- * Variante Resend — V2 (stub V1).
+ * Transforme un `EmailPayload` GUC en `MailgunMessageBody`.
  *
- * ⚠️ **Non implémenté en V1** — retourne `null` pour signaler au
- *    client (`ResendAdapter`, absent en V1) que le payload n'est
- *    pas supporté. Si l'admin configure une route `resend`, le
- *    client lève `rejected unsupported_provider`.
+ * **Séquence** :
+ *   1. Formate `from` / `to` / `replyTo` en `"Name <email>"`
+ *      (si `name` présent) ou `"email"` seul.
+ *   2. Valide le format email basique (présence `@`, longueur > 0).
+ *   3. Compose le body avec uniquement les champs présents :
+ *      - `customArgs` → `userVariables` (mappés `v:*` à la sérialisation)
+ *      - `categories` → `tags` (mappés `o:tag` à la sérialisation)
+ *      - `headers` → `customHeaders` (mappés `h:*` à la sérialisation)
+ *      - `tracking` → `tracking` (mappé `o:tracking-*` à la sérialisation)
+ *
+ * ⚠️ **Lève une `Error`** si `from` ou `to` manquant / invalide —
+ *    l'adaptateur catch et retourne `rejected/invalid_payload`.
+ *
+ * ⚠️ **`attachments` ignorés V1** — Mailgun nécessite multipart.
+ *    Le caller (`MailgunAdapter`) doit rejeter si
+ *    `payload.attachments.length > 0`. V2 introduira un chemin
+ *    dédié.
+ *
+ * ⚠️ **`templateId` ignoré** — Mailgun a ses propres templates
+ *    Handlebars (`t:name`), mais le pipeline GUC utilise
+ *    `templateCode` (fichier HTML local) → `html` injecté
+ *    directement. Pas besoin de templates provider.
+ *
+ * @param payload Payload GUC validé (`isEmailPayload`)
+ * @returns Body Mailgun prêt pour `serializeMailgunBody()`
+ * @throws `Error` si `from` ou `to` manquant ou email vide
  */
-export function toResendBody(_payload: GucEmailPayload): unknown | null {
-  return null;
+export function toMailgunBody(payload: EmailPayload): MailgunMessageBody {
+  const from = formatEmailAddress(payload.from);
+  const to = formatEmailAddress(payload.to);
+
+  if (!from || !to) {
+    throw new Error(
+      'Mailgun payload requires non-empty `from` and `to` email addresses',
+    );
+  }
+
+  if (from.indexOf('@') < 0 || to.indexOf('@') < 0) {
+    throw new Error(
+      'Mailgun payload contains invalid email address (missing @)',
+    );
+  }
+
+  const replyTo = payload.replyTo
+    ? formatEmailAddress(payload.replyTo)
+    : undefined;
+
+  const body: Record<string, unknown> = {
+    from,
+    to,
+    subject: payload.subject,
+  };
+
+  if (payload.html) body.html = payload.html;
+  if (payload.text) body.text = payload.text;
+  if (replyTo) body['h:Reply-To'] = replyTo;
+  if (payload.customArgs && Object.keys(payload.customArgs).length > 0) {
+    body.userVariables = payload.customArgs;
+  }
+  if (payload.categories && payload.categories.length > 0) {
+    body.tags = payload.categories;
+  }
+  if (payload.headers && Object.keys(payload.headers).length > 0) {
+    body.customHeaders = payload.headers;
+  }
+  if (payload.tracking) {
+    body.tracking = payload.tracking;
+  }
+
+  return body as unknown as MailgunMessageBody;
 }
 
 /**
- * Variante Mailgun — V2 (stub V1).
+ * Sérialise un `MailgunMessageBody` en body **form-urlencoded**.
+ *
+ * ⚠️ **`URLSearchParams` gère l'encodage** — les caractères spéciaux
+ *    dans `from` (ex. `"GUC <no-reply@guc.cm>"`), dans le HTML (ex.
+ *    `<h1>`, `&`, `=`) et dans le sujet sont correctement percent-
+ *    encoded. Pas de `encodeURIComponent` manuel.
+ *
+ * ⚠️ **Prefixes Mailgun** :
+ *      - `v:<key>` pour les user variables (retournées dans les
+ *        webhooks `event-data.user-variables`)
+ *      - `o:tag` (multi, via `append`) pour les tags analytics
+ *      - `h:<Header-Name>` pour les headers SMTP custom
+ *      - `o:tracking-opens` / `o:tracking-clicks` pour le tracking
+ *
+ * ⚠️ **Ordre des champs non significatif** — Mailgun parse comme un
+ *    dictionnaire.
+ *
+ * @param body Body Mailgun à sérialiser
+ * @returns Chaîne `application/x-www-form-urlencoded`
  */
-export function toMailgunBody(_payload: GucEmailPayload): unknown | null {
+export function serializeMailgunBody(body: MailgunMessageBody): string {
+  const params = new URLSearchParams();
+
+  params.set('from', body.from);
+  params.set('to', body.to);
+  params.set('subject', body.subject);
+  if (body.html) params.set('html', body.html);
+  if (body.text) params.set('text', body.text);
+  if (body['h:Reply-To']) params.set('h:Reply-To', body['h:Reply-To']);
+
+  // User variables `v:*`
+  for (const [key, value] of Object.entries(body.userVariables ?? {})) {
+    params.set(`v:${key}`, value);
+  }
+
+  // Tags `o:tag` (multi-valeurs)
+  for (const tag of body.tags ?? []) {
+    params.append('o:tag', tag);
+  }
+
+  // Custom headers `h:*`
+  for (const [key, value] of Object.entries(body.customHeaders ?? {})) {
+    params.set(`h:${key}`, value);
+  }
+
+  // Tracking options
+  if (body.tracking?.opens !== undefined) {
+    params.set('o:tracking-opens', body.tracking.opens ? 'yes' : 'no');
+  }
+  if (body.tracking?.clicks !== undefined) {
+    params.set('o:tracking-clicks', body.tracking.clicks ? 'yes' : 'no');
+  }
+
+  return params.toString();
+}
+
+/**
+ * Parse la réponse JSON de `POST /v3/{domain}/messages`.
+ *
+ * **Format Mailgun** (succès `200 OK`) :
+ *   ```json
+ *   {
+ *     "id": "<20260101120000.1.ABC123@sandbox...mailgun.org>",
+ *     "message": "Queued. Thank you."
+ *   }
+ *   ```
+ *
+ * ⚠️ **`id` avec chevrons** — Mailgun renvoie `id` entouré de
+ *    `<>` comme un `Message-ID` RFC 5322. On les retire pour
+ *    cohérence avec `SendGridAdapter` (qui renvoie `X-Message-Id`
+ *    sans chevrons). Le webhook Mailgun renvoie aussi `id` avec
+ *    chevrons dans `event-data.message.headers.message-id` — la
+ *    comparaison côté caller doit normaliser des deux côtés.
+ *
+ * ⚠️ **Retourne `null`** si la structure ne correspond pas — le
+ *    client traite comme `failed/invalid_response`.
+ *
+ * @param raw Body JSON parsé (`await response.json()`)
+ * @returns `{ id, message }` normalisé (id sans chevrons) ou `null`
+ */
+export function parseMailgunSendResponse(
+  raw: unknown,
+): { id: string; message: string } | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const obj = raw as Record<string, unknown>;
+
+  const id = obj.id;
+  if (typeof id !== 'string' || id.length === 0) return null;
+
+  const message = typeof obj.message === 'string' ? obj.message : '';
+
+  return {
+    id: id.replace(/^<|>$/g, ''),
+    message,
+  };
+}
+
+/**
+ * Variante Resend — V2 (stub V1).
+ *
+ * ⚠️ **Non implémenté en V1** — retourne `null`. Le stub
+ *    `ResendAdapter` retourne toujours
+ *    `rejected/unsupported_provider`.
+ */
+export function toResendBody(_payload: EmailPayload): unknown | null {
   return null;
 }
 
@@ -621,20 +1066,11 @@ export function toMailgunBody(_payload: GucEmailPayload): unknown | null {
 /**
  * Normalise UN événement SendGrid brut vers `NormalizedEmailEvent`.
  *
- * ⚠️ **Retourne `null` si l'événement est ignoré** — `group_unsubscribe`
- *    et `group_resubscribe` ne sont pas mappés (V1). Le caller skip.
- *
- * ⚠️ **Retourne `null` si champs obligatoires manquants** — `sg_event_id`,
- *    `sg_message_id`, `email`, `timestamp` sont requis pour
- *    l'idempotence et le tri. Un événement sans ces champs est
- *    corrompu (bug SendGrid) — le caller log un WARN.
- *
  * @internal — appelé par `fromSendGridEvents()`.
  */
 function normalizeSendGridEvent(
   event: SendGridEvent,
 ): NormalizedEmailEvent | null {
-  // ── Champs obligatoires ─────────────────────────────────────────────
   const recipient = normalizeEmail(event.email);
   if (!recipient) return null;
 
@@ -651,9 +1087,10 @@ function normalizeSendGridEvent(
   const timestamp = unixToIso(event.timestamp);
   if (!timestamp) return null;
 
-  // ── Statut normalisé (peut être null si ignoré) ─────────────────────
   const status = SENDGRID_EVENT_TO_STATUS[event.event];
   if (status === null) return null;
+
+  const metadata = extractSendGridMetadata(event);
 
   return {
     providerEventId: event.sg_event_id,
@@ -664,9 +1101,7 @@ function normalizeSendGridEvent(
     ...(typeof event.reason === 'string' && event.reason.length > 0
       ? { reason: event.reason }
       : {}),
-    ...(extractSendGridMetadata(event) !== undefined
-      ? { metadata: extractSendGridMetadata(event) }
-      : {}),
+    ...(metadata !== undefined ? { metadata } : {}),
   };
 }
 
@@ -674,16 +1109,14 @@ function normalizeSendGridEvent(
  * Normalise un **batch** d'événements SendGrid.
  *
  * ⚠️ **SendGrid envoie TOUJOURS un array** — même un seul événement
- *    arrive dans un tableau `[{ ... }]`. Le mapper traite le batch
- *    en une passe, skip les événements invalides (log côté caller).
+ *    arrive dans un tableau `[{ ... }]`.
  *
  * ⚠️ **Retourne `null` si le JSON racine n'est pas un array** — le
- *    payload webhook est corrompu (bug SendGrid, mauvaise config
- *    webhook URL). Le controller retourne 400.
+ *    controller retourne 400.
  *
  * @param events Tableau brut d'événements SendGrid
- * @returns Tableau normalisé — peut être vide (tous skip)
- *          Retourne `null` si la structure racine est invalide
+ * @returns Tableau normalisé (peut être vide) ou `null` si structure
+ *          racine invalide
  */
 export function fromSendGridEvents(
   events: unknown,
@@ -700,19 +1133,134 @@ export function fromSendGridEvents(
   return result;
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// INBOUND — Mailgun → GUC
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Normalise UN événement Mailgun V3 (`event-data` nested) vers
+ * `NormalizedEmailEvent`.
+ *
+ * **Mapping du statut** :
+ *   - `event-data.event` (sauf `failed`) → via `MAILGUN_EVENT_TO_STATUS`
+ *   - `event-data.event === 'failed'` → `bounced` si `severity ===
+ *     'permanent'` (hard), `deferred` si `severity === 'temporary'`
+ *     (soft)
+ *
+ * ⚠️ **`providerMessageId`** — extrait de
+ *    `event-data.message.headers.message-id` (avec strip des `<>`).
+ *    Si absent → `null` (on peut quand même traiter l'événement, le
+ *    caller ne pourra juste pas corréler avec un `providerReference`
+ *    existant).
+ *
+ * ⚠️ **`providerEventId`** — `event-data.id` (ID interne Mailgun).
+ *    Si absent → `null` (idempotence DB compromise — skip l'event).
+ *
+ * @internal — appelé par `fromMailgunEvents()`.
+ */
+function normalizeMailgunEvent(
+  data: MailgunEventData,
+): NormalizedEmailEvent | null {
+  // ── Champs obligatoires ─────────────────────────────────────────────
+  const recipient = normalizeEmail(data.recipient);
+  if (!recipient) return null;
+
+  if (typeof data.id !== 'string' || data.id.length === 0) return null;
+
+  const timestamp = unixToIso(data.timestamp);
+  if (!timestamp) return null;
+
+  const messageId = data.message?.headers?.['message-id'];
+  const providerMessageId =
+    typeof messageId === 'string' ? messageId.replace(/^<|>$/g, '') : '';
+
+  // ── Statut normalisé ────────────────────────────────────────────────
+  let status: NormalizedEmailStatus;
+  if (data.event === 'failed') {
+    // `severity` distingue hard (`permanent`) vs soft (`temporary`).
+    // Défaut : 'temporary' (retry possible).
+    status = data.severity === 'permanent' ? 'bounced' : 'deferred';
+  } else {
+    const mapped = MAILGUN_EVENT_TO_STATUS[data.event];
+    if (!mapped) return null;
+    status = mapped;
+  }
+
+  const metadata = extractMailgunMetadata(data);
+
+  return {
+    providerEventId: data.id,
+    providerMessageId,
+    recipient,
+    status,
+    timestamp,
+    ...(typeof data.reason === 'string' && data.reason.length > 0
+      ? { reason: data.reason }
+      : {}),
+    ...(metadata !== undefined ? { metadata } : {}),
+  };
+}
+
+/**
+ * Normalise un payload webhook Mailgun **V3** (`{ signature, 'event-data' }`).
+ *
+ * ⚠️ **Mailgun V3 envoie UN SEUL événement par POST** — pas un batch
+ *    (contrairement à SendGrid). Le mapper retourne un array à 1
+ *    élément pour uniformiser avec `fromSendGridEvents()`.
+ *
+ * ⚠️ **Défensive array** — si Mailgun (future version) envoie un
+ *    array de `MailgunWebhookPayload`, on le traite élément par
+ *    élément. Sinon, un seul objet → array à 1 élément.
+ *
+ * ⚠️ **Format legacy (flat)** — les webhooks Mailgun anciens
+ *    envoient un body flat `{ event, id, timestamp, ... }` (pas de
+ *    nested `event-data`). Le mapper retourne `null` pour ce format
+ *    (V1 ne supporte QUE V3 — l'admin doit migrer sa config
+ *    webhook).
+ *
+ * @param payload Body JSON parsé du webhook Mailgun
+ * @returns Tableau normalisé (généralement 1 élément) ou `null` si
+ *          structure invalide
+ */
+export function fromMailgunEvents(
+  payload: unknown,
+): NormalizedEmailEvent[] | null {
+  if (typeof payload !== 'object' || payload === null) return null;
+
+  // ── Support défensif array (V2 future-proof) ───────────────────────
+  if (Array.isArray(payload)) {
+    const result: NormalizedEmailEvent[] = [];
+    for (const item of payload) {
+      if (typeof item !== 'object' || item === null) continue;
+      const obj = item as Record<string, unknown>;
+      const data = obj['event-data'];
+      if (typeof data !== 'object' || data === null) continue;
+      const normalized = normalizeMailgunEvent(data as MailgunEventData);
+      if (normalized !== null) result.push(normalized);
+    }
+    return result;
+  }
+
+  // ── Format V3 nested { signature, 'event-data' } ───────────────────
+  const obj = payload as Record<string, unknown>;
+  const data = obj['event-data'];
+  if (typeof data !== 'object' || data === null) {
+    // Format legacy (flat `{ event, id, ... }`) — non supporté V1.
+    // Détection simple : présence directe de `event` sur la racine.
+    if (typeof obj.event === 'string') {
+      return null; // legacy → non supporté
+    }
+    return null;
+  }
+
+  const normalized = normalizeMailgunEvent(data as MailgunEventData);
+  return normalized !== null ? [normalized] : [];
+}
+
 /**
  * Variante Resend — V2 (stub V1). Retourne `null`.
  */
 export function fromResendEvents(
-  _events: unknown,
-): NormalizedEmailEvent[] | null {
-  return null;
-}
-
-/**
- * Variante Mailgun — V2 (stub V1). Retourne `null`.
- */
-export function fromMailgunEvents(
   _events: unknown,
 ): NormalizedEmailEvent[] | null {
   return null;
@@ -726,13 +1274,12 @@ export function fromMailgunEvents(
  * Dispatch la bonne fonction d'inbound selon le `providerCode`.
  *
  * ⚠️ **Ajout d'un provider** — ajouter un `case` ici + une fonction
- *    `fromXxxEvents(...)` exportée. Le switch est exhaustif (TS
- *    force l'ajout du case à chaque nouveau provider dans l'union).
+ *    `fromXxxEvents(...)` exportée.
  *
  * ⚠️ **Retourne `null` pour un provider inconnu** — le controller
  *    webhook retourne 404 `unsupported_provider`.
  *
- * @param providerCode Code du provider (`sendgrid`, `resend`, `mailgun`)
+ * @param providerCode Code du provider (`sendgrid`, `mailgun`, `resend`)
  * @param rawEvents    Body JSON parsé du webhook (typiquement `unknown`)
  * @returns Tableau normalisé ou `null` si provider/structure invalide
  */
@@ -743,10 +1290,10 @@ export function mapInboundEvent(
   switch (providerCode) {
     case 'sendgrid':
       return fromSendGridEvents(rawEvents);
-    case 'resend':
-      return fromResendEvents(rawEvents);
     case 'mailgun':
       return fromMailgunEvents(rawEvents);
+    case 'resend':
+      return fromResendEvents(rawEvents);
     default:
       return null;
   }
@@ -775,8 +1322,8 @@ export type NormalizedIntegrationStatus =
  * - 4xx → `rejected` (échec définitif, ne pas retry)
  * - 5xx → `failed` (échec réversible, retry recommandé)
  *
- * ⚠️ **`pending` jamais retourné en HTTP email** — SendGrid retourne
- *    `202 Accepted` (2xx → `confirmed`) immédiatement, puis les
+ * ⚠️ **`pending` jamais retourné en HTTP email** — SendGrid et
+ *    Mailgun retournent `202` / `200` immédiatement, puis les
  *    événements réels arrivent par webhook. Le statut `pending`
  *    n'existe qu'au niveau événement (`queued`), pas HTTP.
  */

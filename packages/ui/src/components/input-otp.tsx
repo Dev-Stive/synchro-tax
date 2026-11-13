@@ -2,13 +2,15 @@
 
 import * as React from 'react';
 import { cn } from 'cn';
-import { OTPInput, OTPInputContext } from 'input-otp';
+import { OTPInput, OTPInputContext, REGEXP_ONLY_DIGITS } from 'input-otp';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { MinusSignIcon } from '@hugeicons/core-free-icons';
 
 function InputOTP({
   className,
   containerClassName,
+  inputMode = 'numeric',
+  pattern = REGEXP_ONLY_DIGITS,
   ...props
 }: React.ComponentProps<typeof OTPInput> & {
   containerClassName?: string;
@@ -20,6 +22,8 @@ function InputOTP({
         'cn-input-otp flex items-center has-disabled:opacity-50',
         containerClassName,
       )}
+      inputMode={inputMode}
+      pattern={pattern}
       spellCheck={false}
       className={cn('disabled:cursor-not-allowed', className)}
       {...props}

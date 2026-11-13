@@ -60,7 +60,7 @@
  *
  * ⚠️ **Auto-création de compte (OAuth-only signup)** :
  *    - `status: 'active'` (email vérifié par le provider — pas besoin de
- *      `verify-contact`).
+ *      `verify`).
  *    - `passwordHash: null` (compte 100 % OAuth — `LoginUseCase` refuse
  *      le login par mot de passe sur ces comptes, voir JSDoc de
  *      `LoginUseCase`).
@@ -76,6 +76,8 @@
  *      preuve).
  *    - **Lien OAuth** — `user_identity_providers.createSystem` crée la
  *      row avec `user_id = <newUser.id>`.
+ *    - **E-mail de bienvenue** — une demande durable est inscrite dans
+ *      `auth_welcome_email_deliveries`; le callback n'attend pas l'envoi.
  *
  * ⚠️ **Anti-takeover — AUCUN auto-link sur email existant** :
  *    Si `profile.email` correspond à un compte GUC existant qui n'a
@@ -187,6 +189,9 @@ import { UserConsentsService } from '../user-consents/user-consents.service';
 import type { UserRow } from '../users/users.repository';
 import { UsersRepository } from '../users/users.repository';
 import { UserResponse } from '../users/users.dto';
+import { AuthEmailService } from '../auth-email.service';
+import { AuthWelcomeEmailDeliveriesRepository } from '../auth-welcome-email-deliveries.repository';
+import { DevicesService } from '../devices/devices.service';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
@@ -264,6 +269,9 @@ export class OAuthCallbackUseCase {
     google: GoogleOAuthProvider,
     facebook: FacebookOAuthProvider,
     apple: AppleOAuthProvider,
+    private readonly authEmail: AuthEmailService,
+    private readonly devices: DevicesService,
+    private readonly welcomeEmails: AuthWelcomeEmailDeliveriesRepository,
   ) {
     this.providers = {
       google,
@@ -439,6 +447,7 @@ export class OAuthCallbackUseCase {
         existingIdentity.id,
         payload.orgSlug,
         http,
+        payload.clientDeviceId ?? null,
       );
     }
 
@@ -467,7 +476,14 @@ export class OAuthCallbackUseCase {
     }
 
     // ── b2. Création nouveau compte OAuth-only ────────────────────
-    return this.handleNewUser(ctx, provider, profile, payload.orgSlug, http);
+    return this.handleNewUser(
+      ctx,
+      provider,
+      profile,
+      payload.orgSlug,
+      http,
+      payload.clientDeviceId ?? null,
+    );
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -494,6 +510,7 @@ export class OAuthCallbackUseCase {
     identityId: string,
     orgSlug: string | undefined,
     http: { ipAddress: string | null; userAgent: string | null },
+    clientDeviceId: string | null,
   ): Promise<OAuthCallbackResult> {
     // ── 1. Charger le user (bypass RLS — ctx.userId est null) ─────────
     const user = await this.users.findByIdSystem(ctx, userId);
@@ -546,15 +563,21 @@ export class OAuthCallbackUseCase {
       userId: user.id,
       organizationIds: [],
     };
+    const device = await this.devices.ensureForLogin(
+      sessionCtx,
+      user.id,
+      clientDeviceId,
+    );
     const ttlSeconds = this.config.get('session.ttlSeconds', { infer: true });
     const { token, session } = await this.sessions.createForUser(sessionCtx, {
       userId: user.id,
       ipAddress: http.ipAddress,
       userAgent: http.userAgent,
-      deviceId: null,
+      deviceId: device.deviceId,
       organizationId: null, // pas de contexte org forcé — l'org est informative
       ttlSeconds,
     });
+    await this.notifyNewDevice(user, device.isNew, sessionCtx, http);
 
     // ── 5. Contexte org (optionnel) — si state.orgSlug présent ────────
     const orgContext = await this.resolveOrgContext(ctx, orgSlug);
@@ -617,6 +640,7 @@ export class OAuthCallbackUseCase {
     profile: OAuthProfile,
     orgSlug: string | undefined,
     http: { ipAddress: string | null; userAgent: string | null },
+    clientDeviceId: string | null,
   ): Promise<OAuthCallbackResult> {
     // `profile.email` est garanti non-null + vérifié (validé à l'étape 7
     // du `execute` principal). On force le typage pour éviter un `!`.
@@ -647,6 +671,11 @@ export class OAuthCallbackUseCase {
       userId: newUser.id,
       organizationIds: [],
     };
+    const device = await this.devices.ensureForLogin(
+      userCtx,
+      newUser.id,
+      clientDeviceId,
+    );
     await this.consents.recordCurrentConsents(userCtx, newUser.id);
 
     // ── 3. Lien OAuth (bypass RLS) ────────────────────────────────────
@@ -665,10 +694,15 @@ export class OAuthCallbackUseCase {
       userId: newUser.id,
       ipAddress: http.ipAddress,
       userAgent: http.userAgent,
-      deviceId: null,
+      deviceId: device.deviceId,
       organizationId: null,
       ttlSeconds,
     });
+    await this.notifyNewDevice(newUser, device.isNew, userCtx, http);
+
+    if (newUser.email && newUser.emailVerifiedAt) {
+      await this.enqueueWelcomeEmail(newUser.id);
+    }
 
     // ── 5. Contexte org (optionnel) ───────────────────────────────────
     const orgContext = await this.resolveOrgContext(ctx, orgSlug);
@@ -695,6 +729,47 @@ export class OAuthCallbackUseCase {
           : {}),
       },
     };
+  }
+
+  private async notifyNewDevice(
+    user: UserRow,
+    isNew: boolean,
+    ctx: TenantContext,
+    http: { ipAddress: string | null; userAgent: string | null },
+  ): Promise<void> {
+    if (!isNew || !user.email || !user.emailVerifiedAt) return;
+
+    try {
+      const activeSessions = await this.sessions.countActiveForUser(
+        ctx,
+        user.id,
+      );
+      await this.authEmail.sendNewDeviceNotification({
+        to: user.email,
+        locale: user.locale,
+        fullName: user.fullName,
+        ipAddress: http.ipAddress,
+        userAgent: http.userAgent,
+        activeSessions,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Notification nouvel appareil OAuth échouée (user=${user.id}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  /** Persists the welcome message without waiting for email delivery. */
+  private async enqueueWelcomeEmail(userId: string): Promise<void> {
+    try {
+      await this.welcomeEmails.enqueueAsSystem(userId);
+    } catch (error) {
+      this.logger.error(
+        `Unable to queue OAuth welcome email (user=${userId}, error=${error instanceof Error ? error.name : 'UnknownError'})`,
+      );
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
