@@ -1,6 +1,6 @@
 /**
- * Rôle : **Top bar de l'app** — barre sticky pleine largeur au-dessus
- * de la sidebar et du `<SidebarInset>`
+ * Rôle : **Top bar de l'app** — barre de navigation en haut
+ * dans la zone de contenu, à droite de la sidebar
  * contenant : trigger sidebar, breadcrumb, **palette de commandes**
  * (`⌘K`), thème, notifications et menu utilisateur (qui contient
  * aussi le sélecteur de langue).
@@ -8,11 +8,11 @@
  * **Structure** :
  *
  *   ```
- *   header (sticky top-0 z-30, h-16, backdrop-blur-md, border-b)
+ *   header (h-14, pleine largeur, sans marge externe ni position sticky)
  *   ├── [gauche] flex-1 items-center gap-2 px-4
  *   │   ├── <SidebarTrigger />          (hamburger mobile / collapse desktop)
  *   │   ├── <Separator vertical />
- *   │   └── <AppBreadcrumb />           (logo / page courante)
+ *   │   └── <AppBreadcrumb />           (chemin de page courant)
  *   └── [droite] flex items-center gap-1 px-4
  *       ├── <CommandMenuTrigger />      (compact, avec les actions)
  *       ├── <ThemeToggle variant="dropdown" />
@@ -21,14 +21,13 @@
  *       └── <UserMenu variant="compact" />
  *   ```
  *
- * **2 variants** :
+ * **2 variants** (les deux utilisent désormais `h-14`) :
  *
  *    1. **`variant="default"`** (défaut) — breadcrumb + palette parmi
- *      les actions + tous les contrôles, `h-16`.
+ *      les actions + tous les contrôles, `h-14`.
  *
- *    2. **`variant="compact"`** — breadcrumb compact et contrôles
- *      réduits, `h-14`. La palette est masquée sous `sm` si l'espace
- *      est limité.
+ *    2. **`variant="compact"`** — variante conservée pour compatibilité,
+ *      avec la même hauteur que la variante par défaut.
  *
  * ⚠️ **CommandMenuTrigger — intégration** — aligné avec les actions à
  *    droite, en largeur réduite et avec un style pill. Il n'occupe
@@ -40,9 +39,13 @@
  *    `useCommandMenu must be used within <CommandMenu>`. Utiliser
  *    `<AppShell>` OU wrapper manuellement.
  *
- * ⚠️ **`sticky top-0` + `backdrop-blur-md`** — fixé au scroll,
- *    fond semi-transparent + flou. `z-30` (au-dessus du main,
- *    en-dessous des Dialog/Sheet z-50).
+ * ⚠️ **Positionnement** — le header reste dans le flux normal, à droite
+ *    de la sidebar, sans sticky ni marge externe.
+ *
+ * ⚠️ **Hauteur des contrôles** — la recherche, les notifications,
+ *    le thème et l'avatar partagent une cible de `h-9` (36 px), alignée
+ *    sur le trigger de thème. Les contrôles plus grands sont réduits à
+ *    cette hauteur sans masquer le compteur de notifications.
  *
  * ⚠️ **Langue dans le menu utilisateur** — le contrôle de langue
  *    standalone a été retiré de cette barre pour éviter le doublon.
@@ -80,8 +83,10 @@ import { cn } from '@workspace/ui/lib/utils';
 import { AppBreadcrumb } from '@/components/layout/app-breadcrumb';
 import { CommandMenuTrigger } from '@/components/layout/command-menu';
 import { NotificationsPopover } from '@/components/layout/notifications-popover';
+import { SiteLogo } from '@/components/layout/site-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { UserMenu } from '@/components/layout/user-menu';
+import { dashboardPaths } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -100,11 +105,6 @@ export interface AppHeaderProps {
    * Variante visuelle (défaut `'default'`).
    */
   variant?: AppHeaderVariant;
-
-  /**
-   * `true` (défaut) → `sticky top-0 z-30`.
-   */
-  sticky?: boolean;
 
   /**
    * Afficher le breadcrumb (défaut `true`, `hidden md:block`).
@@ -144,6 +144,11 @@ export interface AppHeaderProps {
   showSidebarTrigger?: boolean;
 
   /**
+   * Afficher le logo GUC à la place du déclencheur de sidebar.
+   */
+  showSiteLogo?: boolean;
+
+  /**
    * Slot custom à droite (avant les contrôles globaux).
    */
   actions?: ReactNode;
@@ -174,7 +179,6 @@ export interface AppHeaderProps {
  */
 export function AppHeader({
   variant = 'default',
-  sticky = true,
   showBreadcrumb = true,
   showCommandMenu = true,
   showTheme = true,
@@ -182,37 +186,45 @@ export function AppHeader({
   showNotifications = true,
   showUserMenu = true,
   showSidebarTrigger = true,
+  showSiteLogo = false,
   actions,
   className,
 }: AppHeaderProps) {
-  const isCompact = variant === 'compact';
-
   return (
     <header
+      data-variant={variant}
       className={cn(
-        'border-border/60 bg-background/80 flex items-center gap-2 backdrop-blur-md',
-        isCompact ? 'h-14' : 'h-16',
-        sticky && 'sticky top-0 z-30',
-        'shrink-0',
+        'border-border/60 bg-background flex w-full shrink-0 items-center gap-2 border-b',
+        'h-14',
         className,
       )}
     >
       {/* ════════════════════════════════════════════════════════════
-       *  GAUCHE — Trigger + logo / page courante
+       *  GAUCHE — Trigger + chemin de page
        * ════════════════════════════════════════════════════════════ */}
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1 px-4">
         {showSidebarTrigger && (
           <SidebarTrigger
             aria-label="Ouvrir ou réduire le menu latéral"
-            className="-ml-1 size-10 shrink-0 rounded-xl [&>svg]:size-5"
+            className="-ml-1 size-8 shrink-0 rounded-xl [&>svg]:size-5"
+          />
+        )}
+        {showSiteLogo && (
+          <SiteLogo
+            href={dashboardPaths.home}
+            variant="default"
+            size="sm"
+            logoSrc="/icons/logo.png"
+            darkLogoSrc="/icons/logo-dark.png"
+            className="shrink-0"
           />
         )}
         {showBreadcrumb && (
           <>
-            {showSidebarTrigger && (
+            {(showSidebarTrigger || showSiteLogo) && (
               <Separator
                 orientation="vertical"
-                className="mx-1 h-6 shrink-0 self-center data-[orientation=vertical]:h-6"
+                className="self-center! mx-1 h-6 shrink-0 data-[orientation=vertical]:h-6"
               />
             )}
             <AppBreadcrumb variant="compact" className="min-w-0" />
@@ -228,11 +240,13 @@ export function AppHeader({
 
         {showCommandMenu && (
           <div className="hidden sm:flex">
-            <CommandMenuTrigger className="h-10 w-48 rounded-full px-2.5 text-sm lg:w-56" />
+            <CommandMenuTrigger className="h-9 w-48 rounded-full px-2.5 text-sm lg:w-56" />
           </div>
         )}
 
-        {showNotifications && <NotificationsPopover variant="default" className="rounded-full" />}
+        {showNotifications && (
+          <NotificationsPopover variant="default" className="size-9 rounded-full" />
+        )}
 
         {showTheme && <ThemeToggle variant="dropdown" showLabel={false} size="md" />}
 
@@ -247,7 +261,7 @@ export function AppHeader({
               size="md"
               side="bottom"
               align="end"
-              className="rounded-full"
+              className="size-9 rounded-full"
               showLocaleSwitcher={showLocale}
               showThemeSwitcher={showTheme}
             />

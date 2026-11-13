@@ -170,13 +170,13 @@ export class SessionsRepository extends SqlRepository {
   }
 
   /**
-   * Associe une organisation à une session active appartenant à l'utilisateur.
+   * Associe ou désassocie une organisation sur une session active de l'utilisateur.
    */
   async setCurrentOrganization(
     ctx: TenantContext,
     userId: string,
     sessionId: string,
-    organizationId: string,
+    organizationId: string | null,
   ): Promise<SessionRow | null> {
     return this.queryOne<SessionRow>(
       ctx,

@@ -590,7 +590,7 @@
     },
     "/v1/auth/refresh": {
       "post": {
-        "description": "Prolonge la durée de vie de la session en ROTANT le token. L’ancien cookie `guc_session` devient invalide. Session requise — `SessionGuard` doit avoir validé le cookie.",
+        "description": "Prolonge la durée de vie de la session en ROTANT le token. L’ancien cookie `guc_session` devient invalide. Une session expirée peut être récupérée pendant 7 jours si elle n’a pas été révoquée.",
         "operationId": "AuthController_refreshEndpoint",
         "parameters": [],
         "responses": {
@@ -603,7 +603,7 @@
             }
           },
           "401": {
-            "description": "Session absente ou expirée (`auth.session_required`). Le client doit se reconnecter."
+            "description": "Session absente, révoquée, expirée au-delà de la grâce de 7 jours, ou compte inactif (`auth.session_required`)."
           }
         },
         "security": [{ "sessionCookie": [] }],
@@ -1121,6 +1121,27 @@
         "tags": ["me"]
       }
     },
+    "/v1/me/platform-permissions": {
+      "get": {
+        "description": "Retourne les permissions `platform.*` issues des assignations de rôle plateforme actives. Ces droits sont distincts des grants organisationnels et ne donnent aucun accès à une organisation.",
+        "operationId": "MeController_myPlatformPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Codes de permission plateforme (triés alphabétiquement)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MyPermissionsResponseDto" }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Mes permissions plateforme",
+        "tags": ["me"]
+      }
+    },
     "/v1/me/sessions": {
       "get": {
         "description": "Retourne les sessions actives (ou toutes avec `includeRevoked=true`). La session courante porte `isCurrent=true`.",
@@ -1186,7 +1207,7 @@
     },
     "/v1/me/sessions/current/organization": {
       "patch": {
-        "description": "Associe une organisation accessible à la session courante. La sélection est validée côté serveur et sera conservée avec cette session.",
+        "description": "Associe une organisation accessible à la session courante ou passe organizationId à null pour la désassocier. La sélection est validée côté serveur et conservée avec cette session.",
         "operationId": "MeController_setCurrentSessionOrganization",
         "parameters": [],
         "requestBody": {
@@ -5128,6 +5149,667 @@
         "tags": ["SmsWebhook"]
       }
     },
+    "/v1/access/permissions": {
+      "get": {
+        "description": "Retourne le catalogue de permissions avec filtres (`scopeKind`, `q`) et pagination keyset. Tri : `code ASC`. Endpoint authentifié — toute session valide suffit.",
+        "operationId": "PermissionsController_list",
+        "parameters": [
+          {
+            "description": "Nombre maximum de résultats par page (1–200).",
+            "required": false,
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Curseur opaque de la page précédente (dernier `code` retourné). Absent pour la première page.",
+            "required": false,
+            "name": "cursor",
+            "in": "query",
+            "schema": { "example": "payments.read", "type": "string" }
+          },
+          {
+            "description": "Filtrer par portée.",
+            "required": false,
+            "name": "scopeKind",
+            "in": "query",
+            "schema": { "example": "organization", "type": "string" }
+          },
+          {
+            "description": "Recherche ILIKE sur `code` et `description`. 1–100 caractères.",
+            "required": false,
+            "name": "q",
+            "in": "query",
+            "schema": { "minLength": 1, "maxLength": 100, "example": "invoice", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ListPermissionsResponseDto" }
+              }
+            }
+          },
+          "400": { "description": "Query invalide" },
+          "401": { "description": "Session absente ou expirée" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Liste paginée des permissions",
+        "tags": ["access/permissions"]
+      },
+      "post": {
+        "description": "Ajoute une permission au catalogue. Convention : préfixe `platform.` → `scopeKind=platform`, sinon `scopeKind=organization`. Requiert un rôle plateforme actif (`PlatformRoleGuard`).",
+        "operationId": "PermissionsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreatePermissionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PermissionResponse" }
+              }
+            }
+          },
+          "400": { "description": "Body invalide" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "409": { "description": "Code déjà existant" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Créer une permission (admin plateforme)",
+        "tags": ["access/permissions"]
+      }
+    },
+    "/v1/access/permissions/catalog": {
+      "get": {
+        "description": "Retourne les 36 permissions actuelles (ou plus après ajout de features) sans pagination, triées par `code ASC`. Utilisé par le frontend pour construire l’UI de gestion des rôles.",
+        "operationId": "PermissionsController_catalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Catalogue complet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/PermissionResponse" }
+                }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Catalogue complet des permissions",
+        "tags": ["access/permissions"]
+      }
+    },
+    "/v1/access/permissions/{code}": {
+      "get": {
+        "description": "Retourne la permission identifiée par `:code` (format `domaine.verbe`, ex. `organization.read`).",
+        "operationId": "PermissionsController_findByCode",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "description": "Code au format `domaine.verbe`",
+            "schema": { "example": "organization.read", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PermissionResponse" }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" },
+          "404": { "description": "Permission introuvable" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Détail d’une permission",
+        "tags": ["access/permissions"]
+      },
+      "patch": {
+        "description": "Met à jour la description d’une permission. Le `code` et le `scopeKind` sont immuables. Requiert un rôle plateforme actif.",
+        "operationId": "PermissionsController_update",
+        "parameters": [
+          { "name": "code", "required": true, "in": "path", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdatePermissionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PermissionResponse" }
+              }
+            }
+          },
+          "400": { "description": "Body invalide" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Permission introuvable" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Mettre à jour une permission (admin plateforme)",
+        "tags": ["access/permissions"]
+      },
+      "delete": {
+        "description": "Supprime une permission du catalogue. Échoue (409) si elle est encore référencée par au moins un rôle. Requiert un rôle plateforme actif.",
+        "operationId": "PermissionsController_delete",
+        "parameters": [
+          { "name": "code", "required": true, "in": "path", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "204": { "description": "Permission supprimée" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Permission introuvable" },
+          "409": { "description": "Permission référencée par un rôle" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Supprimer une permission (admin plateforme)",
+        "tags": ["access/permissions"]
+      }
+    },
+    "/v1/access/roles": {
+      "get": {
+        "description": "Retourne les rôles (système + custom) avec filtres (`scopeKind`, `organizationId`, `isSystem`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.",
+        "operationId": "RolesController_list",
+        "parameters": [
+          {
+            "description": "Nombre maximum de résultats par page (1–200).",
+            "required": false,
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Curseur opaque base64url de la page précédente. Absent pour la première page.",
+            "required": false,
+            "name": "cursor",
+            "in": "query",
+            "schema": { "example": "eyJjcmVhdGVkQXQiOiIuLi4ifQ", "type": "string" }
+          },
+          {
+            "description": "Filtrer par portée.",
+            "required": false,
+            "name": "scopeKind",
+            "in": "query",
+            "schema": { "example": "organization", "type": "string" }
+          },
+          {
+            "description": "Filtrer par organisation propriétaire (rôles custom uniquement). Les rôles système (`organizationId = null`) ne matchent pas.",
+            "required": false,
+            "name": "organizationId",
+            "in": "query",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "description": "Filtrer par nature : `true` (rôles système GUC uniquement), `false` (rôles custom uniquement). Absent = tous.",
+            "required": false,
+            "name": "isSystem",
+            "in": "query",
+            "schema": { "example": "false", "type": "string" }
+          },
+          {
+            "description": "Recherche ILIKE sur `code` et `label`. 1–100 caractères.",
+            "required": false,
+            "name": "q",
+            "in": "query",
+            "schema": { "minLength": 1, "maxLength": 100, "example": "admin", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ListRolesResponseDto" }
+              }
+            }
+          },
+          "400": { "description": "Query invalide" },
+          "401": { "description": "Session absente ou expirée" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Liste paginée des rôles",
+        "tags": ["access/roles"]
+      },
+      "post": {
+        "description": "Crée un rôle système (`isSystem=true`) ou un rôle custom pour n’importe quelle organisation. La convention `platform.*` → `scopeKind=platform` est vérifiée par Zod. Requiert un rôle plateforme actif (`PlatformRoleGuard`).",
+        "operationId": "RolesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CreateRoleRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RoleResponse" } }
+            }
+          },
+          "400": { "description": "Body invalide" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "409": { "description": "Code déjà existant pour ce scope" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Créer un rôle (admin plateforme)",
+        "tags": ["access/roles"]
+      }
+    },
+    "/v1/access/roles/system": {
+      "get": {
+        "description": "Retourne les 9 rôles système seedés (org_owner, org_admin, accountant, preparer, approver, viewer, platform_admin, rules_validator, support_agent) triés par `code ASC`. Pas de pagination.",
+        "operationId": "RolesController_listSystem",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RoleResponse" }
+                }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Rôles système (modèles GUC)",
+        "tags": ["access/roles"]
+      }
+    },
+    "/v1/access/roles/org/{organizationId}": {
+      "get": {
+        "description": "Retourne les rôles custom (`is_system = FALSE`) créés par une organisation donnée, triés par `code ASC`. Pas de pagination (< 20 rôles par org typique).",
+        "operationId": "RolesController_listCustom",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "description": "UUID de l’organisation",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RoleResponse" }
+                }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Organisation hors du périmètre RLS" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Rôles custom d’une organisation",
+        "tags": ["access/roles"]
+      }
+    },
+    "/v1/access/roles/{id}": {
+      "get": {
+        "description": "Retourne le rôle identifié par son UUID (système ou custom).",
+        "operationId": "RolesController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RoleResponse" } }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" },
+          "404": { "description": "Rôle introuvable" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Détail d’un rôle",
+        "tags": ["access/roles"]
+      },
+      "patch": {
+        "description": "Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.",
+        "operationId": "RolesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRoleRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RoleResponse" } }
+            }
+          },
+          "400": { "description": "Body invalide" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Rôle introuvable" },
+          "409": { "description": "Rôle système immuable" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Mettre à jour le libellé d’un rôle custom (admin plateforme)",
+        "tags": ["access/roles"]
+      },
+      "delete": {
+        "description": "Supprime définitivement un rôle custom. Les rôles système sont immuables → 409. Échoue (409) si le rôle est référencé par un member, une invitation ou une assignation plateforme. Requiert un rôle plateforme actif.",
+        "operationId": "RolesController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Rôle supprimé" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Rôle introuvable" },
+          "409": { "description": "Rôle système immuable OU rôle référencé" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Supprimer un rôle custom (admin plateforme)",
+        "tags": ["access/roles"]
+      }
+    },
+    "/v1/access/roles/{id}/permissions": {
+      "put": {
+        "description": "Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.",
+        "operationId": "RolesController_setPermissions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SetRolePermissionsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SetRolePermissionsResponse" }
+              }
+            }
+          },
+          "400": { "description": "Body invalide OU code de permission inexistant" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Rôle introuvable" },
+          "409": { "description": "Rôle système immuable" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Remplacer les permissions d’un rôle custom (admin plateforme)",
+        "tags": ["access/roles"]
+      }
+    },
+    "/v1/access/roles/{roleId}/permissions": {
+      "get": {
+        "description": "Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. La modification se fait via PUT /v1/access/roles/:id/permissions (rôle custom uniquement — les rôles système sont immuables).",
+        "operationId": "RolePermissionsController_listByRole",
+        "parameters": [
+          {
+            "name": "roleId",
+            "required": true,
+            "in": "path",
+            "description": "UUID du rôle (système ou custom)",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Codes de permission du rôle (triés alphabétiquement)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RolePermissionsResponseDto" }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" },
+          "404": { "description": "Rôle introuvable ou hors du périmètre RLS" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Permissions d’un rôle",
+        "tags": ["access/role-permissions"]
+      }
+    },
+    "/v1/access/platform-roles": {
+      "get": {
+        "description": "Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.",
+        "operationId": "PlatformRoleAssignmentsController_list",
+        "parameters": [
+          {
+            "description": "Nombre maximum de résultats par page (1–200).",
+            "required": false,
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Curseur opaque base64url de la page précédente. Absent pour la première page.",
+            "required": false,
+            "name": "cursor",
+            "in": "query",
+            "schema": { "example": "eyJncmFudGVkQXQiOiIuLi4ifQ", "type": "string" }
+          },
+          {
+            "description": "Filtrer sur un utilisateur donné (FK `users.id`).",
+            "required": false,
+            "name": "userId",
+            "in": "query",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "description": "Filtrer sur un rôle plateforme donné (FK `roles.id`).",
+            "required": false,
+            "name": "roleId",
+            "in": "query",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "description": "Filtrer par état : `true` (actives, `revoked_at IS NULL`), `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes.",
+            "required": false,
+            "name": "isActive",
+            "in": "query",
+            "schema": { "example": "true", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ListPlatformRoleAssignmentsResponseDto" }
+              }
+            }
+          },
+          "400": { "description": "Query invalide" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Liste paginée des assignations plateforme",
+        "tags": ["access/platform-roles"]
+      },
+      "post": {
+        "description": "Attribue un rôle plateforme à un utilisateur. Si une assignation active existe déjà pour ce couple (userId, roleId), elle est révoquée puis remplacée (append-only : l’ancienne reste en base pour l’audit). Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.",
+        "operationId": "PlatformRoleAssignmentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreatePlatformRoleAssignmentRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
+              }
+            }
+          },
+          "400": { "description": "Body invalide, user non-actif, ou rôle org-scoped" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Utilisateur ou rôle introuvable" },
+          "409": { "description": "Race concurrente sur l’assignation active" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Attribuer un rôle plateforme (admin plateforme)",
+        "tags": ["access/platform-roles"]
+      }
+    },
+    "/v1/access/platform-roles/{id}": {
+      "get": {
+        "description": "Retourne l’assignation identifiée par `:id` (active ou révoquée — l’historique est lisible). `PlatformRoleGuard`-only.",
+        "operationId": "PlatformRoleAssignmentsController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
+              }
+            }
+          },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Assignation introuvable" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Détail d’une assignation plateforme",
+        "tags": ["access/platform-roles"]
+      },
+      "delete": {
+        "description": "Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.",
+        "operationId": "PlatformRoleAssignmentsController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": { "format": "uuid", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RevokePlatformRoleAssignmentRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Assignation révoquée (row avec revokedAt renseigné)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
+              }
+            }
+          },
+          "400": { "description": "Body invalide" },
+          "401": { "description": "Session absente ou expirée" },
+          "403": { "description": "Rôle plateforme actif requis" },
+          "404": { "description": "Assignation introuvable" },
+          "409": { "description": "Assignation déjà révoquée (ou race concurrente)" }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Révoquer une assignation plateforme (admin plateforme)",
+        "tags": ["access/platform-roles"]
+      }
+    },
     "/v1/accounting/categories": {
       "get": {
         "description": "Retourne les catégories de l’organisation courante avec filtres (`kind`, `isActive`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.",
@@ -6059,667 +6741,6 @@
         "security": [{ "sessionCookie": [] }],
         "summary": "Prévisualiser le prochain numéro d’une séquence",
         "tags": ["accounting/document-sequences"]
-      }
-    },
-    "/v1/access/permissions": {
-      "get": {
-        "description": "Retourne le catalogue de permissions avec filtres (`scopeKind`, `q`) et pagination keyset. Tri : `code ASC`. Endpoint authentifié — toute session valide suffit.",
-        "operationId": "PermissionsController_list",
-        "parameters": [
-          {
-            "description": "Nombre maximum de résultats par page (1–200).",
-            "required": false,
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "example": 50,
-              "type": "number"
-            }
-          },
-          {
-            "description": "Curseur opaque de la page précédente (dernier `code` retourné). Absent pour la première page.",
-            "required": false,
-            "name": "cursor",
-            "in": "query",
-            "schema": { "example": "payments.read", "type": "string" }
-          },
-          {
-            "description": "Filtrer par portée.",
-            "required": false,
-            "name": "scopeKind",
-            "in": "query",
-            "schema": { "example": "organization", "type": "string" }
-          },
-          {
-            "description": "Recherche ILIKE sur `code` et `description`. 1–100 caractères.",
-            "required": false,
-            "name": "q",
-            "in": "query",
-            "schema": { "minLength": 1, "maxLength": 100, "example": "invoice", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ListPermissionsResponseDto" }
-              }
-            }
-          },
-          "400": { "description": "Query invalide" },
-          "401": { "description": "Session absente ou expirée" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Liste paginée des permissions",
-        "tags": ["access/permissions"]
-      },
-      "post": {
-        "description": "Ajoute une permission au catalogue. Convention : préfixe `platform.` → `scopeKind=platform`, sinon `scopeKind=organization`. Requiert un rôle plateforme actif (`PlatformRoleGuard`).",
-        "operationId": "PermissionsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreatePermissionRequest" }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PermissionResponse" }
-              }
-            }
-          },
-          "400": { "description": "Body invalide" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "409": { "description": "Code déjà existant" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Créer une permission (admin plateforme)",
-        "tags": ["access/permissions"]
-      }
-    },
-    "/v1/access/permissions/catalog": {
-      "get": {
-        "description": "Retourne les 36 permissions actuelles (ou plus après ajout de features) sans pagination, triées par `code ASC`. Utilisé par le frontend pour construire l’UI de gestion des rôles.",
-        "operationId": "PermissionsController_catalog",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Catalogue complet",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": { "$ref": "#/components/schemas/PermissionResponse" }
-                }
-              }
-            }
-          },
-          "401": { "description": "Session absente ou expirée" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Catalogue complet des permissions",
-        "tags": ["access/permissions"]
-      }
-    },
-    "/v1/access/permissions/{code}": {
-      "get": {
-        "description": "Retourne la permission identifiée par `:code` (format `domaine.verbe`, ex. `organization.read`).",
-        "operationId": "PermissionsController_findByCode",
-        "parameters": [
-          {
-            "name": "code",
-            "required": true,
-            "in": "path",
-            "description": "Code au format `domaine.verbe`",
-            "schema": { "example": "organization.read", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PermissionResponse" }
-              }
-            }
-          },
-          "401": { "description": "Session absente ou expirée" },
-          "404": { "description": "Permission introuvable" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Détail d’une permission",
-        "tags": ["access/permissions"]
-      },
-      "patch": {
-        "description": "Met à jour la description d’une permission. Le `code` et le `scopeKind` sont immuables. Requiert un rôle plateforme actif.",
-        "operationId": "PermissionsController_update",
-        "parameters": [
-          { "name": "code", "required": true, "in": "path", "schema": { "type": "string" } }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/UpdatePermissionRequest" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PermissionResponse" }
-              }
-            }
-          },
-          "400": { "description": "Body invalide" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Permission introuvable" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Mettre à jour une permission (admin plateforme)",
-        "tags": ["access/permissions"]
-      },
-      "delete": {
-        "description": "Supprime une permission du catalogue. Échoue (409) si elle est encore référencée par au moins un rôle. Requiert un rôle plateforme actif.",
-        "operationId": "PermissionsController_delete",
-        "parameters": [
-          { "name": "code", "required": true, "in": "path", "schema": { "type": "string" } }
-        ],
-        "responses": {
-          "204": { "description": "Permission supprimée" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Permission introuvable" },
-          "409": { "description": "Permission référencée par un rôle" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Supprimer une permission (admin plateforme)",
-        "tags": ["access/permissions"]
-      }
-    },
-    "/v1/access/roles": {
-      "get": {
-        "description": "Retourne les rôles (système + custom) avec filtres (`scopeKind`, `organizationId`, `isSystem`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.",
-        "operationId": "RolesController_list",
-        "parameters": [
-          {
-            "description": "Nombre maximum de résultats par page (1–200).",
-            "required": false,
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "example": 50,
-              "type": "number"
-            }
-          },
-          {
-            "description": "Curseur opaque base64url de la page précédente. Absent pour la première page.",
-            "required": false,
-            "name": "cursor",
-            "in": "query",
-            "schema": { "example": "eyJjcmVhdGVkQXQiOiIuLi4ifQ", "type": "string" }
-          },
-          {
-            "description": "Filtrer par portée.",
-            "required": false,
-            "name": "scopeKind",
-            "in": "query",
-            "schema": { "example": "organization", "type": "string" }
-          },
-          {
-            "description": "Filtrer par organisation propriétaire (rôles custom uniquement). Les rôles système (`organizationId = null`) ne matchent pas.",
-            "required": false,
-            "name": "organizationId",
-            "in": "query",
-            "schema": { "format": "uuid", "type": "string" }
-          },
-          {
-            "description": "Filtrer par nature : `true` (rôles système GUC uniquement), `false` (rôles custom uniquement). Absent = tous.",
-            "required": false,
-            "name": "isSystem",
-            "in": "query",
-            "schema": { "example": "false", "type": "string" }
-          },
-          {
-            "description": "Recherche ILIKE sur `code` et `label`. 1–100 caractères.",
-            "required": false,
-            "name": "q",
-            "in": "query",
-            "schema": { "minLength": 1, "maxLength": 100, "example": "admin", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ListRolesResponseDto" }
-              }
-            }
-          },
-          "400": { "description": "Query invalide" },
-          "401": { "description": "Session absente ou expirée" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Liste paginée des rôles",
-        "tags": ["access/roles"]
-      },
-      "post": {
-        "description": "Crée un rôle système (`isSystem=true`) ou un rôle custom pour n’importe quelle organisation. La convention `platform.*` → `scopeKind=platform` est vérifiée par Zod. Requiert un rôle plateforme actif (`PlatformRoleGuard`).",
-        "operationId": "RolesController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CreateRoleRequest" } }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/RoleResponse" } }
-            }
-          },
-          "400": { "description": "Body invalide" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "409": { "description": "Code déjà existant pour ce scope" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Créer un rôle (admin plateforme)",
-        "tags": ["access/roles"]
-      }
-    },
-    "/v1/access/roles/system": {
-      "get": {
-        "description": "Retourne les 9 rôles système seedés (org_owner, org_admin, accountant, preparer, approver, viewer, platform_admin, rules_validator, support_agent) triés par `code ASC`. Pas de pagination.",
-        "operationId": "RolesController_listSystem",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": { "$ref": "#/components/schemas/RoleResponse" }
-                }
-              }
-            }
-          },
-          "401": { "description": "Session absente ou expirée" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Rôles système (modèles GUC)",
-        "tags": ["access/roles"]
-      }
-    },
-    "/v1/access/roles/org/{organizationId}": {
-      "get": {
-        "description": "Retourne les rôles custom (`is_system = FALSE`) créés par une organisation donnée, triés par `code ASC`. Pas de pagination (< 20 rôles par org typique).",
-        "operationId": "RolesController_listCustom",
-        "parameters": [
-          {
-            "name": "organizationId",
-            "required": true,
-            "in": "path",
-            "description": "UUID de l’organisation",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": { "$ref": "#/components/schemas/RoleResponse" }
-                }
-              }
-            }
-          },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Organisation hors du périmètre RLS" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Rôles custom d’une organisation",
-        "tags": ["access/roles"]
-      }
-    },
-    "/v1/access/roles/{id}": {
-      "get": {
-        "description": "Retourne le rôle identifié par son UUID (système ou custom).",
-        "operationId": "RolesController_findById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/RoleResponse" } }
-            }
-          },
-          "401": { "description": "Session absente ou expirée" },
-          "404": { "description": "Rôle introuvable" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Détail d’un rôle",
-        "tags": ["access/roles"]
-      },
-      "patch": {
-        "description": "Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.",
-        "operationId": "RolesController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRoleRequest" } }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/RoleResponse" } }
-            }
-          },
-          "400": { "description": "Body invalide" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Rôle introuvable" },
-          "409": { "description": "Rôle système immuable" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Mettre à jour le libellé d’un rôle custom (admin plateforme)",
-        "tags": ["access/roles"]
-      },
-      "delete": {
-        "description": "Supprime définitivement un rôle custom. Les rôles système sont immuables → 409. Échoue (409) si le rôle est référencé par un member, une invitation ou une assignation plateforme. Requiert un rôle plateforme actif.",
-        "operationId": "RolesController_delete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "responses": {
-          "204": { "description": "Rôle supprimé" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Rôle introuvable" },
-          "409": { "description": "Rôle système immuable OU rôle référencé" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Supprimer un rôle custom (admin plateforme)",
-        "tags": ["access/roles"]
-      }
-    },
-    "/v1/access/roles/{id}/permissions": {
-      "put": {
-        "description": "Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.",
-        "operationId": "RolesController_setPermissions",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/SetRolePermissionsRequest" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/SetRolePermissionsResponse" }
-              }
-            }
-          },
-          "400": { "description": "Body invalide OU code de permission inexistant" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Rôle introuvable" },
-          "409": { "description": "Rôle système immuable" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Remplacer les permissions d’un rôle custom (admin plateforme)",
-        "tags": ["access/roles"]
-      }
-    },
-    "/v1/access/roles/{roleId}/permissions": {
-      "get": {
-        "description": "Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. La modification se fait via PUT /v1/access/roles/:id/permissions (rôle custom uniquement — les rôles système sont immuables).",
-        "operationId": "RolePermissionsController_listByRole",
-        "parameters": [
-          {
-            "name": "roleId",
-            "required": true,
-            "in": "path",
-            "description": "UUID du rôle (système ou custom)",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Codes de permission du rôle (triés alphabétiquement)",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/RolePermissionsResponseDto" }
-              }
-            }
-          },
-          "401": { "description": "Session absente ou expirée" },
-          "404": { "description": "Rôle introuvable ou hors du périmètre RLS" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Permissions d’un rôle",
-        "tags": ["access/role-permissions"]
-      }
-    },
-    "/v1/access/platform-roles": {
-      "get": {
-        "description": "Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.",
-        "operationId": "PlatformRoleAssignmentsController_list",
-        "parameters": [
-          {
-            "description": "Nombre maximum de résultats par page (1–200).",
-            "required": false,
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "example": 50,
-              "type": "number"
-            }
-          },
-          {
-            "description": "Curseur opaque base64url de la page précédente. Absent pour la première page.",
-            "required": false,
-            "name": "cursor",
-            "in": "query",
-            "schema": { "example": "eyJncmFudGVkQXQiOiIuLi4ifQ", "type": "string" }
-          },
-          {
-            "description": "Filtrer sur un utilisateur donné (FK `users.id`).",
-            "required": false,
-            "name": "userId",
-            "in": "query",
-            "schema": { "format": "uuid", "type": "string" }
-          },
-          {
-            "description": "Filtrer sur un rôle plateforme donné (FK `roles.id`).",
-            "required": false,
-            "name": "roleId",
-            "in": "query",
-            "schema": { "format": "uuid", "type": "string" }
-          },
-          {
-            "description": "Filtrer par état : `true` (actives, `revoked_at IS NULL`), `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes.",
-            "required": false,
-            "name": "isActive",
-            "in": "query",
-            "schema": { "example": "true", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ListPlatformRoleAssignmentsResponseDto" }
-              }
-            }
-          },
-          "400": { "description": "Query invalide" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Liste paginée des assignations plateforme",
-        "tags": ["access/platform-roles"]
-      },
-      "post": {
-        "description": "Attribue un rôle plateforme à un utilisateur. Si une assignation active existe déjà pour ce couple (userId, roleId), elle est révoquée puis remplacée (append-only : l’ancienne reste en base pour l’audit). Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.",
-        "operationId": "PlatformRoleAssignmentsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/CreatePlatformRoleAssignmentRequest" }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
-              }
-            }
-          },
-          "400": { "description": "Body invalide, user non-actif, ou rôle org-scoped" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Utilisateur ou rôle introuvable" },
-          "409": { "description": "Race concurrente sur l’assignation active" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Attribuer un rôle plateforme (admin plateforme)",
-        "tags": ["access/platform-roles"]
-      }
-    },
-    "/v1/access/platform-roles/{id}": {
-      "get": {
-        "description": "Retourne l’assignation identifiée par `:id` (active ou révoquée — l’historique est lisible). `PlatformRoleGuard`-only.",
-        "operationId": "PlatformRoleAssignmentsController_findById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
-              }
-            }
-          },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Assignation introuvable" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Détail d’une assignation plateforme",
-        "tags": ["access/platform-roles"]
-      },
-      "delete": {
-        "description": "Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.",
-        "operationId": "PlatformRoleAssignmentsController_revoke",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": { "format": "uuid", "type": "string" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/RevokePlatformRoleAssignmentRequest" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Assignation révoquée (row avec revokedAt renseigné)",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
-              }
-            }
-          },
-          "400": { "description": "Body invalide" },
-          "401": { "description": "Session absente ou expirée" },
-          "403": { "description": "Rôle plateforme actif requis" },
-          "404": { "description": "Assignation introuvable" },
-          "409": { "description": "Assignation déjà révoquée (ou race concurrente)" }
-        },
-        "security": [{ "sessionCookie": [] }],
-        "summary": "Révoquer une assignation plateforme (admin plateforme)",
-        "tags": ["access/platform-roles"]
       }
     },
     "/v1/organizations/{organizationId}/documents": {
@@ -9759,9 +9780,10 @@
         "type": "object",
         "properties": {
           "organizationId": {
-            "type": "string",
-            "description": "UUID de l’organisation à associer à la session courante.",
+            "type": "object",
+            "description": "UUID de l’organisation à associer à la session courante, ou null pour désassocier toute organisation.",
             "format": "uuid",
+            "nullable": true,
             "example": "11111111-1111-4111-8111-111111111111"
           }
         },
@@ -10401,7 +10423,7 @@
           },
           "sector": {
             "type": "string",
-            "description": "Secteurs d’activité sélectionnés. null si non renseigné.",
+            "description": "Secteurs d'activité sélectionnés. `null` si non renseigné.",
             "nullable": true,
             "maxLength": 512,
             "example": "Agroalimentaire"
@@ -10524,6 +10546,18 @@
             "default": false,
             "example": false
           },
+          "taxAuthorityId": {
+            "type": "string",
+            "description": "UUID de l’administration fiscale compétente pour le pays choisi.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "taxCentreId": {
+            "type": "string",
+            "description": "UUID du centre fiscal actif rattaché à `taxAuthorityId`. Ne peut être renseigné que si une administration est sélectionnée.",
+            "format": "uuid",
+            "nullable": true
+          },
           "baseCurrency": {
             "type": "string",
             "description": "Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).",
@@ -10571,7 +10605,7 @@
           },
           "sector": {
             "type": "string",
-            "description": "Secteurs d’activité sélectionnés.",
+            "description": "Secteurs d'activité sélectionnés.",
             "nullable": true,
             "maxLength": 512,
             "example": "Agroalimentaire"
@@ -11250,7 +11284,7 @@
           },
           "sector": {
             "type": "string",
-            "description": "Secteurs d’activité sélectionnés. null pour effacer.",
+            "description": "Secteurs d'activité sélectionnés. `null` pour effacer.",
             "nullable": true,
             "maxLength": 512,
             "example": "Agroalimentaire"
@@ -12330,6 +12364,21 @@
         },
         "required": ["organizationId", "kind", "resourceId"]
       },
+      "MyOrganizationVerificationProgressDto": {
+        "type": "object",
+        "properties": {
+          "percentage": { "type": "number", "minimum": 0, "maximum": 100, "example": 60 },
+          "completedCount": { "type": "number", "minimum": 0, "example": 3 },
+          "totalCount": { "type": "number", "minimum": 1, "example": 5 },
+          "missingFields": {
+            "description": "Codes des éléments manquants : `sector`, `location`, `address`, `contact`, `logo`.",
+            "example": ["address", "contact"],
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["percentage", "completedCount", "totalCount", "missingFields"]
+      },
       "MyOrganizationDetailsDto": {
         "type": "object",
         "properties": {
@@ -12380,9 +12429,19 @@
           },
           "verificationStatus": {
             "type": "string",
-            "description": "État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.",
+            "description": "Statut faisant foi pour la vérification officielle : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`. `verificationProgress` décrit uniquement la complétude des champs du profil.",
             "enum": ["to_complete", "in_verification", "verified", "to_correct", "suspended"],
             "example": "verified"
+          },
+          "verificationProgress": {
+            "description": "Complétude des champs du profil calculée côté serveur. Un profil à 100 % ne signifie pas que l’organisation est vérifiée : le statut officiel est `verificationStatus`. Les codes `missingFields` sont destinés à être traduits par le client.",
+            "example": {
+              "percentage": 60,
+              "completedCount": 3,
+              "totalCount": 5,
+              "missingFields": ["address", "contact"]
+            },
+            "allOf": [{ "$ref": "#/components/schemas/MyOrganizationVerificationProgressDto" }]
           },
           "verifiedAt": {
             "type": "string",
@@ -12455,6 +12514,7 @@
           "address",
           "baseCurrency",
           "verificationStatus",
+          "verificationProgress",
           "verifiedAt",
           "requireDeclarationReview",
           "fiscalYearStartMonth",
@@ -12638,6 +12698,12 @@
             "nullable": true,
             "format": "uri"
           },
+          "coverUrl": {
+            "type": "string",
+            "description": "URL HTTPS de l'image de couverture de l'organisation. `null` si aucune couverture n'est configurée.",
+            "nullable": true,
+            "format": "uri"
+          },
           "countryCode": {
             "type": "string",
             "description": "Code pays ISO 3166-1 alpha-2 de l'organisation (pour afficher un drapeau ou grouper par pays dans le sélecteur).",
@@ -12689,6 +12755,36 @@
           "overview"
         ]
       },
+      "MyOrganizationActivityEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifiant de l'événement d'audit.",
+            "example": "42"
+          },
+          "organizationName": {
+            "type": "string",
+            "description": "Nom d'affichage de l'organisation concernée."
+          },
+          "action": {
+            "type": "string",
+            "description": "Action métier enregistrée dans le journal d'audit.",
+            "example": "invitations.create"
+          },
+          "actorType": {
+            "type": "string",
+            "description": "Type d'acteur (`user`, `system`, `support` ou `app`).",
+            "example": "user"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Date de l'événement en UTC."
+          }
+        },
+        "required": ["id", "organizationName", "action", "actorType", "occurredAt"]
+      },
       "ListMyOrganizationsResponseDto": {
         "type": "object",
         "properties": {
@@ -12696,9 +12792,14 @@
             "description": "Toutes les organisations accessibles au compte authentifié (staff + client + fournisseur). Peut contenir plusieurs entrées pour la même organisation (kind différent).",
             "type": "array",
             "items": { "$ref": "#/components/schemas/MyOrganizationItemDto" }
+          },
+          "recentActivity": {
+            "description": "Activité récente de toutes les organisations accessibles où l'utilisateur possède `audit.read`, sans restriction aux actions effectuées par le compte courant.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MyOrganizationActivityEventDto" }
           }
         },
-        "required": ["items"]
+        "required": ["items", "recentActivity"]
       },
       "ListOrganizationsResponseDto": {
         "type": "object",
@@ -13611,6 +13712,355 @@
         },
         "required": ["amount", "from", "to", "rate", "rateDate", "converted", "isFixed"]
       },
+      "PermissionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Code unique de la permission (format `domaine.verbe`). Immuable après création.",
+            "example": "organization.read",
+            "pattern": "^[a-z_]+\\.[a-z_]+$"
+          },
+          "scopeKind": {
+            "type": "string",
+            "description": "Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.",
+            "enum": ["organization", "platform"],
+            "example": "organization"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description lisible (affichée dans l’UI de gestion des rôles). Seul champ modifiable après création.",
+            "minLength": 3,
+            "maxLength": 500,
+            "example": "Consulter le profil et les paramètres de l’organisation"
+          }
+        },
+        "required": ["code", "scopeKind", "description"]
+      },
+      "ListPermissionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Liste des permissions de la page courante.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PermissionResponse" }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Code de la dernière permission de la page (curseur keyset brut — non encodé). `null` si dernière page.",
+            "nullable": true,
+            "example": "payments.read"
+          }
+        },
+        "required": ["items"]
+      },
+      "CreatePermissionRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Code unique au format `domaine.verbe` (snake_case). Convention : préfixe `platform.` → scope plateforme, sinon scope organisation.",
+            "pattern": "^[a-z_]+\\.[a-z_]+$",
+            "maxLength": 80,
+            "example": "organization.read"
+          },
+          "scopeKind": {
+            "type": "string",
+            "description": "Portée : `organization` (ressource org-scoped) ou `platform` (outil plateforme). DOIT être cohérent avec le préfixe du code.",
+            "enum": ["organization", "platform"],
+            "example": "organization"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description lisible (affichée dans l’UI de gestion des rôles). 3 à 500 caractères.",
+            "minLength": 3,
+            "maxLength": 500,
+            "example": "Consulter le profil et les paramètres de l’organisation"
+          }
+        },
+        "required": ["code", "scopeKind", "description"]
+      },
+      "UpdatePermissionRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Nouvelle description (3 à 500 caractères). Seul champ modifiable.",
+            "minLength": 3,
+            "maxLength": 500,
+            "example": "Consulter le profil complet de l’organisation"
+          }
+        }
+      },
+      "RoleResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "UUID du rôle (clé primaire).",
+            "format": "uuid",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code unique au format snake_case (`[a-z_]+`). Immuable après création. Ex. `org_owner`, `org_admin`, `accountant` pour les rôles système, ou `custom_billing_viewer` pour un rôle custom.",
+            "pattern": "^[a-z_]+$",
+            "maxLength": 60,
+            "example": "org_admin"
+          },
+          "label": {
+            "type": "string",
+            "description": "Libellé lisible (affiché dans l’UI). 2–120 caractères.",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Administrateur de l’organisation"
+          },
+          "scopeKind": {
+            "type": "string",
+            "description": "Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.",
+            "enum": ["organization", "platform"],
+            "example": "organization"
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "UUID de l’organisation propriétaire (rôle custom uniquement). `null` pour un rôle système (modèle GUC disponible à toutes les organisations).",
+            "format": "uuid",
+            "nullable": true,
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "Vrai si le rôle est fourni par GUC (seedé par migration, immuable, non supprimable). Faux pour un rôle custom créé par un admin d’organisation.",
+            "example": false
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Date et heure de création (UTC).",
+            "format": "date-time",
+            "example": "2026-01-15T08:00:00.000Z"
+          }
+        },
+        "required": ["id", "code", "label", "scopeKind", "isSystem", "createdAt"]
+      },
+      "ListRolesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Liste des rôles de la page courante.",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RoleResponse" }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).",
+            "nullable": true,
+            "example": "eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9"
+          }
+        },
+        "required": ["items"]
+      },
+      "CreateRoleRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Code unique au format snake_case (`[a-z_]+`). Convention : préfixer par le domaine (`billing_viewer`, `report_reader`). Réservé aux rôles système : `org_owner`, `org_admin`, `accountant`, `preparer`, `approver`, `viewer`, `platform_admin`, `rules_validator`, `support_agent`.",
+            "pattern": "^[a-z_]+$",
+            "maxLength": 60,
+            "example": "billing_viewer"
+          },
+          "label": {
+            "type": "string",
+            "description": "Libellé lisible (2 à 120 caractères).",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Lecteur des factures"
+          },
+          "scopeKind": {
+            "type": "string",
+            "description": "Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement).",
+            "enum": ["organization", "platform"],
+            "example": "organization"
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "UUID de l’organisation propriétaire (rôle custom uniquement). DOIT être `null` si `isSystem = true`. `null` interdit si `isSystem = false` (CHECK DB `roles_custom_needs_organization`).",
+            "format": "uuid",
+            "nullable": true
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "Créer un rôle système (modèle GUC disponible à toutes les organisations). Défaut `false` (rôle custom). Un rôle système ne peut PAS être lié à une organisation.",
+            "default": false,
+            "example": false
+          }
+        },
+        "required": ["code", "label", "scopeKind"]
+      },
+      "UpdateRoleRequest": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Nouveau libellé (2 à 120 caractères). Seul champ modifiable — `code`, `scopeKind`, `organizationId`, `isSystem` sont immuables.",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Administrateur principal"
+          }
+        }
+      },
+      "SetRolePermissionsRequest": {
+        "type": "object",
+        "properties": {
+          "permissionCodes": {
+            "description": "Liste COMPLÈTE des codes de permission à assigner au rôle (remplace l’existant). Tableau vide = retire toutes les permissions du rôle. Chaque code DOIT exister dans le catalogue (`permissions.code`).",
+            "example": ["organization.read", "members.manage"],
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["permissionCodes"]
+      },
+      "SetRolePermissionsResponse": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "description": "UUID du rôle dont les permissions ont été remplacées.",
+            "format": "uuid"
+          },
+          "permissionCodes": {
+            "description": "Liste complète des codes de permission actuellement assignés au rôle (après remplacement). Vide si le tableau envoyé était vide.",
+            "example": ["organization.read", "members.manage"],
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["roleId", "permissionCodes"]
+      },
+      "RolePermissionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "description": "UUID du rôle dont les permissions sont listées.",
+            "format": "uuid",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "permissionCodes": {
+            "description": "Codes de permission assignés au rôle, **triés alphabétiquement**. Tableau vide si le rôle ne porte aucune permission (rôle « coquille » — pas d’erreur, juste vide).",
+            "example": ["accounting.read", "members.manage", "organization.read"],
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["roleId", "permissionCodes"]
+      },
+      "PlatformRoleAssignmentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "UUID de l’assignation (clé primaire).",
+            "format": "uuid",
+            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+          },
+          "userId": {
+            "type": "string",
+            "description": "UUID de l’utilisateur qui porte le rôle (FK `users.id`).",
+            "format": "uuid"
+          },
+          "roleId": {
+            "type": "string",
+            "description": "UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).",
+            "minLength": 5,
+            "maxLength": 500,
+            "example": "Support technique — astreinte semaine 12"
+          },
+          "grantedBy": {
+            "type": "string",
+            "description": "UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).",
+            "format": "uuid"
+          },
+          "grantedAt": {
+            "type": "string",
+            "description": "Date et heure d’attribution (UTC).",
+            "format": "date-time",
+            "example": "2026-01-15T08:00:00.000Z"
+          },
+          "revokedAt": {
+            "type": "string",
+            "description": "Date et heure de révocation (UTC). `null` tant que l’assignation est active.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedBy": {
+            "type": "string",
+            "description": "UUID de l’admin plateforme qui a révoqué (déduit de `ctx.userId` à la révocation). `null` tant que l’assignation est active.",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": ["id", "userId", "roleId", "reason", "grantedBy", "grantedAt"]
+      },
+      "ListPlatformRoleAssignmentsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Liste des assignations de la page courante (actives ET révoquées, sauf si `isActive` est filtré).",
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{grantedAt, id}` (clé composite).",
+            "nullable": true,
+            "example": "eyJncmFudGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9"
+          }
+        },
+        "required": ["items"]
+      },
+      "CreatePlatformRoleAssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "UUID de l’utilisateur à qui le rôle plateforme est attribué. DOIT correspondre à un utilisateur existant (FK `users.id`).",
+            "format": "uuid"
+          },
+          "roleId": {
+            "type": "string",
+            "description": "UUID du rôle plateforme à attribuer. DOIT être un rôle avec `scope_kind = platform` (vérifié côté service). Un rôle org-scoped est refusé (400).",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Motif de l’attribution (5 à 500 caractères, journalisé). Sera persisté dans la ligne ET copié dans `audit_events`.",
+            "minLength": 5,
+            "maxLength": 500,
+            "example": "Support technique — astreinte semaine 12"
+          }
+        },
+        "required": ["userId", "roleId", "reason"]
+      },
+      "RevokePlatformRoleAssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Motif de la révocation (5 à 500 caractères). **NON persisté dans la ligne** (pas de colonne `revocation_reason`) — journalisé dans `audit_events.reason` par le service.",
+            "minLength": 5,
+            "maxLength": 500,
+            "example": "Fin de mission — retour au poste habituel"
+          }
+        },
+        "required": ["reason"]
+      },
       "AccountingCategoryResponse": {
         "type": "object",
         "properties": {
@@ -14450,355 +14900,6 @@
           }
         },
         "required": ["nextValue"]
-      },
-      "PermissionResponse": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "Code unique de la permission (format `domaine.verbe`). Immuable après création.",
-            "example": "organization.read",
-            "pattern": "^[a-z_]+\\.[a-z_]+$"
-          },
-          "scopeKind": {
-            "type": "string",
-            "description": "Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.",
-            "enum": ["organization", "platform"],
-            "example": "organization"
-          },
-          "description": {
-            "type": "string",
-            "description": "Description lisible (affichée dans l’UI de gestion des rôles). Seul champ modifiable après création.",
-            "minLength": 3,
-            "maxLength": 500,
-            "example": "Consulter le profil et les paramètres de l’organisation"
-          }
-        },
-        "required": ["code", "scopeKind", "description"]
-      },
-      "ListPermissionsResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "description": "Liste des permissions de la page courante.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/PermissionResponse" }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "Code de la dernière permission de la page (curseur keyset brut — non encodé). `null` si dernière page.",
-            "nullable": true,
-            "example": "payments.read"
-          }
-        },
-        "required": ["items"]
-      },
-      "CreatePermissionRequest": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "Code unique au format `domaine.verbe` (snake_case). Convention : préfixe `platform.` → scope plateforme, sinon scope organisation.",
-            "pattern": "^[a-z_]+\\.[a-z_]+$",
-            "maxLength": 80,
-            "example": "organization.read"
-          },
-          "scopeKind": {
-            "type": "string",
-            "description": "Portée : `organization` (ressource org-scoped) ou `platform` (outil plateforme). DOIT être cohérent avec le préfixe du code.",
-            "enum": ["organization", "platform"],
-            "example": "organization"
-          },
-          "description": {
-            "type": "string",
-            "description": "Description lisible (affichée dans l’UI de gestion des rôles). 3 à 500 caractères.",
-            "minLength": 3,
-            "maxLength": 500,
-            "example": "Consulter le profil et les paramètres de l’organisation"
-          }
-        },
-        "required": ["code", "scopeKind", "description"]
-      },
-      "UpdatePermissionRequest": {
-        "type": "object",
-        "properties": {
-          "description": {
-            "type": "string",
-            "description": "Nouvelle description (3 à 500 caractères). Seul champ modifiable.",
-            "minLength": 3,
-            "maxLength": 500,
-            "example": "Consulter le profil complet de l’organisation"
-          }
-        }
-      },
-      "RoleResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "UUID du rôle (clé primaire).",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-          },
-          "code": {
-            "type": "string",
-            "description": "Code unique au format snake_case (`[a-z_]+`). Immuable après création. Ex. `org_owner`, `org_admin`, `accountant` pour les rôles système, ou `custom_billing_viewer` pour un rôle custom.",
-            "pattern": "^[a-z_]+$",
-            "maxLength": 60,
-            "example": "org_admin"
-          },
-          "label": {
-            "type": "string",
-            "description": "Libellé lisible (affiché dans l’UI). 2–120 caractères.",
-            "minLength": 2,
-            "maxLength": 120,
-            "example": "Administrateur de l’organisation"
-          },
-          "scopeKind": {
-            "type": "string",
-            "description": "Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.",
-            "enum": ["organization", "platform"],
-            "example": "organization"
-          },
-          "organizationId": {
-            "type": "string",
-            "description": "UUID de l’organisation propriétaire (rôle custom uniquement). `null` pour un rôle système (modèle GUC disponible à toutes les organisations).",
-            "format": "uuid",
-            "nullable": true,
-            "example": "11111111-1111-4111-8111-111111111111"
-          },
-          "isSystem": {
-            "type": "boolean",
-            "description": "Vrai si le rôle est fourni par GUC (seedé par migration, immuable, non supprimable). Faux pour un rôle custom créé par un admin d’organisation.",
-            "example": false
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "Date et heure de création (UTC).",
-            "format": "date-time",
-            "example": "2026-01-15T08:00:00.000Z"
-          }
-        },
-        "required": ["id", "code", "label", "scopeKind", "isSystem", "createdAt"]
-      },
-      "ListRolesResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "description": "Liste des rôles de la page courante.",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RoleResponse" }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).",
-            "nullable": true,
-            "example": "eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9"
-          }
-        },
-        "required": ["items"]
-      },
-      "CreateRoleRequest": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "Code unique au format snake_case (`[a-z_]+`). Convention : préfixer par le domaine (`billing_viewer`, `report_reader`). Réservé aux rôles système : `org_owner`, `org_admin`, `accountant`, `preparer`, `approver`, `viewer`, `platform_admin`, `rules_validator`, `support_agent`.",
-            "pattern": "^[a-z_]+$",
-            "maxLength": 60,
-            "example": "billing_viewer"
-          },
-          "label": {
-            "type": "string",
-            "description": "Libellé lisible (2 à 120 caractères).",
-            "minLength": 2,
-            "maxLength": 120,
-            "example": "Lecteur des factures"
-          },
-          "scopeKind": {
-            "type": "string",
-            "description": "Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement).",
-            "enum": ["organization", "platform"],
-            "example": "organization"
-          },
-          "organizationId": {
-            "type": "string",
-            "description": "UUID de l’organisation propriétaire (rôle custom uniquement). DOIT être `null` si `isSystem = true`. `null` interdit si `isSystem = false` (CHECK DB `roles_custom_needs_organization`).",
-            "format": "uuid",
-            "nullable": true
-          },
-          "isSystem": {
-            "type": "boolean",
-            "description": "Créer un rôle système (modèle GUC disponible à toutes les organisations). Défaut `false` (rôle custom). Un rôle système ne peut PAS être lié à une organisation.",
-            "default": false,
-            "example": false
-          }
-        },
-        "required": ["code", "label", "scopeKind"]
-      },
-      "UpdateRoleRequest": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "description": "Nouveau libellé (2 à 120 caractères). Seul champ modifiable — `code`, `scopeKind`, `organizationId`, `isSystem` sont immuables.",
-            "minLength": 2,
-            "maxLength": 120,
-            "example": "Administrateur principal"
-          }
-        }
-      },
-      "SetRolePermissionsRequest": {
-        "type": "object",
-        "properties": {
-          "permissionCodes": {
-            "description": "Liste COMPLÈTE des codes de permission à assigner au rôle (remplace l’existant). Tableau vide = retire toutes les permissions du rôle. Chaque code DOIT exister dans le catalogue (`permissions.code`).",
-            "example": ["organization.read", "members.manage"],
-            "type": "array",
-            "items": { "type": "string" }
-          }
-        },
-        "required": ["permissionCodes"]
-      },
-      "SetRolePermissionsResponse": {
-        "type": "object",
-        "properties": {
-          "roleId": {
-            "type": "string",
-            "description": "UUID du rôle dont les permissions ont été remplacées.",
-            "format": "uuid"
-          },
-          "permissionCodes": {
-            "description": "Liste complète des codes de permission actuellement assignés au rôle (après remplacement). Vide si le tableau envoyé était vide.",
-            "example": ["organization.read", "members.manage"],
-            "type": "array",
-            "items": { "type": "string" }
-          }
-        },
-        "required": ["roleId", "permissionCodes"]
-      },
-      "RolePermissionsResponseDto": {
-        "type": "object",
-        "properties": {
-          "roleId": {
-            "type": "string",
-            "description": "UUID du rôle dont les permissions sont listées.",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-          },
-          "permissionCodes": {
-            "description": "Codes de permission assignés au rôle, **triés alphabétiquement**. Tableau vide si le rôle ne porte aucune permission (rôle « coquille » — pas d’erreur, juste vide).",
-            "example": ["accounting.read", "members.manage", "organization.read"],
-            "type": "array",
-            "items": { "type": "string" }
-          }
-        },
-        "required": ["roleId", "permissionCodes"]
-      },
-      "PlatformRoleAssignmentResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "UUID de l’assignation (clé primaire).",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-          },
-          "userId": {
-            "type": "string",
-            "description": "UUID de l’utilisateur qui porte le rôle (FK `users.id`).",
-            "format": "uuid"
-          },
-          "roleId": {
-            "type": "string",
-            "description": "UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).",
-            "format": "uuid"
-          },
-          "reason": {
-            "type": "string",
-            "description": "Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).",
-            "minLength": 5,
-            "maxLength": 500,
-            "example": "Support technique — astreinte semaine 12"
-          },
-          "grantedBy": {
-            "type": "string",
-            "description": "UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).",
-            "format": "uuid"
-          },
-          "grantedAt": {
-            "type": "string",
-            "description": "Date et heure d’attribution (UTC).",
-            "format": "date-time",
-            "example": "2026-01-15T08:00:00.000Z"
-          },
-          "revokedAt": {
-            "type": "string",
-            "description": "Date et heure de révocation (UTC). `null` tant que l’assignation est active.",
-            "format": "date-time",
-            "nullable": true
-          },
-          "revokedBy": {
-            "type": "string",
-            "description": "UUID de l’admin plateforme qui a révoqué (déduit de `ctx.userId` à la révocation). `null` tant que l’assignation est active.",
-            "format": "uuid",
-            "nullable": true
-          }
-        },
-        "required": ["id", "userId", "roleId", "reason", "grantedBy", "grantedAt"]
-      },
-      "ListPlatformRoleAssignmentsResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "description": "Liste des assignations de la page courante (actives ET révoquées, sauf si `isActive` est filtré).",
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/PlatformRoleAssignmentResponse" }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{grantedAt, id}` (clé composite).",
-            "nullable": true,
-            "example": "eyJncmFudGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9"
-          }
-        },
-        "required": ["items"]
-      },
-      "CreatePlatformRoleAssignmentRequest": {
-        "type": "object",
-        "properties": {
-          "userId": {
-            "type": "string",
-            "description": "UUID de l’utilisateur à qui le rôle plateforme est attribué. DOIT correspondre à un utilisateur existant (FK `users.id`).",
-            "format": "uuid"
-          },
-          "roleId": {
-            "type": "string",
-            "description": "UUID du rôle plateforme à attribuer. DOIT être un rôle avec `scope_kind = platform` (vérifié côté service). Un rôle org-scoped est refusé (400).",
-            "format": "uuid"
-          },
-          "reason": {
-            "type": "string",
-            "description": "Motif de l’attribution (5 à 500 caractères, journalisé). Sera persisté dans la ligne ET copié dans `audit_events`.",
-            "minLength": 5,
-            "maxLength": 500,
-            "example": "Support technique — astreinte semaine 12"
-          }
-        },
-        "required": ["userId", "roleId", "reason"]
-      },
-      "RevokePlatformRoleAssignmentRequest": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "description": "Motif de la révocation (5 à 500 caractères). **NON persisté dans la ligne** (pas de colonne `revocation_reason`) — journalisé dans `audit_events.reason` par le service.",
-            "minLength": 5,
-            "maxLength": 500,
-            "example": "Fin de mission — retour au poste habituel"
-          }
-        },
-        "required": ["reason"]
       },
       "ListPublicCatalogItemsResponseDto": {
         "type": "object",

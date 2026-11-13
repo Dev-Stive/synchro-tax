@@ -42,6 +42,8 @@
  * ⚠️ **Routes — fichier `constants/routes.ts` réutilisé au complet** :
  *      - `publicPaths.home`, `about`, `features`, `support`,
  *        `marketplace` pour la navigation publique ;
+ *      - pour une session authentifiée, le lien d'accueil cible
+ *        l'organisation active, ou `/dashboard` si aucune n'est active ;
  *      - `authPaths.register` → « Créer un compte » ;
  *      - `authPaths.login` → « Se connecter » ;
  *      - `authPaths.resetPassword` → « Mot de passe oublié » ;
@@ -82,10 +84,12 @@
  *
  * Dépend de :
  *   - `next-intl` (`useTranslations`)
- *   - `@/i18n/navigation` (`Link`)
+ *   - `@/i18n/navigation` (`Link`, `usePathname`)
  *   - `@/lib/constants/config` (`APP`)
  *   - `@/lib/constants/routes` (`authPaths`, `mePaths`,
  *     `publicPaths`, `EXTERNAL_LINKS`)
+ *   - `@/lib/utils/organization-path` (`currentOrganizationPath`)
+ *   - `@/providers/auth-provider` (`useAuth`)
  *   - `@/components/layout/newsletter-signup` (`NewsletterSignup`)
  *   - `@/components/layout/site-logo` (`SiteLogo`)
  *   - `@/components/layout/theme-toggle` (`ThemeToggle`)
@@ -119,7 +123,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 
-import { Link } from '@/i18n/navigation';
+import { Link, usePathname } from '@/i18n/navigation';
 import { useAuth } from '@/providers/auth-provider';
 import { APP } from '@/lib/constants/config';
 import {
@@ -129,6 +133,7 @@ import {
   publicPaths,
   EXTERNAL_LINKS,
 } from '@/lib/constants/routes';
+import { currentOrganizationPath } from '@/lib/utils/organization-path';
 import { NewsletterSignup } from '@/components/layout/newsletter-signup';
 import { SiteLogo } from '@/components/layout/site-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
@@ -265,11 +270,17 @@ export interface AppFooterProps {
  * Groupes de liens par défaut — `[Navigation, Espace usagers, Assistance,
  * Cadre légal]`.
  *
- * ⚠️ **Routes depuis `constants/routes.ts`** — aucun chemin de page
- *    n'est hardcodé dans le footer.
+ * ⚠️ **Routes contextualisées** — routes communes depuis
+ *    `constants/routes.ts`; `homeHref` cible le workspace actif.
+ *
+ * @param isAuthenticated - Contrôle les liens réservés à l'espace usager.
+ * @param homeHref - Destination contextualisée du lien d'accueil.
+ * @param t - Traducteur du namespace `common.footer`.
+ * @returns Groupes de navigation localisés et adaptés à la session.
  */
 function buildFooterGroups(
   isAuthenticated: boolean,
+  homeHref: string,
   t: (key: FooterTranslationKey) => string,
 ): FooterGroup[] {
   return [
@@ -278,7 +289,7 @@ function buildFooterGroups(
       title: t('sections.navigation'),
       icon: Compass01Icon,
       links: [
-        { label: t('links.home'), href: publicPaths.home },
+        { label: t('links.home'), href: homeHref },
         { label: t('links.about'), href: publicPaths.about },
         { label: t('links.features'), href: publicPaths.features },
         { label: t('links.marketplace'), href: publicPaths.marketplace },
@@ -324,6 +335,26 @@ function buildFooterGroups(
       ],
     },
   ];
+}
+
+/**
+ * Destination workspace extraite d'une route protégée. Elle permet au
+ * footer d'erreur, rendu hors du provider authentifié imbriqué, de conserver
+ * un lien de retour vers l'espace en cours.
+ *
+ * @param pathname - Chemin localisé sans préfixe de locale.
+ * @returns Route du workspace courant, ou `null` hors d'une route d'org.
+ */
+function getOrganizationHomeFromPathname(pathname: string): string | null {
+  const organizationMatch = pathname.match(
+    /^\/o\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i,
+  );
+  if (organizationMatch) {
+    return `/o/${organizationMatch[1]!.toLowerCase()}/dashboard`;
+  }
+
+  const portalMatch = pathname.match(/^\/portal\/([^/]+)(?:\/|$)/);
+  return portalMatch ? `/portal/${portalMatch[1]!}` : null;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -433,7 +464,8 @@ export function AppFooter({
   className,
 }: AppFooterProps) {
   const t = useTranslations('common.footer');
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, organizations, session } = useAuth();
+  const pathname = usePathname();
   const year = new Date().getFullYear();
 
   // ── Dérivés par variant ────────────────────────────────────────────
@@ -444,7 +476,15 @@ export function AppFooter({
 
   const wantNewsletter = showNewsletter ?? isDefault;
   const wantLinks = showLinks ?? (!isMinimal && !isForm);
-  const groups = buildFooterGroups(isAuthenticated, t);
+  const routeOrganizationHome = getOrganizationHomeFromPathname(pathname);
+  const isAuthenticatedRoute = /^\/(?:dashboard|me|admin|o|portal)(?:\/|$)/.test(pathname);
+  const showAuthenticatedLinks = isAuthenticated || isAuthenticatedRoute;
+  const footerHomeHref =
+    currentOrganizationPath(organizations, session?.currentOrganizationId) ??
+    routeOrganizationHome ??
+    (showAuthenticatedLinks ? dashboardPaths.home : publicPaths.home);
+  const logoHref = routeOrganizationHome ?? footerHomeHref;
+  const groups = buildFooterGroups(showAuthenticatedLinks, footerHomeHref, t);
 
   // ════════════════════════════════════════════════════════════════════
   // VARIANT — MINIMAL (une ligne)
@@ -498,7 +538,12 @@ export function AppFooter({
         )}
       >
         <div className="flex items-center justify-between gap-3">
-          <SiteLogo variant="default" size="sm" href="/" />
+          <SiteLogo
+            variant="default"
+            size="sm"
+            href={logoHref}
+            authenticatedHome={isAuthenticated}
+          />
           <div className="flex items-center gap-1">
             {showTheme && <ThemeToggle variant="dropdown" size="sm" />}
             {showLocale && <LocaleSwitcher variant="compact" size="sm" align="end" />}
@@ -574,7 +619,12 @@ export function AppFooter({
           <div className={cn('grid gap-10', gridColsClass)}>
             {/* ── Brand column ──────────────────────────────────────── */}
             <div className={brandColSpan}>
-              <SiteLogo variant="default" size="md" href="/" />
+              <SiteLogo
+                variant="default"
+                size="md"
+                href={logoHref}
+                authenticatedHome={isAuthenticated}
+              />
 
               <p className="text-muted-foreground mt-4 max-w-sm text-sm leading-6">
                 {t('brandDescription')}

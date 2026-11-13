@@ -13,8 +13,8 @@
  *           chaud (aucun refetch).
  *        c. La navigation RSC charge la session complète, y compris les
  *           organisations qui alimentent le cache du dashboard.
- *        d. Redirect vers `/dashboard` pour afficher la liste complète
- *           des organisations accessibles (ou l'état sans org).
+ *        d. Redirection vers l'accueil localisé : il ouvre
+ *           l'organisation active de la session, ou la liste s'il n'y en a pas.
  *        e. Le layout de destination charge une seule fois la session
  *           complète via `requireSession()`.
  *
@@ -138,7 +138,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 
 import type {
   LoginRequest,
@@ -149,7 +149,7 @@ import type {
 import { authApi } from '@/features/auth/api/api';
 import { ErrorCode, getErrorCode, getErrorMessage, isApiError, toApiError } from '@/lib/api/errors';
 import { clearPendingLoginMethod, rememberLastLoginMethod } from '@/lib/auth/last-login-method';
-import { dashboardPaths } from '@/lib/constants/routes';
+import { publicPaths } from '@/lib/constants/routes';
 import { authKeys, meKeys } from '@/lib/state/query-keys';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -504,7 +504,7 @@ export function useLogin(options: UseLoginOptions = {}) {
         }
       }
 
-      const destination = dashboardPaths.home;
+      const destination = publicPaths.home;
       const nextRoute = canOfferMfaEnrollment
         ? '/me/security/mfa?optional=1&returnTo=' + encodeURIComponent(destination)
         : destination;

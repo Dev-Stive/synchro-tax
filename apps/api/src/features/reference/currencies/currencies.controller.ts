@@ -6,7 +6,6 @@
  *    plateforme-global) :
  *    - Lecture : SessionGuard-only (sauf `GET /enabled` `@Public()`)
  *    - Écriture : `PlatformRoleGuard` (local)
- *    - Pas de `@RequirePermission`
  *    - Ordre routes : `enabled` statique AVANT `:code` dynamique
  *
  * ⚠️ **Pas de `cemac`** — cette route est spécifique à `countries`.
@@ -54,6 +53,7 @@ import {
   type RequestContext,
 } from '../../../common/decorators/current-context.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
@@ -176,6 +176,7 @@ export class CurrenciesController {
    */
   @Post()
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Créer une devise (admin plateforme)',
     description:
@@ -211,6 +212,7 @@ export class CurrenciesController {
    */
   @Patch(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Mettre à jour une devise (admin plateforme)',
     description:
@@ -249,6 +251,7 @@ export class CurrenciesController {
    */
   @Delete(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Supprimer une devise (admin plateforme)',

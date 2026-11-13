@@ -15,6 +15,7 @@
     "stepForm": {
       "overallLabel": "Assistente passo a passo",
       "stepOf": "Etapa {current} de {total}",
+      "requiredFieldsLegend": "Campos obrigatórios",
       "back": "Voltar",
       "next": "Continuar",
       "finish": "Concluir",
@@ -161,6 +162,26 @@
   },
   "organizations": {
     "selectOrganization": "Abrir o espaço de trabalho de {organization}",
+    "switchProgress": {
+      "eyebrow": "Navegação",
+      "title": "A preparar o seu espaço",
+      "leavingTitle": "A regressar às suas organizações",
+      "leavingDescription": "Estamos a fechar este espaço e a atualizar a lista.",
+      "steps": {
+        "preparing": {
+          "title": "Preparação",
+          "description": "Estamos a preparar a página que escolheu."
+        },
+        "session": {
+          "title": "Atualização",
+          "description": "Estamos a atualizar o seu espaço."
+        },
+        "opening": {
+          "title": "Abertura",
+          "description": "Só mais um instante, a sua página está a abrir."
+        }
+      }
+    },
     "viewer": {
       "sectionLabel": "Lista de organizações",
       "viewGroupLabel": "Modo de visualização das organizações",
@@ -196,11 +217,72 @@
       "ctaCreateAria": "Criar uma nova organização",
       "ctaCreate": "Criar uma organização"
     },
+    "marketplaceActivation": {
+      "eyebrow": "Vitrine Marketplace",
+      "promoTitle": "Dê visibilidade à sua organização",
+      "promoDescription": "Apresente a sua atividade e os seus produtos numa vitrine pública e escolha um endereço para a sua organização.",
+      "openActivation": "Configurar a minha vitrine",
+      "dismissForSession": "Ocultar nesta sessão",
+      "featureCount": "{current} de {total}",
+      "previousFeature": "Funcionalidade anterior",
+      "nextFeature": "Funcionalidade seguinte",
+      "features": {
+        "catalog": {
+          "title": "Um catálogo à sua medida",
+          "description": "Apresente os seus produtos e serviços num espaço claro para os seus futuros clientes."
+        },
+        "discoverability": {
+          "title": "Uma vitrine fácil de encontrar",
+          "description": "Partilhe um endereço público simples para dar a conhecer a sua organização."
+        },
+        "contact": {
+          "title": "Facilite o contacto",
+          "description": "Ajude os visitantes a conhecer a sua atividade e a entrar em contacto consigo."
+        }
+      },
+      "dialogTitle": "Publicar a sua vitrine",
+      "dialogDescription": "Prepare uma página pública para apresentar a sua organização e os seus produtos. Poderá geri-la nas definições do Marketplace.",
+      "loading": "A carregar os dados da organização…",
+      "stepProfile": {
+        "title": "Reveja a apresentação",
+        "description": "Os dados guardados da organização serão usados para apresentar a sua atividade."
+      },
+      "stepSlug": {
+        "title": "Escolha o endereço",
+        "description": "Os visitantes usarão este endereço público para encontrar a sua vitrine."
+      },
+      "stepPublish": {
+        "title": "Publique quando estiver pronto",
+        "description": "A vitrine ficará pública. Poderá removê-la da Marketplace nas definições."
+      },
+      "slugLabel": "Endereço público",
+      "slugPlaceholder": "minha-organizacao",
+      "slugHint": "Use 3 a 62 letras minúsculas, números ou hífenes. Exemplo: guc.cm/minha-organizacao.",
+      "permissionRequired": "A sua função não permite publicar esta vitrine. Peça acesso a um administrador da organização.",
+      "publish": "Publicar a minha vitrine",
+      "publishing": "A publicar…",
+      "cancel": "Cancelar",
+      "errors": {
+        "missingOrganization": "Nenhuma organização está selecionada.",
+        "invalidSlug": "Introduza um endereço público válido."
+      },
+      "homeTitle": "A sua vitrine Marketplace",
+      "homePublishedDescription": "A sua organização está visível na Marketplace. Use estes atalhos para gerir o catálogo e a apresentação pública.",
+      "homeUnpublishedDescription": "Prepare a vitrine pública da sua organização e faça a gestão da apresentação neste espaço.",
+      "published": "Vitrine publicada",
+      "notPublished": "Vitrine não publicada",
+      "settingsLink": "Definições da vitrine",
+      "homeSetupTitle": "A sua vitrine ainda não foi publicada",
+      "homeSetupDescription": "Defina o endereço público e reveja os dados da organização antes de publicar.",
+      "publicAddress": "Endereço público: {slug}.guc.cm"
+    },
     "dashboard": {
       "eyebrow": "Espaço de trabalho",
       "subtitle": "{count, plural, =0 {Nenhuma organização} =1 {1 organização acessível} other {# organizações acessíveis}}",
       "initialLoading": "A carregar os seus espaços…",
       "initialLoadingDescription": "Estamos a verificar os seus acessos e a preparar o painel.",
+      "returningToOrganizations": "A regressar às suas organizações",
+      "returningToOrganizationsDescription": "Estamos a atualizar a sua sessão antes de mostrar a lista.",
       "longLoading": "O carregamento está a demorar mais do que o esperado",
       "retryingConnection": "Estamos a tentar contactar o serviço automaticamente. Mantenha esta página aberta enquanto tentamos novamente.",
       "connectionHint": "Verifique a sua ligação à Internet e tente novamente. Se o problema persistir, o serviço poderá estar temporariamente indisponível.",
@@ -208,6 +290,10 @@
       "loadErrorDescription": "Não foi possível contactar o serviço agora. Verifique a sua ligação e tente novamente.",
       "retryLoad": "Tentar novamente",
       "retrying": "A tentar novamente…",
+      "portalAccessError": {
+        "title": "Espaço da organização indisponível",
+        "description": "Este portal não está disponível neste momento. Escolha uma organização da lista para abrir um espaço a que tem acesso."
+      },
       "stats": {
         "total": "Total",
         "staff": "Interna",
@@ -226,14 +312,48 @@
       "searchClear": "Limpar pesquisa",
       "activity": {
         "title": "Atividade",
-        "joinedOrg": "Aderiu a {name}",
         "eyebrow": "Atividade recente",
-        "description": "Histórico de acesso aos seus espaços."
+        "description": "Eventos recentes de todas as suas organizações.",
+        "actorTypes": {
+          "user": "Membro",
+          "system": "Sistema",
+          "support": "Assistência",
+          "app": "Aplicação"
+        }
+      },
+      "groupDescriptions": {
+        "staff": "Faz parte da equipa destas organizações.",
+        "customer": "Acede a estas organizações como cliente.",
+        "supplier": "Trabalha com estas organizações como fornecedor."
       },
       "accessEyebrow": "Os seus espaços",
       "moreOrganizations": "+ mais {count}",
       "workspaceAccess": "Espaço de trabalho acessível",
+      "discover": {
+        "eyebrow": "Descobrir",
+        "title": "Organizações que fazem os seus setores avançar",
+        "description": "Exemplos ilustrativos, separados das suas organizações acessíveis.",
+        "sectors": {
+          "commerce": "Comércio",
+          "agriculture": "Agricultura",
+          "services": "Serviços",
+          "logistics": "Logística",
+          "finance": "Finanças"
+        }
+      },
       "card": {
+        "verificationProgress": {
+          "title": "Completude do perfil",
+          "completed": "Itens concluídos",
+          "missing": "Por preencher",
+          "fields": {
+            "sector": "Setor de atividade",
+            "location": "Cidade ou região",
+            "address": "Endereço",
+            "contact": "Contacto",
+            "logo": "Logótipo"
+          }
+        },
         "country": "País",
         "joined": "Acesso desde",
         "sector": "Setor",
@@ -253,6 +373,9 @@
         "marketplace": "Perfil do marketplace",
         "publicProfile": "Público",
         "privateProfile": "Privado",
+        "marketplacePublic": "Marketplace publicado",
+        "marketplacePrivate": "Marketplace não publicado",
+        "certifiedOrganization": "Certificada",
         "declarationReview": "Revisão de declarações",
         "fiscalStart": "Início do exercício",
         "verifiedAt": "Verificada em",
@@ -275,6 +398,8 @@
     },
     "workspaces": "Espaços de trabalho",
     "clientSpaces": "Espaços de clientes",
+    "searchSwitcher": "Pesquisar um espaço…",
+    "allOrganizations": "Todas as organizações",
     "createOrganization": "Criar uma organização",
     "title": "Organizações",
     "loadingOrganization": "Carregando o espaço de {organization}…",
@@ -288,7 +413,15 @@
     "roles": {
       "staff": "Equipe",
       "customer": "Cliente",
-      "supplier": "Fornecedor"
+      "supplier": "Fornecedor",
+      "access": {
+        "org_owner": "Proprietário / representante",
+        "org_admin": "Administrador da organização",
+        "accountant": "Contabilista / mandatário",
+        "preparer": "Colaborador preparador",
+        "approver": "Aprovador",
+        "viewer": "Somente leitura"
+      }
     },
     "onboarding": {
       "features": {
@@ -318,6 +451,42 @@
       "stepLabel": "Etapa {number}",
       "createTitle": "Criar a sua organização",
       "createDescription": "Estas informações criam o seu espaço de trabalho e o primeiro exercício fiscal.",
+      "progress": {
+        "eyebrow": "A preparar o seu espaço",
+        "title": "A criar a sua organização",
+        "stepOf": "Etapa {current} de {total}",
+        "steps": {
+          "request": {
+            "title": "Preparar o pedido",
+            "description": "Protegemos e preparamos os seus dados antes de os enviar."
+          },
+          "server": {
+            "title": "Criar a organização",
+            "description": "O servidor cria a organização, ativa o seu acesso de proprietário e prepara o exercício fiscal."
+          },
+          "session": {
+            "title": "Atualizar a sua sessão",
+            "description": "Associamos a sua sessão a este espaço e carregamos as suas permissões."
+          },
+          "ready": {
+            "title": "Abrir o seu espaço",
+            "description": "A criação está concluída. Vamos encaminhá-lo para o seu painel."
+          }
+        }
+      },
+      "success": {
+        "verifying": "A verificar a confirmação da criação…",
+        "eyebrow": "Configuração concluída",
+        "title": "A sua organização está pronta",
+        "description": "O espaço de {name} está pronto. O seu acesso de proprietário e as permissões estão ativos.",
+        "organizationLabel": "Organização",
+        "accessLabel": "O seu acesso",
+        "ownerRole": "Proprietário",
+        "redirecting": "A redirecionar para o espaço de trabalho em {seconds}s…",
+        "openWorkspace": "Abrir o meu espaço",
+        "backToOrganizations": "Ver as minhas organizações",
+        "selectionWarning": "A organização foi criada, mas não foi possível guardar o espaço ativo na sessão. Pode abri-lo abaixo."
+      },
       "restoringDraft": "A restaurar o seu progresso…",
       "restoringDraftSubtitle": "Estamos a recuperar os dados e as imagens guardados nesta sessão.",
       "creating": "A criar a sua organização…",
@@ -513,7 +682,7 @@
       "accentColorExample": "#10B981",
       "fontFamilyHelp": "A fonte selecionada é usada na tipografia do espaço de trabalho. Somente as fontes disponíveis na lista podem ser escolhidas.",
       "fontFamilyHint": "Escolha uma fonte entre as opções disponíveis.",
-      "fontFamilyExample": "Inter",
+      "fontFamilyExample": "Manrope",
       "borderRadiusHelp": "Esta configuração controla o arredondamento dos cantos dos elementos da interface. Escolha none, sm, md, lg ou full, ou mantenha o padrão.",
       "borderRadiusHint": "Defina o arredondamento dos cantos da interface.",
       "borderRadiusExample": "Arredondamento médio (md)",
@@ -524,6 +693,25 @@
       "requireDeclarationReviewExample": "Ativada: aprovação por outro membro",
       "locationStep": "Localização",
       "locationStepDescription": "Informe o país e o endereço físico da organização.",
+      "fiscalStep": "Vinculação fiscal",
+      "fiscalStepDescription": "Escolha a administração fiscal do país e, se estiver cadastrada, o centro ativo.",
+      "taxAuthorityLabel": "Administração fiscal competente",
+      "taxAuthorityDescription": "A administração deve corresponder ao país selecionado. A vinculação é opcional.",
+      "taxAuthorityPlaceholder": "Selecionar uma administração",
+      "taxAuthoritiesLoading": "Carregando administrações fiscais…",
+      "taxAuthoritiesLoadError": "Não foi possível carregar as administrações fiscais. Tente novamente.",
+      "taxAuthoritiesEmpty": "Nenhuma administração fiscal está cadastrada para este país.",
+      "taxCentreLabel": "Centro de vinculação fiscal",
+      "taxCentreDescription": "São exibidos apenas os centros ativos da administração selecionada.",
+      "taxCentrePlaceholder": "Selecionar um centro fiscal",
+      "taxCentreSelectAuthority": "Selecione primeiro uma administração fiscal",
+      "taxCentreSearchPlaceholder": "Pesquisar um centro fiscal…",
+      "taxCentreNoSearchResults": "Nenhum centro fiscal corresponde à pesquisa.",
+      "taxCentreRequiresAuthority": "Selecione uma administração fiscal antes do centro.",
+      "taxCentresLoading": "Carregando centros fiscais ativos…",
+      "taxCentresLoadError": "Não foi possível carregar os centros fiscais. Tente novamente.",
+      "taxCentresEmpty": "Nenhum centro fiscal ativo está cadastrado para esta administração.",
+      "taxOptionalChoice": "Não informar",
       "imagesStep": "Imagens",
       "imagesStepDescription": "Adicione o logotipo e as imagens de capa e de login da organização.",
       "appearanceStep": "Aparência",
@@ -1144,7 +1332,114 @@
     "profile": "Meu perfil",
     "signIn": "Entrar",
     "signOut": "Sair",
-    "register": "Criar conta"
+    "register": "Criar conta",
+    "sidebar": {
+      "dashboard": "Painel",
+      "reports": "Relatórios",
+      "sections": {
+        "operations": "Operações",
+        "management": "Gestão",
+        "marketplace": "Marketplace",
+        "organization": "Organização",
+        "administration": "Administração",
+        "personal": "Espaço pessoal",
+        "security": "Segurança e privacidade"
+      },
+      "accounting": "Contabilidade",
+      "entries": "Lançamentos",
+      "categories": "Categorias",
+      "businessParties": "Terceiros",
+      "periods": "Períodos",
+      "invoicing": "Faturamento",
+      "invoices": "Faturas",
+      "declarations": "Declarações",
+      "cases": "Processos",
+      "payments": "Pagamentos",
+      "marketplaceHome": "Início do Marketplace",
+      "catalog": "Catálogo",
+      "products": "Artigos",
+      "documents": "Documentos",
+      "treasury": "Tesouraria",
+      "ledger": "Livro-razão",
+      "payroll": "Folha de pagamento",
+      "countries": "Países",
+      "currencies": "Moedas",
+      "locales": "Idiomas",
+      "exchangeRates": "Taxas de câmbio",
+      "identifierSchemes": "Esquemas de identificação",
+      "taxAuthorities": "Autoridades fiscais",
+      "taxCentres": "Centros fiscais",
+      "permissions": "Permissões",
+      "rolePermissions": "Permissões de funções",
+      "platformRoleAssignments": "Atribuições de funções da plataforma",
+      "taxRules": "Regras fiscais",
+      "taxRuleSets": "Conjuntos de regras fiscais",
+      "taxObligationTypes": "Tipos de obrigações fiscais",
+      "taxRuleTestCases": "Casos de teste de regras fiscais",
+      "integrationProviders": "Provedores de integração",
+      "integrationCapabilityTypes": "Capacidades de integração",
+      "appListings": "Aplicativos",
+      "appPlans": "Planos de aplicativos",
+      "appVersions": "Versões de aplicativos",
+      "appCredentials": "Credenciais de aplicativos",
+      "apiScopes": "Escopos de API",
+      "webhookTopics": "Tópicos de webhook",
+      "apiRateLimitPolicies": "Limites de solicitações de API",
+      "supportTickets": "Chamados de suporte",
+      "supportTicketMessages": "Mensagens dos chamados",
+      "auditEvents": "Eventos de auditoria",
+      "retentionPolicies": "Políticas de retenção",
+      "accountPlans": "Planos contábeis",
+      "paymentProviders": "Provedores de pagamento",
+      "messageTemplates": "Modelos de mensagens",
+      "settings": "Configurações",
+      "overview": "Visão geral",
+      "members": "Membros",
+      "roles": "Funções",
+      "identifiers": "Identificadores",
+      "branding": "Identidade visual",
+      "users": "Usuários",
+      "organizations": "Organizações",
+      "accessControl": "Controle de acesso",
+      "reference": "Dados de referência",
+      "tax": "Tributação",
+      "integrations": "Integrações",
+      "applications": "Aplicações",
+      "support": "Suporte",
+      "compliance": "Conformidade",
+      "notifications": "Notificações",
+      "documentation": "Documentação",
+      "whatsNew": "Novidades",
+      "feedback": "Comentários",
+      "account": "Conta",
+      "personalSpace": "Meu espaço",
+      "personalSpaceDescription": "Gerencie seu perfil, suas preferências e a segurança da sua conta.",
+      "backToOrganization": "Voltar à organização",
+      "profile": "Perfil",
+      "profileDescription": "Consulte seus dados pessoais e informações de contato.",
+      "security": "Segurança",
+      "securityDescription": "Proteja sua conta e gerencie seus métodos de acesso.",
+      "preferences": "Preferências",
+      "preferencesDescription": "Ajuste o idioma, a aparência e as preferências da sua conta.",
+      "sessionsDescription": "Revise os dispositivos e as sessões conectados à sua conta.",
+      "devices": "Dispositivos",
+      "devicesDescription": "Gerencie os dispositivos associados à sua conta.",
+      "notificationsDescription": "Consulte suas notificações e atualizações importantes.",
+      "notificationPreferences": "Preferências de notificação",
+      "mfaFactors": "Autenticação multifator",
+      "privacyDescription": "Revise seus consentimentos e escolhas sobre seus dados.",
+      "dataRequests": "Solicitações de dados",
+      "connectedAccounts": "Contas conectadas",
+      "accountsDescription": "Gerencie os provedores externos vinculados à sua conta.",
+      "email": "E-mail",
+      "phone": "Número de telefone",
+      "password": "Senha",
+      "extensionPoints": "Pontos de extensão",
+      "taxRegimes": "Regimes tributários",
+      "sessions": "Sessões",
+      "consents": "Consentimentos",
+      "toggleGroup": "Expandir ou recolher {title}"
+    }
   },
   "admin": {
     "dashboard": {

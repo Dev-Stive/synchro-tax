@@ -1,26 +1,26 @@
 /**
- * Rôle : publier ou dépublier l'organisation sur la marketplace. Le slug
- * est modifiable par l'organisation; la mise en avant et le tri restent
- * contrôlés par la plateforme.
+ * Rôle : gérer la visibilité Marketplace de l'organisation. La publication
+ * initiale passe par le dialogue guidé; la dépublication reste disponible ici.
  */
 
 'use client';
 
-import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
 import type { OrganizationResponse } from '@workspace/contracts';
 
 import { FormSubmitButton } from '@/components/form/form-submit-button';
+import { MarketplaceActivationButton } from '@/components/marketplace/marketplace-activation-button';
 import {
   getOrganization,
-  publishOrganizationMarketplace,
   unpublishOrganizationMarketplace,
 } from '@/features/organizations/organizations/api';
 import { toApiError } from '@/lib/api/errors';
 
 export default function MarketplaceSettingsPage() {
+  const t = useTranslations('organizations.marketplaceActivation');
   const { organizationId } = useParams<{ organizationId: string }>();
   const queryClient = useQueryClient();
   const queryKey = ['organizations', organizationId, 'settings'];
@@ -28,20 +28,10 @@ export default function MarketplaceSettingsPage() {
     queryKey,
     queryFn: () => getOrganization(organizationId),
   });
-  const [slugInput, setSlugInput] = useState<string | null>(null);
 
   const publication = useMutation({
-    mutationFn: () => {
-      const organization = organizationQuery.data;
-      if (!organization) throw new Error('Organisation non chargée.');
-      return organization.isMarketplacePublic
-        ? unpublishOrganizationMarketplace(organizationId)
-        : publishOrganizationMarketplace(organizationId, {
-            slug: (slugInput ?? organization.slug ?? '').trim(),
-          });
-    },
+    mutationFn: () => unpublishOrganizationMarketplace(organizationId),
     onSuccess: (result) => {
-      setSlugInput(result.slug ?? '');
       queryClient.setQueryData<OrganizationResponse>(queryKey, (current) =>
         current
           ? {
@@ -86,55 +76,51 @@ export default function MarketplaceSettingsPage() {
         La curation éditoriale reste réservée à l’équipe plateforme.
       </p>
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          publication.mutate();
-        }}
-        className="space-y-5"
-      >
-        <label className="block">
-          <span className="text-sm font-medium">Slug public</span>
-          <input
-            type="text"
-            value={slugInput ?? organization.slug ?? ''}
-            onChange={(event) => setSlugInput(event.target.value)}
-            disabled={isPublished || publication.isPending}
-            required={!isPublished}
-            minLength={3}
-            maxLength={62}
-            pattern="[a-z0-9][a-z0-9-]*[a-z0-9]"
-            className="mt-1 w-full rounded-md border p-2 disabled:opacity-70"
-            placeholder="acme-cm"
-          />
-          {isPublished && (
+      {isPublished ? (
+        <div className="space-y-5">
+          <label className="block">
+            <span className="text-sm font-medium">Slug public</span>
+            <input
+              type="text"
+              value={organization.slug ?? ''}
+              readOnly
+              className="bg-muted/40 mt-1 w-full rounded-md border p-2"
+            />
             <span className="text-muted-foreground mt-1 block text-xs">
               Dépubliez d’abord l’organisation pour modifier son slug.
             </span>
+          </label>
+
+          <dl className="grid grid-cols-2 gap-3 rounded-md border p-4 text-sm">
+            <dt>Mise en avant</dt>
+            <dd>{organization.isFeatured ? 'Oui' : 'Non'}</dd>
+            <dt>Ordre de tri</dt>
+            <dd>{organization.sortOrder}</dd>
+          </dl>
+
+          {mutationError && (
+            <p className="text-error text-sm" role="alert">
+              {mutationError}
+            </p>
           )}
-        </label>
-
-        <dl className="grid grid-cols-2 gap-3 rounded-md border p-4 text-sm">
-          <dt>Mise en avant</dt>
-          <dd>{organization.isFeatured ? 'Oui' : 'Non'}</dd>
-          <dt>Ordre de tri</dt>
-          <dd>{organization.sortOrder}</dd>
-        </dl>
-
-        {mutationError && (
-          <p className="text-error text-sm" role="alert">
-            {mutationError}
-          </p>
-        )}
-        <FormSubmitButton
-          type="submit"
-          isPending={publication.isPending}
-          pendingLabel="Mise à jour…"
-          className="h-auto rounded-md px-4 py-2 text-sm"
-        >
-          {isPublished ? 'Dépublier' : 'Publier'}
-        </FormSubmitButton>
-      </form>
+          <FormSubmitButton
+            type="button"
+            isPending={publication.isPending}
+            pendingLabel="Mise à jour…"
+            onClick={() => publication.mutate()}
+            className="h-auto rounded-md px-4 py-2 text-sm"
+          >
+            Dépublier
+          </FormSubmitButton>
+        </div>
+      ) : (
+        <div className="space-y-4 rounded-xl border border-dashed p-5">
+          <p className="text-muted-foreground text-sm">{t('homeSetupDescription')}</p>
+          <MarketplaceActivationButton organizationId={organizationId}>
+            {t('openActivation')}
+          </MarketplaceActivationButton>
+        </div>
+      )}
     </div>
   );
 }

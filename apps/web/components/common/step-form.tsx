@@ -178,6 +178,7 @@
  *      - `common.stepForm.finish`     → « Terminer »
  *      - `common.stepForm.submitting` → « Enregistrement… »
  *      - `common.stepForm.stepOf`     → « Étape {current} sur {total} »
+ *      - `common.stepForm.requiredFieldsLegend` → légende optionnelle
  *      - `common.stepForm.overallLabel` → « Progression »
  *
  * ⚠️ **A11y** :
@@ -341,6 +342,9 @@ export interface StepFormProps {
   /** Liste des étapes (au moins 1). */
   steps: StepFormStep[];
 
+  /** Affiche la légende i18n des champs obligatoires au-dessus des étapes. */
+  showRequiredFieldsLegend?: boolean;
+
   /** ID de l'étape actuellement ouverte. */
   currentStepId: string;
 
@@ -436,6 +440,7 @@ const BADGE_TRANSITION = {
  */
 export function StepForm({
   steps,
+  showRequiredFieldsLegend = false,
   currentStepId,
   completedStepIds,
   onStepChange,
@@ -456,207 +461,217 @@ export function StepForm({
   if (steps.length === 0) return null;
 
   return (
-    <ol
-      className={cn('flex w-full flex-col', className)}
-      role="list"
-      aria-label={t('overallLabel')}
-    >
-      {steps.map((step, index) => {
-        const isCurrent = step.id === currentStepId;
-        const isCompleted = completed.has(step.id);
-        const isError = step.id === errorStepId;
-        const isFirst = index === 0;
-        const isLast = index === steps.length - 1;
+    <>
+      {showRequiredFieldsLegend && (
+        <p className="text-muted-foreground mb-4 text-right text-sm">
+          <span className="text-destructive mr-1" aria-hidden="true">
+            *
+          </span>
+          {t('requiredFieldsLegend')}
+        </p>
+      )}
+      <ol
+        className={cn('flex w-full flex-col', className)}
+        role="list"
+        aria-label={t('overallLabel')}
+      >
+        {steps.map((step, index) => {
+          const isCurrent = step.id === currentStepId;
+          const isCompleted = completed.has(step.id);
+          const isError = step.id === errorStepId;
+          const isFirst = index === 0;
+          const isLast = index === steps.length - 1;
 
-        const status: StepStatus = isError
-          ? 'error'
-          : isCurrent
-            ? 'current'
-            : isCompleted
-              ? 'complete'
-              : 'upcoming';
+          const status: StepStatus = isError
+            ? 'error'
+            : isCurrent
+              ? 'current'
+              : isCompleted
+                ? 'complete'
+                : 'upcoming';
 
-        const canExpand = isCurrent || isCompleted || isError;
-        const canAdvance = step.isValid === true;
-        const canAttemptAdvance = canAdvance || onValidationAttempt !== undefined;
+          const canExpand = isCurrent || isCompleted || isError;
+          const canAdvance = step.isValid === true;
+          const canAttemptAdvance = canAdvance || onValidationAttempt !== undefined;
 
-        const prevStep = !isFirst ? steps[index - 1] : null;
-        const nextStep = !isLast ? steps[index + 1] : null;
+          const prevStep = !isFirst ? steps[index - 1] : null;
+          const nextStep = !isLast ? steps[index + 1] : null;
 
-        const headerId = `${baseId}-step-${step.id}-header`;
-        const contentId = `${baseId}-step-${step.id}-content`;
+          const headerId = `${baseId}-step-${step.id}-header`;
+          const contentId = `${baseId}-step-${step.id}-content`;
 
-        return (
-          <li
-            key={step.id}
-            aria-label={t('stepOf', { current: index + 1, total: steps.length })}
-            aria-current={isCurrent ? 'step' : undefined}
-            className="flex gap-4"
-          >
-            {/* ══════════════════════════════════════════════════════
-             *  TIMELINE COLUMN — badge + connector
-             * ══════════════════════════════════════════════════════ */}
-            <div className="flex flex-col items-center">
-              {/* Badge slot — taille fixe pour éviter les layout shifts */}
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center">
-                <TimelineBadge status={status} index={index} icon={step.icon} />
+          return (
+            <li
+              key={step.id}
+              aria-label={t('stepOf', { current: index + 1, total: steps.length })}
+              aria-current={isCurrent ? 'step' : undefined}
+              className="flex gap-4"
+            >
+              {/* ══════════════════════════════════════════════════════
+               *  TIMELINE COLUMN — badge + connector
+               * ══════════════════════════════════════════════════════ */}
+              <div className="flex flex-col items-center">
+                {/* Badge slot — taille fixe pour éviter les layout shifts */}
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center">
+                  <TimelineBadge status={status} index={index} icon={step.icon} />
+                </div>
+
+                {/* Connector — stretch to fill content height (sauf dernière).
+                 * Colore en `bg-primary` quand l'étape est complete →
+                 * effet « la ligne se remplit au fur et à mesure ». */}
+                {!isLast && (
+                  <div
+                    className={cn(
+                      'mt-1.5 min-h-6 w-0.5 flex-1 transition-colors duration-300',
+                      isCompleted ? 'bg-primary' : 'bg-border',
+                    )}
+                    aria-hidden
+                  />
+                )}
               </div>
 
-              {/* Connector — stretch to fill content height (sauf dernière).
-               * Colore en `bg-primary` quand l'étape est complete →
-               * effet « la ligne se remplit au fur et à mesure ». */}
-              {!isLast && (
-                <div
+              {/* ══════════════════════════════════════════════════════
+               *  CONTENT COLUMN — header + collapsible content
+               * ══════════════════════════════════════════════════════ */}
+              <div className={cn('min-w-0 flex-1', isLast ? 'pb-0' : 'pb-8')}>
+                {/* ── Header (clickable) ─────────────────────────────── */}
+                <button
+                  type="button"
+                  id={headerId}
+                  onClick={() => canExpand && !isPending && onStepChange(step.id)}
+                  disabled={!canExpand || isPending}
+                  aria-expanded={isCurrent}
+                  aria-controls={isCurrent ? contentId : undefined}
                   className={cn(
-                    'mt-1.5 min-h-6 w-0.5 flex-1 transition-colors duration-300',
-                    isCompleted ? 'bg-primary' : 'bg-border',
-                  )}
-                  aria-hidden
-                />
-              )}
-            </div>
-
-            {/* ══════════════════════════════════════════════════════
-             *  CONTENT COLUMN — header + collapsible content
-             * ══════════════════════════════════════════════════════ */}
-            <div className={cn('min-w-0 flex-1', isLast ? 'pb-0' : 'pb-8')}>
-              {/* ── Header (clickable) ─────────────────────────────── */}
-              <button
-                type="button"
-                id={headerId}
-                onClick={() => canExpand && !isPending && onStepChange(step.id)}
-                disabled={!canExpand || isPending}
-                aria-expanded={isCurrent}
-                aria-controls={isCurrent ? contentId : undefined}
-                className={cn(
-                  'group flex w-full flex-col items-start gap-0.5 pt-1.5 text-left transition-colors',
-                  'focus-visible:outline-none',
-                  canExpand && !isPending && 'cursor-pointer',
-                  !canExpand && 'cursor-default',
-                )}
-              >
-                <span
-                  role="heading"
-                  aria-level={2}
-                  className={cn(
-                    'text-base font-semibold transition-colors',
-                    status === 'current' && 'text-foreground',
-                    status === 'complete' && 'text-foreground/70',
-                    status === 'error' && 'text-destructive',
-                    status === 'upcoming' && 'text-muted-foreground',
+                    'group flex w-full flex-col items-start gap-0.5 pt-1.5 text-left transition-colors',
+                    'focus-visible:outline-none',
+                    canExpand && !isPending && 'cursor-pointer',
+                    !canExpand && 'cursor-default',
                   )}
                 >
-                  {step.title}
-                </span>
-                {step.description && (
                   <span
+                    role="heading"
+                    aria-level={2}
                     className={cn(
-                      'text-sm transition-colors',
-                      status === 'current' ? 'text-muted-foreground' : 'text-muted-foreground/70',
+                      'text-base font-semibold transition-colors',
+                      status === 'current' && 'text-foreground',
+                      status === 'complete' && 'text-foreground/70',
+                      status === 'error' && 'text-destructive',
+                      status === 'upcoming' && 'text-muted-foreground',
                     )}
                   >
-                    {step.description}
+                    {step.title}
                   </span>
-                )}
-              </button>
+                  {step.description && (
+                    <span
+                      className={cn(
+                        'text-sm transition-colors',
+                        status === 'current' ? 'text-muted-foreground' : 'text-muted-foreground/70',
+                      )}
+                    >
+                      {step.description}
+                    </span>
+                  )}
+                </button>
 
-              {/* ── Collapsible content ────────────────────────────── */}
-              <AnimatePresence initial={false}>
-                {isCurrent && (
-                  <motion.div
-                    key="content"
-                    id={contentId}
-                    role="region"
-                    aria-labelledby={headerId}
-                    initial={{ height: 0, opacity: 0, y: -8 }}
-                    animate={{ height: 'auto', opacity: 1, y: 0 }}
-                    exit={{ height: 0, opacity: 0, y: -8 }}
-                    transition={CONTENT_TRANSITION}
-                    className="overflow-hidden"
-                  >
-                    <div className="space-y-6 pt-5">
-                      {/* Contenu injecté — la validation par champ
-                       * est gérée DANS `step.content` (chaque
-                       * `<FormField error>` porte son message). */}
-                      {step.content}
+                {/* ── Collapsible content ────────────────────────────── */}
+                <AnimatePresence initial={false}>
+                  {isCurrent && (
+                    <motion.div
+                      key="content"
+                      id={contentId}
+                      role="region"
+                      aria-labelledby={headerId}
+                      initial={{ height: 0, opacity: 0, y: -8 }}
+                      animate={{ height: 'auto', opacity: 1, y: 0 }}
+                      exit={{ height: 0, opacity: 0, y: -8 }}
+                      transition={CONTENT_TRANSITION}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-6 pt-5">
+                        {/* Contenu injecté — la validation par champ
+                         * est gérée DANS `step.content` (chaque
+                         * `<FormField error>` porte son message). */}
+                        {step.content}
 
-                      {/* ── Navigation — boutons h-12 ──────────────── */}
-                      <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-end">
-                        {/* Retour (sauf première étape) */}
-                        {prevStep ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onStepChange(prevStep.id)}
-                            disabled={isPending}
-                            className="h-10 w-full rounded-full shadow-sm transition-shadow hover:shadow-md sm:w-auto"
-                          >
-                            <HugeiconsIcon
-                              icon={ArrowLeft01Icon}
-                              className="size-4"
-                              aria-hidden="true"
-                            />
-                            {t('back')}
-                          </Button>
-                        ) : (
-                          <span aria-hidden className="hidden sm:block" />
-                        )}
+                        {/* ── Navigation — boutons h-12 ──────────────── */}
+                        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-end">
+                          {/* Retour (sauf première étape) */}
+                          {prevStep ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => onStepChange(prevStep.id)}
+                              disabled={isPending}
+                              className="h-10 w-full rounded-full shadow-sm transition-shadow hover:shadow-md sm:w-auto"
+                            >
+                              <HugeiconsIcon
+                                icon={ArrowLeft01Icon}
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                              {t('back')}
+                            </Button>
+                          ) : (
+                            <span aria-hidden className="hidden sm:block" />
+                          )}
 
-                        {/* Continuer OU Terminer */}
-                        {isLast ? (
-                          <FormSubmitButton
-                            type="button"
-                            isPending={isPending}
-                            pendingLabel={t('submitting')}
-                            onClick={() => {
-                              if (!canAdvance) {
-                                onValidationAttempt?.(step.id);
-                                return;
-                              }
-                              onComplete?.();
-                            }}
-                            disabled={!canAttemptAdvance || isPending}
-                            className="h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto"
-                          >
-                            {t('finish')}
-                            <HugeiconsIcon
-                              icon={ArrowRight01Icon}
-                              className="size-4"
-                              aria-hidden="true"
-                            />
-                          </FormSubmitButton>
-                        ) : (
-                          <FormSubmitButton
-                            type="button"
-                            isPending={false}
-                            onClick={() => {
-                              if (!canAdvance) {
-                                onValidationAttempt?.(step.id);
-                                return;
-                              }
-                              if (nextStep) onStepChange(nextStep.id);
-                            }}
-                            disabled={!canAttemptAdvance || isPending}
-                            className="h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto"
-                          >
-                            {t('next')}
-                            <HugeiconsIcon
-                              icon={ArrowRight01Icon}
-                              className="size-4"
-                              aria-hidden="true"
-                            />
-                          </FormSubmitButton>
-                        )}
+                          {/* Continuer OU Terminer */}
+                          {isLast ? (
+                            <FormSubmitButton
+                              type="button"
+                              isPending={isPending}
+                              pendingLabel={t('submitting')}
+                              onClick={() => {
+                                if (!canAdvance) {
+                                  onValidationAttempt?.(step.id);
+                                  return;
+                                }
+                                onComplete?.();
+                              }}
+                              disabled={!canAttemptAdvance || isPending}
+                              className="h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto"
+                            >
+                              {t('finish')}
+                              <HugeiconsIcon
+                                icon={ArrowRight01Icon}
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                            </FormSubmitButton>
+                          ) : (
+                            <FormSubmitButton
+                              type="button"
+                              isPending={false}
+                              onClick={() => {
+                                if (!canAdvance) {
+                                  onValidationAttempt?.(step.id);
+                                  return;
+                                }
+                                if (nextStep) onStepChange(nextStep.id);
+                              }}
+                              disabled={!canAttemptAdvance || isPending}
+                              className="h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto"
+                            >
+                              {t('next')}
+                              <HugeiconsIcon
+                                icon={ArrowRight01Icon}
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                            </FormSubmitButton>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 

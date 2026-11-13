@@ -65,6 +65,12 @@ function makeDetails(): MyOrganizationDetailsDto {
     address: null,
     baseCurrency: 'XAF',
     verificationStatus: 'verified',
+    verificationProgress: {
+      percentage: 100,
+      completedCount: 5,
+      totalCount: 5,
+      missingFields: [],
+    },
     verifiedAt: '2026-01-01T00:00:00.000Z',
     requireDeclarationReview: false,
     fiscalYearStartMonth: 1,
@@ -105,6 +111,7 @@ function makeRow(
     slug: 'acme-cm',
     displayName: 'Acme SARL',
     logoUrl: null,
+    coverUrl: null,
     countryCode: 'CM',
     kind: 'staff',
     status: 'active',
@@ -120,6 +127,7 @@ interface Harness {
   repo: {
     listForUser: ReturnType<typeof vi.fn>;
     listUserOrgIds: ReturnType<typeof vi.fn>;
+    listRecentActivity: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -128,6 +136,7 @@ function createHarness(): Harness {
     repo: {
       listForUser: vi.fn(),
       listUserOrgIds: vi.fn(),
+      listRecentActivity: vi.fn().mockResolvedValue([]),
     },
   };
 }
@@ -177,17 +186,55 @@ describe('MyOrganizationsService', () => {
         'user-uuid',
       );
       expect(result.items).toEqual([]);
+      expect(result.recentActivity).toEqual([]);
+      expect(harness.repo.listRecentActivity).not.toHaveBeenCalled();
     });
 
     it('staff seul : 1 item mappé', async () => {
       harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
-      harness.repo.listForUser.mockResolvedValue([makeRow()]);
+      harness.repo.listForUser.mockResolvedValue([
+        makeRow({ coverUrl: 'https://cdn.example.com/acme-cover.webp' }),
+      ]);
 
       const result = await service.list(makeCtx());
 
       expect(result.items).toHaveLength(1);
       expect(result.items[0].kind).toBe('staff');
       expect(result.items[0].roleCode).toBe('accountant');
+      expect(result.items[0].coverUrl).toBe(
+        'https://cdn.example.com/acme-cover.webp',
+      );
+      expect(result.recentActivity).toEqual([]);
+    });
+
+    it('inclut les événements de toutes les organisations autorisées sans filtre par acteur', async () => {
+      harness.repo.listUserOrgIds.mockResolvedValue(['org-uuid']);
+      harness.repo.listForUser.mockResolvedValue([makeRow()]);
+      harness.repo.listRecentActivity.mockResolvedValue([
+        {
+          id: '42',
+          organizationName: 'Acme SARL',
+          action: 'invitations.create',
+          actorType: 'user',
+          occurredAt: new Date('2026-06-15T10:30:00Z'),
+        },
+      ]);
+
+      const result = await service.list(makeCtx());
+
+      expect(harness.repo.listRecentActivity).toHaveBeenCalledWith(
+        { userId: 'user-uuid', organizationIds: ['org-uuid'] },
+        'user-uuid',
+      );
+      expect(result.recentActivity).toEqual([
+        {
+          id: '42',
+          organizationName: 'Acme SARL',
+          action: 'invitations.create',
+          actorType: 'user',
+          occurredAt: '2026-06-15T10:30:00.000Z',
+        },
+      ]);
     });
 
     it('client seul : roleCode null', async () => {

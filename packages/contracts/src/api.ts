@@ -355,7 +355,7 @@ export interface paths {
         put?: never;
         /**
          * Rafraîchir la session
-         * @description Prolonge la durée de vie de la session en ROTANT le token. L’ancien cookie `guc_session` devient invalide. Session requise — `SessionGuard` doit avoir validé le cookie.
+         * @description Prolonge la durée de vie de la session en ROTANT le token. L’ancien cookie `guc_session` devient invalide. Une session expirée peut être récupérée pendant 7 jours si elle n’a pas été révoquée.
          */
         post: operations["AuthController_refreshEndpoint"];
         delete?: never;
@@ -548,6 +548,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/platform-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mes permissions plateforme
+         * @description Retourne les permissions `platform.*` issues des assignations de rôle plateforme actives. Ces droits sont distincts des grants organisationnels et ne donnent aucun accès à une organisation.
+         */
+        get: operations["MeController_myPlatformPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/sessions": {
         parameters: {
             query?: never;
@@ -587,7 +607,7 @@ export interface paths {
         head?: never;
         /**
          * Choisir l’organisation active sur cet appareil
-         * @description Associe une organisation accessible à la session courante. La sélection est validée côté serveur et sera conservée avec cette session.
+         * @description Associe une organisation accessible à la session courante ou passe organizationId à null pour la désassocier. La sélection est validée côté serveur et conservée avec cette session.
          */
         patch: operations["MeController_setCurrentSessionOrganization"];
         trace?: never;
@@ -2142,6 +2162,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/access/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des permissions
+         * @description Retourne le catalogue de permissions avec filtres (`scopeKind`, `q`) et pagination keyset. Tri : `code ASC`. Endpoint authentifié — toute session valide suffit.
+         */
+        get: operations["PermissionsController_list"];
+        put?: never;
+        /**
+         * Créer une permission (admin plateforme)
+         * @description Ajoute une permission au catalogue. Convention : préfixe `platform.` → `scopeKind=platform`, sinon `scopeKind=organization`. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
+         */
+        post: operations["PermissionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/permissions/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catalogue complet des permissions
+         * @description Retourne les 36 permissions actuelles (ou plus après ajout de features) sans pagination, triées par `code ASC`. Utilisé par le frontend pour construire l’UI de gestion des rôles.
+         */
+        get: operations["PermissionsController_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/permissions/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une permission
+         * @description Retourne la permission identifiée par `:code` (format `domaine.verbe`, ex. `organization.read`).
+         */
+        get: operations["PermissionsController_findByCode"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer une permission (admin plateforme)
+         * @description Supprime une permission du catalogue. Échoue (409) si elle est encore référencée par au moins un rôle. Requiert un rôle plateforme actif.
+         */
+        delete: operations["PermissionsController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Mettre à jour une permission (admin plateforme)
+         * @description Met à jour la description d’une permission. Le `code` et le `scopeKind` sont immuables. Requiert un rôle plateforme actif.
+         */
+        patch: operations["PermissionsController_update"];
+        trace?: never;
+    };
+    "/v1/access/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des rôles
+         * @description Retourne les rôles (système + custom) avec filtres (`scopeKind`, `organizationId`, `isSystem`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
+         */
+        get: operations["RolesController_list"];
+        put?: never;
+        /**
+         * Créer un rôle (admin plateforme)
+         * @description Crée un rôle système (`isSystem=true`) ou un rôle custom pour n’importe quelle organisation. La convention `platform.*` → `scopeKind=platform` est vérifiée par Zod. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
+         */
+        post: operations["RolesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/roles/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rôles système (modèles GUC)
+         * @description Retourne les 9 rôles système seedés (org_owner, org_admin, accountant, preparer, approver, viewer, platform_admin, rules_validator, support_agent) triés par `code ASC`. Pas de pagination.
+         */
+        get: operations["RolesController_listSystem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/roles/org/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rôles custom d’une organisation
+         * @description Retourne les rôles custom (`is_system = FALSE`) créés par une organisation donnée, triés par `code ASC`. Pas de pagination (< 20 rôles par org typique).
+         */
+        get: operations["RolesController_listCustom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un rôle
+         * @description Retourne le rôle identifié par son UUID (système ou custom).
+         */
+        get: operations["RolesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un rôle custom (admin plateforme)
+         * @description Supprime définitivement un rôle custom. Les rôles système sont immuables → 409. Échoue (409) si le rôle est référencé par un member, une invitation ou une assignation plateforme. Requiert un rôle plateforme actif.
+         */
+        delete: operations["RolesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Mettre à jour le libellé d’un rôle custom (admin plateforme)
+         * @description Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.
+         */
+        patch: operations["RolesController_update"];
+        trace?: never;
+    };
+    "/v1/access/roles/{id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remplacer les permissions d’un rôle custom (admin plateforme)
+         * @description Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.
+         */
+        put: operations["RolesController_setPermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/roles/{roleId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions d’un rôle
+         * @description Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. La modification se fait via PUT /v1/access/roles/:id/permissions (rôle custom uniquement — les rôles système sont immuables).
+         */
+        get: operations["RolePermissionsController_listByRole"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/platform-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des assignations plateforme
+         * @description Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.
+         */
+        get: operations["PlatformRoleAssignmentsController_list"];
+        put?: never;
+        /**
+         * Attribuer un rôle plateforme (admin plateforme)
+         * @description Attribue un rôle plateforme à un utilisateur. Si une assignation active existe déjà pour ce couple (userId, roleId), elle est révoquée puis remplacée (append-only : l’ancienne reste en base pour l’audit). Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.
+         */
+        post: operations["PlatformRoleAssignmentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/access/platform-roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une assignation plateforme
+         * @description Retourne l’assignation identifiée par `:id` (active ou révoquée — l’historique est lisible). `PlatformRoleGuard`-only.
+         */
+        get: operations["PlatformRoleAssignmentsController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer une assignation plateforme (admin plateforme)
+         * @description Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.
+         */
+        delete: operations["PlatformRoleAssignmentsController_revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounting/categories": {
         parameters: {
             query?: never;
@@ -2469,258 +2741,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Liste paginée des permissions
-         * @description Retourne le catalogue de permissions avec filtres (`scopeKind`, `q`) et pagination keyset. Tri : `code ASC`. Endpoint authentifié — toute session valide suffit.
-         */
-        get: operations["PermissionsController_list"];
-        put?: never;
-        /**
-         * Créer une permission (admin plateforme)
-         * @description Ajoute une permission au catalogue. Convention : préfixe `platform.` → `scopeKind=platform`, sinon `scopeKind=organization`. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
-         */
-        post: operations["PermissionsController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/permissions/catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Catalogue complet des permissions
-         * @description Retourne les 36 permissions actuelles (ou plus après ajout de features) sans pagination, triées par `code ASC`. Utilisé par le frontend pour construire l’UI de gestion des rôles.
-         */
-        get: operations["PermissionsController_catalog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/permissions/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Détail d’une permission
-         * @description Retourne la permission identifiée par `:code` (format `domaine.verbe`, ex. `organization.read`).
-         */
-        get: operations["PermissionsController_findByCode"];
-        put?: never;
-        post?: never;
-        /**
-         * Supprimer une permission (admin plateforme)
-         * @description Supprime une permission du catalogue. Échoue (409) si elle est encore référencée par au moins un rôle. Requiert un rôle plateforme actif.
-         */
-        delete: operations["PermissionsController_delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Mettre à jour une permission (admin plateforme)
-         * @description Met à jour la description d’une permission. Le `code` et le `scopeKind` sont immuables. Requiert un rôle plateforme actif.
-         */
-        patch: operations["PermissionsController_update"];
-        trace?: never;
-    };
-    "/v1/access/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Liste paginée des rôles
-         * @description Retourne les rôles (système + custom) avec filtres (`scopeKind`, `organizationId`, `isSystem`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
-         */
-        get: operations["RolesController_list"];
-        put?: never;
-        /**
-         * Créer un rôle (admin plateforme)
-         * @description Crée un rôle système (`isSystem=true`) ou un rôle custom pour n’importe quelle organisation. La convention `platform.*` → `scopeKind=platform` est vérifiée par Zod. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
-         */
-        post: operations["RolesController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/roles/system": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Rôles système (modèles GUC)
-         * @description Retourne les 9 rôles système seedés (org_owner, org_admin, accountant, preparer, approver, viewer, platform_admin, rules_validator, support_agent) triés par `code ASC`. Pas de pagination.
-         */
-        get: operations["RolesController_listSystem"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/roles/org/{organizationId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Rôles custom d’une organisation
-         * @description Retourne les rôles custom (`is_system = FALSE`) créés par une organisation donnée, triés par `code ASC`. Pas de pagination (< 20 rôles par org typique).
-         */
-        get: operations["RolesController_listCustom"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/roles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Détail d’un rôle
-         * @description Retourne le rôle identifié par son UUID (système ou custom).
-         */
-        get: operations["RolesController_findById"];
-        put?: never;
-        post?: never;
-        /**
-         * Supprimer un rôle custom (admin plateforme)
-         * @description Supprime définitivement un rôle custom. Les rôles système sont immuables → 409. Échoue (409) si le rôle est référencé par un member, une invitation ou une assignation plateforme. Requiert un rôle plateforme actif.
-         */
-        delete: operations["RolesController_delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Mettre à jour le libellé d’un rôle custom (admin plateforme)
-         * @description Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.
-         */
-        patch: operations["RolesController_update"];
-        trace?: never;
-    };
-    "/v1/access/roles/{id}/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Remplacer les permissions d’un rôle custom (admin plateforme)
-         * @description Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.
-         */
-        put: operations["RolesController_setPermissions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/roles/{roleId}/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Permissions d’un rôle
-         * @description Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. La modification se fait via PUT /v1/access/roles/:id/permissions (rôle custom uniquement — les rôles système sont immuables).
-         */
-        get: operations["RolePermissionsController_listByRole"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/platform-roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Liste paginée des assignations plateforme
-         * @description Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.
-         */
-        get: operations["PlatformRoleAssignmentsController_list"];
-        put?: never;
-        /**
-         * Attribuer un rôle plateforme (admin plateforme)
-         * @description Attribue un rôle plateforme à un utilisateur. Si une assignation active existe déjà pour ce couple (userId, roleId), elle est révoquée puis remplacée (append-only : l’ancienne reste en base pour l’audit). Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.
-         */
-        post: operations["PlatformRoleAssignmentsController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/platform-roles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Détail d’une assignation plateforme
-         * @description Retourne l’assignation identifiée par `:id` (active ou révoquée — l’historique est lisible). `PlatformRoleGuard`-only.
-         */
-        get: operations["PlatformRoleAssignmentsController_findById"];
-        put?: never;
-        post?: never;
-        /**
-         * Révoquer une assignation plateforme (admin plateforme)
-         * @description Révoque l’assignation (révocation sémantique — la ligne reste en base pour l’audit, `revoked_at` + `revoked_by` renseignés). Terminale : un second appel → 409 already_revoked. Requiert un rôle plateforme actif.
-         */
-        delete: operations["PlatformRoleAssignmentsController_revoke"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4257,10 +4277,10 @@ export interface components {
         SetCurrentOrganizationRequest: {
             /**
              * Format: uuid
-             * @description UUID de l’organisation à associer à la session courante.
+             * @description UUID de l’organisation à associer à la session courante, ou null pour désassocier toute organisation.
              * @example 11111111-1111-4111-8111-111111111111
              */
-            organizationId: string;
+            organizationId: Record<string, never> | null;
         };
         RevokeSessionRequest: {
             /**
@@ -4722,7 +4742,7 @@ export interface components {
              */
             tradeName?: string | null;
             /**
-             * @description Secteurs d’activité sélectionnés. null si non renseigné.
+             * @description Secteurs d'activité sélectionnés. `null` si non renseigné.
              * @example Agroalimentaire
              */
             sector?: string | null;
@@ -4817,6 +4837,16 @@ export interface components {
              */
             requireDeclarationReview: boolean;
             /**
+             * Format: uuid
+             * @description UUID de l’administration fiscale compétente pour le pays choisi.
+             */
+            taxAuthorityId?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID du centre fiscal actif rattaché à `taxAuthorityId`. Ne peut être renseigné que si une administration est sélectionnée.
+             */
+            taxCentreId?: string | null;
+            /**
              * @description Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).
              * @example XAF
              */
@@ -4852,7 +4882,7 @@ export interface components {
              */
             tradeName?: string | null;
             /**
-             * @description Secteurs d’activité sélectionnés.
+             * @description Secteurs d'activité sélectionnés.
              * @example Agroalimentaire
              */
             sector?: string | null;
@@ -5385,7 +5415,7 @@ export interface components {
              */
             tradeName?: string | null;
             /**
-             * @description Secteurs d’activité sélectionnés. null pour effacer.
+             * @description Secteurs d'activité sélectionnés. `null` pour effacer.
              * @example Agroalimentaire
              */
             sector?: string | null;
@@ -6211,6 +6241,22 @@ export interface components {
              */
             resourceId: string;
         };
+        MyOrganizationVerificationProgressDto: {
+            /** @example 60 */
+            percentage: number;
+            /** @example 3 */
+            completedCount: number;
+            /** @example 5 */
+            totalCount: number;
+            /**
+             * @description Codes des éléments manquants : `sector`, `location`, `address`, `contact`, `logo`.
+             * @example [
+             *       "address",
+             *       "contact"
+             *     ]
+             */
+            missingFields: string[];
+        };
         MyOrganizationDetailsDto: {
             /**
              * @description Nature juridique immuable : `individual` (personne physique) ou `legal_entity` (personne morale).
@@ -6251,11 +6297,24 @@ export interface components {
              */
             baseCurrency: string;
             /**
-             * @description État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.
+             * @description Statut faisant foi pour la vérification officielle : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`. `verificationProgress` décrit uniquement la complétude des champs du profil.
              * @example verified
              * @enum {string}
              */
             verificationStatus: "to_complete" | "in_verification" | "verified" | "to_correct" | "suspended";
+            /**
+             * @description Complétude des champs du profil calculée côté serveur. Un profil à 100 % ne signifie pas que l’organisation est vérifiée : le statut officiel est `verificationStatus`. Les codes `missingFields` sont destinés à être traduits par le client.
+             * @example {
+             *       "percentage": 60,
+             *       "completedCount": 3,
+             *       "totalCount": 5,
+             *       "missingFields": [
+             *         "address",
+             *         "contact"
+             *       ]
+             *     }
+             */
+            verificationProgress: components["schemas"]["MyOrganizationVerificationProgressDto"];
             /**
              * Format: date-time
              * @description Date de validation en UTC (ISO 8601); `null` tant que le statut n’est pas `verified`.
@@ -6418,6 +6477,11 @@ export interface components {
              */
             logoUrl?: string | null;
             /**
+             * Format: uri
+             * @description URL HTTPS de l'image de couverture de l'organisation. `null` si aucune couverture n'est configurée.
+             */
+            coverUrl?: string | null;
+            /**
              * @description Code pays ISO 3166-1 alpha-2 de l'organisation (pour afficher un drapeau ou grouper par pays dans le sélecteur).
              * @example CM
              */
@@ -6449,9 +6513,35 @@ export interface components {
             /** @description Synthèse calculée avec les permissions `members.read` et `organization.read`; les notifications non lues sont propres à l'utilisateur courant. */
             overview: components["schemas"]["MyOrganizationOverviewDto"];
         };
+        MyOrganizationActivityEventDto: {
+            /**
+             * @description Identifiant de l'événement d'audit.
+             * @example 42
+             */
+            id: string;
+            /** @description Nom d'affichage de l'organisation concernée. */
+            organizationName: string;
+            /**
+             * @description Action métier enregistrée dans le journal d'audit.
+             * @example invitations.create
+             */
+            action: string;
+            /**
+             * @description Type d'acteur (`user`, `system`, `support` ou `app`).
+             * @example user
+             */
+            actorType: string;
+            /**
+             * Format: date-time
+             * @description Date de l'événement en UTC.
+             */
+            occurredAt: string;
+        };
         ListMyOrganizationsResponseDto: {
             /** @description Toutes les organisations accessibles au compte authentifié (staff + client + fournisseur). Peut contenir plusieurs entrées pour la même organisation (kind différent). */
             items: components["schemas"]["MyOrganizationItemDto"][];
+            /** @description Activité récente de toutes les organisations accessibles où l'utilisateur possède `audit.read`, sans restriction aux actions effectuées par le compte courant. */
+            recentActivity: components["schemas"]["MyOrganizationActivityEventDto"][];
         };
         ListOrganizationsResponseDto: {
             /** @description Liste des organisations de la page courante. */
@@ -7077,6 +7167,263 @@ export interface components {
              */
             isFixed: boolean;
         };
+        PermissionResponse: {
+            /**
+             * @description Code unique de la permission (format `domaine.verbe`). Immuable après création.
+             * @example organization.read
+             */
+            code: string;
+            /**
+             * @description Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.
+             * @example organization
+             * @enum {string}
+             */
+            scopeKind: "organization" | "platform";
+            /**
+             * @description Description lisible (affichée dans l’UI de gestion des rôles). Seul champ modifiable après création.
+             * @example Consulter le profil et les paramètres de l’organisation
+             */
+            description: string;
+        };
+        ListPermissionsResponseDto: {
+            /** @description Liste des permissions de la page courante. */
+            items: components["schemas"]["PermissionResponse"][];
+            /**
+             * @description Code de la dernière permission de la page (curseur keyset brut — non encodé). `null` si dernière page.
+             * @example payments.read
+             */
+            nextCursor?: string | null;
+        };
+        CreatePermissionRequest: {
+            /**
+             * @description Code unique au format `domaine.verbe` (snake_case). Convention : préfixe `platform.` → scope plateforme, sinon scope organisation.
+             * @example organization.read
+             */
+            code: string;
+            /**
+             * @description Portée : `organization` (ressource org-scoped) ou `platform` (outil plateforme). DOIT être cohérent avec le préfixe du code.
+             * @example organization
+             * @enum {string}
+             */
+            scopeKind: "organization" | "platform";
+            /**
+             * @description Description lisible (affichée dans l’UI de gestion des rôles). 3 à 500 caractères.
+             * @example Consulter le profil et les paramètres de l’organisation
+             */
+            description: string;
+        };
+        UpdatePermissionRequest: {
+            /**
+             * @description Nouvelle description (3 à 500 caractères). Seul champ modifiable.
+             * @example Consulter le profil complet de l’organisation
+             */
+            description?: string;
+        };
+        RoleResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du rôle (clé primaire).
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * @description Code unique au format snake_case (`[a-z_]+`). Immuable après création. Ex. `org_owner`, `org_admin`, `accountant` pour les rôles système, ou `custom_billing_viewer` pour un rôle custom.
+             * @example org_admin
+             */
+            code: string;
+            /**
+             * @description Libellé lisible (affiché dans l’UI). 2–120 caractères.
+             * @example Administrateur de l’organisation
+             */
+            label: string;
+            /**
+             * @description Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.
+             * @example organization
+             * @enum {string}
+             */
+            scopeKind: "organization" | "platform";
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire (rôle custom uniquement). `null` pour un rôle système (modèle GUC disponible à toutes les organisations).
+             * @example 11111111-1111-4111-8111-111111111111
+             */
+            organizationId?: string | null;
+            /**
+             * @description Vrai si le rôle est fourni par GUC (seedé par migration, immuable, non supprimable). Faux pour un rôle custom créé par un admin d’organisation.
+             * @example false
+             */
+            isSystem: boolean;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            createdAt: string;
+        };
+        ListRolesResponseDto: {
+            /** @description Liste des rôles de la page courante. */
+            items: components["schemas"]["RoleResponse"][];
+            /**
+             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).
+             * @example eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
+             */
+            nextCursor?: string | null;
+        };
+        CreateRoleRequest: {
+            /**
+             * @description Code unique au format snake_case (`[a-z_]+`). Convention : préfixer par le domaine (`billing_viewer`, `report_reader`). Réservé aux rôles système : `org_owner`, `org_admin`, `accountant`, `preparer`, `approver`, `viewer`, `platform_admin`, `rules_validator`, `support_agent`.
+             * @example billing_viewer
+             */
+            code: string;
+            /**
+             * @description Libellé lisible (2 à 120 caractères).
+             * @example Lecteur des factures
+             */
+            label: string;
+            /**
+             * @description Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement).
+             * @example organization
+             * @enum {string}
+             */
+            scopeKind: "organization" | "platform";
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire (rôle custom uniquement). DOIT être `null` si `isSystem = true`. `null` interdit si `isSystem = false` (CHECK DB `roles_custom_needs_organization`).
+             */
+            organizationId?: string | null;
+            /**
+             * @description Créer un rôle système (modèle GUC disponible à toutes les organisations). Défaut `false` (rôle custom). Un rôle système ne peut PAS être lié à une organisation.
+             * @default false
+             * @example false
+             */
+            isSystem: boolean;
+        };
+        UpdateRoleRequest: {
+            /**
+             * @description Nouveau libellé (2 à 120 caractères). Seul champ modifiable — `code`, `scopeKind`, `organizationId`, `isSystem` sont immuables.
+             * @example Administrateur principal
+             */
+            label?: string;
+        };
+        SetRolePermissionsRequest: {
+            /**
+             * @description Liste COMPLÈTE des codes de permission à assigner au rôle (remplace l’existant). Tableau vide = retire toutes les permissions du rôle. Chaque code DOIT exister dans le catalogue (`permissions.code`).
+             * @example [
+             *       "organization.read",
+             *       "members.manage"
+             *     ]
+             */
+            permissionCodes: string[];
+        };
+        SetRolePermissionsResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du rôle dont les permissions ont été remplacées.
+             */
+            roleId: string;
+            /**
+             * @description Liste complète des codes de permission actuellement assignés au rôle (après remplacement). Vide si le tableau envoyé était vide.
+             * @example [
+             *       "organization.read",
+             *       "members.manage"
+             *     ]
+             */
+            permissionCodes: string[];
+        };
+        RolePermissionsResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID du rôle dont les permissions sont listées.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            roleId: string;
+            /**
+             * @description Codes de permission assignés au rôle, **triés alphabétiquement**. Tableau vide si le rôle ne porte aucune permission (rôle « coquille » — pas d’erreur, juste vide).
+             * @example [
+             *       "accounting.read",
+             *       "members.manage",
+             *       "organization.read"
+             *     ]
+             */
+            permissionCodes: string[];
+        };
+        PlatformRoleAssignmentResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l’assignation (clé primaire).
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur qui porte le rôle (FK `users.id`).
+             */
+            userId: string;
+            /**
+             * Format: uuid
+             * @description UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).
+             */
+            roleId: string;
+            /**
+             * @description Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).
+             * @example Support technique — astreinte semaine 12
+             */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).
+             */
+            grantedBy: string;
+            /**
+             * Format: date-time
+             * @description Date et heure d’attribution (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            grantedAt: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de révocation (UTC). `null` tant que l’assignation est active.
+             */
+            revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l’admin plateforme qui a révoqué (déduit de `ctx.userId` à la révocation). `null` tant que l’assignation est active.
+             */
+            revokedBy?: string | null;
+        };
+        ListPlatformRoleAssignmentsResponseDto: {
+            /** @description Liste des assignations de la page courante (actives ET révoquées, sauf si `isActive` est filtré). */
+            items: components["schemas"]["PlatformRoleAssignmentResponse"][];
+            /**
+             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{grantedAt, id}` (clé composite).
+             * @example eyJncmFudGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
+             */
+            nextCursor?: string | null;
+        };
+        CreatePlatformRoleAssignmentRequest: {
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur à qui le rôle plateforme est attribué. DOIT correspondre à un utilisateur existant (FK `users.id`).
+             */
+            userId: string;
+            /**
+             * Format: uuid
+             * @description UUID du rôle plateforme à attribuer. DOIT être un rôle avec `scope_kind = platform` (vérifié côté service). Un rôle org-scoped est refusé (400).
+             */
+            roleId: string;
+            /**
+             * @description Motif de l’attribution (5 à 500 caractères, journalisé). Sera persisté dans la ligne ET copié dans `audit_events`.
+             * @example Support technique — astreinte semaine 12
+             */
+            reason: string;
+        };
+        RevokePlatformRoleAssignmentRequest: {
+            /**
+             * @description Motif de la révocation (5 à 500 caractères). **NON persisté dans la ligne** (pas de colonne `revocation_reason`) — journalisé dans `audit_events.reason` par le service.
+             * @example Fin de mission — retour au poste habituel
+             */
+            reason: string;
+        };
         AccountingCategoryResponse: {
             /**
              * Format: uuid
@@ -7669,263 +8016,6 @@ export interface components {
              * @example 43
              */
             nextValue: string;
-        };
-        PermissionResponse: {
-            /**
-             * @description Code unique de la permission (format `domaine.verbe`). Immuable après création.
-             * @example organization.read
-             */
-            code: string;
-            /**
-             * @description Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.
-             * @example organization
-             * @enum {string}
-             */
-            scopeKind: "organization" | "platform";
-            /**
-             * @description Description lisible (affichée dans l’UI de gestion des rôles). Seul champ modifiable après création.
-             * @example Consulter le profil et les paramètres de l’organisation
-             */
-            description: string;
-        };
-        ListPermissionsResponseDto: {
-            /** @description Liste des permissions de la page courante. */
-            items: components["schemas"]["PermissionResponse"][];
-            /**
-             * @description Code de la dernière permission de la page (curseur keyset brut — non encodé). `null` si dernière page.
-             * @example payments.read
-             */
-            nextCursor?: string | null;
-        };
-        CreatePermissionRequest: {
-            /**
-             * @description Code unique au format `domaine.verbe` (snake_case). Convention : préfixe `platform.` → scope plateforme, sinon scope organisation.
-             * @example organization.read
-             */
-            code: string;
-            /**
-             * @description Portée : `organization` (ressource org-scoped) ou `platform` (outil plateforme). DOIT être cohérent avec le préfixe du code.
-             * @example organization
-             * @enum {string}
-             */
-            scopeKind: "organization" | "platform";
-            /**
-             * @description Description lisible (affichée dans l’UI de gestion des rôles). 3 à 500 caractères.
-             * @example Consulter le profil et les paramètres de l’organisation
-             */
-            description: string;
-        };
-        UpdatePermissionRequest: {
-            /**
-             * @description Nouvelle description (3 à 500 caractères). Seul champ modifiable.
-             * @example Consulter le profil complet de l’organisation
-             */
-            description?: string;
-        };
-        RoleResponse: {
-            /**
-             * Format: uuid
-             * @description UUID du rôle (clé primaire).
-             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
-             */
-            id: string;
-            /**
-             * @description Code unique au format snake_case (`[a-z_]+`). Immuable après création. Ex. `org_owner`, `org_admin`, `accountant` pour les rôles système, ou `custom_billing_viewer` pour un rôle custom.
-             * @example org_admin
-             */
-            code: string;
-            /**
-             * @description Libellé lisible (affiché dans l’UI). 2–120 caractères.
-             * @example Administrateur de l’organisation
-             */
-            label: string;
-            /**
-             * @description Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.
-             * @example organization
-             * @enum {string}
-             */
-            scopeKind: "organization" | "platform";
-            /**
-             * Format: uuid
-             * @description UUID de l’organisation propriétaire (rôle custom uniquement). `null` pour un rôle système (modèle GUC disponible à toutes les organisations).
-             * @example 11111111-1111-4111-8111-111111111111
-             */
-            organizationId?: string | null;
-            /**
-             * @description Vrai si le rôle est fourni par GUC (seedé par migration, immuable, non supprimable). Faux pour un rôle custom créé par un admin d’organisation.
-             * @example false
-             */
-            isSystem: boolean;
-            /**
-             * Format: date-time
-             * @description Date et heure de création (UTC).
-             * @example 2026-01-15T08:00:00.000Z
-             */
-            createdAt: string;
-        };
-        ListRolesResponseDto: {
-            /** @description Liste des rôles de la page courante. */
-            items: components["schemas"]["RoleResponse"][];
-            /**
-             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).
-             * @example eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
-             */
-            nextCursor?: string | null;
-        };
-        CreateRoleRequest: {
-            /**
-             * @description Code unique au format snake_case (`[a-z_]+`). Convention : préfixer par le domaine (`billing_viewer`, `report_reader`). Réservé aux rôles système : `org_owner`, `org_admin`, `accountant`, `preparer`, `approver`, `viewer`, `platform_admin`, `rules_validator`, `support_agent`.
-             * @example billing_viewer
-             */
-            code: string;
-            /**
-             * @description Libellé lisible (2 à 120 caractères).
-             * @example Lecteur des factures
-             */
-            label: string;
-            /**
-             * @description Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement).
-             * @example organization
-             * @enum {string}
-             */
-            scopeKind: "organization" | "platform";
-            /**
-             * Format: uuid
-             * @description UUID de l’organisation propriétaire (rôle custom uniquement). DOIT être `null` si `isSystem = true`. `null` interdit si `isSystem = false` (CHECK DB `roles_custom_needs_organization`).
-             */
-            organizationId?: string | null;
-            /**
-             * @description Créer un rôle système (modèle GUC disponible à toutes les organisations). Défaut `false` (rôle custom). Un rôle système ne peut PAS être lié à une organisation.
-             * @default false
-             * @example false
-             */
-            isSystem: boolean;
-        };
-        UpdateRoleRequest: {
-            /**
-             * @description Nouveau libellé (2 à 120 caractères). Seul champ modifiable — `code`, `scopeKind`, `organizationId`, `isSystem` sont immuables.
-             * @example Administrateur principal
-             */
-            label?: string;
-        };
-        SetRolePermissionsRequest: {
-            /**
-             * @description Liste COMPLÈTE des codes de permission à assigner au rôle (remplace l’existant). Tableau vide = retire toutes les permissions du rôle. Chaque code DOIT exister dans le catalogue (`permissions.code`).
-             * @example [
-             *       "organization.read",
-             *       "members.manage"
-             *     ]
-             */
-            permissionCodes: string[];
-        };
-        SetRolePermissionsResponse: {
-            /**
-             * Format: uuid
-             * @description UUID du rôle dont les permissions ont été remplacées.
-             */
-            roleId: string;
-            /**
-             * @description Liste complète des codes de permission actuellement assignés au rôle (après remplacement). Vide si le tableau envoyé était vide.
-             * @example [
-             *       "organization.read",
-             *       "members.manage"
-             *     ]
-             */
-            permissionCodes: string[];
-        };
-        RolePermissionsResponseDto: {
-            /**
-             * Format: uuid
-             * @description UUID du rôle dont les permissions sont listées.
-             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
-             */
-            roleId: string;
-            /**
-             * @description Codes de permission assignés au rôle, **triés alphabétiquement**. Tableau vide si le rôle ne porte aucune permission (rôle « coquille » — pas d’erreur, juste vide).
-             * @example [
-             *       "accounting.read",
-             *       "members.manage",
-             *       "organization.read"
-             *     ]
-             */
-            permissionCodes: string[];
-        };
-        PlatformRoleAssignmentResponse: {
-            /**
-             * Format: uuid
-             * @description UUID de l’assignation (clé primaire).
-             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description UUID de l’utilisateur qui porte le rôle (FK `users.id`).
-             */
-            userId: string;
-            /**
-             * Format: uuid
-             * @description UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).
-             */
-            roleId: string;
-            /**
-             * @description Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).
-             * @example Support technique — astreinte semaine 12
-             */
-            reason: string;
-            /**
-             * Format: uuid
-             * @description UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).
-             */
-            grantedBy: string;
-            /**
-             * Format: date-time
-             * @description Date et heure d’attribution (UTC).
-             * @example 2026-01-15T08:00:00.000Z
-             */
-            grantedAt: string;
-            /**
-             * Format: date-time
-             * @description Date et heure de révocation (UTC). `null` tant que l’assignation est active.
-             */
-            revokedAt?: string | null;
-            /**
-             * Format: uuid
-             * @description UUID de l’admin plateforme qui a révoqué (déduit de `ctx.userId` à la révocation). `null` tant que l’assignation est active.
-             */
-            revokedBy?: string | null;
-        };
-        ListPlatformRoleAssignmentsResponseDto: {
-            /** @description Liste des assignations de la page courante (actives ET révoquées, sauf si `isActive` est filtré). */
-            items: components["schemas"]["PlatformRoleAssignmentResponse"][];
-            /**
-             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{grantedAt, id}` (clé composite).
-             * @example eyJncmFudGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
-             */
-            nextCursor?: string | null;
-        };
-        CreatePlatformRoleAssignmentRequest: {
-            /**
-             * Format: uuid
-             * @description UUID de l’utilisateur à qui le rôle plateforme est attribué. DOIT correspondre à un utilisateur existant (FK `users.id`).
-             */
-            userId: string;
-            /**
-             * Format: uuid
-             * @description UUID du rôle plateforme à attribuer. DOIT être un rôle avec `scope_kind = platform` (vérifié côté service). Un rôle org-scoped est refusé (400).
-             */
-            roleId: string;
-            /**
-             * @description Motif de l’attribution (5 à 500 caractères, journalisé). Sera persisté dans la ligne ET copié dans `audit_events`.
-             * @example Support technique — astreinte semaine 12
-             */
-            reason: string;
-        };
-        RevokePlatformRoleAssignmentRequest: {
-            /**
-             * @description Motif de la révocation (5 à 500 caractères). **NON persisté dans la ligne** (pas de colonne `revocation_reason`) — journalisé dans `audit_events.reason` par le service.
-             * @example Fin de mission — retour au poste habituel
-             */
-            reason: string;
         };
         ListPublicCatalogItemsResponseDto: {
             /** @description Liste des articles de la page courante. */
@@ -9674,7 +9764,7 @@ export interface operations {
                     "application/json": components["schemas"]["RefreshSessionResponse"];
                 };
             };
-            /** @description Session absente ou expirée (`auth.session_required`). Le client doit se reconnecter. */
+            /** @description Session absente, révoquée, expirée au-delà de la grâce de 7 jours, ou compte inactif (`auth.session_required`). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10162,6 +10252,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MeController_myPlatformPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Codes de permission plateforme (triés alphabétiquement) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPermissionsResponseDto"];
+                };
             };
             /** @description Session absente ou expirée */
             401: {
@@ -14904,6 +15021,874 @@ export interface operations {
             };
         };
     };
+    PermissionsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque de la page précédente (dernier `code` retourné). Absent pour la première page. */
+                cursor?: string;
+                /** @description Filtrer par portée. */
+                scopeKind?: string;
+                /** @description Recherche ILIKE sur `code` et `description`. 1–100 caractères. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPermissionsResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PermissionsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePermissionRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code déjà existant */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PermissionsController_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalogue complet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionResponse"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PermissionsController_findByCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code au format `domaine.verbe` */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PermissionsController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission référencée par un rôle */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PermissionsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePermissionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
+                cursor?: string;
+                /** @description Filtrer par portée. */
+                scopeKind?: string;
+                /** @description Filtrer par organisation propriétaire (rôles custom uniquement). Les rôles système (`organizationId = null`) ne matchent pas. */
+                organizationId?: string;
+                /** @description Filtrer par nature : `true` (rôles système GUC uniquement), `false` (rôles custom uniquement). Absent = tous. */
+                isSystem?: string;
+                /** @description Recherche ILIKE sur `code` et `label`. 1–100 caractères. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRolesResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoleRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code déjà existant pour ce scope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_listSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_listCustom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation hors du périmètre RLS */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rôle supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle système immuable OU rôle référencé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle système immuable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_setPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRolePermissionsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetRolePermissionsResponse"];
+                };
+            };
+            /** @description Body invalide OU code de permission inexistant */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle système immuable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolePermissionsController_listByRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du rôle (système ou custom) */
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Codes de permission du rôle (triés alphabétiquement) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolePermissionsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable ou hors du périmètre RLS */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRoleAssignmentsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
+                cursor?: string;
+                /** @description Filtrer sur un utilisateur donné (FK `users.id`). */
+                userId?: string;
+                /** @description Filtrer sur un rôle plateforme donné (FK `roles.id`). */
+                roleId?: string;
+                /** @description Filtrer par état : `true` (actives, `revoked_at IS NULL`), `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes. */
+                isActive?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPlatformRoleAssignmentsResponseDto"];
+                };
+            };
+            /** @description Query invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRoleAssignmentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlatformRoleAssignmentRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformRoleAssignmentResponse"];
+                };
+            };
+            /** @description Body invalide, user non-actif, ou rôle org-scoped */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur ou rôle introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Race concurrente sur l’assignation active */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRoleAssignmentsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformRoleAssignmentResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Assignation introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRoleAssignmentsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokePlatformRoleAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Assignation révoquée (row avec revokedAt renseigné) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformRoleAssignmentResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Assignation introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Assignation déjà révoquée (ou race concurrente) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AccountingCategoriesController_list: {
         parameters: {
             query?: {
@@ -16066,874 +17051,6 @@ export interface operations {
             };
             /** @description Bug de câblage (`SessionGuard` manquant — `ctx.organizationId` nul) */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PermissionsController_list: {
-        parameters: {
-            query?: {
-                /** @description Nombre maximum de résultats par page (1–200). */
-                limit?: number;
-                /** @description Curseur opaque de la page précédente (dernier `code` retourné). Absent pour la première page. */
-                cursor?: string;
-                /** @description Filtrer par portée. */
-                scopeKind?: string;
-                /** @description Recherche ILIKE sur `code` et `description`. 1–100 caractères. */
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListPermissionsResponseDto"];
-                };
-            };
-            /** @description Query invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PermissionsController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePermissionRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PermissionResponse"];
-                };
-            };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Code déjà existant */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PermissionsController_catalog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Catalogue complet */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PermissionResponse"][];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PermissionsController_findByCode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Code au format `domaine.verbe` */
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PermissionResponse"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PermissionsController_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Permission supprimée */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission référencée par un rôle */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PermissionsController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePermissionRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PermissionResponse"];
-                };
-            };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_list: {
-        parameters: {
-            query?: {
-                /** @description Nombre maximum de résultats par page (1–200). */
-                limit?: number;
-                /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
-                cursor?: string;
-                /** @description Filtrer par portée. */
-                scopeKind?: string;
-                /** @description Filtrer par organisation propriétaire (rôles custom uniquement). Les rôles système (`organizationId = null`) ne matchent pas. */
-                organizationId?: string;
-                /** @description Filtrer par nature : `true` (rôles système GUC uniquement), `false` (rôles custom uniquement). Absent = tous. */
-                isSystem?: string;
-                /** @description Recherche ILIKE sur `code` et `label`. 1–100 caractères. */
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListRolesResponseDto"];
-                };
-            };
-            /** @description Query invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateRoleRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"];
-                };
-            };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Code déjà existant pour ce scope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_listSystem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"][];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_listCustom: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID de l’organisation */
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"][];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Organisation hors du périmètre RLS */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_findById: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Rôle supprimé */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle système immuable OU rôle référencé */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateRoleRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoleResponse"];
-                };
-            };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle système immuable */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolesController_setPermissions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetRolePermissionsRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SetRolePermissionsResponse"];
-                };
-            };
-            /** @description Body invalide OU code de permission inexistant */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle système immuable */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolePermissionsController_listByRole: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID du rôle (système ou custom) */
-                roleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Codes de permission du rôle (triés alphabétiquement) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RolePermissionsResponseDto"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle introuvable ou hors du périmètre RLS */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PlatformRoleAssignmentsController_list: {
-        parameters: {
-            query?: {
-                /** @description Nombre maximum de résultats par page (1–200). */
-                limit?: number;
-                /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
-                cursor?: string;
-                /** @description Filtrer sur un utilisateur donné (FK `users.id`). */
-                userId?: string;
-                /** @description Filtrer sur un rôle plateforme donné (FK `roles.id`). */
-                roleId?: string;
-                /** @description Filtrer par état : `true` (actives, `revoked_at IS NULL`), `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes. */
-                isActive?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListPlatformRoleAssignmentsResponseDto"];
-                };
-            };
-            /** @description Query invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PlatformRoleAssignmentsController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePlatformRoleAssignmentRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformRoleAssignmentResponse"];
-                };
-            };
-            /** @description Body invalide, user non-actif, ou rôle org-scoped */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Utilisateur ou rôle introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Race concurrente sur l’assignation active */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PlatformRoleAssignmentsController_findById: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformRoleAssignmentResponse"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Assignation introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    PlatformRoleAssignmentsController_revoke: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RevokePlatformRoleAssignmentRequest"];
-            };
-        };
-        responses: {
-            /** @description Assignation révoquée (row avec revokedAt renseigné) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformRoleAssignmentResponse"];
-                };
-            };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle plateforme actif requis */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Assignation introuvable */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Assignation déjà révoquée (ou race concurrente) */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

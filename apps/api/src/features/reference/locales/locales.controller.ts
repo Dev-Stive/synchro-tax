@@ -61,6 +61,7 @@ import {
   type RequestContext,
 } from '../../../common/decorators/current-context.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
@@ -192,10 +193,11 @@ export class LocalesController {
    *
    * ⚠️ **PAS `@Public()`** — SessionGuard global impose une session
    *    active. Un anonyme → 401 avant même d'atteindre
-   *    `PlatformRoleGuard`.
+   *    `PlatformRoleGuard` + `platform.manage_references`.
    */
   @Post()
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Créer une locale (admin plateforme)',
     description:
@@ -230,6 +232,7 @@ export class LocalesController {
    */
   @Patch(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Mettre à jour une locale (admin plateforme)',
     description:
@@ -268,6 +271,7 @@ export class LocalesController {
    */
   @Delete(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Supprimer une locale (admin plateforme)',

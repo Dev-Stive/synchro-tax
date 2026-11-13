@@ -5,7 +5,7 @@
  * ⚠️ **Table globale plateforme-managed** — pas d'`organization_id` :
  *    - **Lecture** : SessionGuard-only.
  *    - **Écriture** : `PlatformRoleGuard` (local `@UseGuards`).
- *    - Pas de `@RequirePermission`.
+ *    - Les écritures exigent `platform.manage_references`.
  *
  * ⚠️ **PK = `id` (UUID) + unicité composite `(authority_id, code)`** —
  *    **PAS de `findByCode` HTTP global** (le `code` n'est unique que
@@ -71,6 +71,7 @@ import {
   CurrentContext,
   type RequestContext,
 } from '../../../common/decorators/current-context.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
@@ -175,6 +176,7 @@ export class TaxCentresController {
 
   @Post()
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Créer un centre fiscal (admin plateforme)',
     description:
@@ -209,6 +211,7 @@ export class TaxCentresController {
 
   @Patch(':id')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Mettre à jour un centre fiscal (admin plateforme)',
     description:
@@ -241,6 +244,7 @@ export class TaxCentresController {
 
   @Delete(':id')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Supprimer un centre fiscal (admin plateforme)',

@@ -4,30 +4,88 @@ import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
 import { Link } from '@/i18n/navigation';
 import { adminPaths } from '@/lib/constants/routes';
+import { PERMISSION } from '@/lib/constants/permissions';
+import { requireSession } from '@/lib/auth/session';
 import { Card, CardContent } from '@workspace/ui/components/card';
 
-export default async function AdminDashboardPage() {
+export default async function AdminDashboardPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
   const t = await getTranslations('admin.dashboard');
+  const session = await requireSession(locale);
   const sections = [
-    [t('sections.users'), adminPaths.users],
-    [t('sections.organizations'), adminPaths.organizations],
-    [t('sections.accessControl'), adminPaths.accessControl],
-    [t('sections.reference'), adminPaths.reference],
-    [t('sections.compliance'), adminPaths.compliance],
-    [t('sections.integrations'), adminPaths.integrations],
-    [t('sections.appPlatform'), adminPaths.appPlatform],
-    [t('sections.ledger'), adminPaths.ledger],
-    [t('sections.payments'), adminPaths.payments],
-    [t('sections.tax'), adminPaths.tax],
-    [t('sections.support'), adminPaths.support],
-    [t('sections.notifications'), adminPaths.notifications],
-  ] as const;
+    {
+      title: t('sections.users'),
+      href: adminPaths.users,
+      permissions: [PERMISSION.PLATFORM_MANAGE_USERS],
+    },
+    {
+      title: t('sections.organizations'),
+      href: adminPaths.organizations,
+      permissions: [PERMISSION.PLATFORM_MANAGE_USERS, PERMISSION.PLATFORM_MANAGE_MARKETPLACE],
+    },
+    {
+      title: t('sections.accessControl'),
+      href: adminPaths.accessControl,
+      permissions: [PERMISSION.PLATFORM_MANAGE_USERS],
+    },
+    {
+      title: t('sections.reference'),
+      href: adminPaths.reference,
+      permissions: [PERMISSION.PLATFORM_MANAGE_REFERENCES],
+    },
+    {
+      title: t('sections.compliance'),
+      href: adminPaths.compliance,
+      permissions: [PERMISSION.PLATFORM_READ_AUDIT],
+    },
+    {
+      title: t('sections.integrations'),
+      href: adminPaths.integrations,
+      permissions: [PERMISSION.PLATFORM_MANAGE_INTEGRATIONS],
+    },
+    {
+      title: t('sections.appPlatform'),
+      href: adminPaths.appPlatform,
+      permissions: [PERMISSION.PLATFORM_REVIEW_APPS],
+    },
+    {
+      title: t('sections.ledger'),
+      href: adminPaths.ledger,
+      permissions: [PERMISSION.PLATFORM_READ_AUDIT],
+    },
+    {
+      title: t('sections.payments'),
+      href: adminPaths.payments,
+      permissions: [PERMISSION.PLATFORM_MANAGE_INTEGRATIONS],
+    },
+    {
+      title: t('sections.tax'),
+      href: adminPaths.tax,
+      permissions: [PERMISSION.PLATFORM_VALIDATE_RULES],
+    },
+    {
+      title: t('sections.support'),
+      href: adminPaths.support,
+      permissions: [PERMISSION.PLATFORM_HANDLE_SUPPORT],
+    },
+    {
+      title: t('sections.notifications'),
+      href: adminPaths.notifications,
+      permissions: [PERMISSION.PLATFORM_HANDLE_SUPPORT],
+    },
+  ].filter(({ permissions }) =>
+    permissions.every((permission) => session.platformPermissions.has(permission)),
+  );
 
   return (
     <PageContainer size="wide">
       <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
       <nav aria-label={t('sectionsLabel')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {sections.map(([title, href]) => (
+        {sections.map(({ title, href }) => (
           <Link key={href} href={href} className="rounded-xl focus-visible:outline-none">
             <Card className="hover:border-primary/50 h-full transition-colors">
               <CardContent className="p-5">

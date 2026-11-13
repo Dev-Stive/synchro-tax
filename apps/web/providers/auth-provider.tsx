@@ -68,6 +68,8 @@
  *   - `features/auth/hooks/use-refresh.ts` — optionnel (le refresh
  *     prolonge le TTL, le contenu user/orgs ne change pas)
  *   - `features/auth/hooks/use-logout.ts` — `clearSession()` après succès
+ *   - `features/organizations/flows/create-organization-flow.tsx` —
+ *     met à jour immédiatement l'organisation active après sa création
  *   - Tout Client Component qui affiche le nom de l'utilisateur ou
  *     route vers une organisation (`useAuth().user`, `.organizations`)
  *

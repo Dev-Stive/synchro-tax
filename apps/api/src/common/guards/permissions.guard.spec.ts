@@ -3,17 +3,14 @@
  * `@RequirePermission(...)`, la résolution via
  * `v_user_effective_permissions`, et l'audit des refus.
  *
- * ⚠️ **Stratégie skip self-service** : sur `/me/*` (route sans
- *    `:organizationId`), `OrganizationGuard` ne pose PAS
- *    `membershipId` — le guard skippe (retourne `true`) même si un
- *    `@RequirePermission` est posé. Testé pour éviter les régressions.
+ * ⚠️ Une permission organisationnelle sans contexte d'appartenance est
+ *    refusée. Les routes self-service ne doivent pas déclarer ces permissions.
  *
  * Couverture exhaustive :
  *   - `@Public()` bypass
  *   - Pas de métadonnée `@RequirePermission` → no-op
- *   - Métadonnée présente + `membershipId=null` → skip (self-service)
- *   - Métadonnée présente + `organizationId=null` → skip
- *   - Métadonnée présente + `userId=null` → skip
+ *   - Métadonnée présente sans contexte d'organisation → 403
+ *   - Métadonnée présente sans utilisateur → 403
  *   - Toutes les permissions accordées → true
  *   - Permission manquante → 403
  *   - `v_user_effective_permissions` vide → 403
@@ -30,9 +27,11 @@
  */
 
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TenantContextRunner } from '../../database/tenant-context';
+import { getOrInitContext } from '../decorators/current-context.decorator';
 import { PermissionsGuard } from './permissions.guard';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { PERMISSION_METADATA_KEY as PERM_KEY } from '../decorators/require-permission.decorator';
@@ -110,11 +109,12 @@ function createRunnerHarness(): RunnerHarness {
 
 function makeContext(ctxObj: RequestContextLike): ExecutionContext {
   const req = {
-    context: ctxObj,
+    headers: { 'x-correlation-id': ctxObj.correlationId },
     ip: '203.0.113.7',
     method: 'GET',
     originalUrl: '/test',
   };
+  Object.assign(getOrInitContext(req as unknown as Request), ctxObj);
   return {
     switchToHttp: () => ({ getRequest: () => req }),
     getHandler: () => ({}),
@@ -173,10 +173,10 @@ describe('PermissionsGuard', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // Skip self-service
+  // Scope
   // ──────────────────────────────────────────────────────────────────────
 
-  describe('skip self-service', () => {
+  describe('contexte de permission', () => {
     beforeEach(() => {
       reflector.getAllAndOverride.mockImplementation((key: string) => {
         if (key === IS_PUBLIC_KEY) return false;
@@ -185,30 +185,76 @@ describe('PermissionsGuard', () => {
       });
     });
 
-    it('skip si membershipId=null (route self-scoped)', async () => {
-      const result = await guard.canActivate(
-        makeContext(makeRequestContext({ membershipId: null })),
-      );
+    describe('permissions plateforme sans contexte organisation', () => {
+      beforeEach(() => {
+        reflector.getAllAndOverride.mockImplementation((key: string) => {
+          if (key === IS_PUBLIC_KEY) return false;
+          if (key === PERM_KEY) return ['platform.manage_users'];
+          return undefined;
+        });
+      });
 
-      expect(result).toBe(true);
-      expect(harness.runner.run).not.toHaveBeenCalled();
+      it('résout le droit depuis les assignations plateforme actives', async () => {
+        harness.respondWith([{ permission_code: 'platform.manage_users' }]);
+
+        const result = await guard.canActivate(
+          makeContext(
+            makeRequestContext({ organizationId: null, membershipId: null }),
+          ),
+        );
+
+        expect(result).toBe(true);
+        expect(harness.queries[0].sql).toContain('platform_role_assignments');
+        expect(harness.queries[0].sql).toContain('role_permissions');
+        expect(harness.queries[0].sql).toContain("p.scope_kind = 'platform'");
+      });
+
+      it('refuse et audite une permission plateforme absente', async () => {
+        harness.respondWith([]);
+        harness.respondWith([]);
+
+        await expect(
+          guard.canActivate(
+            makeContext(
+              makeRequestContext({ organizationId: null, membershipId: null }),
+            ),
+          ),
+        ).rejects.toThrow(ForbiddenException);
+
+        expect(
+          harness.queries.some((query) =>
+            query.sql.includes('INSERT INTO audit_events'),
+          ),
+        ).toBe(true);
+      });
     });
 
-    it('skip si organizationId=null', async () => {
-      const result = await guard.canActivate(
-        makeContext(makeRequestContext({ organizationId: null })),
-      );
+    it('refuse si membershipId=null', async () => {
+      harness.respondWith([]);
 
-      expect(result).toBe(true);
-      expect(harness.runner.run).not.toHaveBeenCalled();
+      await expect(
+        guard.canActivate(
+          makeContext(makeRequestContext({ membershipId: null })),
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(harness.queries[0].sql).toContain('INSERT INTO audit_events');
     });
 
-    it('skip si userId=null', async () => {
-      const result = await guard.canActivate(
-        makeContext(makeRequestContext({ userId: null })),
-      );
+    it('refuse si organizationId=null', async () => {
+      harness.respondWith([]);
 
-      expect(result).toBe(true);
+      await expect(
+        guard.canActivate(
+          makeContext(makeRequestContext({ organizationId: null })),
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(harness.queries[0].sql).toContain('INSERT INTO audit_events');
+    });
+
+    it('refuse si userId=null', async () => {
+      await expect(
+        guard.canActivate(makeContext(makeRequestContext({ userId: null }))),
+      ).rejects.toThrow(ForbiddenException);
       expect(harness.runner.run).not.toHaveBeenCalled();
     });
   });

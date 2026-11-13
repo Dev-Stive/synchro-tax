@@ -50,73 +50,73 @@ colors:
   surface-variant: '#d3e4fe'
 typography:
   headline-xl:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 32px
     fontWeight: '700'
     lineHeight: 40px
     letterSpacing: -0.02em
   headline-xl-mobile:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 26px
     fontWeight: '700'
     lineHeight: 34px
     letterSpacing: -0.015em
   headline-lg:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 24px
     fontWeight: '600'
     lineHeight: 32px
     letterSpacing: -0.015em
   headline-md:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 20px
     fontWeight: '600'
     lineHeight: 28px
     letterSpacing: -0.01em
   headline-sm:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 16px
     fontWeight: '600'
     lineHeight: 24px
     letterSpacing: -0.005em
   body-lg:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 16px
     fontWeight: '400'
     lineHeight: 24px
     letterSpacing: 0em
   body-md:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 14px
     fontWeight: '400'
     lineHeight: 20px
     letterSpacing: 0em
   body-sm:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 13px
     fontWeight: '400'
     lineHeight: 18px
     letterSpacing: 0em
   label-md:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 13px
     fontWeight: '500'
     lineHeight: 16px
     letterSpacing: 0.01em
   label-sm:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 11px
     fontWeight: '600'
     lineHeight: 14px
     letterSpacing: 0.04em
   tabular-numeric-lg:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 24px
     fontWeight: '600'
     lineHeight: 32px
     letterSpacing: -0.01em
   tabular-numeric-md:
-    fontFamily: Inter
+    fontFamily: Manrope
     fontSize: 14px
     fontWeight: '500'
     lineHeight: 20px
@@ -164,7 +164,7 @@ Color is deployed with deliberate restraint to maintain visual hierarchy across 
 
 ## Typography
 
-The typographic hierarchy uses Inter uniformly across headlines, body copy, and UI controls. Standardize all numeric and financial figures with OpenType tabular lining features (`tnum`, `zero`) to ensure currency ledgers (FCFA, XAF, USD) align vertically down columns without horizontal shift.
+The typographic hierarchy uses Manrope uniformly across headlines, body copy, and UI controls. Standardize all numeric and financial figures with OpenType tabular lining features (`tnum`, `zero`) to ensure currency ledgers (FCFA, XAF, USD) align vertically down columns without horizontal shift.
 
 - **Headlines:** Set with tightened letter tracking and semi-bold weights for rapid executive scanning.
 - **Body:** Standardized at 14px for general application views and 13px for dense data tables, preserving legibility while maximizing visible information.

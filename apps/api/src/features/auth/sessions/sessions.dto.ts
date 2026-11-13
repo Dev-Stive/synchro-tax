@@ -151,11 +151,11 @@ export const RevokeSessionSchema = z
 export type RevokeSessionDto = z.infer<typeof RevokeSessionSchema>;
 
 /**
- * Sélection de l'organisation active pour la session courante.
+ * Sélection ou désélection de l'organisation active pour la session courante.
  */
 export const SetCurrentOrganizationSchema = z
   .object({
-    organizationId: z.uuid(),
+    organizationId: z.uuid().nullable(),
   })
   .strict();
 
@@ -369,11 +369,14 @@ export class RevokeSessionRequest {
 
 export class SetCurrentOrganizationRequest {
   @ApiProperty({
-    description: 'UUID de l’organisation à associer à la session courante.',
+    description:
+      'UUID de l’organisation à associer à la session courante, ou null ' +
+      'pour désassocier toute organisation.',
     format: 'uuid',
+    nullable: true,
     example: '11111111-1111-4111-8111-111111111111',
   })
-  organizationId!: string;
+  organizationId!: string | null;
 }
 
 /**

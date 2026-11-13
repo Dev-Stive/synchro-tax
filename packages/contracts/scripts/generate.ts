@@ -461,7 +461,7 @@ for (const [controller, list] of opsByController) {
   out.push('');
 }
 
-const content = out.join('\n');
+const content = `${out.join('\n').trimEnd()}\n`;
 
 // ─────────────────────────────────────────────────────────────
 // 5. Écriture OU vérification

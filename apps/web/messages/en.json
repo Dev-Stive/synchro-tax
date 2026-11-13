@@ -15,6 +15,7 @@
     "stepForm": {
       "overallLabel": "Step-by-step wizard",
       "stepOf": "Step {current} of {total}",
+      "requiredFieldsLegend": "Required fields",
       "back": "Back",
       "next": "Continue",
       "finish": "Finish",
@@ -185,7 +186,114 @@
     "profile": "My profile",
     "signIn": "Sign in",
     "signOut": "Sign out",
-    "register": "Create an account"
+    "register": "Create an account",
+    "sidebar": {
+      "dashboard": "Dashboard",
+      "reports": "Reports",
+      "sections": {
+        "operations": "Operations",
+        "management": "Management",
+        "marketplace": "Marketplace",
+        "organization": "Organization",
+        "administration": "Administration",
+        "personal": "Personal space",
+        "security": "Security & privacy"
+      },
+      "accounting": "Accounting",
+      "entries": "Entries",
+      "categories": "Categories",
+      "businessParties": "Business parties",
+      "periods": "Periods",
+      "invoicing": "Invoicing",
+      "invoices": "Invoices",
+      "declarations": "Tax declarations",
+      "cases": "Cases",
+      "payments": "Payments",
+      "marketplaceHome": "Marketplace home",
+      "catalog": "Catalog",
+      "products": "Items",
+      "documents": "Documents",
+      "treasury": "Treasury",
+      "ledger": "General ledger",
+      "payroll": "Payroll",
+      "countries": "Countries",
+      "currencies": "Currencies",
+      "locales": "Languages",
+      "exchangeRates": "Exchange rates",
+      "identifierSchemes": "Identifier schemes",
+      "taxAuthorities": "Tax authorities",
+      "taxCentres": "Tax offices",
+      "permissions": "Permissions",
+      "rolePermissions": "Role permissions",
+      "platformRoleAssignments": "Platform role assignments",
+      "taxRules": "Tax rules",
+      "taxRuleSets": "Tax rule sets",
+      "taxObligationTypes": "Tax obligation types",
+      "taxRuleTestCases": "Tax rule test cases",
+      "integrationProviders": "Integration providers",
+      "integrationCapabilityTypes": "Integration capability types",
+      "appListings": "App listings",
+      "appPlans": "App plans",
+      "appVersions": "App versions",
+      "appCredentials": "App credentials",
+      "apiScopes": "API scopes",
+      "webhookTopics": "Webhook topics",
+      "apiRateLimitPolicies": "API rate limits",
+      "supportTickets": "Support tickets",
+      "supportTicketMessages": "Ticket messages",
+      "auditEvents": "Audit events",
+      "retentionPolicies": "Retention policies",
+      "accountPlans": "Account plans",
+      "paymentProviders": "Payment providers",
+      "messageTemplates": "Message templates",
+      "settings": "Settings",
+      "overview": "Overview",
+      "members": "Members",
+      "roles": "Roles",
+      "identifiers": "Identifiers",
+      "branding": "Branding",
+      "users": "Users",
+      "organizations": "Organizations",
+      "accessControl": "Access control",
+      "reference": "Reference data",
+      "tax": "Tax",
+      "integrations": "Integrations",
+      "applications": "Applications",
+      "support": "Support",
+      "compliance": "Compliance",
+      "notifications": "Notifications",
+      "documentation": "Documentation",
+      "whatsNew": "What's new",
+      "feedback": "Feedback",
+      "account": "Account",
+      "personalSpace": "My space",
+      "personalSpaceDescription": "Manage your profile, preferences, and account security.",
+      "backToOrganization": "Back to organization",
+      "profile": "Profile",
+      "profileDescription": "Review your personal details and contact information.",
+      "security": "Security",
+      "securityDescription": "Protect your account and manage sign-in methods.",
+      "preferences": "Preferences",
+      "preferencesDescription": "Adjust your language, appearance, and account preferences.",
+      "sessionsDescription": "Review devices and sessions currently signed in to your account.",
+      "devices": "Devices",
+      "devicesDescription": "Manage devices associated with your account.",
+      "notificationsDescription": "Review notifications and important updates.",
+      "notificationPreferences": "Notification preferences",
+      "mfaFactors": "Multi-factor authentication",
+      "privacyDescription": "Review your privacy consents and account data choices.",
+      "dataRequests": "Data requests",
+      "connectedAccounts": "Connected accounts",
+      "accountsDescription": "Manage external sign-in providers linked to your account.",
+      "email": "Email address",
+      "phone": "Phone number",
+      "password": "Password",
+      "extensionPoints": "Extension points",
+      "taxRegimes": "Tax regimes",
+      "sessions": "Sessions",
+      "consents": "Consents",
+      "toggleGroup": "Expand or collapse {title}"
+    }
   },
   "admin": {
     "dashboard": {
@@ -837,6 +945,26 @@
   },
   "organizations": {
     "selectOrganization": "Open {organization}’s workspace",
+    "switchProgress": {
+      "eyebrow": "Navigation",
+      "title": "Getting your space ready",
+      "leavingTitle": "Returning to your organizations",
+      "leavingDescription": "We’re closing this workspace and refreshing your list.",
+      "steps": {
+        "preparing": {
+          "title": "Getting ready",
+          "description": "We’re preparing the page you selected."
+        },
+        "session": {
+          "title": "Updating",
+          "description": "We’re refreshing your workspace."
+        },
+        "opening": {
+          "title": "Opening",
+          "description": "Just a moment, your page is on its way."
+        }
+      }
+    },
     "viewer": {
       "sectionLabel": "Organization list",
       "viewGroupLabel": "Organization display mode",
@@ -872,11 +1000,72 @@
       "ctaCreateAria": "Create a new organization",
       "ctaCreate": "Create an organization"
     },
+    "marketplaceActivation": {
+      "eyebrow": "Marketplace storefront",
+      "promoTitle": "Help people discover your organization",
+      "promoDescription": "Present your organization and products in a public storefront, then choose an address that represents your business.",
+      "openActivation": "Set up my storefront",
+      "dismissForSession": "Hide for this session",
+      "featureCount": "{current} of {total}",
+      "previousFeature": "Previous feature",
+      "nextFeature": "Next feature",
+      "features": {
+        "catalog": {
+          "title": "A catalog that feels like yours",
+          "description": "Showcase your products and services in a clear space for potential customers."
+        },
+        "discoverability": {
+          "title": "A storefront that is easy to find",
+          "description": "Share a simple public address to help people discover your organization."
+        },
+        "contact": {
+          "title": "Make it easier to connect",
+          "description": "Help visitors learn about your work and find a way to contact you."
+        }
+      },
+      "dialogTitle": "Publish your storefront",
+      "dialogDescription": "Prepare a public page to introduce your organization and its products. You can manage it later in Marketplace settings.",
+      "loading": "Loading organization details…",
+      "stepProfile": {
+        "title": "Review your presentation",
+        "description": "Your saved organization details will be used to introduce your business."
+      },
+      "stepSlug": {
+        "title": "Choose your address",
+        "description": "Visitors will use this public address to find your storefront."
+      },
+      "stepPublish": {
+        "title": "Publish when you are ready",
+        "description": "Your storefront will be public. You can unpublish it from its settings."
+      },
+      "slugLabel": "Public address",
+      "slugPlaceholder": "my-organization",
+      "slugHint": "Use 3–62 lowercase letters, numbers, or hyphens. Example: guc.cm/my-organization.",
+      "permissionRequired": "Your role cannot publish this storefront. Ask an organization administrator for access.",
+      "publish": "Publish my storefront",
+      "publishing": "Publishing…",
+      "cancel": "Cancel",
+      "errors": {
+        "missingOrganization": "No organization is selected.",
+        "invalidSlug": "Enter a valid public address."
+      },
+      "homeTitle": "Your Marketplace storefront",
+      "homePublishedDescription": "Your organization is visible on the Marketplace. Use these shortcuts to manage your catalog and public profile.",
+      "homeUnpublishedDescription": "Prepare your organization’s public storefront and manage its presentation from here.",
+      "published": "Storefront published",
+      "notPublished": "Storefront not published",
+      "settingsLink": "Storefront settings",
+      "homeSetupTitle": "Your storefront is not published yet",
+      "homeSetupDescription": "Set its public address and review your organization details before publishing.",
+      "publicAddress": "Public address: {slug}.guc.cm"
+    },
     "dashboard": {
       "eyebrow": "Workspace",
       "subtitle": "{count, plural, =0 {No organizations} =1 {1 accessible organization} other {# accessible organizations}}",
       "initialLoading": "Loading your workspaces…",
       "initialLoadingDescription": "We’re checking your access and preparing your dashboard.",
+      "returningToOrganizations": "Returning to your organizations",
+      "returningToOrganizationsDescription": "We’re updating your session before showing the list.",
       "longLoading": "This is taking longer than expected",
       "retryingConnection": "We’re automatically trying to reach the service again. Keep this page open while we retry.",
       "connectionHint": "Check your internet connection and try again. If the problem continues, the service may be temporarily unavailable.",
@@ -884,6 +1073,10 @@
       "loadErrorDescription": "We couldn’t reach the service right now. Check your connection, then try again.",
       "retryLoad": "Try again",
       "retrying": "Trying again…",
+      "portalAccessError": {
+        "title": "Organization space unavailable",
+        "description": "This portal is not available right now. Choose an organization from the list to open a workspace you can access."
+      },
       "stats": {
         "total": "Total",
         "staff": "Internal",
@@ -902,14 +1095,48 @@
       "searchClear": "Clear search",
       "activity": {
         "title": "Activity",
-        "joinedOrg": "Joined {name}",
         "eyebrow": "Recent activity",
-        "description": "History of your workspace access."
+        "description": "Recent events across all your organizations.",
+        "actorTypes": {
+          "user": "Member",
+          "system": "System",
+          "support": "Support",
+          "app": "Application"
+        }
+      },
+      "groupDescriptions": {
+        "staff": "You are a member of these organizations’ teams.",
+        "customer": "You access these organizations as a customer.",
+        "supplier": "You work with these organizations as a supplier."
       },
       "accessEyebrow": "Your workspaces",
       "moreOrganizations": "+ {count} more",
       "workspaceAccess": "Accessible workspace",
+      "discover": {
+        "eyebrow": "Discover",
+        "title": "Organizations moving their industries forward",
+        "description": "Illustrative examples, separate from your accessible organizations.",
+        "sectors": {
+          "commerce": "Commerce",
+          "agriculture": "Agriculture",
+          "services": "Services",
+          "logistics": "Logistics",
+          "finance": "Finance"
+        }
+      },
       "card": {
+        "verificationProgress": {
+          "title": "Profile completion",
+          "completed": "Completed items",
+          "missing": "Still needed",
+          "fields": {
+            "sector": "Business sector",
+            "location": "City or region",
+            "address": "Address",
+            "contact": "Contact details",
+            "logo": "Logo"
+          }
+        },
         "country": "Country",
         "joined": "Access since",
         "sector": "Sector",
@@ -929,6 +1156,9 @@
         "marketplace": "Marketplace profile",
         "publicProfile": "Public",
         "privateProfile": "Private",
+        "marketplacePublic": "Marketplace published",
+        "marketplacePrivate": "Marketplace not published",
+        "certifiedOrganization": "Certified",
         "declarationReview": "Declaration review",
         "fiscalStart": "Fiscal year starts",
         "verifiedAt": "Verified",
@@ -955,6 +1185,8 @@
     "create": "Create an organization",
     "workspaces": "Workspaces",
     "clientSpaces": "Client spaces",
+    "searchSwitcher": "Search a workspace…",
+    "allOrganizations": "All organizations",
     "createOrganization": "Create an organization",
     "members": "Members",
     "invitations": "Invitations",
@@ -964,7 +1196,15 @@
     "roles": {
       "staff": "Staff",
       "customer": "Customer",
-      "supplier": "Supplier"
+      "supplier": "Supplier",
+      "access": {
+        "org_owner": "Owner",
+        "org_admin": "Organization administrator",
+        "accountant": "Accountant",
+        "preparer": "Preparation staff",
+        "approver": "Approver",
+        "viewer": "Read-only"
+      }
     },
     "onboarding": {
       "features": {
@@ -994,6 +1234,42 @@
       "stepLabel": "Step {number}",
       "createTitle": "Create your organization",
       "createDescription": "These details create your workspace and its first fiscal year.",
+      "progress": {
+        "eyebrow": "Setting up your workspace",
+        "title": "Creating your organization",
+        "stepOf": "Step {current} of {total}",
+        "steps": {
+          "request": {
+            "title": "Prepare the request",
+            "description": "We’re securing and preparing your details before sending them."
+          },
+          "server": {
+            "title": "Create the organization",
+            "description": "The server creates the organization, activates your owner access, and prepares its fiscal year."
+          },
+          "session": {
+            "title": "Refresh your session",
+            "description": "We’re linking your session to this workspace and loading your permissions."
+          },
+          "ready": {
+            "title": "Open your workspace",
+            "description": "Creation is complete. We’re taking you to your dashboard."
+          }
+        }
+      },
+      "success": {
+        "verifying": "Verifying the creation confirmation…",
+        "eyebrow": "Setup complete",
+        "title": "Your organization is ready",
+        "description": "{name} is ready to use. Your owner access and permissions are active.",
+        "organizationLabel": "Organization",
+        "accessLabel": "Your access",
+        "ownerRole": "Owner",
+        "redirecting": "Taking you to your workspace in {seconds}s…",
+        "openWorkspace": "Open my workspace",
+        "backToOrganizations": "View my organizations",
+        "selectionWarning": "The organization was created, but the active workspace could not be saved to your session. You can open it below."
+      },
       "restoringDraft": "Restoring your progress…",
       "restoringDraftSubtitle": "We’re retrieving the details and images saved in this session.",
       "creating": "Creating your organization…",
@@ -1189,7 +1465,7 @@
       "accentColorExample": "#10B981",
       "fontFamilyHelp": "The selected font is used for typography throughout the workspace. Only fonts offered in the list can be selected.",
       "fontFamilyHint": "Choose a font from the available options.",
-      "fontFamilyExample": "Inter",
+      "fontFamilyExample": "Manrope",
       "borderRadiusHelp": "This setting controls the corner rounding of interface elements. Choose none, sm, md, lg, or full, or keep the default.",
       "borderRadiusHint": "Set the corner rounding for the interface.",
       "borderRadiusExample": "Medium rounding (md)",
@@ -1200,6 +1476,25 @@
       "requireDeclarationReviewExample": "Enabled: approval by another member",
       "locationStep": "Location",
       "locationStepDescription": "Enter the country and physical address of the organization.",
+      "fiscalStep": "Tax registration",
+      "fiscalStepDescription": "Choose the tax authority for the selected country and, if listed, your active tax centre.",
+      "taxAuthorityLabel": "Competent tax authority",
+      "taxAuthorityDescription": "The authority must belong to the selected country. This registration is optional.",
+      "taxAuthorityPlaceholder": "Select a tax authority",
+      "taxAuthoritiesLoading": "Loading tax authorities…",
+      "taxAuthoritiesLoadError": "Tax authorities could not be loaded. Try again.",
+      "taxAuthoritiesEmpty": "No tax authority is listed for this country.",
+      "taxCentreLabel": "Tax registration centre",
+      "taxCentreDescription": "Only active centres belonging to the selected authority are offered.",
+      "taxCentrePlaceholder": "Select a tax centre",
+      "taxCentreSelectAuthority": "Select a tax authority first",
+      "taxCentreSearchPlaceholder": "Search tax centres…",
+      "taxCentreNoSearchResults": "No tax centres match your search.",
+      "taxCentreRequiresAuthority": "Select a tax authority before its centre.",
+      "taxCentresLoading": "Loading active tax centres…",
+      "taxCentresLoadError": "Tax centres could not be loaded. Try again.",
+      "taxCentresEmpty": "No active tax centre is listed for this authority.",
+      "taxOptionalChoice": "Do not specify",
       "imagesStep": "Images",
       "imagesStepDescription": "Add the organization’s logo, cover image, and sign-in image.",
       "appearanceStep": "Appearance",

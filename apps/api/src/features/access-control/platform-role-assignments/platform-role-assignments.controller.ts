@@ -13,12 +13,9 @@
  *      - C'est le pattern cohérent avec `platform/users` et
  *        `platform/organizations`.
  *
- * ⚠️ **`PermissionsGuard` est no-op** — le path
- *    `/v1/access/platform-roles/*` ne porte pas `:organizationId`
- *    → `ctx.membershipId = null` → `PermissionsGuard` court-circuite.
- *    Les `@RequirePermission('platform.manage_users')` posés sur les
- *    écritures sont **documentaires** (OpenAPI + futur refactor).
- *    L'enforcement réel = `PlatformRoleGuard` (local).
+ * ⚠️ Toutes les routes exigent `platform.manage_users` via
+ *    `PermissionsGuard`, en plus du rôle actif contrôlé par
+ *    `PlatformRoleGuard`.
  *
  * ⚠️ **Deux collaborateurs injectés** :
  *      - `PlatformRoleAssignmentsService` → GET / DELETE (lecture +
@@ -110,6 +107,7 @@ import { PlatformRoleAssignmentsService } from './platform-role-assignments.serv
  */
 @ApiTags('access/platform-roles')
 @ApiCookieAuth('sessionCookie')
+@RequirePermission('platform.manage_users')
 @Controller('access/platform-roles')
 export class PlatformRoleAssignmentsController {
   constructor(

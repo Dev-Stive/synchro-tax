@@ -58,6 +58,36 @@ describe('organization image URL validation', () => {
     });
   });
 
+  describe('organization tax registration', () => {
+    const taxAuthorityId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const taxCentreId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const baseInput = {
+      kind: 'legal_entity' as const,
+      legalName: 'Organisation test',
+      countryCode: 'CM',
+      baseCurrency: 'XAF',
+    };
+
+    it('accepts fiscal authority and centre identifiers at creation', () => {
+      expect(
+        CreateOrganizationSchema.safeParse({
+          ...baseInput,
+          taxAuthorityId,
+          taxCentreId,
+        }).success,
+      ).toBe(true);
+    });
+
+    it('rejects a tax centre without its authority', () => {
+      expect(
+        CreateOrganizationSchema.safeParse({
+          ...baseInput,
+          taxCentreId,
+        }).success,
+      ).toBe(false);
+    });
+  });
+
   it('rejects loopback URLs outside the public Supabase Storage bucket', () => {
     expect(
       UpdateOrganizationBrandingSchema.safeParse({

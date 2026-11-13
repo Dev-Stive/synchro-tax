@@ -668,11 +668,11 @@ function CommandMenuDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(82dvh,44rem)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-xl p-0 text-sm sm:max-w-2xl">
+      <DialogContent className="border-border/70 bg-popover ring-foreground/5 max-h-[min(82dvh,44rem)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0 text-sm shadow-2xl ring-1 sm:max-w-2xl">
         <DialogTitle className="sr-only">Menu de commandes</DialogTitle>
-        <div className="border-border/60 bg-muted/15 flex min-h-16 items-center gap-4 border-b px-4 py-3 pr-12 sm:px-6 sm:py-4">
+        <div className="border-border/60 bg-linear-to-r from-primary/10 via-background to-background flex min-h-16 items-center gap-4 border-b px-4 py-3 pr-12 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+            <span className="bg-primary text-primary-foreground flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm">
               <HugeiconsIcon icon={Search01Icon} className="size-4" aria-hidden />
             </span>
             <div className="min-w-0">
@@ -684,13 +684,13 @@ function CommandMenuDialog({
           </div>
         </div>
         <Command className="min-h-0 rounded-none p-0">
-          <div className="border-border/60 border-b px-3 py-2 sm:px-4">
+          <div className="border-border/60 bg-muted/20 border-b px-3 py-3 sm:px-4">
             <CommandInput
               placeholder="Rechercher une page, une action, une organisation…"
-              className="h-10 px-3 text-sm sm:text-base"
+              className="border-border/70 bg-background placeholder:text-muted-foreground/80 h-11 rounded-lg border px-3 text-sm shadow-sm sm:text-base"
             />
           </div>
-          <CommandList className="max-h-[min(58dvh,34rem)] min-h-0 overflow-y-auto px-3 pb-3 sm:px-4">
+          <CommandList className="max-h-[min(58dvh,34rem)] min-h-0 overflow-y-auto px-3 py-2 sm:px-4">
             <CommandEmpty className="flex min-h-40 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
               <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-xl">
                 <HugeiconsIcon icon={Search01Icon} className="size-5" aria-hidden />
@@ -716,20 +716,20 @@ function CommandMenuDialog({
                         ' ',
                       )}
                       onSelect={() => handleSelect(item)}
-                      className="data-[selected=true]:bg-muted/65 data-[selected=true]:text-foreground flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 transition-colors"
+                      className="data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[selected=true]:border-primary/15 group flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 transition-colors"
                     >
                       <div
-                        className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg"
+                        className="bg-primary/10 text-primary group-data-[selected=true]:bg-primary group-data-[selected=true]:text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors"
                         aria-hidden
                       >
                         <HugeiconsIcon icon={item.icon} className="size-4" />
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-foreground truncate text-sm font-medium">
+                        <span className="text-foreground group-data-[selected=true]:text-accent-foreground truncate text-sm font-medium">
                           {item.label}
                         </span>
                         {item.description && (
-                          <span className="text-muted-foreground line-clamp-1 text-xs">
+                          <span className="text-muted-foreground group-data-[selected=true]:text-accent-foreground/75 line-clamp-1 text-xs">
                             {item.description}
                           </span>
                         )}
@@ -752,19 +752,19 @@ function CommandMenuDialog({
             ))}
           </CommandList>
         </Command>
-        <div className="border-border/60 bg-muted/15 text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-2.5 text-xs sm:px-5">
+        <div className="border-border/60 bg-muted/25 text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-3 text-xs sm:px-5">
           <span className="hidden sm:inline">
             Utilisez les flèches pour parcourir les résultats.
           </span>
           <span className="flex items-center gap-3 sm:ms-auto">
             <span>
-              <kbd className="border-border bg-background rounded border px-1 py-0.5 font-mono">
+              <kbd className="border-border bg-background text-foreground rounded-md border px-1.5 py-0.5 font-mono shadow-sm">
                 ↵
               </kbd>{' '}
               ouvrir
             </span>
             <span>
-              <kbd className="border-border bg-background rounded border px-1 py-0.5 font-mono">
+              <kbd className="border-border bg-background text-foreground rounded-md border px-1.5 py-0.5 font-mono shadow-sm">
                 Esc
               </kbd>{' '}
               fermer

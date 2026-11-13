@@ -37,7 +37,7 @@
  * Migrations d'origine :
  *   - `0003_organizations_access` (memberships)
  *   - `0024_organization_marketplace` (business_parties.user_id + slug +
- *     logo_url)
+ *     logo_url + cover_url)
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -87,6 +87,29 @@ export const MyOrganizationKindSchema = z.enum(MY_ORGANIZATION_KINDS);
 // ══════════════════════════════════════════════════════════════════════════════
 // CLASSES OPENAPI — RÉPONSES
 // ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Synthèse serveur des éléments de profil nécessaires au dossier
+ * de vérification.
+ */
+export class MyOrganizationVerificationProgressDto {
+  @ApiProperty({ minimum: 0, maximum: 100, example: 60 })
+  percentage!: number;
+
+  @ApiProperty({ minimum: 0, example: 3 })
+  completedCount!: number;
+
+  @ApiProperty({ minimum: 1, example: 5 })
+  totalCount!: number;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Codes des éléments manquants : `sector`, `location`, `address`, `contact`, `logo`.',
+    example: ['address', 'contact'],
+  })
+  missingFields!: string[];
+}
 
 /**
  * Détails de profil de l'organisation.
@@ -194,11 +217,28 @@ export class MyOrganizationDetailsDto {
    */
   @ApiProperty({
     description:
-      'État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.',
+      'Statut faisant foi pour la vérification officielle : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`. `verificationProgress` décrit uniquement la complétude des champs du profil.',
     enum: VERIFICATION_STATUSES,
     example: 'verified',
   })
   verificationStatus!: VerificationStatus;
+
+  /**
+   * Progression calculée du dossier de profil nécessaire à la vérification.
+   * Les champs manquants sont des codes destinés à être traduits par le client.
+   */
+  @ApiProperty({
+    description:
+      'Complétude des champs du profil calculée côté serveur. Un profil à 100 % ne signifie pas que l’organisation est vérifiée : le statut officiel est `verificationStatus`. Les codes `missingFields` sont destinés à être traduits par le client.',
+    type: MyOrganizationVerificationProgressDto,
+    example: {
+      percentage: 60,
+      completedCount: 3,
+      totalCount: 5,
+      missingFields: ['address', 'contact'],
+    },
+  })
+  verificationProgress!: MyOrganizationVerificationProgressDto;
 
   /**
    * Date de validation de l'organisation en UTC au format ISO 8601.
@@ -626,6 +666,18 @@ export class MyOrganizationItemDto {
   })
   logoUrl!: string | null;
 
+  /**
+   * URL HTTPS de l'image de couverture de l'organisation (branding 0024).
+   */
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      "URL HTTPS de l'image de couverture de l'organisation. `null` si aucune couverture n'est configurée.",
+    nullable: true,
+    format: 'uri',
+  })
+  coverUrl!: string | null;
+
   @ApiProperty({
     description:
       "Code pays ISO 3166-1 alpha-2 de l'organisation (pour afficher " +
@@ -710,6 +762,40 @@ export class MyOrganizationItemDto {
 }
 
 /**
+ * Événement récent d'une organisation accessible, rendu uniquement si
+ * l'utilisateur possède la permission `audit.read` pour cette organisation.
+ * Les métadonnées, adresses IP et identifiants des acteurs ne sont pas exposés.
+ */
+export class MyOrganizationActivityEventDto {
+  @ApiProperty({
+    description: "Identifiant de l'événement d'audit.",
+    example: '42',
+  })
+  id!: string;
+
+  @ApiProperty({ description: "Nom d'affichage de l'organisation concernée." })
+  organizationName!: string;
+
+  @ApiProperty({
+    description: "Action métier enregistrée dans le journal d'audit.",
+    example: 'invitations.create',
+  })
+  action!: string;
+
+  @ApiProperty({
+    description: "Type d'acteur (`user`, `system`, `support` ou `app`).",
+    example: 'user',
+  })
+  actorType!: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: "Date de l'événement en UTC.",
+  })
+  occurredAt!: string;
+}
+
+/**
  * Réponse de `GET /v1/me/organizations`.
  *
  * Liste non paginée (un compte humain a rarement > 50 orgs — au-delà,
@@ -730,4 +816,11 @@ export class ListMyOrganizationsResponseDto {
     type: [MyOrganizationItemDto],
   })
   items!: MyOrganizationItemDto[];
+
+  @ApiProperty({
+    type: [MyOrganizationActivityEventDto],
+    description:
+      "Activité récente de toutes les organisations accessibles où l'utilisateur possède `audit.read`, sans restriction aux actions effectuées par le compte courant.",
+  })
+  recentActivity!: MyOrganizationActivityEventDto[];
 }

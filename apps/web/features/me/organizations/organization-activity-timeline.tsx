@@ -1,23 +1,11 @@
 /**
- * Rôle : **Frise des rattachements récents** — présente les derniers
- * accès organisationnels sous forme de timeline verticale compacte.
- *
- * **Source de vérité** — strictement les champs exposés par
- * `GET /v1/me/organizations` :
- *   - `organization.joinedAt` (date ISO)
- *   - `organization.displayName`
- *   - `organization.kind`
- *
- * Le composant **ne prétend pas** présenter des événements d'audit.
- * Ce sont des rattachements réels avec leur date — pas des actions
- * d'utilisateurs. Pour les vrais événements d'audit (création, mise
- * à jour, suppression), le composant commun `<AuditTimeline>` sera
- * raccordé séparément quand un endpoint `/v1/audit` existera.
+ * Rôle : frise des événements d'audit récents des organisations accessibles.
+ * Le backend ne fournit que les événements autorisés par `audit.read`.
  *
  * **Composition** :
- *   - Titre + description en eyebrow (aligné avec l'empty state).
- *   - `<ol>` de max 5 événements, triés `joinedAt DESC` (plus récent
- *     en premier).
+ *   - Titre + description en eyebrow.
+ *   - `<ol>` des huit événements les plus récents, triés par date
+ *     d'audit décroissante.
  *   - Marker double couche : halo `bg-primary/15` + dot
  *     `bg-primary size-1.5` — visuellement plus premium qu'un dot
  *     seul.
@@ -25,31 +13,27 @@
  *   - Timestamp relatif via `<DateDisplay variant="relative" />`
  *     (component commun).
  *
- * ⚠️ **Filtre `joinedAt`** — les orgs sans `joinedAt` sont écartées
- *    (`Boolean(organization.joinedAt)`). Le DTO le fournit toujours
- *    mais on ne présuppose pas.
- *
- * ⚠️ **Limite 5** — au-delà, la frise devient trop longue sur un
+ * ⚠️ **Limite 8** — au-delà, la frise devient trop longue sur un
  *    dashboard non-scrollable. Pour voir l'historique complet, un
  *    lien "Voir tout" pointera vers une page dédiée `/me/activity`
  *    (V2).
  *
- * ⚠️ **Sans organisation** — `recentOrganizations.length === 0` →
+ * ⚠️ **Sans événement** — `recentEvents.length === 0` →
  *    `return null` (pas de frise vide, cohérent avec le pattern
  *    "rien à afficher → rien").
 
- * ⚠️ **Classement stable** — en cas d'égalité `joinedAt` (rare mais
+ * ⚠️ **Classement stable** — en cas d'égalité `occurredAt` (rare mais
  *    possible), l'ordre d'insertion est conservé (sort stable JS).
  *    Pas besoin de tie-breaker sur `id`.
 
- * ⚠️ **Container** — `border-t` + marges responsives (`mx-5 sm:mx-8
- *    lg:mx-10`) alignées sur le dashboard header. Pas de fond, pas
- *    de shadow — s'inscrit dans le flux de la page.
+ * ⚠️ **Container responsive** — sous la liste sur mobile, en colonne
+ *    latérale avec une bordure verticale sur grand écran. Pas de fond,
+ *    pas de shadow — s'inscrit dans le flux de la page.
  *
  * Dépend de :
  *   - `next-intl` (`useLocale`, `useTranslations`)
  *   - `@/components/common/date-display` (`DateDisplay`)
- *   - `@/features/me/organizations/api` (`MyOrganization`)
+ *   - `@workspace/contracts` (`MyOrganizationActivityEventDto`)
  *   - `@/i18n/routing` (`Locale`)
  *
  * Utilisé par :
@@ -61,46 +45,59 @@
 import { useLocale, useTranslations } from 'next-intl';
 
 import { DateDisplay } from '@/components/common/date-display';
-import type { MyOrganization } from '@/features/me/organizations/api';
+import type { MyOrganizationActivityEventDto } from '@workspace/contracts';
 import type { Locale } from '@/i18n/routing';
 
 // ════════════════════════════════════════════════════════════════════════════
 // CONSTANTE
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Nombre maximum de rattachements affichés. */
-const MAX_VISIBLE = 5;
+/** Nombre maximum d'événements affichés. */
+const MAX_VISIBLE = 8;
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
 // ════════════════════════════════════════════════════════════════════════════
 
 interface OrganizationActivityTimelineProps {
-  /** Accès réels au workspace, avec leur date de rattachement API. */
-  organizations: MyOrganization[];
+  /** Événements accessibles selon les permissions effectives du compte. */
+  events: MyOrganizationActivityEventDto[];
 }
 
-export function OrganizationActivityTimeline({ organizations }: OrganizationActivityTimelineProps) {
+export function OrganizationActivityTimeline({ events }: OrganizationActivityTimelineProps) {
   const locale = useLocale();
   const t = useTranslations('organizations.dashboard.activity');
-  const tRoles = useTranslations('organizations.roles');
+  const actorLabel = (actorType: string) => {
+    switch (actorType) {
+      case 'user':
+        return t('actorTypes.user');
+      case 'system':
+        return t('actorTypes.system');
+      case 'support':
+        return t('actorTypes.support');
+      case 'app':
+        return t('actorTypes.app');
+      default:
+        return actorType;
+    }
+  };
 
-  const recentOrganizations = [...organizations]
-    .filter((organization) => Boolean(organization.joinedAt))
+  const recentEvents = [...events]
     .sort(
-      (first, second) => new Date(second.joinedAt).getTime() - new Date(first.joinedAt).getTime(),
+      (first, second) =>
+        new Date(second.occurredAt).getTime() - new Date(first.occurredAt).getTime(),
     )
     .slice(0, MAX_VISIBLE);
 
-  if (recentOrganizations.length === 0) return null;
+  if (recentEvents.length === 0) return null;
 
   return (
     <section
       aria-labelledby="organization-activity-title"
-      className="border-border/50 mx-5 mb-10 mt-2 border-t px-0 pt-6 sm:mx-8 lg:mx-10"
+      className="border-border/50 mb-8 border-t px-0 pt-6 lg:mb-0 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0"
     >
       {/* ── En-tête ──────────────────────────────────────────────── */}
-      <div className="mb-4 flex items-end justify-between gap-4">
+      <div className="mb-4">
         <div>
           <p className="text-primary text-[10px] font-semibold uppercase tracking-[0.16em]">
             {t('eyebrow')}
@@ -112,16 +109,16 @@ export function OrganizationActivityTimeline({ organizations }: OrganizationActi
             {t('title')}
           </h2>
         </div>
-        <p className="text-muted-foreground text-xs">{t('description')}</p>
+        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{t('description')}</p>
       </div>
 
       {/* ── Frise ────────────────────────────────────────────────── */}
       <ol className="max-w-3xl">
-        {recentOrganizations.map((organization, index) => {
-          const isLast = index === recentOrganizations.length - 1;
+        {recentEvents.map((event, index) => {
+          const isLast = index === recentEvents.length - 1;
           return (
             <li
-              key={`${organization.id}-${organization.kind}`}
+              key={`${event.id}-${event.organizationName}`}
               className="relative flex min-w-0 gap-3 py-3"
             >
               {/* Marker double couche (halo + dot) */}
@@ -137,14 +134,14 @@ export function OrganizationActivityTimeline({ organizations }: OrganizationActi
 
               {/* Contenu */}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
-                  {t('joinedOrg', { name: organization.displayName })}
-                </p>
+                <p className="truncate text-sm font-medium">{event.action.replace(/[._]/g, ' ')}</p>
                 <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 text-xs">
-                  <span>{tRoles(organization.kind)}</span>
+                  <span className="truncate">{event.organizationName}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{actorLabel(event.actorType)}</span>
                   <span aria-hidden="true">·</span>
                   <DateDisplay
-                    value={organization.joinedAt}
+                    value={event.occurredAt}
                     variant="relative"
                     locale={locale as Locale}
                     className="tabular-nums"

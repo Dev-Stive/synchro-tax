@@ -31,7 +31,20 @@ import { OrganizationDashboardLoader } from '@/features/me/organizations/organiz
 // TYPES
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Rend le dashboard avec les organisations de la session déjà chargée. */
-export default function DashboardOrganizationsPage() {
-  return <OrganizationDashboardLoader />;
+/**
+ * Rend le dashboard avec les organisations de la session déjà chargée et
+ * relaie l'éventuel message issu d'une redirection du portail.
+ *
+ * @param searchParams - Paramètres de requête résolus par Next.js.
+ * @returns Le sélecteur d'organisations.
+ */
+export default async function DashboardOrganizationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    portalError?: string | string[];
+  }>;
+}) {
+  const { portalError } = await searchParams;
+  return <OrganizationDashboardLoader portalAccessError={portalError === 'unavailable'} />;
 }

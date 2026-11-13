@@ -957,7 +957,7 @@ describe('OrganizationsRepository', () => {
         //         contactPhone, shortDescription, longDescription, logoUrl,
         //         coverUrl, loginHeroText, loginBackgroundUrl, theme,
         //         baseCurrency, createdBy, fiscalYearStartMonth,
-        //         requireDeclarationReview
+        //         requireDeclarationReview, taxAuthorityId, taxCentreId
         expect(params).toEqual([
           'legal_entity',
           'Acme SARL',
@@ -982,6 +982,31 @@ describe('OrganizationsRepository', () => {
           USER_ID,
           1, // défaut fiscalYearStartMonth
           false, // défaut requireDeclarationReview
+          null,
+          null,
+        ]);
+      });
+
+      it('persiste l’administration fiscale et le centre sélectionnés', async () => {
+        h.queryOne.mockResolvedValue(makeOrgRow());
+
+        await h.repo.create(makeAdminCtx(), {
+          kind: 'legal_entity',
+          legalName: 'Acme SARL',
+          countryCode: 'CM',
+          baseCurrency: 'XAF',
+          createdBy: USER_ID,
+          taxAuthorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          taxCentreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        });
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain(
+          'require_declaration_review, tax_authority_id, tax_centre_id',
+        );
+        expect(params.slice(-2)).toEqual([
+          'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
         ]);
       });
 
@@ -1047,6 +1072,8 @@ describe('OrganizationsRepository', () => {
           USER_ID,
           1,
           true,
+          null,
+          null,
         ]);
         expect(ctx).toEqual(makeAdminCtx());
       });

@@ -148,34 +148,11 @@ describe('ResolvePermissionsUseCase', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // Fallback plateforme
+  // Séparation plateforme
   // ──────────────────────────────────────────────────────────────────────
 
-  describe('fallback plateforme', () => {
-    it('org vide + platform non vide → Set platform', async () => {
-      // 1ère query (org) → vide
-      h.mockQuery.mockResolvedValueOnce({ rows: [] });
-      // 2ème query (platform) → permissions
-      h.mockQuery.mockResolvedValueOnce({
-        rows: [
-          { permission_code: 'platform.manage_users' },
-          { permission_code: 'platform.read_audit' },
-        ],
-      });
-
-      const result = await h.useCase.execute(ctx, {
-        userId: USER_ID,
-        organizationId: ORG_ID,
-      });
-
-      expect(result).toEqual(
-        new Set(['platform.manage_users', 'platform.read_audit']),
-      );
-      expect(h.runner.run).toHaveBeenCalledTimes(2);
-    });
-
-    it('org vide + platform vide → Set vide', async () => {
-      h.mockQuery.mockResolvedValueOnce({ rows: [] });
+  describe('séparation plateforme', () => {
+    it('permissions org vides → Set vide sans fallback plateforme', async () => {
       h.mockQuery.mockResolvedValueOnce({ rows: [] });
 
       const result = await h.useCase.execute(ctx, {
@@ -184,25 +161,35 @@ describe('ResolvePermissionsUseCase', () => {
       });
 
       expect(result.size).toBe(0);
-      expect(h.runner.run).toHaveBeenCalledTimes(2);
+      expect(h.runner.run).toHaveBeenCalledTimes(1);
     });
 
-    it('fallback SQL filtre scope_kind = platform + revoked_at IS NULL', async () => {
-      h.mockQuery.mockResolvedValueOnce({ rows: [] });
-      h.mockQuery.mockResolvedValueOnce({ rows: [] });
-
-      await h.useCase.execute(ctx, {
-        userId: USER_ID,
-        organizationId: ORG_ID,
+    it('executePlatform filtre les rôles et permissions au scope platform', async () => {
+      h.mockQuery.mockResolvedValueOnce({
+        rows: [
+          { permission_code: 'platform.manage_users' },
+          { permission_code: 'platform.read_audit' },
+        ],
       });
 
-      const [sql, params] = h.mockQuery.mock.calls[1];
+      const result = await h.useCase.executePlatform(ctx, USER_ID);
+      const [sql, params] = h.mockQuery.mock.calls[0];
+
+      expect(result).toEqual(
+        new Set(['platform.manage_users', 'platform.read_audit']),
+      );
       expect(sql).toContain('platform_role_assignments');
       expect(sql).toContain('role_permissions');
       expect(sql).toContain('permissions');
       expect(sql).toContain("scope_kind = 'platform'");
       expect(sql).toContain('revoked_at IS NULL');
       expect(params).toEqual([USER_ID]);
+    });
+
+    it('executePlatform conserve Set vide sans assignation active', async () => {
+      h.mockQuery.mockResolvedValueOnce({ rows: [] });
+
+      expect(await h.useCase.executePlatform(ctx, USER_ID)).toEqual(new Set());
     });
   });
 

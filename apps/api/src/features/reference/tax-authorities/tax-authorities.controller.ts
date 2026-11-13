@@ -5,8 +5,7 @@
  * ⚠️ **Table globale plateforme-managed** — pas d'`organization_id` :
  *    - **Lecture** : SessionGuard-only (aucune route `@Public()`).
  *    - **Écriture** : `PlatformRoleGuard` (local `@UseGuards`).
- *    - Pas de `@RequirePermission` — table plateforme (permissions
- *      no-op).
+ *    - Les écritures exigent `platform.manage_references`.
  *
  * ⚠️ **PK = `id` (UUID)** — contrairement aux 3 premiers référentiels
  *    (`code`-PK). Deux méthodes de lookup HTTP coexistent :
@@ -73,6 +72,7 @@ import {
   CurrentContext,
   type RequestContext,
 } from '../../../common/decorators/current-context.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
@@ -212,6 +212,7 @@ export class TaxAuthoritiesController {
 
   @Post()
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Créer une administration fiscale (admin plateforme)',
     description:
@@ -242,6 +243,7 @@ export class TaxAuthoritiesController {
 
   @Patch(':id')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Mettre à jour une administration fiscale (admin plateforme)',
     description:
@@ -273,6 +275,7 @@ export class TaxAuthoritiesController {
 
   @Delete(':id')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Supprimer une administration fiscale (admin plateforme)',

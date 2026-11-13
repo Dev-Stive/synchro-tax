@@ -1,23 +1,22 @@
 /**
  * Rôle : **Shell principal de l'app** — wrapper qui assemble
- * `<CommandMenu>` (provider Cmd+K) → `<SidebarProvider>` contenant le
- * header supérieur, puis la rangée `<AppSidebar>` + `<SidebarInset>`.
+ * `<CommandMenu>` (provider Cmd+K) → `<SidebarProvider>` contenant la
+ * sidebar pleine hauteur (sauf sur la sélection et la création
+ * d’organisations) et la zone de contenu avec son header.
  *
  * **Structure** :
  *
  *   ```
  *   <CommandMenu>                        (Cmd+K global)
  *     <SidebarProvider>
- *       <AppHeader />                    (pleine largeur en haut)
- *       <div className="flex flex-1">
- *         <AppSidebar variant="inset" /> (sans logo)
- *         <SidebarInset>                 (unique landmark de page)
+ *       [<AppSidebar variant="sidebar" />] (sauf sélection/création d’organisation)
+ *       <SidebarInset>                   (unique landmark de page)
+ *         <AppHeader />                  (logo à la place du trigger sur ces pages)
  *           <div className="flex flex-1 flex-col overflow-y-auto">
  *             {children}
  *           </div>
  *           <AppFooter />
  *         </SidebarInset>
- *       </div>
  *     </SidebarProvider>
  *   </CommandMenu>
  *   ```
@@ -32,15 +31,10 @@
  *    - Le Sheet mobile ne fonctionne pas ;
  *    - Le state `collapsed` est perdu.
  *
- * ⚠️ **Header au-dessus de la navigation** — le header est enfant du
- *    `SidebarProvider` pour que son `SidebarTrigger` ait accès au contexte,
- *    mais reste au-dessus de la rangée sidebar/contenu. La sidebar démarre
- *    sous le header et n'affiche pas un second logo. Les classes de
- *    position s'adaptent à la hauteur `default` ou `compact`.
- *
- * ⚠️ **`variant="inset"` de la sidebar** — sidebar flottante avec
- *    coins arrondis. Le `<SidebarProvider>` gère automatiquement :
- *    desktop fixe, mobile en Sheet overlay.
+ * ⚠️ **Sidebar pleine hauteur** — lorsqu'elle est rendue, la navigation
+ *    occupe toute la hauteur du shell. Elle est absente sur les pages
+ *    de sélection et de création d’organisation, où le logo remplace
+ *    le trigger dans l’en-tête.
  *
  * ⚠️ **Un seul landmark `<main>`** — `SidebarInset` porte le landmark ;
  *    le conteneur interne de défilement est un `<div>`.
@@ -84,17 +78,18 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Calculator, LayoutDashboard, Receipt } from 'lucide-react';
+import { Calculator, LayoutDashboard, Receipt, ShieldCheck, UserRound } from 'lucide-react';
 
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@workspace/ui/components/sidebar';
+import { SidebarInset, SidebarProvider } from '@workspace/ui/components/sidebar';
 import { cn } from '@workspace/ui/lib/utils';
 
 import { AppFooter } from '@/components/layout/app-footer';
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { CommandMenu } from '@/components/layout/command-menu';
+import { MarketplaceActivationDialog } from '@/components/layout/marketplace-activation-dialog';
 import { Link, usePathname } from '@/i18n/navigation';
-import { adminPaths, orgPaths, dashboardPaths } from '@/lib/constants/routes';
+import { adminPaths, orgPaths, dashboardPaths, mePaths } from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
 import { useTranslations } from 'next-intl';
 
@@ -187,45 +182,46 @@ export function AppShell({
   const isOrganizationSelection =
     pathname === dashboardPaths.home || pathname === dashboardPaths.newOrganization;
   const isNewOrganizationPage = pathname === dashboardPaths.newOrganization;
+  const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
+  const isOrganizationRoute = /^\/o\/[^/]+/.test(pathname);
 
   // ── Le contenu du shell (sidebar + inset) ─────────────────────────
   const shell = (
-    <SidebarProvider className={cn('h-svh min-h-0 flex-col overflow-hidden', className)}>
-      {showHeader && (
-        <AppHeader
-          variant={headerVariant}
-          showCommandMenu={showCommandMenu}
-          showSidebarTrigger={!isOrganizationSelection}
+    <SidebarProvider className={cn('h-svh min-h-0 flex-row overflow-hidden', className)}>
+      {!isOrganizationSelection && (
+        <AppSidebar
+          variant="sidebar"
+          collapsible="icon"
+          showSiteLogo={false}
+          showOrgSwitcher={!isMeRoute}
+          showContentHeader={showHeader}
         />
       )}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {!isOrganizationSelection && (
-          <AppSidebar
-            variant="inset"
-            collapsible="icon"
-            showSiteLogo={false}
-            className={
-              headerVariant === 'compact' ? 'md:top-14! md:h-auto!' : 'md:top-16! md:h-auto!'
-            }
+
+      <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {showHeader && (
+          <AppHeader
+            variant={headerVariant}
+            showCommandMenu={showCommandMenu}
+            showSidebarTrigger={!isOrganizationSelection}
+            showSiteLogo={isOrganizationSelection}
           />
         )}
+        <div
+          className={cn(
+            'md:ms-(--sidebar-extension-offset) flex min-h-0 flex-1 touch-pan-y flex-col overflow-x-hidden transition-[margin-inline-start] duration-200 ease-linear [-webkit-overflow-scrolling:touch] motion-reduce:transition-none',
+            isNewOrganizationPage ? 'overflow-hidden' : 'overflow-y-auto overscroll-y-auto',
+            !isOrganizationSelection && 'pb-20 md:pb-0',
+            mainClassName,
+          )}
+        >
+          {children}
 
-        <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div
-            className={cn(
-              'flex min-h-0 flex-1 touch-pan-y flex-col overflow-x-hidden [-webkit-overflow-scrolling:touch]',
-              isNewOrganizationPage ? 'overflow-hidden' : 'overflow-y-auto overscroll-y-auto',
-              !isOrganizationSelection && 'pb-20 md:pb-0',
-              mainClassName,
-            )}
-          >
-            {children}
-
-            {showFooter && <AppFooter />}
-          </div>
-        </SidebarInset>
-        {!isOrganizationSelection && <AppMobileNav />}
-      </div>
+          {showFooter && <AppFooter />}
+        </div>
+      </SidebarInset>
+      {!isOrganizationSelection && <AppMobileNav />}
+      {isOrganizationRoute && <MarketplaceActivationDialog />}
     </SidebarProvider>
   );
 
@@ -243,29 +239,44 @@ AppShell.displayName = 'AppShell';
 function AppMobileNav() {
   const pathname = usePathname();
   const t = useTranslations('navigation');
+  const tSidebar = useTranslations('navigation.sidebar');
   const { session } = useAuth();
+  const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
   const organizationId =
-    pathname.match(/^\/o\/([^/]+)/)?.[1] ?? session?.currentOrganizationId ?? null;
+    pathname.match(/^\/o\/([^/]+)/)?.[1] ??
+    session?.organizations.find(
+      (organization) =>
+        organization.kind === 'staff' && organization.id === session.currentOrganizationId,
+    )?.id ??
+    session?.organizations.find((organization) => organization.kind === 'staff')?.id ??
+    null;
   const org = organizationId ? orgPaths(organizationId) : null;
-  const links = org
+  const isAdminRoute = pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`);
+  const links = isMeRoute
     ? [
-        { href: org.dashboard, label: t('dashboard'), icon: LayoutDashboard },
-        { href: org.accounting, label: t('accounting'), icon: Calculator },
-        { href: org.invoices, label: t('invoicing'), icon: Receipt },
+        { href: mePaths.home, label: tSidebar('personalSpace'), icon: LayoutDashboard },
+        { href: mePaths.profile, label: tSidebar('profile'), icon: UserRound },
+        { href: mePaths.sessions, label: tSidebar('sessions'), icon: ShieldCheck },
       ]
-    : pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`)
+    : isAdminRoute
       ? [
           { href: adminPaths.home, label: t('dashboard'), icon: LayoutDashboard },
           { href: adminPaths.users, label: t('users'), icon: Receipt },
           { href: adminPaths.organizations, label: t('organizations'), icon: Calculator },
         ]
-      : [
-          {
-            href: dashboardPaths.home,
-            label: t('organizations'),
-            icon: LayoutDashboard,
-          },
-        ];
+      : org
+        ? [
+            { href: org.dashboard, label: t('dashboard'), icon: LayoutDashboard },
+            { href: org.accounting, label: t('accounting'), icon: Calculator },
+            { href: org.invoices, label: t('invoicing'), icon: Receipt },
+          ]
+        : [
+            {
+              href: dashboardPaths.home,
+              label: t('organizations'),
+              icon: LayoutDashboard,
+            },
+          ];
 
   return (
     <nav
@@ -291,15 +302,6 @@ function AppMobileNav() {
             </li>
           );
         })}
-        <li className="flex flex-1">
-          <div className="text-muted-foreground flex w-full flex-col items-center justify-center gap-1 text-[11px] font-medium">
-            <SidebarTrigger
-              aria-label={t('mobileMenu')}
-              className="size-10 rounded-xl [&>svg]:size-5"
-            />
-            <span>{t('mobileMenu')}</span>
-          </div>
-        </li>
       </ul>
     </nav>
   );

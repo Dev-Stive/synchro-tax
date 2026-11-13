@@ -98,7 +98,9 @@ export default async function AppLayout({
   const { locale } = await params;
 
   return (
-    <Suspense fallback={<RouteLoadingState className="bg-background text-foreground min-h-svh" />}>
+    <Suspense
+      fallback={<RouteLoadingState variant="full-page" className="bg-background text-foreground" />}
+    >
       <AuthenticatedAppLayout locale={locale}>{children}</AuthenticatedAppLayout>
     </Suspense>
   );

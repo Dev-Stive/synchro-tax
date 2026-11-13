@@ -6,7 +6,7 @@
  *    - **Lecture** : SessionGuard-only (aucune route `@Public()` —
  *      contrairement à countries/currencies `enabled`).
  *    - **Écriture** : `PlatformRoleGuard` (local `@UseGuards`).
- *    - Pas de `@RequirePermission` — table plateforme.
+ *    - Les écritures exigent `platform.manage_references`.
  *
  * ⚠️ **PK = `code` (string, snake_case)** — comme `countries`. Le path
  *    param est `:code`. **Ordre CRITIQUE** : `country/:countryCode`
@@ -61,6 +61,7 @@ import {
   CurrentContext,
   type RequestContext,
 } from '../../../common/decorators/current-context.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
@@ -173,6 +174,7 @@ export class IdentifierSchemesController {
 
   @Post()
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Créer un schéma d’identifiant (admin plateforme)',
     description:
@@ -206,6 +208,7 @@ export class IdentifierSchemesController {
 
   @Patch(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @ApiOperation({
     summary: 'Mettre à jour un schéma d’identifiant (admin plateforme)',
     description:
@@ -241,6 +244,7 @@ export class IdentifierSchemesController {
 
   @Delete(':code')
   @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_references')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Supprimer un schéma d’identifiant (admin plateforme)',

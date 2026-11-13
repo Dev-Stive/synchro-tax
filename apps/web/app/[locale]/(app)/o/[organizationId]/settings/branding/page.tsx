@@ -35,7 +35,7 @@ const DEFAULT_THEME: ThemeRequest = {
   primaryColor: '#2563eb',
   secondaryColor: '#1e40af',
   accentColor: '#10b981',
-  fontFamily: 'inter',
+  fontFamily: 'manrope',
   borderRadius: 'md',
 };
 

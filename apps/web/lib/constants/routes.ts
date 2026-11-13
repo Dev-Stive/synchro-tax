@@ -129,6 +129,8 @@ export const dashboardPaths = {
  *    consentements, ses liens OAuth multi-orgs).
  */
 export const mePaths = {
+  /** Tableau de bord personnel et point d'entrée de l'espace utilisateur. */
+  home: '/me',
   /** Profil utilisateur (nom, email, téléphone, locale, avatar). */
   profile: '/me/profile',
   /** Changement de l'adresse e-mail du compte. */
@@ -202,12 +204,13 @@ export function orgPaths(organizationId: string) {
     // ── Dashboard ──────────────────────────────────────────────────────
     dashboard: `${base}/dashboard`,
     settings: `${base}/settings`,
+    marketplaceSettings: `${base}/settings/marketplace`,
 
     // ── Comptabilité ───────────────────────────────────────────────────
     accounting: `${base}/accounting`,
-    accountingCategories: `${base}/accounting/categories`,
-    accountingEntries: `${base}/accounting/entries`,
-    accountingPeriods: `${base}/accounting/periods`,
+    accountingCategories: `${base}/accounting/accounting-categories`,
+    accountingEntries: `${base}/accounting/accounting-entries`,
+    accountingPeriods: `${base}/accounting/accounting-periods`,
     businessParties: `${base}/accounting/business-parties`,
 
     // ── Facturation ────────────────────────────────────────────────────
@@ -225,8 +228,8 @@ export function orgPaths(organizationId: string) {
 
     // ── Fiscalité ──────────────────────────────────────────────────────
     tax: `${base}/tax`,
-    taxObligations: `${base}/tax/obligations`,
-    taxCalculations: `${base}/tax/calculations`,
+    taxObligations: `${base}/tax/organization-obligations`,
+    taxCalculations: `${base}/tax/tax-calculations`,
 
     // ── Paiements ──────────────────────────────────────────────────────
     payments: `${base}/payments`,
@@ -260,7 +263,7 @@ export function orgPaths(organizationId: string) {
 
     // ── App Platform (add-ons) ─────────────────────────────────────────
     appPlatform: `${base}/app-platform`,
-    installedApps: `${base}/app-platform/installed-apps`,
+    installedApps: `${base}/app-platform/app-installations`,
 
     // ── Marketplace (NOUVEAU — arbre entier) ───────────────────────────
     //
@@ -333,8 +336,10 @@ export const adminPaths = {
   /** Utilisateurs (listing, statut, anonymisation). */
   users: '/admin/users',
   userDetail: (id: string) => `/admin/users/${id}`,
+  userSessions: '/admin/user-sessions',
+  userConsents: '/admin/user-consents',
   /** Référentiels. */
-  reference: '/admin/reference/countries',
+  reference: '/admin/reference',
   referenceCountries: '/admin/reference/countries',
   referenceCurrencies: '/admin/reference/currencies',
   referenceLocales: '/admin/reference/locales',
@@ -349,7 +354,7 @@ export const adminPaths = {
   referenceTaxCentresNew: '/admin/reference/tax-centres/new',
   referenceTaxCentresDetail: (id: string) => `/admin/reference/tax-centres/${id}`,
   /** Access control (permissions, rôles, platform_role_assignments). */
-  accessControl: '/admin/access-control/roles',
+  accessControl: '/admin/access-control',
   permissions: '/admin/access-control/permissions',
   permissionNew: '/admin/access-control/permissions/new',
   permissionDetail: (id: string) => `/admin/access-control/permissions/${id}`,
@@ -360,21 +365,43 @@ export const adminPaths = {
   platformRoleAssignmentDetail: (id: string) =>
     `/admin/access-control/platform-role-assignments/${id}`,
   /** Support (tickets masqués via `v_support_tickets_masked`). */
-  support: '/admin/support/support-tickets',
+  support: '/admin/support',
+  supportTickets: '/admin/support/support-tickets',
+  supportTicketMessages: '/admin/support/support-ticket-messages',
   /** Audit, anomalies, conformité. */
-  compliance: '/admin/compliance/audit-events',
+  compliance: '/admin/compliance',
+  auditEvents: '/admin/compliance/audit-events',
+  retentionPolicies: '/admin/compliance/retention-policies',
   /** Intégrations plateforme (providers, connections, routes). */
-  integrations: '/admin/integrations/integration-providers',
+  integrations: '/admin/integrations',
+  integrationProviders: '/admin/integrations/integration-providers',
+  integrationCapabilityTypes: '/admin/integrations/integration-capability-types',
   /** Notifications plateforme (templates, deliveries). */
-  notifications: '/admin/notifications/message-templates',
+  notifications: '/admin/notifications',
+  messageTemplates: '/admin/notifications/message-templates',
   /** App Platform (apps, installations, webhooks). */
-  appPlatform: '/admin/app-platform/app-listings',
+  appPlatform: '/admin/app-platform',
+  appListings: '/admin/app-platform/app-listings',
+  extensionPoints: '/admin/app-platform/extension-points',
+  appPlans: '/admin/app-platform/app-plans',
+  appVersions: '/admin/app-platform/app-versions',
+  appCredentials: '/admin/app-platform/app-credentials',
+  apiScopes: '/admin/app-platform/api-scopes',
+  webhookTopics: '/admin/app-platform/webhook-topics',
+  apiRateLimitPolicies: '/admin/app-platform/api-rate-limit-policies',
   /** Comptabilité plateforme (audit entrées, plans). */
-  ledger: '/admin/ledger/account-plans',
+  ledger: '/admin/ledger',
+  accountPlans: '/admin/ledger/account-plans',
   /** Paiements plateforme (providers, attempts). */
-  payments: '/admin/payments/payment-providers',
+  payments: '/admin/payments',
+  paymentProviders: '/admin/payments/payment-providers',
   /** Fiscalité plateforme (rules, rule sets). */
-  tax: '/admin/tax/tax-rules',
+  tax: '/admin/tax',
+  taxRules: '/admin/tax/tax-rules',
+  taxRegimes: '/admin/tax/tax-regimes',
+  taxRuleSets: '/admin/tax/tax-rule-sets',
+  taxObligationTypes: '/admin/tax/tax-obligation-types',
+  taxRuleTestCases: '/admin/tax/tax-rule-test-cases',
 } as const;
 
 export type AdminPath = (typeof adminPaths)[keyof typeof adminPaths];

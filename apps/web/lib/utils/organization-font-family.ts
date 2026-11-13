@@ -1,4 +1,4 @@
-/** Returns the self-hosted font stack for a supported organization theme font. */
+/** Returns the system font stack for a supported organization theme font. */
 export function organizationFontFamilyStack(
   fontFamily: string | null | undefined,
 ): string | undefined {

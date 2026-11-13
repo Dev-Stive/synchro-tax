@@ -1,6 +1,5 @@
 /**
- * Rôle : affiche la marque GUC, le logo et le nom de l'organisation active
- * avec son sélecteur, puis le nom de la page courante.
+ * Rôle : affiche le chemin de page courant sous forme de fil d'Ariane.
  *
  * **2 variants** :
  *
@@ -10,59 +9,47 @@
  *   2. **`variant="compact"`** — texte `text-sm`. Usage : topbars
  *      denses, pages avec sidebar réduite.
  *
- * ⚠️ Sur les routes d'organisation, le logo et le nom sont rendus par
- *    `OrganizationSwitcher`, qui ouvre le menu partagé de changement
- *    d'espace. Sur les autres routes, aucun sélecteur n'est affiché.
- *
- * ⚠️ La marque GUC est toujours affichée au début du breadcrumb, suivie
- *    d'un séparateur `/` dès qu'un libellé de page ou d'organisation existe.
+ * ⚠️ Les préfixes techniques de tenant (`/o/:id`, `/portal/:slug`)
+ *    sont omis : le changement d'organisation reste dans la sidebar.
+ *    Les segments de page sont séparés par un chevron et les liens ne
+ *    sont créés que pour les listes d'un formulaire ou d'un détail.
  *
  * ⚠️ La route `/dashboard/new` utilise le libellé dédié
  *    « Nouvelle organisation », jamais le segment brut « Nouveau ».
  *
- * ⚠️ **SSR-safe** — `usePathname()` retourne la route courante au
- *    rendu serveur (pas de mismatch). `useAuth()` retourne la
- *    session initiale passée par le Server Component parent (via
- *    `<AppProviders initialSession={...}>`). Aucun `window` /
- *    `document`.
+ * ⚠️ **SSR-safe** — `usePathname()` retourne la route courante; le
+ *    composant n'accède ni à `window` ni à `document`.
  *
  * Dépend de :
  *   - `next-intl` (`useTranslations`)
- *   - `@/components/layout/site-logo` (`SiteLogo`)
- *   - `@/components/layout/organization-switcher` (`OrganizationSwitcher`)
- *   - `@/i18n/navigation` (`usePathname`)
- *   - `@/providers/auth-provider` (`useAuth`)
+ *   - `@/i18n/navigation` (`Link`, `usePathname`)
  *   - `@workspace/ui/components/breadcrumb` (`Breadcrumb`,
- *     `BreadcrumbList`, `BreadcrumbItem`, `BreadcrumbPage`,
+ *     `BreadcrumbList`, `BreadcrumbItem`, `BreadcrumbLink`, `BreadcrumbPage`,
  *     `BreadcrumbSeparator`)
  *   - `@/lib/constants/routes` (`dashboardPaths`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
  *   - `components/layout/app-header.tsx` — `<AppBreadcrumb />`
- *     (desktop)
- *   - `app/[locale]/(app)/o/[organizationId]/layout.tsx` — wrap
- *     page header
  *
  * Migrations d'origine : aucune (composant de présentation pur).
  */
 
 'use client';
 
+import { Fragment } from 'react';
 import { useTranslations } from 'next-intl';
 
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@workspace/ui/components/breadcrumb';
-import { usePathname } from '@/i18n/navigation';
+import { Link, usePathname } from '@/i18n/navigation';
 import { dashboardPaths } from '@/lib/constants/routes';
-import { SiteLogo } from '@/components/layout/site-logo';
-import { useAuth } from '@/providers/auth-provider';
-import { OrganizationSwitcher } from '@/components/layout/organization-switcher';
 import { cn } from '@workspace/ui/lib/utils';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -106,17 +93,21 @@ function titleCase(segment: string): string {
     .join(' ');
 }
 
+function isOpaqueId(segment: string | undefined): boolean {
+  return segment !== undefined && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(segment);
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Fil d'Ariane concis : marque GUC / organisation sélectionnable / page courante.
+ * Fil d'Ariane construit à partir des segments lisibles du chemin courant.
  *
  * @example Header desktop (variant default)
  *   ```tsx
  *   <AppBreadcrumb />
- *   // marque GUC / nom de l'organisation / « Facturation »
+ *   // « Comptabilité > Écritures comptables > Nouveau »
  *   ```
  *
  * @example Topbar dense (variant compact)
@@ -126,79 +117,77 @@ function titleCase(segment: string): string {
  */
 export function AppBreadcrumb({ variant = 'default', className }: AppBreadcrumbProps) {
   const pathname = usePathname();
-  const { session } = useAuth();
   const t = useTranslations('navigation');
 
   const isCompact = variant === 'compact';
   const rawSegments = pathname.split('/').filter(Boolean);
-  const routeOrganization =
-    rawSegments[0] === 'o' && rawSegments[1]
-      ? session?.organizations.find(
-          (organization) => organization.id === rawSegments[1] && organization.kind === 'staff',
-        )
-      : rawSegments[0] === 'portal' && rawSegments[1]
-        ? session?.organizations.find(
-            (organization) => organization.slug === rawSegments[1] && organization.kind !== 'staff',
-          )
-        : undefined;
-  const activeOrganization = routeOrganization;
-  const activeSegment = rawSegments.at(-1);
-  const isOrganizationLanding =
-    (rawSegments[0] === 'o' && activeSegment === 'dashboard') ||
-    (rawSegments[0] === 'portal' && rawSegments.length === 2);
-  const pageLabel =
-    pathname === dashboardPaths.home &&
-    (session?.organizations.length ?? 0) > 0 &&
-    !activeOrganization
-      ? null
-      : pathname === dashboardPaths.newOrganization
-        ? translateSegment('newOrganization', t)
-        : pathname === dashboardPaths.home
-          ? translateSegment('organizations', t)
-          : isOrganizationLanding
-            ? null
-            : activeSegment
-              ? translateSegment(activeSegment, t)
-              : translateSegment('home', t);
+  const isOrganizationRoute = rawSegments[0] === 'o' || rawSegments[0] === 'portal';
+  const baseSegments = isOrganizationRoute ? rawSegments.slice(0, 2) : [];
+  const routeSegments = isOrganizationRoute ? rawSegments.slice(2) : rawSegments;
+  const visibleSegments = routeSegments.filter((segment) => !isOpaqueId(segment));
+
+  if (pathname === dashboardPaths.home) {
+    visibleSegments.splice(0, visibleSegments.length, 'organizations');
+  } else if (pathname === dashboardPaths.newOrganization) {
+    visibleSegments.splice(0, visibleSegments.length, 'organizations', 'newOrganization');
+  }
+
+  if (visibleSegments.length === 0) {
+    visibleSegments.push('home');
+  }
+
+  const lastRouteSegment = routeSegments.at(-1);
+  const listSegmentIndex =
+    pathname === dashboardPaths.newOrganization
+      ? 0
+      : lastRouteSegment === 'new'
+        ? visibleSegments.length - 2
+        : isOpaqueId(lastRouteSegment)
+          ? visibleSegments.length - 1
+          : -1;
   return (
     <Breadcrumb className={cn(className)}>
-      <BreadcrumbList className="flex-nowrap gap-2">
-        <BreadcrumbItem className="shrink-0">
-          <SiteLogo
-            variant="default"
-            size="sm"
-            authenticatedHome
-            logoSrc="/icons/logo.png"
-            darkLogoSrc="/icons/logo-dark.png"
-          />
-        </BreadcrumbItem>
-        {(activeOrganization || pageLabel) && (
-          <BreadcrumbSeparator className="text-muted-foreground text-xs">/</BreadcrumbSeparator>
-        )}
-        {activeOrganization && (
-          <BreadcrumbItem className="min-w-0">
-            <OrganizationSwitcher
-              context="header"
-              showCreateButton={false}
-              className={cn(
-                'hover:bg-muted/70 h-10 min-w-0 max-w-[min(52vw,22rem)] justify-start border-0 bg-transparent px-2 shadow-none',
-                isCompact ? 'text-sm' : 'text-base',
-              )}
-            />
-          </BreadcrumbItem>
-        )}
-        {pageLabel && activeOrganization && (
-          <BreadcrumbSeparator className="text-muted-foreground text-xs">/</BreadcrumbSeparator>
-        )}
-        {pageLabel && (
-          <BreadcrumbItem className="min-w-0">
-            <BreadcrumbPage
-              className={cn('max-w-full truncate font-medium', isCompact ? 'text-sm' : 'text-base')}
-            >
-              {pageLabel}
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        )}
+      <BreadcrumbList className="min-w-0 flex-nowrap gap-1.5 overflow-hidden">
+        {visibleSegments.map((segment, index) => {
+          const label =
+            pathname === dashboardPaths.newOrganization && index === 1
+              ? translateSegment('newOrganization', t)
+              : translateSegment(segment, t);
+          const isCurrent = index === visibleSegments.length - 1;
+          const canNavigateToList = index === listSegmentIndex;
+          const routePrefix = [...baseSegments, ...routeSegments.slice(0, index + 1)];
+          const href =
+            pathname === dashboardPaths.newOrganization
+              ? dashboardPaths.home
+              : `/${routePrefix.join('/')}`;
+
+          return (
+            <Fragment key={`${segment}-${index}`}>
+              {index > 0 && <BreadcrumbSeparator className="text-muted-foreground shrink-0" />}
+              <BreadcrumbItem className="min-w-0 shrink">
+                {isCurrent && !canNavigateToList ? (
+                  <BreadcrumbPage
+                    className={cn(
+                      'max-w-full truncate font-medium',
+                      isCompact ? 'text-sm' : 'text-base',
+                    )}
+                  >
+                    {label}
+                  </BreadcrumbPage>
+                ) : canNavigateToList ? (
+                  <BreadcrumbLink
+                    render={<Link href={href} />}
+                    className={cn('truncate', isCompact ? 'text-sm' : 'text-base')}
+                  >
+                    {label}
+                  </BreadcrumbLink>
+                ) : (
+                  <span className="text-muted-foreground truncate">{label}</span>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
+          );
+        })}
       </BreadcrumbList>
     </Breadcrumb>
   );

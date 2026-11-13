@@ -72,7 +72,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 
 import type { MfaChallengeRequest, MfaChallengeResponse } from '@workspace/contracts';
 
@@ -85,7 +85,7 @@ import {
   type ApiError,
 } from '@/lib/api/errors';
 import { clearPendingLoginMethod, confirmPendingLoginMethod } from '@/lib/auth/last-login-method';
-import { dashboardPaths } from '@/lib/constants/routes';
+import { publicPaths } from '@/lib/constants/routes';
 import { authKeys, meKeys } from '@/lib/state/query-keys';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -250,7 +250,7 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
       queryClient.removeQueries({ queryKey: authKeys.me() });
       queryClient.removeQueries({ queryKey: meKeys.organizations() });
 
-      router.push(dashboardPaths.home);
+      router.push(publicPaths.home);
     },
 
     // ══════════════════════════════════════════════════════════════════════

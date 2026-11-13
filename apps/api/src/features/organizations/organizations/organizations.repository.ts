@@ -1291,6 +1291,8 @@ export class OrganizationsRepository extends SqlRepository {
       createdBy: string;
       fiscalYearStartMonth?: number;
       requireDeclarationReview?: boolean;
+      taxAuthorityId?: string | null;
+      taxCentreId?: string | null;
     },
   ): Promise<OrganizationsRow> {
     const row = await this.queryOne<OrganizationsRow>(
@@ -1300,9 +1302,9 @@ export class OrganizationsRepository extends SqlRepository {
           address, slug, website_url, contact_email, contact_phone, short_description,
           long_description, logo_url, cover_url, login_hero_text, login_background_url,
           theme, base_currency, created_by, fiscal_year_start_month,
-          require_declaration_review)
+          require_declaration_review, tax_authority_id, tax_centre_id)
        VALUES ($1::organization_kind, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-               $13, $14, $15, $16, $17, $18, $19::jsonb, $20, $21, $22, $23)
+               $13, $14, $15, $16, $17, $18, $19::jsonb, $20, $21, $22, $23, $24, $25)
        RETURNING ${SELECT_COLUMNS}`,
       [
         input.kind,
@@ -1328,6 +1330,8 @@ export class OrganizationsRepository extends SqlRepository {
         input.createdBy,
         input.fiscalYearStartMonth ?? 1,
         input.requireDeclarationReview ?? false,
+        input.taxAuthorityId ?? null,
+        input.taxCentreId ?? null,
       ],
     );
     if (!row) {

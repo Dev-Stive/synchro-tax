@@ -49,6 +49,13 @@ async function createTestApp(): Promise<INestApplication> {
     revokeSession: vi.fn(),
     revokeAllExceptCurrent: vi.fn(),
   };
+  const resolvePermissions = {
+    executePlatform: vi
+      .fn()
+      .mockResolvedValue(
+        new Set(['platform.handle_support', 'platform.read_audit']),
+      ),
+  };
   const moduleRef = await Test.createTestingModule({
     controllers: [MeController],
     providers: [
@@ -57,7 +64,7 @@ async function createTestApp(): Promise<INestApplication> {
       { provide: ChangePasswordUseCase, useValue: {} },
       { provide: OAuthListIdentitiesUseCase, useValue: {} },
       { provide: OAuthAuthorizeUseCase, useValue: {} },
-      { provide: ResolvePermissionsUseCase, useValue: {} },
+      { provide: ResolvePermissionsUseCase, useValue: resolvePermissions },
       { provide: RequestContactChangeUseCase, useValue: {} },
       { provide: VerifyContactChangeUseCase, useValue: {} },
     ],
@@ -120,6 +127,23 @@ describe('MeController', () => {
 
     expect(res.body.id).toBe('user-uuid');
     expect(users.findById).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-uuid' }),
+      'user-uuid',
+    );
+  });
+
+  it('GET /v1/me/platform-permissions retourne les permissions plateforme triées', async () => {
+    const resolvePermissions = app.get(ResolvePermissionsUseCase);
+
+    const res = await request(app.getHttpServer())
+      .get('/v1/me/platform-permissions')
+      .expect(200);
+
+    expect(res.body.permissions).toEqual([
+      'platform.handle_support',
+      'platform.read_audit',
+    ]);
+    expect(resolvePermissions.executePlatform).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-uuid' }),
       'user-uuid',
     );
@@ -215,6 +239,29 @@ describe('MeController', () => {
       'user-uuid',
       'current-session',
       { organizationId },
+    );
+  });
+
+  it('PATCH /v1/me/sessions/current/organization accepte null pour désélectionner', async () => {
+    const sessions = app.get(SessionsService);
+    (
+      sessions.setCurrentOrganization as ReturnType<typeof vi.fn>
+    ).mockResolvedValue({
+      ...SAMPLE_SESSION,
+      organizationId: null,
+    });
+
+    const res = await request(app.getHttpServer())
+      .patch('/v1/me/sessions/current/organization')
+      .send({ organizationId: null })
+      .expect(200);
+
+    expect(res.body.organizationId).toBeNull();
+    expect(sessions.setCurrentOrganization).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-uuid',
+      'current-session',
+      { organizationId: null },
     );
   });
 

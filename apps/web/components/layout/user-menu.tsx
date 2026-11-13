@@ -126,7 +126,7 @@
  *   - `@/components/common/confirm-dialog` (`ConfirmDialog`)
  *   - `@workspace/ui/components/{avatar,button,dropdown-menu}`
  *   - `@hugeicons/core-free-icons` (`ArrowLeft01Icon`, `Checkmark`,
- *     `ChevronDownIcon`, `ComputerIcon`, `LanguageCircleIcon`,
+ *     `ChevronDownIcon`, `ChevronsDownUpIcon`, `ComputerIcon`, `LanguageCircleIcon`,
  *     `LogOutIcon`, `Moon02Icon`, `Settings01Icon`, `Shield01Icon`,
  *     `Sun03Icon`, `UserCircleIcon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`, `IconSvgElement`)
@@ -135,7 +135,7 @@
  * Utilisé par :
  *   - `components/layout/app-header.tsx` — `<UserMenu side="bottom" />`
  *   - `components/layout/app-sidebar.tsx` (footer) —
- *     `<UserMenu size="lg" side="right" />`
+ *     ouverture latérale sur desktop, au-dessus sur mobile
  *   - `components/layout/public-site-header.tsx` (si authentifié) —
  *     `<UserMenu variant="compact" side="bottom" />`
  *
@@ -154,6 +154,7 @@ import {
   ArrowLeft01Icon,
   Checkmark,
   ChevronDownIcon,
+  ChevronsDownUpIcon,
   ComputerIcon,
   LanguageCircleIcon,
   LogOutIcon,
@@ -294,7 +295,7 @@ const EMAIL_SIZE_CLASSES: Record<UserMenuSize, string> = {
 /** Largeur dropdown. */
 const CONTENT_WIDTH_CLASSES: Record<UserMenuSize, string> = {
   md: 'w-72',
-  lg: 'w-80',
+  lg: 'w-72',
 };
 
 /**
@@ -384,7 +385,7 @@ const getServerSnapshot = () => false;
  *   <UserMenu size="lg" side="right" align="end" />
  *   ```
  *
- * @example Header compact (avatar seul)
+ * @example Header compact (avatar seul, 36 px)
  *   ```tsx
  *   <UserMenu variant="compact" side="bottom" align="end" />
  *   ```
@@ -481,9 +482,9 @@ export function UserMenu({
       variant="ghost"
       size="icon"
       aria-label={displayName}
-      className={cn('size-10', className)}
+      className={cn('size-9', className)}
     >
-      <Avatar className="size-10">
+      <Avatar className="size-9">
         <AvatarFallback className="bg-primary/10 text-primary rounded-full text-sm font-bold">
           {initials}
         </AvatarFallback>
@@ -510,7 +511,7 @@ export function UserMenu({
         )}
       </div>
       <HugeiconsIcon
-        icon={ChevronDownIcon}
+        icon={ChevronsDownUpIcon}
         className="text-muted-foreground size-4 shrink-0"
         aria-hidden
       />
@@ -526,7 +527,7 @@ export function UserMenu({
         <DropdownMenuContent
           side={side}
           align={align}
-          sideOffset={6}
+          sideOffset={side === 'right' ? 8 : 6}
           className={cn(
             CONTENT_WIDTH_CLASSES[size],
             'overflow-hidden rounded-lg p-1',

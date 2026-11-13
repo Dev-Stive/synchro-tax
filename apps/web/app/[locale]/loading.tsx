@@ -40,7 +40,7 @@ import { RouteLoadingState } from '@/components/layout/route-loading-state';
 export default function LocaleLoading() {
   return (
     <div className="bg-background flex min-h-svh flex-col">
-      <RouteLoadingState className="flex-1" />
+      <RouteLoadingState variant="full-page" className="flex-1" />
     </div>
   );
 }

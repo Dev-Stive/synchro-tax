@@ -151,6 +151,10 @@
  * ROOT — light theme
  * ═══════════════════════════════════════════════════════════════════════════ */
 :root {
+  --font-organization-inter: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-organization-manrope: var(--font-manrope, 'Manrope'), ui-sans-serif, system-ui, sans-serif;
+  --font-organization-geist: 'Geist', ui-sans-serif, system-ui, sans-serif;
+
   /* Surfaces */
   --background: oklch(0.985 0.008 250); /* #f8f9ff */
   --foreground: oklch(0.2 0.03 250); /* #0b1c30 */
@@ -457,10 +461,10 @@
   --color-neutral-950: #020617;
 
   /* NEW — Fonts (fallback-safe) */
-  --font-sans: var(--font-anthropic-sans, ui-sans-serif, system-ui, sans-serif);
+  --font-sans: var(--font-organization-manrope, ui-sans-serif, system-ui, sans-serif);
   --font-serif: var(--font-anthropic-serif, ui-serif, Georgia, serif);
   --font-mono: var(--font-anthropic-mono, ui-monospace, SFMono-Regular, monospace);
-  --font-heading: var(--font-anthropic-serif, ui-serif, Georgia, serif);
+  --font-heading: var(--font-organization-manrope, ui-sans-serif, system-ui, sans-serif);
 
   /* NEW — Ombres (depuis AfriConnect) */
   --shadow-sm: var(--shadow-sm);

@@ -104,8 +104,8 @@ export class SessionsService {
   }
 
   /**
-   * Enregistre l'organisation active sur la session courante après avoir
-   * vérifié que l'utilisateur y a toujours accès.
+   * Enregistre ou désélectionne l'organisation active sur la session
+   * courante. Une sélection est vérifiée contre les accès de l'utilisateur.
    *
    * @throws UnauthorizedException si aucune session courante n'est fournie.
    * @throws NotFoundException si l'organisation est inaccessible ou la
@@ -126,18 +126,20 @@ export class SessionsService {
       });
     }
 
-    const organizations = await this.myOrganizations.list(ctx);
-    if (
-      !organizations.items.some(
-        (organization) => organization.id === input.organizationId,
-      )
-    ) {
-      throw new NotFoundException({
-        type: 'https://guc.cm/errors/organization-not-found',
-        title: 'Organisation introuvable',
-        status: 404,
-        code: 'organization.not_found',
-      });
+    if (input.organizationId !== null) {
+      const organizations = await this.myOrganizations.list(ctx);
+      if (
+        !organizations.items.some(
+          (organization) => organization.id === input.organizationId,
+        )
+      ) {
+        throw new NotFoundException({
+          type: 'https://guc.cm/errors/organization-not-found',
+          title: 'Organisation introuvable',
+          status: 404,
+          code: 'organization.not_found',
+        });
+      }
     }
 
     const updated = await this.repo.setCurrentOrganization(

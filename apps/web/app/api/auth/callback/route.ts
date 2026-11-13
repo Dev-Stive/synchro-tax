@@ -2,8 +2,8 @@
  * Rôle : Route handler Next.js **cible de la redirection OAuth** —
  * appelée par le navigateur après un login OAuth réussi (302 backend
  * → `OAUTH_SUCCESS_REDIRECT_URI`). Lit le cookie `guc_session` posé par
- * le backend, résout la locale, puis redirige vers
- * `/{locale}/dashboard`.
+ * le backend, résout la locale, puis redirige vers l'accueil localisé
+ * qui ouvre l'organisation active ou la liste des organisations.
  *
  * **⚠️ POURQUOI PAS DE HOOK ICI — décision architecturale**
  *
@@ -41,7 +41,7 @@
  *       `Cookie: guc_session=...` (cookie déjà posé par le navigateur)
  *    6. **Ce handler** lit le cookie, fetch `/v1/me` via
  *       `serverFetchRaw` (cookie auto-forwardé), résout la locale,
- *       puis redirige vers `/{locale}/dashboard`
+ *       puis redirige vers l'accueil localisé
  *
  * **⚠️ PRE-REQUIS BACKEND — `Domain=.guc.cm` sur le Set-Cookie**
  *
@@ -65,7 +65,7 @@
  *    backend.
  *
  * **2 cas terminaux** (tous gérés par ce handler) :
- *   - `/{locale}/dashboard` — succès, liste complète ou état sans org
+ *   - `/{locale}/` — succès, organisation active ou liste complète
  *   - `/{locale}/login?oauth_error=<code>` — échec
  *
  * **Codes `oauth_error`** émis par ce handler :
@@ -118,7 +118,7 @@ import type { MeControllerProfileResponse } from '@workspace/contracts';
 import { type Locale, routing } from '@/i18n/routing';
 import { serverFetchRaw } from '@/lib/api/server';
 import { COOKIE } from '@/lib/constants/config';
-import { authPaths, dashboardPaths } from '@/lib/constants/routes';
+import { authPaths, publicPaths } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
 // CONSTANTES
@@ -150,7 +150,7 @@ const REDIRECT_STATUS = 303;
  * Traite le retour OAuth : lit le cookie, résout la locale, redirige.
  *
  * @param request - Requête Next.js (contient `cookies` + `url`).
- * @returns `NextResponse` 303 vers `/{locale}/dashboard`.
+ * @returns `NextResponse` 303 vers l'accueil localisé.
  *
  * **Ne throw jamais** — toutes les erreurs (réseau backend, cookie
  * invalide, réponse malformée) sont traduites en redirect 303 vers
@@ -210,10 +210,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const me = (await meRes.json()) as MeControllerProfileResponse;
     const locale: Locale = isLocale(me.locale) ? me.locale : FALLBACK_LOCALE;
 
-    // ── 4. Ouvrir la liste complète des organisations ────────────────
-    // La page de destination charge elle-même la liste; ne pas choisir
-    // arbitrairement une seule organisation pendant le callback.
-    return this_redirect(request, this_localized(locale, dashboardPaths.home));
+    // L'accueil choisit l'organisation active de la session, ou la liste
+    // des organisations si aucune n'est sélectionnée.
+    return this_redirect(request, this_localized(locale, publicPaths.home));
   } catch {
     // Erreur réseau/timeout/JSON invalide — jamais de crash, toujours
     // un redirect vers login avec message d'erreur générique.

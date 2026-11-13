@@ -479,6 +479,37 @@ export class MeController {
     return { permissions: [...set].sort() };
   }
 
+  /**
+   * Retourne uniquement les permissions plateforme accordées par les rôles
+   * actifs de l'utilisateur courant.
+   */
+  @Get('platform-permissions')
+  @ApiOperation({
+    summary: 'Mes permissions plateforme',
+    description:
+      'Retourne les permissions `platform.*` issues des assignations ' +
+      'de rôle plateforme actives. Ces droits sont distincts des grants ' +
+      'organisationnels et ne donnent aucun accès à une organisation.',
+  })
+  @ApiResponse({
+    status: 200,
+    type: MyPermissionsResponseDto,
+    description: 'Codes de permission plateforme (triés alphabétiquement)',
+  })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  async myPlatformPermissions(
+    @CurrentContext() ctx: RequestContext,
+  ): Promise<MyPermissionsResponseDto> {
+    if (!ctx.userId) {
+      throw new InternalServerErrorException(
+        'MeController : userId manquant (SessionGuard ?)',
+      );
+    }
+
+    const set = await this.resolvePermissions.executePlatform(ctx, ctx.userId);
+    return { permissions: [...set].sort() };
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // SESSIONS
   // ══════════════════════════════════════════════════════════════════════════
@@ -517,8 +548,9 @@ export class MeController {
   @ApiOperation({
     summary: 'Choisir l’organisation active sur cet appareil',
     description:
-      'Associe une organisation accessible à la session courante. ' +
-      'La sélection est validée côté serveur et sera conservée avec cette session.',
+      'Associe une organisation accessible à la session courante ou passe ' +
+      'organizationId à null pour la désassocier. La sélection est validée ' +
+      'côté serveur et conservée avec cette session.',
   })
   @ApiBody({ type: SetCurrentOrganizationRequest })
   @ApiResponse({ status: 200, type: SessionResponseDto })

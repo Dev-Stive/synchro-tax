@@ -168,6 +168,26 @@ describe('SessionsService', () => {
       );
     });
 
+    it('désassocie l’organisation sans vérifier les accès quand la valeur est null', async () => {
+      repo.setCurrentOrganization.mockResolvedValue(makeSession());
+
+      const result = await service.setCurrentOrganization(
+        makeCtx(),
+        'user-uuid',
+        'session-uuid',
+        { organizationId: null },
+      );
+
+      expect(result.organizationId).toBeNull();
+      expect(organizations.list).not.toHaveBeenCalled();
+      expect(repo.setCurrentOrganization).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-uuid',
+        'session-uuid',
+        null,
+      );
+    });
+
     it('refuse sans session courante', async () => {
       await expect(
         service.setCurrentOrganization(makeCtx(), 'user-uuid', null, {

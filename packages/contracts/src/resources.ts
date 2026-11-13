@@ -547,7 +547,7 @@ export type UssdWebhookResponseBody = S['UssdWebhookResponseBody'];
  * - `kind` (obligatoire) : Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**; type: string; values: individual, legal_entity
  * - `legalName` (obligatoire) : Dénomination légale (2–250 chars). Pour `kind=individual`, c'est le nom de la personne.; type: string
  * - `tradeName` (facultative) : Nom commercial. `null` si non renseigné.; type: string; nullable
- * - `sector` (facultative) : Secteurs d’activité sélectionnés. null si non renseigné.; type: string; nullable
+ * - `sector` (facultative) : Secteurs d'activité sélectionnés. `null` si non renseigné.; type: string; nullable
  * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2. **Immuable après création.** Détermine la devise par défaut et les obligations fiscales.; type: string
  * - `region` (facultative) : Région administrative. `null` si non renseigné.; type: string; nullable
  * - `city` (facultative) : Ville. `null` si non renseigné.; type: string; nullable
@@ -565,6 +565,8 @@ export type UssdWebhookResponseBody = S['UssdWebhookResponseBody'];
  * - `theme` (facultative) : Thème visuel de l’organisation.
  * - `fiscalYearStartMonth` (facultative) : Mois de début de l’exercice fiscal (1 = janvier, 12 = décembre).; type: number
  * - `requireDeclarationReview` (facultative) : Exiger une validation par une seconde personne avant l’envoi des déclarations.; type: boolean
+ * - `taxAuthorityId` (facultative) : UUID de l’administration fiscale compétente pour le pays choisi.; format: uuid; type: string; nullable
+ * - `taxCentreId` (facultative) : UUID du centre fiscal actif rattaché à `taxAuthorityId`. Ne peut être renseigné que si une administration est sélectionnée.; format: uuid; type: string; nullable
  * - `baseCurrency` (obligatoire) : Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).; type: string
  * - `createDefaultFiscalYear` (facultative) : Créer un exercice fiscal pour l'année courante (défaut `true`). Passer `false` pour un bootstrap sans exercice (migration, setup manuel via l'UI).; type: boolean
  */
@@ -609,7 +611,7 @@ export type MarketplacePublicationStateDto = S['MarketplacePublicationStateDto']
  * - `kind` (obligatoire) : Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**; type: string; values: individual, legal_entity
  * - `legalName` (obligatoire) : Dénomination légale. Pour `kind=individual`, c'est le nom de la personne (donnée personnelle). 2 à 250 caractères.; type: string
  * - `tradeName` (facultative) : Nom commercial (enseigne). Optionnel — `null` si non renseigné. 1 à 250 caractères.; type: string; nullable
- * - `sector` (facultative) : Secteurs d’activité sélectionnés.; type: string; nullable
+ * - `sector` (facultative) : Secteurs d'activité sélectionnés.; type: string; nullable
  * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2. **Immuable après création.** Détermine la devise par défaut et les obligations fiscales.; type: string
  * - `region` (facultative) : Région administrative (texte libre ≤ 120 chars).; type: string; nullable
  * - `city` (facultative) : Ville (donnée personnelle si `kind=individual`). ≤ 120 chars.; type: string; nullable
@@ -742,7 +744,7 @@ export type UpdateOrganizationBrandingRequest = S['UpdateOrganizationBrandingReq
  * Propriétés :
  * - `legalName` (facultative) : Nouvelle dénomination légale (2–250 caractères).; type: string
  * - `tradeName` (facultative) : Nom commercial. `null` pour effacer, absent pour conserver. 1–250 caractères.; type: string; nullable
- * - `sector` (facultative) : Secteurs d’activité sélectionnés. null pour effacer.; type: string; nullable
+ * - `sector` (facultative) : Secteurs d'activité sélectionnés. `null` pour effacer.; type: string; nullable
  * - `region` (facultative) : Région administrative. `null` pour effacer.; type: string; nullable
  * - `city` (facultative) : Ville. `null` pour effacer.; type: string; nullable
  * - `address` (facultative) : Adresse postale. `null` pour effacer.; type: string; nullable
@@ -1005,8 +1007,18 @@ export type ListFiscalYearsResponseDto = S['ListFiscalYearsResponseDto'];
 /**
  * Propriétés :
  * - `items` (obligatoire) : Toutes les organisations accessibles au compte authentifié (staff + client + fournisseur). Peut contenir plusieurs entrées pour la même organisation (kind différent).; type: array
+ * - `recentActivity` (obligatoire) : Activité récente de toutes les organisations accessibles où l'utilisateur possède `audit.read`, sans restriction aux actions effectuées par le compte courant.; type: array
  */
 export type ListMyOrganizationsResponseDto = S['ListMyOrganizationsResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant de l'événement d'audit.; type: string
+ * - `organizationName` (obligatoire) : Nom d'affichage de l'organisation concernée.; type: string
+ * - `action` (obligatoire) : Action métier enregistrée dans le journal d'audit.; type: string
+ * - `actorType` (obligatoire) : Type d'acteur (`user`, `system`, `support` ou `app`).; type: string
+ * - `occurredAt` (obligatoire) : Date de l'événement en UTC.; format: date-time; type: string
+ */
+export type MyOrganizationActivityEventDto = S['MyOrganizationActivityEventDto'];
 /**
  * Propriétés :
  * - `unreadNotificationsCount` (obligatoire) : Nombre de notifications non lues de l'utilisateur connecté pour cette organisation; ne compte pas les notifications des autres membres.; type: number
@@ -1031,7 +1043,8 @@ export type MyOrganizationCurrentFiscalYearDto = S['MyOrganizationCurrentFiscalY
  * - `city` (obligatoire) : Ville, ou `null` si elle n’est pas renseignée.; type: string; nullable
  * - `address` (obligatoire) : Adresse postale, ou `null` si elle n’est pas renseignée.; type: string; nullable
  * - `baseCurrency` (obligatoire) : Code devise ISO 4217 de base, immuable après création (ex. `XAF`).; type: string
- * - `verificationStatus` (obligatoire) : État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.; type: string; values: to_complete, in_verification, verified, to_correct, suspended
+ * - `verificationStatus` (obligatoire) : Statut faisant foi pour la vérification officielle : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`. `verificationProgress` décrit uniquement la complétude des champs du profil.; type: string; values: to_complete, in_verification, verified, to_correct, suspended
+ * - `verificationProgress` (obligatoire) : Complétude des champs du profil calculée côté serveur. Un profil à 100 % ne signifie pas que l’organisation est vérifiée : le statut officiel est `verificationStatus`. Les codes `missingFields` sont destinés à être traduits par le client.
  * - `verifiedAt` (obligatoire) : Date de validation en UTC (ISO 8601); `null` tant que le statut n’est pas `verified`.; format: date-time; type: string; nullable
  * - `requireDeclarationReview` (obligatoire) : Si `true`, une déclaration doit être approuvée par une personne différente de son préparateur.; type: boolean
  * - `fiscalYearStartMonth` (obligatoire) : Mois de début de l'exercice fiscal, de 1 (janvier) à 12 (décembre).; type: number
@@ -1066,6 +1079,7 @@ export type MyOrganizationInvitationCountsDto = S['MyOrganizationInvitationCount
  * - `slug` (facultative) : Slug URL-safe de l'organisation. `null` si l'org n'a jamais été publiée sur la marketplace (obligatoire pour construire un lien `/portal/<slug>` côté customer/supplier).; type: string; nullable
  * - `displayName` (obligatoire) : Nom d'affichage (`tradeName` si présent, sinon `legalName`).; type: string
  * - `logoUrl` (facultative) : URL HTTPS du logo de l'organisation (branding 0024). `null` si l'organisation n'a pas téléversé de logo.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : URL HTTPS de l'image de couverture de l'organisation. `null` si aucune couverture n'est configurée.; format: uri; type: string; nullable
  * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2 de l'organisation (pour afficher un drapeau ou grouper par pays dans le sélecteur).; type: string
  * - `kind` (obligatoire) : Nature de l'appartenance. Détermine vers quelle interface router : `staff` → `/o/<orgId>/dashboard`, `customer`/`supplier` → `/portal/<slug>`.; type: string; values: staff, customer, supplier
  * - `status` (obligatoire) : Statut de l'appartenance. Toujours `active` en pratique (le repository filtre les status ≠ actifs) — exposé pour cohérence future (suspension affichée en grisé).; type: string
@@ -1089,6 +1103,14 @@ export type MyOrganizationMemberCountsDto = S['MyOrganizationMemberCountsDto'];
  * - `alerts` (obligatoire) : Indicateurs de suivi : notifications non lues propres à l'utilisateur courant et état de vérification si `organization.read` est accordé.
  */
 export type MyOrganizationOverviewDto = S['MyOrganizationOverviewDto'];
+/**
+ * Propriétés :
+ * - `percentage` (obligatoire) : type: number
+ * - `completedCount` (obligatoire) : type: number
+ * - `totalCount` (obligatoire) : type: number
+ * - `missingFields` (obligatoire) : Codes des éléments manquants : `sector`, `location`, `address`, `contact`, `logo`.; type: array
+ */
+export type MyOrganizationVerificationProgressDto = S['MyOrganizationVerificationProgressDto'];
 
 // ─────────────────────────────────────────────────────────────
 // REFERENCE — pays, devises, locales
@@ -2121,7 +2143,7 @@ export type RequestContactChangeRequest = S['RequestContactChangeRequest'];
 export type RequestContactChangeResponse = S['RequestContactChangeResponse'];
 /**
  * Propriétés :
- * - `organizationId` (obligatoire) : UUID de l’organisation à associer à la session courante.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation à associer à la session courante, ou null pour désassocier toute organisation.; format: uuid; type: object; nullable
  */
 export type SetCurrentOrganizationRequest = S['SetCurrentOrganizationRequest'];
 
@@ -2288,7 +2310,7 @@ export type MfaFactorResponseDtoKind = 'totp' | 'sms' | 'email' | 'webauthn';
  */
 export type MyOrganizationDetailsDtoOrganizationKind = 'individual' | 'legal_entity';
 /**
- * État de vérification : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`.
+ * Statut faisant foi pour la vérification officielle : `to_complete`, `in_verification`, `verified`, `to_correct` ou `suspended`. `verificationProgress` décrit uniquement la complétude des champs du profil.
  */
 export type MyOrganizationDetailsDtoVerificationStatus =
   'to_complete' | 'in_verification' | 'verified' | 'to_correct' | 'suspended';
@@ -3393,7 +3415,7 @@ export type AuthControllerPasswordResetVerifyLinkEndpointResponse =
  *
  * Rafraîchir la session
  *
- * Prolonge la durée de vie de la session en ROTANT le token. L’ancien cookie `guc_session` devient invalide. Session requise — `SessionGuard` doit avoir validé le cookie.
+ * Prolonge la durée de vie de la session en ROTANT le token. L’ancien cookie `guc_session` devient invalide. Une session expirée peut être récupérée pendant 7 jours si elle n’a pas été révoquée.
  *
  * Session rafraîchie — nouveau cookie httpOnly posé.
  */
@@ -5368,6 +5390,19 @@ export type MeControllerMyPermissionsQuery = NonNullable<
 export type MeControllerMyPermissionsResponse =
   O['MeController_myPermissions']['responses']['200']['content']['application/json'];
 
+// GET /v1/me/platform-permissions
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/platform-permissions.
+ *
+ * Mes permissions plateforme
+ *
+ * Retourne les permissions `platform.*` issues des assignations de rôle plateforme actives. Ces droits sont distincts des grants organisationnels et ne donnent aucun accès à une organisation.
+ *
+ * Codes de permission plateforme (triés alphabétiquement)
+ */
+export type MeControllerMyPlatformPermissionsResponse =
+  O['MeController_myPlatformPermissions']['responses']['200']['content']['application/json'];
+
 // POST /v1/me/oauth/{provider}/authorize
 /**
  * Paramètres de chemin de POST /v1/me/oauth/{provider}/authorize.
@@ -5485,7 +5520,7 @@ export type MeControllerRevokeSessionResponse =
  *
  * Choisir l’organisation active sur cet appareil
  *
- * Associe une organisation accessible à la session courante. La sélection est validée côté serveur et sera conservée avec cette session.
+ * Associe une organisation accessible à la session courante ou passe organizationId à null pour la désassocier. La sélection est validée côté serveur et conservée avec cette session.
  */
 export type MeControllerSetCurrentSessionOrganizationBody = NonNullable<
   O['MeController_setCurrentSessionOrganization']['requestBody']
@@ -5495,7 +5530,7 @@ export type MeControllerSetCurrentSessionOrganizationBody = NonNullable<
  *
  * Choisir l’organisation active sur cet appareil
  *
- * Associe une organisation accessible à la session courante. La sélection est validée côté serveur et sera conservée avec cette session.
+ * Associe une organisation accessible à la session courante ou passe organizationId à null pour la désassocier. La sélection est validée côté serveur et conservée avec cette session.
  */
 export type MeControllerSetCurrentSessionOrganizationResponse =
   O['MeController_setCurrentSessionOrganization']['responses']['200']['content']['application/json'];

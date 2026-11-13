@@ -967,10 +967,9 @@ export type ListOrganizationsQuery = z.infer<
  *    active (D-019) — le service peut ajouter une validation métier
  *    supplémentaire pour n'autoriser que les devises `is_enabled=true`.
  *
- * Les champs de profil, de contact et de branding fournis par le
- * créateur sont persistés directement dans `organizations`. Les
- * identifiants d’administration fiscale sont rattachés lors du parcours
- * de vérification; les données d’audit, de fermeture et de modération
+ * Les champs de profil, de contact, de branding et les identifiants
+ * fiscaux fournis par le créateur sont persistés directement dans
+ * `organizations`. Les données d’audit, de fermeture et de modération
  * restent contrôlées par le système.
  *
  * ⚠️ **`createDefaultFiscalYear`** (défaut `true` via Zod) : créer un
@@ -1033,12 +1032,18 @@ export const CreateOrganizationSchema = z
     theme: ThemeSchema.optional(),
     fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
     requireDeclarationReview: z.boolean().optional(),
+    taxAuthorityId: z.uuid().nullable().optional(),
+    taxCentreId: z.uuid().nullable().optional(),
     baseCurrency: z
       .string()
       .regex(/^[A-Z]{3}$/, 'Devise ISO 4217 attendue (3 lettres)'),
     createDefaultFiscalYear: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .refine((input) => !input.taxCentreId || input.taxAuthorityId, {
+    path: ['taxCentreId'],
+    message: 'Un centre fiscal nécessite une administration fiscale.',
+  });
 
 export type CreateOrganizationDto = z.infer<typeof CreateOrganizationSchema>;
 
@@ -2361,6 +2366,29 @@ export class CreateOrganizationRequest {
   @IsOptional()
   @IsBoolean()
   requireDeclarationReview?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'UUID de l’administration fiscale compétente pour le pays choisi.',
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  taxAuthorityId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'UUID du centre fiscal actif rattaché à `taxAuthorityId`. ' +
+      'Ne peut être renseigné que si une administration est sélectionnée.',
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  taxCentreId?: string | null;
 
   @ApiProperty({
     description:

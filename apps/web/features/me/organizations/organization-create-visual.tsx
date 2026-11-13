@@ -1,3 +1,32 @@
+/**
+ * Rôle : **Carrousel visuel du parcours de création d'organisation** —
+ * accompagne le formulaire avec des illustrations des services GUC.
+ *
+ * **Affichage responsive** — le composant est utilisé uniquement sur
+ * grand écran (`hidden lg:flex`) afin de réserver toute la hauteur du
+ * mobile au formulaire multi-étapes.
+ *
+ * **Navigation** — rotation automatique toutes les 7 secondes, arrêtée
+ * lorsque l'utilisateur préfère réduire les animations. Les onglets
+ * permettent également de sélectionner une diapositive manuellement.
+ *
+ * **Accessibilité** — carrousel nommé, images décoratives masquées des
+ * lecteurs d'écran, et boutons de sélection exposés comme onglets.
+ *
+ * **Données** — images illustratives distantes; les titres et textes
+ * proviennent de `organizations.onboarding.features.*`.
+ *
+ * Dépend de :
+ *   - `next/image` (`Image`)
+ *   - `react` (`useEffect`, `useState`)
+ *   - `framer-motion` (`AnimatePresence`, `motion`, `useReducedMotion`)
+ *   - `next-intl` (`useTranslations`)
+ *   - `@workspace/ui/lib/utils` (`cn`)
+ *
+ * Utilisé par :
+ *   - `features/organizations/flows/create-organization-flow.tsx`
+ */
+
 'use client';
 
 import Image from 'next/image';
@@ -27,8 +56,21 @@ const CREATE_VISUALS = [
 
 const ROTATION_INTERVAL_MS = 7000;
 
-/** Décor latéral illustré pour accompagner les étapes de création. */
-export function OrganizationCreateVisual() {
+/**
+ * Props du carrousel visuel de création.
+ */
+export interface OrganizationCreateVisualProps {
+  /** Classes supplémentaires, notamment les breakpoints de visibilité. */
+  className?: string;
+}
+
+/**
+ * Affiche une illustration rotative des fonctionnalités du portail.
+ *
+ * @param props - Classes de présentation additionnelles.
+ * @returns Carrousel décoratif et accessible pour grand écran.
+ */
+export function OrganizationCreateVisual({ className }: OrganizationCreateVisualProps) {
   const t = useTranslations('organizations.onboarding.features');
   const carouselT = useTranslations('organizations.dashboard.carousel');
   const prefersReducedMotion = useReducedMotion();
@@ -47,7 +89,10 @@ export function OrganizationCreateVisual() {
   return (
     <aside
       aria-label={carouselT('label')}
-      className="relative flex h-full min-h-0 flex-col justify-between overflow-hidden rounded-xl bg-slate-950 text-white"
+      className={cn(
+        'relative h-full min-h-0 flex-col justify-between overflow-hidden rounded-xl bg-slate-950 text-white',
+        className,
+      )}
     >
       <AnimatePresence mode="sync" initial={false}>
         <motion.div

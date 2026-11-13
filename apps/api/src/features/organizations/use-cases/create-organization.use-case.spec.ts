@@ -39,7 +39,10 @@
  *   - `0024_organization_marketplace`
  */
 
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TenantContext } from '../../../database/tenant-context';
@@ -176,6 +179,11 @@ interface Harness {
   fiscalYears: { create: ReturnType<typeof vi.fn> };
   users: { findById: ReturnType<typeof vi.fn> };
   currencies: { findByCode: ReturnType<typeof vi.fn> };
+  memberships: { create: ReturnType<typeof vi.fn> };
+  grants: {
+    create: ReturnType<typeof vi.fn>;
+  };
+  roles: { findByCode: ReturnType<typeof vi.fn> };
 }
 
 function createHarness(): Harness {
@@ -184,6 +192,19 @@ function createHarness(): Harness {
     fiscalYears: { create: vi.fn() },
     users: { findById: vi.fn() },
     currencies: { findByCode: vi.fn().mockResolvedValue({ code: 'XAF' }) },
+    memberships: {
+      create: vi.fn().mockResolvedValue({ id: 'membership-uuid' }),
+    },
+    grants: {
+      create: vi.fn().mockResolvedValue({ id: 'grant-uuid' }),
+    },
+    roles: {
+      findByCode: vi.fn().mockResolvedValue({
+        id: 'owner-role-uuid',
+        code: 'org_owner',
+        scopeKind: 'organization',
+      }),
+    },
   };
 }
 
@@ -202,6 +223,9 @@ describe('CreateOrganizationUseCase', () => {
       harness.fiscalYears as never,
       harness.users as never,
       harness.currencies as never,
+      harness.memberships as never,
+      harness.grants as never,
+      harness.roles as never,
     );
   });
 
@@ -219,6 +243,8 @@ describe('CreateOrganizationUseCase', () => {
       expect(harness.users.findById).not.toHaveBeenCalled();
       expect(harness.orgs.create).not.toHaveBeenCalled();
       expect(harness.fiscalYears.create).not.toHaveBeenCalled();
+      expect(harness.memberships.create).not.toHaveBeenCalled();
+      expect(harness.grants.create).not.toHaveBeenCalled();
     });
 
     it("401 si l'utilisateur créateur n'existe plus (session fantôme)", async () => {
@@ -235,6 +261,19 @@ describe('CreateOrganizationUseCase', () => {
       );
       expect(harness.orgs.create).not.toHaveBeenCalled();
       expect(harness.fiscalYears.create).not.toHaveBeenCalled();
+      expect(harness.memberships.create).not.toHaveBeenCalled();
+    });
+
+    it("échoue explicitement si le rôle système org_owner n'est pas seedé", async () => {
+      harness.users.findById.mockResolvedValue(makeUserRow());
+      harness.roles.findByCode.mockResolvedValue(null);
+
+      await expect(useCase.execute(makeCtx(), makeInput())).rejects.toThrow(
+        InternalServerErrorException,
+      );
+
+      expect(harness.orgs.create).not.toHaveBeenCalled();
+      expect(harness.memberships.create).not.toHaveBeenCalled();
     });
   });
 
@@ -304,6 +343,8 @@ describe('CreateOrganizationUseCase', () => {
           createdBy: 'user-uuid',
           fiscalYearStartMonth: 1,
           requireDeclarationReview: false,
+          taxAuthorityId: null,
+          taxCentreId: null,
         },
       );
 
@@ -319,6 +360,26 @@ describe('CreateOrganizationUseCase', () => {
           label: '2026', // année courante figée
           from: '2026-01-01',
           to: '2027-01-01', // exclusif
+        },
+      );
+
+      expect(harness.roles.findByCode).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-uuid' }),
+        'org_owner',
+      );
+      expect(harness.memberships.create).toHaveBeenCalledWith(
+        { userId: 'user-uuid', organizationIds: ['org-uuid'] },
+        { organizationId: 'org-uuid', userId: 'user-uuid' },
+      );
+      expect(harness.grants.create).toHaveBeenCalledWith(
+        { userId: 'user-uuid', organizationIds: ['org-uuid'] },
+        {
+          membershipId: 'membership-uuid',
+          roleId: 'owner-role-uuid',
+          periodFrom: null,
+          periodTo: null,
+          validUntil: null,
+          grantedBy: 'user-uuid',
         },
       );
 
@@ -384,6 +445,8 @@ describe('CreateOrganizationUseCase', () => {
           coverUrl: 'https://cdn.example.cm/acme/cover.jpg',
           loginHeroText: 'Bienvenue chez Acme.',
           loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
+          taxAuthorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          taxCentreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
           theme: { primaryColor: '#2563eb', fontFamily: 'inter' },
         }),
       );
@@ -403,6 +466,8 @@ describe('CreateOrganizationUseCase', () => {
           coverUrl: 'https://cdn.example.cm/acme/cover.jpg',
           loginHeroText: 'Bienvenue chez Acme.',
           loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
+          taxAuthorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          taxCentreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
           theme: { primaryColor: '#2563eb', fontFamily: 'inter' },
         }),
       );
@@ -471,6 +536,8 @@ describe('CreateOrganizationUseCase', () => {
       expect(harness.fiscalYears.create).not.toHaveBeenCalled();
       expect(result.organization.id).toBe('org-uuid');
       expect(result.fiscalYear).toBeNull();
+      expect(harness.memberships.create).toHaveBeenCalledTimes(1);
+      expect(harness.grants.create).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -489,6 +556,7 @@ describe('CreateOrganizationUseCase', () => {
 
       // Le fiscal year n'a pas été créé (pas d'org.id à scoper)
       expect(harness.fiscalYears.create).not.toHaveBeenCalled();
+      expect(harness.memberships.create).not.toHaveBeenCalled();
     });
 
     it("si fiscalYears.create throw, l'erreur remonte (org déjà créée — non transactionnel)", async () => {

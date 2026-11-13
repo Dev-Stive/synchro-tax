@@ -15,6 +15,7 @@
     "stepForm": {
       "overallLabel": "معالج خطوة بخطوة",
       "stepOf": "الخطوة {current} من {total}",
+      "requiredFieldsLegend": "الحقول المطلوبة",
       "back": "رجوع",
       "next": "متابعة",
       "finish": "إنهاء",
@@ -161,6 +162,26 @@
   },
   "organizations": {
     "selectOrganization": "فتح مساحة عمل {organization}",
+    "switchProgress": {
+      "eyebrow": "التنقل",
+      "title": "جارٍ تجهيز مساحتك",
+      "leavingTitle": "العودة إلى مؤسساتك",
+      "leavingDescription": "جارٍ إغلاق مساحة العمل الحالية وتحديث القائمة.",
+      "steps": {
+        "preparing": {
+          "title": "الاستعداد",
+          "description": "نجهّز الصفحة التي اخترتها."
+        },
+        "session": {
+          "title": "التحديث",
+          "description": "نحدّث مساحتك."
+        },
+        "opening": {
+          "title": "الفتح",
+          "description": "لحظة واحدة، صفحتك على وشك الظهور."
+        }
+      }
+    },
     "viewer": {
       "sectionLabel": "قائمة المؤسسات",
       "viewGroupLabel": "طريقة عرض المؤسسات",
@@ -196,11 +217,72 @@
       "ctaCreateAria": "إنشاء مؤسسة جديدة",
       "ctaCreate": "إنشاء مؤسسة"
     },
+    "marketplaceActivation": {
+      "eyebrow": "واجهة Marketplace",
+      "promoTitle": "عرّف الناس بمؤسستك",
+      "promoDescription": "اعرض نشاط مؤسستك ومنتجاتها في واجهة عامة، واختر عنوانًا مناسبًا لها.",
+      "openActivation": "إعداد واجهتي",
+      "dismissForSession": "إخفاء خلال هذه الجلسة",
+      "featureCount": "{current} من {total}",
+      "previousFeature": "الميزة السابقة",
+      "nextFeature": "الميزة التالية",
+      "features": {
+        "catalog": {
+          "title": "كتالوج يناسب نشاطك",
+          "description": "اعرض منتجاتك وخدماتك في مساحة واضحة لعملائك المحتملين."
+        },
+        "discoverability": {
+          "title": "واجهة يسهل العثور عليها",
+          "description": "شارك عنوانًا عامًا بسيطًا للتعريف بمؤسستك."
+        },
+        "contact": {
+          "title": "تواصل أسهل",
+          "description": "ساعد الزوار على معرفة نشاطك والتواصل معك."
+        }
+      },
+      "dialogTitle": "نشر واجهة مؤسستك",
+      "dialogDescription": "أنشئ صفحة عامة للتعريف بمؤسستك ومنتجاتها. يمكنك إدارتها لاحقًا من إعدادات Marketplace.",
+      "loading": "جارٍ تحميل معلومات المؤسسة…",
+      "stepProfile": {
+        "title": "راجع طريقة العرض",
+        "description": "سنستخدم معلومات مؤسستك المحفوظة للتعريف بنشاطك."
+      },
+      "stepSlug": {
+        "title": "اختر العنوان",
+        "description": "سيستخدم الزوار هذا العنوان العام للعثور على واجهتك."
+      },
+      "stepPublish": {
+        "title": "انشر عندما تكون مستعدًا",
+        "description": "ستكون الواجهة عامة، ويمكنك إلغاء نشرها من إعداداتها."
+      },
+      "slugLabel": "العنوان العام",
+      "slugPlaceholder": "my-organization",
+      "slugHint": "استخدم من 3 إلى 62 حرفًا صغيرًا أو رقمًا أو شرطة. مثال: guc.cm/my-organization.",
+      "permissionRequired": "لا يسمح دورك بنشر هذه الواجهة. اطلب الصلاحية من مسؤول المؤسسة.",
+      "publish": "نشر واجهتي",
+      "publishing": "جارٍ النشر…",
+      "cancel": "إلغاء",
+      "errors": {
+        "missingOrganization": "لم يتم تحديد مؤسسة.",
+        "invalidSlug": "أدخل عنوانًا عامًا صالحًا."
+      },
+      "homeTitle": "واجهة Marketplace الخاصة بك",
+      "homePublishedDescription": "مؤسستك ظاهرة الآن في Marketplace. استخدم الاختصارات لإدارة الكتالوج والملف العام.",
+      "homeUnpublishedDescription": "جهّز الواجهة العامة لمؤسستك وأدر عرضها من هذه المساحة.",
+      "published": "الواجهة منشورة",
+      "notPublished": "الواجهة غير منشورة",
+      "settingsLink": "إعدادات الواجهة",
+      "homeSetupTitle": "لم تُنشر واجهتك بعد",
+      "homeSetupDescription": "اختر العنوان العام وراجع معلومات المؤسسة قبل النشر.",
+      "publicAddress": "العنوان العام: {slug}.guc.cm"
+    },
     "dashboard": {
       "eyebrow": "مساحة العمل",
       "subtitle": "{count, plural, =0 {لا توجد مؤسسات} =1 {مؤسسة واحدة متاحة} other {# مؤسسات متاحة}}",
       "initialLoading": "جارٍ تحميل مساحاتك…",
       "initialLoadingDescription": "نتحقق من صلاحياتك ونجهّز لوحة التحكم.",
+      "returningToOrganizations": "العودة إلى مؤسساتك",
+      "returningToOrganizationsDescription": "جارٍ تحديث جلستك قبل عرض القائمة.",
       "longLoading": "يستغرق التحميل وقتًا أطول من المتوقع",
       "retryingConnection": "نعيد محاولة الاتصال بالخدمة تلقائيًا. أبقِ هذه الصفحة مفتوحة أثناء إعادة المحاولة.",
       "connectionHint": "تحقق من اتصالك بالإنترنت وحاول مرة أخرى. إذا استمرت المشكلة، فقد تكون الخدمة غير متاحة مؤقتًا.",
@@ -208,6 +290,10 @@
       "loadErrorDescription": "تعذّر الاتصال بالخدمة حاليًا. تحقق من اتصالك ثم حاول مرة أخرى.",
       "retryLoad": "إعادة المحاولة",
       "retrying": "جارٍ إعادة المحاولة…",
+      "portalAccessError": {
+        "title": "مساحة المؤسسة غير متاحة",
+        "description": "هذه البوابة غير متاحة حاليًا. اختر مؤسسة من القائمة لفتح مساحة يمكنك الوصول إليها."
+      },
       "stats": {
         "total": "الإجمالي",
         "staff": "داخلية",
@@ -226,14 +312,48 @@
       "searchClear": "مسح البحث",
       "activity": {
         "title": "النشاط",
-        "joinedOrg": "انضم إلى {name}",
         "eyebrow": "النشاط الأخير",
-        "description": "سجل الوصول إلى مساحات العمل."
+        "description": "أحدث الأحداث عبر جميع مؤسساتك.",
+        "actorTypes": {
+          "user": "عضو",
+          "system": "النظام",
+          "support": "الدعم",
+          "app": "التطبيق"
+        }
+      },
+      "groupDescriptions": {
+        "staff": "أنت عضو في فريق هذه المؤسسات.",
+        "customer": "يمكنك الوصول إلى هذه المؤسسات بصفتك عميلاً.",
+        "supplier": "تعمل مع هذه المؤسسات بصفتك مورّداً."
       },
       "accessEyebrow": "مساحات العمل",
       "moreOrganizations": "+ {count} أخرى",
       "workspaceAccess": "مساحة عمل متاحة",
+      "discover": {
+        "eyebrow": "اكتشف",
+        "title": "مؤسسات تطور قطاعاتها",
+        "description": "أمثلة توضيحية منفصلة عن مؤسساتك المتاحة.",
+        "sectors": {
+          "commerce": "التجارة",
+          "agriculture": "الزراعة",
+          "services": "الخدمات",
+          "logistics": "الخدمات اللوجستية",
+          "finance": "التمويل"
+        }
+      },
       "card": {
+        "verificationProgress": {
+          "title": "اكتمال الملف",
+          "completed": "العناصر المكتملة",
+          "missing": "المعلومات المطلوبة",
+          "fields": {
+            "sector": "قطاع النشاط",
+            "location": "المدينة أو المنطقة",
+            "address": "العنوان",
+            "contact": "بيانات الاتصال",
+            "logo": "الشعار"
+          }
+        },
         "country": "البلد",
         "joined": "تاريخ الوصول",
         "sector": "القطاع",
@@ -253,6 +373,9 @@
         "marketplace": "ملف السوق",
         "publicProfile": "عام",
         "privateProfile": "خاص",
+        "marketplacePublic": "منشورة في السوق الإلكترونية",
+        "marketplacePrivate": "غير منشورة في السوق الإلكترونية",
+        "certifiedOrganization": "معتمدة",
         "declarationReview": "مراجعة الإقرارات",
         "fiscalStart": "بداية السنة المالية",
         "verifiedAt": "تاريخ التحقق",
@@ -275,6 +398,8 @@
     },
     "workspaces": "مساحات العمل",
     "clientSpaces": "مساحات العملاء",
+    "searchSwitcher": "ابحث عن مساحة…",
+    "allOrganizations": "كل المؤسسات",
     "createOrganization": "إنشاء مؤسسة",
     "title": "المؤسسات",
     "loadingOrganization": "جارٍ تحميل مساحة {organization}…",
@@ -288,7 +413,15 @@
     "roles": {
       "staff": "الموظفون",
       "customer": "العميل",
-      "supplier": "المورّد"
+      "supplier": "المورّد",
+      "access": {
+        "org_owner": "المالك / الممثل",
+        "org_admin": "مسؤول المؤسسة",
+        "accountant": "محاسب / وكيل",
+        "preparer": "موظف إعداد",
+        "approver": "معتمد",
+        "viewer": "للقراءة فقط"
+      }
     },
     "onboarding": {
       "features": {
@@ -318,6 +451,42 @@
       "stepLabel": "الخطوة {number}",
       "createTitle": "إنشاء مؤسستك",
       "createDescription": "ستنشئ هذه المعلومات مساحة العمل والسنة المالية الأولى.",
+      "progress": {
+        "eyebrow": "إعداد مساحة العمل",
+        "title": "جارٍ إنشاء المؤسسة",
+        "stepOf": "الخطوة {current} من {total}",
+        "steps": {
+          "request": {
+            "title": "إعداد الطلب",
+            "description": "نؤمّن بياناتك ونجهّزها قبل إرسالها."
+          },
+          "server": {
+            "title": "إنشاء المؤسسة",
+            "description": "ينشئ الخادم المؤسسة، ويفعّل صلاحيات المالك، ويجهّز السنة المالية."
+          },
+          "session": {
+            "title": "تحديث الجلسة",
+            "description": "نربط جلستك بهذه المساحة ونعيد تحميل صلاحياتك."
+          },
+          "ready": {
+            "title": "فتح مساحة العمل",
+            "description": "اكتمل الإنشاء. سننقلك إلى لوحة التحكم."
+          }
+        }
+      },
+      "success": {
+        "verifying": "جارٍ التحقق من تأكيد الإنشاء…",
+        "eyebrow": "اكتمل الإعداد",
+        "title": "تم إنشاء مؤسستك",
+        "description": "مساحة {name} جاهزة. تم تفعيل صلاحياتك كمالك.",
+        "organizationLabel": "المؤسسة",
+        "accessLabel": "صلاحيتك",
+        "ownerRole": "مالك",
+        "redirecting": "سيتم الانتقال إلى مساحة العمل خلال {seconds} ث…",
+        "openWorkspace": "فتح مساحة العمل",
+        "backToOrganizations": "عرض مؤسساتي",
+        "selectionWarning": "تم إنشاء المؤسسة، لكن تعذر حفظ مساحة العمل النشطة في جلستك. يمكنك فتحها أدناه."
+      },
       "restoringDraft": "جارٍ استعادة تقدمك…",
       "restoringDraftSubtitle": "نستعيد البيانات والصور المحفوظة في هذه الجلسة.",
       "creating": "جارٍ إنشاء مؤسستك…",
@@ -513,7 +682,7 @@
       "accentColorExample": "#10B981",
       "fontFamilyHelp": "يُستخدم الخط المحدد في النصوص داخل مساحة العمل. لا يمكن اختيار سوى الخطوط المتاحة في القائمة.",
       "fontFamilyHint": "اختر خطًا من الخيارات المتاحة.",
-      "fontFamilyExample": "Inter",
+      "fontFamilyExample": "Manrope",
       "borderRadiusHelp": "يتحكم هذا الإعداد في استدارة زوايا عناصر الواجهة. اختر none أو sm أو md أو lg أو full، أو اترك القيمة الافتراضية.",
       "borderRadiusHint": "حدد درجة استدارة زوايا الواجهة.",
       "borderRadiusExample": "استدارة متوسطة (md)",
@@ -524,6 +693,25 @@
       "requireDeclarationReviewExample": "مفعّل: موافقة عضو آخر",
       "locationStep": "الموقع",
       "locationStepDescription": "أدخل الدولة والعنوان الفعلي للمؤسسة.",
+      "fiscalStep": "الارتباط الضريبي",
+      "fiscalStepDescription": "اختر الإدارة الضريبية للبلد ومركزًا نشطًا تابعًا لها إن كان متاحًا.",
+      "taxAuthorityLabel": "الإدارة الضريبية المختصة",
+      "taxAuthorityDescription": "يجب أن تتبع الإدارة البلد المحدد. هذا الارتباط اختياري.",
+      "taxAuthorityPlaceholder": "اختر إدارة ضريبية",
+      "taxAuthoritiesLoading": "جارٍ تحميل الإدارات الضريبية…",
+      "taxAuthoritiesLoadError": "تعذر تحميل الإدارات الضريبية. حاول مرة أخرى.",
+      "taxAuthoritiesEmpty": "لا توجد إدارة ضريبية مسجلة لهذا البلد.",
+      "taxCentreLabel": "مركز الارتباط الضريبي",
+      "taxCentreDescription": "تُعرض المراكز النشطة التابعة للإدارة المحددة فقط.",
+      "taxCentrePlaceholder": "اختر مركزًا ضريبيًا",
+      "taxCentreSelectAuthority": "اختر إدارة ضريبية أولًا",
+      "taxCentreSearchPlaceholder": "ابحث عن مركز ضريبي…",
+      "taxCentreNoSearchResults": "لا توجد مراكز ضريبية تطابق البحث.",
+      "taxCentreRequiresAuthority": "اختر إدارة ضريبية قبل اختيار مركزها.",
+      "taxCentresLoading": "جارٍ تحميل المراكز الضريبية النشطة…",
+      "taxCentresLoadError": "تعذر تحميل المراكز الضريبية. حاول مرة أخرى.",
+      "taxCentresEmpty": "لا يوجد مركز ضريبي نشط مسجل لهذه الإدارة.",
+      "taxOptionalChoice": "عدم التحديد",
       "imagesStep": "الصور",
       "imagesStepDescription": "أضف شعار المؤسسة وصور الغلاف وتسجيل الدخول.",
       "appearanceStep": "المظهر",
@@ -1144,7 +1332,114 @@
     "profile": "ملفي الشخصي",
     "signIn": "تسجيل الدخول",
     "signOut": "تسجيل الخروج",
-    "register": "إنشاء حساب"
+    "register": "إنشاء حساب",
+    "sidebar": {
+      "dashboard": "لوحة التحكم",
+      "reports": "التقارير",
+      "sections": {
+        "operations": "العمليات",
+        "management": "الإدارة",
+        "marketplace": "السوق",
+        "organization": "المؤسسة",
+        "administration": "الإدارة",
+        "personal": "المساحة الشخصية",
+        "security": "الأمان والخصوصية"
+      },
+      "accounting": "المحاسبة",
+      "entries": "القيود",
+      "categories": "الفئات",
+      "businessParties": "الأطراف التجارية",
+      "periods": "الفترات",
+      "invoicing": "الفوترة",
+      "invoices": "الفواتير",
+      "declarations": "الإقرارات",
+      "cases": "الملفات",
+      "payments": "المدفوعات",
+      "marketplaceHome": "الصفحة الرئيسية لـ Marketplace",
+      "catalog": "الكتالوج",
+      "products": "العناصر",
+      "documents": "المستندات",
+      "treasury": "الخزينة",
+      "ledger": "دفتر الأستاذ",
+      "payroll": "الرواتب",
+      "countries": "البلدان",
+      "currencies": "العملات",
+      "locales": "اللغات",
+      "exchangeRates": "أسعار الصرف",
+      "identifierSchemes": "أنظمة المعرّفات",
+      "taxAuthorities": "السلطات الضريبية",
+      "taxCentres": "المراكز الضريبية",
+      "permissions": "الأذونات",
+      "rolePermissions": "أذونات الأدوار",
+      "platformRoleAssignments": "تعيينات أدوار المنصة",
+      "taxRules": "القواعد الضريبية",
+      "taxRuleSets": "مجموعات القواعد الضريبية",
+      "taxObligationTypes": "أنواع الالتزامات الضريبية",
+      "taxRuleTestCases": "حالات اختبار القواعد الضريبية",
+      "integrationProviders": "موفرو التكامل",
+      "integrationCapabilityTypes": "أنواع قدرات التكامل",
+      "appListings": "التطبيقات",
+      "appPlans": "خطط التطبيقات",
+      "appVersions": "إصدارات التطبيقات",
+      "appCredentials": "بيانات اعتماد التطبيقات",
+      "apiScopes": "نطاقات API",
+      "webhookTopics": "موضوعات Webhook",
+      "apiRateLimitPolicies": "حدود طلبات API",
+      "supportTickets": "تذاكر الدعم",
+      "supportTicketMessages": "رسائل التذاكر",
+      "auditEvents": "أحداث التدقيق",
+      "retentionPolicies": "سياسات الاحتفاظ",
+      "accountPlans": "خطط الحسابات",
+      "paymentProviders": "موفرو الدفع",
+      "messageTemplates": "قوالب الرسائل",
+      "settings": "الإعدادات",
+      "overview": "نظرة عامة",
+      "members": "الأعضاء",
+      "roles": "الأدوار",
+      "identifiers": "المعرّفات",
+      "branding": "الهوية المرئية",
+      "users": "المستخدمون",
+      "organizations": "المؤسسات",
+      "accessControl": "التحكم في الوصول",
+      "reference": "البيانات المرجعية",
+      "tax": "الضرائب",
+      "integrations": "التكاملات",
+      "applications": "التطبيقات",
+      "support": "الدعم",
+      "compliance": "الامتثال",
+      "notifications": "الإشعارات",
+      "documentation": "التوثيق",
+      "whatsNew": "الجديد",
+      "feedback": "التعليقات",
+      "account": "الحساب",
+      "personalSpace": "مساحتي",
+      "personalSpaceDescription": "أدر ملفك الشخصي وتفضيلاتك وأمان حسابك.",
+      "backToOrganization": "العودة إلى المؤسسة",
+      "profile": "الملف الشخصي",
+      "profileDescription": "راجع بياناتك الشخصية ومعلومات الاتصال.",
+      "security": "الأمان",
+      "securityDescription": "احمِ حسابك وأدر طرق تسجيل الدخول.",
+      "preferences": "التفضيلات",
+      "preferencesDescription": "غيّر اللغة والمظهر وتفضيلات الحساب.",
+      "sessionsDescription": "راجع الأجهزة والجلسات التي تستخدم حسابك حاليًا.",
+      "devices": "الأجهزة",
+      "devicesDescription": "أدر الأجهزة المرتبطة بحسابك.",
+      "notificationsDescription": "راجع الإشعارات والتحديثات المهمة.",
+      "notificationPreferences": "تفضيلات الإشعارات",
+      "mfaFactors": "المصادقة متعددة العوامل",
+      "privacyDescription": "راجع موافقات الخصوصية وخيارات بياناتك.",
+      "dataRequests": "طلبات البيانات",
+      "connectedAccounts": "الحسابات المرتبطة",
+      "accountsDescription": "أدر موفري تسجيل الدخول الخارجيين المرتبطين بحسابك.",
+      "email": "البريد الإلكتروني",
+      "phone": "رقم الهاتف",
+      "password": "كلمة المرور",
+      "extensionPoints": "نقاط التمديد",
+      "taxRegimes": "الأنظمة الضريبية",
+      "sessions": "الجلسات",
+      "consents": "الموافقات",
+      "toggleGroup": "توسيع أو طي {title}"
+    }
   },
   "admin": {
     "dashboard": {

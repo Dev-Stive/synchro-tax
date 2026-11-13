@@ -32,8 +32,9 @@
  *    est vide (`OrganizationGuard` no-op). Le service pré-charge les
  *    IDs d'orgs accessibles via
  *    `repo.listUserOrgIds(ctx, ctx.userId)` (RLS-safe : policies
- *    `user_id = app_user_id()` sur `organization_memberships` et
- *    `business_parties`), puis construit un `TenantContext` scopé pour
+ *    `organization_memberships_self_read` et `business_parties_self_read`
+ *    filtrées par `user_id = app_user_id()`), puis construit un
+ *    `TenantContext` scopé pour
  *    `repo.listForUser`. Sans ce pré-chargement, le JOIN
  *    `organizations × organization_memberships` retournerait 0 ligne
  *    (RLS bloque tout sauf les orgs publiées marketplace).
@@ -62,6 +63,7 @@
  *   - `0003_organizations_access` (memberships + access_grants)
  *   - `0024_organization_marketplace` (business_parties.user_id + slug
  *     + logo_url)
+ *   - `0030_organization_memberships_self_read` (lecture self-service)
  */
 
 import { Controller, Get } from '@nestjs/common';

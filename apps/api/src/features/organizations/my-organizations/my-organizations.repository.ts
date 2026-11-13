@@ -2,14 +2,16 @@
  * Rôle : Dépôt SQL de la vue « mes organisations ». Deux SELECT agrégés par
  * UNION ALL.
  *
- * ⚠️ Les policies RLS de `organization_memberships` et `business_parties`
- *    autorisent déjà l'auto-lecture (`user_id = app_user_id()`).
+ * ⚠️ La policy `organization_memberships_self_read` (migration 0030)
+ *    et `business_parties_self_read` (migration 0024) autorisent
+ *    l'auto-lecture nécessaire à la découverte des IDs avec
+ *    `ctx.organizationIds = []`.
  *
  * Dépend de : SqlRepository
  * Ressources DB touchées : organization_memberships, business_parties,
  *   organizations, access_grants, roles, v_user_effective_permissions,
  *   invitations, fiscal_years, notifications
- * Migration d'origine : 0024
+ * Migrations d'origine : 0024, 0030
  */
 
 import { Injectable } from '@nestjs/common';
@@ -27,6 +29,7 @@ export interface MyOrganizationRow {
   slug: string | null;
   displayName: string;
   logoUrl: string | null;
+  coverUrl: string | null;
   countryCode: string;
   kind: MyOrganizationKind;
   status: string;
@@ -34,6 +37,14 @@ export interface MyOrganizationRow {
   roleCode: string | null;
   details: MyOrganizationDetailsDto | null;
   overview: MyOrganizationOverviewDto;
+}
+
+export interface MyOrganizationActivityRow {
+  id: string;
+  organizationName: string;
+  action: string;
+  actorType: string;
+  occurredAt: Date;
 }
 
 @Injectable()
@@ -89,6 +100,12 @@ export class MyOrganizationsRepository extends SqlRepository {
                   'address', o.address,
                   'baseCurrency', o.base_currency,
                   'verificationStatus', o.verification_status::text,
+                  'verificationProgress', jsonb_build_object(
+                    'percentage', (100 * (5 - cardinality(progress.missing_fields)) / 5),
+                    'completedCount', (5 - cardinality(progress.missing_fields)),
+                    'totalCount', 5,
+                    'missingFields', to_jsonb(progress.missing_fields)
+                  ),
                   'verifiedAt', o.verified_at,
                   'requireDeclarationReview', o.require_declaration_review,
                   'fiscalYearStartMonth', o.fiscal_year_start_month,
@@ -176,12 +193,24 @@ export class MyOrganizationsRepository extends SqlRepository {
                     AND n.read_at IS NULL) AS unread_notifications_count
            FROM organizations o
            JOIN organization_permissions op ON op.id = o.id
+           CROSS JOIN LATERAL (
+             SELECT ARRAY_REMOVE(ARRAY[
+               CASE WHEN NULLIF(BTRIM(o.sector), '') IS NULL THEN 'sector'::text END,
+               CASE WHEN NULLIF(BTRIM(o.city), '') IS NULL
+                          AND NULLIF(BTRIM(o.region), '') IS NULL THEN 'location'::text END,
+               CASE WHEN NULLIF(BTRIM(o.address), '') IS NULL THEN 'address'::text END,
+               CASE WHEN NULLIF(BTRIM(o.contact_email), '') IS NULL
+                          AND NULLIF(BTRIM(o.contact_phone), '') IS NULL THEN 'contact'::text END,
+               CASE WHEN NULLIF(BTRIM(o.logo_url), '') IS NULL THEN 'logo'::text END
+             ], NULL) AS missing_fields
+           ) progress
           WHERE o.closed_at IS NULL
        )
        SELECT o.id,
               o.slug,
               COALESCE(o.trade_name, o.legal_name) AS "displayName",
               o.logo_url                            AS "logoUrl",
+              o.cover_url                           AS "coverUrl",
               o.country_code                        AS "countryCode",
               'staff'::text                         AS "kind",
               m.status::text                       AS status,
@@ -205,6 +234,7 @@ export class MyOrganizationsRepository extends SqlRepository {
               o.slug,
               COALESCE(o.trade_name, o.legal_name) AS "displayName",
               o.logo_url                            AS "logoUrl",
+              o.cover_url                           AS "coverUrl",
               o.country_code                        AS "countryCode",
               CASE WHEN bp.is_customer AND NOT bp.is_supplier THEN 'customer'
                    WHEN bp.is_supplier AND NOT bp.is_customer THEN 'supplier'
@@ -235,11 +265,47 @@ export class MyOrganizationsRepository extends SqlRepository {
   }
 
   /**
+   * Événements récents de l'ensemble des organisations accessibles.
+   * Les événements sont filtrés par `audit.read` organisation par
+   * organisation et n'exposent jamais leurs métadonnées ni leur IP.
+   */
+  async listRecentActivity(
+    ctx: TenantContext,
+    userId: string,
+  ): Promise<MyOrganizationActivityRow[]> {
+    return this.query<MyOrganizationActivityRow>(
+      ctx,
+      `SELECT ae.id::text AS id,
+              COALESCE(o.trade_name, o.legal_name) AS "organizationName",
+              ae.action,
+              ae.actor_type::text AS "actorType",
+              ae.occurred_at AS "occurredAt"
+         FROM audit_events ae
+         JOIN organizations o ON o.id = ae.organization_id
+        WHERE ae.organization_id = ANY($2::uuid[])
+          AND EXISTS (
+            SELECT 1
+              FROM v_user_effective_permissions permissions
+             WHERE permissions.user_id = $1
+               AND permissions.organization_id = ae.organization_id
+               AND permissions.permission_code = 'audit.read'
+               AND (permissions.period_from IS NULL OR permissions.period_from <= CURRENT_DATE)
+               AND (permissions.period_to IS NULL OR permissions.period_to >= CURRENT_DATE)
+          )
+        ORDER BY ae.occurred_at DESC, ae.id DESC
+        LIMIT 8`,
+      [userId, ctx.organizationIds],
+    );
+  }
+
+  /**
    * Charge les IDs des organisations accessibles à l'utilisateur (staff
    * ou client/fournisseur), SANS joindre `organizations` — donc RLS-safe
    * même avec `ctx.organizationIds = []` :
-   *   - `organization_memberships` : policy `user_id = app.user_id`
-   *   - `business_parties` : policy `user_id = app.user_id`
+   *   - `organization_memberships` : policy `organization_memberships_self_read`
+   *     (`user_id = app_user_id()`, migration 0030)
+   *   - `business_parties` : policy `business_parties_self_read`
+   *     (`user_id = app_user_id()`, migration 0024)
    *
    * Utilisé par `MyOrganizationsService.list()` pour peupler
    * `ctx.organizationIds` avant le JOIN dans `listForUser()`.

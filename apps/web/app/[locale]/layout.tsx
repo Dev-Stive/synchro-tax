@@ -27,30 +27,16 @@
 import '@workspace/ui/globals.css';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
+import { Manrope } from 'next/font/google';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
 import { getMessages } from 'next-intl/server';
-import { Geist, Inter, Manrope } from 'next/font/google';
 
 import { routing } from '@/i18n/routing';
 import { AppProviders } from '@/providers/app-providers';
 
-const interFont = Inter({
+const manrope = Manrope({
   subsets: ['latin'],
-  display: 'swap',
-  preload: false,
-  variable: '--font-organization-inter',
-});
-const manropeFont = Manrope({
-  subsets: ['latin'],
-  display: 'swap',
-  preload: false,
-  variable: '--font-organization-manrope',
-});
-const geistFont = Geist({
-  subsets: ['latin'],
-  display: 'swap',
-  preload: false,
-  variable: '--font-organization-geist',
+  variable: '--font-manrope',
 });
 
 export default async function LocaleLayout({
@@ -74,12 +60,7 @@ export default async function LocaleLayout({
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
 
   return (
-    <html
-      lang={locale}
-      dir={dir}
-      className={`${interFont.variable} ${manropeFont.variable} ${geistFont.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang={locale} dir={dir} className={manrope.variable} suppressHydrationWarning>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AppProviders initialSession={null}>{children}</AppProviders>

@@ -383,7 +383,7 @@ const SQUARE_SIZE_CLASSES: Record<SiteLogoSize, string> = {
  */
 const WIDE_SIZE_CLASSES: Record<SiteLogoSize, string> = {
   sm: 'h-9 w-26',
-  md: 'h-11 w-44', // 44×176
+  md: 'h-10 w-30', // 44×176
   lg: 'h-15 w-25', // 56×224
 };
 

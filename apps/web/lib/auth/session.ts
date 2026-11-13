@@ -1,6 +1,7 @@
 /**
  * Rôle : **Chargement de la session courante** (utilisateur + organisations
- * + permissions effectives agrégées) et **des permissions par organisation**
+ * + permissions effectives agrégées, permissions par organisation et
+ * permissions plateforme distinctes)
  * — depuis l'API NestJS via le cookie httpOnly `guc_session`. Utilisé par
  * les **Server Components**, **Server Actions** et le **proxy** (protection
  * des routes authentifiées).
@@ -11,7 +12,9 @@
  *      en parallèle les organisations et la session courante. Charge ensuite
  *      les permissions de CHAQUE organisation en parallèle
  *      (`/v1/me/permissions?organizationId=X`) et les agrège dans
- *      `Session.permissions` (union, dédupliquée). **Cached** par requête
+ *      `Session.permissions` (union org, dédupliquée), conserve les
+ *      permissions par organisation et charge séparément les permissions
+ *      plateforme. **Cached** par requête
  *      (`React.cache`).
  *
  *   2. **`hasSession(locale?)`** — vérifie uniquement `/v1/me`, pour les
@@ -56,8 +59,8 @@
  *        session absente ni rediriger l'utilisateur vers login ;
  *      - autres erreurs API inattendues → re-throw vers
  *        `app/[locale]/(app)/error.tsx` ;
- *      - `401` / `403` sur `/v1/me/permissions?organizationId=X` →
- *        Set vide pour CETTE org (fail-closed) ; l'agrégation continue.
+ *      - `401` / `403` sur les endpoints permissions → Set vide pour le
+ *        scope concerné (fail-closed) ; l'agrégation continue.
  *
  * ⚠️ **`redirect()` throw `NEXT_REDIRECT`** — dans `requireSession` et
  *    `requireOrganization`, l'appel à `redirect()` propage un cas spécial
@@ -130,7 +133,7 @@ import { isApiError } from '@/lib/api/errors';
 import { serverRequest } from '@/lib/api/server';
 import { COOKIE } from '@/lib/constants/config';
 import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
-import { authPaths, dashboardPaths } from '@/lib/constants/routes';
+import { adminPaths, authPaths, dashboardPaths } from '@/lib/constants/routes';
 import { currentOrganizationPath } from '@/lib/utils/organization-path';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -168,12 +171,16 @@ export type Organization = MyOrganizationItemDto;
 export interface Session {
   user: User;
   organizations: Organization[];
+  /** Permissions effectives distinctes pour chaque organisation. */
+  organizationPermissions: Record<string, PermissionCode[]>;
+  /** Permissions issues exclusivement des rôles plateforme actifs. */
+  platformPermissions: Set<PermissionCode>;
   /** Organization selected for the current backend session, if any. */
   currentOrganizationId?: string | null;
   /**
-   * Union (dédupliquée) des permissions effectives sur **toutes** les
-   * organisations de l'utilisateur + fallback plateforme éventuel
-   * (voir `ResolvePermissionsUseCase` côté backend).
+   * Union (dédupliquée) des permissions effectives sur toutes les
+   * organisations de l'utilisateur. Les permissions plateforme restent
+   * distinctes dans `platformPermissions`.
    *
    * ⚠️ Ne pas utiliser pour du gating contextuel d'org.
    */
@@ -252,6 +259,26 @@ const _loadOrgPermissions = cache(
   },
 );
 
+const _loadPlatformPermissions = cache(async (locale: Locale): Promise<Set<PermissionCode>> => {
+  try {
+    const res = await serverRequest<MeControllerMyPermissionsResponse>(
+      '/v1/me/platform-permissions',
+      { locale, redirectOn401: false },
+    );
+
+    const out = new Set<PermissionCode>();
+    for (const raw of res.permissions) {
+      if (isPermission(raw) && raw.startsWith('platform.')) out.add(raw);
+    }
+    return out;
+  } catch (err) {
+    if (isApiError(err) && (err.status === 401 || err.status === 403)) {
+      return new Set<PermissionCode>();
+    }
+    throw err;
+  }
+});
+
 /**
  * Charge les permissions effectives pour une organisation — **cached**.
  *
@@ -314,7 +341,8 @@ const _loadCurrentSessions = cache((locale: Locale): Promise<SessionResponseDto[
  *   4. `Promise.all` sur `_loadOrgPermissions` par org unique
  *      (N calls parallèles — dédupliqués par le cache React si un
  *      composant enfant appelle aussi `getOrgPermissions`).
- *   5. Union des Sets → `Session.permissions`.
+ *   5. Conserve les permissions par org et leur union historique.
+ *   6. Charge séparément les permissions plateforme.
  *
  * ⚠️ **Coût** — 3 + N HTTP calls par session authentifiée dans le
  *    render-tree (N = nombre d'orgs uniques), et un seul appel `/v1/me`
@@ -366,21 +394,28 @@ const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
   // ── 4. Chargement parallèle des permissions par org ─────────────────
   //         Fail-closed : une erreur 401/403 sur une org → Set vide
   //         pour cette org, sans casser le reste.
-  const perOrgSets = await Promise.all(
-    uniqueOrgIds.map((orgId) => _loadOrgPermissions(orgId, locale)),
-  );
+  const [perOrgSets, platformPermissions] = await Promise.all([
+    Promise.all(uniqueOrgIds.map((orgId) => _loadOrgPermissions(orgId, locale))),
+    _loadPlatformPermissions(locale),
+  ]);
 
   // ── 5. Union — dédupliquée ──────────────────────────────────────────
   const permissions = new Set<PermissionCode>();
-  for (const set of perOrgSets) {
+  const organizationPermissions: Record<string, PermissionCode[]> = {};
+  uniqueOrgIds.forEach((organizationId, index) => {
+    const set = perOrgSets[index];
+    if (!set) return;
+    organizationPermissions[organizationId] = [...set];
     for (const code of set) {
       permissions.add(code);
     }
-  }
+  });
 
   return {
     user,
     organizations,
+    organizationPermissions,
+    platformPermissions,
     currentOrganizationId: current?.organizationId ?? null,
     expiresAt,
     permissions,
@@ -449,6 +484,8 @@ export async function getAuthenticatedHomePath(locale?: string): Promise<string 
   const session = await getSession(locale);
   if (!session) return null;
 
+  if (session.platformPermissions.size > 0) return adminPaths.home;
+
   return (
     currentOrganizationPath(session.organizations, session.currentOrganizationId) ??
     dashboardPaths.home
@@ -495,19 +532,24 @@ export async function requireSession(locale?: string): Promise<Session> {
  * @throws `ApiError` sur les erreurs inattendues de l'API.
  */
 export async function requirePlatformRole(locale?: string): Promise<void> {
-  const l = normalizeLocale(locale);
-  await requireSession(l);
+  const session = await requireSession(locale);
+  if (session.platformPermissions.size === 0) notFound();
+}
 
-  try {
-    await serverRequest<unknown>('/v1/access/platform-roles', {
-      query: { limit: 1 },
-      locale: l,
-      redirectOn401: false,
-    });
-  } catch (error) {
-    if (isApiError(error) && error.status === 403) notFound();
-    throw error;
+/**
+ * Garde serveur des pages plateforme : exige le rôle plateforme et la
+ * permission exacte du contexte courant.
+ */
+export async function requirePlatformPermission(
+  permissions: PermissionCode | readonly PermissionCode[],
+  locale?: string,
+): Promise<Session> {
+  const session = await requireSession(locale);
+  const required = Array.isArray(permissions) ? permissions : [permissions];
+  if (required.some((permission) => !session.platformPermissions.has(permission))) {
+    notFound();
   }
+  return session;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -532,6 +574,10 @@ export async function requireOrganization(
   locale?: string,
 ): Promise<{ session: Session; organization: Organization }> {
   const session = await requireSession(locale);
+  if (session.platformPermissions.size > 0) {
+    const l = normalizeLocale(locale);
+    redirect(`/${l}${adminPaths.home}`);
+  }
   const organization = session.organizations.find((o) => o.id === organizationId);
 
   if (!organization) {

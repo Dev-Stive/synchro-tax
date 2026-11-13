@@ -59,16 +59,23 @@
  *    saisie manuelle et propose des suffixes numériques à la régénération.
  *    Seul le serveur peut confirmer l'unicité globale du slug.
  *
+ * ⚠️ **Disposition du parcours** — sur grand écran, le carrousel occupe
+ *    la première colonne et le formulaire la seconde, légèrement plus
+ *    large pour rapprocher son contenu du centre de l'écran. Sur mobile,
+ *    seul le formulaire est affiché.
+ *
  * ⚠️ **Disposition des champs** — chaque `FormField` utilise le layout
  *    inline sur écran moyen ou large; sur mobile, le label reste au-dessus
  *    du contrôle pour préserver une largeur de saisie confortable.
  *
- * ⚠️ **`FormTransitionStatus`** — remplace le formulaire pendant
- *    `create.isPending`; l’état centré empêche une double soumission
- *    sans overlay.
+ * ⚠️ **Progression de création** — remplace le formulaire par une
+ *    timeline des étapes observables (préparation, traitement serveur,
+ *    actualisation de session et ouverture de l’espace). Les opérations
+ *    internes du serveur sont présentées ensemble puisqu'elles sont
+ *    exécutées dans une seule requête HTTP.
  *
  * ⚠️ **Champs désactivés pendant `isPending`** — le formulaire est
- *    remplacé par `FormTransitionStatus` pendant la mutation. Les
+ *    remplacé par la progression pendant la mutation. Les
  *    inputs conservent aussi `disabled={create.isPending}` en défense
  *    en profondeur lorsqu'ils sont rendus.
  *
@@ -126,7 +133,7 @@
  *        `<StepForm>` porte le libellé via `common.stepForm.finish`) ;
  *      - `backToOrganizations` ;
  *      - `unsupportedCountry` ;
- *      - `creating`, `creatingSubtitle` — état inline de soumission.
+ *      - `progress.*` — étapes de la soumission et de l’activation de session.
  *
  * ⚠️ **i18n — `common.stepForm.*`** (déjà ajouté pour `StepForm`) :
  *      - `back`, `next`, `finish`, `submitting`, `stepOf`,
@@ -137,8 +144,10 @@
  *   - `next/navigation` (`useRouter`)
  *   - `next-intl` (`useLocale`, `useTranslations`)
  *   - `@tanstack/react-query` (`useMutation`)
+ *   - `framer-motion` (`AnimatePresence`, `motion`)
  *   - `@/components/common/step-form` (`StepForm`, `StepFormStep`)
  *   - `@/components/form/form-transition-status` (`FormTransitionStatus`)
+ *   - `./organization-creation-progress` (timeline de traitement)
  *   - `@/components/form/image-input` (`ImageInput`)
  *   - `@/components/form/{email,phone,url}-input`
  *   - `@/components/form/textarea-field` (`TextareaField`)
@@ -147,11 +156,12 @@
  *   - `@/i18n/navigation` (`Link`)
  *   - `@/features/organizations/organizations/api` (`createOrganization`,
  *     upload et suppression des images)
+ *   - `@/features/me/organizations/client-api` (sélection active de session)
+ *   - `@/providers/auth-provider` (synchronisation immédiate du contexte)
  *   - `@/lib/api/errors` (`toApiError`)
  *   - `@/lib/constants/config` (`CEMAC_COUNTRIES`, `DEFAULT_COUNTRY`,
  *     `DEFAULT_CURRENCY`)
  *   - `@/lib/constants/routes` (`dashboardPaths`)
- *   - `@/lib/utils/organization-path` (`organizationPath`)
  *   - `@/lib/utils/slug` (`isValidSlug`, `toSlug`)
  *   - `@/lib/utils/country` (`countryCodeToFlagEmoji`)
  *   - `@/components/form/slug-generator-field` (`SlugGeneratorField`)
@@ -166,15 +176,17 @@
  *   - `0002_identity` (users, user_sessions)
  *   - `0003_organizations_access` (organizations, roles)
  *   - `0024_organization_marketplace` (slug, branding, theme)
+ *   - `0030_organization_memberships_self_read` (découverte des adhésions)
  */
 
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowLeft01Icon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, Checkmark, ChevronDownIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import type { CreateOrganizationRequest, ThemeRequest } from '@workspace/contracts';
@@ -184,6 +196,10 @@ import { StepForm, type StepFormStep } from '@/components/common/step-form';
 import { EmailInput } from '@/components/form/email-input';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
+import {
+  OrganizationCreationProgress,
+  type OrganizationCreationStage,
+} from './organization-creation-progress';
 import { FormField as SharedFormField, type FormFieldProps } from '@/components/form/form-field';
 import { FormHelpDialog } from '@/components/form/form-help';
 import { ColorSelector } from '@/components/form/color-selector';
@@ -198,19 +214,32 @@ import {
   deleteOrganizationAsset,
   uploadOrganizationAsset,
 } from '@/features/organizations/organizations/api';
+import { setCurrentSessionOrganization } from '@/features/me/organizations/client-api';
 import { OrganizationCreateVisual } from '@/features/me/organizations/organization-create-visual';
+import { ORGANIZATION_CREATION_SUCCESS_KEY } from './organization-creation-success';
 import { Link } from '@/i18n/navigation';
 import { toApiError } from '@/lib/api/errors';
 import { CEMAC_COUNTRIES, DEFAULT_COUNTRY, DEFAULT_CURRENCY } from '@/lib/constants/config';
 import { dashboardPaths } from '@/lib/constants/routes';
 import { countryCodeToFlagEmoji } from '@/lib/utils/country';
-import { organizationPath } from '@/lib/utils/organization-path';
 import { organizationFontFamilyStack } from '@/lib/utils/organization-font-family';
+import { newIdempotencyKey, newUuid } from '@/lib/utils/id';
 import { isValidSlug, toSlug } from '@/lib/utils/slug';
+import { useTaxAuthoritiesByCountry, useTaxCentres } from '@/features/reference/hooks';
 import { useAuth } from '@/providers/auth-provider';
+import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import { Button } from '@workspace/ui/components/button';
 import { Checkbox } from '@workspace/ui/components/checkbox';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@workspace/ui/components/command';
 import { Input } from '@workspace/ui/components/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@workspace/ui/components/popover';
 import {
   Select,
   SelectContent,
@@ -239,6 +268,7 @@ type CountryCode = (typeof CEMAC_COUNTRIES)[number]['code'];
 const STEP_IDS = [
   'identity',
   'location',
+  'fiscal',
   'contact',
   'branding',
   'images',
@@ -279,6 +309,7 @@ const SECTOR_OPTION_KEYS = [
   'sectorOptionHouseholdServices',
 ] as const;
 const ONBOARDING_DRAFT_KEY = 'guc:organization-onboarding:draft:v1';
+const CREATE_ORGANIZATION_REQUEST_KEY = 'guc:organization-onboarding:create-request:v1';
 const ONBOARDING_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 const THEME_FONT_FAMILIES = ['inter', 'manrope', 'geist', 'system-ui'] as const;
 const THEME_BORDER_RADII = ['none', 'sm', 'md', 'lg', 'full'] as const;
@@ -296,6 +327,52 @@ const BORDER_RADIUS_PREVIEW: Record<(typeof THEME_BORDER_RADII)[number], string>
  */
 function FormField(props: Omit<FormFieldProps, 'variant'>) {
   return <SharedFormField {...props} layout="inline" variant="underline" />;
+}
+
+function TaxReferenceLogo({ src, fallback }: { src: string | null | undefined; fallback: string }) {
+  return (
+    <Avatar className="border-border size-9 shrink-0 rounded-md border bg-white">
+      <AvatarImage src={src ?? undefined} alt="" className="p- rounded-md object-contain" />
+      <AvatarFallback className="rounded-md text-xl" aria-hidden="true">
+        {fallback}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
+async function getCreateOrganizationIdempotencyKey(
+  input: CreateOrganizationRequest,
+): Promise<string> {
+  const serializedInput = JSON.stringify(input);
+  const fingerprintBuffer = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(serializedInput),
+  );
+  const fingerprint = Array.from(new Uint8Array(fingerprintBuffer), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+
+  const storedValue = window.sessionStorage.getItem(CREATE_ORGANIZATION_REQUEST_KEY);
+  if (storedValue) {
+    const storedRequest: unknown = JSON.parse(storedValue);
+    if (
+      typeof storedRequest === 'object' &&
+      storedRequest !== null &&
+      'fingerprint' in storedRequest &&
+      storedRequest.fingerprint === fingerprint &&
+      'idempotencyKey' in storedRequest &&
+      typeof storedRequest.idempotencyKey === 'string'
+    ) {
+      return storedRequest.idempotencyKey;
+    }
+  }
+
+  const idempotencyKey = newIdempotencyKey();
+  window.sessionStorage.setItem(
+    CREATE_ORGANIZATION_REQUEST_KEY,
+    JSON.stringify({ fingerprint, idempotencyKey }),
+  );
+  return idempotencyKey;
 }
 
 /**
@@ -477,6 +554,8 @@ interface OrganizationOnboardingDraft {
   tradeName: string;
   sector: string[] | string;
   countryCode: CountryCode;
+  taxAuthorityId?: string;
+  taxCentreId?: string;
   slug: string;
   region: string;
   city: string;
@@ -597,6 +676,8 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
     (draft.loginBackgroundImage === null || isUploadedFileDraft(draft.loginBackgroundImage)) &&
     (draft.fontFamily === '' || isThemeFontFamily(draft.fontFamily)) &&
     (draft.borderRadius === '' || isThemeBorderRadius(draft.borderRadius)) &&
+    (draft.taxAuthorityId === undefined || typeof draft.taxAuthorityId === 'string') &&
+    (draft.taxCentreId === undefined || typeof draft.taxCentreId === 'string') &&
     typeof draft.fiscalYearStartMonth === 'number' &&
     typeof draft.requireDeclarationReview === 'boolean'
   );
@@ -633,7 +714,7 @@ export function CreateOrganizationFlow() {
     [intlLocale],
   );
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, session, setSession } = useAuth();
 
   // ── Navigation wizard ─────────────────────────────────────────────
   const [currentStepId, setCurrentStepId] = useState<(typeof STEP_IDS)[number]>('identity');
@@ -650,7 +731,21 @@ export function CreateOrganizationFlow() {
   const [sector, setSector] = useState<string[]>([]);
   const [countryCode, setCountryCode] = useState<CountryCode>(DEFAULT_COUNTRY);
   const [slug, setSlug] = useState('');
+  const [taxAuthorityId, setTaxAuthorityId] = useState('');
+  const [taxCentreId, setTaxCentreId] = useState('');
+  const [taxCentreSelectOpen, setTaxCentreSelectOpen] = useState(false);
   const selectedCountry = CEMAC_COUNTRIES.find((country) => country.code === countryCode);
+  const taxAuthoritiesQuery = useTaxAuthoritiesByCountry(countryCode, {
+    enabled: Boolean(countryCode),
+  });
+  const taxAuthorities = useMemo(() => taxAuthoritiesQuery.data ?? [], [taxAuthoritiesQuery.data]);
+  const selectedTaxAuthority = taxAuthorities.find(({ id }) => id === taxAuthorityId);
+  const taxCentresQuery = useTaxCentres(
+    { authorityId: taxAuthorityId || undefined, isActive: 'true' },
+    { enabled: Boolean(taxAuthorityId) },
+  );
+  const activeTaxCentres = (taxCentresQuery.data?.items ?? []).filter(({ isActive }) => isActive);
+  const selectedTaxCentre = activeTaxCentres.find(({ id }) => id === taxCentreId);
 
   // ── Localisation et coordonnées ───────────────────────────────────
   const [region, setRegion] = useState('');
@@ -710,6 +805,12 @@ export function CreateOrganizationFlow() {
   const [error, setError] = useState<FormAlertValue>(null);
   const [draftReady, setDraftReady] = useState(false);
   const draftRef = useRef<OrganizationOnboardingDraft | null>(null);
+  const submissionPreparingRef = useRef(false);
+  const [isPreparingSubmission, setIsPreparingSubmission] = useState(false);
+  const [submissionProgress, setSubmissionProgress] = useState<OrganizationCreationStage | null>(
+    null,
+  );
+  const [isProgressExiting, setIsProgressExiting] = useState(false);
   const imageInputLabels = {
     upload: t('uploadImage'),
     remove: t('removeImage'),
@@ -718,17 +819,89 @@ export function CreateOrganizationFlow() {
     cancel: t('cancelUpload'),
   };
   const create = useMutation({
-    mutationFn: createOrganization,
-    onSuccess: ({ organization }) => {
+    mutationFn: ({
+      input,
+      idempotencyKey,
+    }: {
+      input: CreateOrganizationRequest;
+      idempotencyKey: string;
+    }) => createOrganization(input, idempotencyKey),
+    onSuccess: async ({ organization }) => {
       try {
         window.sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
       } catch (cause) {
         console.error('Unable to clear the submitted organization onboarding draft.', cause);
       }
-      router.push(organizationPath({ id: organization.id, kind: 'staff' }));
+      try {
+        window.sessionStorage.removeItem(CREATE_ORGANIZATION_REQUEST_KEY);
+      } catch (cause) {
+        console.error('Unable to clear the completed organization request key.', cause);
+      }
+
+      const closeProgressBeforeNavigation = async () => {
+        setSubmissionProgress('complete');
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 360));
+        setIsProgressExiting(true);
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 240));
+      };
+
+      if (!user) {
+        console.error('Organization creation succeeded without an authenticated user in context.');
+        await closeProgressBeforeNavigation();
+        router.replace(dashboardPaths.home);
+        router.refresh();
+        return;
+      }
+
+      const receipt = newUuid();
+      try {
+        window.sessionStorage.setItem(
+          ORGANIZATION_CREATION_SUCCESS_KEY,
+          JSON.stringify({
+            organizationId: organization.id,
+            userId: user.id,
+            receipt,
+            createdAt: Date.now(),
+          }),
+        );
+      } catch (cause) {
+        console.error('Unable to save the one-time organization creation receipt.', cause);
+        await closeProgressBeforeNavigation();
+        router.replace(dashboardPaths.home);
+        router.refresh();
+        return;
+      }
+
+      setSubmissionProgress('session');
+      let selectionFailed = false;
+      try {
+        const updatedSession = await setCurrentSessionOrganization(organization.id);
+        if (session) {
+          setSession({
+            ...session,
+            currentOrganizationId: updatedSession.organizationId,
+          });
+        }
+      } catch (cause) {
+        console.error('Organization created, but the current session could not select it.', cause);
+        selectionFailed = true;
+      }
+
+      const successParams = new URLSearchParams({
+        success: '1',
+        organizationId: organization.id,
+        receipt,
+      });
+      if (selectionFailed) successParams.set('selectionFailed', '1');
+      await closeProgressBeforeNavigation();
+      router.replace(`${dashboardPaths.newOrganization}?${successParams.toString()}`);
       router.refresh();
     },
-    onError: (cause) => setError(toApiError(cause)),
+    onError: (cause) => {
+      setIsProgressExiting(false);
+      setSubmissionProgress(null);
+      setError(toApiError(cause));
+    },
   });
 
   const sectorOptions = useMemo(
@@ -786,13 +959,15 @@ export function CreateOrganizationFlow() {
           : parseLegacySectorSelection(draftValue.sector, sectorOptions),
       );
       setCountryCode(draftValue.countryCode);
+      setTaxAuthorityId(draftValue.taxAuthorityId ?? '');
+      setTaxCentreId(draftValue.taxCentreId ?? '');
       setSlug(draftValue.slug);
       setRegion(draftValue.region);
       setCity(draftValue.city);
       setAddress(draftValue.address);
       setWebsiteUrl(draftValue.websiteUrl);
-      setContactEmail(draftValue.contactEmail);
-      setContactPhone(draftValue.contactPhone);
+      setContactEmail(draftValue.contactEmail || user?.email || '');
+      setContactPhone(draftValue.contactPhone || user?.phoneE164 || '');
       setShortDescription(draftValue.shortDescription);
       setLongDescription(draftValue.longDescription);
       setLogoImage(draftValue.logoImage);
@@ -812,7 +987,7 @@ export function CreateOrganizationFlow() {
     } finally {
       setDraftReady(true);
     }
-  }, [sectorOptions, t]);
+  }, [sectorOptions, t, user?.email, user?.phoneE164]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -829,6 +1004,8 @@ export function CreateOrganizationFlow() {
       tradeName,
       sector,
       countryCode,
+      taxAuthorityId,
+      taxCentreId,
       slug,
       region,
       city,
@@ -872,6 +1049,8 @@ export function CreateOrganizationFlow() {
     tradeName,
     sector,
     countryCode,
+    taxAuthorityId,
+    taxCentreId,
     slug,
     region,
     city,
@@ -978,6 +1157,9 @@ export function CreateOrganizationFlow() {
     Number.isInteger(fiscalYearStartMonth) &&
     fiscalYearStartMonth >= 1 &&
     fiscalYearStartMonth <= 12;
+  const fiscalIsValid =
+    (!taxAuthorityId || Boolean(selectedTaxAuthority)) &&
+    (!taxCentreId || Boolean(selectedTaxCentre));
 
   // ══════════════════════════════════════════════════════════════════════════
   // MUTATION — createOrganization
@@ -1024,9 +1206,11 @@ export function CreateOrganizationFlow() {
   const handleSubmit = () => {
     if (
       create.isPending ||
+      submissionPreparingRef.current ||
       imageUploadInProgress ||
       !identityIsValid ||
       !locationIsValid ||
+      !fiscalIsValid ||
       !contactIsValid ||
       !publicProfileIsValid ||
       !imagesAreValid ||
@@ -1051,6 +1235,8 @@ export function CreateOrganizationFlow() {
       createDefaultFiscalYear: true,
       fiscalYearStartMonth,
       requireDeclarationReview,
+      ...(taxAuthorityId ? { taxAuthorityId } : {}),
+      ...(taxCentreId ? { taxCentreId } : {}),
       slug,
       ...(tradeName.trim() ? { tradeName: tradeName.trim() } : {}),
       ...(sector.length
@@ -1091,7 +1277,25 @@ export function CreateOrganizationFlow() {
         : {}),
     };
 
-    create.mutate(input);
+    submissionPreparingRef.current = true;
+    setIsPreparingSubmission(true);
+    setIsProgressExiting(false);
+    setSubmissionProgress('preparing');
+    void getCreateOrganizationIdempotencyKey(input)
+      .then((idempotencyKey) => {
+        setSubmissionProgress('creating');
+        create.mutate({ input, idempotencyKey });
+      })
+      .catch((cause: unknown) => {
+        console.error('Unable to prepare the organization creation request.', cause);
+        setIsProgressExiting(false);
+        setSubmissionProgress(null);
+        setError(toApiError(cause));
+      })
+      .finally(() => {
+        submissionPreparingRef.current = false;
+        setIsPreparingSubmission(false);
+      });
   };
 
   /**
@@ -1284,6 +1488,8 @@ export function CreateOrganizationFlow() {
                 const selected = CEMAC_COUNTRIES.find((item) => item.code === value);
                 if (selected) {
                   setCountryCode(selected.code);
+                  setTaxAuthorityId('');
+                  setTaxCentreId('');
                   setRegion('');
                   setCity('');
                 }
@@ -1430,6 +1636,187 @@ export function CreateOrganizationFlow() {
     // ────────────────────────────────────────────────────────────────
     // ÉTAPE 3 — COORDONNÉES
     // ────────────────────────────────────────────────────────────────
+    {
+      id: 'fiscal',
+      title: t('fiscalStep'),
+      description: t('fiscalStepDescription'),
+      isValid: fiscalIsValid,
+      content: (
+        <div className="space-y-5">
+          <FormField
+            id="organization-tax-authority"
+            label={t('taxAuthorityLabel')}
+            description={t('taxAuthorityDescription')}
+          >
+            <Select
+              value={taxAuthorityId || '__none__'}
+              onValueChange={(value) => {
+                const nextAuthorityId = value && value !== '__none__' ? value : '';
+                setTaxAuthorityId(nextAuthorityId);
+                setTaxCentreId('');
+              }}
+              disabled={create.isPending || taxAuthoritiesQuery.isPending}
+            >
+              <SelectTrigger id="organization-tax-authority" className="h-14 w-full text-base">
+                <SelectValue>
+                  {selectedTaxAuthority ? (
+                    <span className="flex min-w-0 items-center gap-3">
+                      <TaxReferenceLogo
+                        src={selectedTaxAuthority.logoUrl}
+                        fallback={countryCodeToFlagEmoji(countryCode)}
+                      />
+                      <span className="truncate">{selectedTaxAuthority.name}</span>
+                    </span>
+                  ) : (
+                    t('taxAuthorityPlaceholder')
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">{t('taxOptionalChoice')}</SelectItem>
+                {taxAuthorities.map((authority) => (
+                  <SelectItem key={authority.id} value={authority.id}>
+                    <span className="flex min-w-0 items-center gap-3">
+                      <TaxReferenceLogo
+                        src={authority.logoUrl}
+                        fallback={countryCodeToFlagEmoji(countryCode)}
+                      />
+                      <span className="truncate">{authority.name}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {taxAuthoritiesQuery.isPending && (
+              <p className="text-muted-foreground mt-2 text-sm">{t('taxAuthoritiesLoading')}</p>
+            )}
+            {taxAuthoritiesQuery.isError && (
+              <p className="text-destructive mt-2 text-sm" role="alert">
+                {t('taxAuthoritiesLoadError')}
+              </p>
+            )}
+            {!taxAuthoritiesQuery.isPending &&
+              !taxAuthoritiesQuery.isError &&
+              taxAuthorities.length === 0 && (
+                <p className="text-muted-foreground mt-2 text-sm">{t('taxAuthoritiesEmpty')}</p>
+              )}
+          </FormField>
+
+          <FormField
+            id="organization-tax-centre"
+            label={t('taxCentreLabel')}
+            description={t('taxCentreDescription')}
+            error={validationError(!fiscalIsValid, t('taxCentreRequiresAuthority'))}
+          >
+            <Popover open={taxCentreSelectOpen} onOpenChange={setTaxCentreSelectOpen}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    id="organization-tax-centre"
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={taxCentreSelectOpen}
+                    disabled={create.isPending || !taxAuthorityId || taxCentresQuery.isPending}
+                    className="h-14 w-full justify-between px-4 text-base font-normal"
+                  />
+                }
+              >
+                {selectedTaxCentre ? (
+                  <span className="flex min-w-0 items-center gap-3">
+                    <TaxReferenceLogo
+                      src={selectedTaxAuthority?.logoUrl}
+                      fallback={countryCodeToFlagEmoji(countryCode)}
+                    />
+                    <span className="truncate">{selectedTaxCentre.name}</span>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground truncate">
+                    {t(taxAuthorityId ? 'taxCentrePlaceholder' : 'taxCentreSelectAuthority')}
+                  </span>
+                )}
+                <HugeiconsIcon
+                  icon={ChevronDownIcon}
+                  className="size-4 shrink-0 opacity-50"
+                  aria-hidden
+                />
+              </PopoverTrigger>
+              <PopoverContent className="w-(--anchor-width) min-w-0 p-0" align="start">
+                <Command>
+                  <CommandInput placeholder={t('taxCentreSearchPlaceholder')} />
+                  <CommandList>
+                    <CommandEmpty>
+                      {activeTaxCentres.length > 0 ? t('taxCentreNoSearchResults') : null}
+                    </CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value={t('taxOptionalChoice')}
+                        onSelect={() => {
+                          setTaxCentreId('');
+                          setTaxCentreSelectOpen(false);
+                        }}
+                      >
+                        <HugeiconsIcon
+                          icon={Checkmark}
+                          className={taxCentreId ? 'size-4 opacity-0' : 'size-4 opacity-100'}
+                          aria-hidden
+                        />
+                        {t('taxOptionalChoice')}
+                      </CommandItem>
+                      {activeTaxCentres.map((centre) => (
+                        <CommandItem
+                          key={centre.id}
+                          value={`${centre.name} ${centre.category ?? ''} ${centre.city ?? ''}`}
+                          onSelect={() => {
+                            setTaxCentreId(centre.id);
+                            setTaxCentreSelectOpen(false);
+                          }}
+                        >
+                          <HugeiconsIcon
+                            icon={Checkmark}
+                            className={
+                              taxCentreId === centre.id ? 'size-4 opacity-100' : 'size-4 opacity-0'
+                            }
+                            aria-hidden
+                          />
+                          <TaxReferenceLogo
+                            src={selectedTaxAuthority?.logoUrl}
+                            fallback={countryCodeToFlagEmoji(countryCode)}
+                          />
+                          <span className="min-w-0">
+                            <span className="block truncate">{centre.name}</span>
+                            {(centre.category || centre.city) && (
+                              <span className="text-muted-foreground block truncate text-xs">
+                                {[centre.category, centre.city].filter(Boolean).join(' · ')}
+                              </span>
+                            )}
+                          </span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+            {taxCentresQuery.isPending && taxAuthorityId && (
+              <p className="text-muted-foreground mt-2 text-sm">{t('taxCentresLoading')}</p>
+            )}
+            {taxCentresQuery.isError && (
+              <p className="text-destructive mt-2 text-sm" role="alert">
+                {t('taxCentresLoadError')}
+              </p>
+            )}
+            {!taxCentresQuery.isPending &&
+              !taxCentresQuery.isError &&
+              taxAuthorityId &&
+              activeTaxCentres.length === 0 && (
+                <p className="text-muted-foreground mt-2 text-sm">{t('taxCentresEmpty')}</p>
+              )}
+          </FormField>
+        </div>
+      ),
+    },
+
     {
       id: 'contact',
       title: t('contactStep'),
@@ -2097,8 +2484,8 @@ export function CreateOrganizationFlow() {
   // ══════════════════════════════════════════════════════════════════════════
 
   return (
-    <div className="grid h-full min-h-0 w-full grid-rows-[minmax(12rem,0.36fr)_minmax(0,0.64fr)] gap-2 lg:grid-cols-2 lg:grid-rows-1">
-      <OrganizationCreateVisual />
+    <div className="grid h-full min-h-0 w-full grid-rows-1 gap-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <OrganizationCreateVisual className="hidden lg:flex" />
       <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 lg:px-6">
         <div className="mx-auto w-full max-w-2xl space-y-6">
           {!draftReady ? (
@@ -2111,44 +2498,62 @@ export function CreateOrganizationFlow() {
             </div>
           ) : (
             <>
-              <header className="space-y-3">
-                <Link
-                  href={dashboardPaths.home}
-                  className="text-primary inline-flex min-h-12 items-center gap-2 text-base font-medium underline-offset-4 hover:underline"
-                >
-                  <HugeiconsIcon icon={ArrowLeft01Icon} className="size-5 shrink-0" aria-hidden />
-                  {t('backToOrganizations')}
-                </Link>
-                <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
-                  {t('eyebrow')}
-                </p>
-                <h1 className="text-3xl font-semibold tracking-tight">{t('createTitle')}</h1>
-                <p className="text-muted-foreground text-base">{t('createDescription')}</p>
-              </header>
+              {!submissionProgress && (
+                <header className="space-y-3">
+                  <Link
+                    href={dashboardPaths.home}
+                    className="text-primary inline-flex min-h-12 items-center gap-2 text-base font-medium underline-offset-4 hover:underline"
+                  >
+                    <HugeiconsIcon icon={ArrowLeft01Icon} className="size-5 shrink-0" aria-hidden />
+                    {t('backToOrganizations')}
+                  </Link>
+                  <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
+                    {t('eyebrow')}
+                  </p>
+                  <h1 className="text-3xl font-semibold tracking-tight">{t('createTitle')}</h1>
+                  <p className="text-muted-foreground text-base">{t('createDescription')}</p>
+                </header>
+              )}
 
               <form onSubmit={handleFormSubmit} className="flex flex-col gap-6" noValidate>
-                {create.isPending ? (
-                  <div className="flex min-h-[50svh] items-center justify-center">
-                    <FormTransitionStatus
-                      label={t('creating')}
-                      subtitle={t('creatingSubtitle')}
-                      className="min-h-0 py-0"
+                <AnimatePresence mode="wait" initial={false}>
+                  {submissionProgress ? (
+                    <OrganizationCreationProgress
+                      key="creation-progress"
+                      stage={submissionProgress}
+                      isExiting={isProgressExiting}
                     />
-                  </div>
-                ) : (
-                  <>
-                    {error && <FormAlert alert={error} onDismiss={() => setError(null)} />}
-                    <StepForm
-                      steps={steps}
-                      currentStepId={currentStepId}
-                      completedStepIds={completedStepIds}
-                      onStepChange={handleStepChange}
-                      onValidationAttempt={handleValidationAttempt}
-                      onComplete={handleSubmit}
-                      isPending={create.isPending}
-                    />
-                  </>
-                )}
+                  ) : (
+                    <motion.div
+                      key="organization-form"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8, height: 0 }}
+                      transition={{ duration: 0.2, ease: 'easeOut' }}
+                      className="space-y-6"
+                    >
+                      <AnimatePresence initial={false}>
+                        {error && (
+                          <FormAlert
+                            key="organization-error"
+                            alert={error}
+                            onDismiss={() => setError(null)}
+                          />
+                        )}
+                      </AnimatePresence>
+                      <StepForm
+                        steps={steps}
+                        showRequiredFieldsLegend
+                        currentStepId={currentStepId}
+                        completedStepIds={completedStepIds}
+                        onStepChange={handleStepChange}
+                        onValidationAttempt={handleValidationAttempt}
+                        onComplete={handleSubmit}
+                        isPending={create.isPending || isPreparingSubmission}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </form>
             </>
           )}

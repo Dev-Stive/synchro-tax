@@ -39,8 +39,12 @@ import type { UploadFileFn } from '@/components/form/file-uploader';
 /** Crée l'organisation initiale de l'utilisateur connecté. */
 export function createOrganization(
   input: CreateOrganizationRequest,
+  idempotencyKey: string,
 ): Promise<CreateOrganizationResponse> {
-  return http.post<CreateOrganizationResponse>('/v1/organizations', input);
+  return http.post<CreateOrganizationResponse>('/v1/organizations', input, {
+    idempotencyKey,
+    timeoutMs: 60_000,
+  });
 }
 
 /** Charge l'organisation et l'ensemble de ses préférences actuelles. */
