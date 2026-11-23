@@ -8,8 +8,9 @@ import { ArrowLeft01Icon, ArrowRight01Icon, Store01Icon } from '@hugeicons/core-
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import { Button } from '@workspace/ui/components/button';
+import { Link } from '@/i18n/navigation';
+import { orgPaths } from '@/lib/constants/routes';
 import { WELCOME_SLIDES } from '@/features/me/organizations/organization-welcome-carousel';
-import { requestMarketplaceActivation } from '@/components/marketplace/marketplace-activation';
 import { cn } from '@workspace/ui/lib/utils';
 
 const PROMO_SLIDES = [
@@ -42,6 +43,7 @@ function createSessionDismissStore(organizationId: string) {
 
 export function OrganizationMarketplacePromo({ organizationId }: { organizationId: string }) {
   const t = useTranslations('organizations.marketplaceActivation');
+  const paths = orgPaths(organizationId);
   const prefersReducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -80,7 +82,7 @@ export function OrganizationMarketplacePromo({ organizationId }: { organizationI
     >
       <div className="flex flex-col items-start justify-center p-5 sm:p-7 lg:p-8">
         <p className="text-primary text-[10px] font-semibold uppercase tracking-[0.16em]">
-          {t('eyebrow')}
+          {t('promoEyebrow')}
         </p>
         <h1
           id="organization-marketplace-promo-title"
@@ -92,13 +94,9 @@ export function OrganizationMarketplacePromo({ organizationId }: { organizationI
           {t('promoDescription')}
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            onClick={() => requestMarketplaceActivation(organizationId)}
-            className="h-9 rounded-lg px-4"
-          >
+          <Button render={<Link href={paths.integrations} />} className="h-9 rounded-lg px-4">
             <HugeiconsIcon icon={Store01Icon} className="me-2 size-4" aria-hidden />
-            {t('openActivation')}
+            {t('openAppsStore')}
           </Button>
           <Button
             type="button"

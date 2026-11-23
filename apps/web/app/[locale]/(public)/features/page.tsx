@@ -15,7 +15,6 @@ import {
   Fingerprint,
   Landmark,
   LockKeyhole,
-  Menu,
   Network,
   QrCode,
   Receipt,
@@ -24,15 +23,13 @@ import {
   Users,
   WalletCards,
   Workflow,
-  X,
   XCircle,
 } from 'lucide-react';
 
 import { Link } from '@/i18n/navigation';
-import {
-  DesktopLanguageSwitcher,
-  MobileLanguageSwitcher,
-} from '@/components/layout/mobile-language-switcher';
+import { PublicSiteHeader } from '@/components/layout/public-site-header';
+import { AppFooter } from '@/components/layout/app-footer';
+import { cn } from '@workspace/ui/lib/utils';
 
 type Module = {
   id: string;
@@ -48,152 +45,152 @@ type Module = {
 
 const MODULES: Module[] = [
   {
-    id: 'module-comptabilite',
+    id: 'comptabilite',
     number: '01',
-    category: 'SYSCOHADA & fiscalité d’entreprise',
-    title: 'Comptabilité & DSF OHADA révisé',
+    category: 'Comptabilité & DSF',
+    title: 'Gestion comptable SYSCOHADA et liasses DSF',
     description:
-      'Gérez vos écritures selon le plan comptable SYSCOHADA et préparez votre Déclaration Statistique et Fiscale (DSF) au format attendu par l’administration.',
+      'Structurez vos opérations selon le plan comptable OHADA et préparez vos liasses fiscales au format attendu par la DGI.',
     benefits: [
       {
-        title: 'Contrôles de cohérence',
-        description: 'Repérez les déséquilibres avant de préparer votre déclaration.',
+        title: 'Plan comptable OHADA',
+        description: 'Organisation de vos comptes selon les standards régionaux.',
       },
       {
-        title: 'Historique des écritures',
-        description: 'Retrouvez les opérations et les justificatifs associés.',
+        title: 'Liasses DSF',
+        description: 'Génération de fichiers structurés pour vos déclarations annuelles.',
       },
       {
-        title: 'Export DSF',
-        description: 'Préparez un fichier de déclaration structuré à transmettre.',
+        title: 'Contrôles d’équilibre',
+        description: 'Vérifications automatiques pour limiter les incohérences de saisie.',
       },
     ],
-    tags: ['SYSCOHADA', 'Export DSF', 'Journal comptable'],
-    icon: FileText,
+    tags: ['SYSCOHADA', 'Liasses DSF', 'Bilan & Compte de résultat', 'Grand livre'],
+    icon: Building2,
     preview: 'accounting',
   },
   {
-    id: 'module-facturation',
+    id: 'facturation',
     number: '02',
-    category: 'Système intégré de facturation',
-    title: 'Facturation électronique normalisée (SIF-DGI)',
+    category: 'Facturation certifiée',
+    title: 'Facturation électronique normalisée SIF-DGI',
     description:
-      'Émettez des factures normalisées avec les informations fiscales requises et un aperçu du timbre numérique. Les exemples ci-dessous sont des données de démonstration.',
+      'Émettez des factures conformes intégrant les mentions légales et le QR code de traçabilité validé par l’administration.',
     benefits: [
       {
-        title: 'Factures centralisées',
-        description: 'Consultez les documents émis depuis un espace unique.',
+        title: 'QR code de sécurité',
+        description: 'Traçabilité des factures pour faciliter vos démarches de déduction.',
       },
       {
-        title: 'Informations structurées',
-        description: 'Retrouvez les montants, taxes et références au même endroit.',
+        title: 'Mentions obligatoires',
+        description: 'Présence systématique du NIU et des informations légales.',
       },
       {
-        title: 'Suivi des documents',
-        description: 'Visualisez le statut de chaque facture de démonstration.',
+        title: 'Historique des factures',
+        description: 'Conservation et consultation simplifiée de vos pièces commerciales.',
       },
     ],
-    tags: ['Facturation SIF', 'QR code', 'Suivi des factures'],
+    tags: ['QR Code SIF', 'Traçabilité DGI', 'TVA déductible', 'Mentions obligatoires'],
     icon: Receipt,
     preview: 'invoice',
   },
   {
-    id: 'module-teledeclarations',
+    id: 'declarations',
     number: '03',
-    category: 'Obligations périodiques & sociales',
-    title: 'Télé-déclarations fiscales & sociales unifiées',
+    category: 'Déclarations fiscales',
+    title: 'Préparation et suivi des obligations fiscales',
     description:
-      'Retrouvez vos principales échéances fiscales et sociales dans un même espace : TVA, acomptes d’impôt sur les sociétés et déclarations sociales.',
+      'Suivez vos échéances de TVA, d’acomptes et de retenues à la source dans un tableau de bord lisible.',
     benefits: [
       {
-        title: 'Calendrier des échéances',
-        description: 'Visualisez les dates importantes de votre période fiscale.',
+        title: 'Échéances claires',
+        description: 'Calendrier des déclarations pour anticiper vos obligations.',
       },
       {
-        title: 'Dossiers regroupés',
-        description: 'Consultez les déclarations fiscales et sociales au même endroit.',
+        title: 'Synthèse des calculs',
+        description: 'Récapitulatif des montants estimés avant confirmation.',
       },
       {
-        title: 'Statut de suivi',
-        description: 'Repérez rapidement les éléments à préparer ou à vérifier.',
+        title: 'Historique des dépôts',
+        description: 'Accès rapide à l’état de vos déclarations passées.',
       },
     ],
-    tags: ['TVA', 'Impôt sur les sociétés', 'Déclarations sociales'],
-    icon: CalendarDays,
+    tags: ['TVA mensuelle', 'Acomptes IS', 'Précompte sur achats', 'Calendrier fiscal'],
+    icon: FileText,
     preview: 'declarations',
   },
   {
-    id: 'module-telepaiement',
+    id: 'telepaiement',
     number: '04',
-    category: 'Règlements & encaissements',
-    title: 'Règlements & télépaiement',
+    category: 'Paiements & Trésor',
+    title: 'Règlement sécurisé des obligations fiscales',
     description:
-      'Consultez les options de règlement disponibles et gardez une trace des paiements associés à vos démarches fiscales.',
+      'Effectuez vos télépaiements via les canaux bancaires et mobiles agréés, avec confirmation des opérations.',
     benefits: [
       {
-        title: 'Suivi des opérations',
-        description: 'Retrouvez les références et le statut des règlements.',
+        title: 'Canaux diversifiés',
+        description: 'Virements bancaires et solutions de paiement mobile compatibles.',
       },
       {
-        title: 'Justificatifs accessibles',
-        description: 'Consultez les reçus liés aux paiements de démonstration.',
+        title: 'Confirmation des paiements',
+        description: 'Génération de quittances pour justifier vos règlements.',
       },
       {
-        title: 'Canaux de paiement',
-        description: 'Visualisez les moyens de paiement présentés par le GUC.',
+        title: 'Suivi de trésorerie',
+        description: 'Visibilité sur l’historique de vos opérations fiscales.',
       },
     ],
-    tags: ['BEAC SYGMA', 'Mobile Money', 'Justificatifs'],
+    tags: ['BEAC SYGMA', 'Mobile Money', 'Quittances officielles', 'Traçabilité bancaire'],
     icon: WalletCards,
     preview: 'payments',
   },
   {
-    id: 'module-quitus',
+    id: 'coffrefort',
     number: '05',
-    category: 'Quitus fiscal & documents',
-    title: 'Coffre-fort électronique & attestation de non-redevance',
+    category: 'Documents & Justificatifs',
+    title: 'Archivage sécurisé de vos pièces fiscales',
     description:
-      'Centralisez les principaux documents liés à votre espace fiscal et consultez l’état de votre attestation de non-redevance (ANR).',
+      'Retrouvez vos attestations de non-redevance, déclarations et quittances dans un espace centralisé.',
     benefits: [
       {
-        title: 'Documents regroupés',
-        description: 'Accédez aux attestations et justificatifs depuis votre espace.',
+        title: 'Attestations ANR',
+        description: 'Téléchargement et consultation de vos attestations disponibles.',
       },
       {
-        title: 'État de l’attestation',
-        description: 'Consultez la période de validité indiquée sur votre ANR.',
+        title: 'Centralisation des pièces',
+        description: 'Moins de dispersion dans le suivi de vos documents.',
       },
       {
-        title: 'Accès simplifié',
-        description: 'Retrouvez les informations nécessaires à vos démarches.',
+        title: 'Espace structuré',
+        description: 'Organisation pensée pour simplifier les vérifications.',
       },
     ],
-    tags: ['Attestation ANR', 'Documents fiscaux', 'Coffre-fort'],
+    tags: ['Attestation ANR', 'Quittances', 'Coffre sécurisé', 'Conformité ANTIC'],
     icon: ShieldCheck,
     preview: 'vault',
   },
   {
-    id: 'module-marketplace',
+    id: 'marketplace',
     number: '06',
-    category: 'Interopérabilité & outils de gestion',
-    title: 'Écosystème modulaire SaaS & marketplace',
+    category: 'Solutions compatibles',
+    title: 'Catalogue d’outils de gestion connectables',
     description:
-      'Découvrez des outils de gestion susceptibles de s’intégrer à votre activité : comptabilité, stocks, paie et relation client.',
+      'Découvrez des logiciels de gestion conçus par des éditeurs pour échanger avec les services du GUC.',
     benefits: [
       {
-        title: 'Catalogue de solutions',
-        description: 'Parcourez des logiciels présentés dans la marketplace.',
-      },
-      {
         title: 'Outils complémentaires',
-        description: 'Choisissez des solutions adaptées aux besoins de votre entreprise.',
+        description: 'Solutions adaptées aux besoins de gestion courante des entreprises.',
       },
       {
-        title: 'Écosystème connecté',
-        description: 'Consultez les informations disponibles sur chaque éditeur.',
+        title: 'Échanges simplifiés',
+        description: 'Possibilité de lier vos applications habituelles au guichet.',
+      },
+      {
+        title: 'Écosystème transparent',
+        description: 'Présentation des caractéristiques de chaque solution.',
       },
     ],
-    tags: ['Comptabilité', 'Gestion des stocks', 'Paie & RH'],
+    tags: ['ERP connectés', 'API ouvertes', 'Éditeurs tiers', 'Gestion commerciale'],
     icon: Workflow,
     preview: 'marketplace',
   },
@@ -244,12 +241,12 @@ function PageHeading({
   description: string;
 }) {
   return (
-    <div className="mx-auto mb-8 max-w-3xl text-center md:mb-10">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#00629f]">
-        {eyebrow}
-      </p>
-      <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#002546] sm:text-3xl">{title}</h2>
-      <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[#596b80] sm:text-base">
+    <div className="mx-auto mb-8 max-w-3xl text-center md:mb-12">
+      <p className="text-primary text-xs font-semibold uppercase tracking-[0.14em]">{eyebrow}</p>
+      <h2 className="text-foreground mt-2 text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
+        {title}
+      </h2>
+      <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-sm leading-6 sm:text-base sm:leading-7">
         {description}
       </p>
     </div>
@@ -258,8 +255,8 @@ function PageHeading({
 
 function DemoLabel() {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#fff4df] px-2 py-1 text-[10px] font-semibold text-[#815b16]">
-      <span className="size-1.5 rounded-full bg-[#d49a32]" />
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+      <span className="size-1.5 rounded-full bg-amber-500" />
       Données de démonstration
     </span>
   );
@@ -268,27 +265,27 @@ function DemoLabel() {
 function ModulePreview({ preview }: { preview: Module['preview'] }) {
   if (preview === 'accounting') {
     return (
-      <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_16px_rgba(18,59,99,0.06)] sm:p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-[#e8edf4] pb-4">
+      <div className="border-border bg-card shadow-2xs rounded-2xl border p-5 sm:p-6">
+        <div className="border-border flex items-center justify-between gap-3 border-b pb-4">
           <div className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[#002546] text-xs font-bold text-white">
+            <span className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-xl text-xs font-bold">
               DSF
             </span>
             <div>
-              <p className="text-sm font-semibold text-[#002546]">Générateur DSF</p>
-              <p className="text-[11px] text-[#7890aa]">Exercice de démonstration</p>
+              <p className="text-foreground text-sm font-bold">Générateur DSF</p>
+              <p className="text-muted-foreground text-xs">Exercice de démonstration</p>
             </div>
           </div>
           <DemoLabel />
         </div>
-        <div className="mt-4 flex items-center justify-between gap-4 rounded-lg bg-[#eff4ff] p-3">
+        <div className="border-border/70 bg-muted/30 mt-4 flex items-center justify-between gap-4 rounded-xl border p-3.5">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#596b80]">
+            <p className="text-muted-foreground text-[10px] font-semibold uppercase tracking-wide">
               Grand livre
             </p>
-            <p className="mt-1 text-sm font-semibold text-[#002546]">Équilibre vérifié</p>
+            <p className="text-foreground mt-1 text-sm font-bold">Équilibre vérifié</p>
           </div>
-          <span className="flex size-9 items-center justify-center rounded-full bg-white text-[#26734b]">
+          <span className="flex size-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <Check className="size-5" aria-hidden="true" />
           </span>
         </div>
@@ -300,16 +297,16 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
           ].map(([label, amount]) => (
             <div
               key={label}
-              className="flex items-center justify-between gap-3 border-b border-[#f0f3f8] py-2 text-xs"
+              className="border-border/50 flex items-center justify-between gap-3 border-b py-2 text-xs"
             >
-              <span className="text-[#596b80]">{label}</span>
-              <span className="shrink-0 font-medium tabular-nums text-[#234871]">{amount}</span>
+              <span className="text-muted-foreground">{label}</span>
+              <span className="text-foreground shrink-0 font-medium tabular-nums">{amount}</span>
             </div>
           ))}
         </div>
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#f4f7fb] px-3 py-2.5">
-          <span className="text-xs text-[#596b80]">État de préparation</span>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#26734b]">
+        <div className="bg-muted/40 mt-4 flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5">
+          <span className="text-muted-foreground text-xs">État de préparation</span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="size-4" aria-hidden="true" />
             Prêt à vérifier
           </span>
@@ -320,47 +317,47 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
 
   if (preview === 'invoice') {
     return (
-      <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_16px_rgba(18,59,99,0.06)] sm:p-5">
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-[#eff4ff] p-3">
+      <div className="border-border bg-card shadow-2xs rounded-2xl border p-5 sm:p-6">
+        <div className="border-border/70 bg-muted/30 flex items-center justify-between gap-3 rounded-xl border p-3.5">
           <div className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[#00629f] text-xs font-bold text-white">
+            <span className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-xl text-xs font-bold">
               SIF
             </span>
             <div>
-              <p className="text-sm font-semibold text-[#002546]">Facture de démonstration</p>
-              <p className="text-[11px] text-[#7890aa]">Référence F-2025-00482</p>
+              <p className="text-foreground text-sm font-bold">Facture de démonstration</p>
+              <p className="text-muted-foreground text-xs">Référence F-2025-00482</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-[#26734b]">
-            <span className="size-1.5 rounded-full bg-[#269b5a]" />
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="size-1.5 rounded-full bg-emerald-500" />
             Émise
           </span>
         </div>
         <div className="mt-4 flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-bold text-[#002546]">Cameroun Solutions SARL</p>
-            <p className="mt-1 text-xs text-[#7890aa]">Document fictif · Douala</p>
+            <p className="text-foreground text-sm font-bold">Cameroun Solutions SARL</p>
+            <p className="text-muted-foreground mt-1 text-xs">Document fictif · Douala</p>
           </div>
-          <div className="flex size-14 items-center justify-center rounded-lg border border-[#e2e8f0] bg-[#f8f9ff] text-[#234871]">
+          <div className="border-border bg-muted/40 text-primary flex size-14 items-center justify-center rounded-xl border">
             <QrCode className="size-9" aria-hidden="true" />
           </div>
         </div>
-        <div className="mt-4 space-y-2 rounded-lg bg-[#f4f7fb] p-3 text-xs">
-          <div className="flex justify-between gap-3 text-[#596b80]">
+        <div className="bg-muted/40 mt-4 space-y-2 rounded-xl p-3.5 text-xs">
+          <div className="text-muted-foreground flex justify-between gap-3">
             <span>Prestation de services</span>
-            <span className="font-medium tabular-nums text-[#234871]">450 000 XAF</span>
+            <span className="text-foreground font-medium tabular-nums">450 000 XAF</span>
           </div>
-          <div className="flex justify-between gap-3 text-[#596b80]">
+          <div className="text-muted-foreground flex justify-between gap-3">
             <span>Taxes estimées</span>
-            <span className="font-medium tabular-nums text-[#234871]">86 625 XAF</span>
+            <span className="text-foreground font-medium tabular-nums">86 625 XAF</span>
           </div>
-          <div className="flex justify-between gap-3 border-t border-[#e2e8f0] pt-2 font-semibold text-[#002546]">
+          <div className="border-border text-foreground flex justify-between gap-3 border-t pt-2 font-bold">
             <span>Total indicatif</span>
             <span className="tabular-nums">536 625 XAF</span>
           </div>
         </div>
-        <p className="mt-3 flex items-center gap-2 text-[10px] text-[#596b80]">
-          <Fingerprint className="size-4 shrink-0 text-[#00629f]" aria-hidden="true" />
+        <p className="text-muted-foreground mt-3 flex items-center gap-2 text-[10px]">
+          <Fingerprint className="text-primary size-4 shrink-0" aria-hidden="true" />
           Aperçu visuel uniquement — aucune facture réelle n’est émise.
         </p>
       </div>
@@ -369,13 +366,13 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
 
   if (preview === 'declarations') {
     return (
-      <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_16px_rgba(18,59,99,0.06)] sm:p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-[#e8edf4] pb-4">
+      <div className="border-border bg-card shadow-2xs rounded-2xl border p-5 sm:p-6">
+        <div className="border-border flex items-center justify-between gap-3 border-b pb-4">
           <div className="flex items-center gap-2">
-            <CalendarDays className="size-5 text-[#00629f]" aria-hidden="true" />
+            <CalendarDays className="text-primary size-5" aria-hidden="true" />
             <div>
-              <p className="text-sm font-semibold text-[#002546]">Échéances fiscales</p>
-              <p className="text-[11px] text-[#7890aa]">Calendrier de démonstration</p>
+              <p className="text-foreground text-sm font-bold">Échéances fiscales</p>
+              <p className="text-muted-foreground text-xs">Calendrier de démonstration</p>
             </div>
           </div>
           <DemoLabel />
@@ -386,26 +383,32 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
             { name: 'Acompte IS · 1er trimestre', due: '20 mars', status: 'À venir' },
             { name: 'Déclaration sociale', due: '25 mars', status: 'À venir' },
           ].map(({ name, due, status }, index) => (
-            <div key={name} className="flex items-center gap-3 rounded-lg bg-[#f4f7fb] p-3">
+            <div
+              key={name}
+              className="border-border/70 bg-muted/30 flex items-center gap-3 rounded-xl border p-3"
+            >
               <span
-                className={`flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
-                  index === 0 ? 'bg-[#dce9ff] text-[#234871]' : 'bg-white text-[#7890aa]'
-                }`}
+                className={cn(
+                  'flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold',
+                  index === 0
+                    ? 'bg-secondary text-secondary-foreground'
+                    : 'bg-muted text-muted-foreground',
+                )}
               >
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-[#002546]">{name}</p>
-                <p className="mt-1 text-[10px] text-[#7890aa]">Échéance : {due}</p>
+                <p className="text-foreground truncate text-xs font-semibold">{name}</p>
+                <p className="text-muted-foreground mt-0.5 text-[10px]">Échéance : {due}</p>
               </div>
-              <span className="shrink-0 rounded-md bg-white px-2 py-1 text-[10px] font-medium text-[#596b80]">
+              <span className="border-border bg-card text-foreground shrink-0 rounded-md border px-2 py-1 text-[10px] font-medium">
                 {status}
               </span>
             </div>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#eff4ff] px-3 py-2.5 text-xs text-[#234871]">
-          <CheckCircle2 className="size-4 shrink-0 text-[#00629f]" aria-hidden="true" />
+        <div className="bg-muted/40 text-foreground mt-3 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs">
+          <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden="true" />
           Vos échéances regroupées dans un seul espace.
         </div>
       </div>
@@ -414,13 +417,13 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
 
   if (preview === 'payments') {
     return (
-      <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_16px_rgba(18,59,99,0.06)] sm:p-5">
+      <div className="border-border bg-card shadow-2xs rounded-2xl border p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Banknote className="size-5 text-[#00629f]" aria-hidden="true" />
+            <Banknote className="text-primary size-5" aria-hidden="true" />
             <div>
-              <p className="text-sm font-semibold text-[#002546]">Moyens de règlement</p>
-              <p className="text-[11px] text-[#7890aa]">Exemples présentés</p>
+              <p className="text-foreground text-sm font-bold">Moyens de règlement</p>
+              <p className="text-muted-foreground text-xs">Exemples présentés</p>
             </div>
           </div>
           <DemoLabel />
@@ -433,23 +436,23 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
           ].map(({ icon: Icon, name, detail }) => (
             <div
               key={name}
-              className="flex flex-col items-center rounded-lg bg-[#eff4ff] px-2 py-3 text-center"
+              className="border-border/60 bg-muted/30 flex flex-col items-center rounded-xl border px-2 py-3 text-center"
             >
-              <Icon className="size-5 text-[#234871]" aria-hidden="true" />
-              <span className="mt-2 text-xs font-semibold text-[#002546]">{name}</span>
-              <span className="text-[10px] text-[#7890aa]">{detail}</span>
+              <Icon className="text-primary size-5" aria-hidden="true" />
+              <span className="text-foreground mt-2 text-xs font-bold">{name}</span>
+              <span className="text-muted-foreground text-[10px]">{detail}</span>
             </div>
           ))}
         </div>
-        <div className="mt-3 rounded-lg bg-[#f4f7fb] p-3">
+        <div className="border-border/70 bg-muted/30 mt-3 rounded-xl border p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#002546]">Reçu de démonstration</p>
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#26734b]">
+            <p className="text-foreground text-xs font-bold">Reçu de démonstration</p>
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="size-3.5" aria-hidden="true" />
               Exemple
             </span>
           </div>
-          <div className="mt-3 grid gap-2 text-[11px] text-[#596b80] sm:grid-cols-2">
+          <div className="text-muted-foreground mt-3 grid gap-2 text-xs sm:grid-cols-2">
             <span>Référence : DEMO-2025-00491</span>
             <span>Montant : 125 000 XAF</span>
             <span>Statut : réglé (fictif)</span>
@@ -462,31 +465,33 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
 
   if (preview === 'vault') {
     return (
-      <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_16px_rgba(18,59,99,0.06)] sm:p-5">
-        <div className="flex items-center justify-between gap-3 border-b border-[#e8edf4] pb-4">
+      <div className="border-border bg-card shadow-2xs rounded-2xl border p-5 sm:p-6">
+        <div className="border-border flex items-center justify-between gap-3 border-b pb-4">
           <div className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[#dce9ff] text-[#234871]">
+            <span className="bg-secondary text-secondary-foreground flex size-9 items-center justify-center rounded-xl">
               <ShieldCheck className="size-5" aria-hidden="true" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-[#002546]">Documents de l’espace</p>
-              <p className="text-[11px] text-[#7890aa]">Aperçu de démonstration</p>
+              <p className="text-foreground text-sm font-bold">Documents de l’espace</p>
+              <p className="text-muted-foreground text-xs">Aperçu de démonstration</p>
             </div>
           </div>
           <DemoLabel />
         </div>
-        <div className="mt-3 rounded-lg border border-[#e2e8f0] bg-[#f4f7fb] p-3">
+        <div className="border-border bg-muted/30 mt-3 rounded-xl border p-3.5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-white text-[#00629f]">
+              <span className="border-border bg-card text-primary flex size-8 shrink-0 items-center justify-center rounded-lg border">
                 <FileCheck2 className="size-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-[#002546]">Attestation de non-redevance</p>
-                <p className="mt-1 text-[10px] text-[#7890aa]">ANR-DEMO-2025-0142 · Exemple</p>
+                <p className="text-foreground text-xs font-bold">Attestation de non-redevance</p>
+                <p className="text-muted-foreground mt-0.5 text-[10px]">
+                  ANR-DEMO-2025-0142 · Exemple
+                </p>
               </div>
             </div>
-            <span className="rounded-md bg-[#e8f5ed] px-2 py-1 text-[10px] font-semibold text-[#26734b]">
+            <span className="rounded-md bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
               Valide*
             </span>
           </div>
@@ -498,17 +503,17 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
           ].map(([name, meta]) => (
             <div
               key={name}
-              className="flex items-center gap-2 rounded-lg border border-[#edf0f5] px-3 py-2.5"
+              className="border-border/70 flex items-center gap-2 rounded-xl border px-3 py-2.5"
             >
-              <FileText className="size-4 shrink-0 text-[#7890aa]" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#234871]">
+              <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+              <span className="text-foreground min-w-0 flex-1 truncate text-xs font-medium">
                 {name}
               </span>
-              <span className="text-[10px] text-[#7890aa]">{meta}</span>
+              <span className="text-muted-foreground text-[10px]">{meta}</span>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[10px] leading-4 text-[#7890aa]">
+        <p className="text-muted-foreground mt-3 text-[10px] leading-4">
           *État fictif affiché à titre d’illustration.
         </p>
       </div>
@@ -516,15 +521,15 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
   }
 
   return (
-    <div className="rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_4px_16px_rgba(18,59,99,0.06)] sm:p-5">
-      <div className="flex items-center justify-between gap-3 border-b border-[#e8edf4] pb-4">
+    <div className="border-border bg-card shadow-2xs rounded-2xl border p-5 sm:p-6">
+      <div className="border-border flex items-center justify-between gap-3 border-b pb-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-[#002546] text-white">
+          <span className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-xl">
             <Cloud className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-[#002546]">Solutions de gestion</p>
-            <p className="text-[11px] text-[#7890aa]">Catalogue de démonstration</p>
+            <p className="text-foreground text-sm font-bold">Solutions de gestion</p>
+            <p className="text-muted-foreground text-xs">Catalogue de démonstration</p>
           </div>
         </div>
         <DemoLabel />
@@ -537,25 +542,22 @@ function ModulePreview({ preview }: { preview: Module['preview'] }) {
         ].map(({ icon: Icon, name, category }) => (
           <div
             key={name}
-            className="flex items-center gap-3 rounded-lg border border-[#e8edf4] p-3"
+            className="border-border/70 hover:bg-muted/40 flex items-center gap-3 rounded-xl border p-3 transition-colors"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#dce9ff] text-[#234871]">
+            <span className="bg-secondary text-secondary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
               <Icon className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-[#002546]">{name}</p>
-              <p className="mt-1 text-[10px] text-[#7890aa]">{category}</p>
+              <p className="text-foreground truncate text-xs font-bold">{name}</p>
+              <p className="text-muted-foreground mt-0.5 text-[10px]">{category}</p>
             </div>
-            <BadgeCheck
-              className="size-4 shrink-0 text-[#00629f]"
-              aria-label="Solution présentée"
-            />
+            <BadgeCheck className="text-primary size-4 shrink-0" aria-label="Solution présentée" />
           </div>
         ))}
       </div>
       <Link
         href="/marketplace"
-        className="mt-3 flex items-center justify-between rounded-lg bg-[#eff4ff] px-3 py-2.5 text-xs font-semibold text-[#234871] hover:bg-[#dce9ff]"
+        className="bg-secondary text-secondary-foreground hover:bg-secondary/80 mt-3 flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors"
       >
         Parcourir la marketplace <ArrowRight className="size-4" aria-hidden="true" />
       </Link>
@@ -570,31 +572,31 @@ function ModuleSection({ module, index }: { module: Module; index: number }) {
   const content = (
     <div className={`flex flex-col gap-4 ${visualFirst ? 'lg:order-2' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-md bg-[#dce9ff] px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[#234871]">
+        <span className="bg-secondary text-secondary-foreground shadow-2xs rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide">
           Module {module.number}
         </span>
-        <span className="text-[11px] text-[#7890aa]">· {module.category}</span>
+        <span className="text-muted-foreground text-xs">· {module.category}</span>
       </div>
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#eff4ff] text-[#234871]">
+      <div className="flex items-start gap-3.5">
+        <span className="bg-secondary text-secondary-foreground shadow-2xs mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl">
           <Icon className="size-5" aria-hidden="true" />
         </span>
-        <h2 className="text-xl font-bold leading-tight tracking-tight text-[#002546] sm:text-2xl">
+        <h2 className="text-foreground text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
           {module.title}
         </h2>
       </div>
-      <p className="text-sm leading-6 text-[#596b80]">{module.description}</p>
-      <div className="rounded-xl bg-[#eff4ff] p-4 sm:p-5">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-[#002546]">
-          <BadgeCheck className="size-4 text-[#00629f]" aria-hidden="true" />
+      <p className="text-muted-foreground text-sm leading-relaxed">{module.description}</p>
+      <div className="border-border bg-card shadow-2xs rounded-2xl border p-5">
+        <h3 className="text-foreground flex items-center gap-2 text-sm font-bold">
+          <BadgeCheck className="text-primary size-4" aria-hidden="true" />
           Bénéfices pour votre organisation
         </h3>
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-3.5 space-y-3">
           {module.benefits.map((benefit) => (
             <li key={benefit.title} className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#00629f]" aria-hidden="true" />
-              <span className="text-xs leading-5 text-[#596b80]">
-                <span className="font-semibold text-[#234871]">{benefit.title} :</span>{' '}
+              <CheckCircle2 className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="text-muted-foreground text-xs leading-5">
+                <span className="text-foreground font-semibold">{benefit.title} :</span>{' '}
                 {benefit.description}
               </span>
             </li>
@@ -605,7 +607,7 @@ function ModuleSection({ module, index }: { module: Module; index: number }) {
         {module.tags.map((tag) => (
           <span
             key={tag}
-            className="rounded-full bg-[#e5eeff] px-3 py-1 text-[10px] font-semibold text-[#234871]"
+            className="bg-muted text-foreground/80 rounded-full px-3 py-1 text-xs font-medium"
           >
             {tag}
           </span>
@@ -624,7 +626,7 @@ function ModuleSection({ module, index }: { module: Module; index: number }) {
     <section
       id={module.id}
       key={module.id}
-      className="grid scroll-mt-28 items-center gap-6 lg:grid-cols-2 lg:gap-10"
+      className="grid scroll-mt-28 items-center gap-8 lg:grid-cols-2 lg:gap-12"
     >
       {visualFirst ? (
         <>
@@ -641,166 +643,53 @@ function ModuleSection({ module, index }: { module: Module; index: number }) {
   );
 }
 
-function SiteHeader() {
-  return (
-    <header className="sticky top-0 z-40 border-b border-[#e2e8f0] bg-[#f8f9ff]/95 shadow-[0_1px_8px_rgba(18,59,99,0.06)] backdrop-blur-xl">
-      <div className="mx-auto flex min-h-20 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-8">
-        <Link
-          href="/"
-          className="flex min-w-0 items-center gap-3"
-          aria-label="GUC Cameroun, accueil"
-        >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#002546] text-white">
-            <Landmark className="size-5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0">
-            <span className="flex items-center gap-2 text-base font-bold tracking-tight text-[#002546]">
-              GUC
-              <span className="rounded bg-[#dce9ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#43474e]">
-                MINFI / DGI
-              </span>
-            </span>
-            <span className="hidden text-[11px] text-[#596b80] sm:block">
-              Guichet Unique du Contribuable · Cameroun
-            </span>
-          </span>
-        </Link>
-        <nav aria-label="Navigation principale" className="hidden items-center gap-1 lg:flex">
-          <Link
-            href="/"
-            className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-          >
-            Accueil
-          </Link>
-          <Link
-            href="/about"
-            className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-          >
-            À propos
-          </Link>
-          <Link
-            href="/features"
-            aria-current="page"
-            className="rounded-lg bg-[#dce9ff] px-3 py-2 text-sm font-semibold text-[#002546]"
-          >
-            Fonctionnalités
-          </Link>
-          <Link
-            href="/marketplace"
-            className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-          >
-            Marketplace
-          </Link>
-          <Link
-            href="/support"
-            className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-          >
-            FAQ &amp; Contact
-          </Link>
-        </nav>
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="hidden lg:flex">
-            <DesktopLanguageSwitcher href="/features" />
-          </div>
-          <Link
-            href="/login"
-            className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#002546] hover:bg-[#eff4ff] sm:inline-flex"
-          >
-            Se connecter
-          </Link>
-          <Link
-            href="/register"
-            className="inline-flex items-center justify-center rounded-xl bg-[#00629f] px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#004a7a] sm:px-4 sm:text-sm"
-          >
-            Créer un compte
-          </Link>
-          <details className="group relative lg:hidden">
-            <summary className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-[#dce4ef] text-[#002546] [&::-webkit-details-marker]:hidden">
-              <Menu className="size-5 group-open:hidden" aria-hidden="true" />
-              <X className="hidden size-5 group-open:block" aria-hidden="true" />
-              <span className="sr-only">Ouvrir le menu</span>
-            </summary>
-            <nav
-              aria-label="Navigation mobile"
-              className="absolute right-0 top-[calc(100%+0.5rem)] z-50 flex w-60 flex-col gap-1 rounded-xl border border-[#e2e8f0] bg-white p-2 shadow-lg"
-            >
-              <Link href="/" className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]">
-                Accueil
-              </Link>
-              <Link href="/about" className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]">
-                À propos
-              </Link>
-              <Link
-                href="/features"
-                aria-current="page"
-                className="rounded-lg bg-[#eff4ff] px-3 py-2.5 text-sm font-semibold text-[#002546]"
-              >
-                Fonctionnalités
-              </Link>
-              <Link
-                href="/marketplace"
-                className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]"
-              >
-                Marketplace
-              </Link>
-              <Link href="/support" className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]">
-                FAQ &amp; Contact
-              </Link>
-              <div className="my-1 border-t border-[#e2e8f0]" />
-              <Link href="/login" className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]">
-                Se connecter
-              </Link>
-              <MobileLanguageSwitcher href="/features" />
-            </nav>
-          </details>
-        </div>
-      </div>
-    </header>
-  );
-}
-
 export default function FeaturesPage() {
   return (
-    <div className="min-h-screen bg-[#f8f9ff] text-[#0b1c30]">
-      <SiteHeader />
-      <main>
-        <section className="relative overflow-hidden bg-[#eff4ff]">
-          <div className="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-[#76bbff]/20 blur-3xl" />
-          <div className="pointer-events-none absolute -right-32 top-1/3 size-[32rem] rounded-full bg-[#a6c9f9]/25 blur-3xl" />
-          <div className="relative mx-auto max-w-[1440px] px-4 py-10 md:px-8 md:py-14">
+    <div className="bg-background text-foreground flex min-h-screen flex-col transition-colors">
+      <PublicSiteHeader currentPath="/features" />
+
+      <main className="flex-1">
+        <section className="border-border bg-muted/40 relative overflow-hidden border-b py-10 md:py-16">
+          <div className="bg-primary/10 pointer-events-none absolute -left-32 -top-32 size-96 rounded-full blur-3xl" />
+          <div className="bg-primary/5 pointer-events-none absolute -right-32 top-1/3 size-[32rem] rounded-full blur-3xl" />
+          <div className="relative mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
             <nav
               aria-label="Fil d’Ariane"
-              className="mb-7 flex items-center gap-2 text-xs text-[#596b80]"
+              className="text-muted-foreground mb-6 flex items-center gap-2 text-xs"
             >
-              <Link href="/" className="hover:text-[#00629f]">
+              <Link href="/" className="hover:text-primary transition-colors">
                 Accueil
               </Link>
-              <span aria-hidden="true">/</span>
-              <span className="font-medium text-[#002546]" aria-current="page">
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <span className="text-foreground font-semibold" aria-current="page">
                 Fonctionnalités
               </span>
             </nav>
             <div className="max-w-4xl">
-              <span className="inline-flex rounded-md bg-[#dce9ff] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#234871]">
+              <span className="bg-secondary text-secondary-foreground shadow-2xs inline-flex rounded-md px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]">
                 Fonctionnalités complètes de la suite GUC
               </span>
-              <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-[#002546] sm:text-4xl lg:text-[44px] lg:leading-[1.18]">
+              <h1 className="text-foreground mt-4 text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[44px] lg:leading-[1.18]">
                 Une suite intégrée d’outils fiscaux, comptables et commerciaux
               </h1>
-              <p className="mt-4 max-w-3xl text-sm leading-6 text-[#596b80] sm:text-base sm:leading-7">
+              <p className="text-muted-foreground mt-4 max-w-3xl text-sm leading-6 sm:text-base sm:leading-7">
                 Découvrez les services du Guichet Unique du Contribuable, conçus pour regrouper vos
                 démarches administratives et vous aider à suivre vos obligations fiscales.
               </p>
             </div>
+
+            {/* Accès rapide */}
             <div className="mt-7 flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-[#596b80]">
+              <span className="text-muted-foreground mr-1 text-[11px] font-semibold uppercase tracking-wide">
                 Accès rapide :
               </span>
               {MODULES.map((module) => (
                 <a
                   key={module.id}
                   href={`#${module.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white px-3 py-1.5 text-[11px] font-medium text-[#234871] shadow-sm transition-colors hover:bg-[#002546] hover:text-white"
+                  className="border-border bg-card text-foreground shadow-2xs hover:bg-primary hover:text-primary-foreground inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
                 >
                   <module.icon className="size-3.5" aria-hidden="true" />
                   {module.number === '01'
@@ -817,85 +706,74 @@ export default function FeaturesPage() {
                 </a>
               ))}
             </div>
-            <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+
+            {/* Indicateurs clés */}
+            <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
               {METRICS.map(({ icon: Icon, value, label }) => (
                 <div
                   key={label}
-                  className="flex items-center gap-3 rounded-xl border border-white bg-white p-3.5 shadow-[0_1px_3px_rgba(18,59,99,0.04)] sm:p-4"
+                  className="border-border bg-card shadow-2xs hover:shadow-xs flex items-center gap-3.5 rounded-2xl border p-4 transition-shadow"
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#dce9ff] text-[#234871]">
+                  <span className="bg-secondary text-secondary-foreground flex size-10 shrink-0 items-center justify-center rounded-xl">
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-lg font-bold tabular-nums text-[#002546]">{value}</p>
-                    <p className="text-[10px] leading-4 text-[#596b80]">{label}</p>
+                    <p className="text-foreground text-xl font-bold tabular-nums">{value}</p>
+                    <p className="text-muted-foreground text-xs leading-4">{label}</p>
                   </div>
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[10px] leading-4 text-[#7890aa]">
-              *Indicateurs illustratifs issus du design de démonstration, à confirmer avant toute
-              mise en production.
+            <p className="text-muted-foreground mt-3 text-xs leading-4">
+              *Indicateurs illustratifs issus du design de démonstration.
             </p>
           </div>
         </section>
 
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-14 px-4 py-12 md:gap-20 md:px-8 md:py-16">
+        {/* Modules détaillés */}
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-16 px-4 py-16 sm:px-6 md:gap-24 md:py-20 lg:px-8">
           {MODULES.map((module, index) => (
             <ModuleSection key={module.id} module={module} index={index} />
           ))}
         </div>
 
-        <section className="bg-[#eff4ff]/70 px-4 py-12 md:px-8 md:py-16">
+        {/* Comparatif de productivité */}
+        <section className="border-border bg-muted/30 border-y px-4 py-16 sm:px-6 md:py-20 lg:px-8">
           <div className="mx-auto max-w-[1440px]">
             <PageHeading
               eyebrow="Productivité & suivi"
               title="Une gestion centralisée pour vos démarches fiscales"
               description="Comparez le suivi manuel de démarches dispersées avec les avantages d’un espace numérique organisé."
             />
-            <div className="overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-[0_4px_16px_rgba(18,59,99,0.06)]">
+            <div className="border-border bg-card overflow-hidden rounded-2xl border shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left">
                   <thead>
-                    <tr className="bg-[#f4f7fb]">
-                      <th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-[#596b80] sm:px-5">
-                        Critères
+                    <tr className="border-border bg-muted/50 border-b">
+                      <th className="text-foreground px-6 py-4 text-xs font-bold uppercase tracking-wider">
+                        Critère d’évaluation
                       </th>
-                      <th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-[#596b80] sm:px-5">
-                        Démarches dispersées
+                      <th className="text-muted-foreground px-6 py-4 text-xs font-bold uppercase tracking-wider">
+                        Gestion traditionnelle
                       </th>
-                      <th className="bg-[#dce9ff]/60 px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-[#234871] sm:px-5">
-                        <span className="inline-flex items-center gap-2">
-                          <BadgeCheck className="size-4" aria-hidden="true" />
-                          Espace GUC
-                        </span>
+                      <th className="text-primary px-6 py-4 text-xs font-bold uppercase tracking-wider">
+                        Plateforme GUC
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e8edf4]">
+                  <tbody className="divide-border divide-y text-xs sm:text-sm">
                     {COMPARISON.map(({ criterion, classic, guc }) => (
-                      <tr key={criterion} className="transition-colors hover:bg-[#f8f9ff]">
-                        <th
-                          scope="row"
-                          className="px-4 py-4 text-xs font-semibold text-[#002546] sm:px-5"
-                        >
-                          {criterion}
-                        </th>
-                        <td className="px-4 py-4 text-xs leading-5 text-[#596b80] sm:px-5">
-                          <span className="flex items-start gap-2">
-                            <XCircle
-                              className="mt-0.5 size-4 shrink-0 text-[#ba6a62]"
-                              aria-hidden="true"
-                            />
+                      <tr key={criterion} className="hover:bg-muted/30 transition-colors">
+                        <td className="text-foreground px-6 py-4 font-semibold">{criterion}</td>
+                        <td className="text-muted-foreground px-6 py-4">
+                          <span className="flex items-center gap-2">
+                            <XCircle className="text-destructive/80 size-4 shrink-0" />
                             {classic}
                           </span>
                         </td>
-                        <td className="bg-[#eff4ff]/55 px-4 py-4 text-xs font-medium leading-5 text-[#234871] sm:px-5">
-                          <span className="flex items-start gap-2">
-                            <CheckCircle2
-                              className="mt-0.5 size-4 shrink-0 text-[#26734b]"
-                              aria-hidden="true"
-                            />
+                        <td className="text-foreground px-6 py-4 font-medium">
+                          <span className="text-primary flex items-center gap-2 font-semibold">
+                            <CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
                             {guc}
                           </span>
                         </td>
@@ -908,156 +786,35 @@ export default function FeaturesPage() {
           </div>
         </section>
 
-        <section className="px-4 py-12 md:px-8 md:py-16">
-          <div className="mx-auto grid max-w-[1440px] gap-4 lg:grid-cols-2">
-            <article className="relative flex min-h-72 flex-col justify-between overflow-hidden rounded-xl bg-[#002546] p-6 text-white shadow-[0_8px_24px_rgba(18,59,99,0.14)] sm:p-8">
-              <div className="pointer-events-none absolute -bottom-16 -right-12 size-64 rounded-full bg-[#123b63] blur-2xl" />
-              <div className="relative">
-                <span className="inline-flex items-center gap-2 rounded-md bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-[#eaf1ff]">
-                  <Building2 className="size-3.5" aria-hidden="true" />
-                  Entreprises, PME &amp; indépendants
-                </span>
-                <h2 className="mt-5 max-w-lg text-2xl font-bold leading-tight sm:text-3xl">
-                  Activez votre compte d’entreprise et découvrez vos services
-                </h2>
-                <p className="mt-3 max-w-lg text-sm leading-6 text-[#d2e4ff]">
-                  Créez votre espace pour retrouver les services proposés aux contribuables et
-                  commencer à organiser vos démarches.
-                </p>
-              </div>
-              <div className="relative mt-6 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/register"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#00629f] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004a7a]"
-                >
-                  Créer un compte contribuable
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-                <span className="text-[10px] text-[#d2e4ff]">Inscription en ligne</span>
-              </div>
-            </article>
-            <article className="flex min-h-72 flex-col justify-between rounded-xl border border-[#e2e8f0] bg-white p-6 shadow-[0_4px_16px_rgba(18,59,99,0.06)] sm:p-8">
-              <div>
-                <span className="inline-flex items-center gap-2 rounded-md bg-[#dce9ff] px-2.5 py-1 text-[10px] font-semibold text-[#234871]">
-                  <Workflow className="size-3.5" aria-hidden="true" />
-                  Éditeurs de logiciels &amp; ESN
-                </span>
-                <h2 className="mt-5 max-w-lg text-2xl font-bold leading-tight text-[#002546] sm:text-3xl">
-                  Vous développez des outils pour les entreprises ?
-                </h2>
-                <p className="mt-3 max-w-lg text-sm leading-6 text-[#596b80]">
-                  Parcourez les solutions présentées dans la marketplace et découvrez les outils
-                  disponibles pour les organisations.
-                </p>
-              </div>
+        {/* Bannière d'accès direct */}
+        <section className="px-4 py-16 sm:px-6 md:py-20 lg:px-8">
+          <div className="border-border from-primary/10 via-background to-secondary/30 mx-auto max-w-[1440px] rounded-3xl border bg-gradient-to-br p-8 text-center sm:p-12">
+            <h2 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
+              Prêt à explorer les fonctionnalités de votre organisation ?
+            </h2>
+            <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-sm leading-relaxed sm:text-base">
+              Créez un compte ou connectez-vous pour configurer vos liasses DSF, factures SIF et
+              déclarations fiscales.
+            </p>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                href="/register"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold shadow-sm transition-all"
+              >
+                Créer un compte <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
               <Link
                 href="/marketplace"
-                className="mt-6 inline-flex min-h-11 w-fit items-center justify-center gap-2 rounded-lg border border-[#dce4ef] bg-[#f8f9ff] px-4 py-2.5 text-sm font-semibold text-[#234871] transition-colors hover:bg-[#eff4ff]"
+                className="border-border bg-card text-foreground shadow-2xs hover:bg-muted inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-6 py-2.5 text-sm font-semibold transition-all"
               >
-                Découvrir la marketplace SaaS
-                <ArrowRight className="size-4" aria-hidden="true" />
+                Explorer la marketplace <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
-            </article>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-[#e2e8f0] bg-[#f1f5fb] px-4 py-8 md:px-8">
-        <div className="mx-auto max-w-[1440px]">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-            <div>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 font-semibold text-[#002546]"
-              >
-                <span className="flex size-8 items-center justify-center rounded-md bg-[#002546] text-white">
-                  <Landmark className="size-4" aria-hidden="true" />
-                </span>
-                GUC Cameroun
-              </Link>
-              <p className="mt-3 max-w-xs text-xs leading-5 text-[#596b80]">
-                Guichet Unique du Contribuable, au service d’une fiscalité plus accessible et
-                connectée.
-              </p>
-            </div>
-            <div>
-              <h2 className="text-[10px] font-bold uppercase tracking-wide text-[#002546]">
-                Navigation
-              </h2>
-              <ul className="mt-3 space-y-2 text-xs text-[#596b80]">
-                <li>
-                  <Link href="/" className="hover:text-[#00629f]">
-                    Accueil
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/about" className="hover:text-[#00629f]">
-                    À propos
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/features" className="hover:text-[#00629f]">
-                    Fonctionnalités
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/marketplace" className="hover:text-[#00629f]">
-                    Marketplace
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="text-[10px] font-bold uppercase tracking-wide text-[#002546]">
-                Espace usagers
-              </h2>
-              <ul className="mt-3 space-y-2 text-xs text-[#596b80]">
-                <li>
-                  <Link href="/register" className="hover:text-[#00629f]">
-                    Créer un compte
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/login" className="hover:text-[#00629f]">
-                    Se connecter
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/marketplace" className="hover:text-[#00629f]">
-                    Solutions disponibles
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="text-[10px] font-bold uppercase tracking-wide text-[#002546]">
-                Assistance
-              </h2>
-              <ul className="mt-3 space-y-2 text-xs text-[#596b80]">
-                <li>
-                  <Link href="/support" className="hover:text-[#00629f]">
-                    Centre d’aide
-                  </Link>
-                </li>
-                <li>
-                  <a href="tel:8200" className="hover:text-[#00629f]">
-                    Contacter un conseiller
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div className="mt-7 flex flex-col justify-between gap-3 rounded-lg bg-white px-4 py-3 text-[11px] text-[#596b80] sm:flex-row sm:items-center">
-            <span className="font-semibold text-[#002546]">République du Cameroun · CEMAC</span>
-            <span>
-              © {new Date().getFullYear()} Ministère des Finances — Direction Générale des Impôts.
-            </span>
-            <a href="tel:+237222201800" className="font-semibold text-[#002546]">
-              Ligne verte : +237 222 20 18 00 / 8200
-            </a>
-          </div>
-        </div>
-      </footer>
+      <AppFooter variant="compact" />
     </div>
   );
 }

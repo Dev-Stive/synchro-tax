@@ -17,17 +17,44 @@
  *
  * Migrations d'origine : 0004_accounting
  */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
+import { DemoAccountingEntriesPage } from '@/components/accounting/demo-entries';
+import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+
 export default async function ListPage({
+  params,
   searchParams,
 }: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
+  params: Promise<{ organizationId: string }>;
+  searchParams: Promise<{
+    search?: string | string[];
+    kind?: string | string[];
+    document?: string | string[];
+    status?: string | string[];
+  }>;
 }) {
-  await searchParams;
+  const [{ organizationId }, query] = await Promise.all([params, searchParams]);
+  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+    return (
+      <DemoAccountingEntriesPage
+        organizationId={organizationId}
+        search={firstValue(query.search)}
+        kind={firstValue(query.kind) || 'all'}
+        document={firstValue(query.document) || 'all'}
+        status={firstValue(query.status) || 'all'}
+      />
+    );
+  }
+
   return (
     <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">accounting-entries</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
+      <h1 className="text-2xl font-semibold">Recettes et dépenses</h1>
+      <p className="text-muted-foreground text-sm">
+        Les écritures réelles seront chargées depuis le service comptable.
+      </p>
     </main>
   );
+}
+
+function firstValue(value?: string | string[]): string {
+  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }

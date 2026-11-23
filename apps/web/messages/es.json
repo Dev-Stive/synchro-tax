@@ -219,8 +219,10 @@
     },
     "marketplaceActivation": {
       "eyebrow": "Vitrina Marketplace",
-      "promoTitle": "Da a conocer tu organización",
-      "promoDescription": "Presenta tu actividad y tus productos en una vitrina pública y elige una dirección para tu organización.",
+      "promoEyebrow": "Aplicaciones asociadas",
+      "promoTitle": "Descubre la tienda de aplicaciones SaaS",
+      "promoDescription": "Explora soluciones de socios, compara ofertas y elige las herramientas útiles para tu organización.",
+      "openAppsStore": "Explorar aplicaciones",
       "openActivation": "Configurar mi vitrina",
       "dismissForSession": "Ocultar durante esta sesión",
       "featureCount": "{current} de {total}",

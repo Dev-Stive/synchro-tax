@@ -82,6 +82,7 @@ import type { AuthControllerLogoutEndpointBody, LogoutResponse } from '@workspac
 import { clearSessionCookie, problemResponse, relayBackendResponse } from '@/lib/api/bff';
 import { serverFetchRaw } from '@/lib/api/server';
 import { APP, COOKIE } from '@/lib/constants/config';
+import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
 
 // ════════════════════════════════════════════════════════════════════════════
 // HANDLER
@@ -132,6 +133,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   //    `guc_session` via `cookies()` et l'envoie en header `Cookie:`.
   //    Le backend `SessionGuard` l'utilise pour valider la session et
   //    la révoquer (`UPDATE user_sessions SET revoked_at = now()`).
+  if (isMockAuthEnabled()) {
+    const response = NextResponse.json({ revoked: true } satisfies LogoutResponse);
+    clearSessionCookie(response, COOKIE.sessionName, APP.isProduction);
+    return response;
+  }
+
   let backendRes: Response;
   try {
     backendRes = await serverFetchRaw('/v1/auth/logout', {

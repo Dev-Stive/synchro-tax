@@ -85,10 +85,12 @@ import { cn } from '@workspace/ui/lib/utils';
 
 import { AppFooter } from '@/components/layout/app-footer';
 import { AppHeader } from '@/components/layout/app-header';
+import type { NotificationItem } from '@/components/layout/notifications-popover';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { CommandMenu } from '@/components/layout/command-menu';
 import { MarketplaceActivationDialog } from '@/components/layout/marketplace-activation-dialog';
 import { Link, usePathname } from '@/i18n/navigation';
+import { demoNotifications } from '@/features/notifications/demo-data';
 import { adminPaths, orgPaths, dashboardPaths, mePaths } from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
 import { useTranslations } from 'next-intl';
@@ -178,12 +180,55 @@ export function AppShell({
   mainClassName,
   className,
 }: AppShellProps) {
+  const { session } = useAuth();
   const pathname = usePathname();
   const isOrganizationSelection =
     pathname === dashboardPaths.home || pathname === dashboardPaths.newOrganization;
   const isNewOrganizationPage = pathname === dashboardPaths.newOrganization;
   const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
   const isOrganizationRoute = /^\/o\/[^/]+/.test(pathname);
+  const headerNotifications: NotificationItem[] =
+    session?.user.id === demoNotifications[0]?.userId
+      ? demoNotifications.slice(0, 4).map((notification) => {
+          const paths = orgPaths(notification.organizationId);
+          const href =
+            notification.relatedObjectType === 'organization_obligation'
+              ? `${paths.taxObligations}/${notification.relatedObjectId}`
+              : notification.relatedObjectType === 'declaration_case'
+                ? `${paths.declarationCases}/${notification.relatedObjectId}`
+                : notification.relatedObjectType === 'invoice'
+                  ? paths.invoiceDetail(notification.relatedObjectId)
+                  : notification.relatedObjectType === 'accounting_entry'
+                    ? `${paths.accountingEntries}/${notification.relatedObjectId}`
+                    : notification.relatedObjectType === 'document'
+                      ? `${paths.documents}/documents/${notification.relatedObjectId}`
+                      : paths.settings;
+          const titles: Record<string, string> = {
+            'tax.obligation_due': 'Echeance fiscale proche',
+            'declaration.correction_requested': 'Correction demandee',
+            'invoice.payment_received': 'Reglement de facture recu',
+            'accounting.receipt_missing': 'Justificatif manquant',
+            'organization.verification_action_required': 'Verification a completer',
+            'documents.scan_completed': 'Document analyse',
+          };
+          const descriptions: Record<string, string> = {
+            'tax.obligation_due': `${notification.params.name} - echeance le ${notification.params.dueDate}`,
+            'declaration.correction_requested': `${notification.params.reference} - ${notification.params.reason}`,
+            'invoice.payment_received': `${notification.params.amount} regles pour ${notification.params.reference}`,
+            'accounting.receipt_missing': `${notification.params.reference} - ${notification.params.description}`,
+            'organization.verification_action_required': `${notification.params.name} - ${notification.params.detail}`,
+            'documents.scan_completed': `Analyse terminee pour ${notification.params.name}`,
+          };
+          return {
+            id: notification.id,
+            title: titles[notification.type] ?? 'Nouvelle notification',
+            description: descriptions[notification.type],
+            href,
+            read: notification.readAt !== null,
+            createdAt: notification.createdAt,
+          };
+        })
+      : [];
 
   // ── Le contenu du shell (sidebar + inset) ─────────────────────────
   const shell = (
@@ -205,6 +250,7 @@ export function AppShell({
             showCommandMenu={showCommandMenu}
             showSidebarTrigger={!isOrganizationSelection}
             showSiteLogo={isOrganizationSelection}
+            notifications={headerNotifications}
           />
         )}
         <div

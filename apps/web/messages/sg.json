@@ -219,8 +219,10 @@
     },
     "marketplaceActivation": {
       "eyebrow": "Marketplace storefront",
-      "promoTitle": "Help people discover your organization",
-      "promoDescription": "Present your organization and products in a public storefront, then choose an address that represents your business.",
+      "promoEyebrow": "Partner applications",
+      "promoTitle": "Explore the SaaS app store",
+      "promoDescription": "Browse partner solutions, compare offers, and choose the tools that fit your organization.",
+      "openAppsStore": "Explore applications",
       "openActivation": "Set up my storefront",
       "dismissForSession": "Hide for this session",
       "featureCount": "{current} of {total}",

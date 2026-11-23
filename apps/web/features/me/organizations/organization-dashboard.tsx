@@ -152,9 +152,12 @@ const LONG_LOAD_NOTICE_DELAY_MS = 8_000;
  */
 export function OrganizationDashboardLoader({
   portalAccessError = false,
+  mockMode = false,
 }: {
   /** Indique que le portail demandé n'est pas disponible pour ce slug. */
   portalAccessError?: boolean;
+  /** Évite les requêtes API pendant le développement avec une session mock. */
+  mockMode?: boolean;
 }) {
   const t = useTranslations('organizations.dashboard');
   const { organizations: sessionOrganizations, session, setSession } = useAuth();
@@ -178,12 +181,13 @@ export function OrganizationDashboardLoader({
     initialData: { items: sessionOrganizations, recentActivity: [] },
     initialDataUpdatedAt: 0,
     staleTime: 30_000,
+    enabled: !mockMode,
   });
   const isLoading =
     isClearingOrganization || query.isPending || (query.isFetching && query.data === undefined);
 
   useEffect(() => {
-    if (!currentOrganizationId || !session) return;
+    if (mockMode || !currentOrganizationId || !session) return;
 
     let cancelled = false;
     void setCurrentSessionOrganization(null)

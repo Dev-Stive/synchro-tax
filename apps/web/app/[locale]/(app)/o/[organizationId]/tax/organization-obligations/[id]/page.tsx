@@ -16,20 +16,30 @@
  *
  * Migrations d'origine : 0007_tax_declarations
  */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
+import { notFound } from 'next/navigation';
+
+import { DemoObligationDetail } from '@/components/tax/demo-obligations';
+import { demoObligations } from '@/features/tax/organization-obligations/demo-data';
+import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+
 export default async function DetailPage({
   params,
 }: {
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
-  const { id } = await params;
+  const { id, organizationId } = await params;
+  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+    const obligation = demoObligations.find((item) => item.id === id);
+    if (!obligation) notFound();
+    return <DemoObligationDetail obligation={obligation} organizationId={organizationId} />;
+  }
+
   return (
     <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
+      <h1 className="text-2xl font-semibold">Détail de l’obligation fiscale</h1>
+      <p className="text-muted-foreground text-sm">
+        La fiche réelle sera chargée depuis le service fiscal.
+      </p>
     </main>
   );
 }

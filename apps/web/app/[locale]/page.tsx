@@ -28,10 +28,8 @@ import {
 } from 'lucide-react';
 
 import { Link, redirect } from '@/i18n/navigation';
-import {
-  DesktopLanguageSwitcher,
-  MobileLanguageSwitcher,
-} from '@/components/layout/mobile-language-switcher';
+import { PublicSiteHeader } from '@/components/layout/public-site-header';
+import { AppFooter } from '@/components/layout/app-footer';
 import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { hasLocale } from 'next-intl';
 import { routing } from '@/i18n/routing';
@@ -210,156 +208,21 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
   }
 
   return (
-    <div className="bg-background min-h-screen">
-      <header className="border-border bg-background/95 sticky top-0 z-40 border-b backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-6">
-          <Link
-            href="/"
-            className="flex min-w-0 items-center gap-3"
-            aria-label="GUC Cameroun, accueil"
-          >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#002546] text-white">
-              <Landmark className="size-6" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="text-foreground flex items-center gap-2 text-base font-bold">
-                GUC{' '}
-                <span className="bg-secondary text-secondary-foreground rounded px-1.5 py-0.5 text-[10px]">
-                  MINFI / DGI
-                </span>
-              </span>
-              <span className="text-muted-foreground hidden text-xs sm:block">
-                Guichet Unique du Contribuable · Cameroun
-              </span>
-            </span>
-          </Link>
+    <div className="bg-background text-foreground flex min-h-screen flex-col transition-colors">
+      <PublicSiteHeader currentPath="/" />
 
-          <nav aria-label="Navigation principale" className="hidden items-center gap-1 xl:flex">
-            <a
-              className="bg-secondary text-secondary-foreground rounded-md px-4 py-2 text-sm font-medium"
-              href="#accueil"
-              aria-current="page"
-            >
-              Accueil
-            </a>
-            <Link
-              className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-4 py-2 text-sm"
-              href="/about"
-            >
-              À propos
-            </Link>
-            <Link
-              className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-4 py-2 text-sm"
-              href="/features"
-            >
-              Fonctionnalités
-            </Link>
-            <Link
-              className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-4 py-2 text-sm"
-              href="/marketplace"
-            >
-              Marketplace
-            </Link>
-            <Link
-              className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-4 py-2 text-sm"
-              href="/support"
-            >
-              FAQ &amp; Contact
-            </Link>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden xl:flex">
-              <DesktopLanguageSwitcher href="/" />
-            </div>
-            <Link
-              className="text-foreground hover:bg-muted hidden rounded-md px-3 py-2 text-sm font-medium sm:inline-flex"
-              href="/login"
-            >
-              Se connecter
-            </Link>
-            <Link
-              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm"
-              href="/register"
-            >
-              Créer un compte
-            </Link>
-            <details className="group relative xl:hidden">
-              <summary
-                aria-label="Ouvrir ou fermer le menu de navigation"
-                className="flex size-10 cursor-pointer list-none items-center justify-center rounded-lg border border-[#e2e8f0] text-[#002546] hover:bg-[#eff4ff] [&::-webkit-details-marker]:hidden"
-              >
-                <Menu className="size-5 group-open:hidden" aria-hidden="true" />
-                <X className="hidden size-5 group-open:block" aria-hidden="true" />
-              </summary>
-              <nav
-                aria-label="Navigation mobile"
-                className="absolute right-0 top-[calc(100%+0.5rem)] z-50 flex w-56 flex-col gap-1 rounded-lg border border-[#e2e8f0] bg-white p-2 shadow-[0_8px_24px_rgba(18,59,99,0.14)]"
-              >
-                <a
-                  className="rounded-md px-3 py-2.5 text-sm font-medium text-[#002546] hover:bg-[#eff4ff]"
-                  href="#accueil"
-                >
-                  Accueil
-                </a>
-                <Link
-                  className="rounded-md px-3 py-2.5 text-sm text-[#43474e] hover:bg-[#eff4ff]"
-                  href="/about"
-                >
-                  À propos
-                </Link>
-                <Link
-                  className="rounded-md px-3 py-2.5 text-sm text-[#43474e] hover:bg-[#eff4ff]"
-                  href="/features"
-                >
-                  Fonctionnalités
-                </Link>
-                <Link
-                  className="rounded-md px-3 py-2.5 text-sm text-[#43474e] hover:bg-[#eff4ff]"
-                  href="/marketplace"
-                >
-                  Marketplace
-                </Link>
-                <Link
-                  className="rounded-md px-3 py-2.5 text-sm text-[#43474e] hover:bg-[#eff4ff]"
-                  href="/support"
-                >
-                  FAQ &amp; Contact
-                </Link>
-                <div className="my-1 border-t border-[#e2e8f0]" />
-                <Link
-                  className="rounded-md px-3 py-2.5 text-sm text-[#43474e] hover:bg-[#eff4ff]"
-                  href="/login"
-                >
-                  Se connecter
-                </Link>
-                <MobileLanguageSwitcher href="/" />
-              </nav>
-            </details>
-            <Link
-              className="hidden size-10 items-center justify-center rounded-lg bg-[#002546] text-white sm:inline-flex"
-              href="/login"
-              aria-label="Accéder à mon compte"
-              title="Accéder à mon compte"
-            >
-              <UserRound className="size-5" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <main>
+      <main className="flex-1">
         <section
           id="accueil"
-          className="overflow-hidden bg-gradient-to-b from-[#f8f9ff] via-[#eff4ff] to-[#f8f9ff] px-4 pb-16 pt-16 md:px-6 md:pb-24 md:pt-20"
+          className="from-background via-muted/30 to-background border-border overflow-hidden border-b bg-gradient-to-b px-4 pb-16 pt-16 md:px-6 md:pb-24 md:pt-20"
         >
           <div className="mx-auto max-w-[1440px]">
             <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
-              <div className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#dce9ff] px-4 py-2 text-[11px] font-semibold uppercase text-[#002546] sm:text-xs">
-                <span className="size-2 shrink-0 rounded-full bg-[#00629f]" />
+              <div className="bg-secondary text-secondary-foreground shadow-2xs inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[11px] font-semibold uppercase sm:text-xs">
+                <span className="bg-primary size-2 shrink-0 rounded-full" />
                 <span>Portail officiel du Cameroun · MINFI &amp; DGI</span>
               </div>
-              <h1 className="mt-7 max-w-5xl text-3xl font-bold leading-tight text-[#002546] sm:text-4xl md:text-[44px] md:leading-[1.18]">
+              <h1 className="text-foreground mt-7 max-w-5xl text-3xl font-bold leading-tight sm:text-4xl md:text-[44px] md:leading-[1.18]">
                 La plateforme unifiée pour piloter votre entreprise et sécuriser vos obligations
                 fiscales
               </h1>
@@ -370,13 +233,13 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
               </p>
               <div className="mt-7 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
                 <Link
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-6 py-3 text-sm font-semibold shadow-sm"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold shadow-sm transition-all"
                   href="/register"
                 >
                   Commencer maintenant <ArrowRight className="size-5" aria-hidden="true" />
                 </Link>
                 <a
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-white px-6 py-3 text-sm font-semibold text-[#002546] shadow-sm hover:bg-[#eff4ff]"
+                  className="border-border bg-card text-foreground shadow-2xs hover:bg-muted inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-6 py-3 text-sm font-semibold transition-all"
                   href="#features"
                 >
                   <PlayCircle className="text-primary size-5" aria-hidden="true" /> Découvrir la
@@ -388,14 +251,14 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                   <ShieldCheck className="text-primary size-4" aria-hidden="true" /> Conforme CGI
                   2025
                 </span>
-                <span className="hidden text-[#c3c6cf] sm:inline" aria-hidden="true">
+                <span className="text-border hidden sm:inline" aria-hidden="true">
                   •
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <LockKeyhole className="text-primary size-4" aria-hidden="true" /> Chiffrement
                   ANTIC
                 </span>
-                <span className="hidden text-[#c3c6cf] sm:inline" aria-hidden="true">
+                <span className="text-border hidden sm:inline" aria-hidden="true">
                   •
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -405,54 +268,56 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
               </div>
             </div>
 
-            <div className="mx-auto mt-12 max-w-5xl overflow-hidden rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(18,59,99,0.18)] md:mt-16 md:p-6">
-              <div className="-mx-4 -mt-4 mb-5 flex flex-wrap items-center justify-between gap-3 bg-[#eff4ff] px-4 py-3 md:-mx-6 md:-mt-6 md:px-6">
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[#43474e] sm:text-xs">
-                  <span className="size-2.5 rounded-full bg-[#ba1a1a]" />
-                  <span className="size-2.5 rounded-full bg-[#76bbff]" />
-                  <span className="size-2.5 rounded-full bg-[#00629f]" />
-                  <span className="ml-1">Console contribuable · NIU M021912984189K</span>
+            <div className="border-border bg-card mx-auto mt-12 max-w-5xl overflow-hidden rounded-2xl border p-4 shadow-sm md:mt-16 md:p-6">
+              <div className="bg-muted/40 border-border -mx-4 -mt-4 mb-5 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 md:-mx-6 md:-mt-6 md:px-6">
+                <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-wide sm:text-xs">
+                  <span className="bg-destructive size-2.5 rounded-full" />
+                  <span className="bg-secondary size-2.5 rounded-full" />
+                  <span className="bg-primary size-2.5 rounded-full" />
+                  <span className="text-foreground ml-1">
+                    Console contribuable · NIU M021912984189K
+                  </span>
                 </div>
                 <div className="flex flex-wrap gap-2 text-[10px] font-semibold sm:text-xs">
-                  <span className="rounded bg-[#dce9ff] px-2 py-1 text-[#002546]">
+                  <span className="bg-secondary text-secondary-foreground rounded-md px-2 py-1">
                     Exercice fiscal 2025
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded bg-[#dce9ff] px-2 py-1 text-[#004a7a]">
-                    <span className="size-1.5 rounded-full bg-[#00629f]" /> SIF connecté
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="size-1.5 rounded-full bg-emerald-500" /> SIF connecté
                   </span>
                 </div>
               </div>
 
               <div className="grid gap-3 md:grid-cols-3">
-                <div className="flex min-h-40 flex-col justify-between rounded-lg bg-[#eff4ff] p-4">
-                  <div className="flex items-start justify-between gap-2 text-[10px] font-semibold uppercase text-[#43474e]">
+                <div className="border-border/70 bg-muted/30 flex min-h-40 flex-col justify-between rounded-xl border p-4">
+                  <div className="text-muted-foreground flex items-start justify-between gap-2 text-[10px] font-semibold uppercase">
                     <span>Déclaration TVA janvier</span>
-                    <span className="rounded bg-[#d3e4fe] px-1.5 py-1 text-[#002546]">
+                    <span className="bg-secondary text-secondary-foreground rounded px-1.5 py-1">
                       Échéance 15 fév.
                     </span>
                   </div>
                   <div className="my-3">
-                    <p className="text-xl font-bold tabular-nums text-[#002546]">
+                    <p className="text-foreground text-xl font-bold tabular-nums">
                       14 820 450{' '}
                       <span className="text-muted-foreground text-xs font-normal">FCFA</span>
                     </p>
-                    <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[#00629f]">
+                    <p className="text-primary mt-1 flex items-center gap-1 text-xs font-medium">
                       <Check className="size-4" aria-hidden="true" /> Pré-remplie automatiquement
                     </p>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-[#d3e4fe]">
-                    <div className="h-full w-[85%] rounded-full bg-[#00629f]" />
+                  <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+                    <div className="bg-primary h-full w-[85%] rounded-full" />
                   </div>
                 </div>
-                <div className="flex min-h-40 flex-col justify-between rounded-lg bg-[#eff4ff] p-4">
-                  <div className="flex items-start justify-between gap-2 text-[10px] font-semibold uppercase text-[#43474e]">
+                <div className="border-border/70 bg-muted/30 flex min-h-40 flex-col justify-between rounded-xl border p-4">
+                  <div className="text-muted-foreground flex items-start justify-between gap-2 text-[10px] font-semibold uppercase">
                     <span>Facturation normalisée SIF</span>
-                    <span className="rounded bg-[#d3e4fe] px-1.5 py-1 text-[#002546]">
+                    <span className="bg-secondary text-secondary-foreground rounded px-1.5 py-1">
                       En direct
                     </span>
                   </div>
                   <div className="my-3">
-                    <p className="text-xl font-bold tabular-nums text-[#002546]">
+                    <p className="text-foreground text-xl font-bold tabular-nums">
                       1 284{' '}
                       <span className="text-muted-foreground text-xs font-normal">
                         factures émises
@@ -463,24 +328,28 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                       cryptographique DGI
                     </p>
                   </div>
-                  <div className="flex justify-between text-[10px] font-medium text-[#43474e]">
+                  <div className="text-muted-foreground flex justify-between text-[10px] font-medium">
                     <span>Rejet SIF : 0,00 %</span>
-                    <span className="text-primary font-semibold">100 % validé</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      100 % validé
+                    </span>
                   </div>
                 </div>
-                <div className="flex min-h-40 flex-col justify-between rounded-lg bg-[#eff4ff] p-4">
-                  <div className="flex items-start justify-between gap-2 text-[10px] font-semibold uppercase text-[#43474e]">
+                <div className="border-border/70 bg-muted/30 flex min-h-40 flex-col justify-between rounded-xl border p-4">
+                  <div className="text-muted-foreground flex items-start justify-between gap-2 text-[10px] font-semibold uppercase">
                     <span>Attestation non-redevance</span>
-                    <span className="rounded bg-[#d3e4fe] px-1.5 py-1 text-[#002546]">Valide</span>
+                    <span className="bg-secondary text-secondary-foreground rounded px-1.5 py-1">
+                      Valide
+                    </span>
                   </div>
                   <div className="my-3">
-                    <p className="flex items-center gap-2 text-lg font-bold text-[#002546]">
+                    <p className="text-foreground flex items-center gap-2 text-lg font-bold">
                       ANR active <BadgeCheck className="text-primary size-5" aria-hidden="true" />
                     </p>
                     <p className="text-muted-foreground mt-1 text-xs">Expire le 31 mars 2025</p>
                   </div>
                   <button
-                    className="flex min-h-9 items-center justify-center gap-2 rounded bg-[#dce9ff] px-3 text-xs font-semibold text-[#002546]"
+                    className="bg-secondary text-secondary-foreground hover:bg-secondary/80 flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors"
                     type="button"
                   >
                     <FileText className="size-4" aria-hidden="true" /> Télécharger la quittance
@@ -488,30 +357,30 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#dce9ff] px-4 py-3">
+              <div className="border-border/70 bg-muted/30 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="mr-1 font-bold uppercase text-[#002546]">
+                  <span className="text-foreground mr-1 font-bold uppercase">
                     Passerelles actives :
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded bg-white px-2 py-1 text-[#172b4d]">
+                  <span className="border-border bg-card text-foreground shadow-2xs inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium">
                     <Landmark className="text-primary size-4" aria-hidden="true" /> BEAC SYGMA
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded bg-white px-2 py-1 text-[#172b4d]">
+                  <span className="border-border bg-card text-foreground shadow-2xs inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium">
                     <Smartphone className="text-primary size-4" aria-hidden="true" /> Orange Money
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded bg-white px-2 py-1 text-[#172b4d]">
+                  <span className="border-border bg-card text-foreground shadow-2xs inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium">
                     <Smartphone className="text-primary size-4" aria-hidden="true" /> MTN MoMo
                   </span>
                 </div>
                 <span className="text-muted-foreground inline-flex items-center gap-2 text-xs">
-                  <span className="size-2 rounded-full bg-[#00629f]" /> Synchronisation DGI active
+                  <span className="size-2 rounded-full bg-emerald-500" /> Synchronisation DGI active
                 </span>
               </div>
             </div>
           </div>
         </section>
 
-        <section id="about" className="bg-white px-4 py-16 md:px-6 md:py-20">
+        <section id="about" className="bg-card border-border border-b px-4 py-16 md:px-6 md:py-20">
           <div className="mx-auto max-w-[1440px]">
             <div className="mb-8 max-w-3xl">
               <p className="text-primary text-xs font-semibold uppercase tracking-[0.12em]">
@@ -525,10 +394,10 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                 numérique sécurisée, conçue pour les entreprises camerounaises.
               </p>
             </div>
-            <div className="grid gap-5 lg:grid-cols-2">
-              <div className="rounded-xl bg-[#eff4ff] p-6 md:p-8">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <div className="border-border bg-muted/30 shadow-2xs rounded-2xl border p-6 md:p-8">
                 <div className="mb-6 flex items-center gap-3">
-                  <span className="flex size-11 items-center justify-center rounded-lg bg-[#dce9ff] text-[#43474e]">
+                  <span className="bg-destructive/10 text-destructive flex size-11 items-center justify-center rounded-xl">
                     <CircleHelp className="size-6" aria-hidden="true" />
                   </span>
                   <div>
@@ -560,7 +429,10 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                     ],
                   ].map(([title, description]) => (
                     <li className="flex items-start gap-3" key={title}>
-                      <span className="mt-0.5 text-lg text-[#ba1a1a]" aria-hidden="true">
+                      <span
+                        className="text-destructive mt-0.5 text-lg font-bold"
+                        aria-hidden="true"
+                      >
                         ×
                       </span>
                       <div>
@@ -572,18 +444,18 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                     </li>
                   ))}
                 </ul>
-                <p className="mt-6 rounded-md bg-[#e5eeff] p-3 text-center text-xs font-medium text-[#43474e]">
+                <p className="border-border/60 bg-card text-muted-foreground mt-6 rounded-lg border p-3 text-center text-xs font-medium">
                   Jusqu’à 42 heures de gestion administrative par mois
                 </p>
               </div>
-              <div className="flex flex-col rounded-xl bg-[#002546] p-6 text-white md:p-8">
+              <div className="border-primary/30 bg-card ring-primary/20 flex flex-col rounded-2xl border p-6 shadow-sm ring-1 md:p-8">
                 <div className="mb-6 flex items-center gap-3">
-                  <span className="flex size-11 items-center justify-center rounded-lg bg-white/10 text-[#76bbff]">
+                  <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="size-6" aria-hidden="true" />
                   </span>
                   <div>
-                    <h3 className="font-semibold">La solution Guichet Unique GUC</h3>
-                    <p className="text-sm text-[#a6c9f9]">Une infrastructure numérique unifiée</p>
+                    <h3 className="text-foreground font-bold">La solution Guichet Unique GUC</h3>
+                    <p className="text-primary text-sm">Une infrastructure numérique unifiée</p>
                   </div>
                 </div>
                 <ul className="space-y-4">
@@ -607,17 +479,19 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                   ].map(([title, description]) => (
                     <li className="flex items-start gap-3" key={title}>
                       <CheckCircle2
-                        className="mt-0.5 size-5 shrink-0 text-[#76bbff]"
+                        className="mt-0.5 size-5 shrink-0 text-emerald-500"
                         aria-hidden="true"
                       />
                       <div>
-                        <p className="text-sm font-semibold">{title}</p>
-                        <p className="mt-0.5 text-sm leading-6 text-[#d3e4fe]">{description}</p>
+                        <p className="text-foreground text-sm font-semibold">{title}</p>
+                        <p className="text-muted-foreground mt-0.5 text-sm leading-6">
+                          {description}
+                        </p>
                       </div>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-auto rounded-md bg-white/10 p-3 text-center text-xs font-medium text-[#d3e4fe]">
+                <p className="border-primary/20 bg-primary/10 text-primary mt-auto rounded-lg border p-3 text-center text-xs font-semibold">
                   Des formalités accessibles en quelques étapes
                 </p>
               </div>
@@ -625,23 +499,26 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
           </div>
         </section>
 
-        <section id="features" className="bg-[#eff4ff] px-4 py-16 md:px-6 md:py-20">
+        <section
+          id="features"
+          className="bg-muted/30 border-border border-b px-4 py-16 md:px-6 md:py-20"
+        >
           <div className="mx-auto max-w-[1440px]">
             <SectionHeading
               eyebrow="Fonctionnalités centrales"
               title="Les piliers de l’écosystème GUC"
               description="Des outils connectés pour fluidifier et fiabiliser la vie financière des entreprises au Cameroun."
             />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map(({ icon: Icon, title, description, action }) => (
                 <article
-                  className="flex min-h-60 flex-col rounded-lg bg-white p-5 shadow-[0_1px_3px_rgba(18,59,99,0.05)] transition-shadow hover:shadow-md md:p-6"
+                  className="border-border bg-card shadow-2xs flex min-h-60 flex-col rounded-2xl border p-6 transition-all hover:shadow-md"
                   key={title}
                 >
-                  <span className="text-primary flex size-12 items-center justify-center rounded-lg bg-[#dce9ff]">
+                  <span className="text-primary bg-secondary text-secondary-foreground shadow-2xs flex size-12 items-center justify-center rounded-xl">
                     <Icon className="size-6" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-4 font-semibold text-[#002546]">{title}</h3>
+                  <h3 className="text-foreground mt-4 font-bold">{title}</h3>
                   <p className="text-muted-foreground mt-2 text-sm leading-6">{description}</p>
                   <span className="text-primary mt-auto inline-flex items-center gap-2 pt-5 text-sm font-semibold">
                     {action}
@@ -653,24 +530,24 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
           </div>
         </section>
 
-        <section className="bg-white px-4 py-16 md:px-6 md:py-20">
+        <section className="bg-card border-border border-b px-4 py-16 md:px-6 md:py-20">
           <div className="mx-auto max-w-[1440px]">
             <SectionHeading
               eyebrow="Processus simplifié"
               title="Comment fonctionne le Guichet Unique ?"
               description="Démarrez en toute conformité en quelques étapes transparentes et sécurisées."
             />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map(({ icon: Icon, number, title, description, detail }) => (
                 <article
-                  className="flex min-h-60 flex-col rounded-lg bg-[#eff4ff] p-5 md:p-6"
+                  className="border-border bg-muted/30 shadow-2xs flex min-h-60 flex-col rounded-2xl border p-6"
                   key={number}
                 >
                   <div className="mb-5 flex items-center justify-between">
                     <span className="text-primary text-3xl font-bold tabular-nums">{number}</span>
-                    <Icon className="size-6 text-[#002546]" aria-hidden="true" />
+                    <Icon className="text-foreground size-6" aria-hidden="true" />
                   </div>
-                  <h3 className="font-semibold text-[#002546]">{title}</h3>
+                  <h3 className="text-foreground font-bold">{title}</h3>
                   <p className="text-muted-foreground mt-2 text-sm leading-6">{description}</p>
                   <span className="text-primary mt-auto pt-5 text-xs font-semibold uppercase">
                     {detail}
@@ -681,14 +558,17 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
           </div>
         </section>
 
-        <section id="marketplace" className="bg-[#dce9ff] px-4 py-16 md:px-6 md:py-20">
+        <section
+          id="marketplace"
+          className="bg-muted/30 border-border border-b px-4 py-16 md:px-6 md:py-20"
+        >
           <div className="mx-auto max-w-[1440px]">
             <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div className="max-w-3xl">
                 <p className="text-primary text-xs font-semibold uppercase tracking-[0.12em]">
                   Écosystème certifié
                 </p>
-                <h2 className="mt-2 text-3xl font-bold text-[#002546] md:text-4xl">
+                <h2 className="text-foreground mt-2 text-3xl font-bold md:text-4xl">
                   Étendez vos capacités avec les logiciels certifiés GUC
                 </h2>
                 <p className="text-muted-foreground mt-4 leading-7">
@@ -697,40 +577,40 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                 </p>
               </div>
               <Link
-                className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-[#002546] px-4 py-2 text-sm font-semibold text-white hover:bg-[#123b63]"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition-all"
                 href="/marketplace"
               >
                 Voir la marketplace <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-6 md:grid-cols-3">
               {PRODUCTS.map(({ icon: Icon, badge, name, category, description, price }) => (
                 <article
-                  className="flex min-h-72 flex-col overflow-hidden rounded-lg bg-white"
+                  className="border-border bg-card shadow-2xs flex min-h-72 flex-col overflow-hidden rounded-2xl border transition-all hover:shadow-md"
                   key={name}
                 >
-                  <div className="flex flex-1 flex-col p-5 md:p-6">
+                  <div className="flex flex-1 flex-col p-6">
                     <div className="mb-4 flex items-center justify-between gap-3">
-                      <span className="flex size-12 items-center justify-center rounded-lg bg-[#dce9ff] text-[#002546]">
+                      <span className="bg-secondary text-secondary-foreground shadow-2xs flex size-12 items-center justify-center rounded-xl">
                         <Icon className="size-6" aria-hidden="true" />
                       </span>
-                      <span className="rounded bg-[#d3e4fe] px-2 py-1 text-[10px] font-semibold text-[#004a7a]">
+                      <span className="bg-secondary text-secondary-foreground rounded-md px-2.5 py-1 text-xs font-semibold">
                         {badge}
                       </span>
                     </div>
-                    <h3 className="font-semibold text-[#002546]">{name}</h3>
+                    <h3 className="text-foreground font-bold">{name}</h3>
                     <p className="text-muted-foreground mt-1 text-xs">{category}</p>
                     <p className="text-muted-foreground mt-3 text-sm leading-6">{description}</p>
                   </div>
-                  <div className="flex items-center justify-between gap-3 bg-[#f1f5f9] p-4">
+                  <div className="border-border bg-muted/40 p-4.5 flex items-center justify-between gap-3 border-t">
                     <p className="text-foreground text-xs">
                       À partir de
                       <br />
-                      <strong className="text-sm">{price}</strong>
+                      <strong className="text-sm font-bold">{price}</strong>
                       <span className="text-muted-foreground"> /mois</span>
                     </p>
                     <Link
-                      className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 py-2 text-xs font-semibold"
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs rounded-lg px-3.5 py-2 text-xs font-semibold"
                       href="/marketplace"
                     >
                       Découvrir
@@ -742,16 +622,16 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
           </div>
         </section>
 
-        <section className="bg-white px-4 py-16 md:px-6 md:py-20">
+        <section className="bg-card border-border border-b px-4 py-16 md:px-6 md:py-20">
           <div className="mx-auto max-w-[1440px]">
-            <div className="mb-14 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="mb-14 grid grid-cols-2 gap-4 lg:grid-cols-4">
               {METRICS.map(({ value, label, accent }) => (
                 <div
-                  className="rounded-lg bg-[#eff4ff] px-3 py-5 text-center md:px-5 md:py-6"
+                  className="border-border bg-muted/30 shadow-2xs rounded-2xl border px-4 py-6 text-center md:px-6 md:py-7"
                   key={label}
                 >
                   <p
-                    className={`${accent ? 'text-primary' : 'text-[#002546]'} text-2xl font-bold tabular-nums md:text-3xl`}
+                    className={`${accent ? 'text-primary' : 'text-foreground'} text-2xl font-bold tabular-nums md:text-3xl`}
                   >
                     {value}
                   </p>
@@ -763,14 +643,14 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
               eyebrow="Retours d’expérience"
               title="Adopté par les entreprises du Cameroun"
             />
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-6 md:grid-cols-3">
               {TESTIMONIALS.map(({ quote, initials, name, role }) => (
                 <figure
-                  className="flex min-h-56 flex-col justify-between rounded-lg bg-[#eff4ff] p-5 md:p-6"
+                  className="border-border bg-card shadow-2xs flex min-h-56 flex-col justify-between rounded-2xl border p-6"
                   key={name}
                 >
                   <div>
-                    <div className="text-primary mb-3 flex gap-1" aria-label="5 étoiles sur 5">
+                    <div className="mb-3 flex gap-1 text-amber-500" aria-label="5 étoiles sur 5">
                       {Array.from({ length: 5 }, (_, index) => (
                         <Star className="size-4 fill-current" key={index} aria-hidden="true" />
                       ))}
@@ -778,7 +658,7 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
                     <blockquote className="text-foreground text-sm leading-6">“{quote}”</blockquote>
                   </div>
                   <figcaption className="mt-6 flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#002546] text-xs font-bold text-white">
+                    <span className="bg-primary text-primary-foreground shadow-2xs flex size-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold">
                       {initials}
                     </span>
                     <span>
@@ -792,45 +672,48 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
           </div>
         </section>
 
-        <section id="contact" className="bg-[#eff4ff] px-4 py-16 md:px-6 md:py-20">
-          <div className="relative mx-auto max-w-[1440px] overflow-hidden rounded-xl bg-[#002546] px-6 py-10 text-white shadow-[0_12px_32px_-12px_rgba(18,59,99,0.2)] md:px-14 md:py-14">
+        <section id="contact" className="bg-muted/30 px-4 py-16 md:px-6 md:py-20">
+          <div className="border-border bg-card relative mx-auto max-w-[1440px] overflow-hidden rounded-3xl border p-8 shadow-md md:p-14">
             <div className="relative max-w-4xl">
-              <div className="mb-5 inline-flex items-center gap-2 rounded bg-white/10 px-3 py-2 text-xs font-semibold text-[#a6c9f9]">
-                <ShieldCheck className="size-4" aria-hidden="true" /> Portail national certifié DGI
-                &amp; MINFI
+              <div className="bg-secondary text-secondary-foreground shadow-2xs mb-5 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold">
+                <ShieldCheck className="text-primary size-4" aria-hidden="true" /> Portail national
+                certifié DGI &amp; MINFI
               </div>
-              <h2 className="text-3xl font-bold leading-tight md:text-4xl">
+              <h2 className="text-foreground text-3xl font-bold leading-tight md:text-4xl">
                 Prêt à moderniser la gestion fiscale de votre entreprise ?
               </h2>
-              <p className="mt-4 max-w-2xl leading-7 text-[#d3e4ff]">
+              <p className="text-muted-foreground mt-4 max-w-2xl text-base leading-7">
                 Rejoignez les entreprises qui sécurisent leurs opérations sur le portail officiel et
                 simplifiez vos démarches.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <Link
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-5 py-3 text-sm font-semibold"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold shadow-sm transition-all"
                   href="/register"
                 >
                   Créer un compte contribuable <UserRound className="size-4" aria-hidden="true" />
                 </Link>
                 <a
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-white/10 px-5 py-3 text-sm font-semibold hover:bg-white/15"
+                  className="border-border bg-card text-foreground shadow-2xs hover:bg-muted inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border px-6 py-3 text-sm font-semibold transition-all"
                   href="#features"
                 >
                   Consulter les fonctionnalités <FileText className="size-4" aria-hidden="true" />
                 </a>
               </div>
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-xs text-[#d3e4ff]">
-                <a className="inline-flex items-center gap-2 hover:text-white" href="tel:8200">
-                  <Headphones className="size-4 text-[#76bbff]" aria-hidden="true" /> Assistance
-                  dédiée : <strong className="text-white">8200 (gratuit)</strong>
+              <div className="border-border text-muted-foreground mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t pt-5 text-xs">
+                <a
+                  className="hover:text-foreground inline-flex items-center gap-2 transition-colors"
+                  href="tel:8200"
+                >
+                  <Headphones className="text-primary size-4" aria-hidden="true" /> Assistance
+                  dédiée : <strong className="text-foreground">8200 (gratuit)</strong>
                 </a>
                 <a
-                  className="inline-flex items-center gap-2 hover:text-white"
+                  className="hover:text-foreground inline-flex items-center gap-2 transition-colors"
                   href="tel:+237222201800"
                 >
-                  <Smartphone className="size-4 text-[#76bbff]" aria-hidden="true" /> Standard MINFI
-                  : <strong className="text-white">+237 222 20 18 00</strong>
+                  <Smartphone className="text-primary size-4" aria-hidden="true" /> Standard MINFI :{' '}
+                  <strong className="text-foreground">+237 222 20 18 00</strong>
                 </a>
               </div>
             </div>
@@ -838,135 +721,7 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
         </section>
       </main>
 
-      <footer className="bg-[#eff4ff] px-4 pb-6 pt-12 md:px-6">
-        <div className="mx-auto grid max-w-[1440px] gap-8 border-b border-[#c3c6cf] pb-10 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2 font-semibold text-[#002546]">
-              <span className="flex size-9 items-center justify-center rounded-md bg-[#002546] text-white">
-                <Landmark className="size-5" aria-hidden="true" />
-              </span>
-              GUC Cameroun
-            </Link>
-            <p className="text-muted-foreground mt-4 text-sm leading-6">
-              Guichet Unique du Contribuable, plateforme nationale sous tutelle du MINFI et de la
-              Direction Générale des Impôts du Cameroun.
-            </p>
-            <div className="mt-3 flex gap-2">
-              <span className="rounded bg-[#dce9ff] px-2 py-1 text-[10px] font-semibold text-[#43474e]">
-                CGI 2025
-              </span>
-              <span className="rounded bg-[#dce9ff] px-2 py-1 text-[10px] font-semibold text-[#43474e]">
-                ANTIC SECURED
-              </span>
-            </div>
-          </div>
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#002546]">Navigation</h3>
-            <ul className="text-muted-foreground mt-3 space-y-2 text-sm">
-              <li>
-                <a className="hover:text-primary" href="#accueil">
-                  Accueil
-                </a>
-              </li>
-              <li>
-                <Link className="hover:text-primary" href="/about">
-                  À propos du GUC
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-primary" href="/features">
-                  Fonctionnalités
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-primary" href="/marketplace">
-                  Marketplace
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#002546]">
-              Espace usagers
-            </h3>
-            <ul className="text-muted-foreground mt-3 space-y-2 text-sm">
-              <li>
-                <Link className="hover:text-primary" href="/register">
-                  Créer un compte
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-primary" href="/login">
-                  Se connecter
-                </Link>
-              </li>
-              <li>
-                <a className="hover:text-primary" href="#features">
-                  Déclarations en ligne
-                </a>
-              </li>
-              <li>
-                <a className="hover:text-primary" href="#features">
-                  Télépaiement SYGMA / Mobile Money
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#002546]">Assistance</h3>
-            <ul className="text-muted-foreground mt-3 space-y-2 text-sm">
-              <li>
-                <Link className="hover:text-primary" href="/support">
-                  Centre d’aide
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-primary" href="/support">
-                  FAQ &amp; guides
-                </Link>
-              </li>
-              <li>
-                <a className="hover:text-primary" href="tel:8200">
-                  Contactez un conseiller
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-[#002546]">
-              Cadre légal
-            </h3>
-            <ul className="text-muted-foreground mt-3 space-y-2 text-sm">
-              <li>
-                <Link className="hover:text-primary" href="/support">
-                  Code Général des Impôts
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-primary" href="/support">
-                  Sécurité ANTIC
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-primary" href="/support">
-                  Protection des données
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <div className="mx-auto mt-5 flex max-w-[1440px] flex-col items-start justify-between gap-3 rounded-lg bg-white px-4 py-4 text-xs sm:flex-row sm:items-center">
-          <span className="inline-flex items-center gap-2 font-semibold text-[#002546]">
-            <span className="size-2 rounded-full bg-[#002546]" /> République du Cameroun · CEMAC
-          </span>
-          <span className="text-muted-foreground">
-            © {new Date().getFullYear()} Ministère des Finances — Direction Générale des Impôts.
-          </span>
-          <a className="font-semibold text-[#002546]" href="tel:+237222201800">
-            Ligne verte : +237 222 20 18 00 / 8200
-          </a>
-        </div>
-      </footer>
+      <AppFooter variant="compact" />
     </div>
   );
 }

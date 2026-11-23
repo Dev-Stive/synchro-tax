@@ -82,7 +82,10 @@ import { cn } from '@workspace/ui/lib/utils';
 
 import { AppBreadcrumb } from '@/components/layout/app-breadcrumb';
 import { CommandMenuTrigger } from '@/components/layout/command-menu';
-import { NotificationsPopover } from '@/components/layout/notifications-popover';
+import {
+  NotificationsPopover,
+  type NotificationItem,
+} from '@/components/layout/notifications-popover';
 import { SiteLogo } from '@/components/layout/site-logo';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { UserMenu } from '@/components/layout/user-menu';
@@ -101,6 +104,8 @@ export type AppHeaderVariant = 'default' | 'compact';
  * Props du `<AppHeader>`.
  */
 export interface AppHeaderProps {
+  /** Apercu de notifications fourni par le shell quand disponible. */
+  notifications?: NotificationItem[];
   /**
    * Variante visuelle (défaut `'default'`).
    */
@@ -178,6 +183,7 @@ export interface AppHeaderProps {
  *   ```
  */
 export function AppHeader({
+  notifications,
   variant = 'default',
   showBreadcrumb = true,
   showCommandMenu = true,
@@ -245,7 +251,11 @@ export function AppHeader({
         )}
 
         {showNotifications && (
-          <NotificationsPopover variant="default" className="size-9 rounded-full" />
+          <NotificationsPopover
+            notifications={notifications}
+            variant="default"
+            className="size-9 rounded-full"
+          />
         )}
 
         {showTheme && <ThemeToggle variant="dropdown" showLabel={false} size="md" />}

@@ -161,7 +161,6 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { OrganizationSwitcher } from '@/components/layout/organization-switcher';
 import { SiteLogo } from '@/components/layout/site-logo';
 import { UserMenu } from '@/components/layout/user-menu';
-import { requestMarketplaceActivation } from '@/components/marketplace/marketplace-activation';
 import { Link, usePathname } from '@/i18n/navigation';
 import { hasAnyPermission, hasPermission } from '@/lib/auth/permissions';
 import { adminPaths, dashboardPaths, mePaths, orgPaths } from '@/lib/constants/routes';
@@ -221,7 +220,6 @@ export interface NavLeafItem {
    */
   anyPermission?: readonly PermissionCode[];
   /** Ouvre le parcours de publication Marketplace avant d'accéder à l'accueil. */
-  opensMarketplaceActivation?: boolean;
   /**
    * Badge numérique (ex. compteur de tâches). Non implémenté en v1
    * — stub pour compat future.
@@ -560,12 +558,11 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
     items: [
       {
         type: 'leaf',
-        title: 'Accueil Marketplace',
-        translationKey: 'marketplaceHome',
+        title: 'Applications',
+        translationKey: 'applications',
         icon: Store01Icon,
-        url: '/o/:orgId/marketplace',
-        permission: PERMISSION.MARKETPLACE_READ,
-        opensMarketplaceActivation: true,
+        url: '/o/:orgId/integrations',
+        permission: PERMISSION.INTEGRATIONS_MANAGE,
       },
       {
         type: 'group',
@@ -1097,11 +1094,7 @@ function NavLeaf({ item, orgId }: { item: NavLeafItem; orgId: string }) {
         isActive={isActive}
         tooltip={title}
         render={<Link href={href} />}
-        onClick={(event) => {
-          if (item.opensMarketplaceActivation) {
-            event.preventDefault();
-            requestMarketplaceActivation(orgId);
-          }
+        onClick={() => {
           if (isMobile) setOpenMobile(false);
         }}
         className="data-active:bg-background data-active:text-foreground h-9 gap-2.5 px-2.5 text-sm font-medium"

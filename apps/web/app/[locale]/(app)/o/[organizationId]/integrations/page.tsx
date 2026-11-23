@@ -1,26 +1,25 @@
-import { getTranslations } from 'next-intl/server';
+import { DemoAppMarketplace } from '@/components/integrations/demo-app-marketplace';
+import { MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
 
-import { ModuleIndex } from '@/components/layout/module-index';
-import { orgPaths } from '@/lib/constants/routes';
-
+/** Catalogue d'applications en mode démonstration, sans appel au backend. */
 export default async function IntegrationsPage({
   params,
 }: {
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
-  const org = orgPaths(organizationId);
-  const t = await getTranslations('navigation.sidebar');
+
+  if (organizationId === MOCK_ORGANIZATION_ID) {
+    return <DemoAppMarketplace organizationId={organizationId} />;
+  }
 
   return (
-    <ModuleIndex
-      title={t('integrations')}
-      links={[
-        { label: t('integrations'), href: org.integrationConnections },
-        { label: t('integrations'), href: `${org.integrations}/integration-capabilities` },
-        { label: t('integrations'), href: `${org.integrations}/integration-routes` },
-        { label: t('integrations'), href: `${org.integrations}/integration-health` },
-      ]}
-    />
+    <main className="mx-auto max-w-3xl space-y-3 p-6 md:p-8">
+      <p className="text-primary text-sm font-medium">APPLICATIONS ET PARTENAIRES</p>
+      <h1 className="text-2xl font-semibold">Boutique d’applications</h1>
+      <p className="text-muted-foreground text-sm">
+        Le catalogue réel sera disponible lorsque le service d’applications sera connecté.
+      </p>
+    </main>
   );
 }

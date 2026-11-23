@@ -159,7 +159,7 @@ export interface UseMfaConfirmOptions {
    *    stocker dans un state persistant ou en localStorage (hashed
    *    en DB après, irrécupérables).
    */
-  onSuccess?: (data: MfaFactorResponseDto) => void;
+  onSuccess?: (data: MfaFactorResponseDto & { recoveryCodes: string[] }) => void;
   /**
    * Appelé sur erreur — cas typiques :
    * 400 `mfa.invalid_code` (code TOTP faux/expiré) ;
@@ -369,10 +369,18 @@ export function useMfaEnroll(
  */
 export function useMfaConfirm(
   options: UseMfaConfirmOptions = {},
-): UseMutationResult<MfaFactorResponseDto, Error, { factorId: string; code: string }> {
+): UseMutationResult<
+  MfaFactorResponseDto & { recoveryCodes: string[] },
+  Error,
+  { factorId: string; code: string }
+> {
   const queryClient = useQueryClient();
 
-  return useMutation<MfaFactorResponseDto, Error, { factorId: string; code: string }>({
+  return useMutation<
+    MfaFactorResponseDto & { recoveryCodes: string[] },
+    Error,
+    { factorId: string; code: string }
+  >({
     mutationFn: ({ factorId, code }) =>
       authApi.mfaConfirm(factorId, { code } satisfies ConfirmTotpRequest),
 

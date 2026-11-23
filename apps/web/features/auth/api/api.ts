@@ -681,8 +681,14 @@ export const authApi = {
    * @throws `ApiError` — 400 (`mfa.invalid_code`), 401, 404
    *         (`mfa.factor_not_found`), 409 (`mfa.already_confirmed`).
    */
-  mfaConfirm: (id: string, body: ConfirmTotpRequest): Promise<MfaFactorResponseDto> =>
-    http.post<MfaFactorResponseDto>(AUTH_BACKEND.mfaConfirm(id), body),
+  mfaConfirm: (
+    id: string,
+    body: ConfirmTotpRequest,
+  ): Promise<MfaFactorResponseDto & { recoveryCodes: string[] }> =>
+    http.post<MfaFactorResponseDto & { recoveryCodes: string[] }>(
+      AUTH_BACKEND.mfaConfirm(id),
+      body,
+    ),
 
   /**
    * `DELETE /v1/me/mfa/factors/:id` (direct) — révoque un facteur

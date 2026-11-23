@@ -1,7 +1,5 @@
-import { getTranslations } from 'next-intl/server';
-
-import { ModuleIndex } from '@/components/layout/module-index';
-import { orgPaths } from '@/lib/constants/routes';
+import { DemoLedgerPage } from '@/components/accounting/demo-ledger-page';
+import { MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
 
 export default async function LedgerPage({
   params,
@@ -9,18 +7,18 @@ export default async function LedgerPage({
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
-  const org = orgPaths(organizationId);
-  const t = await getTranslations('navigation.sidebar');
+
+  if (organizationId === MOCK_ORGANIZATION_ID) {
+    return <DemoLedgerPage organizationId={organizationId} />;
+  }
 
   return (
-    <ModuleIndex
-      title={t('ledger')}
-      links={[
-        { label: t('entries'), href: org.journalEntries },
-        { label: t('accounting'), href: `${org.ledger}/journals` },
-        { label: t('accounting'), href: `${org.ledger}/ledger-accounts` },
-        { label: t('categories'), href: `${org.ledger}/accounting-category-accounts` },
-      ]}
-    />
+    <main className="mx-auto max-w-3xl space-y-3 p-6 md:p-8">
+      <p className="text-primary text-sm font-medium">COMPTABILITÉ GÉNÉRALE</p>
+      <h1 className="text-2xl font-semibold">Grand livre</h1>
+      <p className="text-muted-foreground text-sm">
+        Le grand livre réel sera chargé depuis le service comptable.
+      </p>
+    </main>
   );
 }

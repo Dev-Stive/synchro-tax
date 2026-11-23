@@ -1002,8 +1002,10 @@
     },
     "marketplaceActivation": {
       "eyebrow": "Vitrine Marketplace",
-      "promoTitle": "Faites connaître votre organisation",
-      "promoDescription": "Présentez votre activité et vos produits dans une vitrine publique, puis choisissez l’adresse qui vous ressemble.",
+      "promoEyebrow": "Applications partenaires",
+      "promoTitle": "Découvrez la boutique d’applications SaaS",
+      "promoDescription": "Parcourez les solutions proposées par les partenaires, comparez les offres et choisissez les outils utiles à votre organisation.",
+      "openAppsStore": "Explorer les applications",
       "openActivation": "Configurer ma vitrine",
       "dismissForSession": "Masquer pour cette session",
       "featureCount": "{current} sur {total}",

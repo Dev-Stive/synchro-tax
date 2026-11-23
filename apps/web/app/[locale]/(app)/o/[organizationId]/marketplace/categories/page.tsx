@@ -1,22 +1,19 @@
-/**
- * Page : Catégories — Arbre + liste
- *
- * ⚠️ **Squelette généré par `scripts/scaffold-missing-pages.sh`** —
- *    implémenter la logique métier (fetch, form, table, etc.).
- *
- * TODO :
- *   - [ ] Appeler l'endpoint backend correspondant (via `lib/api/client.ts`)
- *   - [ ] Ajouter les composants (`DataTable`, `FormField`, etc.)
- *   - [ ] Gérer loading / error / empty states
- *   - [ ] Ajouter les traductions i18n (`messages/{locale}.json`)
- */
-export default function Page() {
+import { DemoMarketplaceCategoriesPage } from '@/components/marketplace/demo-categories';
+import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+
+export default async function Page({ params }: { params: Promise<{ organizationId: string }> }) {
+  const { organizationId } = await params;
+
+  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+    return <DemoMarketplaceCategoriesPage organizationId={organizationId} />;
+  }
+
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-semibold">Catégories — Arbre + liste</h1>
+    <main className="p-6">
+      <h1 className="text-2xl font-semibold">Catégories</h1>
       <p className="text-muted-foreground mt-2">
-        À implémenter — voir `scripts/scaffold-missing-pages.sh`.
+        Les catégories réelles seront disponibles après connexion au service de données.
       </p>
-    </div>
+    </main>
   );
 }

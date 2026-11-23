@@ -1,0 +1,57 @@
+/** Fictional payroll data used only by the CNPS demonstration dossier. */
+export const demoCnpsPayrollRun = {
+  id: '30000000-0000-4000-8000-000000000001',
+  reference: 'PAIE-DEMO-2026-10-001',
+  period: 'Octobre 2026',
+  status: 'finalized' as const,
+  employeeCount: 8,
+  currency: 'XAF',
+  grossTotal: 4_820_000,
+  deductionsTotal: 728_000,
+  netTotal: 4_092_000,
+  dataLabel: 'Lot de paie fictif — données créées pour la démonstration',
+} as const;
+
+export const demoCnpsPayrollRuns = [
+  demoCnpsPayrollRun,
+  {
+    ...demoCnpsPayrollRun,
+    id: '30000000-0000-4000-8000-000000000002',
+    reference: 'PAIE-DEMO-2026-09-001',
+    period: 'Septembre 2026',
+    employeeCount: 8,
+    grossTotal: 4_610_000,
+    deductionsTotal: 696_000,
+    netTotal: 3_914_000,
+  },
+  {
+    ...demoCnpsPayrollRun,
+    id: '30000000-0000-4000-8000-000000000003',
+    reference: 'PAIE-DEMO-2026-08-001',
+    period: 'Août 2026',
+    employeeCount: 7,
+    grossTotal: 4_180_000,
+    deductionsTotal: 631_000,
+    netTotal: 3_549_000,
+  },
+  {
+    ...demoCnpsPayrollRun,
+    id: '30000000-0000-4000-8000-000000000004',
+    reference: 'PAIE-DEMO-2026-07-001',
+    period: 'Juillet 2026',
+    employeeCount: 7,
+    grossTotal: 4_050_000,
+    deductionsTotal: 612_000,
+    netTotal: 3_438_000,
+  },
+  {
+    ...demoCnpsPayrollRun,
+    id: '30000000-0000-4000-8000-000000000005',
+    reference: 'PAIE-DEMO-2026-06-001',
+    period: 'Juin 2026',
+    employeeCount: 7,
+    grossTotal: 3_980_000,
+    deductionsTotal: 601_000,
+    netTotal: 3_379_000,
+  },
+] as const;

@@ -120,7 +120,8 @@ const EnvSchema = z
       })
       .refine((url) => !url.endsWith('/'), {
         message: 'NEXT_PUBLIC_API_URL ne doit pas se terminer par un slash',
-      }),
+      })
+      .default('https://api.demo.invalid'),
 
     /**
      * URL interne de l'API (réseau Docker, SSR, BFF).
@@ -146,7 +147,8 @@ const EnvSchema = z
       })
       .refine((url) => !url.endsWith('/'), {
         message: 'API_INTERNAL_URL ne doit pas se terminer par un slash',
-      }),
+      })
+      .default('https://api.demo.invalid'),
 
     // ══════════════════════════════════════════════════════════════════════
     // APPLICATION (métadonnées publiques)
@@ -171,7 +173,8 @@ const EnvSchema = z
       })
       .refine((url) => !url.endsWith('/'), {
         message: 'NEXT_PUBLIC_APP_URL ne doit pas se terminer par un slash',
-      }),
+      })
+      .default('http://localhost:3000'),
 
     /**
      * Nom affiché de l'application (header, footer, métadonnées).
@@ -230,7 +233,8 @@ const EnvSchema = z
       })
       .refine((url) => url.startsWith('https://'), {
         message: 'NEXT_PUBLIC_SUPABASE_URL doit utiliser HTTPS',
-      }),
+      })
+      .default('https://demo-placeholder.supabase.co'),
 
     /**
      * Clé anon Supabase (publique, protégée par RLS).
@@ -242,7 +246,8 @@ const EnvSchema = z
      */
     NEXT_PUBLIC_SUPABASE_ANON_KEY: z
       .string()
-      .min(1, { message: 'NEXT_PUBLIC_SUPABASE_ANON_KEY est requis' }),
+      .min(1, { message: 'NEXT_PUBLIC_SUPABASE_ANON_KEY est requis' })
+      .default('demo-placeholder-anon-key'),
 
     // ══════════════════════════════════════════════════════════════════════
     // OAUTH 2.0 — flags providers exposés en UI
@@ -500,18 +505,23 @@ export type Env = z.infer<typeof EnvSchema>;
  */
 export const env: Env = EnvSchema.parse({
   // ── API NestJS ─────────────────────────────────────────────────────────
-  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
-  API_INTERNAL_URL: process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL,
+  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? 'https://api.demo.invalid',
+  API_INTERNAL_URL:
+    process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'https://api.demo.invalid',
 
   // ── Application ────────────────────────────────────────────────────────
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+  NEXT_PUBLIC_APP_URL:
+    process.env.NEXT_PUBLIC_APP_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'),
   NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
   NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION,
   NEXT_PUBLIC_ENVIRONMENT: process.env.NEXT_PUBLIC_ENVIRONMENT,
 
   // ── Supabase ───────────────────────────────────────────────────────────
-  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  NEXT_PUBLIC_SUPABASE_URL:
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'https://demo-placeholder.supabase.co',
+  NEXT_PUBLIC_SUPABASE_ANON_KEY:
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'demo-placeholder-anon-key',
 
   // ── OAuth flags ────────────────────────────────────────────────────────
   NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED: process.env.NEXT_PUBLIC_OAUTH_GOOGLE_ENABLED,
