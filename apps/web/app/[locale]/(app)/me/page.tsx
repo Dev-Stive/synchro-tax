@@ -30,7 +30,7 @@ const ACCOUNT_CARDS = [
   {
     title: 'security',
     description: 'securityDescription',
-    href: mePaths.securityMfa,
+    href: mePaths.mfaFactors,
     icon: ShieldCheck,
   },
   {

@@ -16,20 +16,30 @@
  *
  * Migrations d'origine : 0004_accounting
  */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
+import { notFound } from 'next/navigation';
+
+import { DemoAccountingEntryDetail } from '@/components/accounting/demo-entries';
+import { demoAccountingEntries } from '@/features/accounting/accounting-entries/demo-data';
+import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+
 export default async function DetailPage({
   params,
 }: {
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
-  const { id } = await params;
+  const { id, organizationId } = await params;
+  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+    const entry = demoAccountingEntries.find((item) => item.id === id);
+    if (!entry) notFound();
+    return <DemoAccountingEntryDetail entry={entry} organizationId={organizationId} />;
+  }
+
   return (
     <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
+      <h1 className="text-2xl font-semibold">Détail de l’écriture comptable</h1>
+      <p className="text-muted-foreground text-sm">
+        L’écriture réelle sera chargée depuis le service comptable.
+      </p>
     </main>
   );
 }

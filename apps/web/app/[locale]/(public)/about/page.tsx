@@ -15,24 +15,20 @@ import {
   Headphones,
   Landmark,
   LockKeyhole,
-  Menu,
   Monitor,
   Network,
   Server,
   ShieldCheck,
   Smartphone,
   Users,
-  UserRound,
   Workflow,
-  X,
   XCircle,
 } from 'lucide-react';
 
 import { Link } from '@/i18n/navigation';
-import {
-  DesktopLanguageSwitcher,
-  MobileLanguageSwitcher,
-} from '@/components/layout/mobile-language-switcher';
+import { PublicSiteHeader } from '@/components/layout/public-site-header';
+import { AppFooter } from '@/components/layout/app-footer';
+import { cn } from '@workspace/ui/lib/utils';
 
 const PILLARS: {
   icon: LucideIcon;
@@ -173,13 +169,13 @@ function SectionHeading({
   description?: string;
 }) {
   return (
-    <div className="mx-auto mb-8 max-w-3xl text-center md:mb-10">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#00629f]">
-        {eyebrow}
-      </p>
-      <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#002546] sm:text-3xl">{title}</h2>
+    <div className="mx-auto mb-8 max-w-3xl text-center md:mb-12">
+      <p className="text-primary text-xs font-semibold uppercase tracking-[0.14em]">{eyebrow}</p>
+      <h2 className="text-foreground mt-2 text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
+        {title}
+      </h2>
       {description && (
-        <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[#596b80] sm:text-base">
+        <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-sm leading-6 sm:text-base sm:leading-7">
           {description}
         </p>
       )}
@@ -190,7 +186,10 @@ function SectionHeading({
 function IconTile({ icon: Icon, className = '' }: { icon: LucideIcon; className?: string }) {
   return (
     <span
-      className={`flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#dce9ff] text-[#123b63] ${className}`}
+      className={cn(
+        'bg-secondary text-secondary-foreground shadow-2xs flex size-10 shrink-0 items-center justify-center rounded-xl',
+        className,
+      )}
     >
       <Icon className="size-5" aria-hidden="true" />
     </span>
@@ -199,207 +198,90 @@ function IconTile({ icon: Icon, className = '' }: { icon: LucideIcon; className?
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-[#f8f9ff] text-[#0b1c30]">
-      <header className="sticky top-0 z-40 border-b border-[#e2e8f0] bg-[#f8f9ff]/95 shadow-[0_1px_8px_rgba(18,59,99,0.06)] backdrop-blur-xl">
-        <div className="mx-auto flex min-h-20 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-8">
-          <Link
-            href="/"
-            className="flex min-w-0 items-center gap-3"
-            aria-label="GUC Cameroun, accueil"
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#002546] text-white">
-              <Landmark className="size-5" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="flex items-center gap-2 text-base font-bold tracking-tight text-[#002546]">
-                GUC
-                <span className="rounded bg-[#dce9ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#43474e]">
-                  MINFI / DGI
-                </span>
-              </span>
-              <span className="hidden text-[11px] text-[#596b80] sm:block">
-                Guichet Unique du Contribuable · Cameroun
-              </span>
-            </span>
-          </Link>
+    <div className="bg-background text-foreground flex min-h-screen flex-col transition-colors">
+      {/* Navigation principale unifiée et responsive */}
+      <PublicSiteHeader currentPath="/about" />
 
-          <nav aria-label="Navigation principale" className="hidden items-center gap-1 lg:flex">
-            <Link
-              href="/"
-              className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-            >
-              Accueil
-            </Link>
-            <Link
-              href="/about"
-              aria-current="page"
-              className="rounded-lg bg-[#dce9ff] px-3 py-2 text-sm font-semibold text-[#002546]"
-            >
-              À propos
-            </Link>
-            <Link
-              href="/features"
-              className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-            >
-              Fonctionnalités
-            </Link>
-            <Link
-              href="/marketplace"
-              className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-            >
-              Marketplace
-            </Link>
-            <Link
-              href="/support"
-              className="rounded-lg px-3 py-2 text-sm text-[#596b80] transition-colors hover:bg-[#eff4ff] hover:text-[#002546]"
-            >
-              FAQ &amp; Contact
-            </Link>
-          </nav>
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section className="border-border bg-muted/40 relative overflow-hidden border-b py-10 md:py-16 lg:py-20">
+          <div className="bg-primary/10 pointer-events-none absolute -right-32 -top-32 size-96 rounded-full blur-3xl" />
+          <div className="bg-primary/5 pointer-events-none absolute -left-20 top-1/3 size-80 rounded-full blur-3xl" />
 
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden lg:flex">
-              <DesktopLanguageSwitcher href="/about" />
-            </div>
-            <Link
-              href="/login"
-              className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[#002546] hover:bg-[#eff4ff] sm:inline-flex"
-            >
-              Se connecter
-            </Link>
-            <Link
-              href="/register"
-              className="inline-flex items-center justify-center rounded-xl bg-[#00629f] px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#004a7a] sm:px-4 sm:text-sm"
-            >
-              Créer un compte
-            </Link>
-            <Link
-              href="/login"
-              aria-label="Accéder à mon compte"
-              className="hidden size-9 items-center justify-center rounded-full bg-[#002546] text-white sm:inline-flex"
-            >
-              <UserRound className="size-4" aria-hidden="true" />
-            </Link>
-            <details className="group relative lg:hidden">
-              <summary className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-[#dce4ef] text-[#002546] [&::-webkit-details-marker]:hidden">
-                <Menu className="size-5 group-open:hidden" aria-hidden="true" />
-                <X className="hidden size-5 group-open:block" aria-hidden="true" />
-                <span className="sr-only">Ouvrir le menu</span>
-              </summary>
-              <nav
-                aria-label="Navigation mobile"
-                className="absolute right-0 top-[calc(100%+0.5rem)] z-50 flex w-60 flex-col gap-1 rounded-xl border border-[#e2e8f0] bg-white p-2 shadow-lg"
-              >
-                <Link href="/" className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]">
-                  Accueil
-                </Link>
-                <Link
-                  href="/about"
-                  aria-current="page"
-                  className="rounded-lg bg-[#eff4ff] px-3 py-2.5 text-sm font-semibold text-[#002546]"
-                >
-                  À propos
-                </Link>
-                <Link
-                  href="/features"
-                  className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]"
-                >
-                  Fonctionnalités
-                </Link>
-                <Link
-                  href="/marketplace"
-                  className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]"
-                >
-                  Marketplace
-                </Link>
-                <Link href="/support" className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]">
-                  FAQ &amp; Contact
-                </Link>
-                <div className="my-1 border-t border-[#e2e8f0]" />
-                <Link href="/login" className="rounded-lg px-3 py-2.5 text-sm hover:bg-[#eff4ff]">
-                  Se connecter
-                </Link>
-                <MobileLanguageSwitcher href="/about" />
-              </nav>
-            </details>
-          </div>
-        </div>
-      </header>
-
-      <main>
-        <section className="relative overflow-hidden bg-[#eff4ff] pb-10">
-          <div className="pointer-events-none absolute -right-32 -top-32 size-96 rounded-full bg-[#76bbff]/20 blur-3xl" />
-          <div className="pointer-events-none absolute -left-20 top-1/3 size-80 rounded-full bg-[#a6c9f9]/20 blur-3xl" />
-          <div className="relative mx-auto max-w-[1440px] px-4 pt-7 md:px-8 md:pt-10">
+          <div className="relative mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+            {/* Fil d'Ariane */}
             <nav
               aria-label="Fil d’Ariane"
-              className="mb-6 flex items-center gap-2 text-xs text-[#596b80]"
+              className="text-muted-foreground mb-6 flex items-center gap-2 text-xs"
             >
-              <Link href="/" className="hover:text-[#00629f]">
+              <Link href="/" className="hover:text-primary transition-colors">
                 Accueil
               </Link>
-              <span aria-hidden="true">/</span>
-              <span className="font-medium text-[#002546]" aria-current="page">
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <span className="text-foreground font-semibold" aria-current="page">
                 À propos du GUC
               </span>
             </nav>
 
-            <div className="grid items-center gap-8 lg:grid-cols-[1.4fr_0.8fr] lg:gap-14">
+            <div className="grid items-center gap-8 lg:grid-cols-[1.3fr_0.9fr] lg:gap-14">
               <div>
                 <div className="mb-4 flex flex-wrap gap-2">
                   {['Institution publique', 'Stratégie nationale', 'Cameroun · CEMAC'].map(
                     (tag) => (
                       <span
                         key={tag}
-                        className="rounded-md border border-[#cbdcf3] bg-white/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#234871]"
+                        className="border-border bg-card/90 text-primary shadow-2xs rounded-md border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide"
                       >
                         {tag}
                       </span>
                     ),
                   )}
                 </div>
-                <h1 className="max-w-3xl text-3xl font-bold leading-tight tracking-tight text-[#002546] sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+                <h1 className="text-foreground max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl lg:leading-[1.15]">
                   L’infrastructure numérique au service de la transparence et de la compétitivité
                   économique du Cameroun.
                 </h1>
-                <p className="mt-5 max-w-3xl text-sm leading-6 text-[#43474e] sm:text-base sm:leading-7">
+                <p className="text-muted-foreground mt-5 max-w-2xl text-sm leading-6 sm:text-base sm:leading-7">
                   Sous la tutelle du Ministère des Finances (MINFI) et de la Direction Générale des
                   Impôts (DGI), le Guichet Unique du Contribuable simplifie et sécurise les
                   interactions fiscales des acteurs économiques.
                 </p>
-                <div className="mt-5 flex items-center gap-2 text-xs text-[#596b80]">
-                  <span className="size-2 rounded-full bg-[#00629f]" />
-                  Une plateforme nationale pensée pour les contribuables
+                <div className="text-muted-foreground mt-5 flex items-center gap-2 text-xs font-medium">
+                  <span className="bg-primary size-2 rounded-full" />
+                  Une plateforme nationale d’excellence pensée pour tous les contribuables
                 </div>
               </div>
 
-              <aside className="rounded-xl border border-white/80 bg-white/85 p-5 shadow-[0_1px_8px_rgba(18,59,99,0.06)] backdrop-blur">
+              {/* Aside Indicateurs */}
+              <aside className="border-border bg-card rounded-2xl border p-6 shadow-sm backdrop-blur-sm">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#596b80]">
-                    Indicateurs de démonstration
+                  <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.12em]">
+                    Indicateurs clés
                   </p>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e8f5ed] px-2 py-1 text-[10px] font-semibold text-[#26734b]">
-                    <span className="size-1.5 rounded-full bg-[#269b5a]" />
-                    Plateforme active
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="size-1.5 rounded-full bg-emerald-500" />
+                    Plateforme opérationnelle
                   </span>
                 </div>
                 <div className="mt-5 grid grid-cols-2 gap-3">
-                  <div className="rounded-lg bg-[#f4f7fb] p-3">
-                    <p className="text-xs text-[#596b80]">Disponibilité cible</p>
-                    <p className="mt-1 text-xl font-bold tabular-nums text-[#002546]">99,98%</p>
+                  <div className="border-border/50 bg-muted/40 rounded-xl border p-3.5">
+                    <p className="text-muted-foreground text-xs">Disponibilité cible</p>
+                    <p className="text-foreground mt-1 text-2xl font-bold tabular-nums">99,98%</p>
                   </div>
-                  <div className="rounded-lg bg-[#f4f7fb] p-3">
-                    <p className="text-xs text-[#596b80]">Couverture régionale</p>
-                    <p className="mt-1 text-xl font-bold tabular-nums text-[#002546]">10 / 10</p>
+                  <div className="border-border/50 bg-muted/40 rounded-xl border p-3.5">
+                    <p className="text-muted-foreground text-xs">Couverture nationale</p>
+                    <p className="text-foreground mt-1 text-2xl font-bold tabular-nums">10 / 10</p>
                   </div>
-                  <div className="col-span-2 flex items-center gap-3 rounded-lg bg-[#dce9ff]/70 p-3">
-                    <ShieldCheck className="size-5 shrink-0 text-[#00629f]" aria-hidden="true" />
+                  <div className="border-primary/20 bg-primary/10 col-span-2 flex items-center gap-3 rounded-xl border p-3.5">
+                    <ShieldCheck className="text-primary size-5 shrink-0" aria-hidden="true" />
                     <div>
-                      <p className="text-sm font-semibold text-[#002546]">
+                      <p className="text-foreground text-sm font-semibold">
                         Souveraineté des données
                       </p>
-                      <p className="mt-0.5 text-xs text-[#596b80]">
-                        Des services conçus pour un cadre de confiance national.
+                      <p className="text-muted-foreground mt-0.5 text-xs">
+                        Services et hébergement sécurisés opérés sur le territoire camerounais.
                       </p>
                     </div>
                   </div>
@@ -407,20 +289,21 @@ export default function AboutPage() {
               </aside>
             </div>
 
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            {/* Repères chiffrés */}
+            <div className="mt-10 grid gap-4 sm:grid-cols-3">
               {[
-                { icon: FileCheck2, value: '2024', label: 'Modernisation des services publics' },
-                { icon: Globe, value: '10 / 10', label: 'Régions du Cameroun couvertes' },
-                { icon: LockKeyhole, value: '100%', label: 'Priorité à la souveraineté numérique' },
+                { icon: FileCheck2, value: '2024', label: 'Modernisation des téléprocédures DGI' },
+                { icon: Globe, value: '10 / 10', label: 'Régions du Cameroun interconnectées' },
+                { icon: LockKeyhole, value: '100%', label: 'Conformité légale MINFI / ANTIC' },
               ].map(({ icon: Icon, value, label }) => (
                 <div
                   key={label}
-                  className="flex items-center gap-3 rounded-xl border border-white/80 bg-white/80 p-4"
+                  className="border-border bg-card p-4.5 shadow-2xs hover:shadow-xs flex items-center gap-3.5 rounded-2xl border transition-shadow"
                 >
                   <IconTile icon={Icon} />
                   <div>
-                    <p className="text-lg font-bold tabular-nums text-[#002546]">{value}</p>
-                    <p className="text-xs leading-5 text-[#596b80]">{label}</p>
+                    <p className="text-foreground text-xl font-bold tabular-nums">{value}</p>
+                    <p className="text-muted-foreground text-xs leading-5">{label}</p>
                   </div>
                 </div>
               ))}
@@ -428,29 +311,35 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="px-4 py-12 md:px-8 md:py-16">
+        {/* Section Piliers Stratégiques */}
+        <section className="px-4 py-16 sm:px-6 md:py-20 lg:px-8">
           <div className="mx-auto max-w-[1440px]">
             <SectionHeading
               eyebrow="Engagements républicains"
               title="Mission, vision & piliers stratégiques"
               description="Une démarche de modernisation des services fiscaux alignée sur les priorités nationales de développement."
             />
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-6 md:grid-cols-3">
               {PILLARS.map(({ icon: Icon, number, title, description, detail }) => (
                 <article
                   key={title}
-                  className="rounded-xl border border-[#e2e8f0] bg-white p-5 shadow-[0_1px_3px_rgba(18,59,99,0.04)] transition-shadow hover:shadow-[0_4px_12px_rgba(18,59,99,0.08)] md:p-6"
+                  className="border-border bg-card shadow-2xs flex flex-col justify-between rounded-2xl border p-6 transition-all hover:shadow-md"
                 >
-                  <div className="flex items-center justify-between">
-                    <IconTile icon={Icon} />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7890aa]">
-                      {number}
-                    </span>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <IconTile icon={Icon} />
+                      <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.12em]">
+                        {number}
+                      </span>
+                    </div>
+                    <h3 className="text-foreground mt-5 text-lg font-bold">{title}</h3>
+                    <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">
+                      {description}
+                    </p>
                   </div>
-                  <h3 className="mt-5 text-lg font-semibold text-[#002546]">{title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-[#596b80]">{description}</p>
-                  <div className="mt-5 border-t border-[#e8edf4] pt-4 text-xs font-medium text-[#234871]">
-                    {detail} <ArrowRight className="ml-1 inline size-3.5" aria-hidden="true" />
+                  <div className="border-border text-primary mt-6 flex items-center justify-between border-t pt-4 text-xs font-semibold">
+                    <span>{detail}</span>
+                    <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
                   </div>
                 </article>
               ))}
@@ -458,58 +347,63 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="bg-[#eff4ff] px-4 py-12 md:px-8 md:py-16">
+        {/* Section Comparatif Traditionnel vs GUC */}
+        <section className="border-border bg-muted/30 border-y px-4 py-16 sm:px-6 md:py-20 lg:px-8">
           <div className="mx-auto max-w-[1440px]">
             <SectionHeading
               eyebrow="L’usager au centre"
               title="Une démarche simplifiée, de bout en bout"
-              description="Le GUC rapproche les démarches fiscales des contribuables et rend leur suivi plus lisible."
+              description="Le GUC rapproche les démarches fiscales des contribuables et rend leur suivi plus fluide et transparent."
             />
-            <div className="grid gap-4 lg:grid-cols-2">
-              <article className="rounded-xl border border-[#e2e8f0] bg-white p-5 md:p-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <article className="border-border bg-card shadow-2xs rounded-2xl border p-6 md:p-8">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-[#fff0ef] text-[#c44740]">
+                  <span className="bg-destructive/10 text-destructive flex size-10 items-center justify-center rounded-xl">
                     <XCircle className="size-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#c44740]">
+                    <p className="text-destructive text-[11px] font-semibold uppercase tracking-[0.12em]">
                       Modèle traditionnel
                     </p>
-                    <h3 className="font-semibold text-[#002546]">Avant le guichet unique</h3>
+                    <h3 className="text-foreground text-base font-bold">Avant le guichet unique</h3>
                   </div>
                 </div>
-                <ul className="mt-5 space-y-3">
+                <ul className="mt-6 space-y-3.5">
                   {OLD_PROCESS.map((item) => (
-                    <li key={item} className="flex gap-2.5 text-sm leading-5 text-[#596b80]">
+                    <li key={item} className="text-muted-foreground flex gap-3 text-sm leading-5">
                       <XCircle
-                        className="mt-0.5 size-4 shrink-0 text-[#d64545]"
+                        className="text-destructive/80 mt-0.5 size-4 shrink-0"
                         aria-hidden="true"
                       />
-                      {item}
+                      <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </article>
-              <article className="rounded-xl border border-[#cbdcf3] bg-white p-5 shadow-[0_2px_8px_rgba(18,59,99,0.05)] md:p-6">
+
+              <article className="border-primary/30 bg-card ring-primary/20 relative rounded-2xl border p-6 shadow-sm ring-1 md:p-8">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-[#e8f5ed] text-[#26734b]">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="size-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#26734b]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
                       Guichet Unique du Contribuable
                     </p>
-                    <h3 className="font-semibold text-[#002546]">Une expérience unifiée</h3>
+                    <h3 className="text-foreground text-base font-bold">Une expérience unifiée</h3>
                   </div>
                 </div>
-                <ul className="mt-5 space-y-3">
+                <ul className="mt-6 space-y-3.5">
                   {GUC_PROCESS.map((item) => (
-                    <li key={item} className="flex gap-2.5 text-sm leading-5 text-[#596b80]">
+                    <li
+                      key={item}
+                      className="text-foreground/90 flex gap-3 text-sm font-medium leading-5"
+                    >
                       <CheckCircle2
-                        className="mt-0.5 size-4 shrink-0 text-[#269b5a]"
+                        className="mt-0.5 size-4 shrink-0 text-emerald-500"
                         aria-hidden="true"
                       />
-                      {item}
+                      <span>{item}</span>
                     </li>
                   ))}
                 </ul>
@@ -518,145 +412,158 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="px-4 py-12 md:px-8 md:py-16">
+        {/* Section Architecture en Couches */}
+        <section className="px-4 py-16 sm:px-6 md:py-20 lg:px-8">
           <div className="mx-auto max-w-[1440px]">
             <SectionHeading
               eyebrow="Architecture fonctionnelle"
               title="Un écosystème connecté autour du GUC"
               description="Une infrastructure en plusieurs couches reliant les contribuables, les administrations et les services de paiement."
             />
-            <div className="space-y-3">
-              {LAYERS.map(({ icon: Icon, number, title, description, tags }, index) => (
-                <div key={number}>
-                  <article
-                    className={`flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
-                      index === LAYERS.length - 1
-                        ? 'border-[#123b63] bg-[#002546] text-white shadow-md'
-                        : 'border-[#e2e8f0] bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                          index === LAYERS.length - 1
-                            ? 'bg-white/10 text-[#d2e4ff]'
-                            : 'bg-[#dce9ff] text-[#123b63]'
-                        }`}
-                      >
-                        <Icon className="size-5" aria-hidden="true" />
-                      </span>
-                      <span
-                        className={`flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-bold ${
-                          index === LAYERS.length - 1
-                            ? 'bg-white/10 text-white'
-                            : 'bg-[#f4f7fb] text-[#234871]'
-                        }`}
-                      >
-                        {number}
-                      </span>
-                      <div>
-                        <p
-                          className={`text-[10px] font-semibold uppercase tracking-wide ${
-                            index === LAYERS.length - 1 ? 'text-[#a6c9f9]' : 'text-[#7890aa]'
-                          }`}
-                        >
-                          Couche {number}
-                        </p>
-                        <h3
-                          className={`text-sm font-semibold ${
-                            index === LAYERS.length - 1 ? 'text-white' : 'text-[#002546]'
-                          }`}
-                        >
-                          {title}
-                        </h3>
-                        <p
-                          className={`mt-0.5 text-xs ${
-                            index === LAYERS.length - 1 ? 'text-[#d2e4ff]' : 'text-[#596b80]'
-                          }`}
-                        >
-                          {description}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2 sm:justify-end">
-                      {tags.map((tag) => (
+            <div className="space-y-3.5">
+              {LAYERS.map(({ icon: Icon, number, title, description, tags }, index) => {
+                const isCore = index === LAYERS.length - 1;
+                return (
+                  <div key={number}>
+                    <article
+                      className={cn(
+                        'flex flex-col gap-4 rounded-2xl border p-5 transition-all sm:flex-row sm:items-center sm:justify-between sm:px-6',
+                        isCore
+                          ? 'border-primary bg-primary text-primary-foreground shadow-md'
+                          : 'border-border bg-card shadow-2xs hover:border-primary/40',
+                      )}
+                    >
+                      <div className="flex items-center gap-3.5">
                         <span
-                          key={tag}
-                          className={`rounded-md px-2 py-1 text-[10px] font-medium ${
-                            index === LAYERS.length - 1
-                              ? 'bg-white/10 text-[#eaf1ff]'
-                              : 'bg-[#eff4ff] text-[#234871]'
-                          }`}
+                          className={cn(
+                            'flex size-11 shrink-0 items-center justify-center rounded-xl',
+                            isCore
+                              ? 'bg-primary-foreground/15 text-primary-foreground'
+                              : 'bg-secondary text-secondary-foreground',
+                          )}
                         >
-                          {tag}
+                          <Icon className="size-5" aria-hidden="true" />
                         </span>
-                      ))}
-                    </div>
-                  </article>
-                  {index < LAYERS.length - 1 && (
-                    <div className="flex h-6 items-center justify-center text-[#91a4ba]">
-                      <ArrowDown className="size-4" aria-hidden="true" />
-                    </div>
-                  )}
-                </div>
-              ))}
+                        <span
+                          className={cn(
+                            'flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold',
+                            isCore
+                              ? 'bg-primary-foreground/15 text-primary-foreground'
+                              : 'bg-muted text-foreground',
+                          )}
+                        >
+                          {number}
+                        </span>
+                        <div>
+                          <p
+                            className={cn(
+                              'text-[10px] font-semibold uppercase tracking-wider',
+                              isCore ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                            )}
+                          >
+                            Couche {number}
+                          </p>
+                          <h3
+                            className={cn(
+                              'text-sm font-bold',
+                              isCore ? 'text-primary-foreground' : 'text-foreground',
+                            )}
+                          >
+                            {title}
+                          </h3>
+                          <p
+                            className={cn(
+                              'mt-0.5 text-xs',
+                              isCore ? 'text-primary-foreground/85' : 'text-muted-foreground',
+                            )}
+                          >
+                            {description}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2 sm:justify-end">
+                        {tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className={cn(
+                              'rounded-lg px-2.5 py-1 text-xs font-medium',
+                              isCore
+                                ? 'bg-primary-foreground/15 text-primary-foreground'
+                                : 'bg-muted text-foreground/80',
+                            )}
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                    {index < LAYERS.length - 1 && (
+                      <div className="text-muted-foreground/50 flex h-6 items-center justify-center">
+                        <ArrowDown className="size-4" aria-hidden="true" />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        <section className="bg-[#eff4ff] px-4 py-12 md:px-8 md:py-16">
-          <div className="mx-auto grid w-full min-w-0 max-w-[1440px] items-center gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+        {/* Section Marketplace Connectée */}
+        <section className="border-border bg-muted/30 border-y px-4 py-16 sm:px-6 md:py-20 lg:px-8">
+          <div className="mx-auto grid w-full min-w-0 max-w-[1440px] items-center gap-10 lg:grid-cols-[0.95fr_1.05fr]">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#00629f]">
+              <p className="text-primary text-xs font-semibold uppercase tracking-[0.14em]">
                 Innovation fiscale
               </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#002546] sm:text-3xl">
+              <h2 className="text-foreground mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
                 Des logiciels connectés à la plateforme publique
               </h2>
-              <p className="mt-4 text-sm leading-6 text-[#596b80]">
+              <p className="text-muted-foreground mt-4 text-sm leading-6">
                 La marketplace met en relation les entreprises et des éditeurs de solutions de
-                gestion compatibles avec les services du GUC.
+                gestion certifiés et compatibles avec les services du GUC.
               </p>
-              <p className="mt-3 text-sm leading-6 text-[#596b80]">
+              <p className="text-muted-foreground mt-3 text-sm leading-6">
                 Les échanges automatisés limitent les ressaisies et aident les entreprises à
-                préparer leurs opérations comptables et fiscales depuis leurs outils habituels.
+                préparer leurs opérations comptables et déclarations fiscales depuis leurs outils
+                habituels.
               </p>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-[#dce4ef] bg-white p-4">
-                  <FileCheck2 className="size-5 text-[#00629f]" aria-hidden="true" />
-                  <h3 className="mt-3 text-sm font-semibold text-[#002546]">Moins de ressaisies</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#596b80]">
-                    Les outils compatibles facilitent la circulation des informations.
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <div className="border-border bg-card p-4.5 shadow-2xs rounded-2xl border">
+                  <FileCheck2 className="text-primary size-5" aria-hidden="true" />
+                  <h3 className="text-foreground mt-3 text-sm font-bold">Moins de ressaisies</h3>
+                  <p className="text-muted-foreground mt-1 text-xs leading-5">
+                    Les outils certifiés synchronisent directement vos factures et liasses.
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#dce4ef] bg-white p-4">
-                  <Fingerprint className="size-5 text-[#00629f]" aria-hidden="true" />
-                  <h3 className="mt-3 text-sm font-semibold text-[#002546]">Échanges maîtrisés</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#596b80]">
-                    Les intégrations s’appuient sur des accès et flux contrôlés.
+                <div className="border-border bg-card p-4.5 shadow-2xs rounded-2xl border">
+                  <Fingerprint className="text-primary size-5" aria-hidden="true" />
+                  <h3 className="text-foreground mt-3 text-sm font-bold">Échanges maîtrisés</h3>
+                  <p className="text-muted-foreground mt-1 text-xs leading-5">
+                    Toutes les transmissions s’appuient sur des clés API sécurisées par l’État.
                   </p>
                 </div>
               </div>
               <Link
                 href="/marketplace"
-                className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#00629f] hover:text-[#004a7a]"
+                className="text-primary mt-6 inline-flex items-center gap-2 text-sm font-semibold transition-colors hover:underline"
               >
                 Découvrir la marketplace <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
 
-            <div className="min-w-0 rounded-2xl border border-[#dce4ef] bg-white p-4 shadow-[0_4px_16px_rgba(18,59,99,0.08)] sm:p-5">
-              <div className="flex items-center justify-between border-b border-[#e8edf4] pb-4">
-                <div className="flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-lg bg-[#002546] text-white">
+            <div className="border-border bg-card min-w-0 rounded-3xl border p-5 shadow-sm sm:p-6">
+              <div className="border-border flex items-center justify-between border-b pb-4">
+                <div className="flex items-center gap-3">
+                  <span className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-xl">
                     <Database className="size-4" aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-[#002546]">Éditeurs partenaires</p>
-                    <p className="text-[11px] text-[#7890aa]">Catalogue de démonstration</p>
+                    <p className="text-foreground text-sm font-bold">Éditeurs partenaires</p>
+                    <p className="text-muted-foreground text-xs">Catalogue de démonstration</p>
                   </div>
                 </div>
-                <span className="rounded-md bg-[#e8f5ed] px-2 py-1 text-[10px] font-semibold text-[#26734b]">
+                <span className="rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   Connecté
                 </span>
               </div>
@@ -665,62 +572,69 @@ export default function AboutPage() {
                   {
                     icon: Building2,
                     name: 'NovaBooks Cloud ERP',
-                    category: 'Comptabilité & facturation',
+                    category: 'Comptabilité & facturation SYSCOHADA',
                     status: 'Certifié',
                   },
                   {
                     icon: Database,
                     name: 'StockPilot Distribution',
-                    category: 'Stocks & opérations',
+                    category: 'Gestion commerciale & stocks',
                     status: 'Disponible',
                   },
                   {
                     icon: Smartphone,
                     name: 'ComptaCEMAC Mobile',
-                    category: 'Gestion simplifiée',
+                    category: 'Micro-entreprises & TPE',
                     status: 'Disponible',
                   },
                 ].map(({ icon: Icon, name, category, status }) => (
                   <div
                     key={name}
-                    className="flex items-center gap-3 rounded-lg border border-[#e8edf4] p-3"
+                    className="border-border/70 bg-muted/20 hover:bg-muted/40 flex items-center gap-3.5 rounded-xl border p-3.5 transition-colors"
                   >
-                    <IconTile icon={Icon} className="size-9 rounded-md" />
+                    <IconTile icon={Icon} className="size-9 rounded-lg" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-[#002546]">{name}</p>
-                      <p className="mt-0.5 text-xs text-[#7890aa]">{category}</p>
+                      <p className="text-foreground truncate text-sm font-semibold">{name}</p>
+                      <p className="text-muted-foreground mt-0.5 text-xs">{category}</p>
                     </div>
-                    <span className="shrink-0 rounded-md bg-[#eff4ff] px-2 py-1 text-[10px] font-medium text-[#234871]">
+                    <span className="bg-secondary text-secondary-foreground shrink-0 rounded-md px-2.5 py-1 text-xs font-medium">
                       {status}
                     </span>
                   </div>
                 ))}
               </div>
-              <div className="mt-4 flex items-center gap-2 rounded-lg bg-[#f4f7fb] px-3 py-2.5 text-xs text-[#596b80]">
-                <Network className="size-4 shrink-0 text-[#00629f]" aria-hidden="true" />
-                Des intégrations conçues pour simplifier les démarches.
+              <div className="bg-muted/50 text-muted-foreground mt-5 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs">
+                <Network className="text-primary size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Des intégrations modulaires pensées pour accélérer votre mise en conformité.
+                </span>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="px-4 py-12 md:px-8 md:py-16">
+        {/* Section Engagements d'Excellence */}
+        <section className="px-4 py-16 sm:px-6 md:py-20 lg:px-8">
           <div className="mx-auto max-w-[1440px]">
             <SectionHeading
               eyebrow="Éthique publique"
               title="Les engagements d’excellence du GUC"
               description="Chaque service est pensé autour de la confiance, de la sécurité et de l’accompagnement des usagers."
             />
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {COMMITMENTS.map(({ icon: Icon, title, description, detail }) => (
                 <article
                   key={title}
-                  className="rounded-xl border border-[#e2e8f0] bg-white p-5 shadow-[0_1px_3px_rgba(18,59,99,0.04)]"
+                  className="border-border bg-card shadow-2xs hover:shadow-xs flex flex-col justify-between rounded-2xl border p-6 transition-shadow"
                 >
-                  <IconTile icon={Icon} />
-                  <h3 className="mt-4 text-base font-semibold text-[#002546]">{title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-[#596b80]">{description}</p>
-                  <p className="mt-4 border-t border-[#e8edf4] pt-3 text-xs font-medium text-[#234871]">
+                  <div>
+                    <IconTile icon={Icon} />
+                    <h3 className="text-foreground mt-4 text-base font-bold">{title}</h3>
+                    <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+                      {description}
+                    </p>
+                  </div>
+                  <p className="border-border text-primary mt-5 border-t pt-3 text-xs font-semibold">
                     {detail}
                   </p>
                 </article>
@@ -729,83 +643,91 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="bg-[#eff4ff] px-4 py-12 md:px-8 md:py-16">
+        {/* Section Tutelle & Partenaires */}
+        <section className="border-border bg-muted/30 border-y px-4 py-16 sm:px-6 md:py-20 lg:px-8">
           <div className="mx-auto max-w-[1440px]">
             <SectionHeading
               eyebrow="Tutelle & alliances"
               title="Autorités et partenaires de confiance"
               description="Le GUC s’inscrit dans l’action des institutions publiques camerounaises et de ses partenaires régionaux."
             />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
               {PARTNERS.map(({ icon: Icon, name, description }) => (
                 <div
                   key={name}
-                  className="flex min-h-28 flex-col items-center justify-center rounded-xl border border-white bg-white px-3 py-4 text-center shadow-[0_1px_3px_rgba(18,59,99,0.04)]"
+                  className="border-border bg-card shadow-2xs hover:shadow-xs hover:border-primary/40 flex min-h-28 flex-col items-center justify-center rounded-2xl border px-3 py-4 text-center transition-all"
                 >
-                  <Icon className="size-5 text-[#234871]" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-bold text-[#002546]">{name}</p>
-                  <p className="mt-1 text-[10px] leading-4 text-[#7890aa]">{description}</p>
+                  <Icon className="text-primary size-6" aria-hidden="true" />
+                  <p className="text-foreground mt-2.5 text-sm font-bold">{name}</p>
+                  <p className="text-muted-foreground mt-1 text-[11px] leading-4">{description}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="px-4 py-12 md:px-8 md:py-16">
-          <div className="mx-auto grid max-w-[1440px] overflow-hidden rounded-2xl bg-[#002546] text-white shadow-[0_8px_24px_rgba(18,59,99,0.14)] lg:grid-cols-[1.05fr_0.95fr]">
-            <div className="p-6 sm:p-9">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a6c9f9]">
-                Une équipe au service du numérique public
-              </p>
-              <h2 className="mt-3 max-w-xl text-2xl font-bold tracking-tight sm:text-3xl">
-                Une infrastructure humaine et technologique au Cameroun
-              </h2>
-              <p className="mt-4 max-w-xl text-sm leading-6 text-[#d2e4ff]">
-                Le guichet s’appuie sur des équipes pluridisciplinaires et des services numériques
-                conçus pour accompagner les contribuables partout dans le pays.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-x-5 gap-y-3 text-xs text-[#eaf1ff]">
-                <span className="inline-flex items-center gap-2">
-                  <Building2 className="size-4 text-[#a6c9f9]" aria-hidden="true" />
+        {/* Section Équipe & Infrastructure */}
+        <section className="px-4 py-16 sm:px-6 md:py-20 lg:px-8">
+          <div className="border-border bg-card mx-auto grid max-w-[1440px] overflow-hidden rounded-3xl border shadow-md lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="flex flex-col justify-between p-6 sm:p-9 lg:p-12">
+              <div>
+                <p className="text-primary text-xs font-semibold uppercase tracking-[0.14em]">
+                  Une équipe au service du numérique public
+                </p>
+                <h2 className="text-foreground mt-3 max-w-xl text-2xl font-bold tracking-tight sm:text-3xl">
+                  Une infrastructure humaine et technologique au Cameroun
+                </h2>
+                <p className="text-muted-foreground mt-4 max-w-xl text-sm leading-relaxed">
+                  Le guichet s’appuie sur des équipes pluridisciplinaires et des services numériques
+                  conçus pour accompagner les contribuables partout dans le pays.
+                </p>
+              </div>
+              <div className="mt-8 flex flex-wrap gap-2.5 text-xs">
+                <span className="bg-muted text-foreground inline-flex items-center gap-2 rounded-lg px-3 py-1.5 font-medium">
+                  <Building2 className="text-primary size-4" aria-hidden="true" />
                   Yaoundé &amp; Douala
                 </span>
-                <span className="inline-flex items-center gap-2">
-                  <ShieldCheck className="size-4 text-[#a6c9f9]" aria-hidden="true" />
-                  Services suivis
+                <span className="bg-muted text-foreground inline-flex items-center gap-2 rounded-lg px-3 py-1.5 font-medium">
+                  <ShieldCheck className="text-primary size-4" aria-hidden="true" />
+                  Surveillance continue
                 </span>
-                <span className="inline-flex items-center gap-2">
-                  <Users className="size-4 text-[#a6c9f9]" aria-hidden="true" />
-                  Accompagnement des usagers
+                <span className="bg-muted text-foreground inline-flex items-center gap-2 rounded-lg px-3 py-1.5 font-medium">
+                  <Users className="text-primary size-4" aria-hidden="true" />
+                  Accompagnement usagers
                 </span>
               </div>
             </div>
-            <div className="relative min-h-64 overflow-hidden bg-[#123b63] p-5 sm:p-8">
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(118,187,255,0.32),transparent_55%),linear-gradient(135deg,#123b63,#001c37)]" />
-              <div className="relative flex h-full min-h-56 flex-col justify-between rounded-xl border border-white/15 bg-white/5 p-4 backdrop-blur-sm">
+
+            <div className="relative flex min-h-64 flex-col justify-between overflow-hidden bg-slate-950 p-6 text-white sm:p-8">
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(40,120,184,0.35),transparent_60%)]" />
+              <div className="p-4.5 relative flex h-full min-h-56 flex-col justify-between rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-[#eaf1ff]">
-                    <span className="size-2 rounded-full bg-[#69d49a]" />
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200">
+                    <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
                     Supervision des services
                   </span>
-                  <span className="flex size-8 items-center justify-center rounded-lg bg-white/10 text-[#a6c9f9]">
+                  <span className="text-primary-foreground flex size-8 items-center justify-center rounded-lg bg-white/10">
                     <Activity className="size-4" aria-hidden="true" />
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="my-4 grid grid-cols-3 gap-2.5">
                   {[
                     { value: '10', label: 'Régions' },
                     { value: '24/7', label: 'Services' },
-                    { value: '1', label: 'Guichet' },
+                    { value: '1', label: 'Guichet unique' },
                   ].map(({ value, label }) => (
-                    <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3">
-                      <p className="text-lg font-bold tabular-nums text-white">{value}</p>
-                      <p className="mt-1 text-[10px] text-[#b8cce4]">{label}</p>
+                    <div
+                      key={label}
+                      className="rounded-xl border border-white/10 bg-white/5 p-3 text-center"
+                    >
+                      <p className="text-xl font-bold tabular-nums text-white">{value}</p>
+                      <p className="mt-1 text-[11px] text-slate-300">{label}</p>
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between rounded-lg bg-[#001c37]/60 px-3 py-2.5 text-xs">
-                  <span className="text-[#d2e4ff]">Portail contribuable</span>
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#9be0b8]">
+                <div className="flex items-center justify-between rounded-xl bg-black/40 px-3.5 py-2.5 text-xs">
+                  <span className="text-slate-300">Portail contribuable</span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
                     <CheckCircle2 className="size-3.5" aria-hidden="true" />
                     Opérationnel
                   </span>
@@ -815,126 +737,39 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="px-4 pb-12 md:px-8 md:pb-16">
-          <div className="mx-auto max-w-[1440px] rounded-2xl border border-[#cbdcf3] bg-gradient-to-br from-[#dce9ff] to-[#eff4ff] px-5 py-10 text-center sm:px-10">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#00629f]">
+        {/* Section Appel à l'action final */}
+        <section className="px-4 pb-16 sm:px-6 md:pb-20 lg:px-8">
+          <div className="border-border from-primary/10 via-background to-secondary/30 shadow-xs mx-auto max-w-[1440px] rounded-3xl border bg-gradient-to-br px-6 py-12 text-center sm:px-12 sm:py-16">
+            <p className="text-primary text-xs font-semibold uppercase tracking-[0.14em]">
               Rejoindre le guichet unique
             </p>
-            <h2 className="mx-auto mt-2 max-w-2xl text-2xl font-bold tracking-tight text-[#002546] sm:text-3xl">
+            <h2 className="text-foreground mx-auto mt-2.5 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
               Prenez part à la nouvelle ère de la fiscalité d’entreprise au Cameroun
             </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[#596b80]">
-              Découvrez les services disponibles et choisissez le parcours adapté à votre activité.
+            <p className="text-muted-foreground mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed sm:text-base">
+              Découvrez l’ensemble des démarches en ligne et choisissez les parcours adaptés à votre
+              structure.
             </p>
-            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Link
                 href="/register"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#00629f] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004a7a]"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold shadow-sm transition-all"
               >
                 Créer un compte <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/marketplace"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#c3d3e8] bg-white px-5 py-2.5 text-sm font-semibold text-[#002546] transition-colors hover:bg-[#f8f9ff]"
+                className="border-border bg-card text-foreground shadow-2xs hover:bg-muted inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-6 py-2.5 text-sm font-semibold transition-all"
               >
-                Explorer les services <ArrowRight className="size-4" aria-hidden="true" />
+                Explorer la marketplace <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-[#e2e8f0] bg-[#f1f5fb] px-4 py-8 md:px-8">
-        <div className="mx-auto max-w-[1440px]">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-            <div>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 font-semibold text-[#002546]"
-              >
-                <span className="flex size-8 items-center justify-center rounded-md bg-[#002546] text-white">
-                  <Landmark className="size-4" aria-hidden="true" />
-                </span>
-                GUC Cameroun
-              </Link>
-              <p className="mt-3 max-w-xs text-xs leading-5 text-[#596b80]">
-                Guichet Unique du Contribuable, au service d’une fiscalité plus accessible et
-                connectée.
-              </p>
-            </div>
-            <div>
-              <h2 className="text-[10px] font-bold uppercase tracking-wide text-[#002546]">
-                Navigation
-              </h2>
-              <ul className="mt-3 space-y-2 text-xs text-[#596b80]">
-                <li>
-                  <Link href="/" className="hover:text-[#00629f]">
-                    Accueil
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/about" className="hover:text-[#00629f]">
-                    À propos
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/marketplace" className="hover:text-[#00629f]">
-                    Marketplace
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="text-[10px] font-bold uppercase tracking-wide text-[#002546]">
-                Espace usagers
-              </h2>
-              <ul className="mt-3 space-y-2 text-xs text-[#596b80]">
-                <li>
-                  <Link href="/register" className="hover:text-[#00629f]">
-                    Créer un compte
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/login" className="hover:text-[#00629f]">
-                    Se connecter
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/marketplace" className="hover:text-[#00629f]">
-                    Services disponibles
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="text-[10px] font-bold uppercase tracking-wide text-[#002546]">
-                Assistance
-              </h2>
-              <ul className="mt-3 space-y-2 text-xs text-[#596b80]">
-                <li>
-                  <Link href="/support" className="hover:text-[#00629f]">
-                    Centre d’aide
-                  </Link>
-                </li>
-                <li>
-                  <a href="tel:8200" className="hover:text-[#00629f]">
-                    Contacter un conseiller
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div className="mt-7 flex flex-col justify-between gap-3 rounded-lg bg-white px-4 py-3 text-[11px] text-[#596b80] sm:flex-row sm:items-center">
-            <span className="font-semibold text-[#002546]">République du Cameroun · CEMAC</span>
-            <span>
-              © {new Date().getFullYear()} Ministère des Finances — Direction Générale des Impôts.
-            </span>
-            <a href="tel:+237222201800" className="font-semibold text-[#002546]">
-              Ligne verte : +237 222 20 18 00 / 8200
-            </a>
-          </div>
-        </div>
-      </footer>
+      {/* Footer majestueux unifié */}
+      <AppFooter variant="compact" />
     </div>
   );
 }

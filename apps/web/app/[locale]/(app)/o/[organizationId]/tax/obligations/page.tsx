@@ -17,17 +17,42 @@
  *
  * Migrations d'origine : 0007_tax_declarations
  */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
+import { DemoObligationsPage } from '@/components/tax/demo-obligations';
+import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+
 export default async function ListPage({
+  params,
   searchParams,
 }: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
+  params: Promise<{ organizationId: string }>;
+  searchParams: Promise<{
+    search?: string | string[];
+    status?: string | string[];
+    type?: string | string[];
+  }>;
 }) {
-  await searchParams;
+  const [{ organizationId }, query] = await Promise.all([params, searchParams]);
+  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+    return (
+      <DemoObligationsPage
+        organizationId={organizationId}
+        search={firstValue(query.search)}
+        status={firstValue(query.status)}
+        type={firstValue(query.type)}
+      />
+    );
+  }
+
   return (
     <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">organization-obligations</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
+      <h1 className="text-2xl font-semibold">Obligations fiscales</h1>
+      <p className="text-muted-foreground text-sm">
+        La liste réelle sera chargée depuis le service fiscal.
+      </p>
     </main>
   );
+}
+
+function firstValue(value?: string | string[]): string {
+  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }

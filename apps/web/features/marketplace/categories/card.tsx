@@ -77,7 +77,7 @@ export function CategoryCard({
         selection?.checked ? 'border-primary ring-primary/30 ring-2' : ''
       }`}
     >
-      <div className="bg-muted ring-border relative aspect-[16/9] overflow-hidden ring-1 ring-inset">
+      <div className="bg-muted ring-border relative aspect-video overflow-hidden ring-1 ring-inset">
         {category.imageUrl ? (
           <Image
             src={category.imageUrl}
@@ -88,13 +88,13 @@ export function CategoryCard({
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="from-primary/15 via-muted to-accent/25 flex size-full items-center justify-center bg-gradient-to-br">
+          <div className="from-primary/15 via-muted to-accent/25 bg-linear-to-br flex size-full items-center justify-center">
             <Icon name={category.iconName ?? 'tag'} size={48} className="text-primary/45" />
           </div>
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/20"
+          className="bg-linear-to-t absolute inset-0 from-black/70 via-black/10 to-black/20"
         />
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <Badge className="max-w-[80%] gap-1.5 truncate rounded-full border-white/20 bg-black/45 text-white backdrop-blur-md">

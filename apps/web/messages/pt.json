@@ -354,8 +354,10 @@
     },
     "marketplaceActivation": {
       "eyebrow": "Vitrine Marketplace",
-      "promoTitle": "Dê visibilidade à sua organização",
-      "promoDescription": "Apresente a sua atividade e os seus produtos numa vitrine pública e escolha um endereço para a sua organização.",
+      "promoEyebrow": "Aplicações parceiras",
+      "promoTitle": "Explore a loja de aplicações SaaS",
+      "promoDescription": "Conheça as soluções dos parceiros, compare ofertas e escolha as ferramentas para a sua organização.",
+      "openAppsStore": "Explorar aplicações",
       "openActivation": "Configurar a minha vitrine",
       "dismissForSession": "Ocultar nesta sessão",
       "featureCount": "{current} de {total}",

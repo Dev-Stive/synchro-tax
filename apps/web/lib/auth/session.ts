@@ -133,6 +133,7 @@ import { routing, type Locale } from '@/i18n/routing';
 import { isApiError } from '@/lib/api/errors';
 import { serverRequest } from '@/lib/api/server';
 import { COOKIE } from '@/lib/constants/config';
+import { createMockSession, isMockAuthEnabled, MOCK_SESSION_TOKEN } from '@/lib/auth/mock-auth';
 import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
 import { adminPaths, authPaths, dashboardPaths } from '@/lib/constants/routes';
 import { currentOrganizationPath } from '@/lib/utils/organization-path';
@@ -242,6 +243,14 @@ function normalizeLocale(raw: string | undefined): Locale {
  */
 const _loadOrgPermissions = cache(
   async (organizationId: string, locale: Locale): Promise<Set<PermissionCode>> => {
+    if (isMockAuthEnabled()) {
+      const cookieStore = await cookies();
+      if (cookieStore.get(COOKIE.sessionName)?.value !== MOCK_SESSION_TOKEN) {
+        return new Set<PermissionCode>();
+      }
+      return new Set(createMockSession().organizationPermissions[organizationId] ?? []);
+    }
+
     try {
       const res = await serverRequest<MeControllerMyPermissionsResponse>('/v1/me/permissions', {
         query: { organizationId },
@@ -362,6 +371,13 @@ const _loadCurrentSessions = cache((locale: Locale): Promise<SessionResponseDto[
  *         par `_loadOrgPermissions` (fail-closed → Set vide).
  */
 const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
+  if (isMockAuthEnabled()) {
+    const cookieStore = await cookies();
+    return cookieStore.get(COOKIE.sessionName)?.value === MOCK_SESSION_TOKEN
+      ? createMockSession()
+      : null;
+  }
+
   // ── 1. Vérifier l'identité avant les appels dépendants ──────────────
   let user: User;
   try {
@@ -434,6 +450,11 @@ const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
  * qui ne font qu'éviter de réafficher un formulaire d'authentification.
  */
 const _hasSession = cache(async (locale: Locale): Promise<boolean> => {
+  if (isMockAuthEnabled()) {
+    const cookieStore = await cookies();
+    return cookieStore.get(COOKIE.sessionName)?.value === MOCK_SESSION_TOKEN;
+  }
+
   try {
     await _loadCurrentUser(locale);
     return true;

@@ -9,8 +9,8 @@
  *
  *   ```
  *     Sidebar variant="sidebar"
- *     ├── SidebarHeader (logo, retour au tableau de bord ou sélecteur
- *     │                  d'organisation selon l'espace courant)
+ *     ├── SidebarHeader (p-4 space-y-3)
+ *     │   └── OrganizationSwitcher
  *   ├── SidebarContent
  *   │   ├── NavGroup "Pilotage"
  *   │   │   ├── Tableau de bord (link)
@@ -62,8 +62,8 @@
  *    des animations.
  *
  * ⚠️ **Fond des items** — les entrées inactives restent neutres.
- *    Le lien actif reprend le fond de surface `bg-background`; un groupe
- *    parent n'est actif que sur sa propre route ou lorsque sa sous-nav est fermée.
+ *    Le lien actif et le parent d'un enfant actif reprennent le fond
+ *    de surface `bg-background`.
  *
  * ⚠️ **Active state** — détecté via `usePathname()`. Comparaison
  *    comparaison de route avec frontière de segment pour que les pages
@@ -139,65 +139,34 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  Activity01Icon,
   ArrowLeft01Icon,
-  ArrowDataTransferHorizontalIcon,
-  Audit01Icon,
   BookOpen01Icon,
-  BrowserIcon,
   Building03Icon,
-  CalculatorIcon,
   ChartHistogramIcon,
   CheckmarkCircle02Icon,
   ChevronDownIcon,
-  CreditCardIcon,
-  CubeIcon,
-  FileClockIcon,
   File02Icon,
-  FileCheckIcon,
-  FileSpreadsheetIcon,
-  FileVerifiedIcon,
-  GaugeIcon,
-  GitBranchIcon,
-  Globe02Icon,
   HelpCircleIcon,
   Home01Icon,
-  Key01Icon,
-  Key02Icon,
-  Layers01Icon,
-  Mail01Icon,
   Message02Icon,
   Notification03Icon,
-  Plug01Icon,
-  PuzzleIcon,
-  QrCode01Icon,
   Settings01Icon,
   Shield01Icon,
-  ShieldCheckIcon,
   Store01Icon,
-  TestTubeIcon,
-  Ticket01Icon,
   UserMultiple02Icon,
   Wallet02Icon,
-  WebhookIcon,
-  InboxIcon,
-  Tag01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 
 import { OrganizationSwitcher } from '@/components/layout/organization-switcher';
 import { SiteLogo } from '@/components/layout/site-logo';
 import { UserMenu } from '@/components/layout/user-menu';
-import { requestMarketplaceActivation } from '@/components/marketplace/marketplace-activation';
-import { AccessControlSidebarNav } from '@/features/access/sidebar-nav';
-import { IntegrationsSidebarNav } from '@/features/integrations/sidebar-nav';
-import { MarketplaceSidebarNav } from '@/features/marketplace/sidebar-nav';
-import { ReferenceSidebarNav } from '@/features/reference/sidebar-nav';
-import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { Link, usePathname } from '@/i18n/navigation';
 import { hasAnyPermission, hasPermission } from '@/lib/auth/permissions';
 import { adminPaths, dashboardPaths, mePaths, orgPaths } from '@/lib/constants/routes';
 import { PERMISSION, type PermissionCode } from '@/lib/constants/permissions';
 import { useAuth } from '@/providers/auth-provider';
+import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import {
   Sidebar,
   SidebarContent,
@@ -230,8 +199,6 @@ export interface NavLeafItem {
   title: string;
   /** Clé de traduction dans `navigation.sidebar`, si le libellé est prédéfini. */
   translationKey?: SidebarTranslationKey;
-  /** Clé de traduction d'une courte description affichée sous le libellé. */
-  descriptionTranslationKey?: SidebarTranslationKey;
   /** Icône hugeicons (rendue `size-5` en mode expanded). */
   icon: IconSvgElement;
   /**
@@ -252,10 +219,7 @@ export interface NavLeafItem {
    * `permission` présent.
    */
   anyPermission?: readonly PermissionCode[];
-  /** Ne marque l'item actif que lorsque son URL correspond exactement. */
-  exact?: boolean;
   /** Ouvre le parcours de publication Marketplace avant d'accéder à l'accueil. */
-  opensMarketplaceActivation?: boolean;
   /**
    * Badge numérique (ex. compteur de tâches). Non implémenté en v1
    * — stub pour compat future.
@@ -273,8 +237,6 @@ export interface NavGroupItem {
   title: string;
   /** Clé de traduction dans `navigation.sidebar`, si le libellé est prédéfini. */
   translationKey?: SidebarTranslationKey;
-  /** Clé de traduction d'une courte description affichée sous le libellé. */
-  descriptionTranslationKey?: SidebarTranslationKey;
   /** Icône du groupe. */
   icon: IconSvgElement;
   /**
@@ -282,8 +244,6 @@ export interface NavGroupItem {
    * pour le sous-panneau; les destinations restent celles des sous-items.
    */
   url?: string;
-  /** Navigue vers `url` au clic du parent, tout en gardant son sous-menu. */
-  navigateToUrlOnClick?: boolean;
   /**
    * Permission requise pour AFFICHER le groupe. Ignoré si
    * `items` contient au moins un item autorisé (le groupe est
@@ -294,9 +254,6 @@ export interface NavGroupItem {
   allPermissions?: readonly PermissionCode[];
   /** Sous-items, éventuellement groupés sur plusieurs niveaux. */
   items: NavItem[];
-  /** Rendu spécialisé d'un panneau de navigation dynamique. */
-  customContent?:
-    'admin-access-control' | 'admin-integrations' | 'admin-marketplace' | 'admin-reference';
 }
 
 /**
@@ -339,30 +296,17 @@ type SidebarTranslationKey =
   | 'exchangeRates'
   | 'identifierSchemes'
   | 'taxAuthorities'
+  | 'taxCentres'
   | 'permissions'
-  | 'grants'
+  | 'rolePermissions'
+  | 'platformRoleAssignments'
   | 'taxRules'
   | 'taxRegimes'
   | 'taxRuleSets'
   | 'taxObligationTypes'
   | 'taxRuleTestCases'
-  | 'integrationsDescription'
-  | 'organizationServices'
-  | 'organizationServicesDescription'
-  | 'organizationServicesOverview'
-  | 'servicePriorities'
-  | 'servicePrioritiesDescription'
-  | 'serviceSubscriptions'
-  | 'serviceSubscriptionsDescription'
   | 'integrationProviders'
   | 'integrationCapabilityTypes'
-  | 'integrationConnections'
-  | 'integrationCapabilities'
-  | 'integrationHealth'
-  | 'integrationExchanges'
-  | 'integrationInboundEvents'
-  | 'integrationPlans'
-  | 'integrationSubscriptions'
   | 'appListings'
   | 'extensionPoints'
   | 'appPlans'
@@ -376,59 +320,14 @@ type SidebarTranslationKey =
   | 'auditEvents'
   | 'retentionPolicies'
   | 'accountPlans'
-  | 'adminAccountingCategories'
   | 'paymentProviders'
   | 'messageTemplates'
-  | 'adminMarketplaceCategories'
-  | 'adminMarketplaceProductTypes'
-  | 'adminMarketplaceAttributes'
-  | 'adminMarketplaceSuggestions'
-  | 'taxRulesDescription'
-  | 'taxRuleSetsDescription'
-  | 'taxRegimesDescription'
-  | 'taxObligationTypesDescription'
-  | 'taxRuleTestCasesDescription'
-  | 'integrationProvidersDescription'
-  | 'integrationCapabilityTypesDescription'
-  | 'integrationConnectionsDescription'
-  | 'integrationCapabilitiesDescription'
-  | 'integrationHealthDescription'
-  | 'integrationExchangesDescription'
-  | 'integrationInboundEventsDescription'
-  | 'integrationPlansDescription'
-  | 'integrationSubscriptionsDescription'
-  | 'appListingsDescription'
-  | 'extensionPointsDescription'
-  | 'appPlansDescription'
-  | 'appVersionsDescription'
-  | 'appCredentialsDescription'
-  | 'apiScopesDescription'
-  | 'webhookTopicsDescription'
-  | 'apiRateLimitPoliciesDescription'
-  | 'supportTicketsDescription'
-  | 'supportTicketMessagesDescription'
-  | 'auditEventsDescription'
-  | 'retentionPoliciesDescription'
-  | 'paymentProvidersDescription'
-  | 'accountPlansDescription'
-  | 'adminAccountingCategoriesDescription'
-  | 'supportDescription'
-  | 'complianceDescription'
-  | 'paymentsDescription'
-  | 'accountingDescription'
-  | 'marketplaceDescription'
-  | 'messageTemplatesDescription'
-  | 'adminMarketplaceCategoriesDescription'
-  | 'adminMarketplaceProductTypesDescription'
-  | 'adminMarketplaceAttributesDescription'
-  | 'adminMarketplaceSuggestionsDescription'
   | 'invoicing'
   | 'invoices'
   | 'declarations'
   | 'cases'
   | 'payments'
   | 'sections.marketplace'
-  | 'marketplace'
   | 'marketplaceHome'
   | 'catalog'
   | 'products'
@@ -441,10 +340,6 @@ type SidebarTranslationKey =
   | 'branding'
   | 'sections.administration'
   | 'users'
-  | 'usersDescription'
-  | 'organizationsDescription'
-  | 'accessControlDescription'
-  | 'referenceDescription'
   | 'sessions'
   | 'consents'
   | 'organizations'
@@ -479,8 +374,6 @@ type SidebarTranslationKey =
   | 'privacyDescription'
   | 'accountsDescription'
   | 'profileDescription'
-  | 'backToOrganizationDashboardDescription'
-  | 'backToMainDashboardDescription'
   | 'email'
   | 'phone'
   | 'password'
@@ -516,7 +409,8 @@ export interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   showOrgSwitcher?: boolean;
 
   /**
-   * Réserver la hauteur de l'en-tête global avant le contenu de la sidebar.
+   * Indique qu'un en-tête global est rendu à côté de la sidebar.
+   * Le sous-menu commence sous cet en-tête (défaut `true`).
    */
   showContentHeader?: boolean;
 
@@ -557,7 +451,6 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
         translationKey: 'dashboard',
         icon: Home01Icon,
         url: '/o/:orgId/dashboard',
-        exact: true,
         permission: PERMISSION.ORGANIZATION_READ,
       },
       {
@@ -567,96 +460,6 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
         icon: ChartHistogramIcon,
         url: '/o/:orgId/reports',
         permission: PERMISSION.AUDIT_READ,
-      },
-
-      {
-        type: 'group',
-        title: 'Marketplace',
-        translationKey: 'marketplace',
-        icon: Store01Icon,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Vue d’ensemble',
-            translationKey: 'marketplaceHome',
-            icon: Home01Icon,
-            url: '/o/:orgId/marketplace',
-            permission: PERMISSION.MARKETPLACE_READ,
-            exact: true,
-          },
-          {
-            type: 'leaf',
-            title: 'Articles',
-            translationKey: 'products',
-            icon: Store01Icon,
-            url: '/o/:orgId/marketplace/catalog-items',
-            permission: PERMISSION.MARKETPLACE_READ,
-          },
-          {
-            type: 'leaf',
-            title: 'Catégories',
-            translationKey: 'categories',
-            icon: File02Icon,
-            url: '/o/:orgId/marketplace/categories',
-            permission: PERMISSION.MARKETPLACE_READ,
-          },
-          {
-            type: 'leaf',
-            title: 'Paramètres',
-            translationKey: 'settings',
-            icon: Settings01Icon,
-            url: '/o/:orgId/marketplace/settings',
-            permission: PERMISSION.MARKETPLACE_WRITE,
-          },
-        ],
-      },
-      {
-        type: 'group',
-        title: 'Paramètres',
-        translationKey: 'settings',
-        icon: Settings01Icon,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Vue d’ensemble',
-            translationKey: 'overview',
-            icon: Building03Icon,
-            url: '/o/:orgId/settings',
-            permission: PERMISSION.ORGANIZATION_READ,
-          },
-          {
-            type: 'leaf',
-            title: 'Membres',
-            translationKey: 'members',
-            icon: UserMultiple02Icon,
-            url: '/o/:orgId/memberships',
-            permission: PERMISSION.MEMBERS_READ,
-          },
-          {
-            type: 'leaf',
-            title: 'Rôles',
-            translationKey: 'roles',
-            icon: ShieldCheckIcon,
-            url: '/o/:orgId/roles',
-            permission: PERMISSION.MEMBERS_MANAGE,
-          },
-          {
-            type: 'leaf',
-            title: 'Identifiants',
-            translationKey: 'identifiers',
-            icon: File02Icon,
-            url: '/o/:orgId/identifiers',
-            permission: PERMISSION.ORGANIZATION_READ,
-          },
-          {
-            type: 'leaf',
-            title: 'Branding',
-            translationKey: 'branding',
-            icon: Settings01Icon,
-            url: '/o/:orgId/settings/branding',
-            permission: PERMISSION.ORGANIZATION_UPDATE,
-          },
-        ],
       },
     ],
   },
@@ -749,7 +552,99 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
       },
     ],
   },
-
+  {
+    label: 'Marketplace',
+    labelTranslationKey: 'sections.marketplace',
+    items: [
+      {
+        type: 'leaf',
+        title: 'Applications',
+        translationKey: 'applications',
+        icon: Store01Icon,
+        url: '/o/:orgId/integrations',
+        permission: PERMISSION.INTEGRATIONS_MANAGE,
+      },
+      {
+        type: 'group',
+        title: 'Catalogue',
+        translationKey: 'catalog',
+        icon: Store01Icon,
+        url: '/o/:orgId/marketplace/catalog-items',
+        items: [
+          {
+            type: 'leaf',
+            title: 'Articles',
+            translationKey: 'products',
+            icon: Store01Icon,
+            url: '/o/:orgId/marketplace/catalog-items',
+            permission: PERMISSION.MARKETPLACE_READ,
+          },
+          {
+            type: 'leaf',
+            title: 'Catégories',
+            translationKey: 'categories',
+            icon: File02Icon,
+            url: '/o/:orgId/marketplace/categories',
+            permission: PERMISSION.MARKETPLACE_READ,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Organisation',
+    labelTranslationKey: 'sections.organization',
+    items: [
+      {
+        type: 'group',
+        title: 'Paramètres',
+        translationKey: 'settings',
+        icon: Settings01Icon,
+        items: [
+          {
+            type: 'leaf',
+            title: 'Vue d’ensemble',
+            translationKey: 'overview',
+            icon: Building03Icon,
+            url: '/o/:orgId/settings',
+            permission: PERMISSION.ORGANIZATION_READ,
+          },
+          {
+            type: 'leaf',
+            title: 'Membres',
+            translationKey: 'members',
+            icon: UserMultiple02Icon,
+            url: '/o/:orgId/organizations/organization-memberships',
+            permission: PERMISSION.MEMBERS_READ,
+          },
+          {
+            type: 'leaf',
+            title: 'Rôles',
+            translationKey: 'roles',
+            icon: Shield01Icon,
+            url: '/o/:orgId/organizations/access-grants',
+            permission: PERMISSION.MEMBERS_MANAGE,
+          },
+          {
+            type: 'leaf',
+            title: 'Identifiants',
+            translationKey: 'identifiers',
+            icon: File02Icon,
+            url: '/o/:orgId/organizations/organization-identifiers',
+            permission: PERMISSION.ORGANIZATION_READ,
+          },
+          {
+            type: 'leaf',
+            title: 'Branding',
+            translationKey: 'branding',
+            icon: Settings01Icon,
+            url: '/o/:orgId/settings/branding',
+            permission: PERMISSION.ORGANIZATION_UPDATE,
+          },
+        ],
+      },
+    ],
+  },
   {
     label: 'Gestion',
     labelTranslationKey: 'sections.management',
@@ -795,41 +690,12 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
         permission: PERMISSION.PAYROLL_READ,
       },
       {
-        type: 'group',
-        title: 'Services externes',
-        translationKey: 'organizationServices',
-        descriptionTranslationKey: 'organizationServicesDescription',
-        icon: Plug01Icon,
-        url: '/o/:orgId/services',
+        type: 'leaf',
+        title: 'Intégrations',
+        translationKey: 'integrations',
+        icon: Settings01Icon,
+        url: '/o/:orgId/integrations',
         permission: PERMISSION.INTEGRATIONS_MANAGE,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Vue d’ensemble des services',
-            translationKey: 'organizationServicesOverview',
-            icon: Settings01Icon,
-            url: '/o/:orgId/services',
-            permission: PERMISSION.INTEGRATIONS_MANAGE,
-          },
-          {
-            type: 'leaf',
-            title: 'Priorité des services',
-            translationKey: 'servicePriorities',
-            descriptionTranslationKey: 'servicePrioritiesDescription',
-            icon: Settings01Icon,
-            url: '/o/:orgId/services/priorities',
-            permission: PERMISSION.INTEGRATIONS_MANAGE,
-          },
-          {
-            type: 'leaf',
-            title: 'Services souscrits',
-            translationKey: 'serviceSubscriptions',
-            descriptionTranslationKey: 'serviceSubscriptionsDescription',
-            icon: Store01Icon,
-            url: '/o/:orgId/services/subscriptions',
-            permission: PERMISSION.INTEGRATIONS_MANAGE,
-          },
-        ],
       },
       {
         type: 'leaf',
@@ -854,506 +720,126 @@ const ADMIN_NAV_SECTIONS: NavSection[] = [
         translationKey: 'dashboard',
         icon: Home01Icon,
         url: adminPaths.home,
-        exact: true,
       },
       {
-        type: 'leaf',
+        type: 'group',
         title: 'Utilisateurs',
         translationKey: 'users',
-        descriptionTranslationKey: 'usersDescription',
         icon: UserMultiple02Icon,
-        url: adminPaths.users,
-        permission: PERMISSION.PLATFORM_MANAGE_USERS,
+        items: [
+          {
+            type: 'leaf',
+            title: 'Utilisateurs',
+            translationKey: 'users',
+            icon: UserMultiple02Icon,
+            url: adminPaths.users,
+            permission: PERMISSION.PLATFORM_MANAGE_USERS,
+          },
+          {
+            type: 'leaf',
+            title: 'Sessions',
+            translationKey: 'sessions',
+            icon: UserMultiple02Icon,
+            url: adminPaths.userSessions,
+            permission: PERMISSION.PLATFORM_MANAGE_USERS,
+          },
+          {
+            type: 'leaf',
+            title: 'Consentements',
+            translationKey: 'consents',
+            icon: CheckmarkCircle02Icon,
+            url: adminPaths.userConsents,
+            permission: PERMISSION.PLATFORM_MANAGE_USERS,
+          },
+        ],
       },
       {
         type: 'leaf',
         title: 'Organisations',
         translationKey: 'organizations',
-        descriptionTranslationKey: 'organizationsDescription',
         icon: Building03Icon,
         url: adminPaths.organizations,
         allPermissions: [PERMISSION.PLATFORM_MANAGE_USERS, PERMISSION.PLATFORM_MANAGE_MARKETPLACE],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Contrôle d’accès',
         translationKey: 'accessControl',
-        descriptionTranslationKey: 'accessControlDescription',
         icon: Shield01Icon,
-        customContent: 'admin-access-control',
+        url: adminPaths.accessControl,
         permission: PERMISSION.PLATFORM_MANAGE_USERS,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Rôles',
-            translationKey: 'roles',
-            icon: Shield01Icon,
-            url: adminPaths.roles,
-            permission: PERMISSION.PLATFORM_MANAGE_USERS,
-          },
-          {
-            type: 'leaf',
-            title: 'Permissions',
-            translationKey: 'permissions',
-            icon: Key01Icon,
-            url: adminPaths.permissions,
-            permission: PERMISSION.PLATFORM_MANAGE_USERS,
-          },
-          {
-            type: 'leaf',
-            title: 'Attributions plateforme',
-            translationKey: 'grants',
-            icon: UserMultiple02Icon,
-            url: adminPaths.grants,
-            permission: PERMISSION.PLATFORM_MANAGE_USERS,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Référentiels',
         translationKey: 'reference',
-        descriptionTranslationKey: 'referenceDescription',
         icon: File02Icon,
-        customContent: 'admin-reference',
+        url: adminPaths.reference,
         permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Pays',
-            translationKey: 'countries',
-            icon: Globe02Icon,
-            url: adminPaths.referenceCountries,
-            permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-          },
-          {
-            type: 'leaf',
-            title: 'Devises',
-            translationKey: 'currencies',
-            icon: Wallet02Icon,
-            url: adminPaths.referenceCurrencies,
-            permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-          },
-          {
-            type: 'leaf',
-            title: 'Langues',
-            translationKey: 'locales',
-            icon: BookOpen01Icon,
-            url: adminPaths.referenceLocales,
-            permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-          },
-          {
-            type: 'leaf',
-            title: 'Taux de change',
-            translationKey: 'exchangeRates',
-            icon: ArrowDataTransferHorizontalIcon,
-            url: adminPaths.referenceExchangeRates,
-            permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-          },
-          {
-            type: 'leaf',
-            title: 'Schémas d’identifiant',
-            translationKey: 'identifierSchemes',
-            icon: QrCode01Icon,
-            url: adminPaths.referenceIdentifierSchemes,
-            permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-          },
-          {
-            type: 'leaf',
-            title: 'Administrations fiscales',
-            translationKey: 'taxAuthorities',
-            icon: Building03Icon,
-            url: adminPaths.referenceTaxAuthorities,
-            permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Fiscalité',
         translationKey: 'tax',
         icon: File02Icon,
-        descriptionTranslationKey: 'taxRulesDescription',
+        url: adminPaths.tax,
         permission: PERMISSION.PLATFORM_VALIDATE_RULES,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Règles fiscales',
-            translationKey: 'taxRules',
-            descriptionTranslationKey: 'taxRulesDescription',
-            icon: FileVerifiedIcon,
-            url: adminPaths.taxRules,
-            permission: PERMISSION.PLATFORM_VALIDATE_RULES,
-          },
-          {
-            type: 'leaf',
-            title: 'Régimes fiscaux',
-            translationKey: 'taxRegimes',
-            descriptionTranslationKey: 'taxRegimesDescription',
-            icon: Globe02Icon,
-            url: adminPaths.taxRegimes,
-            permission: PERMISSION.PLATFORM_VALIDATE_RULES,
-          },
-          {
-            type: 'leaf',
-            title: 'Jeux de règles fiscales',
-            translationKey: 'taxRuleSets',
-            descriptionTranslationKey: 'taxRuleSetsDescription',
-            icon: Layers01Icon,
-            url: adminPaths.taxRuleSets,
-            permission: PERMISSION.PLATFORM_VALIDATE_RULES,
-          },
-          {
-            type: 'leaf',
-            title: 'Types d’obligations fiscales',
-            translationKey: 'taxObligationTypes',
-            descriptionTranslationKey: 'taxObligationTypesDescription',
-            icon: FileCheckIcon,
-            url: adminPaths.taxObligationTypes,
-            permission: PERMISSION.PLATFORM_VALIDATE_RULES,
-          },
-          {
-            type: 'leaf',
-            title: 'Cas de test fiscaux',
-            translationKey: 'taxRuleTestCases',
-            descriptionTranslationKey: 'taxRuleTestCasesDescription',
-            icon: TestTubeIcon,
-            url: adminPaths.taxRuleTestCases,
-            permission: PERMISSION.PLATFORM_VALIDATE_RULES,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Intégrations',
         translationKey: 'integrations',
         icon: Settings01Icon,
-        descriptionTranslationKey: 'integrationsDescription',
-        customContent: 'admin-integrations',
+        url: adminPaths.integrations,
         permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Fournisseurs d’intégration',
-            translationKey: 'integrationProviders',
-            descriptionTranslationKey: 'integrationProvidersDescription',
-            icon: Plug01Icon,
-            url: adminPaths.integrationProviders,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-          {
-            type: 'leaf',
-            title: 'Capacités d’intégration',
-            translationKey: 'integrationCapabilityTypes',
-            descriptionTranslationKey: 'integrationCapabilityTypesDescription',
-            icon: PuzzleIcon,
-            url: adminPaths.integrationCapabilityTypes,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-          {
-            type: 'leaf',
-            title: 'Connexions plateforme',
-            translationKey: 'integrationConnections',
-            descriptionTranslationKey: 'integrationConnectionsDescription',
-            icon: Plug01Icon,
-            url: adminPaths.integrationConnections,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-          {
-            type: 'leaf',
-            title: 'Capacités configurées',
-            translationKey: 'integrationCapabilities',
-            descriptionTranslationKey: 'integrationCapabilitiesDescription',
-            icon: PuzzleIcon,
-            url: adminPaths.integrationCapabilities,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-          {
-            type: 'leaf',
-            title: 'État de santé',
-            translationKey: 'integrationHealth',
-            descriptionTranslationKey: 'integrationHealthDescription',
-            icon: Activity01Icon,
-            url: adminPaths.integrationHealth,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-          {
-            type: 'leaf',
-            title: 'Échanges',
-            translationKey: 'integrationExchanges',
-            descriptionTranslationKey: 'integrationExchangesDescription',
-            icon: ArrowDataTransferHorizontalIcon,
-            url: adminPaths.integrationExchanges,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-          {
-            type: 'leaf',
-            title: 'Événements entrants',
-            translationKey: 'integrationInboundEvents',
-            descriptionTranslationKey: 'integrationInboundEventsDescription',
-            icon: InboxIcon,
-            url: adminPaths.integrationInboundEvents,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-          {
-            type: 'leaf',
-            title: 'Offres d’intégration',
-            translationKey: 'integrationPlans',
-            descriptionTranslationKey: 'integrationPlansDescription',
-            icon: Store01Icon,
-            url: adminPaths.integrationPlans,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Applications',
         translationKey: 'applications',
         icon: Store01Icon,
-        descriptionTranslationKey: 'appListingsDescription',
+        url: adminPaths.appPlatform,
         permission: PERMISSION.PLATFORM_REVIEW_APPS,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Applications',
-            translationKey: 'appListings',
-            descriptionTranslationKey: 'appListingsDescription',
-            icon: BrowserIcon,
-            url: adminPaths.appListings,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-          {
-            type: 'leaf',
-            title: 'Points d’extension',
-            translationKey: 'extensionPoints',
-            descriptionTranslationKey: 'extensionPointsDescription',
-            icon: PuzzleIcon,
-            url: adminPaths.extensionPoints,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-          {
-            type: 'leaf',
-            title: 'Offres d’application',
-            translationKey: 'appPlans',
-            descriptionTranslationKey: 'appPlansDescription',
-            icon: CreditCardIcon,
-            url: adminPaths.appPlans,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-          {
-            type: 'leaf',
-            title: 'Versions d’application',
-            translationKey: 'appVersions',
-            descriptionTranslationKey: 'appVersionsDescription',
-            icon: GitBranchIcon,
-            url: adminPaths.appVersions,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-          {
-            type: 'leaf',
-            title: 'Identifiants d’application',
-            translationKey: 'appCredentials',
-            descriptionTranslationKey: 'appCredentialsDescription',
-            icon: Key01Icon,
-            url: adminPaths.appCredentials,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-          {
-            type: 'leaf',
-            title: 'Autorisations API',
-            translationKey: 'apiScopes',
-            descriptionTranslationKey: 'apiScopesDescription',
-            icon: Key02Icon,
-            url: adminPaths.apiScopes,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-          {
-            type: 'leaf',
-            title: 'Événements webhook',
-            translationKey: 'webhookTopics',
-            descriptionTranslationKey: 'webhookTopicsDescription',
-            icon: WebhookIcon,
-            url: adminPaths.webhookTopics,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-          {
-            type: 'leaf',
-            title: 'Limites de débit API',
-            translationKey: 'apiRateLimitPolicies',
-            descriptionTranslationKey: 'apiRateLimitPoliciesDescription',
-            icon: GaugeIcon,
-            url: adminPaths.apiRateLimitPolicies,
-            permission: PERMISSION.PLATFORM_REVIEW_APPS,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Support',
         translationKey: 'support',
         icon: HelpCircleIcon,
-        descriptionTranslationKey: 'supportDescription',
+        url: adminPaths.support,
         permission: PERMISSION.PLATFORM_HANDLE_SUPPORT,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Tickets d’assistance',
-            translationKey: 'supportTickets',
-            descriptionTranslationKey: 'supportTicketsDescription',
-            icon: Ticket01Icon,
-            url: adminPaths.supportTickets,
-            permission: PERMISSION.PLATFORM_HANDLE_SUPPORT,
-          },
-          {
-            type: 'leaf',
-            title: 'Messages des tickets',
-            translationKey: 'supportTicketMessages',
-            descriptionTranslationKey: 'supportTicketMessagesDescription',
-            icon: Message02Icon,
-            url: adminPaths.supportTicketMessages,
-            permission: PERMISSION.PLATFORM_HANDLE_SUPPORT,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Conformité',
         translationKey: 'compliance',
         icon: Shield01Icon,
-        descriptionTranslationKey: 'complianceDescription',
+        url: adminPaths.compliance,
         permission: PERMISSION.PLATFORM_READ_AUDIT,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Événements d’audit',
-            translationKey: 'auditEvents',
-            descriptionTranslationKey: 'auditEventsDescription',
-            icon: Audit01Icon,
-            url: adminPaths.auditEvents,
-            permission: PERMISSION.PLATFORM_READ_AUDIT,
-          },
-          {
-            type: 'leaf',
-            title: 'Politiques de conservation',
-            translationKey: 'retentionPolicies',
-            descriptionTranslationKey: 'retentionPoliciesDescription',
-            icon: FileClockIcon,
-            url: adminPaths.retentionPolicies,
-            permission: PERMISSION.PLATFORM_READ_AUDIT,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Paiements',
         translationKey: 'payments',
         icon: Wallet02Icon,
-        descriptionTranslationKey: 'paymentsDescription',
+        url: adminPaths.payments,
         permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Fournisseurs de paiement',
-            translationKey: 'paymentProviders',
-            descriptionTranslationKey: 'paymentProvidersDescription',
-            icon: CreditCardIcon,
-            url: adminPaths.paymentProviders,
-            permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
-          },
-        ],
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Comptabilité',
         translationKey: 'accounting',
         icon: BookOpen01Icon,
-        descriptionTranslationKey: 'accountingDescription',
-        items: [
-          {
-            type: 'leaf',
-            title: 'Plans comptables',
-            translationKey: 'accountPlans',
-            descriptionTranslationKey: 'accountPlansDescription',
-            icon: FileSpreadsheetIcon,
-            url: adminPaths.accountPlans,
-            permission: PERMISSION.PLATFORM_READ_AUDIT,
-          },
-          {
-            type: 'leaf',
-            title: 'Catégories comptables',
-            translationKey: 'adminAccountingCategories',
-            descriptionTranslationKey: 'adminAccountingCategoriesDescription',
-            icon: CalculatorIcon,
-            url: adminPaths.accountingCategories,
-            permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
-          },
-        ],
+        url: adminPaths.ledger,
+        permission: PERMISSION.PLATFORM_READ_AUDIT,
       },
       {
-        type: 'group',
+        type: 'leaf',
         title: 'Notifications',
         translationKey: 'notifications',
         icon: Notification03Icon,
+        url: adminPaths.notifications,
         permission: PERMISSION.PLATFORM_HANDLE_SUPPORT,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Modèles de message',
-            translationKey: 'messageTemplates',
-            descriptionTranslationKey: 'messageTemplatesDescription',
-            icon: Mail01Icon,
-            url: adminPaths.messageTemplates,
-            permission: PERMISSION.PLATFORM_HANDLE_SUPPORT,
-          },
-        ],
-      },
-      {
-        type: 'group',
-        title: 'Marketplace',
-        translationKey: 'marketplace',
-        icon: Store01Icon,
-        descriptionTranslationKey: 'marketplaceDescription',
-        customContent: 'admin-marketplace',
-        permission: PERMISSION.PLATFORM_MANAGE_MARKETPLACE,
-        items: [
-          {
-            type: 'leaf',
-            title: 'Catégories de produits',
-            translationKey: 'adminMarketplaceCategories',
-            descriptionTranslationKey: 'adminMarketplaceCategoriesDescription',
-            icon: CubeIcon,
-            url: adminPaths.adminMarketplaceCategories,
-            permission: PERMISSION.PLATFORM_MANAGE_MARKETPLACE,
-          },
-          {
-            type: 'leaf',
-            title: 'Types de produits',
-            translationKey: 'adminMarketplaceProductTypes',
-            descriptionTranslationKey: 'adminMarketplaceProductTypesDescription',
-            icon: Layers01Icon,
-            url: adminPaths.adminMarketplaceProductTypes,
-            permission: PERMISSION.PLATFORM_MANAGE_MARKETPLACE,
-          },
-          {
-            type: 'leaf',
-            title: 'Attributs de produits',
-            translationKey: 'adminMarketplaceAttributes',
-            descriptionTranslationKey: 'adminMarketplaceAttributesDescription',
-            icon: Tag01Icon,
-            url: adminPaths.adminMarketplaceAttributes,
-            permission: PERMISSION.PLATFORM_MANAGE_MARKETPLACE,
-          },
-          {
-            type: 'leaf',
-            title: 'Suggestions de types',
-            translationKey: 'adminMarketplaceSuggestions',
-            descriptionTranslationKey: 'adminMarketplaceSuggestionsDescription',
-            icon: Activity01Icon,
-            url: adminPaths.adminMarketplaceSuggestions,
-            permission: PERMISSION.PLATFORM_MANAGE_MARKETPLACE,
-          },
-        ],
       },
     ],
   },
@@ -1368,7 +854,6 @@ const ME_NAV_SECTIONS: NavSection[] = [
         type: 'leaf',
         title: 'Mon espace',
         translationKey: 'personalSpace',
-        descriptionTranslationKey: 'personalSpaceDescription',
         icon: Home01Icon,
         url: mePaths.home,
       },
@@ -1376,7 +861,6 @@ const ME_NAV_SECTIONS: NavSection[] = [
         type: 'leaf',
         title: 'Profil',
         translationKey: 'profile',
-        descriptionTranslationKey: 'profileDescription',
         icon: UserMultiple02Icon,
         url: mePaths.profile,
       },
@@ -1384,7 +868,6 @@ const ME_NAV_SECTIONS: NavSection[] = [
         type: 'leaf',
         title: 'Préférences',
         translationKey: 'preferences',
-        descriptionTranslationKey: 'preferencesDescription',
         icon: Settings01Icon,
         url: mePaths.preferences,
       },
@@ -1392,7 +875,6 @@ const ME_NAV_SECTIONS: NavSection[] = [
         type: 'leaf',
         title: 'Notifications',
         translationKey: 'notifications',
-        descriptionTranslationKey: 'notificationsDescription',
         icon: Notification03Icon,
         url: mePaths.notifications,
       },
@@ -1413,7 +895,6 @@ const ME_NAV_SECTIONS: NavSection[] = [
         type: 'group',
         title: 'Sécurité',
         translationKey: 'security',
-        descriptionTranslationKey: 'securityDescription',
         icon: Shield01Icon,
         items: [
           {
@@ -1604,11 +1085,8 @@ function NavLeaf({ item, orgId }: { item: NavLeafItem; orgId: string }) {
   const tSidebar = useTranslations('navigation.sidebar');
   const { isMobile, setOpenMobile } = useSidebar();
   const href = buildUrl(item.url, orgId);
-  const isActive = pathname === href || (!item.exact && pathname.startsWith(`${href}/`));
+  const isActive = pathname === href || pathname.startsWith(`${href}/`);
   const title = item.translationKey ? tSidebar(item.translationKey) : item.title;
-  const description = item.descriptionTranslationKey
-    ? tSidebar(item.descriptionTranslationKey)
-    : null;
 
   return (
     <SidebarMenuItem>
@@ -1616,34 +1094,13 @@ function NavLeaf({ item, orgId }: { item: NavLeafItem; orgId: string }) {
         isActive={isActive}
         tooltip={title}
         render={<Link href={href} />}
-        onClick={(event) => {
-          if (item.opensMarketplaceActivation) {
-            event.preventDefault();
-            requestMarketplaceActivation(orgId);
-          }
+        onClick={() => {
           if (isMobile) setOpenMobile(false);
         }}
-        className={cn(
-          'data-active:bg-background data-active:text-foreground gap-2.5 px-2.5 text-sm font-medium',
-          description ? 'h-auto min-h-12 py-1.5 group-data-[collapsible=icon]:min-h-0' : 'h-9',
-        )}
+        className="data-active:bg-background data-active:text-foreground h-9 gap-2.5 px-2.5 text-sm font-medium"
       >
-        <HugeiconsIcon
-          icon={item.icon}
-          className={cn(
-            'size-4 shrink-0',
-            description && 'mt-0.5 group-data-[collapsible=icon]:mt-0',
-          )}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-          <span className="block truncate">{title}</span>
-          {description && (
-            <span className="text-muted-foreground mt-0.5 block truncate text-xs leading-4 group-data-[collapsible=icon]:hidden">
-              {description}
-            </span>
-          )}
-        </span>
+        <HugeiconsIcon icon={item.icon} className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">{title}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -1662,15 +1119,11 @@ function groupIdentity(item: NavGroupItem): string {
  */
 function isNavigationItemActive(item: NavItem, pathname: string, orgId: string): boolean {
   if (item.type === 'group') {
-    const groupHref = item.url ? buildUrl(item.url, orgId) : null;
-    return (
-      Boolean(groupHref && (pathname === groupHref || pathname.startsWith(`${groupHref}/`))) ||
-      item.items.some((child) => isNavigationItemActive(child, pathname, orgId))
-    );
+    return item.items.some((child) => isNavigationItemActive(child, pathname, orgId));
   }
 
   const href = buildUrl(item.url, orgId);
-  return pathname === href || (!item.exact && pathname.startsWith(`${href}/`));
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 /**
@@ -1749,11 +1202,7 @@ function NavGroupButton({
   const pathname = usePathname();
   const tSidebar = useTranslations('navigation.sidebar');
   const title = item.translationKey ? tSidebar(item.translationKey) : item.title;
-  const description = item.descriptionTranslationKey
-    ? tSidebar(item.descriptionTranslationKey)
-    : null;
-  const isCurrentRoute = isNavigationItemActive(item, pathname, orgId);
-  const isActive = isCurrentRoute && !(item.customContent && isOpen);
+  const hasActiveChild = isNavigationItemActive(item, pathname, orgId);
 
   return (
     <SidebarMenuItem>
@@ -1761,37 +1210,16 @@ function NavGroupButton({
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="true"
-        isActive={isActive}
+        isActive={hasActiveChild || isOpen}
         tooltip={title}
         onClick={onClick}
-        className={cn(
-          'data-active:bg-background data-active:text-foreground gap-2.5 px-2.5 text-sm font-medium',
-          description ? 'h-auto min-h-12 py-1.5 group-data-[collapsible=icon]:min-h-0' : 'h-9',
-        )}
+        className="data-active:bg-background data-active:text-foreground h-9 gap-2.5 px-2.5 text-sm font-medium"
       >
-        <HugeiconsIcon
-          icon={item.icon}
-          className={cn(
-            'size-4 shrink-0',
-            description && 'mt-0.5 group-data-[collapsible=icon]:mt-0',
-          )}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-          <span className="block truncate">{title}</span>
-          {description && (
-            <span className="text-muted-foreground mt-0.5 block truncate text-xs leading-4 group-data-[collapsible=icon]:hidden">
-              {description}
-            </span>
-          )}
-        </span>
+        <HugeiconsIcon icon={item.icon} className="size-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{title}</span>
         <HugeiconsIcon
           icon={ChevronDownIcon}
-          className={cn(
-            'ms-auto size-3 shrink-0 -rotate-90 transition-transform duration-200 rtl:rotate-90',
-            description && 'mt-1',
-            'group-data-[collapsible=icon]:hidden',
-          )}
+          className="ms-auto size-3 shrink-0 -rotate-90 transition-transform duration-200 rtl:rotate-90"
           strokeWidth={2.5}
           aria-hidden
         />
@@ -1866,7 +1294,7 @@ function SidebarScrollContent({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="relative min-h-0 min-w-0 flex-1">
+    <div className="relative min-h-0 flex-1">
       <SidebarContent ref={viewportRef} className="h-full flex-1 gap-1 py-1">
         <div ref={contentRef}>{children}</div>
       </SidebarContent>
@@ -1924,8 +1352,7 @@ export function AppSidebar({
   ...sidebarProps
 }: AppSidebarProps) {
   const { session } = useAuth();
-  const router = useRouter();
-  const { state, isMobile, setOpen, setOpenMobile } = useSidebar();
+  const { state, isMobile, setOpen, registerOnClose } = useSidebar();
   const pathname = usePathname();
   const locale = useLocale();
   const prefersReducedMotion = useReducedMotion();
@@ -1934,6 +1361,7 @@ export function AppSidebar({
   const [requestedGroupPath, setRequestedGroupPath] = useState<string[] | null | undefined>(
     undefined,
   );
+  const [extensionExiting, setExtensionExiting] = useState(false);
   const hasRestoredGroupPath = useRef(false);
   const previousPathname = useRef(pathname);
   const isRtl = locale === 'ar';
@@ -1941,9 +1369,14 @@ export function AppSidebar({
   const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
   const isOrganizationDirectory =
     pathname === dashboardPaths.home || pathname === dashboardPaths.newOrganization;
+  const showSidebarHeader =
+    showSiteLogo ||
+    isOrganizationDirectory ||
+    isMeRoute ||
+    (showOrgSwitcher && !isAdminRoute && !isMeRoute);
 
   const staffOrganization = useMemo(() => {
-    if (!session) return undefined;
+    if (!session || session.platformPermissions.size > 0) return undefined;
 
     return (
       session.organizations.find(
@@ -1953,20 +1386,6 @@ export function AppSidebar({
     );
   }, [session]);
   const personalOrganizationId = staffOrganization?.id;
-  const showBrandLogo = isAdminRoute || showSiteLogo || isOrganizationDirectory;
-  const showSidebarHeader =
-    showBrandLogo || isAdminRoute || isMeRoute || (showOrgSwitcher && !isAdminRoute && !isMeRoute);
-  const personalDashboardHref = personalOrganizationId
-    ? orgPaths(personalOrganizationId).dashboard
-    : session?.platformPermissions.size
-      ? adminPaths.home
-      : dashboardPaths.home;
-  const siteLogoHref = isAdminRoute
-    ? adminPaths.home
-    : isMeRoute
-      ? personalDashboardHref
-      : dashboardPaths.home;
-  const sidebarHeaderHeight = '3.5rem';
 
   // ── orgId courant (depuis pathname ou organisation staff active) ──
   const orgId = useMemo(() => {
@@ -2017,32 +1436,26 @@ export function AppSidebar({
       ? tSidebar(activeGroup.translationKey)
       : activeGroup.title
     : '';
-  const subnavPanelWidth = '15.5rem';
-  const animationDuration = prefersReducedMotion ? 0 : 0.2;
-  const desktopSubnavOpen = !isMobile && state !== 'collapsed' && Boolean(activeGroup);
-  const subnavTopOffset =
-    showSidebarHeader || showContentHeader
-      ? showSidebarHeader
-        ? sidebarHeaderHeight
-        : '3.5rem'
-      : '0px';
-  const updateGroupPath = useCallback((path: string[] | null) => {
-    setRequestedGroupPath(path);
-    storeGroupPath(path);
+  const animationDuration = prefersReducedMotion ? 0 : 0.24;
+
+  const updateGroupPath = useCallback(
+    (path: string[] | null) => {
+      setRequestedGroupPath(path);
+      setExtensionExiting(path?.length ? false : Boolean(activeGroup) && state !== 'collapsed');
+      storeGroupPath(path);
+    },
+    [activeGroup, state],
+  );
+
+  const clearGroupPath = useCallback(() => {
+    setRequestedGroupPath(null);
+    setExtensionExiting(false);
+    storeGroupPath(null);
   }, []);
 
   const openTopLevelGroup = useCallback(
     (item: NavGroupItem) => {
       const identity = groupIdentity(item);
-      if ((item.customContent || item.navigateToUrlOnClick) && item.url) {
-        const isCurrentGroupRoute = item.navigateToUrlOnClick
-          ? pathname === item.url
-          : pathname === item.url || pathname.startsWith(`${item.url}/`);
-        if (!isMobile && state === 'collapsed') setOpen(true);
-        if (!isCurrentGroupRoute) router.push(item.url);
-        updateGroupPath([identity]);
-        return;
-      }
       if (!isMobile && state === 'collapsed') {
         setOpen(true);
         updateGroupPath([identity]);
@@ -2051,74 +1464,40 @@ export function AppSidebar({
 
       updateGroupPath(resolvedGroupIds[0] === identity ? null : [identity]);
     },
-    [isMobile, pathname, resolvedGroupIds, router, setOpen, state, updateGroupPath],
+    [isMobile, resolvedGroupIds, setOpen, state, updateGroupPath],
   );
 
   const openNestedGroup = useCallback(
     (item: NavGroupItem) => {
       if (!isMobile && state === 'collapsed') setOpen(true);
-      if (item.customContent && item.url) {
-        const isCurrentGroupRoute = pathname === item.url || pathname.startsWith(`${item.url}/`);
-        if (!isCurrentGroupRoute) router.push(item.url);
-      }
       updateGroupPath([...resolvedGroupIds, groupIdentity(item)]);
     },
-    [isMobile, pathname, resolvedGroupIds, router, setOpen, state, updateGroupPath],
+    [isMobile, resolvedGroupIds, setOpen, state, updateGroupPath],
   );
 
-  const activeGroupContent =
-    activeGroup?.customContent === 'admin-access-control' ? (
-      <AccessControlSidebarNav
-        onNavigate={() => {
-          if (isMobile) setOpenMobile(false);
-        }}
-      />
-    ) : activeGroup?.customContent === 'admin-reference' ? (
-      <ReferenceSidebarNav
-        onNavigate={() => {
-          if (isMobile) setOpenMobile(false);
-        }}
-      />
-    ) : activeGroup?.customContent === 'admin-integrations' ? (
-      <IntegrationsSidebarNav
-        onNavigate={() => {
-          if (isMobile) setOpenMobile(false);
-        }}
-      />
-    ) : activeGroup?.customContent === 'admin-marketplace' ? (
-      <MarketplaceSidebarNav
-        onNavigate={() => {
-          if (isMobile) setOpenMobile(false);
-        }}
-      />
-    ) : activeGroup ? (
-      <NavigationMenu
-        items={activeGroup.items}
-        orgId={orgId}
-        groupPath={resolvedGroupIds}
-        onOpenGroup={openNestedGroup}
-      />
-    ) : null;
+  useEffect(() => {
+    return registerOnClose(clearGroupPath);
+  }, [clearGroupPath, registerOnClose]);
 
   useEffect(() => {
     if (hasRestoredGroupPath.current) return;
     hasRestoredGroupPath.current = true;
 
     const storedPath = readStoredGroupPath();
-    const initialPath = activeGroupPath ?? (pathname === adminPaths.home ? null : storedPath);
+    const initialPath = state === 'collapsed' ? null : (activeGroupPath ?? storedPath);
     const resolvedPath = initialPath ? resolveGroupPath(navigationItems, initialPath) : [];
     const validPath =
       initialPath && resolvedPath.length === initialPath.length ? initialPath : null;
 
     setRequestedGroupPath(validPath);
     storeGroupPath(validPath);
-  }, [activeGroupPath, navigationItems, pathname, state]);
+  }, [activeGroupPath, navigationItems, state]);
 
   useEffect(() => {
     if (previousPathname.current === pathname) return;
     previousPathname.current = pathname;
-    updateGroupPath(activeGroupPath);
-  }, [activeGroupPath, pathname, updateGroupPath]);
+    updateGroupPath(state === 'collapsed' ? null : activeGroupPath);
+  }, [activeGroupPath, pathname, state, updateGroupPath]);
 
   useEffect(() => {
     if (!activeGroup) return;
@@ -2136,61 +1515,86 @@ export function AppSidebar({
       {...sidebarProps}
       variant="sidebar"
       collapsible="icon"
-      extensionOpen={desktopSubnavOpen}
-      extensionWidth={subnavPanelWidth}
+      extensionOpen={
+        !isMobile && state !== 'collapsed' && (extensionExiting || Boolean(activeGroup))
+      }
       className={cn(className)}
     >
       <div className="flex h-full min-h-0 flex-row">
         <div
           className={cn(
-            'bg-sidebar pointer-events-auto relative z-10 flex h-full min-h-0 shrink-0 flex-col',
+            'relative z-10 flex h-full min-h-0 shrink-0 flex-col',
             isMobile
               ? 'w-full'
               : 'w-(--sidebar-width) group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
           )}
         >
           {/* ════════════════════════════════════════════════════════════
-           *  HEADER — Brand, navigation context, or organization switcher
+           *  HEADER — Brand + Organization switcher
            * ════════════════════════════════════════════════════════════ */}
           {showSidebarHeader && (
-            <SidebarHeader className={cn('border-sidebar-border h-14 shrink-0 gap-0 border-b p-0')}>
+            <SidebarHeader className="border-sidebar-border h-14 shrink-0 gap-0 border-b p-0">
               {isMeRoute ? (
-                <SidebarMenu className="h-full w-full gap-0">
-                  <SidebarMenuItem className="flex h-full items-center group-data-[collapsible=icon]:justify-center">
+                <SidebarMenu className="w-full">
+                  <SidebarMenuItem>
                     <SidebarMenuButton
-                      tooltip={tSidebar('dashboard')}
-                      render={<Link href={personalDashboardHref} />}
-                      className="h-full gap-2.5 rounded-none px-3 text-left group-data-[collapsible=icon]:justify-center"
+                      tooltip={
+                        staffOrganization
+                          ? `${tSidebar('dashboard')} · ${staffOrganization.displayName}`
+                          : tSidebar('dashboard')
+                      }
+                      render={
+                        <Link
+                          href={
+                            personalOrganizationId
+                              ? orgPaths(personalOrganizationId).dashboard
+                              : session?.platformPermissions.size
+                                ? adminPaths.home
+                                : dashboardPaths.home
+                          }
+                        />
+                      }
+                      className="h-auto min-h-12 gap-2.5 px-2.5 py-1.5 text-sm font-medium"
                     >
                       <HugeiconsIcon
                         icon={ArrowLeft01Icon}
-                        className={cn('size-4 shrink-0', isRtl && 'rotate-180')}
+                        className="size-4 shrink-0"
                         aria-hidden
                       />
-                      <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-                        <span className="block truncate text-sm font-medium">
-                          {tSidebar('dashboard')}
-                        </span>
-                        <span className="text-muted-foreground block truncate text-xs">
-                          {tSidebar(
-                            personalOrganizationId
-                              ? 'backToOrganizationDashboardDescription'
-                              : session?.platformPermissions.size
-                                ? 'backToDashboardDescription'
-                                : 'backToMainDashboardDescription',
-                          )}
-                        </span>
+                      <span className="grid min-w-0 flex-1 leading-tight">
+                        <span className="truncate">{tSidebar('dashboard')}</span>
+                        {staffOrganization && (
+                          <span className="mt-1 flex min-w-0 items-center gap-1.5">
+                            <Avatar className="size-4 shrink-0 rounded-sm">
+                              {staffOrganization.logoUrl && (
+                                <AvatarImage src={staffOrganization.logoUrl} alt="" />
+                              )}
+                              <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground rounded-sm text-[7px] font-semibold">
+                                {staffOrganization.displayName
+                                  .trim()
+                                  .split(/\s+/)
+                                  .slice(0, 2)
+                                  .map((part) => part[0])
+                                  .join('')
+                                  .toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="text-muted-foreground truncate text-[10px] font-normal">
+                              {staffOrganization.displayName}
+                            </span>
+                          </span>
+                        )}
                       </span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </SidebarMenu>
-              ) : isAdminRoute ? (
-                <Link
-                  href={siteLogoHref}
-                  aria-label={tCommon('appName')}
-                  className="flex h-full w-full items-center px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-                >
-                  <span className="group-data-[collapsible=icon]:hidden">
+              ) : (
+                (showSiteLogo || isOrganizationDirectory) && (
+                  <Link
+                    href={dashboardPaths.home}
+                    aria-label={tCommon('appName')}
+                    className="flex h-full w-full items-center gap-2 px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+                  >
                     <SiteLogo
                       href={null}
                       variant="default"
@@ -2199,48 +1603,12 @@ export function AppSidebar({
                       darkLogoSrc="/icons/logo-dark.png"
                       markClassName="group-data-[collapsible=icon]:!size-9"
                     />
-                  </span>
-                  <span
-                    className="text-sidebar-foreground hidden size-9 items-center justify-center rounded-md group-data-[collapsible=icon]:flex"
-                    aria-hidden
-                  >
-                    <HugeiconsIcon icon={Building03Icon} className="size-5" />
-                  </span>
-                </Link>
-              ) : (
-                <>
-                  {showBrandLogo && (
-                    <Link
-                      href={siteLogoHref}
-                      aria-label={tCommon('appName')}
-                      className={cn(
-                        'flex w-full items-center gap-2 px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
-                        'h-full',
-                      )}
-                    >
-                      <span className="group-data-[collapsible=icon]:hidden">
-                        <SiteLogo
-                          href={null}
-                          variant="default"
-                          size="sm"
-                          logoSrc="/icons/logo.png"
-                          darkLogoSrc="/icons/logo-dark.png"
-                          markClassName="group-data-[collapsible=icon]:!size-9"
-                        />
-                      </span>
-                      <span
-                        className="text-sidebar-foreground hidden size-9 items-center justify-center rounded-md group-data-[collapsible=icon]:flex"
-                        aria-hidden
-                      >
-                        <HugeiconsIcon icon={Building03Icon} className="size-5" />
-                      </span>
-                    </Link>
-                  )}
-                </>
+                  </Link>
+                )
               )}
               {showOrgSwitcher && !isAdminRoute && !isMeRoute && !isOrganizationDirectory && (
                 <SidebarMenu className="h-full w-full">
-                  <SidebarMenuItem className="flex h-full items-center justify-center">
+                  <SidebarMenuItem className="h-full">
                     <OrganizationSwitcher
                       variant={!isMobile && state === 'collapsed' ? 'minimal' : 'default'}
                     />
@@ -2250,110 +1618,13 @@ export function AppSidebar({
             </SidebarHeader>
           )}
 
-          {!showSidebarHeader && showContentHeader && (
-            <div aria-hidden="true" className="h-14 shrink-0" />
-          )}
-
           {/* ════════════════════════════════════════════════════════════
            *  CONTENT — Nav sections + secondary
            * ════════════════════════════════════════════════════════════ */}
-          <div className="flex min-h-0 flex-1">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <SidebarScrollContent>
-                {isMobile && activeGroup ? (
-                  <>
-                    <header className="border-sidebar-border bg-sidebar sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b px-2.5">
-                      <button
-                        type="button"
-                        aria-label={tCommon('actions.back')}
-                        onClick={() =>
-                          updateGroupPath(
-                            resolvedGroupIds.length > 1 ? resolvedGroupIds.slice(0, -1) : null,
-                          )
-                        }
-                        className="hover:bg-sidebar-accent focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2"
-                      >
-                        <HugeiconsIcon
-                          icon={ArrowLeft01Icon}
-                          className={cn('size-4', isRtl && 'rotate-180')}
-                          aria-hidden
-                        />
-                      </button>
-                      <h2 className="min-w-0 truncate text-sm font-semibold">{activeGroupTitle}</h2>
-                    </header>
-                    <SidebarGroup className="py-1">
-                      <SidebarGroupContent>{activeGroupContent}</SidebarGroupContent>
-                    </SidebarGroup>
-                  </>
-                ) : (
-                  sections.map((section, i) => (
-                    <div key={section.labelTranslationKey ?? section.label ?? `section-${i}`}>
-                      {i > 0 && <SidebarSeparator className="mx-3 my-1 opacity-70" />}
-                      <SidebarGroup className="py-1">
-                        <SidebarGroupContent>
-                          <NavigationMenu
-                            items={section.items}
-                            orgId={orgId}
-                            groupPath={resolvedGroupIds}
-                            onOpenGroup={openTopLevelGroup}
-                          />
-                        </SidebarGroupContent>
-                      </SidebarGroup>
-                    </div>
-                  ))
-                )}
-              </SidebarScrollContent>
-            </div>
-          </div>
-
-          {/* ════════════════════════════════════════════════════════════
-           *  FOOTER — User menu
-           * ════════════════════════════════════════════════════════════ */}
-          {showUserMenu && (
-            <SidebarFooter className="border-t-sidebar-border border-t">
-              {/* Nav secondaire (mt-auto pour coller en bas) */}
-              {showSecondaryNav &&
-                secondary.length > 0 &&
-                !desktopSubnavOpen &&
-                !(isMobile && activeGroup) && (
-                  <SidebarGroup className="mt-auto px-0 py-0.5">
-                    <SidebarGroupContent>
-                      <NavigationMenu
-                        items={secondary}
-                        orgId={orgId}
-                        groupPath={resolvedGroupIds}
-                        onOpenGroup={openTopLevelGroup}
-                      />
-                    </SidebarGroupContent>
-                  </SidebarGroup>
-                )}
-              <UserMenu
-                variant={state === 'collapsed' ? 'compact' : 'default'}
-                size="md"
-                side={isMobile ? 'top' : 'right'}
-                align={isMobile ? 'start' : 'end'}
-                className="hover:text-foreground p-0! hover:bg-transparent"
-              />
-            </SidebarFooter>
-          )}
-        </div>
-        {!isMobile && state !== 'collapsed' && (
-          <AnimatePresence initial={false}>
-            {activeGroup && (
-              <motion.aside
-                key="sidebar-subnavigation"
-                aria-label={activeGroupTitle}
-                className="bg-sidebar border-l! rounded-none! text-sidebar-foreground -z-1000 pointer-events-auto relative mt-14 flex min-h-0 w-0 min-w-0 shrink-0 flex-col overflow-hidden"
-                style={{
-                  marginTop: subnavTopOffset,
-                  height: `calc(100% - ${subnavTopOffset})`,
-                }}
-                initial={{ width: 0 }}
-                animate={{ width: subnavPanelWidth }}
-                exit={{ width: 0 }}
-                transition={{ duration: animationDuration, ease: 'linear' }}
-              >
-                <header className="flex h-12 shrink-0 items-center gap-2 border-b px-1">
+          <SidebarScrollContent>
+            {isMobile && activeGroup ? (
+              <>
+                <header className="border-sidebar-border bg-sidebar sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b px-2.5">
                   <button
                     type="button"
                     aria-label={tCommon('actions.back')}
@@ -2372,25 +1643,126 @@ export function AppSidebar({
                   </button>
                   <h2 className="min-w-0 truncate text-sm font-semibold">{activeGroupTitle}</h2>
                 </header>
-                <SidebarScrollContent>
+                <SidebarGroup className="py-1">
+                  <SidebarGroupContent>
+                    <NavigationMenu
+                      items={activeGroup.items}
+                      orgId={orgId}
+                      groupPath={resolvedGroupIds}
+                      onOpenGroup={openNestedGroup}
+                    />
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              </>
+            ) : (
+              sections.map((section, i) => (
+                <div key={section.labelTranslationKey ?? section.label ?? `section-${i}`}>
+                  {i > 0 && <SidebarSeparator className="mx-3 my-1 opacity-70" />}
                   <SidebarGroup className="py-1">
-                    <SidebarGroupContent>{activeGroupContent}</SidebarGroupContent>
+                    <SidebarGroupContent>
+                      <NavigationMenu
+                        items={section.items}
+                        orgId={orgId}
+                        groupPath={resolvedGroupIds}
+                        onOpenGroup={openTopLevelGroup}
+                      />
+                    </SidebarGroupContent>
                   </SidebarGroup>
-                </SidebarScrollContent>
-                {showUserMenu && showSecondaryNav && secondary.length > 0 && (
-                  <div className="border-t p-2">
-                    <SidebarGroup className="px-0 py-0.5">
-                      <SidebarGroupContent>
-                        <NavigationMenu
-                          items={secondary}
-                          orgId={orgId}
-                          groupPath={resolvedGroupIds}
-                          onOpenGroup={openTopLevelGroup}
-                        />
-                      </SidebarGroupContent>
-                    </SidebarGroup>
-                  </div>
+                </div>
+              ))
+            )}
+          </SidebarScrollContent>
+
+          {/* ════════════════════════════════════════════════════════════
+           *  FOOTER — User menu
+           * ════════════════════════════════════════════════════════════ */}
+          {showUserMenu && (
+            <SidebarFooter className="border-t-sidebar-border border-t p-2">
+              {/* Nav secondaire (mt-auto pour coller en bas) */}
+              {showSecondaryNav && secondary.length > 0 && !(isMobile && activeGroup) && (
+                <SidebarGroup className="mt-auto px-0 py-0.5">
+                  <SidebarGroupContent>
+                    <NavigationMenu
+                      items={secondary}
+                      orgId={orgId}
+                      groupPath={resolvedGroupIds}
+                      onOpenGroup={openTopLevelGroup}
+                    />
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              )}
+              <UserMenu
+                variant={state === 'collapsed' ? 'compact' : 'default'}
+                size="md"
+                side={isMobile ? 'top' : 'right'}
+                align={isMobile ? 'start' : 'end'}
+                className="bg-background/30 hover:bg-background hover:text-foreground rounded-full"
+              />
+            </SidebarFooter>
+          )}
+        </div>
+        {!isMobile && state !== 'collapsed' && (
+          <AnimatePresence
+            initial={false}
+            onExitComplete={() => {
+              setExtensionExiting(false);
+            }}
+          >
+            {activeGroup && (
+              <motion.aside
+                key="sidebar-subnavigation"
+                aria-label={activeGroupTitle}
+                className={cn(
+                  'bg-sidebar text-sidebar-foreground border-sidebar-border w-(--sidebar-width) relative z-0 flex shrink-0 flex-col overflow-hidden border-s',
+                  showContentHeader || showSidebarHeader ? 'mt-14 h-[calc(100%-3.5rem)]' : 'h-full',
                 )}
+                initial={{ x: prefersReducedMotion ? 0 : isRtl ? 20 : -20 }}
+                animate={{ x: 0 }}
+                exit={{ x: prefersReducedMotion ? 0 : isRtl ? 20 : -20 }}
+                transition={{ duration: animationDuration, ease: 'easeOut' }}
+              >
+                <header className="border-sidebar-border flex h-12 shrink-0 items-center gap-2 border-b px-2.5">
+                  <button
+                    type="button"
+                    aria-label={tCommon('actions.back')}
+                    onClick={() =>
+                      updateGroupPath(
+                        resolvedGroupIds.length > 1 ? resolvedGroupIds.slice(0, -1) : null,
+                      )
+                    }
+                    className="hover:bg-sidebar-accent focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2"
+                  >
+                    <HugeiconsIcon
+                      icon={ArrowLeft01Icon}
+                      className={cn('size-4', isRtl && 'rotate-180')}
+                      aria-hidden
+                    />
+                  </button>
+                  <h2 className="min-w-0 truncate text-sm font-semibold">{activeGroupTitle}</h2>
+                </header>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={resolvedGroupIds.join('/')}
+                    className="flex min-h-0 flex-1 flex-col"
+                    initial={{ x: prefersReducedMotion ? 0 : isRtl ? -12 : 12 }}
+                    animate={{ x: 0 }}
+                    exit={{ x: prefersReducedMotion ? 0 : isRtl ? 12 : -12 }}
+                    transition={{ duration: animationDuration, ease: 'easeOut' }}
+                  >
+                    <SidebarScrollContent>
+                      <SidebarGroup className="py-1">
+                        <SidebarGroupContent>
+                          <NavigationMenu
+                            items={activeGroup.items}
+                            orgId={orgId}
+                            groupPath={resolvedGroupIds}
+                            onOpenGroup={openNestedGroup}
+                          />
+                        </SidebarGroupContent>
+                      </SidebarGroup>
+                    </SidebarScrollContent>
+                  </motion.div>
+                </AnimatePresence>
               </motion.aside>
             )}
           </AnimatePresence>

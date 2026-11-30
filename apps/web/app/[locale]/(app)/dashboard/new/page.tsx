@@ -1,6 +1,8 @@
 import type { Locale } from '@/i18n/routing';
 import { CreateOrganizationFlow } from '@/features/organizations/flows/create-organization-flow';
 import { OrganizationCreationSuccess } from '@/features/organizations/flows/organization-creation-success';
+import { redirect } from '@/i18n/navigation';
+import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
 import { requireSession } from '@/lib/auth/session';
 
 export default async function NewOrganizationPage({
@@ -17,6 +19,10 @@ export default async function NewOrganizationPage({
   }>;
 }) {
   const [{ locale }, query] = await Promise.all([params, searchParams]);
+  if (isMockAuthEnabled()) {
+    redirect({ href: `/o/${MOCK_ORGANIZATION_ID}/dashboard`, locale: locale as Locale });
+  }
+
   const session = await requireSession(locale as Locale);
   const createdOrganization =
     query.success === '1' && query.organizationId

@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 
+import { DemoTreasuryOverview } from '@/components/treasury/demo-treasury';
 import { ModuleIndex } from '@/components/layout/module-index';
+import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
 import { orgPaths } from '@/lib/constants/routes';
 
 export default async function TreasuryPage({
@@ -9,6 +11,10 @@ export default async function TreasuryPage({
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
+  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+    return <DemoTreasuryOverview organizationId={organizationId} />;
+  }
+
   const org = orgPaths(organizationId);
   const t = await getTranslations('navigation.sidebar');
 

@@ -1,32 +1,20 @@
-/**
- * Rôle : Mon profil : full_name, email, téléphone, locale, statut MFA. Sections : Identité (édition), Consentements (lecture), Sessions actives (lien), MFA (lien). Charge via /v1/me + /v1/me/sessions + /v1/me/mfa-factors.
- *
- * Dépend de :
- *   - apps/web/features/auth/api/api.ts
- *
- * Ressources DB touchées : users, user_sessions, mfa_factors
- *
- * À implémenter :
- *   - export default async function ProfilePage()
- *
- * À respecter :
- *   - Server Component — lecture seule.
- *   - Édition via Server Action ou formulaire client léger.
- *   - Ne jamais afficher password_hash, tokens, ni IP complète.
- *
- * Migrations d'origine : 0002_identity, 0019_channels_security
- */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
-export default async function ListPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
-}) {
-  await searchParams;
+import { DemoUserProfilePage } from '@/components/auth/demo-user-security';
+import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
+import { requireSession } from '@/lib/auth/session';
+
+export default async function ProfilePage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  if (isMockAuthEnabled()) {
+    const session = await requireSession(locale);
+    return <DemoUserProfilePage user={session.user} />;
+  }
+
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">profile</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
+    <main className="mx-auto max-w-5xl p-8">
+      <h1 className="text-2xl font-semibold">Profil utilisateur</h1>
+      <p className="text-muted-foreground mt-2 text-sm">
+        Les informations du profil seront chargees depuis votre compte.
+      </p>
     </main>
   );
 }

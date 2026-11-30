@@ -26,6 +26,7 @@
  */
 
 import { OrganizationDashboardLoader } from '@/features/me/organizations/organization-dashboard';
+import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -46,5 +47,10 @@ export default async function DashboardOrganizationsPage({
   }>;
 }) {
   const { portalError } = await searchParams;
-  return <OrganizationDashboardLoader portalAccessError={portalError === 'unavailable'} />;
+  return (
+    <OrganizationDashboardLoader
+      portalAccessError={portalError === 'unavailable'}
+      mockMode={isMockAuthEnabled()}
+    />
+  );
 }

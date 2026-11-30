@@ -1,7 +1,13 @@
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
+import { DemoSessionsPage } from '@/components/auth/demo-user-security';
+import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
 
 export default function SessionsPage() {
+  if (isMockAuthEnabled()) {
+    return <DemoSessionsPage />;
+  }
+
   return (
     <PageContainer size="default">
       <PageHeader
