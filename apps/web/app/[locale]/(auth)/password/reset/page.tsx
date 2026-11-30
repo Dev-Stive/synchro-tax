@@ -1,7 +1,7 @@
 /**
  * Rôle : Page étape 2 du password-reset (`/password/reset`) — saisie
- * du code OTP reçu à l'étape 1. Server Component — vérifie la
- * session, redirige si connecté, rend `<VerifyResetCodeFlow>` DANS
+ * du code OTP reçu à l'étape 1. Server Component — rend
+ * `<VerifyResetCodeFlow>` DANS
  * `<AuthSplitLayout variant="reset">`.
  *
  * **Metadata** — générée par `generateAuthMetadata({ locale, page:
@@ -17,10 +17,8 @@
  *    lire `searchParams` — ça dupliquerait la logique et forcerait
  *    un `<Suspense>` page-level inutile.
  *
- * ⚠️ **Session déjà active → redirect `/{locale}`** — un utilisateur
- *    connecté qui arrive sur `/password/reset` (via lien email
- *    périmé, retour arrière) n'a rien à faire ici. Il connaît son
- *    mot de passe. Redirect propre évite la confusion.
+ * ⚠️ **Session déjà active** — détectée côté client après le rendu
+ *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
  * ⚠️ **Back button `← Retour`** — `backHref="/password/forgot"`
  *    fourni au split → l'utilisateur peut revenir à l'étape 1 s'il
@@ -30,9 +28,9 @@
  *    2 pages partagent le même contexte visuel « reset password »).
  *    Le carousel affiche les mêmes témoignages (sécurité, rapidité).
  *
- * ⚠️ **Pas de lookup d'organisation** — le reset password est
- *    global à l'utilisateur (pas org-scoped). Pas de branding org
- *    dans le header, pas de `?org=` à lire.
+ * ⚠️ **`?org=` facultatif** — la réinitialisation reste liée au
+ *    compte utilisateur, mais le slug du portail est conservé dans
+ *    la navigation de retour.
  *
  * ⚠️ **Pas de guard `sessionStorage`** — l'étape 2 émet le
  *    `resetToken` en `sessionStorage` (kind `'password-reset-token'`),
@@ -42,7 +40,7 @@
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- * - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ * - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -55,11 +53,10 @@
  */
 
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { VerifyResetCodeFlow } from '@/features/auth/flows/verify-reset-code-flow';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -70,13 +67,14 @@ import type { Locale } from '@/i18n/routing';
 /**
  * Props des fonctions Next.js de cette page.
  *
- * ⚠️ **Pas de `searchParams`** — le flow enfant lit `?email=` /
- *    `?phone=` via son propre `useSearchParams()`. La page n'a
- *    aucun query param à parser.
+ * ⚠️ **La page lit uniquement `?org=`** — le flow enfant lit
+ *    `?email=` et `?phone=` via son propre `useSearchParams()`.
  */
 interface PageProps {
   /** `{ locale }` — segment `[locale]` de l'URL. */
   params: Promise<{ locale: string }>;
+  /** Slug du portail propagé sur le parcours de récupération. */
+  searchParams: Promise<{ org?: string }>;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -103,23 +101,28 @@ export async function generateMetadata({
 // PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
-export default async function ResetPasswordPage({ params }: PageProps) {
+export default async function ResetPasswordPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-
-  // ── Session déjà active → redirect (reset inutile) ────────────────
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
+  const { org } = await searchParams;
 
   // ── Rendu ─────────────────────────────────────────────────────────
   //
   // ⚠️ **`?email=` / `?phone=` lus par le flow** — `VerifyResetCodeFlow`
   //    fait son propre `useSearchParams()` (dans son `<Suspense>`).
   //    La page ne passe AUCUNE prop.
+  const { organization, unavailable } = org
+    ? await getAuthOrganizationLookup(org, locale as Locale)
+    : { organization: null, unavailable: false };
+
   return (
-    <AuthSplitLayout variant="reset" backHref="/password/forgot">
-      <VerifyResetCodeFlow />
+    <AuthSplitLayout
+      variant="reset"
+      organization={organization ?? undefined}
+      organizationSlug={org}
+      backendUnavailable={unavailable}
+      backHref="/password/forgot"
+    >
+      <VerifyResetCodeFlow organization={organization ?? undefined} />
     </AuthSplitLayout>
   );
 }

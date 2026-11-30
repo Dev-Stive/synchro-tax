@@ -1,18 +1,13 @@
 /**
  * Rôle : **Résolveur d'icône par nom** — convertit un identifiant
- * string (`'Building2'`, `'Users'`, `'BookOpen'`) en composant
- * hugeicons utilisable dans le JSX. Comble le fossé entre les
- * métadonnées string du catalogue (`PERMISSION_GROUPS[].icon`,
- * `ROLE_METADATA[].icon`, futurs `*_GROUPS[].icon`) et les composants
- * React du design system (hugeicons, pas lucide).
+ * string (`'Building2'`, `'Users'`, `'BookOpen'`) en icône Hugeicons
+ * utilisable dans le JSX, pour les interfaces pilotées par des métadonnées.
  *
  * **Pourquoi pas lucide ?** — le projet utilise
  * `@hugeicons/core-free-icons` **exclusivement** (décision
  * `packages/ui/components.json` → `"iconLibrary": "hugeicons"`).
- * Mais les catalogues de constantes (`PERMISSION_GROUPS`) ont été
- * rédigés avec les noms lucide (`Building2`, `Users`…) — plus
- * familiers, plus courts. Ce fichier est la **table de traduction**
- * entre les deux.
+ * Les noms canoniques sont conservés comme identifiants stables et associés
+ * aux icônes Hugeicons équivalentes dans cette table.
  *
  * **2 exports** :
  *
@@ -26,12 +21,11 @@
  *      on a besoin du composant brut (passer à `<HugeiconsIcon>` avec
  *      des props custom, tester, etc.).
  *
- * ⚠️ **Subset volontaire — 40 icônes** — le mapping couvre les 40
- *    noms réellement utilisés dans les catalogues (`PERMISSION_GROUPS`
- *    = 14, `ROLE_METADATA` = ~9, réservés futurs). Importer
- *    exhaustivement les ~1500 icônes hugeicons serait absurde
- *    (bundle de plusieurs Mo). Un nom inconnu tombe sur `CircleIcon`
- *    (visuellement neutre, jamais cassé).
+ * ⚠️ **Subset volontaire** — le mapping couvre les noms nécessaires aux
+ *    données et configurations de l’interface, dont tous les noms d'icône
+ *    du référentiel de catégories Marketplace. Importer exhaustivement les
+ *    ~1500 icônes hugeicons serait absurde (bundle de plusieurs Mo). Un nom
+ *    inconnu tombe sur `CircleIcon` (visuellement neutre, jamais cassé).
  *
  * ⚠️ **Mapping lucide → hugeicons** — les noms à GAUCHE sont les
  *    identifiants canoniques utilisés dans les catalogues. Ce sont
@@ -53,8 +47,7 @@
  * ⚠️ **`name` — case-sensitive** — `'Building2'` (avec `B` majuscule
  *    et `2` à la fin) ≠ `'building2'`. Le mapping est un
  *    `Record<string, IconSvgElement>` — une clé inconnue retourne
- *    `CircleIcon`. Tester les noms dans `PERMISSION_GROUPS` après
- *    ajout d'une nouvelle entrée.
+ *    `CircleIcon`. Tester les noms à leur source après ajout d’une entrée.
  *
  * Dépend de :
  *   - `@hugeicons/core-free-icons` (40 icônes statiques + `CircleIcon`)
@@ -62,38 +55,77 @@
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
- *   - `features/access-control/roles/role-form.tsx` —
- *     `<Icon name={group.icon} />` dans les accordéons de permissions
- *   - `features/access-control/roles/roles.columns.tsx` — badge
- *     compteur d'un rôle (icône du scope)
- *   - `components/layout/app-sidebar.tsx` — icônes des items de menu
- *     dynamiques (chargées depuis `navigation.ts`)
- *   - `features/*_/components/*-card.tsx` — icônes de KPI/config
- *   - Toute UI pilotée par données (`<Icon name={item.icon} />`)
+ *   - `components/common/metric-card.tsx` pour afficher l’icône d’une
+ *     métrique configurée par données;
+ *   - toute UI qui reçoit un identifiant d’icône sous forme de chaîne.
  *
- * Migrations d'origine :
- *   - `0011_row_level_security` (permissions — `PERMISSION_GROUPS`)
- *   - `0012_reference_data` (rôles — `ROLE_METADATA`)
+ * Migrations d'origine : aucune (résolution de présentation uniquement).
  */
 
 'use client';
 
 import {
   Agreement01Icon,
+  AppleIcon,
+  Baby01Icon,
   BankIcon,
+  BatteryChargingIcon,
+  BedIcon,
+  BeefIcon,
+  BlocksIcon,
+  Book01Icon,
   BookOpen01Icon,
+  BoxIcon,
+  Briefcase01Icon,
   Building03Icon,
+  Calendar03Icon,
+  Camera01Icon,
+  Car01Icon,
+  ChefHatIcon,
+  CheckmarkCircle02Icon,
   CircleIcon,
+  Clock01Icon,
+  CloudDownloadIcon,
   CreditCardIcon,
+  CroissantIcon,
+  CupSodaIcon,
   CrownIcon,
+  DumbbellIcon,
+  DropletIcon,
+  FileDownIcon,
   File02Icon,
+  FishIcon,
+  FlameIcon,
+  FootprintsIcon,
+  GamepadIcon,
+  HammerIcon,
+  HeadphonesIcon,
   Invoice03Icon,
+  LaptopIcon,
+  Lamp01Icon,
+  MusicIcon,
+  Package01Icon,
+  PaletteIcon,
+  PenToolIcon,
   Plug02Icon,
+  RepeatIcon,
+  ScissorsIcon,
   SentIcon,
+  ShirtIcon,
   Shield01Icon,
+  SmartPhone01Icon,
+  SofaIcon,
+  SparklesIcon,
+  Sun01Icon,
   StoreIcon,
+  TabletIcon,
+  Tag01Icon,
+  TrophyIcon,
+  UtensilsIcon,
   UserMultiple02Icon,
   Wallet02Icon,
+  WatchIcon,
+  WrenchIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 
@@ -118,21 +150,71 @@ export interface IconProps {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// MAPPING LUCIDE-STYLE → HUGICONS
+// REGISTRE DES ICÔNES HUGICONS
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Table de résolution `nom canonique (lucide-style) → composant hugeicons`.
+ * Table de résolution `nom local → icône Hugeicons`.
  *
  * ⚠️ **Volontairement un `Record<string, IconSvgElement>`** — pas de
- *    typage strict sur les clés. Un nouveau nom ajouté à
- *    `PERMISSION_GROUPS` sans entrée ici retourne `CircleIcon`
- *    (fallback safe).
+ *    typage strict sur les clés. Un nom absent retourne `CircleIcon`.
  *
  * ⚠️ **Ordre alphabétique** — facilite les ajouts et la revue.
  */
 const ICON_RESOLUTION: Record<string, IconSvgElement> = {
-  // ── Catalogue PERMISSION_GROUPS (14 entrées) ───────────────────────
+  // ── Noms stockés dans `product_categories.icon_name` ──────────────
+  apple: AppleIcon,
+  baby: Baby01Icon,
+  'battery-charging': BatteryChargingIcon,
+  bed: BedIcon,
+  beef: BeefIcon,
+  blocks: BlocksIcon,
+  book: Book01Icon,
+  'book-open': BookOpen01Icon,
+  box: BoxIcon,
+  briefcase: Briefcase01Icon,
+  calendar: Calendar03Icon,
+  camera: Camera01Icon,
+  car: Car01Icon,
+  'check-circle': CheckmarkCircle02Icon,
+  'chef-hat': ChefHatIcon,
+  clock: Clock01Icon,
+  'cloud-download': CloudDownloadIcon,
+  croissant: CroissantIcon,
+  'cup-soda': CupSodaIcon,
+  dumbbell: DumbbellIcon,
+  droplet: DropletIcon,
+  'file-down': FileDownIcon,
+  fish: FishIcon,
+  flame: FlameIcon,
+  footprints: FootprintsIcon,
+  'gamepad-2': GamepadIcon,
+  hammer: HammerIcon,
+  headphones: HeadphonesIcon,
+  laptop: LaptopIcon,
+  lamp: Lamp01Icon,
+  music: MusicIcon,
+  package: Package01Icon,
+  palette: PaletteIcon,
+  'pen-tool': PenToolIcon,
+  plug: Plug02Icon,
+  repeat: RepeatIcon,
+  scissors: ScissorsIcon,
+  shirt: ShirtIcon,
+  smartphone: SmartPhone01Icon,
+  sofa: SofaIcon,
+  sparkles: SparklesIcon,
+  sun: Sun01Icon,
+  tablet: TabletIcon,
+  tag: Tag01Icon,
+  trophy: TrophyIcon,
+  utensils: UtensilsIcon,
+  watch: WatchIcon,
+  wrench: WrenchIcon,
+  shield: Shield01Icon,
+  crown: CrownIcon,
+
+  // ── Icônes sémantiques ─────────────────────────────────────────────
   BookOpen: BookOpen01Icon,
   Building2: Building03Icon,
   CreditCard: CreditCardIcon,
@@ -188,7 +270,7 @@ const ICON_RESOLUTION: Record<string, IconSvgElement> = {
  * Retourne le composant hugeicons correspondant à `name`.
  *
  * ⚠️ **Fallback `CircleIcon`** — un nom inconnu retourne un cercle
- *    neutre, jamais `undefined` (pas de crash runtime).
+ *    neutre, jamais `undefined`.
  *
  * @param name - Nom canonique (`'Building2'`, `'Users'`…).
  * @returns Composant hugeicons (ou `CircleIcon`).
@@ -213,7 +295,7 @@ export function resolveIcon(name: string): IconSvgElement {
  * ⚠️ **Taille par défaut `16`** — cohérent avec les icônes shadcn
  *    (`size-4`). Passer `size={20}` pour un rendu `size-5`, etc.
  *
- * @example Icône décorative (accordéon de permissions)
+ * @example Icône décorative (carte de métrique)
  *   ```tsx
  *   <Icon name={group.icon} className="text-muted-foreground" />
  *   ```

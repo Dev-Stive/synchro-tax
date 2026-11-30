@@ -166,7 +166,7 @@ import { InvitationsService } from './invitations.service';
  * Toutes les routes sont org-scoped (`:organizationId` dans le path)
  * et protégées par les 3 guards globaux.
  */
-@ApiTags('invitations')
+@ApiTags('organizations/invitations')
 @ApiCookieAuth('sessionCookie')
 @Controller('organizations/:organizationId/invitations')
 export class InvitationsController {

@@ -53,7 +53,7 @@ import type { AppConfiguration } from '../../../config/configuration';
 import type { TenantContext } from '../../../database/tenant-context';
 import type { PreviewInvitationResponseDto } from '../invitations/invitations.dto';
 import { InvitationsRepository } from '../invitations/invitations.repository';
-import { OrganizationsRepository } from '../organizations/organizations.repository';
+import { OrganizationsRepository } from '../organizations.repository';
 
 @Injectable()
 export class PreviewInvitationUseCase {

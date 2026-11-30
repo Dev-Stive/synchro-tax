@@ -80,6 +80,7 @@ import { requireSession } from '@/lib/auth/session';
 import { AuthProvider } from '@/providers/auth-provider';
 import { RefreshMount } from './refresh-mount';
 import { ConfirmLoginMethod } from '@/components/auth/confirm-login-method';
+import { ForeignResourceOverlay } from '@/components/layout/resource-overlay/foreign-resource-overlay';
 
 /**
  * Layout racine du segment authentifié.
@@ -119,7 +120,12 @@ async function AuthenticatedAppLayout({
     <AuthProvider initialSession={session}>
       <RefreshMount />
       <ConfirmLoginMethod sessionKey={session?.user.id ?? null} />
-      <AppShell>{children}</AppShell>
+      <AppShell>
+        {children}
+        <Suspense fallback={null}>
+          <ForeignResourceOverlay />
+        </Suspense>
+      </AppShell>
     </AuthProvider>
   );
 }

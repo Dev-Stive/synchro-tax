@@ -1,32 +1,30 @@
 /**
  * Rôle : Contrôleur HTTP du **référentiel GLOBAL des types de produits**
- * (marketplace). **2 endpoints READ-ONLY** sous
+ * (marketplace). Lecture publique et mutations plateforme sous
  * `/v1/marketplace/product-types/*` (préfixe `v1` posé par `main.ts`) :
  *
  *    | Verbe | Route                                              | Méthode service  | Auth         | Code HTTP |
  *    |---|---|---|---|---|
  *    | `GET`   | `/v1/marketplace/product-types`                   | `list`           | `@Public()`  | 200       |
  *    | `GET`   | `/v1/marketplace/product-types/:code`             | `findByCode`     | `@Public()`  | 200       |
+ *    | `POST`  | `/v1/marketplace/product-types`                   | `create`         | plateforme  | 201       |
+ *    | `PATCH` | `/v1/marketplace/product-types/:code`             | `update`         | plateforme  | 200       |
+ *    | `DELETE`| `/v1/marketplace/product-types/:code`             | `softDisable`    | plateforme  | 200       |
  *
  * ⚠️ **Table PLATEFORME GLOBALE — PAS org-scoped** — `product_types`
- *    est un référentiel seedé (migration `0018_commerce_payroll`, 28
- *    rows stables). **Aucune RLS tenant.** Les endpoints sont
- *    `@Public()` — aucune session requise, aucune permission. Un
- *    visiteur anonyme (formulaire de recherche, preview marketplace)
- *    peut lister les types disponibles pour construire ses filtres.
+ *    est partagée entre les organisations. La lecture reste publique;
+ *    les mutations sont protégées par `PlatformRoleGuard` et
+ *    `platform.manage_marketplace`.
  *
- * ⚠️ **Service READ-ONLY** — `REVOKE INSERT, UPDATE, DELETE ON
- *    product_types FROM guc_app` (migration 0021). Aucun endpoint
- *    `POST` / `PATCH` / `DELETE`. Les ajouts/modifications passent
- *    EXCLUSIVEMENT par migration SQL dédiée
- *    (`00XX_product_types_<slug>.sql`). Anti-régression testée dans
- *    la spec (le controller n'expose pas d'écriture).
+ * ⚠️ **Désactivation logique** — DELETE met `is_active` à false et
+ *    conserve les articles référencés. PATCH avec `isActive: true`
+ *    réactive la ligne. Le code primaire n'est jamais modifiable.
+ *    Les définitions d'attribut sont configurées séparément par scope,
+ *    puis associées par `PlatformProductTypeAttributeLinksController`.
  *
- * ⚠️ **Pas de `@RequirePermission`** — table globale, endpoints
- *    publics. Un `@RequirePermission` sur un `@Public()` serait
- *    incohérent (aucun `membershipId` en session → guard no-op →
- *    sécurité fantôme). Les tests anti-régression vérifient qu'aucune
- *    méthode n'a de `@RequirePermission`.
+ * ⚠️ **Permissions par méthode** — GET est public et n'a aucune
+ *    permission. POST/PATCH/DELETE exigent le rôle plateforme et
+ *    `platform.manage_marketplace`.
  *
  * ⚠️ **Pas de `ParseUUIDPipe` sur `:code`** — `code` est un identifiant
  *    lisible (`tshirt`, `sneaker`, `sac-a-main`) en snake_case,
@@ -44,9 +42,8 @@
  *    (aucune propriété `organizationId` singulière à retirer dans le
  *    cas présent — la table est globale, la valeur est ignorée).
  *
- * ⚠️ **Pagination simple `limit` + `offset`** — PAS de curseur keyset
- *    (la table a 28 rows stables, pas de mutation concurrente). Le
- *    service retourne `{ items, total, limit, offset }` — `total` est
+ * ⚠️ **Pagination simple `limit` + `offset`** — PAS de curseur keyset.
+ *    Le service retourne `{ items, total, limit, offset }` — `total` est
  *    calculé côté repo (COUNT parallèle au SELECT paginé), `limit` et
  *    `offset` sont renvoyés en **echo** pour que le client calcule le
  *    nombre de pages.
@@ -66,10 +63,9 @@
  *    service distingue `undefined → true` (défaut) d'une valeur
  *    explicite (`false` respecté).
  *
- * ⚠️ **Guards globaux** — `SessionGuard` + `OrganizationGuard` +
- *    `PermissionsGuard` sont `APP_GUARD` mais **no-op** sur les routes
- *    `@Public()` (le `PublicGuard` les skippe). Le `RequestContext`
- *    injecté a `userId: null` + `organizationIds: []`.
+ * ⚠️ **Guards globaux** — les guards globaux ignorent les GET publics.
+ *    Les mutations ajoutent `PlatformRoleGuard`; `PermissionsGuard`
+ *    valide ensuite l'autorisation de gestion Marketplace.
  *
  * ⚠️ **Pas de collision de routes** —
  *    - `GET /product-types` (2 segments après marketplace) — distinct
@@ -77,12 +73,11 @@
  *    - Distinct de `GET /categories/:id` (base différente).
  *    - NestJS matche par préfixe de contrôleur — aucun conflit.
  *
- * ⚠️ **Pas de `@HttpCode` explicite** — les deux routes sont `GET` et
- *    retournent 200 par défaut (aucune création, aucun `void`).
+ * ⚠️ **Réponses de mutation** — POST retourne 201; PATCH et DELETE
+ *    logique retournent 200 avec la ligne modifiée.
  *
  * Dépend de :
- *   - `./product-types.service.ts` (`ProductTypesService`, 2 méthodes
- *     read-only)
+ *   - `./product-types.service.ts` (`ProductTypesService`)
  *   - `./product-types.dto.ts` (schémas Zod + classes OpenAPI + types)
  *   - `../../../common/decorators/current-context.decorator.ts`
  *     (`CurrentContext`, `RequestContext`)
@@ -91,13 +86,25 @@
  *
  * Ressources DB touchées : `product_types` (via service → repo).
  *
- * Migrations d'origine :
- *   - `0018_commerce_payroll` (create + seed 28 types)
- *   - `0021_rls_supabase_hardening` (REVOKE INSERT/UPDATE/DELETE)
+ * Migrations concernées :
+ *   - `0018_commerce_payroll` (création et seed initial)
+ *   - `0021_rls_supabase_hardening` (privilèges initiaux en lecture seule)
+ *   - `0044_product_types_admin_crud` (écritures plateforme)
  */
 
-import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBody,
   ApiCookieAuth,
   ApiOperation,
   ApiParam,
@@ -111,13 +118,21 @@ import {
   type RequestContext,
 } from '../../../common/decorators/current-context.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
+import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
+  CreateProductTypeBodyDto,
+  CreateProductTypeSchema,
   ListProductTypesQueryDto,
   ListProductTypesQuerySchema,
   ListProductTypesResponseDto,
   ProductTypeResponse,
+  UpdateProductTypeBodyDto,
+  UpdateProductTypeSchema,
+  type CreateProductTypeDto,
   type ListProductTypesQuery,
+  type UpdateProductTypeDto,
 } from './product-types.dto';
 import { ProductTypesService } from './product-types.service';
 
@@ -128,13 +143,8 @@ import { ProductTypesService } from './product-types.service';
 /**
  * Contrôleur HTTP du référentiel global des types de produits.
  *
- * ⚠️ **READ-ONLY** — seules 2 méthodes exposées (`list`, `findByCode`).
- *    Aucune écriture (le `REVOKE` DB le garantit en dernier rempart,
- *    la spec anti-régression vérifie côté API).
- *
- * ⚠️ **Les deux routes sont `@Public()`** — pas de session, pas de
- *    permission. Le `RequestContext` injecté est anonyme
- *    (`userId: null`, `organizationIds: []`).
+ * Les lectures sont publiques; les mutations exigent le rôle plateforme
+ * et `platform.manage_marketplace`.
  */
 @ApiTags('marketplace/product-types')
 @ApiCookieAuth('sessionCookie')
@@ -149,10 +159,9 @@ export class ProductTypesController {
   /**
    * Liste paginée des types de produits (référentiel global).
    *
-   * ⚠️ **Pagination simple `limit` + `offset`** — 28 rows stables
-   *    (seed migration 0018). Tri déterministe `(sort_order ASC,
-   *    code ASC)`. Le client peut paginer sans curseur : l'offset est
-   *    fiable (table read-only, pas de mutation concurrente).
+   * ⚠️ **Pagination simple `limit` + `offset`** — tri déterministe
+   *    `(sort_order ASC, code ASC)`. Les codes restent immuables;
+   *    les nouveaux types n'altèrent pas les identifiants existants.
    *
    * ⚠️ **`isActive` default `true` appliqué par le SERVICE** —
    *    `GET /product-types` (sans query) retourne **uniquement les
@@ -174,15 +183,15 @@ export class ProductTypesController {
    * @param query Filtres + pagination (validés par
    *              `ListProductTypesQuerySchema`)
    * @returns     `{ items, total, limit, offset }` — projection
-   *              `ProductTypeResponse` (8 champs)
+   *              `ProductTypeResponse`
    */
   @Get()
   @Public()
   @ApiOperation({
     summary: 'Lister les types de produits (référentiel global)',
     description:
-      'Retourne les types de produits disponibles (28 rows stables, ' +
-      'seed migration 0018). Pagination simple `limit` + `offset`. ' +
+      'Retourne les types de produits disponibles du référentiel global. ' +
+      'Pagination simple `limit` + `offset`. ' +
       'Tri déterministe `(sort_order ASC, code ASC)`. `isActive` ' +
       'absent → actifs seulement (default applicatif). Aucune ' +
       'authentification requise.',
@@ -226,7 +235,7 @@ export class ProductTypesController {
    *
    * @param ctx  Contexte tenant anonyme (`@Public()`)
    * @param code Code snake_case du type (`tshirt`, `sneaker`, etc.)
-   * @returns    Le DTO complet (8 champs)
+   * @returns    Le DTO complet
    *
    * @throws NotFoundException (404, `product_types.not_found`) si le
    *         code est inconnu (jamais seedé ou supprimé par migration)
@@ -260,5 +269,113 @@ export class ProductTypesController {
     @Param('code') code: string,
   ): Promise<ProductTypeResponse> {
     return this.svc.findByCode(ctx, code);
+  }
+
+  /**
+   * Crée un type dans le référentiel global.
+   *
+   * Le code devient une clé primaire référencée par les articles et reste
+   * immuable. Les associations d'attributs se configurent séparément.
+   *
+   * @param ctx Contexte de l'administrateur plateforme
+   * @param body Champs validés par `CreateProductTypeSchema`
+   * @returns Le type créé, associations d'attributs initialement vides
+   */
+  @Post()
+  @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_marketplace')
+  @ApiOperation({
+    summary: 'Créer un type de produit global',
+    description:
+      'Crée un type dans le référentiel partagé. Réservé aux administrateurs ' +
+      'plateforme avec la permission `platform.manage_marketplace`.',
+  })
+  @ApiBody({ type: CreateProductTypeBodyDto })
+  @ApiResponse({ status: 201, type: ProductTypeResponse })
+  @ApiResponse({ status: 400, description: 'Body invalide' })
+  @ApiResponse({ status: 409, description: 'Code déjà utilisé' })
+  @ApiResponse({ status: 403, description: 'Permission plateforme requise' })
+  async create(
+    @CurrentContext() ctx: RequestContext,
+    @Body(new ZodValidationPipe(CreateProductTypeSchema))
+    body: CreateProductTypeDto,
+  ): Promise<ProductTypeResponse> {
+    return this.svc.create(ctx, body);
+  }
+
+  /**
+   * Met à jour partiellement un type sans modifier son code.
+   *
+   * Changer le scope déclenche le nettoyage des associations d'attributs
+   * qui appartiennent à l'ancien scope. Un body vide retourne l'état courant.
+   *
+   * @param ctx Contexte de l'administrateur plateforme
+   * @param code Code primaire immuable
+   * @param body Champs validés par `UpdateProductTypeSchema`
+   * @returns Le type modifié
+   * @throws NotFoundException (404, `product_types.not_found`) si absent
+   */
+  @Patch(':code')
+  @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_marketplace')
+  @ApiOperation({
+    summary: 'Modifier un type de produit global',
+    description:
+      'Met à jour les champs fournis. Le code est immuable; un changement ' +
+      'de scope retire les associations d’attributs de l’ancien scope.',
+  })
+  @ApiParam({
+    name: 'code',
+    description: 'Code primaire immuable',
+    example: 'coffee_beans',
+  })
+  @ApiBody({ type: UpdateProductTypeBodyDto })
+  @ApiResponse({ status: 200, type: ProductTypeResponse })
+  @ApiResponse({ status: 400, description: 'Body invalide' })
+  @ApiResponse({ status: 403, description: 'Permission plateforme requise' })
+  @ApiResponse({ status: 404, description: 'Code inconnu' })
+  async update(
+    @CurrentContext() ctx: RequestContext,
+    @Param('code') code: string,
+    @Body(new ZodValidationPipe(UpdateProductTypeSchema))
+    body: UpdateProductTypeDto,
+  ): Promise<ProductTypeResponse> {
+    return this.svc.update(ctx, code, body);
+  }
+
+  /**
+   * Désactive un type sans supprimer les articles historiques qui le
+   * référencent. PATCH avec `isActive: true` permet de le réactiver.
+   *
+   * @param ctx Contexte de l'administrateur plateforme
+   * @param code Code primaire immuable
+   * @returns Le type désactivé
+   * @throws NotFoundException (404) si le code est inconnu
+   * @throws ConflictException (409, `product_types.already_disabled`)
+   *         si le type est déjà inactif
+   */
+  @Delete(':code')
+  @UseGuards(PlatformRoleGuard)
+  @RequirePermission('platform.manage_marketplace')
+  @ApiOperation({
+    summary: 'Désactiver un type de produit global',
+    description:
+      'Désactivation logique pour préserver les références existantes. ' +
+      'Un PATCH avec `isActive: true` réactive le type.',
+  })
+  @ApiParam({
+    name: 'code',
+    description: 'Code primaire immuable',
+    example: 'coffee_beans',
+  })
+  @ApiResponse({ status: 200, type: ProductTypeResponse })
+  @ApiResponse({ status: 403, description: 'Permission plateforme requise' })
+  @ApiResponse({ status: 404, description: 'Code inconnu' })
+  @ApiResponse({ status: 409, description: 'Type déjà désactivé' })
+  async softDisable(
+    @CurrentContext() ctx: RequestContext,
+    @Param('code') code: string,
+  ): Promise<ProductTypeResponse> {
+    return this.svc.softDisable(ctx, code);
   }
 }

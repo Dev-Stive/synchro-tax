@@ -41,10 +41,7 @@
 
 import { Injectable } from '@nestjs/common';
 
-import {
-  buildCursorClause,
-  encodeCursor,
-} from '../../../common/pagination/cursor';
+import { decodeCursor, encodeCursor } from '../../../common/pagination/cursor';
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type { TenantContext } from '../../../database/tenant-context';
@@ -53,6 +50,7 @@ import type {
   InvitationStatus,
   ListInvitationsQuery,
 } from './invitations.dto';
+import type { PlatformListOrganizationInvitationsQuery } from '../platform.dto';
 
 /**
  * Row typée d'une invitation.
@@ -80,6 +78,12 @@ export interface InvitationsRow {
   revokedAt: Date | null;
 }
 
+/** Invitation row for global listings; intentionally excludes tokenHash. */
+export type PlatformInvitationsRow = Omit<InvitationsRow, 'tokenHash'> & {
+  organizationName: string;
+  status: InvitationStatus;
+};
+
 /** Colonnes sélectionnées par les SELECT du dépôt. */
 const SELECT_COLUMNS = `
   i.id,
@@ -98,6 +102,35 @@ const SELECT_COLUMNS = `
   i.accepted_at         AS "acceptedAt",
   i.accepted_by         AS "acceptedBy",
   i.revoked_at          AS "revokedAt"
+`;
+
+/** Columns safe for audit listings; the secret token hash is not selected. */
+const PLATFORM_SELECT_COLUMNS = `
+  i.id,
+  i.organization_id     AS "organizationId",
+  i.invitation_kind     AS "invitationKind",
+  i.invitee_email       AS "inviteeEmail",
+  i.invitee_phone       AS "inviteePhone",
+  i.role_id             AS "roleId",
+  r.code                AS "roleCode",
+  i.period_from::text   AS "periodFrom",
+  i.period_to::text     AS "periodTo",
+  i.invited_by          AS "invitedBy",
+  i.created_at          AS "createdAt",
+  i.expires_at          AS "expiresAt",
+  i.accepted_at         AS "acceptedAt",
+  i.accepted_by         AS "acceptedBy",
+  i.revoked_at          AS "revokedAt",
+  (SELECT COALESCE(NULLIF(o.trade_name, ''), o.legal_name)
+     FROM organizations o
+    WHERE o.id = i.organization_id
+  )                     AS "organizationName",
+  CASE
+    WHEN i.accepted_at IS NOT NULL THEN 'accepted'
+    WHEN i.revoked_at IS NOT NULL THEN 'revoked'
+    WHEN i.expires_at <= now() THEN 'expired'
+    ELSE 'pending'
+  END                   AS status
 `;
 
 const FROM_WITH_ROLES = `FROM invitations i LEFT JOIN roles r ON r.id = i.role_id`;
@@ -122,6 +155,27 @@ export class InvitationsRepository extends SqlRepository {
     return this.queryOne<InvitationsRow>(
       ctx,
       `SELECT ${SELECT_COLUMNS} ${FROM_WITH_ROLES} WHERE i.id = $1`,
+      [id],
+    );
+  }
+
+  /**
+   * Charge une invitation pour l'audit plateforme sans exposer le token.
+   *
+   * @param id UUID de l'invitation.
+   * @returns Ligne enrichie de l'organisation et du statut calculé, ou `null`.
+   * @remarks `PLATFORM_SELECT_COLUMNS` exclut volontairement `token_hash`.
+   */
+  async findByIdForPlatform(
+    ctx: TenantContext,
+    id: string,
+  ): Promise<PlatformInvitationsRow | null> {
+    return this.queryOne<PlatformInvitationsRow>(
+      ctx,
+      `SELECT ${PLATFORM_SELECT_COLUMNS}
+         FROM invitations i
+         LEFT JOIN roles r ON r.id = i.role_id
+        WHERE i.id = $1`,
       [id],
     );
   }
@@ -258,7 +312,6 @@ export class InvitationsRepository extends SqlRepository {
         'i.expires_at <= now() AND i.accepted_at IS NULL AND i.revoked_at IS NULL',
       );
     }
-
     if (query.cursor) {
       where.push(`i.id > ${addParam(query.cursor)}`);
     }
@@ -270,6 +323,82 @@ export class InvitationsRepository extends SqlRepository {
       `SELECT ${SELECT_COLUMNS}
          ${FROM_WITH_ROLES}
         WHERE ${where.join(' AND ')}
+        ORDER BY i.created_at DESC, i.id DESC
+        LIMIT ${limitParam}`,
+      params,
+    );
+
+    const hasMore = rows.length > query.limit;
+    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+        : null;
+
+    return { rows: pageRows, nextCursor };
+  }
+
+  /**
+   * Liste les invitations de toutes les organisations pour l'audit
+   * plateforme. Le hash de jeton n'est jamais sélectionné ni retourné.
+   *
+   * @param ctx Contexte plateforme autorisé.
+   * @param query Filtres transversaux et pagination keyset.
+   * @returns Une page d'invitations privées de tokenHash.
+   */
+  async listForPlatform(
+    ctx: TenantContext,
+    organizationId: string,
+    query: PlatformListOrganizationInvitationsQuery,
+  ): Promise<{ rows: PlatformInvitationsRow[]; nextCursor: string | null }> {
+    const where: string[] = ['i.organization_id = $1'];
+    const params: unknown[] = [organizationId];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.kind) {
+      where.push(`i.invitation_kind = ${addParam(query.kind)}`);
+    }
+    if (query.status === 'pending') {
+      where.push(
+        'i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()',
+      );
+    } else if (query.status === 'accepted') {
+      where.push('i.accepted_at IS NOT NULL');
+    } else if (query.status === 'revoked') {
+      where.push('i.revoked_at IS NOT NULL');
+    } else if (query.status === 'expired') {
+      where.push(
+        'i.expires_at <= now() AND i.accepted_at IS NULL AND i.revoked_at IS NULL',
+      );
+    }
+    if (query.q) {
+      const pattern = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
+      const searchParam = addParam(pattern);
+      where.push(
+        `(i.invitee_email ILIKE ${searchParam} ESCAPE '\\'
+          OR i.invitee_phone ILIKE ${searchParam} ESCAPE '\\'
+          OR r.code ILIKE ${searchParam} ESCAPE '\\')`,
+      );
+    }
+
+    if (query.cursor) {
+      const { createdAt, id } = decodeCursor(query.cursor);
+      const createdAtParam = addParam(createdAt);
+      const idParam = addParam(id);
+      where.push(`(i.created_at, i.id) < (${createdAtParam}, ${idParam})`);
+    }
+
+    const limitParam = addParam(query.limit + 1);
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const rows = await this.query<PlatformInvitationsRow>(
+      ctx,
+      `SELECT ${PLATFORM_SELECT_COLUMNS}
+         ${FROM_WITH_ROLES}
+         ${whereSql}
         ORDER BY i.created_at DESC, i.id DESC
         LIMIT ${limitParam}`,
       params,

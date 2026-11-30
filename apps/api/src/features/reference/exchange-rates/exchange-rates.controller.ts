@@ -8,8 +8,11 @@
  *    INSERT passent **exclusivement** par `SyncExchangeRatesUseCase`
  *    (worker cron, Vague 7) — PAS d'endpoint HTTP pour l'insert.
  *
- * ⚠️ **3 endpoints exposés** :
+ * ⚠️ **5 endpoints exposés** :
  *    - `GET /` — liste paginée (via `svc.list`, HTTP-facing)
+ *    - `GET /:id` — détail en lecture seule (via `svc.getById`)
+ *    - `GET /pairs` — paires disponibles à une date (via
+ *      `svc.listAvailablePairs`)
  *    - `GET /rate` — taux spécifique `?base=X&quote=Y&date=D` (via
  *      `svc.getRate`, HTTP-facing)
  *    - `POST /convert` — conversion de montant (via
@@ -21,12 +24,9 @@
  *    rateDate, converted, rateSource, isFixed }`. **`@HttpCode(200)`**
  *    — pas de ressource créée côté serveur.
  *
- * ⚠️ **Ordre routes CRITIQUE** — `rate` (statique) DOIT être déclaré
- *    AVANT `:` dynamique s'il y en avait un. Ici, `GET /rate` n'a pas
- *    de concurrence directe avec `GET /:id` (pas de `:id` sur ce
- *    contrôleur — la table pagine sur `rateDate,id` et n'expose PAS
- *    d'endpoint `GET /:id`). Mais on garde `rate` avant `convert`
- *    par convention.
+ * ⚠️ **Ordre routes CRITIQUE** — les routes statiques (`pairs`, `rate`,
+ *    `convert`) sont déclarées avant `GET /:id` pour éviter qu'elles
+ *    soient interprétées comme un UUID.
  *
  * ⚠️ **`GET /rate` — défaut date** : si `date` absent dans la query,
  *    le contrôleur utilise `today` (UTC). Le service retourne le taux
@@ -41,7 +41,8 @@
  *    recommandée.
  *
  * Dépend de :
- *   - `./exchange-rates.service.ts` (`list`, `getRate`)
+ *   - `./exchange-rates.service.ts` (`list`, `getById`,
+ *     `listAvailablePairs`, `getRate`)
  *   - `../use-cases/convert-amount.use-case.ts` (`execute`)
  *   - `./exchange-rates.dto.ts`
  *   - `../../../common/decorators/current-context.decorator.ts`
@@ -60,6 +61,8 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Param,
+  ParseUUIDPipe,
   Query,
 } from '@nestjs/common';
 import {
@@ -68,6 +71,7 @@ import {
   ApiOperation,
   ApiQuery,
   ApiResponse,
+  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 
@@ -78,17 +82,21 @@ import {
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import { ConvertAmountUseCase } from '../use-cases/convert-amount.use-case';
 import {
+  AvailableExchangeRatePairDto,
   ConvertAmountRequest,
   ConvertAmountResponse,
   ConvertAmountSchema,
   ExchangeRateResponse,
   GetRateQueryDto,
   GetRateQuerySchema,
+  ListAvailableExchangeRatePairsQueryDto,
+  ListAvailableExchangeRatePairsQuerySchema,
   ListExchangeRatesQueryDto,
   ListExchangeRatesQuerySchema,
   ListExchangeRatesResponseDto,
   type ConvertAmountDto,
   type GetRateQuery,
+  type ListAvailableExchangeRatePairsQuery,
   type ListExchangeRatesQuery,
 } from './exchange-rates.dto';
 import { ExchangeRatesService } from './exchange-rates.service';
@@ -132,6 +140,25 @@ export class ExchangeRatesController {
     return this.svc.list(ctx, query);
   }
 
+  @Get('pairs')
+  @ApiOperation({
+    summary: 'Paires de devises convertibles à une date donnée',
+    description:
+      'Retourne les paires directes et celles convertibles via EUR, ' +
+      'en utilisant les taux les plus récents dont la date est ≤ à la date demandée.',
+  })
+  @ApiQuery({ type: ListAvailableExchangeRatePairsQueryDto })
+  @ApiResponse({ status: 200, type: [AvailableExchangeRatePairDto] })
+  @ApiResponse({ status: 400, description: 'Date invalide' })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  async listAvailablePairs(
+    @CurrentContext() ctx: RequestContext,
+    @Query(new ZodValidationPipe(ListAvailableExchangeRatePairsQuerySchema))
+    query: ListAvailableExchangeRatePairsQuery,
+  ): Promise<AvailableExchangeRatePairDto[]> {
+    return this.svc.listAvailablePairs(ctx, query.date ?? todayIso());
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // GET /rate — taux spécifique (AVANT /convert, convention)
   // ══════════════════════════════════════════════════════════════════════════
@@ -164,6 +191,35 @@ export class ExchangeRatesController {
   ): Promise<ExchangeRateResponse> {
     const date = query.date ?? todayIso();
     return this.svc.getRate(ctx, query.base, query.quote, date);
+  }
+
+  /**
+   * GET /:id — read one immutable exchange-rate record by UUID.
+   *
+   * This endpoint exposes the same read-only record shape as the list and
+   * deliberately adds no mutation capability.
+   *
+   * @param ctx Authenticated request context.
+   * @param id UUID primary key of the rate.
+   * @returns The requested exchange-rate record.
+   */
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Détail d’un taux de change immuable',
+    description:
+      'Retourne une ligne de taux par UUID. Les taux restent append-only; ' +
+      'aucun endpoint de modification ou de suppression n’est exposé.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: ExchangeRateResponse })
+  @ApiResponse({ status: 400, description: 'UUID invalide.' })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée.' })
+  @ApiResponse({ status: 404, description: 'Taux introuvable.' })
+  async getById(
+    @CurrentContext() ctx: RequestContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<ExchangeRateResponse> {
+    return this.svc.getById(ctx, id);
   }
 
   /**

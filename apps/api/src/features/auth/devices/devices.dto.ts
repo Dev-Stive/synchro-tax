@@ -45,7 +45,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBooleanString,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   MaxLength,
@@ -338,8 +337,8 @@ export type ListDevicesQuery = z.infer<typeof ListDevicesQuerySchema>;
  * ⚠️ Ne contient AUCUN champ sensible : pas de `pushTokenReference`.
  *    Un booléen `pushEnabled` indique si des push sont configurées.
  *
- * ⚠️ **`type: String` sur `label`, `appVersion`, `revokedAt`** — sans
- *    ça, `openapi-typescript` génère `Record<string, never>` (bug de
+ * ⚠️ **`type: String` sur les propriétés nullables** — sans ça,
+ *    `openapi-typescript` génère `Record<string, never>` (bug de
  *    réflexion `@nestjs/swagger` sur `string | null`).
  */
 export class DeviceResponseDto {
@@ -377,6 +376,22 @@ export class DeviceResponseDto {
     example: 'Téléphone perso',
   })
   label!: string | null;
+
+  /**
+   * User-Agent de la session la plus récemment active sur cet appareil.
+   * Indication fournie par le navigateur, sans valeur d'authentification.
+   */
+  @ApiProperty({
+    description:
+      'User-Agent de la session la plus récemment active sur cet appareil. ' +
+      'Valeur indicative fournie par le navigateur, sans valeur d’authentification.',
+    nullable: true,
+    type: String,
+    example:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  })
+  userAgent!: string | null;
 
   /**
    * Version de l'application cliente. `null` si non fournie.

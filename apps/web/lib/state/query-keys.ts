@@ -175,10 +175,14 @@ export const authKeys = {
   consents: resource('auth', 'consents'),
 
   /** Providers OAuth liés (`/v1/me/oauth/identities`) — singleton liste. */
-  oauthIdentities: () => ['auth', 'oauth-identities'] as const,
+  oauthIdentities: resource('auth', 'oauth-identities'),
 
   /** Utilisateurs plateforme (`/v1/platform/users`) — admin only. */
-  users: resource('auth', 'users'),
+  users: {
+    ...resource('auth', 'users'),
+    /** Permissions effectives du compte plateforme ciblé. */
+    permissions: (userId: string) => ['auth', 'users', 'permissions', userId] as const,
+  },
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -199,6 +203,8 @@ export const meKeys = {
 
   /** Organisations accessibles (`/v1/me/organizations`). */
   organizations: () => ['me', 'organizations'] as const,
+  /** Permissions globales de plateforme (`/v1/me/platform-permissions`). */
+  platformPermissions: () => ['me', 'platform-permissions'] as const,
 
   /**
    * Permissions effectives pour une org (`/v1/me/permissions?organizationId=X`).
@@ -214,22 +220,77 @@ export const meKeys = {
 // ACCESS-CONTROL — RBAC (rôles, permissions, grants)
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Clés pour **access-control** (rôles, permissions, grants). */
+/** Clés pour rôles, catalogue de permissions et grants plateforme. */
 export const accessControlKeys = {
   all: ['access-control'] as const,
-  roles: resource('access-control', 'roles'),
-  permissions: resource('access-control', 'permissions'),
+  roles: {
+    ...resource('access-control', 'roles'),
+    /** Catalogue complet des modèles de rôles système. */
+    system: () => ['access-control', 'roles', 'system'] as const,
+    /** Permissions associées à un rôle précis. */
+    permissions: {
+      all: () => ['access-control', 'roles', 'permissions'] as const,
+      byRole: (roleId: string) => ['access-control', 'roles', 'permissions', roleId] as const,
+    },
+  },
+  permissions: {
+    ...resource('access-control', 'permissions'),
+    /** Catalogue complet utilisé par les sélecteurs de permissions. */
+    catalog: () => ['access-control', 'permissions', 'catalog'] as const,
+  },
+  /** Grants de rôles plateforme, y compris leur historique révoqué. */
   grants: resource('access-control', 'grants'),
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
-// ACCOUNTING — parties prenantes, catégories comptables
+// ACCOUNTING — trésorerie, plans et partie double
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Clés pour **accounting** (business parties, catégories comptables). */
+/**
+ * Clés TanStack Query de la feature **accounting** — toutes les
+ * ressources comptables org-scoped + catégories plateforme.
+ */
 export const accountingKeys = {
   all: ['accounting'] as const,
+
+  /** Tiers (clients / fournisseurs) — org-scoped. */
   businessParties: resource('accounting', 'business-parties'),
+
+  /** Catégories comptables — org-scoped (création par l'admin org). */
+  categories: resource('accounting', 'categories'),
+
+  /** Séquences documentaires — org-scoped (peek uniquement). */
+  documentSequences: {
+    ...resource('accounting', 'document-sequences'),
+    peek: (params: QueryParams = {}) =>
+      ['accounting', 'document-sequences', 'peek', params] as const,
+  },
+
+  /** Écritures comptables — org-scoped. */
+  entries: {
+    ...resource('accounting', 'entries'),
+    dashboard: (params: QueryParams = {}) =>
+      ['accounting', 'entries', 'dashboard', params] as const,
+    duplicates: (params: QueryParams = {}) =>
+      ['accounting', 'entries', 'duplicates', params] as const,
+  },
+
+  /** Périodes comptables — org-scoped. */
+  periods: resource('accounting', 'periods'),
+
+  /** Catégories système + org — **plateforme** (admin plateforme). */
+  platformCategories: resource('accounting', 'platform-categories'),
+
+  /** Plans comptables système gérés par l’administration plateforme. */
+  accountPlans: resource('accounting', 'account-plans'),
+
+  /** Journaux et comptes du grand livre. */
+  journals: resource('accounting', 'journals'),
+  journalEntries: resource('accounting', 'journal-entries'),
+  journalLines: resource('accounting', 'journal-lines'),
+  ledgerAccounts: resource('accounting', 'ledger-accounts'),
+
+  /** Liens de catégories comptables vers les comptes du grand livre. */
   categoryAccounts: resource('accounting', 'category-accounts'),
 } as const;
 
@@ -242,6 +303,22 @@ export const appPlatformKeys = {
   all: ['app-platform'] as const,
   users: resource('app-platform', 'users'),
   settings: () => ['app-platform', 'settings'] as const,
+} as const;
+
+// ════════════════════════════════════════════════════════════════════════════
+// PLATFORM ORGANIZATIONS — listes globales d'audit en lecture seule
+// ════════════════════════════════════════════════════════════════════════════
+
+/** Clés des listes plateforme d'organisations et de leurs audits globaux. */
+export const platformOrganizationsKeys = {
+  all: ['platform', 'organizations'] as const,
+  organizations: resource('platform', 'organizations', 'organizations'),
+  verifications: resource('platform', 'organizations', 'verifications'),
+  identifiers: resource('platform', 'organizations', 'identifiers'),
+  memberships: resource('platform', 'organizations', 'memberships'),
+  roles: resource('platform', 'organizations', 'roles'),
+  invitations: resource('platform', 'organizations', 'invitations'),
+  fiscalYears: resource('platform', 'organizations', 'fiscal-years'),
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -299,29 +376,117 @@ export const invoicingKeys = {
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
-// LEDGER — comptabilité (plans, journaux, écritures)
-// ════════════════════════════════════════════════════════════════════════════
-
-/** Clés pour **ledger** (comptabilité : plans, journaux, écritures). */
-export const ledgerKeys = {
-  all: ['ledger'] as const,
-  accountPlans: resource('ledger', 'account-plans'),
-  accountingCategories: resource('ledger', 'accounting-categories'),
-  journals: resource('ledger', 'journals'),
-  journalEntries: resource('ledger', 'journal-entries'),
-  journalLines: resource('ledger', 'journal-lines'),
-  ledgerAccounts: resource('ledger', 'ledger-accounts'),
-} as const;
-
-// ════════════════════════════════════════════════════════════════════════════
 // MARKETPLACE — organisations publiques, catégories
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Clés pour **marketplace** (organisations publiques, catégories). */
+/**
+ * Clés TanStack Query de la feature **marketplace** — attributs,
+ * catalogue, catégories (org + plateforme), images, types de produit
+ * (référentiel global), suggestions IA.
+ *
+ * ⚠️ **`marketplaceKeys.categories` reste rétro-compatible** — les
+ *    helpers `all()`, `list()`, `detail()` existants sont préservés
+ *    par le spread `...resource(...)`.
+ */
 export const marketplaceKeys = {
   all: ['marketplace'] as const,
-  publicOrganizations: resource('marketplace', 'public-organizations'),
-  categories: resource('marketplace', 'categories'),
+
+  // ═══════════════════════════════════════════════════════════════════
+  // ATTRIBUTS (définitions globales, valeurs organisationnelles)
+  // ═══════════════════════════════════════════════════════════════════
+
+  /** Définitions globales partagées par scope de type produit. */
+  attributeDefinitions: {
+    all: () => ['marketplace', 'attribute-definitions'] as const,
+    list: (productTypeScope: string, params: QueryParams = {}) =>
+      ['marketplace', 'attribute-definitions', productTypeScope, 'list', params] as const,
+    listForScope: (productTypeScope: string, params: QueryParams = {}) =>
+      ['marketplace', 'attribute-definitions', 'scope', productTypeScope, 'list', params] as const,
+    detail: (productTypeScope: string, id: string) =>
+      ['marketplace', 'attribute-definitions', productTypeScope, 'detail', id] as const,
+  },
+
+  /** Associations des définitions à un type de produit. */
+  productTypeAttributeLinks: {
+    byProductType: (productTypeCode: string) =>
+      ['marketplace', 'product-type-attribute-links', productTypeCode] as const,
+  },
+
+  /** Valeurs d'attributs par article (catalog_item_attribute_values). */
+  attributeValues: {
+    all: () => ['marketplace', 'attribute-values'] as const,
+    byItem: (catalogItemId: string) =>
+      ['marketplace', 'attribute-values', 'item', catalogItemId] as const,
+    byItemAndDefinition: (catalogItemId: string, definitionId: string) =>
+      [
+        'marketplace',
+        'attribute-values',
+        'item',
+        catalogItemId,
+        'definition',
+        definitionId,
+      ] as const,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // CATALOGUE (org-scoped + public)
+  // ═══════════════════════════════════════════════════════════════════
+
+  catalogItems: {
+    ...resource('marketplace', 'catalog-items'),
+    /** Liste publique par slug d'organisation. */
+    public: (organizationSlug: string, params: QueryParams = {}) =>
+      ['marketplace', 'catalog-items', 'public', organizationSlug, 'list', params] as const,
+    /** Fiche publique par slug d'organisation + slug item. */
+    publicDetail: (organizationSlug: string, itemSlug: string) =>
+      ['marketplace', 'catalog-items', 'public', organizationSlug, 'detail', itemSlug] as const,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // CATÉGORIES (org-scoped)
+  // ═══════════════════════════════════════════════════════════════════
+
+  categories: {
+    ...resource('marketplace', 'categories'),
+    /** Arbre récursif (racines + descendants). */
+    tree: (params: QueryParams = {}) => ['marketplace', 'categories', 'tree', params] as const,
+    /** Catégories globales sélectionnables par l'org. */
+    available: (params: QueryParams = {}) =>
+      ['marketplace', 'categories', 'available', params] as const,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // CATÉGORIES DU RÉFÉRENTIEL GLOBAL
+  // ═══════════════════════════════════════════════════════════════════
+
+  globalCategories: {
+    ...resource('marketplace', 'global-categories'),
+    tree: (params: QueryParams = {}) =>
+      ['marketplace', 'global-categories', 'tree', params] as const,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // IMAGES (sous-ressource de catalog-items)
+  // ═══════════════════════════════════════════════════════════════════
+
+  images: {
+    all: () => ['marketplace', 'images'] as const,
+    byItem: (catalogItemId: string) => ['marketplace', 'images', 'item', catalogItemId] as const,
+    detail: (catalogItemId: string, imageId: string) =>
+      ['marketplace', 'images', 'item', catalogItemId, 'detail', imageId] as const,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // TYPES DE PRODUIT (référentiel global)
+  // ═══════════════════════════════════════════════════════════════════
+
+  productTypes: resource('marketplace', 'product-types'),
+
+  // ═══════════════════════════════════════════════════════════════════
+  // SUGGESTIONS IA (org-scoped)
+  // ═══════════════════════════════════════════════════════════════════
+
+  suggestions: resource('marketplace', 'suggestions'),
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -343,8 +508,22 @@ export const notificationsKeys = {
 export const organizationsKeys = {
   all: ['organizations'] as const,
   organizations: resource('organizations', 'organizations'),
+  identifiers: resource('organizations', 'identifiers'),
   memberships: resource('organizations', 'memberships'),
   invitations: resource('organizations', 'invitations'),
+  verifications: resource('organizations', 'verifications'),
+  fiscalYears: resource('organizations', 'fiscal-years'),
+  grants: resource('organizations', 'grants'),
+  roles: {
+    all: () => ['organizations', 'roles'] as const,
+    organization: (organizationId: string) => ['organizations', 'roles', organizationId] as const,
+    list: (organizationId: string, params: QueryParams = {}) =>
+      ['organizations', 'roles', organizationId, 'list', params] as const,
+    detail: (organizationId: string, roleId: string) =>
+      ['organizations', 'roles', organizationId, 'detail', roleId] as const,
+    permissions: (organizationId: string, roleId: string) =>
+      ['organizations', 'roles', organizationId, 'permissions', roleId] as const,
+  },
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -401,10 +580,17 @@ export const referenceKeys = {
       ['reference', 'tax-authorities', 'country', countryCode] as const,
     byCode: (code: string) => ['reference', 'tax-authorities', 'code', code] as const,
   },
+  platformOrganizations: {
+    all: () => ['reference', 'platform-organizations'] as const,
+    options: (params: QueryParams = {}) =>
+      ['reference', 'platform-organizations', 'options', params] as const,
+  },
   taxCentres: {
     ...resource('reference', 'tax-centres'),
-    byAuthority: (authorityId: string) =>
-      ['reference', 'tax-centres', 'authority', authorityId] as const,
+    byAuthority: (
+      authorityId: string,
+      query: { q?: string; cursor?: string; limit?: number } = {},
+    ) => ['reference', 'tax-centres', 'authority', authorityId, query] as const,
   },
   identifierSchemes: {
     ...resource('reference', 'identifier-schemes'),
@@ -413,8 +599,10 @@ export const referenceKeys = {
   },
   exchangeRates: {
     ...resource('reference', 'exchange-rates'),
+    detail: (id: string) => ['reference', 'exchange-rates', 'detail', id] as const,
     rate: (base: string, quote: string, date?: string) =>
       ['reference', 'exchange-rates', 'rate', base, quote, date ?? 'today'] as const,
+    pairs: (date?: string) => ['reference', 'exchange-rates', 'pairs', date ?? 'today'] as const,
   },
   taxRates: resource('reference', 'tax-rates'),
 } as const;
@@ -482,12 +670,12 @@ export const keys = {
   accessControl: accessControlKeys,
   accounting: accountingKeys,
   appPlatform: appPlatformKeys,
+  platformOrganizations: platformOrganizationsKeys,
   compliance: complianceKeys,
   declarations: declarationsKeys,
   documents: documentsKeys,
   integrations: integrationsKeys,
   invoicing: invoicingKeys,
-  ledger: ledgerKeys,
   marketplace: marketplaceKeys,
   notifications: notificationsKeys,
   organizations: organizationsKeys,

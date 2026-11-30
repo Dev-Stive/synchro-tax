@@ -19,9 +19,9 @@
  *    `findByCode` est fourni en plus pour les lookups cross-feature
  *    (seed scripts, validation).
  *
- * ⚠️ **Champs immuables** : `code` et `country_code` — exclus du
- *    `UpdateTaxAuthorityDto` par construction. Un update ne peut
- *    toucher que `name`, `kind`, `logo_url`, `website_url`.
+ * ⚠️ **`code` et `country_code` modifiables** — les contraintes UNIQUE
+ *    et FK sont garanties par la base; les autres tables référencent
+ *    l'administration par UUID.
  *
  * ⚠️ **Pagination keyset `(createdAt DESC, id DESC)`** — cette table a
  *    un `created_at` et un `id` UUID. Le curseur est encodé via
@@ -201,7 +201,10 @@ export class TaxAuthoritiesRepository extends SqlRepository {
    * `buildCursorClause`).
    *
    * Filtres SQL dynamiques (chaque clause est paramétrée, jamais
-   * interpolée). Les paramètres sont ajoutés dans l'ordre des `$n`.
+   * interpolée). `q` recherche sans distinction de casse dans `name`
+   * et `code`; les caractères génériques utilisateur sont échappés
+   * pour être interprétés littéralement. Les paramètres sont ajoutés
+   * dans l'ordre des `$n`.
    *
    * @param ctx   Contexte tenant
    * @param query Filtres + pagination (validés par Zod côté controller)
@@ -224,6 +227,14 @@ export class TaxAuthoritiesRepository extends SqlRepository {
     }
     if (query.kind) {
       where.push(`kind = ${addParam(query.kind)}`);
+    }
+    if (query.q) {
+      const escapedQuery = query.q.replace(
+        /[\\%_]/g,
+        (character) => `\\${character}`,
+      );
+      const searchParam = addParam(`%${escapedQuery}%`);
+      where.push(`(name ILIKE ${searchParam} OR code ILIKE ${searchParam})`);
     }
 
     // Pagination keyset (created_at, id) DESC
@@ -306,8 +317,8 @@ export class TaxAuthoritiesRepository extends SqlRepository {
    * Met à jour partiellement une administration fiscale (patch).
    *
    * Chaque champ fourni devient un `SET` explicite. Aucun champ non
-   * listé n'est modifié. `code` et `country_code` sont **immuables** —
-   * exclus du `UpdateTaxAuthorityDto` par construction.
+   * listé n'est modifié. Les contraintes d'unicité et de clé étrangère
+   * protègent respectivement `code` et `country_code`.
    *
    * ⚠️ **Body vide** : si aucun champ n'est fourni, retourne l'état
    *    courant SANS exécuter d'UPDATE inutile. C'est cohérent avec la
@@ -332,6 +343,10 @@ export class TaxAuthoritiesRepository extends SqlRepository {
       return `$${params.length}`;
     };
 
+    if (dto.countryCode !== undefined) {
+      sets.push(`country_code = ${addParam(dto.countryCode)}`);
+    }
+    if (dto.code !== undefined) sets.push(`code = ${addParam(dto.code)}`);
     if (dto.name !== undefined) sets.push(`name = ${addParam(dto.name)}`);
     if (dto.kind !== undefined) sets.push(`kind = ${addParam(dto.kind)}`);
     if (dto.logoUrl !== undefined) {

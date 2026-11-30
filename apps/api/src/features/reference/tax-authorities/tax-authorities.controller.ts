@@ -108,7 +108,8 @@ export class TaxAuthoritiesController {
     summary: 'Liste paginée des administrations fiscales',
     description:
       'Retourne les administrations avec filtres `countryCode` et ' +
-      '`kind`, et pagination keyset (curseur opaque base64url, tri ' +
+      '`kind`, recherche insensible à la casse `q` sur le nom et le code, ' +
+      'et pagination keyset (curseur opaque base64url, tri ' +
       '`createdAt DESC, id DESC`).',
   })
   @ApiQuery({ type: ListTaxAuthoritiesQueryDto })
@@ -217,7 +218,7 @@ export class TaxAuthoritiesController {
     summary: 'Créer une administration fiscale (admin plateforme)',
     description:
       'Crée une administration. Le `code` (snake_case) est unique ' +
-      'global et immuable. Le `countryCode` doit exister dans ' +
+      'globalement. Le `countryCode` doit exister dans ' +
       '`countries`. Requiert un rôle plateforme actif.',
   })
   @ApiBody({ type: CreateTaxAuthorityRequest })
@@ -247,8 +248,9 @@ export class TaxAuthoritiesController {
   @ApiOperation({
     summary: 'Mettre à jour une administration fiscale (admin plateforme)',
     description:
-      'Met à jour partiellement une administration. `code` et ' +
-      '`countryCode` sont immuables. Requiert un rôle plateforme actif.',
+      'Met à jour partiellement une administration. Le `code` doit rester ' +
+      'unique et le `countryCode` doit correspondre à un pays existant. ' +
+      'Requiert un rôle plateforme actif.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiBody({ type: UpdateTaxAuthorityRequest })

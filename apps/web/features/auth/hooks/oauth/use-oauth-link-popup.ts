@@ -6,7 +6,7 @@
  *
  * **Flow complet (une seule mutation `linkPopup.mutate('google')`)** :
  *
- *   1. `POST /v1/me/oauth/:provider/authorize` (via `authApi`) →
+ *   1. `POST /v1/me/oauth/:provider/authorize` (via `oauthApi`) →
  *      `{ authorizationUrl, state }` (session requise, flow `'link'`
  *      + `userId` signés HMAC, nonce Redis one-shot).
  *   2. `window.open(authorizationUrl, …)` — ouvre la popup provider.
@@ -15,7 +15,7 @@
  *      `<webPublicUrl>/api/auth/oauth/link/callback`).
  *   4. `POST /v1/auth/oauth/:provider/link` avec `{ code, state }` →
  *      `{ linked: true, identity }`.
- *   5. `queryClient.invalidateQueries({ queryKey: authKeys.oauthIdentities() })`
+ *   5. `queryClient.invalidateQueries({ queryKey: authKeys.oauthIdentities.all() })`
  *      → `useOAuthIdentities()` re-fetch automatiquement.
  *
  * ⚠️ **Différence avec `useOAuthLink`** — `useOAuthLink` est la
@@ -55,7 +55,7 @@
  *
  * ⚠️ **Pas de `setSession` / `setQueryData(authKeys.me())`** — comme
  *    `useOAuthLink`. Un link n'affecte NI le profil NI la session.
- *    Seul `authKeys.oauthIdentities()` est invalidé.
+ *    Seul `authKeys.oauthIdentities.all()` est invalidé.
  *
  * ⚠️ **Pas de `router.push` / `router.refresh`** — l'utilisateur reste
  *    sur la page « Comptes liés ». Un toast via `options.onSuccess`
@@ -75,8 +75,8 @@
  *   - `react` (`useEffect`, `useRef`)
  *   - `@workspace/contracts` (`OAuthIdentityResponseProvider`,
  *     `OAuthLinkResponse`)
- *   - `@/features/auth/api/api` (`authApi.oauthAuthorizeJson`,
- *     `authApi.oauthLink`)
+ *   - `@/features/auth/oauth/api` (`oauthApi.authorizeLink`,
+ *     `oauthApi.link`)
  *   - `@/lib/api/errors` (`getErrorMessage`, `toApiError`)
  *   - `@/lib/state/query-keys` (`authKeys.oauthIdentities`)
  *
@@ -100,7 +100,7 @@ import { useEffect, useRef } from 'react';
 
 import type { OAuthIdentityResponseProvider, OAuthLinkResponse } from '@workspace/contracts';
 
-import { authApi } from '@/features/auth/api/api';
+import { oauthApi } from '@/features/auth/oauth/api';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
 import { authKeys } from '@/lib/state/query-keys';
 
@@ -400,12 +400,12 @@ export function useOAuthLinkPopup(options: UseOAuthLinkPopupOptions = {}) {
     mutationFn: async (provider) => {
       // ── 1. Récupérer l'URL d'autorisation + state (backend) ────────
       //
-      // ⚠️ **`authApi.oauthAuthorizeJson(provider)`** — POST
+      // ⚠️ **`oauthApi.authorizeLink(provider)`** — POST
       //    `/v1/me/oauth/:provider/authorize` (session requise,
       //    flow `'link'` + `userId` signés HMAC, nonce Redis one-shot).
       //    En cas d'échec (network, 401, 404), l'`ApiError` est
       //    propagée et la popup n'est PAS ouverte.
-      const { authorizationUrl, state } = await authApi.oauthAuthorizeJson(provider);
+      const { authorizationUrl, state } = await oauthApi.authorizeLink(provider);
 
       // ── 2. Ouvrir la popup ────────────────────────────────────────
       //
@@ -431,10 +431,10 @@ export function useOAuthLinkPopup(options: UseOAuthLinkPopupOptions = {}) {
 
         // ── 4. POST final → lier le provider ───────────────────────
         //
-        // ⚠️ **`authApi.oauthLink(provider, { code, state })`** —
+        // ⚠️ **`oauthApi.link(provider, { code, state })`** —
         //    POST `/v1/auth/oauth/:provider/link` (session requise,
         //    anti-CSRF strict `state.userId === ctx.userId`).
-        return await authApi.oauthLink(provider, { code, state });
+        return await oauthApi.link(provider, { code, state });
       } finally {
         // ── 5. Cleanup final : fermer la popup si encore ouverte ───
         //
@@ -456,14 +456,14 @@ export function useOAuthLinkPopup(options: UseOAuthLinkPopupOptions = {}) {
     onSuccess: (data) => {
       options.onSuccess?.(data);
 
-      // ⚠️ **`invalidateQueries(authKeys.oauthIdentities())`** — la
+      // ⚠️ **`invalidateQueries(authKeys.oauthIdentities.all())`** — la
       //    liste `useOAuthIdentities()` re-fetch automatiquement, le
       //    nouveau provider apparaît sans intervention.
       //
       // ⚠️ **`void`** — fire-and-forget (le caller affiche déjà
       //    `linkPopup.isPending`).
       void queryClient.invalidateQueries({
-        queryKey: authKeys.oauthIdentities(),
+        queryKey: authKeys.oauthIdentities.all(),
       });
 
       // ⚠️ **PAS `authKeys.me()`** — le profil user n'est PAS modifié.

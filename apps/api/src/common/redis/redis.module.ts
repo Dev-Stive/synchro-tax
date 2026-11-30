@@ -24,6 +24,7 @@ import Redis from 'ioredis';
 
 import type { AppConfiguration } from '../../config/configuration';
 import { REDIS_CLIENT, type GucRedisClient } from './redis.client';
+import { RedisCacheService } from './redis-cache.service';
 import { RedisService } from './redis.service';
 
 @Global()
@@ -50,7 +51,8 @@ import { RedisService } from './redis.service';
       },
     },
     RedisService,
+    RedisCacheService,
   ],
-  exports: [REDIS_CLIENT, RedisService],
+  exports: [REDIS_CLIENT, RedisService, RedisCacheService],
 })
 export class RedisModule {}

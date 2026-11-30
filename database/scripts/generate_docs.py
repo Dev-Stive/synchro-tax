@@ -2,7 +2,7 @@
 """Génère le dictionnaire de données et les diagrammes ERD depuis le catalogue PostgreSQL.
 
 Usage : DATABASE_URL=postgresql://... python3 generate_docs.py <dossier docs> <dossier diagrammes>
-Le schéma doit être migré (migrations 0001 à 0026). Les fichiers produits ne se modifient pas à la main.
+Le schéma doit être migré jusqu'à la dernière migration. Les fichiers produits ne se modifient pas à la main.
 
 Produit :
   - 04-dictionnaire-donnees.md : doc complète du schéma, regroupée par domaine métier.
@@ -152,6 +152,7 @@ DOMAINS = [
         [
             "product_types",
             "product_categories",
+            "organization_product_categories",
             "product_attribute_definitions",
             "catalog_items",
             "catalog_item_images",

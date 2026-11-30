@@ -127,6 +127,9 @@ export interface OAuthFlowProps {
    */
   organization?: PublicOrganizationLookup;
 
+  /** Slug from the route, retained when lookup data is unavailable. */
+  organizationSlug?: string;
+
   /**
    * Code d'erreur OAuth retourné par le callback backend —
    * transmis via `/login?oauth_error=<code>`.
@@ -199,12 +202,19 @@ type OAuthErrorKey = (typeof OAUTH_ERROR_KEYS)[keyof typeof OAUTH_ERROR_KEYS];
  *   <OAuthFlow organization={orgLookup} oauthError={oauthError} />
  *   ```
  */
-export function OAuthFlow({ organization, oauthError, oauthProvider, className }: OAuthFlowProps) {
+export function OAuthFlow({
+  organization,
+  organizationSlug,
+  oauthError,
+  oauthProvider,
+  className,
+}: OAuthFlowProps) {
   const t = useTranslations('auth.oauth.errors');
   const providersT = useTranslations('auth.oauth');
   const { signIn, pendingProvider } = useOAuthSignInWithState();
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const lastLoginMethod = useLastLoginMethod();
+  const resolvedOrganizationSlug = organization?.slug ?? organizationSlug;
 
   useEffect(() => {
     if (oauthError) clearPendingLoginMethod();
@@ -235,9 +245,9 @@ export function OAuthFlow({ organization, oauthError, oauthProvider, className }
   const handleProviderClick = useCallback(
     (provider: OAuthProvider) => {
       setPendingLoginMethod(provider);
-      signIn(provider, organization ? { org: organization.slug } : undefined);
+      signIn(provider, resolvedOrganizationSlug ? { org: resolvedOrganizationSlug } : undefined);
     },
-    [signIn, organization],
+    [signIn, resolvedOrganizationSlug],
   );
 
   const onDismiss = useCallback(() => {

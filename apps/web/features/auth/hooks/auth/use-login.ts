@@ -1,10 +1,10 @@
 /**
  * Rôle : Hook `useMutation` pour **login générique** ET **login
  * org-scoped** — orchestre l'appel BFF, le state client, le MFA
- * handoff et le `pending_verification` handoff. Gère 4 branches de
+ *    handoff et le `pending_verification` handoff. Gère 5 branches de
  * sortie distinctes.
  *
- * **4 branches** :
+ * **5 branches** :
  *
  *   1. **Succès — pas de MFA, pas de pending (200)** :
  *        a. Cookie `guc_session` posé par le BFF (`Set-Cookie`
@@ -18,7 +18,14 @@
  *        e. Le layout de destination charge une seule fois la session
  *           complète via `requireSession()`.
  *
- *   2. **MFA requise (401 `auth.mfa_required`)** :
+ *   2. **Compte sans accès au portail org-scoped** (`needsOnboarding`) :
+ *        - le login a posé la session contextualisée par l'organisation ;
+ *        - `onNeedsOnboarding` reçoit la réponse et le caller présente
+ *          une confirmation ;
+ *        - seule la confirmation déclenche le rattachement client ;
+ *        - sans callback, le comportement historique redirige vers l'accueil.
+ *
+ *   3. **MFA requise (401 `auth.mfa_required`)** :
  *        - le backend a émis un `challengeToken` (HMAC signé, TTL
  *          5 min) SANS poser de cookie (pas de session créée) ;
  *        - PAS de `setSession` (pas encore authentifié) ;
@@ -26,7 +33,7 @@
  *        - le hook `use-mfa-challenge` prend le relais pour
  *          l'étape 2 (validation TOTP/recovery).
  *
- *   3. **Pending verification (403 `auth.pending_verification`)** :
+ *   4. **Pending verification (403 `auth.pending_verification`)** :
  *        - le compte existe, le mot de passe est correct, MAIS
  *          l'email/téléphone n'est pas encore vérifié (utilisateur
  *          n'a pas validé le code reçu à `register`) ;
@@ -41,7 +48,7 @@
  *          `resend_at`, et le flag `from=login` adapte le message
  *          (« Activez votre compte avant de vous connecter »).
  *
- *   4. **Erreur backend (401 invalid_credentials, 403 locked/
+ *   5. **Erreur backend (401 invalid_credentials, 403 locked/
  *      disabled, 400…)** :
  *        - `options.onError?.(err)` — le composant appelant
  *          affiche un toast ;
@@ -99,7 +106,9 @@
  * ⚠️ **`needsOnboarding` — narrow runtime** — champ présent
  *    UNIQUEMENT sur `LoginWithOrganizationResponse`. Sur
  *    `LoginResponse` (générique), il est `undefined`. Guard `in`
- *    narrow correctement les 2 types sans `?.` ni cast.
+ *    narrow correctement les 2 types sans `?.` ni cast. Avec
+ *    `onNeedsOnboarding`, l'appelant confirme le rattachement explicite
+ *    avant d'appeler `authApi.joinOrganization()`.
  *
  * ⚠️ **Pas de catch sur `NEXT_REDIRECT`** — hook client-side
  *    (`'use client'`), `useRouter().push()`, pas `redirect()`. Le
@@ -118,8 +127,8 @@
  *   - `next/navigation` (`useRouter`)
  *   - `@workspace/contracts` (`LoginRequest`, `LoginResponse`,
  *     `LoginWithOrganizationResponse`)
- *   - `@/features/auth/api/api` (`authApi.login`, `authApi.loginByOrg`,
- *     `authApi.mfaFactors`)
+ *   - `@/features/auth/api/api` (`authApi.login`, `authApi.loginByOrg`)
+ *   - `@/features/auth/mfa-factors/api` (`mfaFactorsApi.list`)
  *   - `@/lib/api/errors` (`ErrorCode`, `getErrorCode`,
  *     `getErrorMessage`, `isApiError`, `toApiError`)
  *   - `@/lib/state/query-keys` (`authKeys.me`, `meKeys.organizations`)
@@ -147,6 +156,7 @@ import type {
 } from '@workspace/contracts';
 
 import { authApi } from '@/features/auth/api/api';
+import { mfaFactorsApi } from '@/features/auth/mfa-factors/api';
 import { ErrorCode, getErrorCode, getErrorMessage, isApiError, toApiError } from '@/lib/api/errors';
 import { clearPendingLoginMethod, rememberLastLoginMethod } from '@/lib/auth/last-login-method';
 import { publicPaths } from '@/lib/constants/routes';
@@ -232,6 +242,13 @@ export interface UseLoginOptions {
    *   ```
    */
   onSuccess?: (data: LoginResponse | LoginWithOrganizationResponse) => void;
+
+  /**
+   * Appelé lorsque le login org-scoped réussit mais que le compte n'est
+   * ni collaborateur ni client. Si fourni, le hook laisse le portail
+   * afficher sa confirmation avant d'appeler `joinOrganization`.
+   */
+  onNeedsOnboarding?: (data: LoginWithOrganizationResponse) => void;
 
   /**
    * Appelé sur erreur, **AVANT** que le hook ne gère MFA / pending /
@@ -489,12 +506,17 @@ export function useLogin(options: UseLoginOptions = {}) {
       // Évite de conserver les organisations du compte précédent.
       queryClient.removeQueries({ queryKey: meKeys.organizations() });
 
+      if ('needsOnboarding' in data && data.needsOnboarding && options.onNeedsOnboarding) {
+        options.onNeedsOnboarding(data);
+        return;
+      }
+
       // Seule l'offre post-vérification exige cette lecture. Un facteur TOTP
       // déjà confirmé ne doit pas être proposé à l'enrôlement une seconde fois.
       let canOfferMfaEnrollment = false;
       if (options.offerMfaEnrollmentAfterLogin) {
         try {
-          const factors = await authApi.mfaFactors();
+          const factors = await mfaFactorsApi.list();
           canOfferMfaEnrollment = !factors.some(
             (factor) =>
               factor.kind === 'totp' && factor.confirmedAt !== null && factor.revokedAt === null,
@@ -559,7 +581,9 @@ export function useLogin(options: UseLoginOptions = {}) {
         // ⚠️ **Ordre** — `options.onError` AVANT le push, pour que
         //    le caller puisse logger/tracker avant navigation.
         options.onError?.(err);
-        router.push(`/mfa?token=${encodeURIComponent(token)}`);
+        const params = new URLSearchParams({ token });
+        if (variables.orgSlug) params.set('org', variables.orgSlug);
+        router.push(`/mfa?${params.toString()}`);
         return;
       }
 

@@ -6,6 +6,9 @@
  *   - **Ajoute `locale`** — lu via `useLocale()` de next-intl.
  *   - **Ajoute `orgSlug`** conditionnellement — si `organization`
  *     fourni (register org-scoped, `/v1/auth/register/<slug>`).
+ *   - **Confirmation org-scoped** — avant l'appel réseau, présente
+ *     le nom du portail et les coordonnées qui seront associées au
+ *     nouvel accès client. L'inscription générique reste inchangée.
  *   - **Conserve `email` ET `phoneE164`** — les deux sont maintenant
  *     requis par le form, le body les transmet directement.
  *   - **Conserve `acceptedConsents`** tel quel — déjà formaté
@@ -15,7 +18,7 @@
  * **Gestion des erreurs** :
  *   - `useRegister.onError` → conserve l'`ApiError` complet pour que
  *     `<FormError>` affiche le titre et toutes les erreurs Zod par champ.
- *   - Le hook `useRegister` redirige vers
+ *   - Après confirmation, le hook `useRegister` redirige vers
  *     `/verify?email=...&phone=...&org=...` sur SUCCÈS —
  *     le flow n'a AUCUNE logique de navigation post-succès.
  *
@@ -53,6 +56,8 @@ import type { PublicOrganizationLookup } from '@workspace/contracts';
 import { useTranslations } from 'next-intl';
 
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
 import { RegisterForm, type RegisterFormValues } from '@/components/auth/register-form';
 import { useRegister } from '@/features/auth/hooks/auth/use-register';
 import { toApiError, type ApiError } from '@/lib/api/errors';
@@ -73,6 +78,9 @@ export interface RegisterFlowProps {
    *    l'objet complet, le flow n'a aucune logique de fetch.
    */
   organization?: PublicOrganizationLookup;
+
+  /** Slug from the route, retained when the organization lookup is unavailable. */
+  organizationSlug?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -94,11 +102,17 @@ export interface RegisterFlowProps {
  *   <RegisterFlow organization={org} />
  *   ```
  */
-export function RegisterFlow({ organization }: RegisterFlowProps) {
+export function RegisterFlow({ organization, organizationSlug }: RegisterFlowProps) {
   const locale = useLocale();
   const transitionsT = useTranslations('common.authTransitions');
+  const confirmationT = useTranslations('auth.register.portalConfirmation');
   const [error, setError] = useState<ApiError | string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
+  const [pendingValues, setPendingValues] = useState<RegisterFormValues | null>(null);
+  const organizationName =
+    organization?.displayName ?? organizationSlug ?? confirmationT('organizationFallback');
+  const scopedSlug = organization?.slug ?? organizationSlug;
 
   // ══════════════════════════════════════════════════════════════════════════
   // HOOK — useRegister (mutation + redirect vers /verify)
@@ -106,10 +120,14 @@ export function RegisterFlow({ organization }: RegisterFlowProps) {
 
   const register = useRegister({
     onSuccess: () => {
+      setIsConfirmationOpen(false);
+      setPendingValues(null);
       setIsRedirecting(true);
     },
     onError: (err) => {
       const apiErr = toApiError(err);
+      setIsConfirmationOpen(false);
+      setPendingValues(null);
       setError(apiErr);
     },
   });
@@ -133,7 +151,7 @@ export function RegisterFlow({ organization }: RegisterFlowProps) {
    * ⚠️ **`orgSlug` conditionnel** — passé UNIQUEMENT si
    *    `organization` est fourni.
    */
-  const handleSubmit = useCallback(
+  const submitRegistration = useCallback(
     (values: RegisterFormValues) => {
       setError(null);
       register.mutate({
@@ -143,26 +161,89 @@ export function RegisterFlow({ organization }: RegisterFlowProps) {
         password: values.password,
         locale,
         acceptedConsents: values.acceptedConsents,
-        ...(organization ? { orgSlug: organization.slug } : {}),
+        ...((organization?.slug ?? organizationSlug)
+          ? { orgSlug: organization?.slug ?? organizationSlug }
+          : {}),
       });
     },
-    [register, locale, organization],
+    [register, locale, organization, organizationSlug],
   );
+
+  const handleSubmit = useCallback(
+    (values: RegisterFormValues) => {
+      if (!scopedSlug) {
+        submitRegistration(values);
+        return;
+      }
+
+      setError(null);
+      setPendingValues(values);
+      setIsConfirmationOpen(true);
+    },
+    [scopedSlug, submitRegistration],
+  );
+
+  const handleConfirmRegistration = useCallback(() => {
+    if (pendingValues) submitRegistration(pendingValues);
+  }, [pendingValues, submitRegistration]);
+
+  const handleConfirmationOpenChange = useCallback((open: boolean) => {
+    setIsConfirmationOpen(open);
+    if (!open) setPendingValues(null);
+  }, []);
 
   // ══════════════════════════════════════════════════════════════════════════
   // RENDU
   // ══════════════════════════════════════════════════════════════════════════
 
-  return isRedirecting ? (
-    <FormTransitionStatus label={transitionsT('accountCreated')} />
-  ) : (
-    <RegisterForm
-      organization={organization}
-      onSubmit={handleSubmit}
-      isPending={register.isPending}
-      error={error}
-      onDismiss={() => setError(null)}
-    />
+  return (
+    <>
+      {isRedirecting ? (
+        <FormTransitionStatus label={transitionsT('accountCreated')} />
+      ) : (
+        <RegisterForm
+          organization={organization}
+          organizationSlug={scopedSlug}
+          onSubmit={handleSubmit}
+          isPending={register.isPending}
+          error={error}
+          onDismiss={() => setError(null)}
+        />
+      )}
+      {scopedSlug && pendingValues ? (
+        <ConfirmDialog
+          open={isConfirmationOpen}
+          onOpenChange={handleConfirmationOpenChange}
+          onConfirm={handleConfirmRegistration}
+          title={confirmationT('title', { organization: organizationName })}
+          description={confirmationT('description', { organization: organizationName })}
+          confirmLabel={register.isPending ? confirmationT('submitting') : confirmationT('confirm')}
+          cancelLabel={confirmationT('cancel')}
+          isPending={register.isPending}
+          size="comfortable"
+        >
+          <div className="space-y-4">
+            <div className="bg-muted/50 border-border flex items-center gap-3 rounded-xl border p-4">
+              <OrganizationAuthLogo
+                src={organization?.logoUrl}
+                className="size-12 rounded-lg ring-0"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{organizationName}</p>
+                <p className="text-muted-foreground text-xs">{confirmationT('portalLabel')}</p>
+              </div>
+            </div>
+            <div className="bg-muted/30 space-y-2 rounded-xl p-4 text-sm">
+              <p className="font-medium">{confirmationT('accountDetails')}</p>
+              <p>{pendingValues.fullName}</p>
+              <p>{pendingValues.email}</p>
+              <p>{pendingValues.phoneE164}</p>
+            </div>
+            <p className="text-muted-foreground text-sm leading-6">{confirmationT('scope')}</p>
+          </div>
+        </ConfirmDialog>
+      ) : null}
+    </>
   );
 }
 

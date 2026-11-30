@@ -1,74 +1,23 @@
 /**
- * Rôle : Tests unitaires du `ProductTypesController` — **2 endpoints
- * READ-ONLY** (aucun public-avec-auth, aucune écriture), table
- * GLOBALE `product_types`.
+ * Rôle : Tests unitaires du `ProductTypesController` — deux lectures
+ * publiques et trois mutations protégées pour le référentiel global.
  *
- * ⚠️ **Périmètre — 2 endpoints (READ-ONLY, tous `@Public()`)** :
+ * Couverture :
+ *   - liste paginée et détail par code, avec propagation des erreurs ;
+ *   - création, PATCH partiel et désactivation logique ;
+ *   - métadonnées `@Public()`, permission plateforme et guard de rôle ;
+ *   - surface HTTP exacte (list, findByCode, create, update, softDisable).
  *
- *    | Verbe | Route                                              | Méthode service  | Auth         |
- *    |---|---|---|---|
- *    | `GET`   | `/v1/marketplace/product-types`                   | `list`           | `@Public()`  |
- *    | `GET`   | `/v1/marketplace/product-types/:code`             | `findByCode`     | `@Public()`  |
- *
- * ⚠️ **Stratégie — instanciation directe** — `new ProductTypesController(mockSvc)`
- *    sans `Test.createTestingModule` ni `supertest`. Justification :
- *      - Les guards (`SessionGuard`, `OrganizationGuard`,
- *        `PermissionsGuard`) sont `APP_GUARD` globaux mais **no-op**
- *        sur `@Public()` — les tester ici dupliquerait leur couverture
- *        (et il n'y a rien à tester — pas de session).
- *      - Le pipe `ZodValidationPipe` est testé dans sa spec dédiée. Les
- *        queries passées ici sont déjà validées.
- *      - Aucune latence HTTP — les ~15 tests s'exécutent en < 50 ms.
- *
- * ⚠️ **Harness — 2 méthodes service mockées** :
- *
- *    | Méthode | Utilisé par |
- *    |---|---|
- *    | `list` | GET /product-types |
- *    | `findByCode` | GET /product-types/:code |
- *
- * ⚠️ **Couverture exhaustive — ~15 tests** :
- *
- *    **`list` (4 tests)** :
- *    - happy path (`{ items, total, limit, offset }` echo)
- *    - empty list (`items: []`, `total: 0`)
- *    - verify service called with (ctx, query) — passthrough strict
- *    - propage Error générique (DB crash)
- *
- *    **`findByCode` (3 tests)** :
- *    - happy path (DTO complet 8 champs)
- *    - verify service called with (ctx, code) — 2 args
- *    - propage NotFoundException (`product_types.not_found`)
- *
- *    **Metadata — `@Public()` + READ-ONLY (5 tests)** :
- *    - `list` : `@Public()` présent
- *    - `findByCode` : `@Public()` présent
- *    - aucune méthode n'a `@RequirePermission` (cohérent avec
- *      `@Public()` — permission fantôme sinon)
- *    - aucune méthode n'a `@UseGuards` local
- *    - pas de `@HttpCode(204)` ni `@HttpCode(201)` (les GET défaut 200)
- *
- *    **Anti-régression — READ-ONLY (3 tests)** :
- *    - exactement 2 méthodes publiques (`list` + `findByCode`)
- *    - n'expose PAS `create`
- *    - n'expose PAS `update` / `softDisable` / `delete`
+ * Stratégie : instanciation directe avec un service mocké. Les pipes Zod et
+ * les guards sont couverts par leurs tests dédiés; ici les bodies sont déjà
+ * validés et les métadonnées d'autorisation sont vérifiées directement.
  *
  * Dépend de :
- *   - `apps/api/src/features/marketplace/product-types/product-types.controller.ts`
- *   - `apps/api/src/features/marketplace/product-types/product-types.service.ts`
- *     (type seulement)
- *   - `apps/api/src/common/decorators/require-permission.decorator.ts`
- *     (`PERMISSION_METADATA_KEY` — pour vérifier l'ABSENCE de
- *     permission sur `@Public()`)
- *   - `apps/api/src/common/decorators/current-context.decorator.ts`
- *     (type `RequestContext`)
- *   - `vitest` (describe, it, expect, vi, beforeEach)
+ *   - `product-types.controller.ts` et `product-types.service.ts` ;
+ *   - décorateurs de contexte, d'accès public et de permission ;
+ *   - `PlatformRoleGuard` et Vitest.
  *
- * Ressources DB touchées : AUCUNE (mock).
- *
- * Migrations d'origine :
- *   - `0018_commerce_payroll`
- *   - `0021_rls_supabase_hardening`
+ * Ressources DB touchées : aucune (mock).
  */
 
 import { NotFoundException } from '@nestjs/common';
@@ -76,6 +25,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { PERMISSION_METADATA_KEY } from '../../../common/decorators/require-permission.decorator';
+import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
+import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 import type {
   ListProductTypesResponseDto,
   ProductTypeResponse,
@@ -105,7 +56,7 @@ function makePublicCtx(): RequestContext {
   };
 }
 
-/** Row `ProductTypeResponse` (8 champs). */
+/** Row `ProductTypeResponse`. */
 function makeProductType(
   overrides: Partial<ProductTypeResponse> = {},
 ): ProductTypeResponse {
@@ -114,7 +65,8 @@ function makeProductType(
     label: 'T-shirt',
     scope: 'fashion',
     iconName: 'shirt',
-    attributeHints: { color: 'color', size: 'select' },
+    attributeDefinitionCodes: ['color', 'size'],
+    attributeDefinitionCount: 2,
     isActive: true,
     sortOrder: 10,
     createdAt: '2026-01-15T08:00:00.000Z',
@@ -143,6 +95,9 @@ interface Harness {
   svc: {
     list: ReturnType<typeof vi.fn>;
     findByCode: ReturnType<typeof vi.fn>;
+    create: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+    softDisable: ReturnType<typeof vi.fn>;
   };
   controller: ProductTypesController;
 }
@@ -151,6 +106,9 @@ function createHarness(): Harness {
   const svc = {
     list: vi.fn(),
     findByCode: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    softDisable: vi.fn(),
   };
   const controller = new ProductTypesController(svc as never);
   return { svc, controller };
@@ -199,8 +157,8 @@ describe('ProductTypesController', () => {
       // `limit` + `offset` renvoyés en echo
       expect(result.limit).toBe(20);
       expect(result.offset).toBe(0);
-      // Projection : 8 champs par type
-      expect(Object.keys(result.items[0]).length).toBe(8);
+      // Projection : 9 champs par type
+      expect(Object.keys(result.items[0]).length).toBe(9);
     });
 
     it('empty list — items=[], total=0', async () => {
@@ -250,7 +208,7 @@ describe('ProductTypesController', () => {
   // ══════════════════════════════════════════════════════════════════════════
 
   describe('findByCode', () => {
-    it('happy path — retourne le DTO complet (8 champs)', async () => {
+    it('happy path — retourne le DTO complet', async () => {
       const expected = makeProductType({ code: 'sneaker', label: 'Sneaker' });
       h.svc.findByCode.mockResolvedValue(expected);
 
@@ -260,8 +218,50 @@ describe('ProductTypesController', () => {
       expect(result).toBe(expected);
       expect(result.code).toBe('sneaker');
       expect(result.label).toBe('Sneaker');
-      // 8 champs exacts
-      expect(Object.keys(result).length).toBe(8);
+      // 9 champs exacts
+      expect(Object.keys(result).length).toBe(9);
+    });
+
+    describe('admin mutations', () => {
+      it('passes validated creation input to the service', async () => {
+        const body = {
+          code: 'coffee_beans',
+          label: 'Grains de café',
+          scope: 'food' as const,
+          iconName: null,
+          sortOrder: 0,
+          isActive: true,
+        };
+        const expected = makeProductType({
+          code: body.code,
+          label: body.label,
+        });
+        h.svc.create.mockResolvedValue(expected);
+
+        await expect(h.controller.create(ctx, body)).resolves.toBe(expected);
+        expect(h.svc.create).toHaveBeenCalledWith(ctx, body);
+      });
+
+      it('passes code and partial body to update', async () => {
+        const body = { label: 'T-shirt premium' };
+        const expected = makeProductType({ label: body.label });
+        h.svc.update.mockResolvedValue(expected);
+
+        await expect(h.controller.update(ctx, 'tshirt', body)).resolves.toBe(
+          expected,
+        );
+        expect(h.svc.update).toHaveBeenCalledWith(ctx, 'tshirt', body);
+      });
+
+      it('delegates logical deletion to the service', async () => {
+        const expected = makeProductType({ isActive: false });
+        h.svc.softDisable.mockResolvedValue(expected);
+
+        await expect(h.controller.softDisable(ctx, 'tshirt')).resolves.toBe(
+          expected,
+        );
+        expect(h.svc.softDisable).toHaveBeenCalledWith(ctx, 'tshirt');
+      });
     });
 
     it('verify service called with (ctx, code) — 2 args + références', async () => {
@@ -295,13 +295,13 @@ describe('ProductTypesController', () => {
   });
 
   // ══════════════════════════════════════════════════════════════════════════
-  // Metadata — @Public() + READ-ONLY
+  // Metadata — public reads and protected writes
   // ══════════════════════════════════════════════════════════════════════════
 
-  describe('metadata — @Public() + READ-ONLY', () => {
+  describe('metadata — public reads and protected writes', () => {
     it('list : @Public() présent', () => {
       const isPublic = Reflect.getMetadata(
-        'isPublic',
+        IS_PUBLIC_KEY,
         ProductTypesController.prototype.list,
       );
       expect(isPublic).toBeTruthy();
@@ -309,13 +309,13 @@ describe('ProductTypesController', () => {
 
     it('findByCode : @Public() présent', () => {
       const isPublic = Reflect.getMetadata(
-        'isPublic',
+        IS_PUBLIC_KEY,
         ProductTypesController.prototype.findByCode,
       );
       expect(isPublic).toBeTruthy();
     });
 
-    it('aucune méthode n’a de @RequirePermission (cohérent avec @Public())', () => {
+    it('les lectures publiques ne demandent pas de permission', () => {
       const methods = ['list', 'findByCode'] as const;
       for (const m of methods) {
         const perm = Reflect.getMetadata(
@@ -328,18 +328,41 @@ describe('ProductTypesController', () => {
       }
     });
 
-    it('aucune méthode n’a de @UseGuards local (guards globaux)', () => {
+    it('les mutations exigent platform.manage_marketplace', () => {
+      const methods = ['create', 'update', 'softDisable'] as const;
+      for (const method of methods) {
+        expect(
+          Reflect.getMetadata(
+            PERMISSION_METADATA_KEY,
+            ProductTypesController.prototype[method],
+          ),
+        ).toEqual(['platform.manage_marketplace']);
+      }
+    });
+
+    it('les mutations appliquent PlatformRoleGuard', () => {
+      const methods = ['create', 'update', 'softDisable'] as const;
+      for (const method of methods) {
+        const guards = Reflect.getMetadata(
+          '__guards__',
+          ProductTypesController.prototype[method],
+        );
+        expect(guards).toContain(PlatformRoleGuard);
+      }
+    });
+
+    it('les lectures publiques ne remplacent pas les guards globaux', () => {
       const methods = ['list', 'findByCode'] as const;
       for (const m of methods) {
         const guards = Reflect.getMetadata(
-          'guards',
+          '__guards__',
           ProductTypesController.prototype[m],
         );
         expect(guards).toBeUndefined();
       }
     });
 
-    it('pas de @HttpCode explicite (GET défaut 200)', () => {
+    it('les GET ne surchargent pas leur code HTTP 200', () => {
       const methods = ['list', 'findByCode'] as const;
       for (const m of methods) {
         const httpCode = Reflect.getMetadata(
@@ -353,30 +376,21 @@ describe('ProductTypesController', () => {
   });
 
   // ══════════════════════════════════════════════════════════════════════════
-  // Anti-régression — READ-ONLY strict
+  // Surface HTTP attendue
   // ══════════════════════════════════════════════════════════════════════════
 
-  describe('anti-régression — READ-ONLY', () => {
-    it('expose exactement 2 méthodes publiques (list, findByCode)', () => {
+  describe('surface HTTP', () => {
+    it('expose les deux lectures et les trois mutations', () => {
       const proto = Object.getOwnPropertyNames(
         ProductTypesController.prototype,
       ).filter((n) => n !== 'constructor');
-      expect(proto.sort()).toEqual(['findByCode', 'list']);
-    });
-
-    it('n’expose PAS create (service read-only + REVOKE DB)', () => {
-      expect(
-        (h.controller as unknown as Record<string, unknown>).create,
-      ).toBeUndefined();
-    });
-
-    it('n’expose PAS update / softDisable / delete (service read-only + REVOKE DB)', () => {
-      const forbidden = ['update', 'softDisable', 'delete'];
-      for (const m of forbidden) {
-        expect(
-          (h.controller as unknown as Record<string, unknown>)[m],
-        ).toBeUndefined();
-      }
+      expect(proto.sort()).toEqual([
+        'create',
+        'findByCode',
+        'list',
+        'softDisable',
+        'update',
+      ]);
     });
   });
 });

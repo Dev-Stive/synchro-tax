@@ -217,7 +217,7 @@ export function CopyButton({
       aria-label={ariaLabel}
       className={cn(
         'shrink-0',
-        copied && 'text-emerald-600 dark:text-emerald-400',
+        copied && variant !== 'default' && 'text-emerald-600 dark:text-emerald-400',
         failed && 'text-destructive',
         className,
       )}

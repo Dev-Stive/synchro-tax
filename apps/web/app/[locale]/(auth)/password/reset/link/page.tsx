@@ -1,7 +1,6 @@
 /**
  * Rôle : Page publique **`/password/reset/verify?token=…`** — étape 2
- * du password-reset par lien email. Server Component — vérifie la
- * session (redirect si connecté), rend `<PasswordResetLinkFlow>`
+ * du password-reset par lien email. Server Component — rend `<PasswordResetLinkFlow>`
  * DANS `<AuthSplitLayout variant="reset">`.
  *
  * **Metadata** — générée par `generateAuthMetadata({ locale, page:
@@ -18,16 +17,12 @@
  *    (`{{resetUrl}}` dans `password-reset-code.html`) doit pointer
  *    ici (`/password/reset/verify?token=…`).
  *
- * ⚠️ **Session déjà active → redirect `/{locale}`** — un utilisateur
- *    connecté qui arrive sur cette page (lien email périmé, retour
- *    arrière) n'a rien à faire ici : il connaît son mot de passe.
- *    Redirect propre évite la confusion.
+ * ⚠️ **Session déjà active** — détectée côté client après le rendu
+ *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
- * ⚠️ **Pas de lecture `searchParams` ici** — le flow enfant
- *    (`PasswordResetLinkFlow`) fait son propre `useSearchParams()`.
- *    La page se contente de rendre le flow. Pas de `<Suspense>`
- *    nécessaire au niveau page (le flow wrappe son propre Suspense
- *    si besoin — TanStack Query n'en a pas besoin ici).
+ * ⚠️ **Le flow lit token/email, la page lit le slug `org`** — le
+ *    flow utilise `useSearchParams()` pour les données du lien ; la
+ *    page conserve le contexte organisationnel dans son layout.
  *
  * ⚠️ **`backHref="/password/forgot"`** — l'utilisateur peut revenir
  *    à l'étape 1 s'il a perdu son lien, s'est trompé d'email, ou n'a
@@ -52,7 +47,7 @@
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- * - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ * - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -66,11 +61,10 @@
  *   - `0019_channels_security` (password_reset purpose, TTL challenge)
  */
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { PasswordResetLinkFlow } from '@/features/auth/flows/reset-link-password-flow';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -87,6 +81,8 @@ import type { Locale } from '@/i18n/routing';
 interface PageProps {
   /** `{ locale }` — segment `[locale]` de l'URL. */
   params: Promise<{ locale: string }>;
+  /** Slug optionnel propagé depuis le portail organisationnel. */
+  searchParams: Promise<{ org?: string }>;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -109,22 +105,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 // PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
-export default async function PasswordResetVerifyPage({ params }: PageProps) {
+export default async function PasswordResetVerifyPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-
-  // ── Session déjà active → redirect (reset inutile) ────────────────
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
+  const { org } = await searchParams;
 
   // ── Rendu ─────────────────────────────────────────────────────────
   //
   // ⚠️ **`?token=` lu par le flow** — `PasswordResetLinkFlow` fait son
   //    propre `useSearchParams()`. La page ne passe AUCUNE prop.
+  const { organization, unavailable } = org
+    ? await getAuthOrganizationLookup(org, locale as Locale)
+    : { organization: null, unavailable: false };
+
   return (
-    <AuthSplitLayout variant="reset" backHref="/password/forgot">
-      <PasswordResetLinkFlow />
+    <AuthSplitLayout
+      variant="reset"
+      organization={organization ?? undefined}
+      organizationSlug={org}
+      backendUnavailable={unavailable}
+      backHref="/password/forgot"
+    >
+      <PasswordResetLinkFlow organization={organization ?? undefined} />
     </AuthSplitLayout>
   );
 }

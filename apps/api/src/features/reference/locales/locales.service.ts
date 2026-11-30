@@ -134,6 +134,7 @@ export class LocalesService {
    * Filtres :
    *   - `isEnabled` — locale activée
    *   - `isRtl` — locales à écriture droite-à-gauche
+   *   - `q` — recherche insensible à la casse sur le code et le nom
    *
    * Tri : `code ASC` (curseur keyset = dernier `code`).
    *

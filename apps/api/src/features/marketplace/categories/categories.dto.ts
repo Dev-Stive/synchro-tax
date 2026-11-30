@@ -1,66 +1,12 @@
 /**
- * Rôle : Schémas Zod (source de vérité runtime) + classes class-validator
- * (documentation OpenAPI) des **catégories hiérarchiques de produits**
- * (`product_categories`, migration 0018). Org-scoped — chaque organisation
- * définit son propre arbre de catégories (pas de catégories globales).
+ * Schémas runtime Zod et documentation OpenAPI du référentiel global de
+ * catégories de produits. La plateforme administre les définitions; les
+ * organisations choisissent celles autorisées pour leurs articles via
+ * `organization_product_categories`.
  *
- * ⚠️ **Hiérarchie via auto-référence** — `parent_id` pointe vers une
- *    autre catégorie de la **même organisation** (FK composite
- *    `(parent_id, organization_id) → (id, organization_id)`).
- *    Le CHECK `product_categories_no_self_parent` interdit `parent_id = id`.
- *
- *    **Aucune protection contre les cycles** au niveau DB — c'est le
- *    **service** qui doit vérifier avant tout `UPDATE parent_id` :
- *    ```sql
- *    WITH RECURSIVE ancestors AS (
- *      SELECT id, parent_id FROM product_categories
- *       WHERE id = $newParentId AND organization_id = $orgId
- *      UNION ALL
- *      SELECT c.id, c.parent_id FROM product_categories c
- *        JOIN ancestors a ON a.parent_id = c.id
- *    )
- *    SELECT EXISTS (SELECT 1 FROM ancestors WHERE id = $categoryId);
- *    ```
- *    Si vrai → 422 `categories.cycle_detected`. Sinon INSERT/UPDATE
- *    autorisé.
- *
- * ⚠️ **`code` IMMUABLE après création** — `(organization_id, code)` est
- *    unique et sert de **référence stable** dans :
- *    - les exports CSV (`product.category_code`),
- *    - les webhooks (`invoices/issued` payload),
- *    - les règles d'automatisation futures.
- *    Changer un `code` casserait ces références silencieusement. Pour
- *    "renommer" un code, créer une nouvelle catégorie + migrer les
- *    articles + soft-disable l'ancienne. Exclus de
- *    `UpdateCategorySchema`.
- *
- * ⚠️ **`DELETE` = soft-disable uniquement** — pas de `DELETE` HTTP. La
- *    FK `catalog_items_category_fk` (NO ACTION) bloque la suppression
- *    d'une catégorie référencée par un article (SQLSTATE 23503). Pour
- *    "retirer" une catégorie : `PATCH { isActive: false }`. Les enfants
- *    et les articles restent en base — la hiérarchie est conservée pour
- *    l'historique, mais la catégorie n'apparaît plus dans les nouvelles
- *    sélections (le service filtre `WHERE is_active = TRUE`).
- *
- * ⚠️ **`parentId` — FK composite (même organisation)** — PostgreSQL
- *    rejette un `parent_id` qui pointerait vers une catégorie d'une
- *    AUTRE organisation (SQLSTATE 23503 → 400 ou 404 selon le filtre
- *    d'erreurs global). Le client ne peut PAS créer de lien
- *    cross-organisation, même s'il connaît l'UUID.
- *
- * ⚠️ **`imageUrl` et `iconName`** — purement cosmétiques (affichage
- *    marketplace, formulaire admin). `imageUrl` doit être HTTPS (CHECK
- *    DB `image_url ~ '^https://'`). `iconName` référence une icône de
- *    la bibliothèque frontend (lucide-react, heroicons…) — pas de
- *    validation serveur (l'admin peut saisir n'importe quelle clé, le
- *    frontend fallback sur une icône par défaut).
- *
- * ⚠️ **Endpoint `/tree`** — `GET /v1/marketplace/categories/tree`
- *    retourne l'arbre complet (racines + descendants récursifs) en une
- *    seule requête (`WITH RECURSIVE`). Pas de pagination — la hiérarchie
- *    est naturellement bornée (rarement > 500 catégories par org). Si
- *    le volume explose (rare), `maxDepth` permet de tronquer à la
- *    profondeur N.
+ * Le parent appartient au référentiel global. Les cycles sont vérifiés par
+ * le service, tandis que la base impose l'ordre de sélection parent-enfant
+ * au niveau de l'association organisationnelle.
  *
  * Dépend de :
  *   - `zod` (validation runtime — source de vérité)
@@ -69,14 +15,15 @@
  *
  * Ressources DB touchées : AUCUNE (ce fichier ne fait pas de SQL).
  *
- * Migrations d'origine :
+ * Migrations :
  *   - `0018_commerce_payroll` (create product_categories)
- *   - `0021_rls_supabase_hardening` (RLS tenant_isolation)
  *   - `0024_organization_marketplace` (utilisée par v_public_catalog_items)
+ *   - `0041_marketplace_category_scopes` (référentiel global et sélections)
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsBooleanString,
   IsInt,
   IsOptional,
@@ -172,20 +119,12 @@ export const CATEGORY_TREE_DEPTH_DEFAULT = 5;
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Corps de `POST /v1/marketplace/categories` — création d'une catégorie
- * par l'admin d'une organisation.
- *
- * ⚠️ `organizationId` n'est PAS dans le body — déduit de
- *    `ctx.organizationId` (posé par `OrganizationGuard`).
- *
- * ⚠️ `parentId` — si fourni, doit pointer vers une catégorie de la
- *    **même organisation** (FK composite). Le service doit aussi vérifier
- *    qu'il n'y a pas de cycle (impossible à la création puisque la
- *    catégorie n'existe pas encore — mais obligatoire à l'UPDATE).
+ * Corps de création d'une catégorie globale, réservé à l'administration
+ * plateforme. L'organisation n'est pas portée par la définition.
  */
 export const CreateCategorySchema = z
   .object({
-    /** Code snake_case unique par organisation (immuable après création). */
+    /** Code stable; les sélections d'une organisation ne peuvent pas le dupliquer. */
     code: z
       .string()
       .trim()
@@ -236,7 +175,8 @@ export const CreateCategorySchema = z
 export type CreateCategoryDto = z.infer<typeof CreateCategorySchema>;
 
 /**
- * Corps de `PATCH /v1/marketplace/categories/:id` — mise à jour partielle.
+ * Corps de `PATCH /v1/marketplace/global-categories/:id` — mise à jour
+ * partielle d'une définition globale.
  * Tous les champs optionnels.
  *
  * ⚠️ `code` **exclu** — immuable (référence stable exports/webhooks).
@@ -299,7 +239,7 @@ export const UpdateCategorySchema = z
 export type UpdateCategoryDto = z.infer<typeof UpdateCategorySchema>;
 
 /**
- * Filtres de `GET /v1/marketplace/categories` (liste paginée).
+ * Filtres partagés par les listes paginées org, disponibilité et plateforme.
  *
  * ⚠️ `parentId` accepte 3 états via preprocess HTTP :
  *    - `?parentId=<uuid>` → enfants directs de cette catégorie
@@ -319,8 +259,8 @@ export const ListCategoriesQuerySchema = z
 
     /**
      * Filtrer par état. `true` = actives seulement, `false` = désactivées,
-     * absent = toutes. Défaut côté service = actives seulement (le client
-     * admin peut passer `false` pour voir les désactivées).
+     * absent = toutes pour les listes `list` et plateforme. L'endpoint
+     * `available` applique `true` par défaut.
      */
     isActive: z
       .union([z.boolean(), z.enum(['true', 'false'])])
@@ -346,7 +286,7 @@ export const ListCategoriesQuerySchema = z
 export type ListCategoriesQuery = z.infer<typeof ListCategoriesQuerySchema>;
 
 /**
- * Filtres de `GET /v1/marketplace/categories/tree` (arbre complet).
+ * Filtres partagés par les arbres globaux et organisationnels.
  *
  * ⚠️ Pas de pagination — l'arbre est borné par nature. `maxDepth` permet
  *    de tronquer côté serveur (protection anti-DoS sur des hiérarchies
@@ -377,13 +317,8 @@ export type GetCategoryTreeQuery = z.infer<typeof GetCategoryTreeQuerySchema>;
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Une catégorie — ligne complète de `product_categories` (hors
- * `organization_id`, qui est implicite côté admin puisque filtré par RLS).
- *
- * ⚠️ `organizationId` est **conservé** ici (contrairement à
- *    `CatalogItemResponse` où il apparaît) — le client admin peut
- *    éventuellement afficher l'org dans une vue cross-org future
- *    (plateforme). Coût payload négligeable.
+ * Une définition du référentiel global. Les associations aux organisations
+ * sont portées par `organization_product_categories`.
  */
 export class CategoryResponse {
   @ApiProperty({
@@ -393,23 +328,12 @@ export class CategoryResponse {
   })
   id!: string;
 
-  @ApiProperty({
-    description:
-      "UUID de l'organisation propriétaire. Déduit de " +
-      '`ctx.organizationId` à la création, immuable.',
-    format: 'uuid',
-  })
-  organizationId!: string;
-
   /**
-   * UUID de la catégorie parente. `null` = catégorie racine. Toujours dans la même organisation (FK
-   * composite).
+   * UUID de la catégorie parente. `null` = catégorie racine.
    */
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
-    description:
-      'UUID de la catégorie parente. `null` = catégorie racine. ' +
-      'Toujours dans la même organisation (FK composite).',
+    description: 'UUID de la catégorie parente. `null` = catégorie racine.',
     format: 'uuid',
     nullable: true,
   })
@@ -417,8 +341,7 @@ export class CategoryResponse {
 
   @ApiProperty({
     description:
-      'Code snake_case unique par organisation. **Immuable** après ' +
-      'création (référence stable exports/webhooks).',
+      'Code snake_case stable, unique parmi les catégories sélectionnées par une même organisation. **Immuable** après création.',
     pattern: CATEGORY_CODE_REGEX.source,
     example: 'vetements',
   })
@@ -435,7 +358,7 @@ export class CategoryResponse {
   /**
    * Description libre (max 2000 chars).
    */
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     description: 'Description libre (max 2000 chars).',
     nullable: true,
@@ -447,7 +370,7 @@ export class CategoryResponse {
    * URL HTTPS de l'image de couverture (marketplace). Optionnel — le frontend fallback sur l'image du
    * parent ou une bannière par défaut.
    */
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     description:
       "URL HTTPS de l'image de couverture (marketplace). Optionnel — " +
@@ -462,7 +385,7 @@ export class CategoryResponse {
    * Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). Pas de validation serveur — le
    * frontend fallback sur une icône par défaut si la clé est inconnue.
    */
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     description:
       "Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). " +
@@ -486,12 +409,21 @@ export class CategoryResponse {
 
   @ApiProperty({
     description:
-      'Catégorie active — sélectionnable dans les nouvelles lignes de ' +
-      'facture. Une catégorie désactivée reste lisible (articles ' +
-      'historiques) mais exclue de `list` par défaut.',
+      'Catégorie active et sélectionnable par les organisations. Une catégorie ' +
+      'désactivée reste lisible et ses articles historiques conservent leur référence.',
     example: true,
   })
   isActive!: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Nombre d'articles actifs de cette catégorie dans l'organisation courante. " +
+      'Absent des réponses du référentiel global.',
+    type: Number,
+    minimum: 0,
+    example: 12,
+  })
+  productCount?: number;
 
   @ApiProperty({
     description: 'Date et heure de création (UTC).',
@@ -529,7 +461,7 @@ export class CategoryNode extends CategoryResponse {
 }
 
 /**
- * Réponse paginée de `GET /v1/marketplace/categories`.
+ * Réponse paginée des listes globales, organisationnelles et disponibles.
  */
 export class ListCategoriesResponseDto {
   @ApiProperty({
@@ -542,7 +474,7 @@ export class ListCategoriesResponseDto {
    * Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{so:
    * sortOrder, n: name, i: id}`.
    */
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     description:
       'Curseur opaque base64url pour la page suivante. `null` si ' +
@@ -554,8 +486,8 @@ export class ListCategoriesResponseDto {
 }
 
 /**
- * Réponse de `GET /v1/marketplace/categories/tree` — arbre complet
- * (racines + descendants jusqu'à `maxDepth`).
+ * Réponse des arbres globaux et organisationnels — racines et descendants
+ * jusqu'à `maxDepth`.
  */
 export class CategoryTreeResponseDto {
   @ApiProperty({
@@ -572,13 +504,13 @@ export class CategoryTreeResponseDto {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Corps OpenAPI de `POST /v1/marketplace/categories` — miroir de
- * `CreateCategorySchema`.
+ * Corps OpenAPI de `POST /v1/marketplace/global-categories`, route de
+ * création dans le référentiel global, réservée à la plateforme.
  */
 export class CreateCategoryRequest {
   @ApiProperty({
     description:
-      'Code snake_case unique par organisation. **Immuable** après ' +
+      'Code snake_case stable. **Immuable** après ' +
       'création (référence stable exports/webhooks).',
     pattern: CATEGORY_CODE_REGEX.source,
     maxLength: CATEGORY_CODE_MAX,
@@ -601,14 +533,11 @@ export class CreateCategoryRequest {
   name!: string;
 
   /**
-   * UUID de la catégorie parente (`null` = racine). Doit appartenir à la même organisation (FK
-   * composite).
+   * UUID de la catégorie parente globale (`null` = racine).
    */
   @ApiPropertyOptional({
     type: String,
-    description:
-      'UUID de la catégorie parente (`null` = racine). Doit appartenir ' +
-      'à la même organisation (FK composite).',
+    description: 'UUID de la catégorie parente globale (`null` = racine).',
     format: 'uuid',
     nullable: true,
   })
@@ -676,18 +605,18 @@ export class CreateCategoryRequest {
   @ApiPropertyOptional({
     description:
       'Catégorie active dès la création (défaut `true`). Une catégorie ' +
-      "inactive n'est pas proposée dans les nouvelles lignes de facture.",
+      "inactive n'est pas proposée dans les sélections ou les articles.",
     default: true,
     example: true,
   })
   @IsOptional()
-  @IsBooleanString()
-  isActive?: string;
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 /**
- * Corps OpenAPI de `PATCH /v1/marketplace/categories/:id` — miroir de
- * `UpdateCategorySchema`.
+ * Corps OpenAPI de `PATCH /v1/marketplace/global-categories/:id`, route de
+ * modification du référentiel global réservée à la plateforme.
  *
  * ⚠️ `code` **exclu** — immuable (référence stable exports/webhooks).
  */
@@ -779,12 +708,13 @@ export class UpdateCategoryRequest {
       '`true` = réactiver.',
   })
   @IsOptional()
-  @IsBooleanString()
-  isActive?: string;
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 /**
- * Filtres OpenAPI de `GET /v1/marketplace/categories`.
+ * Filtres OpenAPI des listes paginées des routes plateforme et
+ * organisationnelles (`list`, `available`).
  */
 export class ListCategoriesQueryDto {
   @ApiPropertyOptional({
@@ -800,7 +730,8 @@ export class ListCategoriesQueryDto {
 
   @ApiPropertyOptional({
     description:
-      '`true` = actives seulement, `false` = désactivées, absent = toutes.',
+      '`true` = actives seulement, `false` = désactivées, absent = toutes ' +
+      '(sauf `/available`, où seules les catégories actives sont renvoyées).',
     enum: ['true', 'false'],
   })
   @IsOptional()
@@ -841,7 +772,7 @@ export class ListCategoriesQueryDto {
 }
 
 /**
- * Filtres OpenAPI de `GET /v1/marketplace/categories/tree`.
+ * Filtres OpenAPI des routes arbre plateforme et organisationnelle.
  */
 export class GetCategoryTreeQueryDto {
   @ApiPropertyOptional({

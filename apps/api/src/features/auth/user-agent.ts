@@ -25,6 +25,17 @@ const OS_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 
 /**
+ * Limite le User-Agent à la taille acceptée par `user_sessions`.
+ *
+ * @param userAgent Valeur d'en-tête brute, potentiellement absente.
+ * @returns Au plus 512 caractères Unicode, ou `null`.
+ */
+export function truncateUserAgent(userAgent: string | null): string | null {
+  if (!userAgent) return null;
+  return Array.from(userAgent).slice(0, 512).join('');
+}
+
+/**
  * Retourne une description courte telle que « Google Chrome 131 on Linux ».
  * Retourne `null` si le navigateur n'est pas identifiable.
  */

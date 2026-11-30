@@ -376,12 +376,15 @@ export class IdentifierSchemesService {
    * Mapping exhaustif `IdentifierSchemesRow → IdentifierSchemeResponse`.
    *
    * Aucune colonne sensible sur cette table (référentiel public). Le
-   * mapping est explicite (7 champs) pour garantir la type safety et
+   * mapping est explicite pour garantir la type safety et
    * la cohérence avec les autres services du module.
    *
    * ⚠️ `countryCode` : `string | null` préservé tel quel (pas de
    *    `?? ''` — sémantique `null` = schéma global, `'CM'` = schéma
    *    national camerounais, très différent pour le frontend).
+   *
+   * ⚠️ `exampleValue` : `string | null` préservé tel quel; il s'agit
+   *    d'un exemple fictif, jamais d'une valeur personnelle réelle.
    *
    * ⚠️ `formatRegex` : `string | null` préservé tel quel (pas de
    *    fallback — `null` signifie "pas de validation de format
@@ -396,6 +399,7 @@ export class IdentifierSchemesService {
       countryCode: row.countryCode,
       kind: row.kind,
       label: row.label,
+      exampleValue: row.exampleValue,
       formatRegex: row.formatRegex,
       formatConfirmed: row.formatConfirmed,
       isEnabled: row.isEnabled,

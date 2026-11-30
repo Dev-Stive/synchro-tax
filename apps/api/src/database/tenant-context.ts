@@ -207,6 +207,26 @@ export class TenantContextRunner {
     private readonly adminPool: AdminPool,
   ) {}
 
+  /**
+   * Signale les attentes anormales d'acquisition d'une connexion afin de
+   * distinguer la saturation du pool de la durée réelle des requêtes SQL.
+   */
+  private logPoolAcquire(
+    poolName: 'application' | 'system',
+    pool: Pool | AdminPool,
+    startedAt: number,
+    failed = false,
+  ): void {
+    const waitMs = Date.now() - startedAt;
+    if (!failed && waitMs < 250) return;
+
+    logger.warn(
+      `Database pool acquire (pool=${poolName}, wait_ms=${waitMs}, ` +
+        `total=${pool.totalCount}, idle=${pool.idleCount}, waiting=${pool.waitingCount}, ` +
+        `failed=${failed})`,
+    );
+  }
+
   // ──────────────────────────────────────────────────────────────────────
   // MODE APPLICATIF (RLS active)
   // ──────────────────────────────────────────────────────────────────────
@@ -249,11 +269,27 @@ export class TenantContextRunner {
   ): Promise<T> {
     // 1. Acquisition isolée — mappée en 503 (réseau/DNS/auth)
     let client: PoolClient;
+    const acquireStartedAt = Date.now();
     try {
       client = await this.pool.connect();
+      this.logPoolAcquire('application', this.pool, acquireStartedAt);
     } catch (err) {
+      this.logPoolAcquire('application', this.pool, acquireStartedAt, true);
       throw toDbException(err, 'connect', 'application');
     }
+
+    // ⚠️ CRITIQUE — attacher le handler AVANT d'utiliser le client.
+    // Sans ce listener, un ECONNRESET pendant BEGIN/COMMIT/query() fait
+    // crash le process (EventEmitter.emit('error') sans handler → throw).
+    // La promesse client.query() rejettera avec la même erreur → mappée
+    // en 503 par toDbException. Ce listener ne fait que logger pour
+    // diagnostiquer quel type de coupure survient.
+    const onClientError = (err: Error) => {
+      logger.warn(
+        `PG client error (query will reject with same cause): ${sanitizeDbMessage(err.message)}`,
+      );
+    };
+    client.on('error', onClientError);
 
     // 2. Transaction + closure — mappée selon la cause
     try {
@@ -278,6 +314,7 @@ export class TenantContextRunner {
 
       throw toDbException(err, 'query', 'application');
     } finally {
+      client.off('error', onClientError);
       client.release();
     }
   }
@@ -317,9 +354,12 @@ export class TenantContextRunner {
   async runAsSystem<T>(fn: (q: TenantQuery) => Promise<T>): Promise<T> {
     // 1. Acquisition isolée — mappée en 503
     let client: PoolClient;
+    const acquireStartedAt = Date.now();
     try {
       client = await this.adminPool.connect();
+      this.logPoolAcquire('system', this.adminPool, acquireStartedAt);
     } catch (err) {
+      this.logPoolAcquire('system', this.adminPool, acquireStartedAt, true);
       throw toDbException(err, 'connect', 'system');
     }
 

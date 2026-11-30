@@ -61,6 +61,7 @@
  *   - `react` (`useCallback`, `useEffect`, `useState`)
  *   - `@/components/auth/mfa-challenge-form`
  *     (`MfaChallengeForm`, `MfaChallengeFormValues`)
+ *   - `@/components/common/loading` (`Spinner`)
  *   - `@/features/auth/hooks/auth/use-mfa-challenge`
  *     (`useMfaChallenge`)
  *   - `@/lib/auth/challenge-session`
@@ -78,19 +79,20 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 import type { FormAlertValue } from '@/components/form/form-alert';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
+import { Spinner } from '@/components/common/loading';
 import {
   MfaChallengeForm,
   type MfaChallengeFormValues,
 } from '@/components/auth/mfa-challenge-form';
 import { useMfaChallenge } from '@/features/auth/hooks/auth/use-mfa-challenge';
 import { clearChallengeSession, readChallengeSession } from '@/lib/auth/challenge';
+import { useRouter } from '@/i18n/navigation';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -117,6 +119,9 @@ export interface MfaChallengeFlowProps {
    * header du form) et lien retour `/login/<slug>`.
    */
   organization?: PublicOrganizationLookup;
+
+  /** Slug conservé depuis `?org=`, même si le lookup public échoue. */
+  organizationSlug?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -147,9 +152,11 @@ export interface MfaChallengeFlowProps {
 export function MfaChallengeFlow({
   challengeToken: propToken,
   organization,
+  organizationSlug,
 }: MfaChallengeFlowProps) {
   const router = useRouter();
   const transitionsT = useTranslations('common.authTransitions');
+  const commonT = useTranslations('common');
 
   // ── State ────────────────────────────────────────────────────────
   //
@@ -189,8 +196,8 @@ export function MfaChallengeFlow({
       return;
     }
     // Ni session ni URL → impossible → retour login
-    router.replace('/login');
-  }, [propToken, router]);
+    router.replace(organizationSlug ? `/login/${encodeURIComponent(organizationSlug)}` : '/login');
+  }, [organizationSlug, propToken, router]);
 
   // ── Hook de mutation ─────────────────────────────────────────────
   //
@@ -204,6 +211,7 @@ export function MfaChallengeFlow({
   //    définitives redirigent en interne (sans callback). Voir
   //    JSDoc du hook `useMfaChallenge` pour la liste exacte.
   const mfa = useMfaChallenge({
+    organizationSlug: organizationSlug ?? organization?.slug,
     onSuccess: () => {
       clearChallengeSession('mfa-challenge');
       setTransitionMessage(transitionsT('loginSuccess'));
@@ -241,8 +249,8 @@ export function MfaChallengeFlow({
   // ── Loader (premier render, session pas encore lue) ──────────────
   if (!isReady) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <p className="text-muted-foreground text-sm">Chargement…</p>
+      <div aria-busy="true" aria-live="polite" className="flex items-center justify-center py-12">
+        <Spinner size="lg" ariaLabel={commonT('states.loading')} />
       </div>
     );
   }

@@ -564,7 +564,6 @@ COLUMN_RULES_EXACT = {
     "suggested_attributes": "Attributs extraits ou suggérés par l'IA (couleur, taille, matière, etc.).",
     "confidence": "Score de confiance de l'IA (0 = incertain, 1 = certain).",
     "accepted": "Vrai si l'utilisateur a accepté la suggestion, faux s'il l'a explicitement refusée, NULL si en attente de décision.",
-    "attribute_hints": 'Indices d\'attributs suggérés par type de produit : ex. {"size":"select","color":"color"}.',
     # ── OAuth multi-provider ────────────────────────────────────────
     "provider": "Nom du provider OAuth (google, facebook, apple).",
     "subject": "Identifiant immuable du compte chez le provider OAuth (champ sub).",

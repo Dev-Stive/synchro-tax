@@ -50,6 +50,7 @@ import {
 import { Button } from '@workspace/ui/components/button';
 import { useIsMobile } from '@workspace/ui/hooks/use-mobile';
 import { cn } from '@workspace/ui/lib/utils';
+import { useTranslations } from 'next-intl';
 
 export interface FormHelpProps {
   /** Contenu du hint (texte ou JSX, ex. checklist). */
@@ -189,5 +190,59 @@ export function FormHelpDialog({ title, triggerLabel, children, className }: For
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type FormHelpDialogTextProps = Omit<FormHelpDialogProps, 'children' | 'triggerLabel'> & {
+  /** Libellé accessible du bouton; défaut : libellé d’aide commun. */
+  triggerLabel?: string;
+} & (
+    | {
+        /** Texte ou contenu placé dans un paragraphe. */
+        description: ReactNode;
+        /** Contenu riche optionnel affiché après le paragraphe. */
+        children?: ReactNode;
+      }
+    | {
+        description?: never;
+        /** Texte placé dans un paragraphe. */
+        children: ReactNode;
+      }
+  );
+
+/**
+ * Variante de `FormHelpDialog` pour les aides principalement textuelles.
+ * Centralise le paragraphe et utilise le libellé d’aide partagé par défaut.
+ *
+ * @example Texte simple
+ * ```tsx
+ * <FormHelpDialogText title={title}>{description}</FormHelpDialogText>
+ * ```
+ *
+ * @example Texte suivi d’un contenu complémentaire
+ * ```tsx
+ * <FormHelpDialogText title={title} description={description}>
+ *   <Example />
+ * </FormHelpDialogText>
+ * ```
+ */
+export function FormHelpDialogText({
+  title,
+  triggerLabel,
+  description,
+  children,
+  className,
+}: FormHelpDialogTextProps) {
+  const t = useTranslations('admin.reference.overlay');
+
+  return (
+    <FormHelpDialog
+      title={title}
+      triggerLabel={triggerLabel ?? t('help.open')}
+      className={className}
+    >
+      {description !== undefined ? <p>{description}</p> : <p>{children}</p>}
+      {description !== undefined && children}
+    </FormHelpDialog>
   );
 }

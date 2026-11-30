@@ -299,6 +299,105 @@
   --shadow-card-hover: 0 10px 15px -3px var(--shadow-color), 0 4px 6px -2px var(--shadow-color);
 }
 
+/*
+ * Thème des portails organisationnels.
+ *
+ * Les valeurs privées viennent du HTML SSR et contiennent les deux palettes.
+ * La classe `.dark` de next-themes ne change que les références CSS, pas les
+ * attributs inline rendus par React.
+ */
+.organization-theme {
+  --primary: var(--org-light-primary);
+  --primary-foreground: var(--org-light-primary-foreground);
+  --foreground: var(--org-light-foreground);
+  --background: var(--org-light-background);
+  --card: var(--org-light-card);
+  --card-foreground: var(--org-light-card-foreground);
+  --popover: var(--org-light-popover);
+  --popover-foreground: var(--org-light-popover-foreground);
+  --secondary: var(--org-light-secondary);
+  --secondary-foreground: var(--org-light-secondary-foreground);
+  --accent: var(--org-light-accent);
+  --accent-foreground: var(--org-light-accent-foreground);
+  --destructive: var(--org-light-destructive);
+  --destructive-foreground: var(--org-light-destructive-foreground);
+  --success: var(--org-light-success);
+  --success-foreground: var(--org-light-success-foreground);
+  --warning: var(--org-light-warning);
+  --warning-foreground: var(--org-light-warning-foreground);
+  --info: var(--org-light-info);
+  --info-foreground: var(--org-light-info-foreground);
+  --muted: var(--org-light-muted);
+  --muted-foreground: var(--org-light-muted-foreground);
+  --border: var(--org-light-border);
+  --input: var(--org-light-input);
+  --ring: var(--org-light-ring);
+  --chart-1: var(--org-light-chart-1);
+  --chart-2: var(--org-light-chart-2);
+  --chart-3: var(--org-light-chart-3);
+  --chart-4: var(--org-light-chart-4);
+  --chart-5: var(--org-light-chart-5);
+  --sidebar: var(--org-light-sidebar);
+  --sidebar-foreground: var(--org-light-sidebar-foreground);
+  --sidebar-primary: var(--org-light-sidebar-primary);
+  --sidebar-primary-foreground: var(--org-light-sidebar-primary-foreground);
+  --sidebar-accent: var(--org-light-sidebar-accent);
+  --sidebar-accent-foreground: var(--org-light-sidebar-accent-foreground);
+  --sidebar-border: var(--org-light-sidebar-border);
+  --sidebar-ring: var(--org-light-sidebar-ring);
+  --shadow-color: var(--org-light-shadow-color);
+  --shadow-sm: var(--org-light-shadow-sm);
+  --shadow-md: var(--org-light-shadow-md);
+  --shadow-card: var(--org-light-shadow-card);
+  --shadow-card-hover: var(--org-light-shadow-card-hover);
+}
+
+.dark .organization-theme {
+  --primary: var(--org-dark-primary);
+  --primary-foreground: var(--org-dark-primary-foreground);
+  --foreground: var(--org-dark-foreground);
+  --background: var(--org-dark-background);
+  --card: var(--org-dark-card);
+  --card-foreground: var(--org-dark-card-foreground);
+  --popover: var(--org-dark-popover);
+  --popover-foreground: var(--org-dark-popover-foreground);
+  --secondary: var(--org-dark-secondary);
+  --secondary-foreground: var(--org-dark-secondary-foreground);
+  --accent: var(--org-dark-accent);
+  --accent-foreground: var(--org-dark-accent-foreground);
+  --destructive: var(--org-dark-destructive);
+  --destructive-foreground: var(--org-dark-destructive-foreground);
+  --success: var(--org-dark-success);
+  --success-foreground: var(--org-dark-success-foreground);
+  --warning: var(--org-dark-warning);
+  --warning-foreground: var(--org-dark-warning-foreground);
+  --info: var(--org-dark-info);
+  --info-foreground: var(--org-dark-info-foreground);
+  --muted: var(--org-dark-muted);
+  --muted-foreground: var(--org-dark-muted-foreground);
+  --border: var(--org-dark-border);
+  --input: var(--org-dark-input);
+  --ring: var(--org-dark-ring);
+  --chart-1: var(--org-dark-chart-1);
+  --chart-2: var(--org-dark-chart-2);
+  --chart-3: var(--org-dark-chart-3);
+  --chart-4: var(--org-dark-chart-4);
+  --chart-5: var(--org-dark-chart-5);
+  --sidebar: var(--org-dark-sidebar);
+  --sidebar-foreground: var(--org-dark-sidebar-foreground);
+  --sidebar-primary: var(--org-dark-sidebar-primary);
+  --sidebar-primary-foreground: var(--org-dark-sidebar-primary-foreground);
+  --sidebar-accent: var(--org-dark-sidebar-accent);
+  --sidebar-accent-foreground: var(--org-dark-sidebar-accent-foreground);
+  --sidebar-border: var(--org-dark-sidebar-border);
+  --sidebar-ring: var(--org-dark-sidebar-ring);
+  --shadow-color: var(--org-dark-shadow-color);
+  --shadow-sm: var(--org-dark-shadow-sm);
+  --shadow-md: var(--org-dark-shadow-md);
+  --shadow-card: var(--org-dark-shadow-card);
+  --shadow-card-hover: var(--org-dark-shadow-card-hover);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
  * THEME — mapping vers Tailwind v4
  * ═══════════════════════════════════════════════════════════════════════════ */
@@ -336,15 +435,6 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
-
-  /* Radius */
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
 
   /* Sidebar */
   --color-sidebar: var(--sidebar);
@@ -460,11 +550,8 @@
   --color-neutral-900: #0f172a;
   --color-neutral-950: #020617;
 
-  /* NEW — Fonts (fallback-safe) */
-  --font-sans: var(--font-organization-manrope, ui-sans-serif, system-ui, sans-serif);
   --font-serif: var(--font-anthropic-serif, ui-serif, Georgia, serif);
   --font-mono: var(--font-anthropic-mono, ui-monospace, SFMono-Regular, monospace);
-  --font-heading: var(--font-organization-manrope, ui-sans-serif, system-ui, sans-serif);
 
   /* NEW — Ombres (depuis AfriConnect) */
   --shadow-sm: var(--shadow-sm);
@@ -478,6 +565,40 @@
   --animate-float-delayed: float-delayed 14s ease-in-out infinite;
   --animate-fade-in: fade-in 0.3s ease-out;
   --animate-shake: shake 0.4s ease-in-out 0s 2;
+}
+
+/*
+ * Radius — NON-inline (délibérément séparé du @theme inline ci-dessus).
+ * Les polices sont également non-inline pour que `font-sans` et
+ * `font-heading` puissent être surchargées par un thème scoped.
+ *
+ * ⚠️ **Pourquoi pas dans `@theme inline`** — Tailwind v4 avec `inline`
+ *    substitue la valeur calculée directement dans la classe utilitaire :
+ *    `.rounded-2xl { border-radius: calc(var(--radius) * 1.8) }`. La
+ *    classe ne lit alors JAMAIS `var(--radius-2xl)`, et un override
+ *    inline `--radius-2xl: 2rem` sur un wrapper ne fait rien.
+ *
+ *    En déplaçant les tokens dans un `@theme` normal, Tailwind émet
+ *    `:root { --radius-2xl: calc(var(--radius) * 1.8) }` ET
+ *    `.rounded-2xl { border-radius: var(--radius-2xl) }` — l'override
+ *    inline marche à nouveau.
+ *
+ * ⚠️ **`rounded-none` et `rounded-full` inchangés** — ces deux classes
+ *    n'utilisent pas `--radius-*` (elles hardcodent `0` et
+ *    `calc(infinity * 1px)`). Elles gardent leur sémantique quel que
+ *    soit le variant du tenant.
+ */
+@theme {
+  --font-sans: var(--font-organization-manrope, ui-sans-serif, system-ui, sans-serif);
+  --font-heading: var(--font-organization-manrope, ui-sans-serif, system-ui, sans-serif);
+  --radius-xs: calc(var(--radius) * 0.4);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /* ============================================================================
@@ -694,6 +815,17 @@
  * SCROLLBARS — globaux + variantes .help-scrollbar
  * ═══════════════════════════════════════════════════════════════════════════ */
 
+:root {
+  --scrollbar-thumb-color: color-mix(in oklch, var(--color-primary) 55%, transparent);
+  --scrollbar-thumb-hover-color: color-mix(in oklch, var(--color-primary) 80%, transparent);
+  scrollbar-color: var(--scrollbar-thumb-color) transparent;
+}
+
+.dark {
+  --scrollbar-thumb-color: color-mix(in oklch, var(--color-primary-700) 55%, transparent);
+  --scrollbar-thumb-hover-color: color-mix(in oklch, var(--color-primary-700) 80%, transparent);
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -704,27 +836,19 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--primary) 35%, transparent);
+  background: var(--scrollbar-thumb-color);
   border-radius: 999px;
   transition: background 0.2s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, var(--primary) 65%, transparent);
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--primary) 40%, transparent);
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, var(--primary) 70%, transparent);
+  background: var(--scrollbar-thumb-hover-color);
 }
 
 /* Scrollbar ultra-fine pour les sidebars/TOC */
 .help-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklch, var(--primary) 35%, transparent) transparent;
+  scrollbar-color: var(--scrollbar-thumb-color) transparent;
 }
 
 .help-scrollbar::-webkit-scrollbar {
@@ -737,25 +861,13 @@
 }
 
 .help-scrollbar::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--primary) 35%, transparent);
+  background: var(--scrollbar-thumb-color);
   border-radius: 999px;
   transition: background 0.2s ease;
 }
 
 .help-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, var(--primary) 65%, transparent);
-}
-
-.dark .help-scrollbar {
-  scrollbar-color: color-mix(in oklch, var(--primary) 40%, transparent) transparent;
-}
-
-.dark .help-scrollbar::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--primary) 40%, transparent);
-}
-
-.dark .help-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, var(--primary) 70%, transparent);
+  background: var(--scrollbar-thumb-hover-color);
 }
 
 .help-scrollbar-hidden {

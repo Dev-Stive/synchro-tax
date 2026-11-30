@@ -511,9 +511,27 @@ export class LoginUseCase {
     //    utilisateur qui connaît son mot de passe mais rate son TOTP
     //    (ou n'a pas encore activé son compte) ne doit PAS accumuler
     //    un lockout sur le mot de passe.
-    await this.measureLoginStage('reset_failed_login', () =>
-      this.users.resetFailedLogin(ctx, user.id),
-    );
+    // Pour un compte actif, la remise à zéro du compteur et la lecture MFA
+    // sont indépendantes. Les exécuter en parallèle enlève un aller-retour
+    // PostgreSQL du chemin de login sans déplacer le contrôle du mot de passe.
+    // Un compte en attente conserve l'ordre existant et ne déclenche pas la
+    // lecture MFA.
+    let hasTotp = false;
+    if (user.status === 'pending_verification') {
+      await this.measureLoginStage('reset_failed_login', () =>
+        this.users.resetFailedLogin(ctx, user.id),
+      );
+    } else {
+      const [, totpEnabled] = await Promise.all([
+        this.measureLoginStage('reset_failed_login', () =>
+          this.users.resetFailedLogin(ctx, user.id),
+        ),
+        this.measureLoginStage('mfa_factor_lookup', () =>
+          this.mfa.hasConfirmedTotp(ctx, user.id),
+        ),
+      ]);
+      hasTotp = totpEnabled;
+    }
 
     if (this.password.needsRehash(user.passwordHash)) {
       const newHash = await this.measureLoginStage('password_rehash', () =>
@@ -659,9 +677,6 @@ export class LoginUseCase {
     //    ne peut pas être forgé par le client, et
     //    `MfaChallengeUseCase` l'utilisera pour créer la session avec
     //    le bon contexte.
-    const hasTotp = await this.measureLoginStage('mfa_factor_lookup', () =>
-      this.mfa.hasConfirmedTotp(ctx, user.id),
-    );
     if (hasTotp) {
       throw new UnauthorizedException({
         type: 'https://guc.cm/errors/auth-mfa-required',
@@ -855,6 +870,8 @@ export class LoginUseCase {
       fullName: row.fullName,
       /** Email (peut être `null` si inscription téléphone uniquement). */
       email: row.email,
+      /** URL de l’avatar de l’utilisateur. `null` si aucun avatar n’a été défini. */
+      avatarUrl: row.avatarUrl,
       /** Timestamp ISO 8601 de vérification email, ou `null` si pending. */
       emailVerifiedAt: row.emailVerifiedAt?.toISOString() ?? null,
       /** Téléphone E.164 (peut être `null` si inscription email uniquement). */

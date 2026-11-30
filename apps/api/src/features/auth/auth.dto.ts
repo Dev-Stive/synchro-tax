@@ -2995,7 +2995,8 @@ export class OrganizationContextDto {
  *   - `isCustomer` : client/fournisseur de l'organisation
  *     (`business_parties.user_id` non null, non archivé) ;
  *   - `needsOnboarding` : `true` s'il n'est ni staff ni client — le
- *     frontend peut proposer `POST /v1/me/business-parties/join`.
+ *     frontend peut proposer l'accès explicite via
+ *     `POST /v1/me/business-parties/join`.
  */
 export class LoginWithOrganizationResponse extends LoginResponse {
   /**
@@ -3037,6 +3038,38 @@ export class LoginWithOrganizationResponse extends LoginResponse {
     example: false,
   })
   needsOnboarding!: boolean;
+}
+
+/**
+ * Résultat de `POST /v1/me/business-parties/join`.
+ *
+ * L'endpoint utilise le scope organisation porté par la session créée
+ * depuis le portail et n'accepte aucun identifiant d'organisation du client.
+ */
+export class JoinOrganizationResponse {
+  @ApiProperty({
+    description: 'UUID de l’organisation associée à la session courante.',
+    format: 'uuid',
+  })
+  organizationId!: string;
+
+  @ApiProperty({
+    description: 'UUID de la fiche client liée au compte.',
+    format: 'uuid',
+  })
+  businessPartyId!: string;
+
+  @ApiProperty({
+    description: 'Indique si le compte est associé comme client.',
+    example: true,
+  })
+  isCustomer!: boolean;
+
+  @ApiProperty({
+    description: 'Vrai si le compte était déjà associé à cette organisation.',
+    example: false,
+  })
+  alreadyJoined!: boolean;
 }
 
 /**

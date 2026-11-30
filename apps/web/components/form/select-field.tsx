@@ -378,11 +378,16 @@ export function SelectField({
               aria-required={required}
               aria-expanded={open}
               aria-describedby={describedBy}
-              className="group-data-[variant=underline]/field:border-input h-12 w-full min-w-0 justify-between px-4 text-base font-normal group-data-[variant=underline]/field:rounded-none group-data-[variant=underline]/field:border-0 group-data-[variant=underline]/field:border-b group-data-[variant=underline]/field:bg-transparent group-data-[invalid=true]/field:bg-[linear-gradient(var(--color-destructive),var(--color-destructive))] group-data-[variant=underline]/field:bg-[linear-gradient(var(--color-primary),var(--color-primary))] group-data-[variant=underline]/field:bg-[length:0%_2px] group-data-[variant=underline]/field:bg-[left_bottom] group-data-[variant=underline]/field:bg-no-repeat group-data-[variant=underline]/field:transition-[background-size] group-data-[variant=underline]/field:duration-300 group-data-[variant=underline]/field:focus:bg-[length:100%_2px] group-data-[variant=underline]/field:focus-visible:ring-0"
+              className="group-data-[variant=underline]/field:border-input group-data-[variant=underline]/field:bg-size-[0%_2px] group-data-[variant=underline]/field:bg-bottom-left group-data-[variant=underline]/field:focus:bg-size-[100%_2px] h-auto min-h-12 w-full min-w-0 justify-between whitespace-normal px-4 py-2 text-left text-base font-normal group-data-[variant=underline]/field:rounded-none group-data-[variant=underline]/field:border-0 group-data-[variant=underline]/field:border-b group-data-[variant=underline]/field:bg-transparent group-data-[invalid=true]/field:bg-[linear-gradient(var(--color-destructive),var(--color-destructive))] group-data-[variant=underline]/field:bg-[linear-gradient(var(--color-primary),var(--color-primary))] group-data-[variant=underline]/field:bg-no-repeat group-data-[variant=underline]/field:transition-[background-size] group-data-[variant=underline]/field:duration-300 group-data-[variant=underline]/field:focus-visible:ring-0"
             />
           }
         >
-          <span className={cn('truncate', value.length === 0 && 'text-muted-foreground')}>
+          <span
+            className={cn(
+              'wrap-break-word min-w-0 flex-1 whitespace-normal leading-snug',
+              value.length === 0 && 'text-muted-foreground',
+            )}
+          >
             {triggerLabel}
           </span>
           <HugeiconsIcon
@@ -391,7 +396,10 @@ export function SelectField({
             aria-hidden
           />
         </PopoverTrigger>
-        <PopoverContent className="w-(--anchor-width) min-w-0 p-0" align="start">
+        <PopoverContent
+          className="w-[min(32rem,calc(100vw-2rem))] min-w-[min(20rem,calc(100vw-2rem))] p-0"
+          align="start"
+        >
           <Command>
             <CommandInput
               placeholder={searchPlaceholder}
@@ -447,10 +455,12 @@ export function SelectField({
                             aria-hidden
                           />
                         )}
-                        <div className="flex-1">
-                          <p className="text-sm">{opt.label}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="wrap-break-word text-sm">{opt.label}</p>
                           {opt.description && (
-                            <p className="text-muted-foreground text-xs">{opt.description}</p>
+                            <p className="text-muted-foreground wrap-break-word text-xs">
+                              {opt.description}
+                            </p>
                           )}
                         </div>
                       </CommandItem>

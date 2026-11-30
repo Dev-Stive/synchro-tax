@@ -27,11 +27,17 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TenantContextRunner } from '../../database/tenant-context';
+import { getOrInitContext } from '../decorators/current-context.decorator';
 import { OrganizationGuard } from './organization.guard';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import {
+  ANY_PERMISSION_METADATA_KEY,
+  PERMISSION_METADATA_KEY,
+} from '../decorators/require-permission.decorator';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HARNESS
@@ -87,7 +93,11 @@ function makeContext(opts: {
   params?: Record<string, string>;
   isPublic?: boolean;
 }): ExecutionContext {
-  const req = { params: opts.params ?? {} };
+  const req = {
+    params: opts.params ?? {},
+    method: 'GET',
+    headers: { 'x-correlation-id': 'corr-uuid' },
+  };
   return {
     switchToHttp: () => ({ getRequest: () => req }),
     getHandler: () => ({}),
@@ -111,6 +121,72 @@ describe('OrganizationGuard', () => {
       harness.runner as unknown as TenantContextRunner,
       reflector as never,
     );
+  });
+
+  describe('lecture plateforme cross-organisation', () => {
+    it('autorise le guard org uniquement pour un GET avec permission plateforme déclarée', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) => {
+        if (key === ANY_PERMISSION_METADATA_KEY) {
+          return ['members.manage', 'platform.manage_users'];
+        }
+        return undefined;
+      });
+      harness.respondWith([]);
+      const ctxObj = {
+        userId: 'platform-user',
+        organizationIds: [],
+        organizationId: null,
+        permissions: new Set<string>(),
+        user: null,
+        sessionId: 'session-uuid',
+        membershipId: null,
+        correlationId: 'corr',
+        rateLimitPolicy: null,
+      };
+
+      const context = makeContextWithContext(
+        ctxObj,
+        { organizationId: 'org-target' },
+        'GET',
+      );
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+      const request = context.switchToHttp().getRequest() as {
+        contextForTest: Record<string, unknown>;
+      };
+      expect(request.contextForTest.organizationId).toBe('org-target');
+      expect(request.contextForTest.membershipId).toBeNull();
+      expect(request.contextForTest.organizationIds).toEqual(['org-target']);
+    });
+
+    it('ne contourne pas l’appartenance pour une mutation plateforme', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) => {
+        if (key === PERMISSION_METADATA_KEY) {
+          return ['platform.manage_users'];
+        }
+        return undefined;
+      });
+      harness.respondWith([]);
+
+      await expect(
+        guard.canActivate(
+          makeContextWithContext(
+            {
+              userId: 'platform-user',
+              organizationIds: [],
+              organizationId: null,
+              permissions: new Set<string>(),
+              user: null,
+              sessionId: 'session-uuid',
+              membershipId: null,
+              correlationId: 'corr',
+              rateLimitPolicy: null,
+            },
+            { organizationId: 'org-target' },
+            'POST',
+          ),
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────
@@ -302,9 +378,15 @@ describe('OrganizationGuard', () => {
       const result = await guard.canActivate(ctx);
 
       expect(result).toBe(true);
-      expect(ctxObj.organizationId).toBe('org-a');
-      expect(ctxObj.membershipId).toBe('m-a');
-      expect(ctxObj.organizationIds).toEqual(['org-a', 'org-b']);
+      const request = ctx.switchToHttp().getRequest() as {
+        contextForTest: Record<string, unknown>;
+      };
+      expect(request.contextForTest.organizationId).toBe('org-a');
+      expect(request.contextForTest.membershipId).toBe('m-a');
+      expect(request.contextForTest.organizationIds).toEqual([
+        'org-a',
+        'org-b',
+      ]);
     });
   });
 });
@@ -322,8 +404,16 @@ describe('OrganizationGuard', () => {
 function makeContextWithContext(
   ctxObj: Record<string, unknown>,
   params: Record<string, string> = {},
+  method = 'GET',
 ): ExecutionContext {
-  const req = { params, context: ctxObj };
+  const req: Record<string, unknown> = {
+    params,
+    method,
+    headers: { 'x-correlation-id': 'corr-uuid' },
+  };
+  const requestContext = getOrInitContext(req as unknown as Request);
+  Object.assign(requestContext, ctxObj);
+  req.contextForTest = requestContext;
   return {
     switchToHttp: () => ({ getRequest: () => req }),
     getHandler: () => ({}),

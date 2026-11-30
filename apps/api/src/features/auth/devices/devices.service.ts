@@ -64,7 +64,7 @@ import {
 import type { TenantContext } from '../../../database/tenant-context';
 import {
   DEVICE_LIMIT_PER_USER,
-  type DevicePlatform,
+  DeviceResponseDto,
   type HeartbeatDeviceDto,
   type ListDevicesQuery,
   type RegisterDeviceDto,
@@ -76,23 +76,6 @@ import { DevicesRepository, type DeviceRow } from './devices.repository';
 
 /** Millisecondes dans une journée (pour `ageInDays`). */
 const MS_PER_DAY = 86_400_000;
-
-/**
- * Réponse API d’un device — sans champ sensible.
- */
-export interface DeviceResponse {
-  id: string;
-  platform: DevicePlatform;
-  label: string | null;
-  appVersion: string | null;
-  pushEnabled: boolean;
-  isCurrent: boolean;
-  activeSessionsCount: number;
-  ageInDays: number;
-  createdAt: string;
-  lastSeenAt: string;
-  revokedAt: string | null;
-}
 
 export interface LoginDeviceResult {
   deviceId: string | null;
@@ -111,7 +94,8 @@ export class DevicesService {
 
   /**
    * Liste les devices d’un utilisateur avec enrichissement :
-   * `isCurrent`, `activeSessionsCount`, `ageInDays`.
+   * `isCurrent`, `activeSessionsCount`, `ageInDays` et User-Agent de la
+   * session la plus récemment active associée à chaque appareil.
    *
    * @param ctx              Contexte tenant
    * @param userId           UUID de l’utilisateur (typiquement `ctx.userId`)
@@ -124,7 +108,7 @@ export class DevicesService {
     userId: string,
     query: ListDevicesQuery,
     currentSessionId: string | null,
-  ): Promise<DeviceResponse[]> {
+  ): Promise<DeviceResponseDto[]> {
     const [rows, currentDeviceId] = await Promise.all([
       this.repo.listForUser(ctx, userId, {
         includeRevoked: query.includeRevoked,
@@ -206,7 +190,7 @@ export class DevicesService {
     ctx: TenantContext,
     userId: string,
     dto: RegisterDeviceDto,
-  ): Promise<DeviceResponse> {
+  ): Promise<DeviceResponseDto> {
     // 1. Vérifie la limite AVANT l'INSERT (course acceptée — la limite
     //    peut être dépassée de 1 en cas de POST concurrents).
     const count = await this.repo.countActiveForUser(ctx, userId);
@@ -260,7 +244,7 @@ export class DevicesService {
     userId: string,
     id: string,
     dto: UpdateDeviceDto,
-  ): Promise<DeviceResponse> {
+  ): Promise<DeviceResponseDto> {
     const updated = await this.repo.update(ctx, userId, id, {
       label: dto.label,
       appVersion: dto.appVersion,
@@ -304,7 +288,7 @@ export class DevicesService {
     userId: string,
     id: string,
     dto: HeartbeatDeviceDto,
-  ): Promise<DeviceResponse> {
+  ): Promise<DeviceResponseDto> {
     // 1. Charge le device (validation existence + état).
     const current = await this.repo.findByIdForUser(ctx, userId, id);
     if (!current || current.revokedAt) {
@@ -356,7 +340,7 @@ export class DevicesService {
     userId: string,
     id: string,
     dto: RevokeDeviceDto,
-  ): Promise<DeviceResponse> {
+  ): Promise<DeviceResponseDto> {
     const revoked = await this.repo.revoke(ctx, userId, id);
     if (!revoked) {
       throw new NotFoundException({
@@ -459,6 +443,7 @@ export class DevicesService {
    * Mappe `DeviceRow` → `DeviceResponse` en retirant
    * `pushTokenReference` (secret) et en exposant :
    *   - `pushEnabled` (booléen)
+   *   - `userAgent` de la session associée la plus récente, ou `null`
    *   - `isCurrent` (passé en override)
    *   - `activeSessionsCount` (passé en override)
    *   - `ageInDays` (calculé depuis `createdAt`)
@@ -466,7 +451,7 @@ export class DevicesService {
   private toResponse(
     row: DeviceRow,
     overrides: { isCurrent: boolean; activeSessionsCount: number },
-  ): DeviceResponse {
+  ): DeviceResponseDto {
     const ageInDays = Math.floor(
       (Date.now() - row.createdAt.getTime()) / MS_PER_DAY,
     );
@@ -474,6 +459,7 @@ export class DevicesService {
       id: row.id,
       platform: row.platform,
       label: row.label,
+      userAgent: row.userAgent ?? null,
       appVersion: row.appVersion,
       pushEnabled: row.pushTokenReference !== null,
       isCurrent: overrides.isCurrent,

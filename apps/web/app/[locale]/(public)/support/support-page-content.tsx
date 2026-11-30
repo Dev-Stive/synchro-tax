@@ -382,7 +382,9 @@ function SiteFooter() {
   );
 }
 
-export default function SupportPageContent() {
+export default function SupportPageContent({ supportReference }: { supportReference?: string }) {
+  const reference = supportReference?.trim().slice(0, 128);
+  const initialDetails = reference ? `Référence de suivi : ${reference}\n\n` : undefined;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryId>('all');
   const [fileName, setFileName] = useState('');
@@ -742,6 +744,7 @@ export default function SupportPageContent() {
                     minLength={10}
                     maxLength={3000}
                     rows={4}
+                    defaultValue={initialDetails}
                     placeholder="Décrivez votre besoin sans inclure de mot de passe, code OTP ou donnée bancaire."
                     className="mt-1.5 w-full resize-y rounded-lg border border-[#dce4ef] px-3 py-2.5 text-sm leading-5 outline-none transition focus:border-[#00629f] focus:ring-2 focus:ring-[#00629f]/15"
                   />

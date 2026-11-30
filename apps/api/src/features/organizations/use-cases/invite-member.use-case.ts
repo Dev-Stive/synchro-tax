@@ -101,7 +101,7 @@ import type {
   CreateInvitationsDto,
 } from '../invitations/invitations.dto';
 import { InvitationsRepository } from '../invitations/invitations.repository';
-import { OrganizationsRepository } from '../organizations/organizations.repository';
+import { OrganizationsRepository } from '../organizations.repository';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES

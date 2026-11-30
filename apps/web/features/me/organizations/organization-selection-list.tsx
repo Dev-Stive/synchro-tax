@@ -24,11 +24,11 @@
  *
  * **Vues** :
  *   - **`grid`** — cartes compactes avec couverture et logo réels,
- *     nom, rôle lisible avec icône et infobulle, statut de vérification,
- *     visibilité Marketplace, localisation et progression du dossier.
- *   - **`table`** — lignes responsives avec logo, nom, rôle avec
- *     libellé et icône de rôle, statut et visibilité Marketplace; les indicateurs
- *     invitations, membres actifs et notifications sont regroupés à droite.
+ *     statut de vérification superposé au logo, nom, visibilité
+ *     Marketplace, localisation, progression et rôle en pied de carte.
+ *   - **`table`** — lignes responsives avec logo, nom, localisation,
+ *     visibilité Marketplace, indicateurs, progression et rôle en bas
+ *     à droite; le statut de vérification reste attaché au logo.
  *
  * **Fallback logo** — si `organization.logoUrl` est `null`, affiche
  * `<Building03Icon />` centré dans un carré `bg-muted/70 text-primary`.
@@ -36,7 +36,7 @@
  * en fournit une; le logo absent utilise une icône de remplacement.
  *
  * **Sélection** :
- *   1. `setCurrentSessionOrganization(org.id)` (BFF)
+ *   1. `userSessionsApi.setCurrentOrganization({ organizationId })`
  *   2. Mise à jour de la session locale (context)
  *   3. `router.push(organizationPath(org))`
  *
@@ -61,9 +61,8 @@
  *    la locale n'a pas la traduction (rare).
  *
  * ⚠️ **Card wrapper** — `<button>` (pas `<a>`) : on doit faire
- *    l'appel BFF `setCurrentSessionOrganization` AVANT la
- *    navigation. Un `<a href>` naviguerait sans mise à jour de
- *    session.
+ *    le `PATCH /v1/me/sessions/current/organization` avant la
+ *    navigation. Un `<a href>` naviguerait sans mise à jour de session.
  *
  * ⚠️ **A11y** — `aria-label` sur chaque card = `"{open} {displayName}"`
  *    (contexte lecteur d'écran). `aria-busy` sur la card en cours
@@ -84,8 +83,8 @@
  *   - `@/lib/api/errors` (`getErrorMessage`, `toApiError`)
  *   - `@/lib/utils/organization-path` (`organizationPath`)
  *   - `@/providers/auth-provider` (`useAuth`)
- *   - `./client-api` (`setCurrentSessionOrganization`)
- *   - `./api` (`MyOrganization`)
+ *   - `@/features/auth/sessions/api` (`userSessionsApi`)
+ *   - `@/features/auth/api/api` (`MyOrganization`)
  *   - `@workspace/ui/components/toast` (`toast`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
@@ -95,17 +94,17 @@
 
 'use client';
 
+import Image from 'next/image';
 import { useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 
 import {
   ArrowRight01Icon,
+  Alert02Icon,
   Building03Icon,
   CheckmarkBadge01Icon,
   CheckmarkCircle02Icon,
-  CrownIcon,
-  FileEditIcon,
   Globe02Icon,
   Loading03Icon,
   LockIcon,
@@ -116,15 +115,16 @@ import {
   Store01Icon,
   UserGroupIcon,
   UserMultiple02Icon,
-  UserCircleIcon,
-  ViewIcon,
-  Wallet02Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 
 import { useRouter } from '@/i18n/navigation';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
 import { organizationPath } from '@/lib/utils/organization-path';
+import {
+  getAccessRoleLabelKey,
+  getAccessRolePresentation,
+} from '@/features/organizations/roles/role-presentation';
 import { useAuth } from '@/providers/auth-provider';
 import { toast } from '@workspace/ui/components/toast';
 import { cn } from '@workspace/ui/lib/utils';
@@ -136,8 +136,8 @@ import {
 } from '@workspace/ui/components/tooltip';
 import { StatusBadge } from '@/components/common/status-badge';
 
-import type { MyOrganization } from './api';
-import { setCurrentSessionOrganization } from './client-api';
+import type { MyOrganization } from '@/features/auth/api/api';
+import { userSessionsApi } from '@/features/auth/sessions/api';
 import {
   OrganizationSwitchProgress,
   type OrganizationSwitchStage,
@@ -150,6 +150,7 @@ import {
 type ViewMode = 'grid' | 'table';
 type OrganizationKind = MyOrganization['kind'];
 
+/** Données nécessaires pour afficher et sélectionner des organisations. */
 interface OrganizationSelectionListProps {
   /** Organisations filtrées (recherche éventuelle côté parent). */
   organizations: MyOrganization[];
@@ -168,8 +169,9 @@ interface OrganizationCardLabels {
     missing: string;
     fields: Record<VerificationField, string>;
   };
-  verification: string;
+  readyForVerification: string;
   certifiedOrganization: string;
+  unverifiedOrganization: string;
   marketplacePublic: string;
   marketplacePrivate: string;
 }
@@ -188,28 +190,16 @@ const ROLE_ICONS: Record<OrganizationKind, IconSvgElement> = {
   supplier: Store01Icon,
 };
 
-const ACCESS_ROLE_ICONS: Record<string, IconSvgElement> = {
-  org_owner: CrownIcon,
-  org_admin: Shield01Icon,
-  accountant: Wallet02Icon,
-  preparer: FileEditIcon,
-  approver: CheckmarkCircle02Icon,
-  viewer: ViewIcon,
-};
-
-const ACCESS_ROLE_TONES: Record<string, string> = {
-  org_owner: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  org_admin: 'bg-primary/10 text-primary',
-  accountant: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  preparer: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  approver: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  viewer: 'bg-muted text-muted-foreground',
-};
-
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
 // ════════════════════════════════════════════════════════════════════════════
 
+/**
+ * Affiche les organisations accessibles et permet de changer de contexte.
+ *
+ * @param props Organisations à afficher et mode de présentation choisi.
+ * @returns La liste groupée des organisations avec leur action de sélection.
+ */
 export function OrganizationSelectionList({
   organizations,
   viewMode,
@@ -219,57 +209,51 @@ export function OrganizationSelectionList({
   const t = useTranslations('organizations');
   const tDash = useTranslations('organizations.dashboard');
   const tCard = useTranslations('organizations.dashboard.card');
+  const tStatuses = useTranslations('statuses');
   const { session, setSession } = useAuth();
   const [isPending, startTransition] = useTransition();
   const [isSaving, setIsSaving] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedOrganizationName, setSelectedOrganizationName] = useState<string | null>(null);
   const [switchStage, setSwitchStage] = useState<OrganizationSwitchStage>('preparing');
 
   const groups = groupByRole(organizations);
   const busy = isPending || isSaving;
   const getAccessRoleLabel = (roleCode: string | null | undefined): string | null => {
-    switch (roleCode) {
-      case 'org_owner':
-        return t('roles.access.org_owner');
-      case 'org_admin':
-        return t('roles.access.org_admin');
-      case 'accountant':
-        return t('roles.access.accountant');
-      case 'preparer':
-        return t('roles.access.preparer');
-      case 'approver':
-        return t('roles.access.approver');
-      case 'viewer':
-        return t('roles.access.viewer');
-      case undefined:
-      case null:
-        return null;
-      default:
-        return roleCode
+    if (!roleCode) return null;
+    const labelKey = getAccessRoleLabelKey(roleCode);
+    return labelKey
+      ? t(labelKey)
+      : roleCode
           .split('_')
           .filter(Boolean)
           .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
           .join(' ');
-    }
   };
 
   async function selectOrganization(organization: MyOrganization) {
     const key = `${organization.id}-${organization.kind}`;
     setSelectedKey(key);
+    setSelectedOrganizationName(organization.displayName);
     setIsSaving(true);
     try {
       setSwitchStage('session');
-      const updated = await setCurrentSessionOrganization(organization.id);
-      if (session) {
-        setSession({
-          ...session,
-          currentOrganizationId: updated.organizationId,
-        });
-      }
+      const updated = await userSessionsApi.setCurrentOrganization({
+        organizationId: organization.id,
+      });
       setSwitchStage('opening');
-      startTransition(() => router.push(organizationPath(organization)));
+      startTransition(() => {
+        if (session) {
+          setSession({
+            ...session,
+            currentOrganizationId: updated.organizationId,
+          });
+        }
+        router.push(organizationPath(organization));
+      });
     } catch (error) {
       setSelectedKey(null);
+      setSelectedOrganizationName(null);
       setIsSaving(false);
       toast.add({
         type: 'error',
@@ -296,15 +280,22 @@ export function OrganizationSelectionList({
         logo: tCard('verificationProgress.fields.logo'),
       },
     },
-    verification: tCard('verification'),
+    readyForVerification: tCard('readyForVerification'),
     certifiedOrganization: tCard('certifiedOrganization'),
+    unverifiedOrganization: tStatuses('unverified'),
     marketplacePublic: tCard('marketplacePublic'),
     marketplacePrivate: tCard('marketplacePrivate'),
   };
 
   return (
     <>
-      {isSaving && <OrganizationSwitchProgress stage={switchStage} overlay />}
+      {isSaving && (
+        <OrganizationSwitchProgress
+          stage={switchStage}
+          overlay
+          organizationName={selectedOrganizationName ?? undefined}
+        />
+      )}
       <div aria-busy={busy}>
         <ol className="relative">
           {groups.map((group, groupIndex) => {
@@ -314,10 +305,10 @@ export function OrganizationSelectionList({
             return (
               <li
                 key={group.kind}
-                className={cn('relative flex gap-4 sm:gap-5', !isLast && 'pb-8')}
+                className={cn('relative flex min-w-0 sm:gap-5', !isLast && 'pb-6 sm:pb-8')}
               >
                 {/* ── Timeline marker + ligne ─────────────────────── */}
-                <div className="flex flex-col items-center">
+                <div className="hidden shrink-0 flex-col items-center sm:flex">
                   <span
                     className="bg-primary/10 text-primary ring-background flex size-9 shrink-0 items-center justify-center rounded-full ring-4 sm:size-10"
                     aria-hidden="true"
@@ -341,7 +332,7 @@ export function OrganizationSelectionList({
                         {group.organizations.length}
                       </span>
                     </div>
-                    <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                    <p className="text-muted-foreground mt-1 hidden text-xs leading-relaxed sm:block">
                       {t(`dashboard.groupDescriptions.${group.kind}`)}
                     </p>
                   </div>
@@ -349,8 +340,8 @@ export function OrganizationSelectionList({
                   <div
                     className={cn(
                       viewMode === 'grid'
-                        ? 'grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'
-                        : 'divide-border/60 divide-y',
+                        ? 'grid w-full min-w-0 grid-cols-1 items-stretch gap-2.5 sm:auto-rows-fr sm:grid-cols-2 sm:gap-3 xl:grid-cols-3'
+                        : 'divide-border/40 w-full min-w-0 divide-y',
                     )}
                   >
                     {group.organizations.map((organization, index) => {
@@ -358,6 +349,7 @@ export function OrganizationSelectionList({
                       return (
                         <motion.div
                           key={key}
+                          className="h-full min-w-0"
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{
@@ -446,60 +438,47 @@ function OrganizationCard({
       <button
         {...buttonProps}
         className={cn(
-          'focus-visible:ring-ring bg-card hover:bg-card/90 ring-border/50 hover:ring-primary/30 group relative w-full overflow-hidden rounded-xl text-left shadow-sm ring-1 transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2',
+          'focus-visible:ring-ring bg-background border-border/45 hover:bg-muted/20 group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-lg border text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2',
           isBusy && 'cursor-wait opacity-60',
         )}
       >
         <div className="bg-muted relative h-16 overflow-hidden">
           {organization.coverUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={organization.coverUrl}
               alt=""
               aria-hidden="true"
-              className="size-full object-cover"
-              loading="lazy"
+              fill
+              sizes="(max-width: 640px) 100vw, 40vw"
+              className="object-cover"
+              unoptimized
             />
           )}
           <div className="from-background/35 bg-linear-to-t absolute inset-0 to-transparent" />
         </div>
-        <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4">
-          <div className="flex items-end justify-between gap-3">
-            <OrganizationMark organization={organization} compact={false} />
-            {details &&
-              details.verificationStatus !== 'verified' &&
-              (verificationReady ? (
-                <VerificationReadyBadge label={labels.verification} />
-              ) : (
-                <StatusBadge status={details.verificationStatus} className="mb-1 max-w-[55%]" />
-              ))}
+        <div className="flex min-w-0 flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-4">
+          <div className="-mt-5 flex min-w-0 items-end gap-2">
+            <OrganizationMark
+              organization={organization}
+              compact={false}
+              verificationStatus={details?.verificationStatus}
+              verifiedLabel={labels.certifiedOrganization}
+              unverifiedLabel={labels.unverifiedOrganization}
+            />
           </div>
-          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-            <h3 className="max-w-full truncate text-sm font-semibold">
-              {organization.displayName}
-            </h3>
-            {roleCode && accessRoleLabel && (
-              <OrganizationAccessRoleBadge roleCode={roleCode} label={accessRoleLabel} />
-            )}
-            {details?.verificationStatus === 'verified' && (
-              <VerifiedOrganizationBadge label={labels.certifiedOrganization} />
-            )}
-            {details?.verificationStatus === 'to_complete' &&
-              details.verificationProgress &&
-              details.verificationProgress.percentage < 100 && (
-                <VerificationProgressIndicator
-                  percentage={details.verificationProgress.percentage}
-                  completedCount={details.verificationProgress.completedCount}
-                  totalCount={details.verificationProgress.totalCount}
-                  missingFields={details.verificationProgress.missingFields}
-                  labels={labels.verificationProgress}
-                />
-              )}
-          </div>
+
+          <h3 className="text-md mt-3 min-w-0 truncate font-semibold">
+            {organization.displayName}
+          </h3>
           <p className="text-muted-foreground mt-2 flex min-w-0 items-center gap-1.5 text-xs">
             <HugeiconsIcon icon={Location01Icon} className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">{location}</span>
           </p>
+          {verificationReady && (
+            <div className="mt-2">
+              <VerificationReadyBadge label={labels.readyForVerification} />
+            </div>
+          )}
           {details && (
             <div className="mt-2">
               <MarketplaceVisibilityBadge
@@ -514,8 +493,25 @@ function OrganizationCard({
               {details.shortDescription}
             </p>
           )}
-          <div className="border-border/60 mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
+          {details?.verificationStatus === 'to_complete' &&
+            details.verificationProgress &&
+            details.verificationProgress.percentage < 100 && (
+              <div className="mt-2">
+                <VerificationProgressIndicator
+                  percentage={details.verificationProgress.percentage}
+                  completedCount={details.verificationProgress.completedCount}
+                  totalCount={details.verificationProgress.totalCount}
+                  missingFields={details.verificationProgress.missingFields}
+                  labels={labels.verificationProgress}
+                  compact
+                />
+              </div>
+            )}
+          <div className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-3">
             <OrganizationMetrics organization={organization} labels={labels} />
+            {roleCode && accessRoleLabel && (
+              <OrganizationAccessRoleBadge roleCode={roleCode} label={accessRoleLabel} />
+            )}
           </div>
         </div>
       </button>
@@ -526,26 +522,26 @@ function OrganizationCard({
     <button
       {...buttonProps}
       className={cn(
-        'focus-visible:ring-ring hover:bg-muted/40 group flex w-full min-w-0 items-center gap-2.5 px-2.5 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 sm:gap-4 sm:px-4',
+        'focus-visible:ring-ring hover:bg-muted/20 group flex w-full min-w-0 items-start gap-3 rounded-lg px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 sm:items-center sm:gap-4 sm:px-3',
         isBusy && 'cursor-wait opacity-60',
       )}
     >
-      <OrganizationMark organization={organization} compact />
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="max-w-full truncate text-sm font-medium">
+      <OrganizationMark
+        organization={organization}
+        compact
+        verificationStatus={details?.verificationStatus}
+        verifiedLabel={labels.certifiedOrganization}
+        unverifiedLabel={labels.unverifiedOrganization}
+      />
+      <span className="min-w-0 flex-1 pr-1 sm:pr-0">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
             {organization.displayName}
           </span>
-          {roleCode && accessRoleLabel && (
-            <OrganizationAccessRoleBadge roleCode={roleCode} label={accessRoleLabel} />
-          )}
-          {details?.verificationStatus === 'verified' && (
-            <VerifiedOrganizationBadge label={labels.certifiedOrganization} />
-          )}
         </span>
-        <span className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[11px]">
+        <span className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
           <HugeiconsIcon icon={Location01Icon} className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{location}</span>
+          <span className="max-w-full truncate">{location}</span>
           {details && (
             <MarketplaceVisibilityBadge
               isPublic={details.isMarketplacePublic}
@@ -553,31 +549,39 @@ function OrganizationCard({
               privateLabel={labels.marketplacePrivate}
             />
           )}
+          {details?.shortDescription && (
+            <span className="line-clamp-1 basis-full text-left leading-relaxed sm:hidden">
+              {details.shortDescription}
+            </span>
+          )}
+          {verificationReady && (
+            <span className="mt-1 basis-full">
+              <VerificationReadyBadge label={labels.readyForVerification} />
+            </span>
+          )}
+        </span>
+        <span className="mt-2 flex min-w-0 items-center justify-between gap-2 sm:mt-1">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <OrganizationMetrics organization={organization} labels={labels} />
+            {details?.verificationStatus === 'to_complete' &&
+              details.verificationProgress &&
+              details.verificationProgress.percentage < 100 && (
+                <VerificationProgressIndicator
+                  percentage={details.verificationProgress.percentage}
+                  completedCount={details.verificationProgress.completedCount}
+                  totalCount={details.verificationProgress.totalCount}
+                  missingFields={details.verificationProgress.missingFields}
+                  labels={labels.verificationProgress}
+                  compact
+                />
+              )}
+          </span>
+          {roleCode && accessRoleLabel && (
+            <OrganizationAccessRoleBadge roleCode={roleCode} label={accessRoleLabel} />
+          )}
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-        {details?.verificationStatus === 'to_complete' &&
-          details.verificationProgress &&
-          details.verificationProgress.percentage < 100 && (
-            <VerificationProgressIndicator
-              percentage={details.verificationProgress.percentage}
-              completedCount={details.verificationProgress.completedCount}
-              totalCount={details.verificationProgress.totalCount}
-              missingFields={details.verificationProgress.missingFields}
-              labels={labels.verificationProgress}
-              compact
-            />
-          )}
-        {details &&
-          details.verificationStatus !== 'verified' &&
-          (verificationReady ? (
-            <VerificationReadyBadge label={labels.verification} />
-          ) : (
-            <span className="hidden sm:inline-flex">
-              <StatusBadge status={details.verificationStatus} />
-            </span>
-          ))}
-        <OrganizationMetrics organization={organization} labels={labels} />
+      <span className="mt-1 shrink-0 sm:mt-0">
         {isBusy && isSelected ? (
           <HugeiconsIcon
             icon={Loading03Icon}
@@ -597,6 +601,8 @@ function OrganizationCard({
 }
 
 function OrganizationAccessRoleBadge({ roleCode, label }: { roleCode: string; label: string }) {
+  const presentation = getAccessRolePresentation(roleCode);
+
   return (
     <TooltipProvider>
       <Tooltip>
@@ -606,15 +612,11 @@ function OrganizationAccessRoleBadge({ roleCode, label }: { roleCode: string; la
               title={label}
               aria-label={label}
               className={cn(
-                'inline-flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-medium',
-                ACCESS_ROLE_TONES[roleCode] ?? 'bg-muted text-muted-foreground',
+                'inline-flex max-w-48 shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-medium',
+                presentation.toneClassName,
               )}
             >
-              <HugeiconsIcon
-                icon={ACCESS_ROLE_ICONS[roleCode] ?? UserCircleIcon}
-                className="size-3.5"
-                aria-hidden
-              />
+              <HugeiconsIcon icon={presentation.icon} className="size-3.5" aria-hidden />
               <span className="min-w-0 truncate">{label}</span>
             </span>
           }
@@ -630,22 +632,9 @@ function VerificationReadyBadge({ label }: { label: string }) {
     <span
       title={label}
       aria-label={label}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[10px] font-semibold text-amber-800 dark:text-amber-200"
     >
       <HugeiconsIcon icon={Shield01Icon} className="size-3.5" aria-hidden />
-      <span>{label}</span>
-    </span>
-  );
-}
-
-function VerifiedOrganizationBadge({ label }: { label: string }) {
-  return (
-    <span
-      title={label}
-      aria-label={label}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
-    >
-      <HugeiconsIcon icon={CheckmarkBadge01Icon} className="size-3.5" aria-hidden />
       <span>{label}</span>
     </span>
   );
@@ -713,29 +702,79 @@ function OrganizationMetrics({
   );
 }
 
+/**
+ * Affiche le logo d'une organisation ou une icône de remplacement.
+ *
+ * @param props Organisation et variante compacte ou standard du repère.
+ * @returns Un logo dimensionné pour la carte ou la ligne de tableau.
+ */
 function OrganizationMark({
   organization,
   compact,
+  verificationStatus,
+  verifiedLabel,
+  unverifiedLabel,
 }: {
   organization: MyOrganization;
   compact: boolean;
+  verificationStatus: string | null | undefined;
+  verifiedLabel: string;
+  unverifiedLabel: string;
 }) {
+  const imageSize = compact ? 36 : 44;
+  const verified = verificationStatus === 'verified';
+  const verificationLabel = verified ? verifiedLabel : unverifiedLabel;
+
   return (
     <span
       className={cn(
-        'bg-muted/70 text-primary flex shrink-0 items-center justify-center overflow-hidden rounded-xl',
+        'bg-muted/70 text-primary relative isolate flex shrink-0 items-center justify-center overflow-visible rounded-full',
         compact ? 'size-9' : 'size-11',
       )}
     >
-      {organization.logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={organization.logoUrl} alt="" className="size-full object-cover" loading="lazy" />
-      ) : (
-        <HugeiconsIcon
-          icon={Building03Icon}
-          className={compact ? 'size-4' : 'size-5'}
-          aria-hidden
-        />
+      <span className="bg-muted/70 flex size-full items-center justify-center overflow-hidden rounded-full">
+        {organization.logoUrl ? (
+          <Image
+            src={organization.logoUrl}
+            alt=""
+            width={imageSize}
+            height={imageSize}
+            sizes={`${imageSize}px`}
+            className="size-full object-cover"
+            loading="lazy"
+            unoptimized
+          />
+        ) : (
+          <HugeiconsIcon
+            icon={Building03Icon}
+            className={compact ? 'size-4' : 'size-5'}
+            aria-hidden
+          />
+        )}
+      </span>
+      {verificationStatus && (
+        <span
+          role="img"
+          aria-label={verificationLabel}
+          title={verificationLabel}
+          className="bg-background absolute -bottom-1 -right-1 z-10 flex size-5 items-center justify-center rounded-full shadow-sm"
+        >
+          <StatusBadge
+            status={verified ? 'verified' : 'unverified'}
+            showIcon={false}
+            className="size-5 justify-center !gap-0 !p-0 [&>span]:sr-only"
+          />
+          <HugeiconsIcon
+            icon={verified ? CheckmarkBadge01Icon : Alert02Icon}
+            className={cn(
+              'pointer-events-none absolute size-3.5',
+              verified
+                ? 'text-emerald-700 dark:text-emerald-300'
+                : 'text-amber-700 dark:text-amber-300',
+            )}
+            aria-hidden
+          />
+        </span>
       )}
     </span>
   );
@@ -853,15 +892,22 @@ function VerificationProgressIndicator({
             </span>
           }
         />
-        <TooltipContent className="max-w-64">
+        <TooltipContent className="max-w-64 flex-col items-start">
           <p className="font-medium">{labels.title}</p>
-          <p>
+          <p className="mt-1">
             {labels.completed}: {completedCount}/{totalCount}
           </p>
           {missingLabels.length > 0 && (
-            <p className="mt-1">
-              {labels.missing}: {missingLabels.join(', ')}
-            </p>
+            <div className="mt-1">
+              <p>{labels.missing}:</p>
+              <ul className="list-inside list-disc">
+                {missingLabels.map((label) => (
+                  <li key={label} className="text-pretty">
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </TooltipContent>
       </Tooltip>

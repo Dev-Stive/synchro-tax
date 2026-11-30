@@ -119,12 +119,7 @@ import {
   type DashboardSummaryQuery,
   type DashboardSummaryResponse,
 } from '../use-cases/dashboard-summary.use-case';
-import {
-  DetectDuplicatesUseCase,
-  DetectDuplicatesQuerySchema,
-  type DetectDuplicatesQuery,
-  type DetectDuplicatesResponse,
-} from '../use-cases/detect-duplicates.use-case';
+import { DetectDuplicatesUseCase } from '../use-cases/detect-duplicates.use-case';
 import { RecordEntryUseCase } from '../use-cases/record-entry.use-case';
 import { ValidateEntryUseCase } from '../use-cases/validate-entry.use-case';
 import {
@@ -135,6 +130,9 @@ import {
   CorrectAccountingEntrySchema,
   CreateAccountingEntryRequest,
   CreateAccountingEntrySchema,
+  DashboardSummaryResponseDto,
+  DetectDuplicatesQuerySchema,
+  DetectDuplicatesResponseDto,
   ListAccountingEntriesQueryDto,
   ListAccountingEntriesQuerySchema,
   ListAccountingEntriesResponseDto,
@@ -142,6 +140,7 @@ import {
   type CorrectAccountingEntryDto,
   type CreateAccountingEntryDto,
   type ListAccountingEntriesQuery,
+  type DetectDuplicatesQuery,
 } from './accounting-entries.dto';
 import { AccountingEntriesService } from './accounting-entries.service';
 
@@ -263,6 +262,7 @@ export class AccountingEntriesController {
   })
   @ApiResponse({
     status: 200,
+    type: DashboardSummaryResponseDto,
     description:
       'Résumé du tableau de bord : { cashflow, trialBalance, totals }',
   })
@@ -328,6 +328,7 @@ export class AccountingEntriesController {
   })
   @ApiResponse({
     status: 200,
+    type: DetectDuplicatesResponseDto,
     description:
       'Groupes de doublons potentiels : { groups, totalGroups, ' +
       'totalEntries }',
@@ -342,7 +343,7 @@ export class AccountingEntriesController {
     @CurrentContext() ctx: RequestContext,
     @Query(new ZodValidationPipe(DetectDuplicatesQuerySchema))
     query: DetectDuplicatesQuery,
-  ): Promise<DetectDuplicatesResponse> {
+  ): Promise<DetectDuplicatesResponseDto> {
     return this.detectDuplicates.execute(ctx, query);
   }
 

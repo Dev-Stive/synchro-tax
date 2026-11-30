@@ -1,45 +1,53 @@
-// src/components/tables/data-table-drag-handle.tsx
+'use client';
 
 /**
  * @module tables/data-table-drag-handle
- * @description Poignée pour le glisser-déposer d'une ligne de tableau (active)
+ * @description Poignée accessible utilisée pour déplacer une ligne dans un tableau sortable.
  */
 
-import { GripVertical } from 'lucide-react';
+import { GripVerticalIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { useTranslations } from 'next-intl';
 import { useSortable } from '@dnd-kit/sortable';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Button } from '@workspace/ui/components/button';
+import { cn } from '@workspace/ui/lib/utils';
 
+/**
+ * Propriétés de {@link DragHandle}.
+ */
 export interface DragHandleProps {
-  /** Identifiant unique de la ligne (doit correspondre à celui du parent) */
+  /** Identifiant unique de la ligne, identique à celui du parent sortable. */
   id: string | number;
-  /** Classes additionnelles */
+  /** Classes additionnelles. */
   className?: string;
 }
 
 /**
- * Poignée visuelle permettant de réorganiser les lignes par glisser-déposer.
- * Contient sa propre logique `useSortable` pour déclencher le drag.
+ * Rend le contrôle qui transmet les événements pointeur et clavier à dnd-kit.
+ *
+ * @param props Identifiant sortable de la ligne et classes de présentation facultatives.
+ * @returns Un bouton accessible de glisser-déposer.
  */
 export function DragHandle({ id, className }: DragHandleProps) {
-  const { attributes, listeners, isDragging } = useSortable({
-    id,
-  });
+  const t = useTranslations('tables');
+  const { attributes, listeners, isDragging } = useSortable({ id });
 
   return (
     <Button
+      type="button"
       {...attributes}
       {...listeners}
       variant="ghost"
       size="icon"
+      aria-label={t('moveRow')}
       className={cn(
         'text-muted-foreground size-7 cursor-grab hover:bg-transparent',
         isDragging && 'cursor-grabbing opacity-50',
         className,
       )}
+      onClick={(event) => event.stopPropagation()}
     >
-      <GripVertical className="h-4 w-4" />
-      <span className="sr-only">Déplacer la ligne</span>
+      <HugeiconsIcon icon={GripVerticalIcon} className="size-4" aria-hidden="true" />
     </Button>
   );
 }

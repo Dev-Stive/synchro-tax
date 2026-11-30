@@ -1,5 +1,5 @@
 /**
- * Rôle : Mon profil : full_name, email, téléphone, locale, statut MFA. Sections : Identité (édition), Consentements (lecture), Sessions actives (lien), MFA (lien). Charge via /v1/me + /v1/me/user-sessions + /v1/me/mfa-factors.
+ * Rôle : Mon profil : full_name, email, téléphone, locale, statut MFA. Sections : Identité (édition), Consentements (lecture), Sessions actives (lien), MFA (lien). Charge via /v1/me + /v1/me/sessions + /v1/me/mfa-factors.
  *
  * Dépend de :
  *   - apps/web/features/auth/api/api.ts

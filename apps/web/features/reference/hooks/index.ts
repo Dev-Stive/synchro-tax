@@ -15,6 +15,8 @@
  *     modification, suppression.
  *   - Schémas d’identifiant : liste, filtre par pays, détail, création,
  *     modification, suppression.
+ *   - Catégories comptables : administration plateforme multiportée,
+ *     détail, mutations et options d'organisations.
  *   - Taux de change : liste, lecture du dernier taux applicable, conversion.
  *
  * ⚠️ **Aucune synchronisation FX côté client** — le backend ne publie
@@ -75,6 +77,9 @@ import type {
   CurrencyResponse,
   ExchangeRatesControllerGetRateQuery,
   ExchangeRatesControllerGetRateResponse,
+  ExchangeRateResponse,
+  ExchangeRatesControllerListAvailablePairsQuery,
+  ExchangeRatesControllerListAvailablePairsResponse,
   ExchangeRatesControllerListQuery,
   ExchangeRatesControllerListResponse,
   IdentifierSchemesControllerListQuery,
@@ -93,6 +98,7 @@ import type {
   TaxAuthorityResponse,
   TaxCentresControllerListQuery,
   TaxCentresControllerListResponse,
+  TaxCentresControllerFindByAuthorityQuery,
   TaxCentresControllerFindByAuthorityResponse,
   CreateTaxCentreRequest,
   TaxCentreResponse,
@@ -554,7 +560,8 @@ export function useDeleteLocale(
 /**
  * Charge une page d’administrations fiscales.
  *
- * @param query Filtres de pays/type et pagination; `{}` charge la première page.
+ * @param query Recherche textuelle `q`, filtres de pays/type et pagination;
+ *   `{}` charge la première page.
  * @param options Options TanStack Query.
  * @returns `UseQueryResult<TaxAuthoritiesControllerListResponse>`.
  * @throws L’erreur API reste disponible dans `result.error`; 401 sans session.
@@ -716,21 +723,23 @@ export function useTaxCentres(
 }
 
 /**
- * Charge tous les centres d’une administration fiscale.
+ * Charge une page de centres d’une administration fiscale.
  *
  * @param authorityId UUID de l’administration parente.
+ * @param query Recherche textuelle et pagination par curseur.
  * @param options Options TanStack Query; utiliser `enabled` si l’UUID est optionnel.
- * @returns `UseQueryResult<TaxCentresControllerFindByAuthorityResponse>`.
+ * @returns `UseQueryResult<{ items, nextCursor }>`; curseur nul sur la dernière page.
  * @throws L’erreur API reste exposée dans `result.error`; 401 sans session.
  */
 export function useTaxCentresByAuthority(
   authorityId: string,
+  query: TaxCentresControllerFindByAuthorityQuery = {},
   options: ReferenceQueryOptions<TaxCentresControllerFindByAuthorityResponse> = {},
 ): UseQueryResult<TaxCentresControllerFindByAuthorityResponse> {
   return useQuery({
     ...options,
-    queryKey: referenceKeys.taxCentres.byAuthority(authorityId),
-    queryFn: () => referenceApi.taxCentres.listByAuthority(authorityId),
+    queryKey: referenceKeys.taxCentres.byAuthority(authorityId, query),
+    queryFn: () => referenceApi.taxCentres.listByAuthority(authorityId, query),
   });
 }
 
@@ -954,6 +963,24 @@ export function useExchangeRates(
 }
 
 /**
+ * Load one immutable exchange-rate record by its UUID.
+ *
+ * @param id Rate UUID from the reference list.
+ * @param options TanStack Query options.
+ * @returns Query with the rate record or an explicit API error.
+ */
+export function useExchangeRateById(
+  id: string,
+  options: ReferenceQueryOptions<ExchangeRateResponse> = {},
+): UseQueryResult<ExchangeRateResponse> {
+  return useQuery({
+    ...options,
+    queryKey: referenceKeys.exchangeRates.detail(id),
+    queryFn: () => referenceApi.exchangeRates.getById(id),
+  });
+}
+
+/**
  * Charge le dernier taux connu pour une paire et une date de référence.
  *
  * L’API choisit le taux dont la date est la plus récente mais inférieure
@@ -974,6 +1001,21 @@ export function useExchangeRate(
     ...options,
     queryKey: referenceKeys.exchangeRates.rate(query.base, query.quote, query.date),
     queryFn: () => referenceApi.exchangeRates.getRate(query),
+  });
+}
+
+/**
+ * Charge les paires convertibles à une date donnée, y compris les paires
+ * composables via le pivot EUR du backend.
+ */
+export function useExchangeRatePairs(
+  query: ExchangeRatesControllerListAvailablePairsQuery = {},
+  options: ReferenceQueryOptions<ExchangeRatesControllerListAvailablePairsResponse> = {},
+): UseQueryResult<ExchangeRatesControllerListAvailablePairsResponse> {
+  return useQuery({
+    ...options,
+    queryKey: referenceKeys.exchangeRates.pairs(query.date),
+    queryFn: () => referenceApi.exchangeRates.listAvailablePairs(query),
   });
 }
 

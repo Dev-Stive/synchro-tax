@@ -74,13 +74,10 @@
  *      - lien « Se connecter » pointe vers `/login/<slug>` ;
  *      - `defaultCountry` du `<PhoneInput>` utilise `countryCode`.
  *
- * ⚠️ **`<img>` natif pour le logo — pas `next/image`** — choix
- *    délibéré : `PublicOrganizationLookup.logoUrl` peut pointer vers
- *    des domaines arbitraires (logos uploadés par les orgs), ce qui
- *    nécessiterait une config `next.config.ts > images.remotePatterns`
- *    dynamique impossible côté client. `<img>` évite la complexité.
- *    Le chargement reste optimisé par `loading="eager"` (logo
- *    visible immédiatement, au-dessus du fold).
+ * ⚠️ **Logo d'organisation via `next/image`** — `OrganizationAuthLogo`
+ *    utilise des dimensions explicites et `unoptimized` pour les URLs
+ *    publiques arbitraires, sans devoir autoriser chaque domaine dans
+ *    `images.remotePatterns`.
  *
  * ⚠️ **Redirection post-succès — HORS FORM** — `useRegister` (côté
  *    flow) redirige vers `/verify?email=...&phone=...&org=...`
@@ -120,6 +117,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 import { EmailInput } from '@/components/form/email-input';
+import { BooleanSetting } from '@/components/form/boolean-setting';
 import { FormActions } from '@/components/form/form-actions';
 import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { FormField } from '@/components/form/form-field';
@@ -133,6 +131,8 @@ import {
   type ConsentType,
 } from '@/lib/constants/consents';
 import { isE164Phone } from '@/lib/format/phone';
+import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
+import { OrganizationAccessHelp } from '@/components/auth/organization-access-help';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@workspace/ui/components/input-group';
 import { cn } from '@workspace/ui/lib/utils';
 
@@ -193,6 +193,9 @@ export interface RegisterFormProps {
    *    invitation).
    */
   organization?: PublicOrganizationLookup;
+
+  /** Slug conservé lorsque le lookup public de l'organisation est indisponible. */
+  organizationSlug?: string;
 
   /**
    * Callback de soumission — reçoit `{ fullName, email, phoneE164,
@@ -272,6 +275,7 @@ export interface RegisterFormProps {
  */
 export function RegisterForm({
   organization,
+  organizationSlug,
   onSubmit,
   isPending = false,
   error,
@@ -371,7 +375,8 @@ export function RegisterForm({
   };
 
   // ── Lien « Se connecter » (org-scoped ou générique) ────────────────
-  const signInHref = organization ? (`/login/${organization.slug}` as const) : ('/login' as const);
+  const scopedSlug = organization?.slug ?? organizationSlug;
+  const signInHref = scopedSlug ? (`/login/${scopedSlug}` as const) : ('/login' as const);
 
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-8', className)} noValidate>
@@ -381,25 +386,30 @@ export function RegisterForm({
       <header className="space-y-3 text-left">
         {organization ? (
           <>
-            {organization.logoUrl && (
-              <img
-                src={organization.logoUrl}
-                alt={organization.displayName}
-                className="ring-border size-14 rounded-full object-cover ring-2"
-                loading="eager"
-              />
-            )}
-            <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
+            {/* Eyebrow au-dessus */}
+            <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-widest">
               {t('signingUpTo')}
             </p>
-            <h1 className="text-3xl font-semibold tracking-tight">{organization.displayName}</h1>
-            {organization.loginHeroText && (
-              <p className="text-muted-foreground max-w-sm text-sm">{organization.loginHeroText}</p>
-            )}
+
+            {/* Logo + colonne (nom / sous-titre) */}
+            <div className="flex flex-row items-center gap-3">
+              <OrganizationAuthLogo src={organization.logoUrl} />
+
+              <div className="flex min-w-0 flex-col gap-1">
+                <h1 className="truncate text-3xl font-semibold tracking-tight">
+                  {organization.displayName}
+                </h1>
+                {organization.loginHeroText && (
+                  <p className="text-muted-foreground max-w-sm text-sm">
+                    {organization.loginHeroText}
+                  </p>
+                )}
+              </div>
+            </div>
           </>
         ) : (
           <>
-            <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
+            <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.2em]">
               {t('eyebrow')}
             </p>
             <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
@@ -598,24 +608,13 @@ export function RegisterForm({
             const documentLinkKey = meta.documentLinkKey as Parameters<typeof t>[0];
 
             return (
-              <div key={consent} className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  id={id}
-                  checked={checked}
-                  onChange={(e) => {
-                    onCheckedChange(e.target.checked);
-                    setFieldErrors((current) => ({ ...current, consents: undefined }));
-                  }}
-                  disabled={isPending}
-                  className="accent-primary mt-0.5 size-4 shrink-0 cursor-pointer rounded"
-                />
-
-                <div className="flex-1 space-y-1">
-                  <label htmlFor={id} className="block cursor-pointer text-sm leading-snug">
-                    {t.has(labelKey) ? t(labelKey) : meta.labelFallback}
-                  </label>
-                  <div className="flex items-center gap-1.5 text-xs">
+              <BooleanSetting
+                key={consent}
+                id={id}
+                control="checkbox"
+                label={t.has(labelKey) ? t(labelKey) : meta.labelFallback}
+                description={
+                  <span className="flex items-center gap-1.5 text-xs">
                     <Link
                       href={meta.documentHref}
                       target="_blank"
@@ -629,9 +628,15 @@ export function RegisterForm({
                     <span className="text-muted-foreground font-mono">
                       v{CURRENT_CONSENT_VERSIONS[consent]}
                     </span>
-                  </div>
-                </div>
-              </div>
+                  </span>
+                }
+                checked={checked}
+                onCheckedChange={(value) => {
+                  onCheckedChange(value);
+                  setFieldErrors((current) => ({ ...current, consents: undefined }));
+                }}
+                disabled={isPending}
+              />
             );
           })}
         </fieldset>
@@ -663,6 +668,9 @@ export function RegisterForm({
       {/* ════════════════════════════════════════════════════════════════
        *  FOOTNOTE SÉCURITÉ — rappel utilisateur
        * ════════════════════════════════════════════════════════════════ */}
+      {scopedSlug ? (
+        <OrganizationAccessHelp organization={organization} organizationSlug={scopedSlug} />
+      ) : null}
       <p className="text-muted-foreground/70 text-center text-xs">{t('securityNotice')}</p>
     </form>
   );

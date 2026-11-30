@@ -7,19 +7,32 @@ import { useTranslations } from 'next-intl';
 import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
-import type { MyOrganization } from '@/features/me/organizations/api';
+import { Spinner } from '@/components/common/loading';
+import type { MyOrganization } from '@/features/auth/api/api';
 import { Link } from '@/i18n/navigation';
-import { dashboardPaths } from '@/lib/constants/routes';
+import { dashboardPaths, orgPaths } from '@/lib/constants/routes';
 import { organizationPath } from '@/lib/utils/organization-path';
 import { Button } from '@workspace/ui/components/button';
 
+/** Clé sessionStorage contenant le reçu à usage unique de création. */
 export const ORGANIZATION_CREATION_SUCCESS_KEY = 'guc:organization-onboarding:success:v1';
 
+/** Durée maximale pendant laquelle le reçu de création reste valide. */
 const SUCCESS_RECEIPT_TTL_MS = 10 * 60 * 1000;
+/** Délai du compte à rebours avant l'ouverture automatique de l'espace. */
 const REDIRECT_DELAY_SECONDS = 8;
 
+/** Résultat de la vérification du reçu de création côté navigateur. */
 type ReceiptVerification = 'checking' | 'valid' | 'invalid';
 
+/**
+ * Vérifie que le reçu de création en session correspond à la page affichée.
+ *
+ * @param organizationId Identifiant de l'organisation créée.
+ * @param userId Identifiant de l'utilisateur qui l'a créée.
+ * @param receipt Jeton de reçu transmis par le flux de création.
+ * @returns État valide ou invalide du reçu.
+ */
 function verifyCreationReceipt(
   organizationId: string,
   userId: string,
@@ -54,8 +67,17 @@ function verifyCreationReceipt(
   }
 }
 
+/** État de vérification stable utilisé pour l'hydratation côté serveur. */
 const getServerReceiptVerification = () => 'checking' as const;
 
+/**
+ * Construit l'adaptateur d'abonnement attendu par `useSyncExternalStore`.
+ *
+ * @param organizationId Identifiant de l'organisation créée.
+ * @param userId Identifiant du propriétaire de la création.
+ * @param receipt Jeton de reçu à vérifier.
+ * @returns Instantanés serveur et navigateur de la vérification.
+ */
 function createReceiptVerificationStore(organizationId: string, userId: string, receipt: string) {
   const snapshot =
     typeof window === 'undefined'
@@ -69,23 +91,39 @@ function createReceiptVerificationStore(organizationId: string, userId: string, 
   };
 }
 
+/** Données nécessaires à l'affichage du résultat de création d'organisation. */
 interface OrganizationCreationSuccessProps {
+  /** Organisation créée et sélectionnée. */
   organization: MyOrganization;
+  /** Identifiant de l'utilisateur à qui appartient le reçu. */
   userId: string;
+  /** Reçu de création présent dans la route de confirmation. */
   receipt: string;
+  /** Indique si la sélection de l'organisation courante a échoué. */
   selectionFailed: boolean;
+  /** Indique si l'activation initiale de la marketplace a échoué. */
+  publicationFailed: boolean;
+  /** Écran de secours rendu si le reçu est absent ou invalide. */
   fallback: ReactNode;
 }
 
+/**
+ * Confirme le succès de création et redirige vers l'espace de l'organisation.
+ *
+ * @param props Organisation, reçu de création et états des opérations associées.
+ * @returns Écran de succès, indicateur de vérification ou contenu de secours.
+ */
 export function OrganizationCreationSuccess({
   organization,
   userId,
   receipt,
   selectionFailed,
+  publicationFailed,
   fallback,
 }: OrganizationCreationSuccessProps) {
   const t = useTranslations('organizations.onboarding.success');
   const router = useRouter();
+  const organizationRoutes = orgPaths(organization.id);
   const receiptStore = useMemo(
     () => createReceiptVerificationStore(organization.id, userId, receipt),
     [organization.id, receipt, userId],
@@ -107,18 +145,18 @@ export function OrganizationCreationSuccess({
   }, [verification]);
 
   useEffect(() => {
-    if (verification !== 'valid') return;
+    if (verification !== 'valid' || publicationFailed) return;
 
     const timer = window.setInterval(() => {
       setSecondsRemaining((seconds) => Math.max(0, seconds - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [verification]);
+  }, [publicationFailed, verification]);
 
   useEffect(() => {
-    if (verification !== 'valid' || secondsRemaining > 0) return;
+    if (verification !== 'valid' || publicationFailed || secondsRemaining > 0) return;
     router.replace(organizationPath(organization));
-  }, [organization, router, secondsRemaining, verification]);
+  }, [organization, publicationFailed, router, secondsRemaining, verification]);
 
   if (verification === 'invalid') {
     return fallback;
@@ -131,8 +169,7 @@ export function OrganizationCreationSuccess({
         aria-live="polite"
         className="flex min-h-[65svh] flex-col items-center justify-center gap-4 px-6 text-center"
       >
-        <span className="border-primary/20 border-t-primary size-10 animate-spin rounded-full border-4" />
-        <p className="text-muted-foreground text-sm">{t('verifying')}</p>
+        <Spinner size="lg" ariaLabel={t('verifying')} />
       </section>
     );
   }
@@ -140,6 +177,7 @@ export function OrganizationCreationSuccess({
   return (
     <section
       aria-labelledby="organization-created-title"
+      aria-live="polite"
       className="mx-auto flex min-h-[70svh] w-full max-w-3xl items-center justify-center px-4 py-10"
     >
       <div className="w-full overflow-hidden">
@@ -181,9 +219,24 @@ export function OrganizationCreationSuccess({
             </p>
           )}
 
-          <p className="text-muted-foreground text-center text-sm" aria-live="polite">
-            {t('redirecting', { seconds: secondsRemaining })}
-          </p>
+          {publicationFailed && (
+            <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-4 text-sm text-amber-900 dark:text-amber-100">
+              <p>{t('publicationWarning')}</p>
+              <Button
+                render={<Link href={organizationRoutes.marketplace.publicationSettings} />}
+                variant="outline"
+                className="h-10 rounded-lg"
+              >
+                {t('publicationSettings')}
+              </Button>
+            </div>
+          )}
+
+          {!publicationFailed ? (
+            <p className="text-muted-foreground text-center text-sm" aria-live="polite">
+              {t('redirecting', { seconds: secondsRemaining })}
+            </p>
+          ) : null}
           <div className="flex flex-col justify-center gap-3 sm:flex-row">
             <Button
               type="button"

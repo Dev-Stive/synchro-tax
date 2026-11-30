@@ -158,7 +158,7 @@
 
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
 import {
@@ -250,8 +250,8 @@ export interface ImageInputProps {
   /** Message d'erreur externe. */
   error?: string;
 
-  /** Callback sur erreur (validation, upload). */
-  onError?: (message: string) => void;
+  /** Callback sur erreur; `null` efface une erreur devenue obsolète. */
+  onError?: (message: string | null) => void;
 
   /** Libellés traduits du sélecteur. */
   labels?: {
@@ -423,28 +423,44 @@ export function ImageInput({
   ariaLabel,
 }: ImageInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [state, setState] = useState<UploadState>({ status: 'idle', progress: 0 });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const variantClasses = VARIANT_CLASSES[variant];
   const aspectClass = variant === 'default' ? ASPECT_CLASSES[aspect] : variantClasses.aspect;
   const imageSizes = getImageSizes(variant, aspect);
 
   const isUploading = state.status === 'uploading';
+  const isBusy = isUploading || isDeleting;
   const isError = state.status === 'error' || !!error;
   const errorMessage = state.error ?? error;
+
+  useEffect(
+    () => () => {
+      uploadAbortRef.current?.abort();
+    },
+    [],
+  );
 
   // ── Gestion de l'upload ────────────────────────────────────────────
   const handleFile = async (file: File) => {
     if (file.size > maxSizeMb * 1024 * 1024) {
-      onError?.(`Image trop volumineuse (max ${maxSizeMb} Mo).`);
+      const message = `Image trop volumineuse (max ${maxSizeMb} Mo).`;
+      setState({ status: 'error', progress: 0, error: message });
+      onError?.(message);
       return;
     }
     if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.type)) {
-      onError?.('Seules les images PNG, JPEG, JPG et WebP valides sont acceptées.');
+      const message = 'Seules les images PNG, JPEG, JPG et WebP valides sont acceptées.';
+      setState({ status: 'error', progress: 0, error: message });
+      onError?.(message);
       return;
     }
 
+    onError?.(null);
     const abort = new AbortController();
+    uploadAbortRef.current = abort;
     setState({ status: 'uploading', progress: 0, abort });
     onUploadStateChange?.(true);
 
@@ -468,6 +484,9 @@ export function ImageInput({
       setState({ status: 'error', progress: 0, error: message });
       onError?.(message);
     } finally {
+      if (uploadAbortRef.current === abort) {
+        uploadAbortRef.current = null;
+      }
       onUploadStateChange?.(false);
     }
   };
@@ -475,8 +494,10 @@ export function ImageInput({
   // ── Suppression ────────────────────────────────────────────────────
   const handleRemove = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (disabled || (!value && !previewUrl)) return;
+    if (disabled || isBusy || (!value && !previewUrl)) return;
 
+    const isDeletingFile = Boolean(value && onDelete);
+    if (isDeletingFile) setIsDeleting(true);
     try {
       if (value) {
         await onDelete?.(value);
@@ -485,10 +506,13 @@ export function ImageInput({
         onRemovePreview?.();
       }
       setState({ status: 'idle', progress: 0 });
+      onError?.(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Suppression échouée';
       setState({ status: 'error', progress: 0, error: message });
       onError?.(message);
+    } finally {
+      if (isDeletingFile) setIsDeleting(false);
     }
   };
 
@@ -500,7 +524,7 @@ export function ImageInput({
 
   // ── Ouvrir le picker ───────────────────────────────────────────────
   const handleClick = () => {
-    if (disabled || isUploading) return;
+    if (disabled || isBusy) return;
     inputRef.current?.click();
   };
 
@@ -530,22 +554,22 @@ export function ImageInput({
     >
       <div
         role="button"
-        tabIndex={disabled ? -1 : 0}
+        tabIndex={disabled || isBusy ? -1 : 0}
         onClick={handleClick}
         onKeyDown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && !disabled && !isUploading) {
+          if ((e.key === 'Enter' || e.key === ' ') && !disabled && !isBusy) {
             e.preventDefault();
             handleClick();
           }
         }}
         aria-label={resolvedAriaLabel}
-        aria-disabled={disabled}
-        aria-busy={isUploading}
+        aria-disabled={disabled || isBusy}
+        aria-busy={isBusy}
         aria-invalid={isError}
         className={cn(
           'bg-muted ring-border relative overflow-hidden ring-1 transition-shadow',
           'focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2',
-          !disabled && !isUploading && 'hover:ring-primary/60 cursor-pointer',
+          !disabled && !isBusy && 'hover:ring-primary/60 cursor-pointer',
           disabled && 'cursor-not-allowed opacity-60',
           isError && 'ring-destructive ring-2',
           variantClasses.container,
@@ -590,11 +614,25 @@ export function ImageInput({
         )}
 
         {/* ── Overlay de modification (hover) ─────────────────────── */}
-        {!isUploading && !isError && imageSrc && !disabled && (
+        {!isBusy && !isError && imageSrc && !disabled && (
           <div className="bg-background/0 absolute inset-0 flex items-center justify-center transition-colors hover:bg-black/30">
             <HugeiconsIcon
               icon={PencilEdit01Icon}
               className="size-6 text-white opacity-0 transition-opacity hover:opacity-100"
+              aria-hidden="true"
+            />
+          </div>
+        )}
+
+        {isDeleting && (
+          <div
+            className="bg-background/70 absolute inset-0 flex items-center justify-center backdrop-blur-[1px]"
+            role="status"
+            aria-label={resolvedLabels.remove}
+          >
+            <HugeiconsIcon
+              icon={Loading03FreeIcons}
+              className="text-primary size-7 animate-spin"
               aria-hidden="true"
             />
           </div>
@@ -669,7 +707,7 @@ export function ImageInput({
           id={id}
           type="file"
           accept={accept}
-          disabled={disabled || isUploading}
+          disabled={disabled || isBusy}
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -679,7 +717,7 @@ export function ImageInput({
         />
       </div>
 
-      {imageSrc && !isUploading && !disabled && (
+      {imageSrc && !isBusy && !disabled && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button
             type="button"

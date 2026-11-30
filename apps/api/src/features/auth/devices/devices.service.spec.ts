@@ -173,7 +173,7 @@ describe('DevicesService', () => {
   describe('listForUser', () => {
     it('marque isCurrent=true sur le device de la session courante', async () => {
       repo.listForUser.mockResolvedValue([
-        makeDevice({ id: 'd1' }),
+        makeDevice({ id: 'd1', userAgent: 'Chrome/131.0.0.0' }),
         makeDevice({ id: 'd2' }),
       ]);
       repo.findCurrentDeviceId.mockResolvedValue('d1');
@@ -191,6 +191,7 @@ describe('DevicesService', () => {
       expect(result).toHaveLength(2);
       expect(result[0].isCurrent).toBe(true);
       expect(result[0].activeSessionsCount).toBe(2);
+      expect(result[0].userAgent).toBe('Chrome/131.0.0.0');
       expect(result[1].isCurrent).toBe(false);
       expect(result[1].activeSessionsCount).toBe(0);
     });

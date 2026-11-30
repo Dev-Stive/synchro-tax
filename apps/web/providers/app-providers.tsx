@@ -24,6 +24,9 @@
  *      quel composant enfant, y compris les composants qui
  *      consomment `useAuth()`.
  *
+ * Le panneau global d'indisponibilité backend est monté avec le contenu,
+ * sous les providers de thème, de requêtes, d'authentification et de toast.
+ *
  * ⚠️ **`NextIntlClientProvider` N'EST PAS ici** — il est monté dans
  *    `app/[locale]/layout.tsx` (Server Component) car il dépend de
  *    `locale` et `messages` (props serveur chargées côté serveur).
@@ -47,6 +50,7 @@
  *   - `./query-provider` (`QueryProvider` — TanStack Query)
  *   - `./auth-provider` (`AuthProvider` — contexte auth)
  *   - `./toast-provider` (`ToastProvider` — Base UI Toast)
+ *   - `@/components/common/backend-unavailable-notice` (alerte globale)
  *
  * Utilisé par :
  *   - `app/[locale]/layout.tsx` — monté une fois, wrappe `{children}`
@@ -57,6 +61,7 @@
 import type { ReactNode } from 'react';
 
 import type { Session } from '@/lib/auth/session';
+import { BackendUnavailableNotice } from '@/components/common/backend-unavailable-notice';
 
 import { AuthProvider } from './auth-provider';
 import { QueryProvider } from './query-provider';
@@ -111,7 +116,10 @@ export function AppProviders({ children, initialSession }: AppProvidersProps) {
       <QueryProvider>
         <AuthProvider initialSession={initialSession}>
           <ToastProvider>
-            <MotionConfig reducedMotion="user">{children}</MotionConfig>
+            <MotionConfig reducedMotion="user">
+              <BackendUnavailableNotice />
+              {children}
+            </MotionConfig>
           </ToastProvider>
         </AuthProvider>
       </QueryProvider>

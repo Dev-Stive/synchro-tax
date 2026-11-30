@@ -94,6 +94,7 @@ function makeIdentifierSchemeRow(
     countryCode: 'CM',
     kind: 'tax_id',
     label: 'Numéro d’Identifiant Unique (NIU)',
+    exampleValue: 'M000000000000X',
     formatRegex: '^[A-Z]\\d{12}[A-Z]$',
     formatConfirmed: true,
     isEnabled: true,
@@ -315,7 +316,7 @@ describe('IdentifierSchemesRepository', () => {
       const [, sql] = h.query.mock.calls[0];
       expect(sql).toContain('country_code = $1');
       expect(sql).not.toContain('country_code IS NULL');
-      expect(sql).not.toContain('OR');
+      expect(sql).not.toMatch(/\bOR\b/i);
     });
   });
 
@@ -324,7 +325,7 @@ describe('IdentifierSchemesRepository', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('create', () => {
-    it('INSERT avec 7 params, RETURNING complet', async () => {
+    it('INSERT avec 8 params, RETURNING complet', async () => {
       const row = makeIdentifierSchemeRow({
         code: 'ga_niu',
         countryCode: 'GA',
@@ -336,6 +337,7 @@ describe('IdentifierSchemesRepository', () => {
         countryCode: 'GA',
         kind: 'tax_id',
         label: 'Numéro d’Identifiant Unique (Gabon)',
+        exampleValue: 'G000000000000B',
         formatRegex: '^[A-Z]\\d{12}[A-Z]$',
         formatConfirmed: true,
         isEnabled: true,
@@ -350,6 +352,7 @@ describe('IdentifierSchemesRepository', () => {
         'GA',
         'tax_id',
         'Numéro d’Identifiant Unique (Gabon)',
+        'GA1234567890B',
         '^[A-Z]\\d{12}[A-Z]$',
         true,
         true,
@@ -371,7 +374,8 @@ describe('IdentifierSchemesRepository', () => {
       });
       const [, , params] = h.queryOne.mock.calls[0];
       expect(params[1]).toBeNull(); // countryCode
-      expect(params[4]).toBeNull(); // formatRegex (non fourni)
+      expect(params[4]).toBeNull(); // exampleValue (non fourni)
+      expect(params[5]).toBeNull(); // formatRegex (non fourni)
     });
 
     it('formatRegex null + formatConfirmed=false (cohérent)', async () => {
@@ -391,8 +395,8 @@ describe('IdentifierSchemesRepository', () => {
         isEnabled: true,
       });
       const [, , params] = h.queryOne.mock.calls[0];
-      expect(params[4]).toBeNull();
-      expect(params[5]).toBe(false);
+      expect(params[5]).toBeNull();
+      expect(params[6]).toBe(false);
     });
 
     it('formatRegex non null + formatConfirmed=true (cohérent)', async () => {
@@ -407,8 +411,25 @@ describe('IdentifierSchemesRepository', () => {
         isEnabled: true,
       });
       const [, , params] = h.queryOne.mock.calls[0];
-      expect(params[4]).toBe('^[A-Z]\\d{12}[A-Z]$');
-      expect(params[5]).toBe(true);
+      expect(params[5]).toBe('^[A-Z]\\d{12}[A-Z]$');
+      expect(params[6]).toBe(true);
+    });
+
+    it('persiste une valeur d’exemple facultative', async () => {
+      h.queryOne.mockResolvedValue(makeIdentifierSchemeRow());
+      await h.repo.create(ctx, {
+        code: 'cm_niu',
+        countryCode: 'CM',
+        kind: 'tax_id',
+        label: 'NIU',
+        exampleValue: 'M000000000000X',
+        formatConfirmed: false,
+        isEnabled: true,
+      });
+
+      const [, sql, params] = h.queryOne.mock.calls[0];
+      expect(sql).toContain('example_value');
+      expect(params[4]).toBe('M000000000000X');
     });
 
     it('throws si RETURNING vide (bug schéma)', async () => {
@@ -446,6 +467,19 @@ describe('IdentifierSchemesRepository', () => {
       expect(sql).toContain('RETURNING');
       expect(params).toEqual(['NIU (MAJ)', 'cm_niu']);
       expect(result).toEqual(row);
+    });
+
+    it('met à jour la valeur d’exemple sans modifier les autres champs', async () => {
+      h.queryOne.mockResolvedValue(
+        makeIdentifierSchemeRow({ exampleValue: 'M000000000000X' }),
+      );
+
+      await h.repo.update(ctx, 'cm_niu', { exampleValue: 'M000000000000X' });
+
+      const [, sql, params] = h.queryOne.mock.calls[0];
+      expect(sql).toContain('SET example_value = $1');
+      expect(sql).toContain('WHERE code = $2');
+      expect(params).toEqual(['M000000000000X', 'cm_niu']);
     });
 
     it('body vide → pas d’UPDATE, appelle findByCode', async () => {

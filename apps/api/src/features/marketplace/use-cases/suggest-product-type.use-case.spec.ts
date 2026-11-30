@@ -5,7 +5,7 @@
  * connexion DB, aucun appel HTTP.
  *
  * Couverture :
- *   - buildSystemPrompt (3) — liste les types, hints, règles strictes
+ *   - buildSystemPrompt (3) — liste les types, attributs associés, règles strictes
  *   - buildUserMessage (2) — description + images / sans images
  *   - execute — garde-fous ctx (2) :
  *     * userId manquant → 500 InternalServerError
@@ -73,7 +73,8 @@ const SAMPLE_TYPES = [
     code: 'tshirt',
     label: 'T-shirt',
     scope: 'fashion' as const,
-    attributeHints: { size: 'select', color: 'color' },
+    attributeDefinitionCodes: ['size', 'color'],
+    attributeDefinitionCount: 2,
     iconName: 'shirt',
     isActive: true,
     sortOrder: 10,
@@ -83,7 +84,8 @@ const SAMPLE_TYPES = [
     code: 'sneaker',
     label: 'Basket',
     scope: 'footwear' as const,
-    attributeHints: { size: 'select', color: 'color' },
+    attributeDefinitionCodes: ['size', 'color'],
+    attributeDefinitionCount: 2,
     iconName: 'footprints',
     isActive: true,
     sortOrder: 20,
@@ -155,9 +157,9 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('- sneaker (Basket, footwear)');
   });
 
-  it('inclut les attribute_hints pour chaque type', () => {
+  it('inclut les attributs associés pour chaque type', () => {
     const prompt = buildSystemPrompt(SAMPLE_TYPES);
-    expect(prompt).toContain('hints: size(select), color(color)');
+    expect(prompt).toContain('attributs associés: size, color');
   });
 
   it('inclut les règles strictes (JSON, confidence, ambiguïté)', () => {
@@ -431,7 +433,7 @@ describe('SuggestProductTypeUseCase.execute', () => {
       expect(result.suggestedTypeCode).toBeNull();
     });
 
-    it('attributs hallucinés → filtrés aux hints du type', async () => {
+    it('attributs hallucinés → filtrés aux définitions associées', async () => {
       h.productTypes.list.mockResolvedValue({ items: SAMPLE_TYPES, total: 2 });
       h.llm.completeStructured.mockResolvedValue({
         parsed: {

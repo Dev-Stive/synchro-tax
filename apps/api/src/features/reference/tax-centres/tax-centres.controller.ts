@@ -77,6 +77,9 @@ import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
   CreateTaxCentreRequest,
   CreateTaxCentreSchema,
+  FindTaxCentresByAuthorityQueryDto,
+  FindTaxCentresByAuthorityQuerySchema,
+  TaxCentresByAuthorityResponseDto,
   ListTaxCentresQueryDto,
   ListTaxCentresQuerySchema,
   ListTaxCentresResponseDto,
@@ -84,6 +87,7 @@ import {
   UpdateTaxCentreRequest,
   UpdateTaxCentreSchema,
   type CreateTaxCentreDto,
+  type FindTaxCentresByAuthorityQuery,
   type ListTaxCentresQuery,
   type UpdateTaxCentreDto,
 } from './tax-centres.dto';
@@ -132,22 +136,25 @@ export class TaxCentresController {
   @ApiOperation({
     summary: 'Centres d’une administration fiscale',
     description:
-      'Retourne les centres d’une administration (triés par `code ASC`). ' +
-      'Utilisé par le formulaire de rattachement fiscal. Pas de ' +
-      'pagination (1–20 centres par administration).',
+      'Retourne une page de centres (triés par `code ASC`) pour une ' +
+      'administration. `cursor` est le code du dernier élément reçu. ' +
+      'La recherche `q` est insensible à la casse.',
   })
+  @ApiQuery({ type: FindTaxCentresByAuthorityQueryDto })
   @ApiParam({ name: 'authorityId', format: 'uuid' })
   @ApiResponse({
     status: 200,
-    type: [TaxCentreResponse],
-    description: 'Centres de l’administration',
+    type: TaxCentresByAuthorityResponseDto,
+    description: 'Page de centres de l’administration',
   })
   @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
   async findByAuthority(
     @CurrentContext() ctx: RequestContext,
     @Param('authorityId') authorityId: string,
-  ): Promise<TaxCentreResponse[]> {
-    return this.svc.findByAuthority(ctx, authorityId);
+    @Query(new ZodValidationPipe(FindTaxCentresByAuthorityQuerySchema))
+    query: FindTaxCentresByAuthorityQuery = { limit: 50 },
+  ): Promise<TaxCentresByAuthorityResponseDto> {
+    return this.svc.findByAuthority(ctx, authorityId, query);
   }
 
   // ══════════════════════════════════════════════════════════════════════════

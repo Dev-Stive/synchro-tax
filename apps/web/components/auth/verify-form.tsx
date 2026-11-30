@@ -124,7 +124,7 @@
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *   - `@workspace/ui/lib/utils` (`cn`)
- *   - `next/image` (`Image` — logo org)
+ *   - `@/components/auth/organization-auth-logo` (logo distant + icône de repli)
  *
  * Utilisé par :
  *   - `features/auth/flows/verify-flow.tsx`
@@ -149,7 +149,6 @@ import {
   Timer02Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import Image from 'next/image';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
@@ -157,6 +156,7 @@ import { FormActions } from '@/components/form/form-actions';
 import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { useCountdown } from '@/hooks/use-countdown';
 import { Link } from '@/i18n/navigation';
+import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
 import { clearChallengeSession } from '@/lib/auth/challenge';
 import { formatTimeSeconds } from '@/lib/format/date';
 import { Button } from '@workspace/ui/components/button';
@@ -510,14 +510,7 @@ export function VerifyForm({
        *  HEADER — LEFT-ALIGNED (brandé ou générique)
        * ════════════════════════════════════════════════════════════════ */}
       <header className="space-y-3 text-left">
-        {organization?.logoUrl && (
-          <Image
-            src={organization.logoUrl}
-            alt={organization.displayName}
-            className="ring-border size-14 rounded-full object-cover ring-2"
-            loading="eager"
-          />
-        )}
+        {organization ? <OrganizationAuthLogo src={organization.logoUrl} /> : null}
         <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
           {headerEyebrow}
         </p>

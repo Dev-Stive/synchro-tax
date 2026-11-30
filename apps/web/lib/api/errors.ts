@@ -210,11 +210,14 @@ export function getProblemMessage(value: unknown): string | null {
 export class ApiError extends Error {
   /** Corps problem-details complet (RFC 9457). */
   readonly problem: ProblemDetail;
+  /** Délai demandé par l'API avant une nouvelle tentative, s'il est fourni. */
+  readonly retryAfterMs: number | null;
 
-  constructor(problem: ProblemDetail) {
+  constructor(problem: ProblemDetail, retryAfterMs: number | null = null) {
     super(problem.title || `HTTP ${problem.status}`);
     this.name = 'ApiError';
     this.problem = problem;
+    this.retryAfterMs = retryAfterMs;
     // Restaure la chaîne de prototype — sinon `instanceof` casse après
     // passage dans certains bundlers (turbopack, Workers).
     Object.setPrototypeOf(this, ApiError.prototype);
@@ -299,6 +302,35 @@ export function isRateLimited(e: unknown): boolean {
   return isApiError(e) && e.status === 429;
 }
 
+/**
+ * Convertit un header HTTP `Retry-After` (secondes ou date HTTP) en délai.
+ * Les valeurs absurdes sont bornées à 24 heures pour éviter un overflow timer.
+ */
+export function parseRetryAfterMs(value: string | null, now = Date.now()): number | null {
+  if (!value?.trim()) return null;
+
+  const trimmed = value.trim();
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds)
+      ? Math.min(Math.ceil(seconds * 1_000), 24 * 60 * 60 * 1_000)
+      : null;
+  }
+
+  const timestamp = Date.parse(trimmed);
+  if (Number.isNaN(timestamp)) return null;
+  return Math.min(Math.max(0, timestamp - now), 24 * 60 * 60 * 1_000);
+}
+
+/** Délai `Retry-After` conservé sur une erreur HTTP normalisée. */
+export function getRetryAfterMs(error: unknown): number | null {
+  if (!isApiError(error)) return null;
+  const retryAfterMs = error.retryAfterMs;
+  return typeof retryAfterMs === 'number' && Number.isFinite(retryAfterMs) && retryAfterMs >= 0
+    ? retryAfterMs
+    : null;
+}
+
 /** Vérifie si l'erreur est un 5xx (serveur / gateway). */
 export function isServerError(e: unknown): boolean {
   return isApiError(e) && e.status >= 500 && e.status < 600;
@@ -346,8 +378,12 @@ export function shouldRetryTransientQuery(failureCount: number, error: unknown):
 }
 
 /** Backoff borné et exponentiel partagé par les queries React Query. */
-export function transientQueryRetryDelay(attempt: number): number {
-  return Math.min(1_000 * 2 ** attempt, 8_000);
+export function transientQueryRetryDelay(attempt: number, error?: unknown): number {
+  const retryAfterMs = getRetryAfterMs(error);
+  if (retryAfterMs !== null) return retryAfterMs;
+
+  const ceiling = Math.min(1_000 * 2 ** attempt, 8_000);
+  return Math.floor(ceiling * (0.7 + Math.random() * 0.3));
 }
 
 /**
@@ -496,9 +532,16 @@ export function getErrorMessage(
 /**
  * Donne une clé de traduction aux titres HTTP génériques, qui ne sont
  * pas destinés à être affichés tels quels (« Bad Request », etc.).
+ * Une erreur applicative 500 devient une erreur inattendue; seules les
+ * réponses de passerelle 502/503/504 signalent un service indisponible.
  */
 export type HttpErrorMessageKey =
-  'requestNotProcessed' | 'notFound' | 'conflict' | 'rateLimited' | 'serviceUnavailable';
+  | 'requestNotProcessed'
+  | 'notFound'
+  | 'conflict'
+  | 'rateLimited'
+  | 'serviceUnavailable'
+  | 'unexpectedError';
 
 export function getHttpErrorMessageKey(error: unknown): HttpErrorMessageKey | null {
   if (isApiError(error)) {
@@ -508,7 +551,9 @@ export function getHttpErrorMessageKey(error: unknown): HttpErrorMessageKey | nu
     if (error.status === 404) return 'notFound';
     if (error.status === 409) return 'conflict';
     if (error.status === 429) return 'rateLimited';
-    if (error.status >= 500) return 'serviceUnavailable';
+    if (error.status >= 500) {
+      return [502, 503, 504].includes(error.status) ? 'serviceUnavailable' : 'unexpectedError';
+    }
     return null;
   }
 
@@ -525,11 +570,9 @@ export function getHttpErrorMessageKey(error: unknown): HttpErrorMessageKey | nu
   }
   if (
     [
-      'internal server error',
       'bad gateway',
       'service unavailable',
       'gateway timeout',
-      'http 500',
       'http 502',
       'http 503',
       'http 504',
@@ -537,6 +580,7 @@ export function getHttpErrorMessageKey(error: unknown): HttpErrorMessageKey | nu
   ) {
     return 'serviceUnavailable';
   }
+  if (['internal server error', 'http 500'].includes(title)) return 'unexpectedError';
   return null;
 }
 

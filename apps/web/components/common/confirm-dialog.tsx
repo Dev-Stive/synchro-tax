@@ -41,6 +41,10 @@
  *    (« Supprimer », « Révoquer », « Déconnecter »). Améliore la
  *    sécurité perçue et réduit les erreurs.
  *
+ * **`children`** — slot de contexte facultatif affiché entre l'en-tête
+ * et les actions, par exemple pour montrer l'identité concernée ou le
+ * détail d'un accès avant confirmation.
+ *
  * **`size="comfortable"`** — augmente l’espace du dialogue, la taille du
  * titre et la surface des boutons. À réserver aux confirmations centrales
  * comme la déconnexion; la taille `default` préserve les autres usages.
@@ -110,6 +114,8 @@ export interface ConfirmDialogProps {
   title: string;
   /** Description optionnelle — conséquence de l'action. */
   description?: ReactNode;
+  /** Contenu contextualisé optionnel affiché entre la description et les actions. */
+  children?: ReactNode;
   /** Libellé du bouton primaire (défaut `'Confirmer'`). */
   confirmLabel?: string;
   /** Libellé du bouton secondaire (défaut `'Annuler'`). */
@@ -169,6 +175,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
+  children,
   confirmLabel = 'Confirmer',
   cancelLabel = 'Annuler',
   variant = 'default',
@@ -201,6 +208,7 @@ export function ConfirmDialog({
             </AlertDialogDescription>
           )}
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel className={comfortableControlClass} disabled={isPending}>
             {cancelLabel}

@@ -8,10 +8,8 @@
  *    l'accessibilité (lecteurs d'écran annoncent le titre du groupe
  *    avant chaque champ). Ne PAS utiliser des `<div>` nus.
  *
- * ⚠️ **Pas de bordure par défaut** — la séparation vient de l'espacement
- *    (`space-y-4`) et du titre `text-base font-semibold`. Si vous
- *    voulez une carte, envelopper dans `<Card>`. Choix intentionnel :
- *    la majorité des forms auth n'ont qu'une seule section.
+ * La séparation titre/champs et inter-sections est gérée ici afin que les
+ * descriptions ne soient pas collées au premier `FormField`.
  *
  * ⚠️ **`divided` (défaut `true`)** — ajoute une bordure top entre
  *    sections quand plusieurs `FormSection` sont empilées. Passer
@@ -30,6 +28,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@workspace/ui/lib/utils';
+import { FieldSet, FieldLegend } from '@workspace/ui/components/field';
 
 export interface FormSectionProps {
   /** Titre de la section (rendu en `<legend>`). */
@@ -79,8 +78,14 @@ export function FormSection({
   className,
 }: FormSectionProps) {
   return (
-    <fieldset className={cn('space-y-4', divided && 'border-border border-t pt-6', className)}>
-      <legend className="contents">
+    <FieldSet
+      className={cn(
+        'min-w-0 space-y-6 rounded-sm border p-4 md:p-5',
+        divided && 'border-border border-t pt-6',
+        className,
+      )}
+    >
+      <FieldLegend className="contents tracking-wider">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <h3 className="text-base font-semibold tracking-tight">{title}</h3>
@@ -88,9 +93,9 @@ export function FormSection({
           </div>
           {actions && <div className="shrink-0">{actions}</div>}
         </div>
-      </legend>
+      </FieldLegend>
 
-      <div className="space-y-4">{children}</div>
-    </fieldset>
+      <div className="space-y-4!">{children}</div>
+    </FieldSet>
   );
 }

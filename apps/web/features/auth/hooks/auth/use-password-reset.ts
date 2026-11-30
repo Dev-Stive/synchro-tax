@@ -194,6 +194,8 @@ export interface UsePasswordResetConfirmOptions {
   onSuccess?: (data: PasswordResetConfirmResponse) => void;
   /** Appelé sur erreur (400 `auth.reset_token_invalid`, `auth.password_weak`). */
   onError?: (error: unknown) => void;
+  /** Slug facultatif à conserver sur l'écran de connexion après réinitialisation. */
+  organizationSlug?: string;
 }
 
 /**
@@ -479,6 +481,7 @@ export function usePasswordResetConfirm(options: UsePasswordResetConfirmOptions 
       } else if (resetSession?.contact?.kind === 'phone') {
         params.set('phone', resetSession.contact.value);
       }
+      if (options.organizationSlug) params.set('org', options.organizationSlug);
       router.push(`/login?${params.toString()}`);
     },
 

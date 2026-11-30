@@ -20,12 +20,19 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
 import { CommonModule } from '../../common/common.module';
+import { AccountPlansController } from './account-plans/account-plans.controller';
+import { AccountPlansRepository } from './account-plans/account-plans.repository';
+import { AccountPlansService } from './account-plans/account-plans.service';
+import { PublishAccountPlanUseCase } from './use-cases/publish-account-plan.use-case';
 
-/** Module Ledger — providers/controllers à déclarer. */
 @Module({
   imports: [DatabaseModule, CommonModule],
-  providers: [],
-  controllers: [],
+  providers: [
+    AccountPlansRepository,
+    AccountPlansService,
+    PublishAccountPlanUseCase,
+  ],
+  controllers: [AccountPlansController],
   exports: [],
 })
 export class LedgerModule {}

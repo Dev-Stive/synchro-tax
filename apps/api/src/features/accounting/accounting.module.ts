@@ -92,6 +92,7 @@ import { UsersRepository } from '../auth/users/users.repository';
 
 // ── Controllers ────────────────────────────────────────────────────────
 import { AccountingCategoriesController } from './accounting-categories/accounting-categories.controller';
+import { PlatformAccountingCategoriesController } from './accounting-categories/platform-accounting-categories.controller';
 import { AccountingEntriesController } from './accounting-entries/accounting-entries.controller';
 import { AccountingPeriodsController } from './accounting-periods/accounting-periods.controller';
 import { BusinessPartiesController } from './business-parties/business-parties.controller';
@@ -152,6 +153,7 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
   controllers: [
     // ── CRUD accounting (org-scoped, 3 guards) ────────────────────────
     AccountingCategoriesController,
+    PlatformAccountingCategoriesController,
     AccountingEntriesController,
     AccountingPeriodsController,
 

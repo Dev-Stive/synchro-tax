@@ -10,9 +10,8 @@
  *   - `description` — lue depuis `auth.mfa.metadata.description`
  *   - `robots: { index: false }` — pas d'indexation SEO
  *
- * ⚠️ **Session déjà active → redirect `/`** — un utilisateur
- *    connecté ne peut pas être en attente de MFA. Cas anormal
- *    (double-tab, retour arrière) — redirect propre.
+ * ⚠️ **Session déjà active** — détectée côté client après le rendu
+ *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
  * ⚠️ **`?token=` absent → redirect `/login`** — sans challenge
  *    token, la page MFA n'a AUCUN moyen de valider le code. Le
@@ -37,8 +36,8 @@
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- *   - `@/lib/api/server` (`serverRequest`)
- *   - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ *   - `@/lib/auth/organization-lookup` (`getAuthOrganizationLookup`)
+ *   - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -55,11 +54,9 @@ import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { MfaChallengeFlow } from '@/features/auth/flows/mfa-challenge-flow';
-import { serverRequest } from '@/lib/api/server';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
-import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -83,26 +80,6 @@ interface PageProps {
 // ════════════════════════════════════════════════════════════════════════════
 // HELPERS
 // ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Charge le branding minimal d'une organisation (endpoint public).
- *
- * ⚠️ **Erreur silencieuse → `null`** — si le lookup échoue, on
- *    continue sans branding. La vérification MFA reste possible.
- */
-async function getOrganizationLookup(
-  slug: string,
-  locale: Locale,
-): Promise<PublicOrganizationLookup | null> {
-  try {
-    return await serverRequest<PublicOrganizationLookup>(
-      `/v1/organizations/marketplace/${encodeURIComponent(slug)}/lookup`,
-      { locale, redirectOn401: false },
-    );
-  } catch {
-    return null;
-  }
-}
 
 // ════════════════════════════════════════════════════════════════════════════
 // METADATA
@@ -132,24 +109,31 @@ export default async function MfaChallengePage({ params, searchParams }: PagePro
   const { locale } = await params;
   const { token, org } = await searchParams;
 
-  // ── Session déjà active → redirect (MFA inutile) ──────────────────
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
-
   // ── Token absent → redirect `/login` (flow MFA impossible) ───────
   if (!token) {
-    redirect(`/${locale}/login`);
+    const loginPath = org ? `/login/${encodeURIComponent(org)}` : '/login';
+    redirect(`/${locale}${loginPath}`);
   }
 
   // ── Organisation (si org-scoped) — branding best-effort ───────────
-  const organization = org ? await getOrganizationLookup(org, locale as Locale) : null;
+  const { organization, unavailable } = org
+    ? await getAuthOrganizationLookup(org, locale as Locale)
+    : { organization: null, unavailable: false };
 
   // ── Rendu ─────────────────────────────────────────────────────────
   return (
-    <AuthSplitLayout variant="mfa" backHref="/login">
-      <MfaChallengeFlow challengeToken={token} organization={organization ?? undefined} />
+    <AuthSplitLayout
+      variant="mfa"
+      organization={organization ?? undefined}
+      organizationSlug={org}
+      backendUnavailable={unavailable}
+      backHref="/login"
+    >
+      <MfaChallengeFlow
+        challengeToken={token}
+        organization={organization ?? undefined}
+        organizationSlug={org}
+      />
     </AuthSplitLayout>
   );
 }

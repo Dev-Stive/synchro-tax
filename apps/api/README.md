@@ -81,10 +81,13 @@ pnpm --dir apps/api dev
 
 Avec `NODE_ENV=development` et `NGROK_AUTHTOKEN` défini, le bootstrap démarre
 le tunnel via le SDK Node.js après que l'API écoute, puis ferme le tunnel à
-l'arrêt de Nest. Les autres commandes de démarrage de développement utilisent
-le même bootstrap; `start:prod` ne crée pas de tunnel. Sans token, l'API
-démarre normalement et journalise un avertissement. L'API écoute par défaut
-sur le port `3001` (`API_PORT` dans `apps/api/.env`).
+l'arrêt de Nest. Si ngrok refuse le tunnel (par exemple parce que le domaine
+réservé est déjà utilisé par un autre poste), l'API journalise un avertissement
+et reste disponible localement; seul l'accès public via ngrok est indisponible.
+Les autres commandes de démarrage de développement utilisent le même bootstrap;
+`start:prod` ne crée pas de tunnel. Sans token, l'API démarre normalement et
+journalise un avertissement. L'API écoute par défaut sur le port `3001`
+(`API_PORT` dans `apps/api/.env`).
 
 Vérifier que l'API répond localement :
 
@@ -100,7 +103,8 @@ curl -i https://nonegocentric-german-unsocialising.ngrok-free.dev/health/live
 
 Pour utiliser un autre domaine, définir `NGROK_DOMAIN` dans `apps/api/.env`
 et mettre à jour l'URL dans le dashboard Mailgun. Si le SDK ne peut pas ouvrir
-le domaine, le démarrage de l'API échoue explicitement.
+le domaine, l'API locale continue de fonctionner, mais les webhooks Mailgun
+ne seront pas accessibles publiquement par ce tunnel.
 
 ### 3. Enregistrer l'URL dans Mailgun
 

@@ -47,7 +47,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import type { TenantContext } from '../../../database/tenant-context';
 import { BusinessPartiesRepository } from '../../accounting/business-parties/business-parties.repository';
-import { OrganizationsRepository } from '../../organizations/organizations/organizations.repository';
+import { OrganizationsRepository } from '../../organizations/organizations.repository';
 import type { RegisterBody, RegisterForOrgResponse } from '../auth.dto';
 import { RegisterUseCase } from './register.use-case';
 

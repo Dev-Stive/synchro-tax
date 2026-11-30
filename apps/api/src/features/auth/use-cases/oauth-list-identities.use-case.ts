@@ -77,6 +77,63 @@ export class OAuthListIdentitiesUseCase {
 
     return { items: rows.map(toIdentityResponse) };
   }
+
+  /**
+   * Liste les liens OAuth d'un utilisateur **arbitraire** — scope admin
+   * (`GET /v1/platform/users/:id/oauth-identities`).
+   *
+   * ⚠️ **Pendant admin de `execute()`** — `execute()` retourne les liens
+   *    de `ctx.userId` (self-service). Cette méthode retourne ceux de
+   *    `targetUserId` (admin consult un AUTRE compte). Le `ctx.userId`
+   *    reste l'admin authentifié (traçabilité), pas le compte cible.
+   *
+   * ⚠️ **Bypass RLS côté repo** — `findByUserIdSystem` (pool admin). Un
+   *    `findByUserId(ctx)` classique retournerait les liens de l'ADMIN
+   *    (RLS `user_id = app_user_id()`), pas du compte ciblé.
+   *
+   * ⚠️ **Permission plateforme requise en amont** — `PlatformRoleGuard`
+   *    au niveau du contrôleur. Le use-case ne re-vérifie pas — il fait
+   *    confiance au contexte validé. Un appel direct sans guard =
+   *    faille d'exposition, mais le contrôleur est le seul entry point
+   *    (`PlatformUsersController` est décoré `@UseGuards(PlatformRoleGuard)`).
+   *
+   * ⚠️ **Aucune vérification que `targetUserId` existe** — c'est le
+   *    rôle du contrôleur (il fait `await this.users.findById(ctx, id)`
+   *    AVANT d'appeler ce use-case). Le use-case retourne `{ items: [] }`
+   *    si le compte n'a aucun lien — pas d'erreur.
+   *
+   * @param ctx          Contexte tenant — `userId` = admin authentifié.
+   * @param targetUserId UUID du compte cible (PAS `ctx.userId`).
+   * @returns `ListOAuthIdentitiesResponseDto` — `{ items }`.
+   *
+   * @throws UnauthorizedException (401, `auth.session_required`) si
+   *         `ctx.userId` absent (bug de câblage SessionGuard).
+   */
+  async executeForUser(
+    ctx: TenantContext,
+    targetUserId: string,
+  ): Promise<ListOAuthIdentitiesResponseDto> {
+    if (!ctx.userId) {
+      throw new UnauthorizedException({
+        type: 'https://guc.cm/errors/unauthorized',
+        title: 'Authentification requise',
+        status: 401,
+        detail:
+          'La consultation des liens OAuth nécessite une session ' +
+          'authentifiée.',
+        code: 'auth.session_required',
+      });
+    }
+
+    const rows = await this.identities.findByUserIdSystem(targetUserId);
+
+    this.logger.debug(
+      `OAuth list identities (admin=${ctx.userId}, target=${targetUserId}, ` +
+        `count=${rows.length})`,
+    );
+
+    return { items: rows.map(toIdentityResponse) };
+  }
 }
 
 /**

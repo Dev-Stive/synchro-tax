@@ -512,6 +512,9 @@ describe('BusinessPartiesRepository', () => {
       const [, sql, params] = h.queryOne.mock.calls[0];
       expect(sql).toContain('INSERT INTO business_parties');
       expect(sql).toContain('now()');
+      expect(sql).toContain(
+        'ON CONFLICT (organization_id, user_id)\n         WHERE user_id IS NOT NULL AND archived_at IS NULL\n       DO NOTHING',
+      );
       expect(params).toEqual([
         ORG_ID,
         USER_ID,
@@ -550,7 +553,32 @@ describe('BusinessPartiesRepository', () => {
       expect(params[8]).toBeNull();
     });
 
-    it('throws si RETURNING vide (bug schéma)', async () => {
+    it('retourne la fiche active créée par une requête concurrente', async () => {
+      const existing = {
+        id: PARTY_ID,
+        isCustomer: true,
+        isSupplier: false,
+      };
+      h.queryOne.mockResolvedValueOnce(null).mockResolvedValueOnce(existing);
+
+      const result = await h.repo.createForUser(ctx, {
+        organizationId: ORG_ID,
+        userId: USER_ID,
+        name: 'Nouveau',
+        email: null,
+        phone: null,
+        isCustomer: true,
+        isSupplier: false,
+        signupSource: 'landing',
+        invitedBy: null,
+      });
+
+      expect(result).toEqual(existing);
+      expect(h.queryOne).toHaveBeenCalledTimes(2);
+      expect(h.queryOne.mock.calls[1][1]).toContain('archived_at IS NULL');
+    });
+
+    it('throws si RETURNING est vide et qu’aucune fiche active ne correspond', async () => {
       h.queryOne.mockResolvedValue(null);
 
       await expect(
@@ -565,7 +593,9 @@ describe('BusinessPartiesRepository', () => {
           signupSource: 'landing',
           invitedBy: null,
         }),
-      ).rejects.toThrow('business_parties: INSERT sans RETURNING');
+      ).rejects.toThrow(
+        'business_parties: INSERT sans RETURNING ni fiche active existante',
+      );
     });
   });
 

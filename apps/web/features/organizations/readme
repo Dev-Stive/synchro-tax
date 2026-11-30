@@ -25,12 +25,13 @@ Le README ne mentionne `marketplace` que comme `publishMarketplace` côté organ
 ### C. Note frontend (hors scope de ce README)
 
 Ajouter une section « Frontend — voir README `apps/web` » avec les 12 fichiers :
+
 - `apps/web/proxy.ts` (update — sous-domaines + 404)
 - `marketplace/page.tsx`, `marketplace/[slug]/page.tsx`
 - `login/[slug]/page.tsx`, `register/[slug]/page.tsx`
 - `portal/[slug]/layout.tsx`, `portal/[slug]/page.tsx`
 - `me/organizations/page.tsx`
-- `o/[orgId]/settings/branding/page.tsx`, `o/[orgId]/settings/marketplace/page.tsx`
+- `o/[orgId]/settings/branding/page.tsx`, `o/[orgId]/marketplace/settings/page.tsx`
 - `me/invitations/[token]/page.tsx`
 - `features/{marketplace,me/organizations,organizations/branding}/api.ts`
 
@@ -44,6 +45,7 @@ Ajouter une section « Frontend — voir README `apps/web` » avec les 12 fichie
   - ⚠️ **Ouvrir le fichier et vérifier lequel est écrit** — garder `markAccepted` (plus générique, fonctionne pour staff ET party).
 
 - **Prérequis bloquants** — ajouter :
+
   ```
   - Vérifier que `invitations.repository.ts` expose `findByTokenHash` ET `markAccepted`
     AVANT de coder `PreviewInvitationUseCase` / `AcceptInvitationUseCase`.
@@ -51,6 +53,7 @@ Ajouter une section « Frontend — voir README `apps/web` » avec les 12 fichie
   ```
 
 - **Vérification globale** — ajouter dans chaque bloc :
+
   ```bash
   pnpm --filter web typecheck
   pnpm db:refresh   # doit rester 24/24 PASS
@@ -62,7 +65,7 @@ Ajouter une section « Frontend — voir README `apps/web` » avec les 12 fichie
     - invitations.findByTokenHash
     - invitations.markAccepted
     - organizations.findByIdSystem
-    - my-organizations.listUserOrgIds
+    - organizations.listUserOrgIds
   ```
 
 ---
@@ -89,12 +92,14 @@ Ajouter une section « Frontend — voir README `apps/web` » avec les 12 fichie
    - Ajouter `pnpm --filter web typecheck` + `pnpm db:refresh` dans les vérifs
 
 2. **Vérifier 2 choses dans le code existant** avant Vague 0 :
+
    ```bash
    grep -n "markAccepted\|markAcceptedByParty" \
      apps/api/src/features/organizations/invitations/invitations.repository.ts
    grep -n "findByTokenHash" \
      apps/api/src/features/organizations/invitations/invitations.repository.ts
    ```
+
    → Aligner le nom sur `markAccepted` (plus générique) si l'ancien doc a laissé un résidu.
 
 3. **Ensuite, Vague 0** : générer `organizations.permissions.ts` avec les codes corrigés (`organization.read`, `organization.update`, `members.read`, `members.manage`, `accounting.close_period`).

@@ -22,6 +22,8 @@
  *     paramètres liés (`$1`, `$2`…), (c) le résultat mappé.
  *
  * Couverture exhaustive :
+ *   - **findById** :
+ *     - SELECT par UUID et retour de la ligne ou null
  *   - **findByCurrencyPairAndDate** :
  *     - happy path : SELECT WHERE pair + rate_date <= $date, ORDER BY
  *       tie-breaker, LIMIT 1
@@ -148,6 +150,35 @@ describe('ExchangeRatesRepository', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────
+  // findById — détail HTTP en lecture seule
+  // ──────────────────────────────────────────────────────────────────────
+
+  describe('findById', () => {
+    it('sélectionne la ligne par UUID et retourne le résultat', async () => {
+      const row = makeRateRow();
+      h.queryOne.mockResolvedValue(row);
+
+      const result = await h.repo.findById(ctx, RATE_UUID_1);
+
+      expect(h.queryOne).toHaveBeenCalledTimes(1);
+      const [ctxArg, sql, params] = h.queryOne.mock.calls[0];
+      expect(ctxArg).toBe(ctx);
+      expect(sql).toContain('FROM exchange_rates');
+      expect(sql).toContain('WHERE id = $1::uuid');
+      expect(sql).toContain('LIMIT 1');
+      expect(params).toEqual([RATE_UUID_1]);
+      expect(result).toEqual(row);
+    });
+
+    it('retourne null quand la ligne est absente', async () => {
+      h.queryOne.mockResolvedValue(null);
+
+      await expect(h.repo.findById(ctx, RATE_UUID_2)).resolves.toBeNull();
+      expect(h.queryOne.mock.calls[0][2]).toEqual([RATE_UUID_2]);
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────
   // findByCurrencyPairAndDate — utilisé par ConvertAmountUseCase
   // ──────────────────────────────────────────────────────────────────────
 
@@ -176,6 +207,27 @@ describe('ExchangeRatesRepository', () => {
       expect(sql).toContain('LIMIT 1');
       expect(params).toEqual(['EUR', 'XAF', '2026-01-15']);
       expect(result).toEqual(row);
+    });
+
+    describe('listAvailablePairs', () => {
+      it('returns distinct oriented pairs applicable on the requested date', async () => {
+        const pairs = [
+          { base: 'EUR', quote: 'XAF' },
+          { base: 'USD', quote: 'EUR' },
+        ];
+        h.query.mockResolvedValue(pairs);
+
+        const result = await h.repo.listAvailablePairs(ctx, '2026-06-15');
+
+        expect(h.query).toHaveBeenCalledTimes(1);
+        const [ctxArg, sql, params] = h.query.mock.calls[0];
+        expect(ctxArg).toBe(ctx);
+        expect(sql).toContain('SELECT DISTINCT');
+        expect(sql).toContain('rate_date <= $1::date');
+        expect(sql).toContain('ORDER BY base_currency, quote_currency');
+        expect(params).toEqual(['2026-06-15']);
+        expect(result).toEqual(pairs);
+      });
     });
 
     it('tie-breaker `is_fixed DESC` est présent (parité officielle prioritaire)', async () => {
@@ -533,10 +585,12 @@ describe('ExchangeRatesRepository', () => {
       expect(sql).toContain('RETURNING');
       // Aucun UPDATE possible dans le SQL (append-only strict)
       expect(sql).not.toContain('UPDATE');
-      expect(sql).not.toContain('ON CONFLICT');
+      expect(sql).toContain(
+        'ON CONFLICT (base_currency, quote_currency, rate_date, source)',
+      );
     });
 
-    it('throws si RETURNING vide (bug schéma)', async () => {
+    it('retourne null si ON CONFLICT ne crée aucune ligne', async () => {
       h.queryOne.mockResolvedValue(null);
 
       await expect(
@@ -549,7 +603,7 @@ describe('ExchangeRatesRepository', () => {
           sourceReference: 'BEAC',
           recordedBy: null,
         }),
-      ).rejects.toThrow('exchange_rates: INSERT sans RETURNING');
+      ).resolves.toBeNull();
     });
   });
 

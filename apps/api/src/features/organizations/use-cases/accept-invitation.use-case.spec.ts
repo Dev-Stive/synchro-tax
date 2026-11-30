@@ -78,7 +78,7 @@ import type {
   RequestContext,
 } from '../../../common/decorators/current-context.decorator';
 import type { InvitationsRow } from '../invitations/invitations.repository';
-import type { OrganizationsRow } from '../organizations/organizations.repository';
+import type { OrganizationsRow } from '../organizations.repository';
 import { AcceptInvitationUseCase } from './accept-invitation.use-case';
 
 // ══════════════════════════════════════════════════════════════════════════════

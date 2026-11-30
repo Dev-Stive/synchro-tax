@@ -24,10 +24,6 @@ CREATE TABLE product_types (
   label text NOT NULL CHECK (char_length(btrim(label)) BETWEEN 1 AND 60),
   scope product_type_scope NOT NULL,
   icon_name text CHECK (icon_name IS NULL OR char_length(icon_name) <= 60),
-  attribute_hints jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (
-    jsonb_typeof(attribute_hints) = 'object'
-    AND pg_column_size(attribute_hints) <= 2048
-  ),
   is_active boolean NOT NULL DEFAULT true,
   sort_order smallint NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -37,8 +33,6 @@ CREATE INDEX product_types_scope_idx ON product_types (scope) WHERE is_active;
 
 COMMENT ON TABLE product_types IS
   'Référentiel global des types de produits (t-shirt, téléphone, légume...) avec indices d''attributs par défaut pour le frontend.';
-COMMENT ON COLUMN product_types.attribute_hints IS
-  'Indices d''attributs suggérés pour ce type : ex. {"size":"select","color":"color"}. Le frontend s''en sert pour construire le formulaire.';
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- MARKETPLACE : catégories hiérarchiques par organisation

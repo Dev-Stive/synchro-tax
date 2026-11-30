@@ -61,11 +61,11 @@ import type { RequestContext } from '../../../common/decorators/current-context.
 import type {
   AccessGrantResponse,
   RevokeAccessGrantDto,
-} from '../access-grants/access-grants.dto';
+} from '../grants/grants.dto';
 import {
   AccessGrantsRepository,
   type AccessGrantsRow,
-} from '../access-grants/access-grants.repository';
+} from '../grants/grants.repository';
 
 @Injectable()
 export class RevokeAccessUseCase {

@@ -3,8 +3,8 @@
  *
  *   1. **Mode `organization`** (pages `/login/<slug>`) — panel
  *      statique org-branded. Image de fond (loginBackgroundUrl >
- *      coverUrl > gradient), overlay sombre, logo org, nom,
- *      countryCode, hero text. **AUCUN témoignage** — c'est un
+ *      coverUrl > gradient), overlay sombre, logo org, identité,
+ *      secteur, localisation et texte hero. **AUCUN témoignage** — c'est un
  *      espace identitaire, pas du marketing.
  *
  *   2. **Mode testimonials** (pages `/login`, `/register`, etc.) —
@@ -63,9 +63,9 @@
  *      - logo : `logoUrl` → icône `Building03Icon` sur glass.
  *    Aucune image cassée visible.
  *
- * ⚠️ **Country code** — affiché en badge avec globe icon :
- *    `Portail officiel · {countryCode}`. Alimenté depuis
- *    `organization.countryCode` (ISO 3166-1 alpha-2).
+ * ⚠️ **Profil organisationnel** — le panneau affiche les noms
+ *    commerciaux/légaux, le secteur et la ville avec le nom du pays
+ *    localisé. Le code pays reste réservé aux champs techniques.
  *
  * Dépend de :
  *   - `react` (`useState`, `useEffect`)
@@ -76,6 +76,7 @@
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *   - `@workspace/ui/lib/utils` (`cn`)
+ *   - `@/components/auth/organization-auth-logo` (logo org)
  *
  * Utilisé par :
  *   - `components/auth/auth-split-layout.tsx` (colonne droite
@@ -88,13 +89,15 @@
 
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
-import { Building03Icon, GlobalIcon, QuoteUpIcon, Shield01Icon } from '@hugeicons/core-free-icons';
+import { GlobalIcon, QuoteUpIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 import { cn } from '@workspace/ui/lib/utils';
+import Image from 'next/image';
+import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -145,6 +148,9 @@ interface TestimonialSlide {
  * Durée d'un slide (ms) — 6 secondes (lecture confortable).
  */
 const SLIDE_DURATION_MS = 6000;
+
+/** Délai avant de passer à la source image suivante si le chargement bloque. */
+const ORGANIZATION_BACKGROUND_TIMEOUT_MS = 8000;
 
 /**
  * Témoignages par défaut — repris du landing collègue. Avatars
@@ -210,81 +216,12 @@ export function AuthTestimonialCarousel({ organization, className }: AuthTestimo
   // MODE ORG — panel statique branded (AUCUN témoignage)
   // ════════════════════════════════════════════════════════════════════
   if (organization) {
-    const backgroundUrl = organization.loginBackgroundUrl ?? organization.coverUrl ?? null;
-
     return (
-      <div className={cn('relative h-full overflow-hidden', className)} data-slot="auth-org-panel">
-        {/* Background — image org OU gradient navy fallback */}
-        {backgroundUrl ? (
-          <img
-            src={backgroundUrl}
-            alt=""
-            className="bg-sidebar-primary absolute inset-0 size-full object-cover"
-            aria-hidden
-          />
-        ) : (
-          <div
-            className="from-sidebar-primary via-sidebar-primary/95 to-primary/40 bg-linear-to-br absolute inset-0"
-            aria-hidden
-          />
-        )}
-
-        {/* Overlay gradient — lisibilité du texte blanc */}
-        <div
-          className="bg-linear-to-t absolute inset-0 from-black/90 via-black/50 to-black/20"
-          aria-hidden
-        />
-
-        {/* Contenu */}
-        <div className="relative flex h-full flex-col justify-between p-8 text-white lg:p-12">
-          {/* ── Top : badge pays ─────────────────────────────────── */}
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider backdrop-blur-sm">
-              <HugeiconsIcon icon={GlobalIcon} className="size-3.5" aria-hidden />
-              <span>
-                {t('officialPortal')} · {organization.countryCode}
-              </span>
-            </div>
-          </div>
-
-          {/* ── Bottom : brand + hero + trust ────────────────────── */}
-          <div className="space-y-6">
-            {/* Logo + nom + pays */}
-            <div className="flex items-center gap-4">
-              {organization.logoUrl ? (
-                <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 p-2 backdrop-blur-sm">
-                  <img src={organization.logoUrl} alt="" className="size-full object-contain" />
-                </div>
-              ) : (
-                <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 backdrop-blur-sm">
-                  <HugeiconsIcon icon={Building03Icon} className="size-7" aria-hidden />
-                </div>
-              )}
-              <div className="min-w-0">
-                <h2 className="text-3xl font-bold leading-tight tracking-tight text-white lg:text-4xl">
-                  {organization.displayName}
-                </h2>
-                <p className="mt-1 text-sm text-white/70">
-                  {organization.countryCode} · {t('secureAccess')}
-                </p>
-              </div>
-            </div>
-
-            {/* Hero text org */}
-            {organization.loginHeroText && (
-              <p className="max-w-md text-sm leading-6 text-white/90 lg:text-base lg:leading-7">
-                {organization.loginHeroText}
-              </p>
-            )}
-
-            {/* Trust footer */}
-            <div className="flex items-center gap-2 border-t border-white/20 pt-4 text-xs text-white/80">
-              <HugeiconsIcon icon={Shield01Icon} className="size-3.5 shrink-0" aria-hidden />
-              <span>{t('secureSignIn')}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <OrganizationAuthPanel
+        key={organization.slug}
+        organization={organization}
+        className={className}
+      />
     );
   }
 
@@ -316,6 +253,136 @@ export function AuthTestimonialCarousel({ organization, className }: AuthTestimo
 }
 
 AuthTestimonialCarousel.displayName = 'AuthTestimonialCarousel';
+
+/**
+ * Affiche le branding public d'une organisation avec plusieurs solutions
+ * de repli pour les images distantes.
+ *
+ * Les images Supabase sont chargées directement par le navigateur
+ * (optimisation Next désactivée) afin d'éviter les délais de l'optimiseur
+ * serveur. Le fond tente d'abord l'image de connexion, puis la couverture,
+ * et conserve le dégradé si aucune ne peut être chargée.
+ *
+ * @param props.organization Données publiques de l'organisation.
+ * @param props.className Classe complémentaire du panneau.
+ * @returns Le panneau de connexion brandé et son contenu accessible.
+ */
+function OrganizationAuthPanel({
+  organization,
+  className,
+}: {
+  organization: PublicOrganizationLookup;
+  className?: string;
+}) {
+  const locale = useLocale();
+  const identityT = useTranslations('auth.organizationIdentity');
+  const [failedBackgroundUrls, setFailedBackgroundUrls] = useState<Set<string>>(() => new Set());
+  const [loadedBackgroundUrl, setLoadedBackgroundUrl] = useState<string | null>(null);
+  const backgroundCandidates = [
+    ...new Set(
+      [organization.loginBackgroundUrl, organization.coverUrl].filter(
+        (url): url is string => typeof url === 'string' && url.length > 0,
+      ),
+    ),
+  ];
+  const backgroundUrl = backgroundCandidates.find(
+    (candidate) => !failedBackgroundUrls.has(candidate),
+  );
+  const countryName =
+    locale === 'en' || locale === 'sg' ? organization.countryNameEn : organization.countryNameFr;
+  const location = [organization.city, countryName].filter(Boolean).join(', ');
+  const displayName = organization.tradeName || organization.displayName;
+  const legalName =
+    organization.legalName && organization.legalName !== displayName
+      ? organization.legalName
+      : null;
+  useEffect(() => {
+    if (!backgroundUrl || loadedBackgroundUrl === backgroundUrl) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setFailedBackgroundUrls((current) => new Set(current).add(backgroundUrl));
+    }, ORGANIZATION_BACKGROUND_TIMEOUT_MS);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [backgroundUrl, loadedBackgroundUrl]);
+
+  return (
+    <div className={cn('relative h-full overflow-hidden', className)} data-slot="auth-org-panel">
+      {/* Le dégradé reste visible pendant le chargement et si les deux images échouent. */}
+      <div
+        className="from-sidebar-primary via-sidebar-primary/95 to-primary/40 bg-linear-to-br absolute inset-0 z-0"
+        aria-hidden
+      />
+
+      {backgroundUrl ? (
+        <Image
+          src={backgroundUrl}
+          alt=""
+          fill
+          unoptimized
+          loading="eager"
+          sizes="(max-width: 1024px) 100vw, 67vw"
+          className="absolute inset-0 z-10 size-full object-cover"
+          onLoad={() => setLoadedBackgroundUrl(backgroundUrl)}
+          onError={() => setFailedBackgroundUrls((current) => new Set(current).add(backgroundUrl))}
+          aria-hidden
+        />
+      ) : null}
+
+      {/* Overlay allégé : le fond reste visible tout en gardant le texte lisible. */}
+      <div
+        className="bg-linear-to-t absolute inset-0 z-20 from-black/75 via-black/30 to-black/10"
+        aria-hidden
+      />
+
+      <div className="relative z-30 flex h-full flex-col justify-between p-8 text-white lg:p-12">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider backdrop-blur-sm">
+            <HugeiconsIcon icon={GlobalIcon} className="size-3.5" aria-hidden />
+            <span>{[location].filter(Boolean).join(' · ') || displayName}</span>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <div className="flex items-center gap-4">
+            <OrganizationAuthLogo src={organization.logoUrl} variant="panel" />
+            <div className="min-w-0">
+              <h2 className="text-3xl font-bold leading-tight tracking-tight text-white lg:text-4xl">
+                {displayName}
+              </h2>
+              {legalName ? (
+                <p className="mt-1 text-sm text-white/70">
+                  {identityT('legalName')}: {legalName}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {organization.loginHeroText ? (
+            <p className="max-w-md text-sm leading-6 text-white/90 lg:text-base lg:leading-7">
+              {organization.loginHeroText}
+            </p>
+          ) : null}
+
+          {organization.sector || location ? (
+            <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-white/20 pt-4 text-xs text-white/80">
+              {organization.sector ? (
+                <p>
+                  {identityT('sector')}: {organization.sector}
+                </p>
+              ) : null}
+              {location ? (
+                <p>
+                  {identityT('location')}: {location}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // INTERNE — Carousel
@@ -367,10 +434,14 @@ function TestimonialCarousel({
           transition={{ duration: 0.6, ease: 'easeOut' }}
           className="absolute inset-0"
         >
-          <img
+          <Image
             src={slide.image}
             alt=""
-            className="bg-sidebar-primary size-full object-cover"
+            fill
+            unoptimized
+            preload={currentSlide === 0}
+            sizes="(max-width: 1024px) 100vw, 67vw"
+            className="bg-sidebar-primary absolute inset-0 size-full object-cover"
             aria-hidden
           />
         </motion.div>
@@ -505,16 +576,20 @@ function TestimonialCarousel({
  */
 function PersonAvatar({ slide }: { slide: TestimonialSlide }) {
   const [failed, setFailed] = useState(false);
-  const showImage = Boolean(slide.avatarUrl) && !failed;
 
   return (
     <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-white/20">
-      {showImage ? (
-        <img
+      {slide.avatarUrl && !failed ? (
+        <Image
           src={slide.avatarUrl}
           alt={slide.author}
           onError={() => setFailed(true)}
           className="size-full object-cover"
+          width={48}
+          height={48}
+          sizes="48px"
+          loading="lazy"
+          unoptimized
         />
       ) : (
         <div className="bg-linear-to-br flex size-full items-center justify-center from-white/30 to-white/10 text-xs font-bold text-white backdrop-blur-sm">

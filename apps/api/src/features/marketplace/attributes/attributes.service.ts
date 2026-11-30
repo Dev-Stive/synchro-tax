@@ -25,10 +25,9 @@
  *    `ZodValidationPipe` (défense en profondeur via CHECK DB en dernier
  *    recours).
  *
- * ⚠️ **`requireOrgId` obligatoire** — toutes les méthodes org-scoped
- *    (`createDefinition`, `upsertValue`) appellent `requireOrgId(ctx)`
- *    pour garantir `ctx.organizationId` non-null. Son absence = bug de
- *    câblage (OrganizationGuard manquant) → 500.
+ * ⚠️ Les définitions sont partagées par scope, et chaque type n'expose que
+ *    les définitions explicitement liées dans `product_type_attribute_definitions`.
+ *    Seules les écritures de valeurs nécessitent `requireOrgId(ctx)`.
  *
  * ⚠️ **`softDisableDefinition` — 2 SELECTs sur erreur** — le repo
  *    retourne `null` en cas d'introuvable OU déjà désactivé
@@ -89,6 +88,7 @@ import {
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import type { TenantContext } from '../../../database/tenant-context';
+import type { ProductTypeScope } from '../product-types/product-types.dto';
 import {
   HEX_COLOR_REGEX,
   MAX_ATTRIBUTE_VALUE_STRING_LENGTH,
@@ -99,12 +99,16 @@ import {
   type ListAttributeDefinitionsQuery,
   type ListAttributeDefinitionsResponseDto,
   type ListAttributeValuesForItemResponseDto,
+  type ListProductTypeAttributeLinksResponseDto,
+  type ProductTypeAttributeLinkResponse,
+  type SetProductTypeAttributeLinkDto,
   type SetAttributeValueDto,
   type UpdateAttributeDefinitionDto,
 } from './attributes.dto';
 import {
   AttributesRepository,
   type AttributeDefinitionsRow,
+  type ProductTypeAttributeLinkRow,
   type AttributeValuesRow,
 } from './attributes.repository';
 
@@ -124,19 +128,24 @@ export class AttributesService {
   /**
    * Charge une définition d'attribut par son UUID.
    *
-   * @throws NotFoundException (404) si introuvable / autre org
+   * @throws NotFoundException (404) si la définition n'existe pas pour ce type
    */
   async findDefinitionById(
     ctx: RequestContext,
     id: string,
+    productTypeScope: ProductTypeScope,
   ): Promise<AttributeDefinitionResponse> {
-    const row = await this.repo.findDefinitionById(toTenantCtx(ctx), id);
+    const row = await this.repo.findDefinitionById(
+      toTenantCtx(ctx),
+      id,
+      productTypeScope,
+    );
     if (!row) throw notFoundDefinition(id);
     return toDefinitionResponse(row);
   }
 
   /**
-   * Liste paginée des définitions d'attributs de l'organisation.
+   * Liste paginée des définitions globales d'un type de produit.
    *
    * Délègue au repo (curseur 3-tuple `(sort_order, name, id)` local au
    * module `attributes`) et mappe chaque row → DTO.
@@ -144,15 +153,134 @@ export class AttributesService {
   async listDefinitions(
     ctx: RequestContext,
     query: ListAttributeDefinitionsQuery,
+    productTypeScope: ProductTypeScope,
   ): Promise<ListAttributeDefinitionsResponseDto> {
     const { rows, nextCursor } = await this.repo.listDefinitions(
       toTenantCtx(ctx),
       query,
+      productTypeScope,
     );
     return {
       items: rows.map(toDefinitionResponse),
       nextCursor,
     };
+  }
+
+  /**
+   * Liste le catalogue d'attributs partagé par le scope du type indiqué.
+   *
+   * @throws NotFoundException si le code du type produit n'existe pas.
+   */
+  async listDefinitionsForProductType(
+    ctx: RequestContext,
+    query: ListAttributeDefinitionsQuery,
+    productTypeCode: string,
+  ): Promise<ListAttributeDefinitionsResponseDto> {
+    const tenantCtx = toTenantCtx(ctx);
+    const productTypeScope = await this.repo.findProductTypeScope(
+      tenantCtx,
+      productTypeCode,
+    );
+    if (!productTypeScope) throw notFoundProductType(productTypeCode);
+    const { rows, nextCursor } = await this.repo.listDefinitionsForProductType(
+      tenantCtx,
+      { ...query, isActive: query.isActive ?? true },
+      productTypeCode,
+    );
+    return { items: rows.map(toDefinitionResponse), nextCursor };
+  }
+
+  /** Liste les associations propres au type pour son administration. */
+  async listProductTypeAttributeLinks(
+    ctx: RequestContext,
+    productTypeCode: string,
+  ): Promise<ListProductTypeAttributeLinksResponseDto> {
+    const tenantCtx = toTenantCtx(ctx);
+    if (!(await this.repo.findProductTypeScope(tenantCtx, productTypeCode))) {
+      throw notFoundProductType(productTypeCode);
+    }
+    const rows = await this.repo.listProductTypeAttributeLinks(
+      tenantCtx,
+      productTypeCode,
+    );
+    return { items: rows.map(toProductTypeAttributeLinkResponse) };
+  }
+
+  /**
+   * Rattache une définition du même scope ou met à jour son override
+   * et son ordre propre au type.
+   */
+  async setProductTypeAttributeLink(
+    ctx: RequestContext,
+    productTypeCode: string,
+    definitionId: string,
+    dto: SetProductTypeAttributeLinkDto,
+  ): Promise<ProductTypeAttributeLinkResponse> {
+    const tenantCtx = toTenantCtx(ctx);
+    const productTypeScope = await this.repo.findProductTypeScope(
+      tenantCtx,
+      productTypeCode,
+    );
+    if (!productTypeScope) throw notFoundProductType(productTypeCode);
+
+    const definition = await this.repo.findDefinitionById(
+      tenantCtx,
+      definitionId,
+      productTypeScope,
+    );
+    if (!definition) throw notFoundDefinition(definitionId);
+    if (!definition.isActive) {
+      throw new ConflictException({
+        type: 'https://guc.cm/errors/conflict',
+        title: 'Définition désactivée',
+        status: 409,
+        detail: `La définition "${definition.code}" est désactivée.`,
+        code: 'attributes.definition_inactive',
+      });
+    }
+
+    const row = await this.repo.upsertProductTypeAttributeLink(
+      tenantCtx,
+      productTypeCode,
+      definitionId,
+      dto,
+    );
+    if (!row) throw notFoundDefinition(definitionId);
+    this.logger.log(
+      `Association d'attribut configurée ` +
+        `(type=${productTypeCode}, definition=${definitionId})`,
+    );
+    return toProductTypeAttributeLinkResponse(row);
+  }
+
+  /** Détache une définition d'un type sans modifier ses valeurs sauvegardées. */
+  async deleteProductTypeAttributeLink(
+    ctx: RequestContext,
+    productTypeCode: string,
+    definitionId: string,
+  ): Promise<void> {
+    const tenantCtx = toTenantCtx(ctx);
+    if (!(await this.repo.findProductTypeScope(tenantCtx, productTypeCode))) {
+      throw notFoundProductType(productTypeCode);
+    }
+    const deleted = await this.repo.deleteProductTypeAttributeLink(
+      tenantCtx,
+      productTypeCode,
+      definitionId,
+    );
+    if (!deleted) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/not-found',
+        title: 'Association introuvable',
+        status: 404,
+        detail: `La définition ${definitionId} n'est pas associée au type ${productTypeCode}.`,
+        code: 'attributes.product_type_definition_not_linked',
+      });
+    }
+    this.logger.log(
+      `Association d'attribut supprimée ` +
+        `(type=${productTypeCode}, definition=${definitionId})`,
+    );
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -169,25 +297,24 @@ export class AttributesService {
    *    confiance à Zod, comme pour `categories.create` et
    *    `catalog-items.create`.
    *
-   * @throws InternalServerErrorException (500) si `ctx.organizationId`
-   *         absent (OrganizationGuard manquant)
+   * @throws UnprocessableEntityException (422) si les valeurs possibles
+   *         ne correspondent pas au type de valeur demandé
    */
   async createDefinition(
     ctx: RequestContext,
+    productTypeScope: ProductTypeScope,
     dto: CreateAttributeDefinitionDto,
   ): Promise<AttributeDefinitionResponse> {
-    const organizationId = requireOrgId(ctx);
-
     const row = await this.repo.createDefinition(
       toTenantCtx(ctx),
-      organizationId,
+      productTypeScope,
       dto,
     );
 
     this.logger.log(
       `Définition d'attribut créée ` +
-        `(id=${row.id}, code=${row.code}, valueType=${row.valueType}, ` +
-        `org=${organizationId})`,
+        `(id=${row.id}, scope=${productTypeScope}, ` +
+        `code=${row.code}, valueType=${row.valueType})`,
     );
     return toDefinitionResponse(row);
   }
@@ -217,12 +344,13 @@ export class AttributesService {
    * ⚠️ **Chemin "sans possibleValues"** — un seul UPDATE via le repo.
    *    Pas de SELECT préalable (optimisation).
    *
-   * @throws NotFoundException (404) si introuvable / autre org
+   * @throws NotFoundException (404) si la définition n'existe pas pour ce type
    * @throws UnprocessableEntityException (422) si `possibleValues`
    *         incohérent avec le `valueType`
    */
   async updateDefinition(
     ctx: RequestContext,
+    productTypeScope: ProductTypeScope,
     id: string,
     dto: UpdateAttributeDefinitionDto,
   ): Promise<AttributeDefinitionResponse> {
@@ -232,18 +360,27 @@ export class AttributesService {
     // Uniquement si possibleValues est fourni ET si on peut comparer
     // au valueType actuel (fetch nécessaire).
     if (dto.possibleValues !== undefined) {
-      const existing = await this.repo.findDefinitionById(tenantCtx, id);
+      const existing = await this.repo.findDefinitionById(
+        tenantCtx,
+        id,
+        productTypeScope,
+      );
       if (!existing) throw notFoundDefinition(id);
 
       assertPossibleValuesCompatibility(existing, dto.possibleValues);
     }
 
-    const row = await this.repo.updateDefinition(tenantCtx, id, dto);
+    const row = await this.repo.updateDefinition(
+      tenantCtx,
+      id,
+      dto,
+      productTypeScope,
+    );
     if (!row) throw notFoundDefinition(id);
 
     this.logger.log(
       `Définition d'attribut mise à jour ` +
-        `(id=${row.id}, code=${row.code}, org=${row.organizationId})`,
+        `(id=${row.id}, scope=${productTypeScope}, code=${row.code})`,
     );
     return toDefinitionResponse(row);
   }
@@ -261,26 +398,35 @@ export class AttributesService {
    * ⚠️ **Idempotence SQL** — la garde `AND is_active = TRUE` du repo
    *    garantit qu'un second appel n'écrase pas `updated_at`.
    *
-   * @throws NotFoundException (404) si introuvable / autre org
+   * @throws NotFoundException (404) si la définition n'existe pas pour ce type
    * @throws ConflictException (409) si déjà désactivée
    */
   async softDisableDefinition(
     ctx: RequestContext,
+    productTypeScope: ProductTypeScope,
     id: string,
   ): Promise<AttributeDefinitionResponse> {
     const tenantCtx = toTenantCtx(ctx);
 
-    const row = await this.repo.softDisableDefinition(tenantCtx, id);
+    const row = await this.repo.softDisableDefinition(
+      tenantCtx,
+      id,
+      productTypeScope,
+    );
     if (row) {
       this.logger.log(
         `Définition d'attribut désactivée ` +
-          `(id=${row.id}, code=${row.code}, org=${row.organizationId})`,
+          `(id=${row.id}, scope=${productTypeScope}, code=${row.code})`,
       );
       return toDefinitionResponse(row);
     }
 
     // Distinction 404 vs 409 : fetch pour vérifier l'existence.
-    const existing = await this.repo.findDefinitionById(tenantCtx, id);
+    const existing = await this.repo.findDefinitionById(
+      tenantCtx,
+      id,
+      productTypeScope,
+    );
     if (!existing) throw notFoundDefinition(id);
 
     // Row existe mais softDisable n'a rien fait → déjà is_active=false.
@@ -307,7 +453,7 @@ export class AttributesService {
    *
    * ⚠️ **Pas de JOIN sur `product_attribute_definitions`** — le
    *    client fait le JOIN côté client via
-   *    `GET /attribute-definitions` (léger, mis en cache).
+   *    `GET /product-types/:code/attribute-definitions` (léger, mis en cache).
    */
   async listValuesForItem(
     ctx: RequestContext,
@@ -362,8 +508,21 @@ export class AttributesService {
     const tenantCtx = toTenantCtx(ctx);
 
     // Fetch la définition pour connaître valueType + possibleValues.
-    const definition = await this.repo.findDefinitionById(
+    const item = await this.repo.findCatalogItemProductType(
       tenantCtx,
+      catalogItemId,
+    );
+    if (!item) throw notFoundCatalogItem(catalogItemId);
+    if (!item.productTypeCode || !item.productTypeScope) {
+      throw invalidAttributeHint(
+        'attributes.catalog_item_missing_product_type',
+        `L'article "${catalogItemId}" ne possède pas de type de produit.`,
+      );
+    }
+
+    const definition = await this.repo.findProductTypeAttributeDefinition(
+      tenantCtx,
+      item.productTypeCode,
       definitionId,
     );
     if (!definition) throw notFoundDefinition(definitionId);
@@ -469,6 +628,39 @@ function notFoundDefinition(id: string): NotFoundException {
   });
 }
 
+function notFoundProductType(code: string): NotFoundException {
+  return new NotFoundException({
+    type: 'https://guc.cm/errors/not-found',
+    title: 'Type de produit introuvable',
+    status: 404,
+    detail: `Aucun type de produit avec le code "${code}".`,
+    code: 'product_types.not_found',
+  });
+}
+
+function notFoundCatalogItem(id: string): NotFoundException {
+  return new NotFoundException({
+    type: 'https://guc.cm/errors/not-found',
+    title: 'Article de catalogue introuvable',
+    status: 404,
+    detail: `Aucun article accessible avec l'identifiant "${id}".`,
+    code: 'catalogItems.not_found',
+  });
+}
+
+function invalidAttributeHint(
+  code: string,
+  detail: string,
+): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    type: 'https://guc.cm/errors/unprocessable-entity',
+    title: 'Définition incompatible avec les indices du type produit',
+    status: 422,
+    detail,
+    code,
+  });
+}
+
 /**
  * Mapper `AttributeDefinitionsRow → AttributeDefinitionResponse`.
  *
@@ -481,7 +673,7 @@ function toDefinitionResponse(
 ): AttributeDefinitionResponse {
   return {
     id: row.id,
-    organizationId: row.organizationId,
+    productTypeScope: row.productTypeScope,
     code: row.code,
     name: row.name,
     valueType: row.valueType,
@@ -491,6 +683,19 @@ function toDefinitionResponse(
     isActive: row.isActive,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toProductTypeAttributeLinkResponse(
+  row: ProductTypeAttributeLinkRow,
+): ProductTypeAttributeLinkResponse {
+  return {
+    productTypeCode: row.productTypeCode,
+    attributeDefinitionId: row.attributeDefinitionId,
+    productTypeScope: row.productTypeScope,
+    isRequiredOverride: row.isRequiredOverride,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
   };
 }
 

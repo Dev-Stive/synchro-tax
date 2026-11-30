@@ -64,6 +64,7 @@
  *   - `react` (`useCallback`, `useEffect`, `useState`)
  *   - `@/components/auth/verify-form`
  *   - `@/components/common/empty-state`
+ *   - `@/components/common/loading` (`Spinner`)
  *   - `@/features/auth/hooks/auth/use-verify`
  *     (`useVerify`, `useVerifyResend`)
  *   - `@/i18n/navigation` (`Link`)
@@ -93,6 +94,7 @@ import type { FormAlertValue } from '@/components/form/form-alert';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { VerifyForm, type VerifyFormValues } from '@/components/auth/verify-form';
 import { EmptyState } from '@/components/common/empty-state';
+import { Spinner } from '@/components/common/loading';
 import { useVerify, useVerifyResend } from '@/features/auth/hooks/auth/use-verify';
 import { useVerificationLinkWatch } from '@/features/auth/hooks/auth/use-verification-link-watch';
 import { Link } from '@/i18n/navigation';
@@ -234,6 +236,7 @@ export function VerifyFlow({
 }: VerifyFlowProps) {
   const router = useRouter();
   const transitionsT = useTranslations('common.authTransitions');
+  const commonT = useTranslations('common');
   const verifyT = useTranslations('auth.verify');
   const [error, setError] = useState<FormAlertValue>(null);
   const [challenge, setChallenge] = useState<VerifyChallenge | null>(null);
@@ -504,8 +507,8 @@ export function VerifyFlow({
   // ── Loader (premier render, session pas encore lue) ──────────────
   if (isBooting) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <p className="text-muted-foreground text-sm">Chargement…</p>
+      <div aria-busy="true" aria-live="polite" className="flex items-center justify-center py-12">
+        <Spinner size="lg" ariaLabel={commonT('states.loading')} />
       </div>
     );
   }

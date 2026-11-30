@@ -17,7 +17,7 @@
  *
  * Ressources DB touchées : AUCUNE (mock).
  *
- * Migrations d'origine : `0013_cemac_multicountry`
+ * Migrations d'origine : `0013_cemac_multicountry`, `0039_fiscal_years_created_at`
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -120,6 +120,8 @@ describe('FiscalYearsRepository', () => {
       await repo.listByOrganization(makeCtx(), 'org-uuid', { limit: 50 });
       const { sql, params } = harness.log[0];
       expect(sql).toContain('organization_id = $1');
+      expect(sql).toContain('created_at AS "createdAt"');
+      expect(sql).toContain('ORDER BY created_at DESC, id DESC');
       expect(params).toEqual(['org-uuid', 51]);
     });
 
@@ -178,6 +180,35 @@ describe('FiscalYearsRepository', () => {
       });
       expect(result.rows).toEqual([]);
       expect(result.nextCursor).toBeNull();
+    });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────
+  describe('listForPlatform', () => {
+    it('utilise le timestamp de création ajouté au schéma', async () => {
+      harness.respondWith([]);
+
+      await repo.listForPlatform(makeCtx(), 'org-uuid', { limit: 5 });
+
+      const { kind, sql, params } = harness.log[0];
+      expect(kind).toBe('tenant');
+      expect(harness.runner.runAsSystem).not.toHaveBeenCalled();
+      expect(sql).toContain('created_at AS "createdAt"');
+      expect(sql).toContain('ORDER BY created_at DESC, id DESC');
+      expect(params).toEqual(['org-uuid', 6]);
+    });
+
+    it('recherche dans le libellé côté serveur avant le curseur', async () => {
+      harness.respondWith([]);
+
+      await repo.listForPlatform(makeCtx(), 'org-uuid', {
+        limit: 5,
+        q: '2026_2027',
+      });
+
+      const { sql, params } = harness.log[0];
+      expect(sql).toContain("label ILIKE $2 ESCAPE '\\'");
+      expect(params).toEqual(['org-uuid', '%2026\\_2027%', 6]);
     });
   });
 

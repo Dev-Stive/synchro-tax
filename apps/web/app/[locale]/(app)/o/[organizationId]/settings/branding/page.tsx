@@ -7,7 +7,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 
 import type {
@@ -17,14 +16,15 @@ import type {
 } from '@workspace/contracts';
 
 import type { UploadedFile } from '@/components/form/file-uploader';
+import { FormAlert } from '@/components/form/form-alert';
 import { ImageInput } from '@/components/form/image-input';
 import { FormSubmitButton } from '@/components/form/form-submit-button';
+import { uploadAsset } from '@/features/organizations/api';
 import {
-  deleteOrganizationAsset,
-  getOrganization,
-  uploadOrganizationAsset,
-  updateOrganizationCustomization,
-} from '@/features/organizations/organizations/api';
+  useDeleteOrganizationAsset,
+  useOrganization,
+  useUpdateOrganizationCustomization,
+} from '@/features/organizations/hooks';
 import { toApiError } from '@/lib/api/errors';
 
 type OrganizationImageField = 'logoUrl' | 'coverUrl' | 'loginBackgroundUrl';
@@ -57,12 +57,7 @@ function toCustomization(organization: OrganizationResponse): UpdateOrganization
 
 export default function OrganizationCustomizationPage() {
   const { organizationId } = useParams<{ organizationId: string }>();
-  const queryClient = useQueryClient();
-  const queryKey = ['organizations', organizationId, 'settings'];
-  const organizationQuery = useQuery({
-    queryKey,
-    queryFn: () => getOrganization(organizationId),
-  });
+  const organizationQuery = useOrganization(organizationId);
   const [form, setForm] = useState<UpdateOrganizationBrandingRequest | null>(null);
   const [uploadedImages, setUploadedImages] = useState<
     Partial<Record<OrganizationImageField, UploadedFile>>
@@ -74,11 +69,9 @@ export default function OrganizationCustomizationPage() {
   });
   const imageDraftBeforeUpload = useRef<Partial<Record<OrganizationImageField, string | null>>>({});
 
-  const save = useMutation({
-    mutationFn: (body: UpdateOrganizationBrandingRequest) =>
-      updateOrganizationCustomization(organizationId, body),
+  const deleteAsset = useDeleteOrganizationAsset();
+  const save = useUpdateOrganizationCustomization({
     onSuccess: (organization) => {
-      queryClient.setQueryData(queryKey, organization);
       setForm(toCustomization(organization));
       setUploadedImages({});
     },
@@ -94,10 +87,14 @@ export default function OrganizationCustomizationPage() {
 
   if (organizationQuery.error || !organizationQuery.data) {
     return (
-      <div className="container mx-auto max-w-3xl px-4 py-10" role="alert">
-        {organizationQuery.error
-          ? toApiError(organizationQuery.error).detail
-          : 'Organisation introuvable.'}
+      <div className="container mx-auto max-w-3xl px-4 py-10">
+        <FormAlert
+          alert={
+            organizationQuery.error
+              ? toApiError(organizationQuery.error)
+              : 'Organisation introuvable.'
+          }
+        />
       </div>
     );
   }
@@ -117,8 +114,16 @@ export default function OrganizationCustomizationPage() {
     field: OrganizationImageField;
     label: string;
     aspect: 'square' | 'wide';
+    variant?: 'avatar';
+    objectFit?: 'cover' | 'contain';
   }> = [
-    { field: 'logoUrl', label: 'Logo', aspect: 'square' },
+    {
+      field: 'logoUrl',
+      label: 'Logo',
+      aspect: 'square',
+      variant: 'avatar',
+      objectFit: 'contain',
+    },
     { field: 'coverUrl', label: 'Image de couverture', aspect: 'wide' },
     { field: 'loginBackgroundUrl', label: 'Fond de la page de connexion', aspect: 'wide' },
   ];
@@ -157,10 +162,8 @@ export default function OrganizationCustomizationPage() {
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (Object.values(uploadingImages).some(Boolean)) return;
-    save.mutate(currentForm);
+    save.mutate({ id: organizationId, body: currentForm });
   }
-
-  const saveError = save.error ? toApiError(save.error).detail : null;
 
   return (
     <div className="container mx-auto max-w-3xl px-4 py-10">
@@ -186,7 +189,7 @@ export default function OrganizationCustomizationPage() {
 
         <fieldset className="space-y-5" disabled={save.isPending}>
           <legend className="mb-3 text-sm font-medium">Images de l’organisation</legend>
-          {imageFields.map(({ field, label, aspect }) => (
+          {imageFields.map(({ field, label, aspect, variant, objectFit }) => (
             <label key={field} className="block space-y-2">
               <span className="text-sm font-medium">{label}</span>
               <ImageInput
@@ -195,8 +198,8 @@ export default function OrganizationCustomizationPage() {
                 previewUrl={currentForm[field] ?? null}
                 onChange={(file) => setImageField(field, file)}
                 onRemovePreview={() => removeImagePreview(field)}
-                upload={uploadOrganizationAsset}
-                onDelete={(file) => deleteOrganizationAsset(file.id)}
+                upload={uploadAsset}
+                onDelete={(file) => deleteAsset.mutateAsync(file.id)}
                 onUploadStateChange={(isUploading) => {
                   if (isUploading) {
                     imageDraftBeforeUpload.current[field] = uploadedImages[field]
@@ -212,7 +215,9 @@ export default function OrganizationCustomizationPage() {
                   cancel: 'Annuler le téléversement',
                 }}
                 ariaLabel={label}
+                variant={variant}
                 aspect={aspect}
+                objectFit={objectFit}
                 accept="image/jpeg,image/png,image/webp"
                 maxSizeMb={5}
                 disabled={save.isPending}
@@ -324,7 +329,12 @@ export default function OrganizationCustomizationPage() {
 
           <button
             type="button"
-            onClick={() => setForm({ ...form, theme: null })}
+            onClick={() =>
+              setForm((current) => ({
+                ...(current ?? toCustomization(organization)),
+                theme: null,
+              }))
+            }
             className="text-sm underline"
           >
             Réinitialiser le thème
@@ -349,11 +359,7 @@ export default function OrganizationCustomizationPage() {
           </p>
         </div>
 
-        {saveError && (
-          <p className="text-error text-sm" role="alert">
-            {saveError}
-          </p>
-        )}
+        <FormAlert alert={save.error ? toApiError(save.error) : null} />
         <FormSubmitButton
           type="submit"
           isPending={save.isPending}

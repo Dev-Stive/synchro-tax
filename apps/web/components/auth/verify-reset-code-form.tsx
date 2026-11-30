@@ -135,6 +135,8 @@ import { formatTimeSeconds } from '@/lib/format/date';
 import { Button } from '@workspace/ui/components/button';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@workspace/ui/components/input-otp';
 import { cn } from '@workspace/ui/lib/utils';
+import { PublicOrganizationLookup } from '@workspace/contracts';
+import { OrganizationAuthLogo } from './organization-auth-logo';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -163,6 +165,8 @@ export interface VerifyResetCodeFormValues {
  *    auto-documentée.
  */
 export interface VerifyResetCodeFormProps {
+  /** Organisation du portail courant, pour conserver son identité visuelle. */
+  organization?: PublicOrganizationLookup;
   /**
    * Contact cible pour l'affichage (« Code envoyé à {contact} »).
    * Peut être un email (`amina@example.cm`) ou un téléphone
@@ -253,6 +257,9 @@ export interface VerifyResetCodeFormProps {
    */
   resendHref?: string;
 
+  /** URL du retour à la connexion, avec slug si le flow est portail-scoped. */
+  loginHref?: string;
+
   /**
    * Classe CSS additionnelle sur le `<form>` — utile pour ajuster
    * le spacing ou override le `gap-8` par défaut.
@@ -305,6 +312,7 @@ const OTP_LENGTH = 6;
  *   ```
  */
 export function VerifyResetCodeForm({
+  organization,
   contact,
   contactIsEmail = true,
   onSubmit,
@@ -316,6 +324,7 @@ export function VerifyResetCodeForm({
   error,
   onDismiss,
   resendHref = '/password/forgot',
+  loginHref = '/login',
   className,
 }: VerifyResetCodeFormProps) {
   const t = useTranslations('auth.verifyResetCode');
@@ -364,6 +373,21 @@ export function VerifyResetCodeForm({
 
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-8', className)} noValidate>
+      {/* Logo + colonne (nom / sous-titre) */}
+      {organization ? (
+        <div className="flex flex-row items-center gap-3 text-left">
+          <OrganizationAuthLogo src={organization.logoUrl} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="truncate text-3xl font-semibold tracking-tight">
+              {organization.displayName}
+            </h1>
+            {organization.loginHeroText ? (
+              <p className="text-muted-foreground max-w-sm text-sm">{organization.loginHeroText}</p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {/* ════════════════════════════════════════════════════════════════
        *  STEP INDICATOR — 3 étapes, on est sur "verify"
        * ════════════════════════════════════════════════════════════════ */}
@@ -585,7 +609,7 @@ export function VerifyResetCodeForm({
         >
           <p className="text-muted-foreground text-center text-sm">
             <Link
-              href="/login"
+              href={loginHref}
               className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
             >
               {t('backToLogin')}

@@ -73,7 +73,7 @@ import {
   useSyncExternalStore,
   useTransition,
 } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowRight01Icon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -90,6 +90,8 @@ import {
 } from '@/lib/auth/challenge';
 import { ErrorCode, toApiError } from '@/lib/api/errors';
 import { FormActions } from '@/components/form/form-actions';
+import { useRouter } from '@/i18n/navigation';
+import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -98,10 +100,14 @@ import { FormActions } from '@/components/form/form-actions';
 /**
  * Props du `<ForgotPasswordFlow>`.
  *
- * ⚠️ **Aucune prop** — le flow est autonome. Pas d'org context
- *    (le reset password est global à l'utilisateur).
+ * ⚠️ **Organisation facultative** — la recherche du compte reste
+ *    globale, tandis que le slug du portail est conservé sur les
+ *    étapes de vérification et de réinitialisation.
  */
-export type ForgotPasswordFlowProps = Record<string, never>;
+export interface ForgotPasswordFlowProps {
+  /** Branding du portail à conserver sur toutes les étapes de récupération. */
+  organization?: PublicOrganizationLookup;
+}
 
 interface StoredResetConfirmation {
   contact: PasswordResetRequest;
@@ -181,10 +187,12 @@ function clearStoredResetConfirmation(): void {
 function getCodePath(
   contact: PasswordResetRequest,
   response: PasswordResetRequestResponse,
+  organizationSlug?: string,
 ): string {
   const params = new URLSearchParams();
   if (contact.email) params.set('email', contact.email);
   if (contact.phoneE164) params.set('phone', contact.phoneE164);
+  if (organizationSlug) params.set('org', organizationSlug);
 
   if (response.nextStep === 'verify_contact') {
     params.set('next', 'password-reset');
@@ -212,10 +220,10 @@ function getCodePath(
  *   <ForgotPasswordFlow />
  *   ```
  */
-export function ForgotPasswordFlow() {
+export function ForgotPasswordFlow({ organization }: ForgotPasswordFlowProps) {
   return (
     <Suspense fallback={<ForgotPasswordFlowSkeleton />}>
-      <ForgotPasswordFlowInner />
+      <ForgotPasswordFlowInner organization={organization} />
     </Suspense>
   );
 }
@@ -230,10 +238,11 @@ function ForgotPasswordFlowSkeleton() {
   );
 }
 
-function ForgotPasswordFlowInner() {
+function ForgotPasswordFlowInner({ organization }: ForgotPasswordFlowProps) {
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get('email') ?? undefined;
   const initialPhoneE164 = searchParams.get('phone') ?? undefined;
+  const organizationSlug = organization?.slug ?? searchParams.get('org') ?? undefined;
   const resumeAfterVerification =
     searchParams.get('resume') === '1' && searchParams.get('verified') === '1';
   const router = useRouter();
@@ -289,7 +298,10 @@ function ForgotPasswordFlowInner() {
       }
 
       if (shouldCleanResumeUrlRef.current) {
-        window.history.replaceState(null, '', window.location.pathname);
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.search = '';
+        if (organizationSlug) cleanUrl.searchParams.set('org', organizationSlug);
+        window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}`);
         shouldCleanResumeUrlRef.current = false;
         resumedAfterVerificationRef.current = false;
       }
@@ -313,7 +325,7 @@ function ForgotPasswordFlowInner() {
     resumedAfterVerificationRef.current = true;
     clearStoredResetConfirmation();
     requestReset(lastSubmitted);
-  }, [lastSubmitted, requestReset, resumeAfterVerification]);
+  }, [lastSubmitted, organizationSlug, requestReset, resumeAfterVerification]);
 
   const handleSubmit = useCallback(
     (values: PasswordResetRequest) => {
@@ -351,8 +363,8 @@ function ForgotPasswordFlowInner() {
       clearChallengeSession('verify');
     }
     clearStoredResetConfirmation();
-    startNavigation(() => router.push(getCodePath(contact, response)));
-  }, [confirmation, lastSubmitted, requestData, router]);
+    startNavigation(() => router.push(getCodePath(contact, response, organizationSlug)));
+  }, [confirmation, lastSubmitted, organizationSlug, requestData, router]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // ÉTAT 2 — CONFIRMATION (mutation succès)
@@ -429,6 +441,7 @@ function ForgotPasswordFlowInner() {
 
   return (
     <ForgotPasswordForm
+      organization={organization}
       onSubmit={handleSubmit}
       isPending={request.isPending}
       error={error}

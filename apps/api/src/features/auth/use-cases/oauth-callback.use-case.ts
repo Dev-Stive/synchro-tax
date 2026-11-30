@@ -125,12 +125,12 @@
  *   - `../oauth/providers/apple.provider.ts` (`AppleOAuthProvider`)
  *   - `../users/users.repository.ts` (`findByEmailSystem`,
  *     `findByIdSystem`, `createSystem`)
- *   - `../user-consents/user-consents.service.ts`
+ *   - `../consents/consents.service.ts`
  *     (`recordCurrentConsents` — à ajouter au service)
  *   - `../sessions/sessions.service.ts` (`createForUser`)
  *   - `../../organizations/organizations/organizations.repository.ts`
  *     (`findBySlug`)
- *   - `../../organizations/organization-memberships/organization-memberships.repository.ts`
+ *   - `../../organizations/memberships/memberships.repository.ts`
  *     (`findByOrgAndUser`)
  *   - `../../accounting/business-parties/business-parties.repository.ts`
  *     (`findByOrgAndUser`)
@@ -165,8 +165,8 @@ import { ConfigService } from '@nestjs/config';
 import type { AppConfiguration } from '../../../config/configuration';
 import type { TenantContext } from '../../../database/tenant-context';
 import { BusinessPartiesRepository } from '../../accounting/business-parties/business-parties.repository';
-import { OrganizationMembershipsRepository } from '../../organizations/organization-memberships/organization-memberships.repository';
-import { OrganizationsRepository } from '../../organizations/organizations/organizations.repository';
+import { OrganizationMembershipsRepository } from '../../organizations/memberships/memberships.repository';
+import { OrganizationsRepository } from '../../organizations/organizations.repository';
 import type {
   OAuthCallbackQuery,
   OAuthCallbackResult,
@@ -185,7 +185,7 @@ import { AppleOAuthProvider } from '../oauth/providers/apple.provider';
 import { FacebookOAuthProvider } from '../oauth/providers/facebook.provider';
 import { GoogleOAuthProvider } from '../oauth/providers/google.provider';
 import { SessionsService } from '../sessions/sessions.service';
-import { UserConsentsService } from '../user-consents/user-consents.service';
+import { UserConsentsService } from '../consents/consents.service';
 import type { UserRow } from '../users/users.repository';
 import { UsersRepository } from '../users/users.repository';
 import { UserResponse } from '../users/users.dto';
@@ -886,6 +886,7 @@ function toUserResponse(row: UserRow): UserResponse {
     fullName: row.fullName,
     email: row.email,
     emailVerifiedAt: row.emailVerifiedAt?.toISOString() ?? null,
+    avatarUrl: row.avatarUrl,
     phoneE164: row.phoneE164,
     phoneVerifiedAt: row.phoneVerifiedAt?.toISOString() ?? null,
     status: row.status,

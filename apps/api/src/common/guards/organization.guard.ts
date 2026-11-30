@@ -44,6 +44,10 @@ import type { Request } from 'express';
 import { TenantContextRunner } from '../../database/tenant-context';
 import { getOrInitContext } from '../decorators/current-context.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import {
+  ANY_PERMISSION_METADATA_KEY,
+  PERMISSION_METADATA_KEY,
+} from '../decorators/require-permission.decorator';
 
 /**
  * Ligne de membership active retournée par la lookup.
@@ -119,6 +123,27 @@ export class OrganizationGuard implements CanActivate {
     // ── 4. Vérifie l'org cible parmi les memberships ───────────────────
     const target = memberships.find((m) => m.organization_id === pathOrgId);
     if (!target) {
+      const anyRequired = this.reflector.getAllAndOverride<string[]>(
+        ANY_PERMISSION_METADATA_KEY,
+        [context.getHandler(), context.getClass()],
+      );
+      const required = this.reflector.getAllAndOverride<string[]>(
+        PERMISSION_METADATA_KEY,
+        [context.getHandler(), context.getClass()],
+      );
+      if (
+        req.method === 'GET' &&
+        (anyRequired?.includes('platform.manage_users') ||
+          required?.includes('platform.manage_users'))
+      ) {
+        ctx.organizationId = pathOrgId;
+        ctx.organizationIds = [
+          ...new Set([...memberships.map((m) => m.organization_id), pathOrgId]),
+        ];
+        ctx.membershipId = null;
+        return true;
+      }
+
       // 404 et non 403 : ne pas révéler que l'org existe
       this.logger.debug(
         `Refus org : user=${ctx.userId} n'appartient pas à ${pathOrgId} (${memberships.length} memberships actives)`,

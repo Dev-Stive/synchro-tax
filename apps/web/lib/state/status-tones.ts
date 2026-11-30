@@ -487,6 +487,13 @@ export const STATUS_TONES: Record<string, StatusToneDefinition> = {
     labelKey: 'statuses.verified',
     icon: 'CheckmarkBadge01Icon',
   },
+  unverified: {
+    tone: 'warning',
+    classes: TONE_CLASSES.warning,
+    label: 'Non vérifié',
+    labelKey: 'statuses.unverified',
+    icon: 'Time04Icon',
+  },
   to_correct: {
     tone: 'warning',
     classes: TONE_CLASSES.warning,
@@ -925,6 +932,71 @@ export const STATUS_TONES_BY_ENTITY: Record<string, Record<string, StatusToneDef
       label: 'Ouvert',
       labelKey: 'statuses.support_ticket.open',
       icon: 'Message01Icon',
+    },
+  },
+
+  user_consent: {
+    up_to_date: {
+      tone: 'success',
+      classes: TONE_CLASSES.success,
+      label: 'À jour',
+      labelKey: 'statuses.user_consent.up_to_date',
+      icon: 'CheckmarkCircle02Icon',
+    },
+    pending_renewal: {
+      tone: 'warning',
+      classes: TONE_CLASSES.warning,
+      label: 'Renouvellement requis',
+      labelKey: 'statuses.user_consent.pending_renewal',
+      icon: 'Time04Icon',
+    },
+    never_accepted: {
+      tone: 'danger',
+      classes: TONE_CLASSES.danger,
+      label: 'Jamais accepté',
+      labelKey: 'statuses.user_consent.never_accepted',
+      icon: 'Alert02Icon',
+    },
+  },
+
+  user_session: {
+    active: {
+      tone: 'success',
+      classes: TONE_CLASSES.success,
+      label: 'Active',
+      labelKey: 'statuses.user_session.active',
+      icon: 'CheckmarkCircle02Icon',
+    },
+    expired: {
+      tone: 'neutral',
+      classes: TONE_CLASSES.neutral,
+      label: 'Expirée',
+      labelKey: 'statuses.user_session.expired',
+      icon: 'Time04Icon',
+    },
+    revoked: {
+      tone: 'danger',
+      classes: TONE_CLASSES.danger,
+      label: 'Révoquée',
+      labelKey: 'statuses.user_session.revoked',
+      icon: 'Cancel01Icon',
+    },
+  },
+
+  user_session_current: {
+    active: {
+      tone: 'info',
+      classes: TONE_CLASSES.info,
+      label: 'Session actuelle',
+      labelKey: 'statuses.user_session_current.active',
+      icon: 'InformationCircleIcon',
+    },
+    inactive: {
+      tone: 'neutral',
+      classes: TONE_CLASSES.neutral,
+      label: 'Autre session',
+      labelKey: 'statuses.user_session_current.inactive',
+      icon: 'CircleIcon',
     },
   },
 };

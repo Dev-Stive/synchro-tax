@@ -108,6 +108,12 @@ export interface ExchangeRatesRow {
   recordedAt: Date;
 }
 
+/** Paire orientée ayant au moins un taux applicable. */
+export interface ExchangeRatePairRow {
+  base: string;
+  quote: string;
+}
+
 /**
  * Input du `insert()`. Contrairement aux autres repos, il n'y a
  * **PAS de `CreateExchangeRateDto`** dans le fichier DTO — la table
@@ -267,6 +273,47 @@ export class ExchangeRatesRepository extends SqlRepository {
         ORDER BY rate_date DESC, is_fixed DESC, recorded_at DESC
         LIMIT 1`,
       [base, quote, date],
+    );
+  }
+
+  /**
+   * Retrieve one immutable rate row by its primary key.
+   *
+   * @param ctx Tenant/RLS context.
+   * @param id UUID primary key of the rate.
+   * @returns The row when found, otherwise `null`.
+   */
+  async findById(
+    ctx: TenantContext,
+    id: string,
+  ): Promise<ExchangeRatesRow | null> {
+    return this.queryOne<ExchangeRatesRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS}
+         FROM exchange_rates
+        WHERE id = $1::uuid
+        LIMIT 1`,
+      [id],
+    );
+  }
+
+  /**
+   * Liste les paires orientées ayant un taux valide à la date demandée.
+   * Le taux le plus récent antérieur ou égal à cette date reste applicable.
+   */
+  async listAvailablePairs(
+    ctx: TenantContext,
+    date: string,
+  ): Promise<ExchangeRatePairRow[]> {
+    return this.query<ExchangeRatePairRow>(
+      ctx,
+      `SELECT DISTINCT
+          base_currency AS base,
+          quote_currency AS quote
+         FROM exchange_rates
+        WHERE rate_date <= $1::date
+        ORDER BY base_currency, quote_currency`,
+      [date],
     );
   }
 

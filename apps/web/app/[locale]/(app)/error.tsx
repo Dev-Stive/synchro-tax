@@ -6,7 +6,7 @@
  */
 import LocaleError, { type LocaleErrorProps } from '../error';
 import { usePathname } from '@/i18n/navigation';
-import { dashboardPaths } from '@/lib/constants/routes';
+import { adminPaths, dashboardPaths } from '@/lib/constants/routes';
 import { currentOrganizationPath } from '@/lib/utils/organization-path';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -19,6 +19,9 @@ export default function AuthenticatedAppError(props: LocaleErrorProps) {
     ? session?.organizations.find((organization) => organization.id === routeOrganizationId)
     : undefined;
   const homeHref =
+    (pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`)
+      ? adminPaths.home
+      : null) ??
     (routeOrganization
       ? currentOrganizationPath(session?.organizations ?? [], routeOrganization.id)
       : null) ??

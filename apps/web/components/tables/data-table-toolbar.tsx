@@ -1,10 +1,22 @@
-// src/components/tables/data-table-toolbar.tsx
+'use client';
 
-import { X, Filter, Plus, Search, SlidersHorizontal, Check } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
+/**
+ * @module tables/data-table-toolbar
+ * @description Barre de recherche, filtres, choix de colonnes et actions de tableau.
+ */
+
+import {
+  Add01Icon,
+  Cancel01Icon,
+  FilterIcon,
+  Search01Icon,
+  SlidersHorizontalIcon,
+} from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { useTranslations } from 'next-intl';
+import { Input } from '@workspace/ui/components/input';
+import { Button } from '@workspace/ui/components/button';
+import { Badge } from '@workspace/ui/components/badge';
 import {
   Drawer,
   DrawerContent,
@@ -12,22 +24,31 @@ import {
   DrawerTitle,
   DrawerFooter,
   DrawerClose,
-} from '@/components/ui/drawer';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
+} from '@workspace/ui/components/drawer';
+import { ScrollArea } from '@workspace/ui/components/scroll-area';
+import { Separator } from '@workspace/ui/components/separator';
 import { DataTableFacetedFilter } from './data-table-faceted-filter';
 import { DataTableViewOptions } from './data-table-view-options';
 import type { DataTableToolbarProps } from './types';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-media-query';
 import React from 'react';
-import { cn } from '@/lib/utils';
 
+/**
+ * Rend les contrôles du tableau en version desktop ou mobile. La recherche et
+ * les filtres peuvent être gérés par TanStack en local ou pilotés par l'appelant
+ * pour interroger une API.
+ *
+ * @template TData Type des objets de ligne.
+ * @param props Table TanStack, options de recherche/filtres et actions.
+ * @returns La barre d'outils adaptée à l'appareil.
+ */
 export function DataTableToolbar<TData>({
   table,
-  searchColumn = 'title',
-  searchPlaceholder = 'Rechercher...',
+  searchColumn,
+  showSearch = true,
+  searchPlaceholder,
   facetedFilters = [],
-  addButtonText = 'Ajouter',
+  addButtonText,
   onAddClick,
   extraActions,
   searchValue,
@@ -39,12 +60,16 @@ export function DataTableToolbar<TData>({
   disableLocalFilters = false,
   onResetFilters,
 }: DataTableToolbarProps<TData>) {
+  const t = useTranslations('tables');
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('searchPlaceholder');
+  const resolvedAddButtonText = addButtonText ?? t('add');
   const isFiltered = table.getState().columnFilters.length > 0;
   const isMobile = useIsMobile();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
-  const [searchdrawerOpen, setSearchdrawerOpen] = React.useState(false);
 
-  const searchColumnObj = table.getColumn(searchColumn);
+  const resolvedSearchColumn =
+    searchColumn ?? table.getAllLeafColumns().find((column) => column.getCanFilter())?.id ?? '';
+  const searchColumnObj = resolvedSearchColumn ? table.getColumn(resolvedSearchColumn) : undefined;
   const localSearchValue = (searchColumnObj?.getFilterValue() as string) ?? '';
   const effectiveSearchValue = disableLocalSearch ? (searchValue ?? '') : localSearchValue;
 
@@ -68,10 +93,14 @@ export function DataTableToolbar<TData>({
   // ── Composants partagés ─────────────────────────────────────────────────
 
   const SearchInput = (
-    <div className="relative">
-      <Search className="text-muted-foreground absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+    <div className="relative w-1/2 min-w-0 flex-1 md:max-w-lg">
+      <HugeiconsIcon
+        icon={Search01Icon}
+        className="text-muted-foreground absolute left-1 top-1/2 size-4 -translate-y-1/2"
+        aria-hidden="true"
+      />
       <Input
-        placeholder={searchPlaceholder}
+        placeholder={resolvedSearchPlaceholder}
         value={effectiveSearchValue}
         onChange={(e) => handleSearchChange(e.target.value)}
         onKeyDown={(e) => {
@@ -79,16 +108,18 @@ export function DataTableToolbar<TData>({
             onSearchKeyDown?.(e);
           }
         }}
-        className="h-10 w-full rounded-md pl-10 pr-10"
+        className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pl-8 pr-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
       />
       {effectiveSearchValue && (
         <Button
+          type="button"
           variant="ghost"
           size="icon"
-          className="absolute right-1 top-1 h-8 w-8 rounded-full"
+          aria-label={t('clearSearch')}
+          className="absolute right-0 top-1 h-8 w-8 rounded-full"
           onClick={() => handleSearchChange('')}
         >
-          <X className="h-4 w-4" />
+          <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
         </Button>
       )}
     </div>
@@ -105,11 +136,11 @@ export function DataTableToolbar<TData>({
   };
 
   const FacetedFilters = (
-    <div className="flex flex-wrap gap-2">
+    <div className={isMobile ? 'flex w-max min-w-full gap-2' : 'flex flex-wrap gap-2'}>
       {facetedFilters.map((filter) => (
         <DataTableFacetedFilter
           key={filter.columnId}
-          column={table.getColumn(filter.columnId)}
+          column={disableLocalFilters ? undefined : table.getColumn(filter.columnId)}
           title={filter.title}
           options={filter.options}
           singleSelect={filter.singleSelect}
@@ -126,10 +157,37 @@ export function DataTableToolbar<TData>({
     </div>
   );
 
-  const ResetButton = (isFiltered || (disableLocalFilters && activeFiltersCount > 0)) && (
-    <Button variant="ghost" size="sm" onClick={onResetFilters} className="h-9 gap-1.5 text-xs">
-      <Filter className="h-3.5 w-3.5" />
-      Réinitialiser les filtres
+  const resetFilters = () => {
+    if (onResetFilters) {
+      onResetFilters();
+      return;
+    }
+
+    if (disableLocalFilters) {
+      onFiltersChange?.({});
+    } else {
+      table.resetColumnFilters();
+    }
+    if (disableLocalSearch) {
+      onSearchChange?.('');
+    } else {
+      searchColumnObj?.setFilterValue('');
+    }
+  };
+
+  const hasSearch = effectiveSearchValue.trim().length > 0;
+  const ResetButton = (isFiltered ||
+    (disableLocalFilters && activeFiltersCount > 0) ||
+    (disableLocalSearch && hasSearch)) && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={resetFilters}
+      className="h-9 gap-1.5 text-xs"
+    >
+      <HugeiconsIcon icon={FilterIcon} className="size-3.5" aria-hidden="true" />
+      {t('resetFilters')}
       {activeFiltersCount > 0 && (
         <Badge variant="secondary" className="ml-1 h-5 px-1 text-xs">
           {activeFiltersCount}
@@ -140,207 +198,98 @@ export function DataTableToolbar<TData>({
 
   const ViewOptions = <DataTableViewOptions table={table} />;
 
-  const AddButton = addButtonText && onAddClick && (
-    <Button
-      size="sm"
-      className="h-8 gap-1.5 bg-emerald-700 text-white shadow-sm hover:bg-emerald-800 lg:h-10"
-      onClick={onAddClick}
-    >
-      <Plus className="h-4 w-4" />
-      <span className="hidden lg:inline">{addButtonText}</span>
+  const AddButton = onAddClick && (
+    <Button type="button" size="sm" className="h-9 shrink-0 gap-1.5 shadow-sm" onClick={onAddClick}>
+      <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" />
+      <span className="max-w-28 truncate">{resolvedAddButtonText}</span>
     </Button>
   );
 
   // ── Rendu Desktop ────────────────────────────────────────────────────────
   if (!isMobile) {
     return (
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          {SearchInput}
-          {FacetedFilters}
-          {ResetButton}
-        </div>
-        <div className="flex items-center gap-2">
-          {ViewOptions}
-          {extraActions}
-          {AddButton}
-        </div>
+      <div className="flex flex-col gap-3">
+        {(showSearch || ViewOptions || AddButton) && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            {showSearch && SearchInput}
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {ViewOptions}
+              {AddButton}
+            </div>
+          </div>
+        )}
+        {(facetedFilters.length > 0 || ResetButton || extraActions) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {FacetedFilters}
+              {ResetButton}
+            </div>
+            {extraActions}
+          </div>
+        )}
       </div>
     );
   }
 
   // ── Mobile : boutons déclencheurs + Drawer filtres + Dialog recherche ───
 
-  // Composant de facette sous forme de liste de cases à cocher (mobile)
-  const MobileFilterList = facetedFilters.map((filter) => {
-    const column = table.getColumn(filter.columnId);
-    const facets = column?.getFacetedUniqueValues?.();
-    const singleSelect = filter.singleSelect ?? false;
-    // Valeurs sélectionnées selon le mode
-    const currentValues: string[] = disableLocalFilters
-      ? (externalFilters?.[filter.columnId] ?? [])
-      : ((column?.getFilterValue?.() as string[]) ?? []);
-    const selectedValues = new Set(currentValues);
-
-    return (
-      <div key={filter.columnId} className="space-y-3">
-        <p className="text-foreground/90 text-sm font-semibold">{filter.title}</p>
-        <div className="space-y-1">
-          {filter.options.map((option) => {
-            const isSelected = selectedValues.has(option.value);
-            const count = facets?.get(option.value) || 0;
-            return (
-              <label
-                key={option.value}
-                className={cn(
-                  'border-muted/60 flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 transition-colors',
-                  isSelected
-                    ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30'
-                    : 'hover:bg-muted/20',
-                )}
-              >
-                {singleSelect ? (
-                  <div
-                    className={cn(
-                      'flex size-4 items-center justify-center rounded-full border',
-                      isSelected
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-input',
-                    )}
-                    onClick={() => {
-                      const newValues = isSelected ? [] : [option.value];
-                      handleFilterChange(filter.columnId, newValues);
-                    }}
-                  >
-                    {isSelected && <div className="size-1.5 rounded-full bg-white" />}
-                  </div>
-                ) : (
-                  <Checkbox
-                    checked={isSelected}
-                    onCheckedChange={() => {
-                      const newSet = new Set(selectedValues);
-                      if (isSelected) {
-                        newSet.delete(option.value);
-                      } else {
-                        newSet.add(option.value);
-                      }
-                      const newValues = Array.from(newSet);
-                      handleFilterChange(filter.columnId, newValues);
-                    }}
-                    className={cn(
-                      'flex size-4 items-center justify-center rounded-[4px] border',
-                      isSelected
-                        ? 'bg-primary text-primary-foreground'
-                        : 'border-input [&_svg]:invisible',
-                    )}
-                  >
-                    {isSelected && <Check className="text-primary-foreground size-3.5" />}
-                  </Checkbox>
-                )}
-                <div className="flex flex-1 items-center justify-between">
-                  <span className="text-sm font-medium">{option.label}</span>
-                  {count > 0 && (
-                    <Badge variant="secondary" className="h-5 px-1.5 text-xs">
-                      {count}
-                    </Badge>
-                  )}
-                </div>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-    );
-  });
-
   return (
     <>
-      {/* Barre d'outils mobile */}
-      <div className="flex items-center gap-2">
-        {/* Bouton Recherche (ouvre un Dialog) */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-10 gap-2 border-dashed"
-          onClick={() => setSearchdrawerOpen(true)}
-        >
-          <Search className="h-4 w-4 text-emerald-700" />
-          <span className="text-sm font-medium">
-            {table.getColumn(searchColumn)?.getFilterValue() as string}
-          </span>
-          {(table.getColumn(searchColumn)?.getFilterValue() as string) && (
-            <X
-              className="text-muted-foreground hover:text-destructive ml-auto h-4 w-4"
-              onClick={(e) => {
-                e.stopPropagation();
-                table.getColumn(searchColumn)?.setFilterValue('');
-                setSearchdrawerOpen(false);
-              }}
+      <div className="flex flex-col gap-3">
+        {showSearch && <div className="flex w-full items-center gap-2">{SearchInput}</div>}
+        {(facetedFilters.length > 0 || ResetButton) && (
+          <div className="relative -mx-4">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-1">
+              {FacetedFilters}
+              {ResetButton}
+            </div>
+            <div
+              aria-hidden="true"
+              className="from-background bg-linear-to-l pointer-events-none absolute inset-y-0 right-0 w-4 to-transparent sm:hidden"
             />
-          )}
-        </Button>
-
-        {/* Bouton Filtres (ouvre le Drawer principal) */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-10 gap-2 border-dashed"
-          onClick={() => setDrawerOpen(true)}
-        >
-          <SlidersHorizontal className="h-4 w-4 text-emerald-700" />
-          {activeFiltersCount > 0 && (
-            <Badge className="ml-1 h-5 border-0 bg-emerald-100 px-1.5 text-xs text-emerald-700">
-              {activeFiltersCount}
-            </Badge>
-          )}
-        </Button>
-
-        {extraActions}
-        {AddButton}
+          </div>
+        )}
+        <div className="flex w-full items-center gap-2">
+          {ViewOptions}
+          {AddButton}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 shrink-0 gap-1.5"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <HugeiconsIcon
+              icon={SlidersHorizontalIcon}
+              className="text-primary size-4"
+              aria-hidden="true"
+            />
+            <span>{t('filterOptions')}</span>
+            {activeFiltersCount > 0 && (
+              <Badge className="bg-primary/10 text-primary h-5 border-0 px-1.5 text-xs">
+                {activeFiltersCount}
+              </Badge>
+            )}
+          </Button>
+        </div>
       </div>
-
-      {/* Dialog pour la recherche (mobile) */}
-      <Drawer open={searchdrawerOpen} onOpenChange={setSearchdrawerOpen}>
-        <DrawerContent className="rounded-t-2xl sm:max-w-md">
-          <DrawerHeader>
-            <DrawerTitle className="flex items-center gap-2 text-lg">
-              <Search className="h-5 w-5 text-emerald-700" />
-              Recherche
-            </DrawerTitle>
-          </DrawerHeader>
-
-          <div className="px-4 py-4 pb-6">{SearchInput}</div>
-        </DrawerContent>
-      </Drawer>
 
       {/* Drawer principal pour les filtres (mobile) */}
       <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DrawerContent className="flex max-h-[85vh] flex-col rounded-t-3xl">
           <DrawerHeader className="shrink-0 pb-4 text-left">
             <DrawerTitle className="flex items-center gap-2 text-lg">
-              <SlidersHorizontal className="h-5 w-5 text-emerald-700" />
-              Filtres & options
+              <HugeiconsIcon
+                icon={SlidersHorizontalIcon}
+                className="text-primary size-5"
+                aria-hidden="true"
+              />
+              {t('filterOptions')}
             </DrawerTitle>
           </DrawerHeader>
 
           <ScrollArea className="flex-1 overflow-y-auto px-6 pb-6">
             <div className="space-y-6">
-              {/* Facettes (liste de cases à cocher) */}
-              {facetedFilters.length > 0 && <div className="space-y-5">{MobileFilterList}</div>}
-
-              {/* Réinitialisation */}
-              {ResetButton && <div>{ResetButton}</div>}
-
-              <Separator />
-
-              {/* Affichage des colonnes */}
-              <div>
-                <p className="text-muted-foreground mb-3 text-xs font-semibold uppercase tracking-wider">
-                  Colonnes visibles
-                </p>
-                {ViewOptions}
-              </div>
-
               {/* Actions additionnelles */}
               {extraActions && (
                 <>
@@ -357,11 +306,13 @@ export function DataTableToolbar<TData>({
           </ScrollArea>
 
           <DrawerFooter className="border-border/40 border-t pt-4">
-            <DrawerClose asChild>
-              <Button className="h-11 w-full rounded-md bg-emerald-700 text-white hover:bg-emerald-800">
-                Fermer
-              </Button>
-            </DrawerClose>
+            <DrawerClose
+              render={
+                <Button type="button" className="h-11 w-full rounded-md">
+                  {t('close')}
+                </Button>
+              }
+            />
           </DrawerFooter>
         </DrawerContent>
       </Drawer>

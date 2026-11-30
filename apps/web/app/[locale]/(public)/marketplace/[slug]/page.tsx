@@ -9,16 +9,25 @@
  */
 
 import { notFound } from 'next/navigation';
+import Image from 'next/image';
 import { Link } from '@/i18n/navigation';
 import { getPublicOrganization } from '@/features/marketplace/api';
 import { PageContainer } from '@/components/layout/page-container';
 import { OrganizationNotFound } from '@/components/common/organization-not-found';
 import { Button } from '@workspace/ui/components/button';
 
+/** Paramètres de la page publique du profil Marketplace. */
 interface Props {
+  /** Locale et slug de l'organisation publiée. */
   params: Promise<{ locale: string; slug: string }>;
 }
 
+/**
+ * Présente la fiche Marketplace publique d'une organisation.
+ *
+ * @param props Paramètres localisés de la page.
+ * @returns Le profil public, ou la page 404 si le slug est inconnu.
+ */
 export default async function OrganizationMarketplacePage({ params }: Props) {
   const { slug } = await params;
   const org = await getPublicOrganization(slug);
@@ -44,18 +53,28 @@ export default async function OrganizationMarketplacePage({ params }: Props) {
   return (
     <div className="container mx-auto max-w-4xl px-4 py-10">
       {org.coverUrl && (
-        <div
-          className="mb-8 h-56 w-full rounded-xl bg-cover bg-center"
-          style={{ backgroundImage: `url(${org.coverUrl})` }}
-        />
+        <div className="bg-muted relative mb-8 h-56 w-full overflow-hidden rounded-xl">
+          <Image
+            src={org.coverUrl}
+            alt=""
+            fill
+            sizes="(max-width: 768px) 100vw, 896px"
+            className="object-cover"
+            unoptimized
+          />
+        </div>
       )}
 
       <div className="flex items-start gap-6">
         {org.logoUrl && (
-          <img
+          <Image
             src={org.logoUrl}
             alt={org.displayName}
             className="h-20 w-20 rounded-full border bg-white object-contain"
+            width={80}
+            height={80}
+            sizes="80px"
+            unoptimized
           />
         )}
         <div>

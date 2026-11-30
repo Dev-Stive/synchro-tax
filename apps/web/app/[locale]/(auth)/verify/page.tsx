@@ -11,10 +11,9 @@
  *     `auth.Verify.metadata.description`
  *   - `robots: { index: false }` — pas d'indexation SEO
  *
- * ⚠️ **Session déjà active** — les visites OTP redirigent vers
- *    `/{locale}`. Un lien `?token=` reste toutefois traitable même si
- *    l'utilisateur est connecté, car la route de validation est
- *    publique et le token est la preuve d'identité.
+ * ⚠️ **Session déjà active** — les visites OTP sont redirigées côté
+ *    client après le rendu. Un lien `?token=` reste traitable même si
+ *    l'utilisateur est connecté, car il constitue la preuve d'identité.
  *
  * ⚠️ **`?org=slug` → lookup REST (optionnel)** — si le register était
  *    org-scoped, la page fetch `PublicOrganizationLookup` pour le
@@ -79,8 +78,8 @@
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- *   - `@/lib/api/server` (`serverRequest`)
- *   - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ *   - `@/lib/auth/organization-lookup` (`getAuthOrganizationLookup`)
+ *   - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -93,16 +92,13 @@
  */
 
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { VerifyLinkFlow } from '@/features/auth/flows/verify-link-flow';
 import { VerifyFlow } from '@/features/auth/flows/verify-flow';
-import { serverRequest } from '@/lib/api/server';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
-import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -159,34 +155,6 @@ interface PageProps {
 // HELPERS
 // ════════════════════════════════════════════════════════════════════════════
 
-/**
- * Charge le branding minimal d'une organisation (endpoint public).
- *
- * ⚠️ **Erreur silencieuse → `null`** — si le lookup échoue (slug
- *    obsolète, réseau, org non publiée), on continue SANS branding.
- *    L'utilisateur reste capable de vérifier son contact — la
- *    vérification ne dépend PAS du branding.
- *
- * ⚠️ **Pas de `React.cache()` ici** — cette page ne fait QUE le
- *    lookup (pas de `generateMetadata` org-scoped comme login/register
- *    `[slug]`). Un seul fetch par navigation, pas besoin de cache.
- *    Si `generateMetadata` un jour lit `?org=`, wrappe alors dans
- *    `cache()`.
- */
-async function getOrganizationLookup(
-  slug: string,
-  locale: Locale,
-): Promise<PublicOrganizationLookup | null> {
-  try {
-    return await serverRequest<PublicOrganizationLookup>(
-      `/v1/organizations/marketplace/${encodeURIComponent(slug)}/lookup`,
-      { locale, redirectOn401: false },
-    );
-  } catch {
-    return null;
-  }
-}
-
 // ════════════════════════════════════════════════════════════════════════════
 // METADATA
 // ════════════════════════════════════════════════════════════════════════════
@@ -229,14 +197,12 @@ export default async function VerifyPage({ params, searchParams }: PageProps) {
     await searchParams;
   const linkWatchIds = Array.isArray(watch_id) ? watch_id : watch_id ? [watch_id] : [];
   const returnToPasswordReset = next === 'password-reset';
+  const { organization, unavailable } = org
+    ? await getAuthOrganizationLookup(org, locale as Locale)
+    : { organization: null, unavailable: false };
 
   // ── Le lien token est public même si le navigateur a une session ────
   const hasTokenParam = token !== undefined;
-  const homePath = hasTokenParam ? null : await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
-
   if (hasTokenParam) {
     const linkToken = typeof token === 'string' ? token : '';
     const resetContact = email
@@ -244,14 +210,22 @@ export default async function VerifyPage({ params, searchParams }: PageProps) {
       : phone
         ? new URLSearchParams({ phone })
         : null;
+    if (org) resetContact?.set('org', org);
     const resetHref = resetContact
       ? `/password/forgot?${resetContact.toString()}`
       : '/password/forgot';
     return (
-      <AuthSplitLayout variant="verify" backHref={returnToPasswordReset ? resetHref : '/login'}>
+      <AuthSplitLayout
+        variant="verify"
+        organization={organization ?? undefined}
+        organizationSlug={org}
+        backendUnavailable={unavailable}
+        backHref={returnToPasswordReset ? resetHref : '/login'}
+      >
         <VerifyLinkFlow
           token={linkToken}
           returnToPasswordReset={returnToPasswordReset}
+          organizationSlug={org}
           email={email}
           phoneE164={phone}
         />
@@ -260,14 +234,13 @@ export default async function VerifyPage({ params, searchParams }: PageProps) {
   }
 
   // ── Organisation (si org-scoped) — branding best-effort ──────────────
-  const organization = org ? await getOrganizationLookup(org, locale as Locale) : null;
-
   const fromLogin = from === 'login';
   const resetContact = email
     ? new URLSearchParams({ email })
     : phone
       ? new URLSearchParams({ phone })
       : null;
+  if (org) resetContact?.set('org', org);
   const resetHref = resetContact
     ? `/password/forgot?${resetContact.toString()}`
     : '/password/forgot';
@@ -283,7 +256,13 @@ export default async function VerifyPage({ params, searchParams }: PageProps) {
   //    l'inscription pour corriger son email/téléphone. Lien VISIBLE
   //    immédiatement, sans attendre l'expiration du code (10 min).
   return (
-    <AuthSplitLayout variant="verify" backHref={returnToPasswordReset ? resetHref : '/register'}>
+    <AuthSplitLayout
+      variant="verify"
+      organization={organization ?? undefined}
+      organizationSlug={org}
+      backendUnavailable={unavailable}
+      backHref={returnToPasswordReset ? resetHref : '/register'}
+    >
       <VerifyFlow
         email={email}
         phoneE164={phone}

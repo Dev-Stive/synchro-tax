@@ -26,7 +26,7 @@
  *
  * Ressources DB touchées : `fiscal_years`.
  *
- * Migrations d'origine : `0013_cemac_multicountry`
+ * Migrations d'origine : `0013_cemac_multicountry`, `0039_fiscal_years_created_at`
  */
 
 import { Injectable } from '@nestjs/common';
@@ -42,6 +42,7 @@ import type {
   FiscalYearStatus,
   ListFiscalYearsQuery,
 } from './fiscal-years.dto';
+import type { PlatformListOrganizationFiscalYearsQuery } from '../platform.dto';
 
 /**
  * Row typée d'un exercice fiscal.
@@ -98,6 +99,34 @@ export class FiscalYearsRepository extends SqlRepository {
   }
 
   /**
+   * Charge un exercice fiscal pour l'audit plateforme.
+   *
+   * @param id UUID de l'exercice fiscal.
+   * @returns Exercice enrichi du nom lisible de l'organisation, ou `null`.
+   */
+  async findByIdForPlatform(
+    ctx: TenantContext,
+    id: string,
+  ): Promise<(FiscalYearsRow & { organizationName: string }) | null> {
+    return this.queryOne<FiscalYearsRow & { organizationName: string }>(
+      ctx,
+      `SELECT fy.id,
+              fy.organization_id AS "organizationId",
+              fy.label,
+              jsonb_build_object('from', lower(fy.period)::text,
+                                 'to', upper(fy.period)::text) AS period,
+              fy.status::text AS status,
+              fy.closed_at AS "closedAt",
+              fy.closed_by AS "closedBy",
+              COALESCE(NULLIF(o.trade_name, ''), o.legal_name) AS "organizationName"
+         FROM fiscal_years fy
+         JOIN organizations o ON o.id = fy.organization_id
+        WHERE fy.id = $1`,
+      [id],
+    );
+  }
+
+  /**
    * Liste paginée des exercices d'une organisation. Tri
    * `(created_at DESC, id DESC)`.
    */
@@ -116,7 +145,6 @@ export class FiscalYearsRepository extends SqlRepository {
     if (query.status) {
       where.push(`status = ${addParam(query.status)}::period_status`);
     }
-
     const cursorClause = buildCursorClause(query.cursor, params.length + 1);
     if (cursorClause) {
       where.push(cursorClause.where);
@@ -145,6 +173,76 @@ export class FiscalYearsRepository extends SqlRepository {
 
     return {
       rows: pageRows.map(({ createdAt: _c, ...rest }) => rest),
+      nextCursor,
+    };
+  }
+
+  /**
+   * Liste les exercices fiscaux de toutes les organisations pour l'audit
+   * plateforme.
+   *
+   * @param ctx Contexte plateforme autorisé.
+   * @param query Filtres transversaux et pagination keyset.
+   * @returns Une page d'exercices et son curseur opaque.
+   */
+  async listForPlatform(
+    ctx: TenantContext,
+    organizationId: string,
+    query: PlatformListOrganizationFiscalYearsQuery,
+  ): Promise<{
+    rows: (FiscalYearsRow & { organizationName: string })[];
+    nextCursor: string | null;
+  }> {
+    const where: string[] = ['organization_id = $1'];
+    const params: unknown[] = [organizationId];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.status) {
+      where.push(`status = ${addParam(query.status)}::period_status`);
+    }
+    if (query.q) {
+      const pattern = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
+      where.push(`label ILIKE ${addParam(pattern)} ESCAPE '\\'`);
+    }
+
+    const cursorClause = buildCursorClause(query.cursor, params.length + 1);
+    if (cursorClause) {
+      where.push(cursorClause.where);
+      params.push(...cursorClause.params);
+    }
+
+    const limitParam = addParam(query.limit + 1);
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const rows = await this.query<
+      FiscalYearsRow & { createdAt: Date; organizationName: string }
+    >(
+      ctx,
+      `SELECT ${SELECT_COLUMNS},
+              created_at AS "createdAt",
+              (SELECT COALESCE(NULLIF(o.trade_name, ''), o.legal_name)
+                 FROM organizations o
+                WHERE o.id = fiscal_years.organization_id
+              ) AS "organizationName"
+         FROM fiscal_years
+         ${whereSql}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ${limitParam}`,
+      params,
+    );
+
+    const hasMore = rows.length > query.limit;
+    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+        : null;
+
+    return {
+      rows: pageRows.map(({ createdAt: _createdAt, ...row }) => row),
       nextCursor,
     };
   }

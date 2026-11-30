@@ -56,7 +56,7 @@
  *
  * ⚠️ **Icônes `aria-hidden="true"`** — les SVG devicon sont
  *    décoratifs (le label texte « Continuer avec X » suffit aux
- *    lecteurs d'écran). Le `<img>` porte `alt=""` +
+ *    lecteurs d'écran). L'image porte `alt=""` +
  *    `aria-hidden="true"` — ne PAS dupliquer l'information.
  *
  * Dépend de :
@@ -93,7 +93,7 @@ import { Button } from '@workspace/ui/components/button';
 import { Badge } from '@workspace/ui/components/badge';
 import { Separator } from '@workspace/ui/components/separator';
 import { cn } from '@workspace/ui/lib/utils';
-import Image from 'next/image';
+import { OAuthProviderIcon, OAUTH_PROVIDER_ORDER } from './provider-icons';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -125,7 +125,7 @@ export interface OAuthButtonsProps {
    * ⚠️ **Responsabilité du caller** — le composant n'ouvre PAS la
    *    navigation OAuth. Le caller passe typiquement :
    *    `(provider) => signIn(provider)` (via `useOAuthSignIn`) qui
-   *    fait `window.location.href = authApi.oauthAuthorizeUrl(provider)`.
+   *    fait `window.location.href = oauthApi.authorizeUrl(provider)`.
    *
    * ⚠️ **`undefined` autorisé** — le bouton reste cliquable mais ne
    *    fait rien. Cas utilisé en Storybook / preview.
@@ -171,56 +171,6 @@ export interface OAuthButtonsProps {
    */
   separatorClassName?: string;
 }
-
-// ════════════════════════════════════════════════════════════════════════════
-// CONFIGURATION DES PROVIDERS
-// ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Configuration de rendu d'un provider OAuth.
- *
- * ⚠️ **Types contractuels** — `OAuthProvider` vient de
- *    `@workspace/contracts`. Ajouter un provider = mettre à jour
- *    cette liste + `OAUTH_PROVIDER_CONFIGS` + relancer `pnpm contracts:all`.
- */
-interface OAuthProviderConfig {
-  /** Identifiant typé (`OAuthProvider`). */
-  id: OAuthProvider;
-  /** URL de l'icône SVG sur le CDN devicon (jsDelivr). */
-  iconUrl: string;
-  /**
-   * Classes additionnelles sur l'icône `<img>` — utilisé
-   * principalement pour `invert` en dark mode (Apple noir → blanc).
-   */
-  iconClassName?: string;
-}
-
-/**
- * Les 3 providers — **ordre stable** `[google, facebook, apple]`.
- *
- * ⚠️ **Ordre fixe** — la mémoire musculaire de l'utilisateur
- *    s'attend à voir Google puis Facebook puis Apple. Un tri
- *    dynamique casserait l'UX et rendrait les tests E2E flaky.
- *
- * ⚠️ **URLs devicon officielles** — si une URL change côté CDN,
- *    mettre à jour ici. Les fichiers sont versionnés dans le repo
- *    `devicons/devicon` (immuables).
- */
-const OAUTH_PROVIDER_CONFIGS: OAuthProviderConfig[] = [
-  {
-    id: 'google',
-    iconUrl: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/google/google-original.svg',
-  },
-  {
-    id: 'facebook',
-    iconUrl: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/facebook/facebook-original.svg',
-  },
-  {
-    id: 'apple',
-    iconUrl: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/apple/apple-original.svg',
-    iconClassName: 'dark:invert',
-  },
-];
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
@@ -271,17 +221,17 @@ export function OAuthButtons({
 
       {/* Providers — colonne, bouton pleine largeur par provider */}
       <div className="flex flex-col gap-2 sm:flex-row">
-        {OAUTH_PROVIDER_CONFIGS.map((provider) => {
-          const isPending = pendingProvider === provider.id;
+        {OAUTH_PROVIDER_ORDER.map((provider) => {
+          const isPending = pendingProvider === provider;
           const isDisabled = disabled || isPending;
-          const wasLastUsed = lastUsedProvider === provider.id;
+          const wasLastUsed = lastUsedProvider === provider;
 
           return (
-            <div key={provider.id} className="relative w-full sm:min-w-0 sm:flex-1">
+            <div key={provider} className="relative w-full sm:min-w-0 sm:flex-1">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onProviderClick?.(provider.id)}
+                onClick={() => onProviderClick?.(provider)}
                 disabled={isDisabled}
                 aria-busy={isPending}
                 className={cn(
@@ -297,19 +247,11 @@ export function OAuthButtons({
                     aria-hidden="true"
                   />
                 ) : (
-                  <Image
-                    src={provider.iconUrl}
-                    alt=""
-                    aria-hidden="true"
-                    className={cn('size-5 shrink-0', provider.iconClassName)}
-                    loading="lazy"
-                    width={20}
-                    height={20}
-                  />
+                  <OAuthProviderIcon provider={provider} />
                 )}
-                <span className="sm:hidden">{t(`providersLong.${provider.id}`)}</span>
+                <span className="sm:hidden">{t(`providersLong.${provider}`)}</span>
                 {/* Desktop (sm+) : label court */}
-                <span className="hidden truncate sm:inline">{t(`providers.${provider.id}`)}</span>
+                <span className="hidden truncate sm:inline">{t(`providers.${provider}`)}</span>
               </Button>
               {wasLastUsed && (
                 <Badge variant="secondary" className="absolute -top-2 right-2 z-10">

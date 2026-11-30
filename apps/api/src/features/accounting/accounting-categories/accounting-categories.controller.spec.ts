@@ -26,6 +26,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import { PERMISSION_METADATA_KEY } from '../../../common/decorators/require-permission.decorator';
 import type { AccountingCategoryResponse } from './accounting-categories.dto';
 import { AccountingCategoriesController } from './accounting-categories.controller';
 
@@ -58,6 +59,7 @@ function makeCategoryResponse(
   return {
     id: CATEGORY_ID,
     organizationId: ORG_ID,
+    isSystem: false,
     kind: 'expense',
     code: 'supplies_office',
     label: 'Fournitures bureau',
@@ -285,7 +287,7 @@ describe('AccountingCategoriesController', () => {
   describe('anti-régression — metadata', () => {
     it('list : @RequirePermission(ACCOUNTING_READ)', () => {
       const perm = Reflect.getMetadata(
-        'permissions', // clé PERMISSION_METADATA_KEY
+        PERMISSION_METADATA_KEY,
         AccountingCategoriesController.prototype.list,
       );
       expect(perm).toContain('accounting.read');
@@ -293,7 +295,7 @@ describe('AccountingCategoriesController', () => {
 
     it('findById : @RequirePermission(ACCOUNTING_READ)', () => {
       const perm = Reflect.getMetadata(
-        'permissions',
+        PERMISSION_METADATA_KEY,
         AccountingCategoriesController.prototype.findById,
       );
       expect(perm).toContain('accounting.read');
@@ -301,7 +303,7 @@ describe('AccountingCategoriesController', () => {
 
     it('create : @RequirePermission(ACCOUNTING_WRITE)', () => {
       const perm = Reflect.getMetadata(
-        'permissions',
+        PERMISSION_METADATA_KEY,
         AccountingCategoriesController.prototype.create,
       );
       expect(perm).toContain('accounting.write');
@@ -309,7 +311,7 @@ describe('AccountingCategoriesController', () => {
 
     it('update : @RequirePermission(ACCOUNTING_WRITE)', () => {
       const perm = Reflect.getMetadata(
-        'permissions',
+        PERMISSION_METADATA_KEY,
         AccountingCategoriesController.prototype.update,
       );
       expect(perm).toContain('accounting.write');
@@ -317,7 +319,7 @@ describe('AccountingCategoriesController', () => {
 
     it('delete : @RequirePermission(ACCOUNTING_WRITE)', () => {
       const perm = Reflect.getMetadata(
-        'permissions',
+        PERMISSION_METADATA_KEY,
         AccountingCategoriesController.prototype.delete,
       );
       expect(perm).toContain('accounting.write');

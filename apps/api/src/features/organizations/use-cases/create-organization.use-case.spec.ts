@@ -48,7 +48,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantContext } from '../../../database/tenant-context';
 import type { UserRow } from '../../auth/users/users.repository';
 import type { FiscalYearsRow } from '../fiscal-years/fiscal-years.repository';
-import type { OrganizationsRow } from '../organizations/organizations.repository';
+import type { OrganizationsRow } from '../organizations.repository';
 import { CreateOrganizationUseCase } from './create-organization.use-case';
 
 // ══════════════════════════════════════════════════════════════════════════════

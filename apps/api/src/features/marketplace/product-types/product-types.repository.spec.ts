@@ -2,8 +2,8 @@
  * Rôle : Tests unitaires de `ProductTypesRepository`. `query` et
  * `queryOne` sont espionnés — aucune connexion DB.
  *
- * ⚠️ **Table globale en lecture seule** — pas de `create`, `update`,
- *    `softDisable`, `delete`. Anti-régression testée.
+ * ⚠️ **Table globale** — mutations plateforme vérifiées avec des
+ *    requêtes paramétrées; aucune connexion DB réelle.
  *
  * Couverture :
  *   - list (10 tests) — sans filtre / scope / isActive / search /
@@ -11,8 +11,7 @@
  *     COUNT / page vide avec total > 0 / ORDER BY
  *   - findByCode (3 tests) — happy / not found / code désactivé
  *     (pas de filtre is_active)
- *   - anti-régression (5 tests) — pas de create / update / delete /
- *     softDisable / DTO sans mutation
+ *   - create / update / softDisable — SQL, paramètres et sémantique
  *
  * Total : ~18 tests.
  *
@@ -35,7 +34,6 @@ import {
   ProductTypesRepository,
   type ProductTypeRow,
 } from './product-types.repository';
-import { ListProductTypesQuerySchema } from './product-types.dto';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HELPERS
@@ -51,7 +49,8 @@ function makeRow(overrides: Partial<ProductTypeRow> = {}): ProductTypeRow {
     label: 'T-shirt',
     scope: 'fashion',
     iconName: 'shirt',
-    attributeHints: { size: 'select', color: 'color' },
+    attributeDefinitionCodes: ['size', 'color'],
+    attributeDefinitionCount: 2,
     isActive: true,
     sortOrder: 10,
     createdAt: new Date('2026-01-15T08:00:00Z'),
@@ -153,6 +152,23 @@ describe('ProductTypesRepository', () => {
       const [, countSql, countParams] = h.queryOne.mock.calls[0];
       expect(countSql).toContain('WHERE is_active = $1');
       expect(countParams).toEqual([true]);
+    });
+
+    it('projects active associated definition codes and counts from the link table', async () => {
+      h.queryOne.mockResolvedValue({ total: '1' });
+      h.query.mockResolvedValue([makeRow()]);
+
+      await h.repo.list(ctx, { limit: 20, offset: 0 });
+
+      const [, sql] = h.query.mock.calls[0];
+      expect(sql).toContain('FROM product_type_attribute_definitions pta');
+      expect(sql).toContain(
+        'array_agg(pad.code ORDER BY pta.sort_order, pad.code)',
+      );
+      expect(sql).toContain('AS "attributeDefinitionCodes"');
+      expect(sql).toContain('AS "attributeDefinitionCount"');
+      expect(sql).toContain('pta.product_type_scope = product_types.scope');
+      expect(sql).toContain('pad.is_active = TRUE');
     });
 
     it('recherche search : ILIKE sur label ET code', async () => {
@@ -268,7 +284,7 @@ describe('ProductTypesRepository', () => {
       expect(ctxArg).toBe(ctx);
       expect(sql).toContain('FROM product_types');
       expect(sql).toContain('WHERE code = $1');
-      expect(sql).toContain('attribute_hints');
+      expect(sql).toContain('product_type_attribute_definitions');
       expect(params).toEqual(['tshirt']);
       expect(result).toEqual(row);
     });
@@ -284,49 +300,90 @@ describe('ProductTypesRepository', () => {
       const result = await h.repo.findByCode(ctx, 'tshirt');
       expect(result?.isActive).toBe(false);
       const [, sql] = h.queryOne.mock.calls[0];
-      expect(sql).not.toContain('is_active');
+      expect(sql).not.toContain('WHERE is_active');
     });
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // Anti-régression — workflow read-only
+  // CRUD plateforme
   // ──────────────────────────────────────────────────────────────────────
 
-  describe('anti-régression — workflow read-only', () => {
-    it('pas de méthode create()', () => {
-      expect(
-        (h.repo as unknown as Record<string, unknown>).create,
-      ).toBeUndefined();
+  describe('create', () => {
+    it('insère les champs validés et retourne la projection complète', async () => {
+      const row = makeRow({ code: 'coffee_beans', label: 'Grains de café' });
+      h.queryOne.mockResolvedValue(row);
+
+      const result = await h.repo.create(ctx, {
+        code: 'coffee_beans',
+        label: 'Grains de café',
+        scope: 'food',
+        iconName: null,
+        sortOrder: 5,
+        isActive: true,
+      });
+
+      const [, sql, params] = h.queryOne.mock.calls[0];
+      expect(sql).toContain('INSERT INTO product_types');
+      expect(sql).toContain('scope, icon_name, sort_order, is_active');
+      expect(sql).toContain('RETURNING');
+      expect(params).toEqual([
+        'coffee_beans',
+        'Grains de café',
+        'food',
+        null,
+        5,
+        true,
+      ]);
+      expect(result).toBe(row);
+    });
+  });
+
+  describe('update', () => {
+    it('met à jour uniquement les champs fournis et conserve le code immuable', async () => {
+      const row = makeRow({ label: 'T-shirt premium' });
+      h.queryOne.mockResolvedValue(row);
+
+      const result = await h.repo.update(ctx, 'tshirt', {
+        label: 'T-shirt premium',
+        isActive: false,
+      });
+
+      const [, sql, params] = h.queryOne.mock.calls[0];
+      expect(sql).toContain('UPDATE product_types');
+      expect(sql).toContain('label = $1');
+      expect(sql).toContain('is_active = $2');
+      expect(sql).toContain('WHERE code = $3');
+      expect(sql).not.toContain('code = $1,');
+      expect(params).toEqual(['T-shirt premium', false, 'tshirt']);
+      expect(result).toBe(row);
     });
 
-    it('pas de méthode update()', () => {
-      expect(
-        (h.repo as unknown as Record<string, unknown>).update,
-      ).toBeUndefined();
-    });
+    it('un body vide lit la valeur courante sans UPDATE', async () => {
+      const row = makeRow();
+      h.queryOne.mockResolvedValue(row);
 
-    it('pas de méthode delete()', () => {
-      expect(
-        (h.repo as unknown as Record<string, unknown>).delete,
-      ).toBeUndefined();
-    });
+      const result = await h.repo.update(ctx, 'tshirt', {});
 
-    it('pas de méthode softDisable()', () => {
-      expect(
-        (h.repo as unknown as Record<string, unknown>).softDisable,
-      ).toBeUndefined();
+      expect(result).toBe(row);
+      expect(h.queryOne).toHaveBeenCalledTimes(1);
+      expect(h.queryOne.mock.calls[0][1]).toContain('WHERE code = $1');
+      expect(h.queryOne.mock.calls[0][1]).not.toContain('UPDATE product_types');
     });
+  });
 
-    it('DTO ListProductTypesQuery ne contient aucun champ de mutation', () => {
-      const keys = Object.keys(ListProductTypesQuerySchema.shape);
-      // Champs autorisés : filtres + pagination uniquement.
-      expect(keys.sort()).toEqual(
-        ['isActive', 'limit', 'offset', 'scope', 'search'].sort(),
-      );
-      // Aucun champ d'écriture exposé.
-      expect(keys).not.toContain('label');
-      expect(keys).not.toContain('attributeHints');
-      expect(keys).not.toContain('sortOrder');
+  describe('softDisable', () => {
+    it('désactive uniquement une ligne active et retourne sa réponse', async () => {
+      const row = makeRow({ isActive: false });
+      h.queryOne.mockResolvedValue(row);
+
+      const result = await h.repo.softDisable(ctx, 'tshirt');
+
+      const [, sql, params] = h.queryOne.mock.calls[0];
+      expect(sql).toContain('SET is_active = FALSE');
+      expect(sql).toContain('WHERE code = $1');
+      expect(sql).toContain('AND is_active = TRUE');
+      expect(params).toEqual(['tshirt']);
+      expect(result).toBe(row);
     });
   });
 });

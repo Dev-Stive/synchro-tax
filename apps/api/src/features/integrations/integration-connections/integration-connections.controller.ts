@@ -1,32 +1,19 @@
 /**
- * Rôle : Contrôleur HTTP de `integration_connections` sous /v1/organizations/:organizationId/integration-connections. OpenAPI (Swagger decorators), permissions, idempotence en création, pagination curseur. Traduit les erreurs du service en problem+json RFC 9457.
+ * Rôle : prototype non activé du contrôleur plateforme de `integration_connections`.
  *
- * Dépend de :
- *   - apps/api/src/features/integrations/integration-connections/integration-connections.service.ts
- *   - apps/api/src/common/guards/session.guard.ts
- *   - apps/api/src/common/guards/permissions.guard.ts
- *   - apps/api/src/common/guards/organization.guard.ts
- *   - apps/api/src/common/interceptors/idempotency.interceptor.ts
+ * Contrat futur : routes imbriquées sous
+ * `/v1/platform/integrations/providers/:providerId/connections`; les opérations de liste,
+ * détail, création, modification et désactivation sont décrites dans le README de la feature.
+ * Ce contrôleur conserve actuellement des chemins squelettes et n’est pas enregistré dans
+ * `IntegrationsModule`.
  *
- * Ressources DB touchées : integration_connections
+ * Accès futur : `platform.manage_integrations`. Depuis la migration 0023, une connexion est
+ * globale et n’a plus d’`organization_id`. Elle appartient à un fournisseur éventuel; ses
+ * capacités et ses journaux sont des enfants. Une création exige `Idempotency-Key`.
+ * Ne jamais renvoyer une valeur secrète : `secret_reference` pointe vers Vault.
  *
- * À implémenter :
- *   - @Get() list
- *   - @Get(':id') get
- *   - @Post() create
- *   - @Patch(':id') update
- *   - @Delete(':id') delete
- *
- * À respecter :
- *   - Permission lecture : organization.read · écriture : integrations.manage.
- *   - Documenter OpenAPI via @ApiOperation / @ApiResponse / @ApiTags.
- *   - Ne jamais renvoyer le message PostgreSQL brut au client.
- *   - @Post() exige Idempotency-Key (via IdempotencyInterceptor).
- *   - Pagination : ?limit=50&cursor=xxx, max 200.
- *   - Le organizationId est extrait du path via @Param,
-ParseUUIDPipe, jamais du body.
- *
- * Migrations d'origine : 0008_payments_links
+ * Pagination, DTO, OpenAPI, erreurs et tests requis :
+ * `apps/api/src/features/integrations/README.md`. Migrations : 0008, 0015, 0023, 0025.
  */
 import {
   Controller,

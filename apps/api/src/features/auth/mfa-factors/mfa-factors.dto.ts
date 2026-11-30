@@ -427,3 +427,22 @@ export class RevokeMfaFactorRequest {
   @MaxLength(200)
   reason?: string;
 }
+
+/**
+ * DTO pour les paramètres de requête de liste des facteurs MFA.
+ */
+export class ListMfaFactorsQueryDto {
+  /**
+   * Inclure les facteurs révoqués (historique). Défaut `false`
+   * (seuls les actifs).
+   */
+  @ApiPropertyOptional({
+    description:
+      'Inclure les facteurs révoqués (historique). Défaut `false` ' +
+      '(seuls les actifs).',
+    type: Boolean,
+    default: false,
+  })
+  @IsOptional()
+  includeRevoked?: boolean;
+}

@@ -27,12 +27,12 @@ import {
   X,
 } from 'lucide-react';
 
-import { Link, redirect } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
 import {
   DesktopLanguageSwitcher,
   MobileLanguageSwitcher,
 } from '@/components/layout/mobile-language-switcher';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { AuthSessionGuard } from '@/components/auth/auth-session-guard';
 import { hasLocale } from 'next-intl';
 import { routing } from '@/i18n/routing';
 
@@ -204,12 +204,7 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
 
   if (!hasLocale(routing.locales, locale)) return null;
 
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect({ href: homePath, locale });
-  }
-
-  return (
+  const content = (
     <div className="bg-background min-h-screen">
       <header className="border-border bg-background/95 sticky top-0 z-40 border-b backdrop-blur">
         <div className="mx-auto flex min-h-16 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-6">
@@ -969,4 +964,6 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
       </footer>
     </div>
   );
+
+  return <AuthSessionGuard>{content}</AuthSessionGuard>;
 }

@@ -34,7 +34,10 @@ import type { TenantContextRunner } from '../../database/tenant-context';
 import { getOrInitContext } from '../decorators/current-context.decorator';
 import { PermissionsGuard } from './permissions.guard';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { PERMISSION_METADATA_KEY as PERM_KEY } from '../decorators/require-permission.decorator';
+import {
+  ANY_PERMISSION_METADATA_KEY,
+  PERMISSION_METADATA_KEY as PERM_KEY,
+} from '../decorators/require-permission.decorator';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HARNESS
@@ -169,6 +172,61 @@ describe('PermissionsGuard', () => {
 
       expect(result).toBe(true);
       expect(harness.runner.run).not.toHaveBeenCalled();
+    });
+
+    describe('@RequireAnyPermission', () => {
+      beforeEach(() => {
+        reflector.getAllAndOverride.mockImplementation((key: string) => {
+          if (key === IS_PUBLIC_KEY) return false;
+          if (key === ANY_PERMISSION_METADATA_KEY) {
+            return ['members.manage', 'platform.manage_users'];
+          }
+          return undefined;
+        });
+      });
+
+      it('autorise un membre avec la permission organisationnelle', async () => {
+        harness.respondWith([{ permission_code: 'members.manage' }]);
+        const requestContext = makeRequestContext();
+        const context = makeContext(requestContext);
+
+        await expect(guard.canActivate(context)).resolves.toBe(true);
+        expect(harness.queries[0].sql).toContain(
+          'v_user_effective_permissions',
+        );
+        expect(requestContext.permissions.has('members.manage')).toBe(false);
+      });
+
+      it('autorise un administrateur plateforme sans membership', async () => {
+        harness.respondWith([{ permission_code: 'platform.manage_users' }]);
+
+        await expect(
+          guard.canActivate(
+            makeContext(
+              makeRequestContext({
+                organizationId: 'target-org',
+                membershipId: null,
+              }),
+            ),
+          ),
+        ).resolves.toBe(true);
+        expect(harness.queries[0].sql).toContain('platform_role_assignments');
+      });
+
+      it('refuse et audite si aucune permission alternative n’est accordée', async () => {
+        harness.respondWith([]);
+        harness.respondWith([]);
+        harness.respondWith([]);
+
+        await expect(
+          guard.canActivate(makeContext(makeRequestContext())),
+        ).rejects.toThrow(ForbiddenException);
+        expect(
+          harness.queries.some((query) =>
+            query.sql.includes('INSERT INTO audit_events'),
+          ),
+        ).toBe(true);
+      });
     });
   });
 

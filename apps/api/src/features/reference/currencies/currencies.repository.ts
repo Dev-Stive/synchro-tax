@@ -156,6 +156,15 @@ export class CurrenciesRepository extends SqlRepository {
     if (query.isEnabled !== undefined) {
       where.push(`is_enabled = ${addParam(query.isEnabled)}`);
     }
+    if (query.q) {
+      // Traiter %, _ et \ comme des caractères littéraux dans ILIKE.
+      const escaped = query.q.replace(
+        /[\\%_]/g,
+        (character) => `\\${character}`,
+      );
+      const pattern = addParam(`%${escaped}%`);
+      where.push(`(code ILIKE ${pattern} OR name ILIKE ${pattern})`);
+    }
     // Curseur keyset : WHERE code > $cursor
     if (query.cursor) {
       where.push(`code > ${addParam(query.cursor)}`);

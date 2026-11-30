@@ -94,7 +94,7 @@ import {
   useRequestContactChange,
   useVerifyContactChange,
 } from '@/features/auth/hooks/auth/use-contact-change';
-import { toApiError } from '@/lib/api/errors';
+import { getHttpErrorMessageKey, toApiError } from '@/lib/api/errors';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -201,7 +201,6 @@ export function ChangeContactFlow({
   currentValue,
   requiresPassword,
 }: ChangeContactFlowProps) {
-  const flowT = useTranslations('auth.changeContact.flow');
   const apiErrorsT = useTranslations('apiErrors');
 
   // ── State du flow ──────────────────────────────────────────────────
@@ -250,7 +249,12 @@ export function ChangeContactFlow({
 
       // 5xx — message générique traduit côté frontend.
       if (apiErr.status >= 500) {
-        setError(flowT('serviceUnavailable'));
+        const messageKey = getHttpErrorMessageKey(apiErr);
+        setError(
+          apiErrorsT(
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+          ),
+        );
         return;
       }
 
@@ -279,7 +283,12 @@ export function ChangeContactFlow({
       const apiErr = toApiError(raw);
 
       if (apiErr.status >= 500) {
-        setError(flowT('serviceUnavailable'));
+        const messageKey = getHttpErrorMessageKey(apiErr);
+        setError(
+          apiErrorsT(
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+          ),
+        );
         return;
       }
 

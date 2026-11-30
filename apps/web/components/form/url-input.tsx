@@ -10,12 +10,12 @@
  *   1. **Vide ou invalide** → `Globe02Icon` (muted). La valeur n'est
  *      pas une URL exploitable : pas de favicon possible.
  *
- *   2. **Valide + favicon en cours de chargement** → `<img>` avec
- *      `loading="lazy"` + `decoding="async"` (placeholder : rien
+ *   2. **Valide + favicon en cours de chargement** → `next/image` avec
+ *      `loading="lazy"` et chargement direct (placeholder : rien
  *      n'est affiché tant que le favicon n'est pas chargé — le
  *      conteneur a `size-4` fixe, pas de layout shift).
  *
- *   3. **Valide + favicon chargé** → `<img>` 24×24 (`object-contain`
+ *   3. **Valide + favicon chargé** → `Image` 24×24 (`object-contain`
  *      + `rounded-sm`). Le favicon est récupéré depuis le service
  *      public Google `https://www.google.com/s2/favicons?domain=X&sz=64`.
  *      En cas d'échec (`onError`), bascule sur `Globe02Icon`.
@@ -59,10 +59,10 @@
  * de favicon (rare mais possible) désactiverait définitivement l'icône
  * pour toute la session du formulaire.
  *
- * **Pas de fetch explicite ni de `useState` de contenu** — l'`<img>`
- * natif charge le favicon en arrière-plan via le navigateur. Aucun
+ * **Pas de fetch explicite ni de `useState` de contenu** — `next/image`
+ * charge le favicon en arrière-plan via le navigateur. Aucun
  * `fetch()`, aucune gestion `Promise`. Le seul state est un booléen
- * `faviconFailed` pour détecter l'`onError` de l'`<img>`.
+ * `faviconFailed` pour détecter l'`onError` de l'image.
  *
  * ⚠️ **Requête externe vers `www.google.com`** — assumée et documentée.
  *    Le caller peut la désactiver en passant `showFavicon={false}`
@@ -91,16 +91,10 @@
  *    empêche la correction orthographique de transformer `guc.cm` en
  *    `Guc. Cm` ou `guc. Com`. Comportement critique sur mobile.
  *
- * ⚠️ **`<img>` (pas `<Image>`) pour le favicon** — le composant
- *    utilise un `<img>` natif au lieu de `next/image` car :
- *      - le favicon fait 16×16 px (l'optimisation Next est inutile) ;
- *      - `next/image` exige que `www.google.com` soit whitelisté
- *        dans `next.config.ts` (`images.remotePatterns`) — une
- *        config de plus pour un cas marginal ;
- *      - `loading="lazy"` + `decoding="async"` (natifs HTML) font
- *        le même travail pour ce cas.
- *    L'ESLint `@next/next/no-img-element` est désactivé localement
- *    avec un commentaire justificatif.
+ * ⚠️ **Favicon via `next/image` non optimisé** — les favicons sont
+ *    de petites ressources d'un domaine distant dérivé de la saisie.
+ *    `unoptimized` conserve le chargement direct sans devoir autoriser
+ *    les domaines arbitraires dans `images.remotePatterns`.
  *
  * Dépend de :
  *   - `react` (`useMemo`, `useState`, `useEffect` — gestion
@@ -351,7 +345,7 @@ export function UrlInput({
 
   // ── État d'échec du favicon ────────────────────────────────────────
   //
-  // ⚠️ `true` si l'`<img>` a déclenché `onError` (favicon introuvable
+  // ⚠️ `true` si l'image a déclenché `onError` (favicon introuvable
   //    ou réseau indisponible). Bascule sur `Globe02Icon`.
   const [faviconFailed, setFaviconFailed] = useState(false);
 
@@ -364,7 +358,7 @@ export function UrlInput({
   //
   // ⚠️ **`useEffect([domain])`** — déclenché une fois par changement
   //    de domaine. React recommande le pattern `key` pour ce cas
-  //    précis, mais `key` sur l'`<img>` ne suffit pas (le composant
+  //    précis, mais `key` sur l'image ne suffit pas (le composant
   //    parent ne remonte pas). L'`useEffect` est le pattern canonique
   //    pour reset un state dérivé d'une prop.
   useEffect(() => {
@@ -401,6 +395,7 @@ export function UrlInput({
             alt=""
             width={24}
             height={24}
+            sizes="24px"
             onError={() => setFaviconFailed(true)}
             className="size-6 shrink-0 rounded-sm object-contain"
             aria-hidden="true"

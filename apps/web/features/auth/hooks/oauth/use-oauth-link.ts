@@ -7,7 +7,7 @@
  * **Flow SPA popup (orchestration côté composant appelant)** :
  *
  *   1. L'utilisateur clique « Lier mon compte Google ».
- *   2. Le composant appelant appelle `authApi.oauthAuthorizeJson(provider)`
+ *   2. Le composant appelant appelle `oauthApi.authorizeLink(provider)`
  *      → `{ authorizationUrl, state }` (endpoint backend
  *      `POST /v1/me/oauth/:provider/authorize`, session requise,
  *      flow `'link'` + `userId` signés HMAC).
@@ -25,19 +25,19 @@
  *      INSERT `user_identity_providers`, retourne
  *      `{ linked: true, identity }`.
  *   9. Le hook **invalide automatiquement**
- *      `authKeys.oauthIdentities()` → `useOAuthIdentities()` re-fetch
+ *      `authKeys.oauthIdentities.all()` → `useOAuthIdentities()` re-fetch
  *      → la liste se met à jour.
  *
  * ⚠️ **La popup est la responsabilité du CALLER** — ce hook ne fait
  *    QUE la mutation (le POST final). L'orchestration de la popup
- *    (`window.open`, `authApi.oauthAuthorizeJson`, écoute
+ *    (`window.open`, `oauthApi.authorizeLink`, écoute
  *    `postMessage`, timeout, fermeture) est gérée par le composant
  *    appelant (`features/auth/components/link-oauth-button.tsx` ou
  *    équivalent). Séparation des concerns : mutation = réseau,
  *    popup = UI.
  *
  * ⚠️ **`state` — source de vérité backend** — le state est émis par
- *    `authApi.oauthAuthorizeJson(provider)`. Il contient
+ *    `oauthApi.authorizeLink(provider)`. Il contient
  *    `{ flow: 'link', userId, exp }` signé HMAC + nonce Redis
  *    one-shot. Le hook ne le génère PAS — il le transporte tel quel.
  *    Le backend rejette 403 `oauth.state_user_mismatch` si
@@ -53,7 +53,7 @@
  *
  * ⚠️ **Pas de `setSession` / `setQueryData(authKeys.me())`** — la
  *    liaison d'un provider n'affecte NI le profil NI la session.
- *    Seul `authKeys.oauthIdentities()` doit être invalidé.
+ *    Seul `authKeys.oauthIdentities.all()` doit être invalidé.
  *
  * ⚠️ **Cas d'erreur à gérer côté UI** (via `options.onError` +
  *    `getErrorCode(err)`) :
@@ -69,7 +69,7 @@
  *      - 401 `auth.session_required` → middleware redirige `/login`.
  *      - 403 `auth.user_disabled` → « Compte désactivé ».
  *
- * ⚠️ **Dépendance API** — `authApi.oauthAuthorizeJson(provider)` est
+ * ⚠️ **Dépendance API** — `oauthApi.authorizeLink(provider)` est
  *    disponible (`POST /v1/me/oauth/:provider/authorize`). Le caller
  *    DOIT l'utiliser pour obtenir `{ authorizationUrl, state }`.
  *
@@ -77,7 +77,7 @@
  *   - `@tanstack/react-query` (`useMutation`, `useQueryClient`)
  *   - `@workspace/contracts` (`OAuthIdentityResponseProvider`,
  *     `OAuthLinkResponse`)
- *   - `@/features/auth/api/api` (`authApi.oauthLink`)
+ *   - `@/features/auth/oauth/api` (`oauthApi.link`)
  *   - `@/lib/api/errors` (`getErrorMessage`, `toApiError`)
  *   - `@/lib/state/query-keys` (`authKeys.oauthIdentities`)
  *
@@ -100,7 +100,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { OAuthIdentityResponseProvider, OAuthLinkResponse } from '@workspace/contracts';
 
-import { authApi } from '@/features/auth/api/api';
+import { oauthApi } from '@/features/auth/oauth/api';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
 import { authKeys } from '@/lib/state/query-keys';
 
@@ -121,7 +121,7 @@ type OAuthProvider = OAuthIdentityResponseProvider;
  *    lier plusieurs providers avec UNE SEULE instance de hook.
  *
  * ⚠️ **`state` — validé côté backend** — le hook transporte le state
- *    tel quel (obtenu via `authApi.oauthAuthorizeJson`). Le backend
+ *    tel quel (obtenu via `oauthApi.authorizeLink`). Le backend
  *    vérifie `state.userId === ctx.userId` + signature HMAC +
  *    `flow === 'link'` + TTL. Un state forgé ou appartenant à un
  *    autre user → 400/403.
@@ -166,7 +166,7 @@ export interface UseOAuthLinkOptions {
  *   ```tsx
  *   'use client';
  *   import { useOAuthLink } from '@/features/auth/hooks/oauth/use-oauth-link';
- *   import { authApi } from '@/features/auth/api/api';
+ *   import { oauthApi } from '@/features/auth/oauth/api';
  *
  *   function LinkOAuthButton({ provider }: { provider: OAuthProvider }) {
  *     const link = useOAuthLink({
@@ -186,7 +186,7 @@ export interface UseOAuthLinkOptions {
  *     async function handleClick() {
  *      // 1. Récupérer authorizationUrl + state (JSON authorize — session requise)
  *       const { authorizationUrl, state } =
- *         await authApi.oauthAuthorizeJson(provider);
+ *         await oauthApi.authorizeLink(provider);
  *
  *       // 2. Ouvrir la popup
  *       const popup = window.open(
@@ -247,9 +247,9 @@ export function useOAuthLink(options: UseOAuthLinkOptions = {}) {
     // ══════════════════════════════════════════════════════════════════════
 
     mutationFn: ({ provider, code, state }) =>
-      // ⚠️ **`authApi.oauthLink(provider, { code, state })`** — POST
+      // ⚠️ **`oauthApi.link(provider, { code, state })`** — POST
       //    `/v1/auth/oauth/:provider/link` (direct backend).
-      authApi.oauthLink(provider, { code, state }),
+      oauthApi.link(provider, { code, state }),
 
     // ══════════════════════════════════════════════════════════════════════
     // ON SUCCESS — invalidate identities (refetch automatique)
@@ -258,7 +258,7 @@ export function useOAuthLink(options: UseOAuthLinkOptions = {}) {
     onSuccess: (data) => {
       options.onSuccess?.(data);
 
-      // ⚠️ **`invalidateQueries(authKeys.oauthIdentities())`** — la
+      // ⚠️ **`invalidateQueries(authKeys.oauthIdentities.all())`** — la
       //    liste `useOAuthIdentities()` re-fetch automatiquement, le
       //    nouveau provider apparaît sans intervention.
       //
@@ -268,7 +268,7 @@ export function useOAuthLink(options: UseOAuthLinkOptions = {}) {
       // ⚠️ **PAS `authKeys.me()`** — le profil user n'est PAS modifié
       //    par un link OAuth. Seule la liste des identités change.
       void queryClient.invalidateQueries({
-        queryKey: authKeys.oauthIdentities(),
+        queryKey: authKeys.oauthIdentities.all(),
       });
 
       // ⚠️ **PAS `router.push()` / `router.refresh()`** — l'utilisateur

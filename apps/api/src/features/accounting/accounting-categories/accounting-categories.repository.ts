@@ -3,11 +3,10 @@
  * d'accès à la table depuis l'API. Toutes les requêtes passent par
  * `TenantContextRunner` (RLS appliquée par la base).
  *
- * ⚠️ **Table ORG-SCOPED** — chaque catégorie appartient à UNE
- *    organisation. La RLS (`accounting_categories_org_isolation`,
- *    migration `0011_row_level_security`) filtre par
- *    `organization_id = ANY(app_organization_ids())`. Un user voit
- *    uniquement les catégories de ses orgs actives.
+ * La table contient les catégories système (organisation nulle) et les
+ * catégories propres à une organisation. La RLS expose les premières à la
+ * lecture des utilisateurs authentifiés et n'autorise leur gestion qu'à la
+ * plateforme; les catégories organisationnelles restent tenant-isolées.
  *
  *    ⚠️ **`ctx.organizationIds`** doit être posé par
  *    `OrganizationGuard` (qui résout `:organizationId` du path et
@@ -19,12 +18,11 @@
  *    Pour le lookup cross-feature par triplet `(kind, code)`, voir
  *    `findByCode(ctx, organizationId, kind, code)`.
  *
- * ⚠️ **Unicité métier `(organization_id, kind, code)`** — garantie
- *    par l'index `accounting_categories_organization_id_kind_code_key`.
- *    Un doublon sur ce triplet → SQLSTATE 23505 → **409** via le
- *    filtre global.
+ * L'unicité locale est `(organization_id, kind, code)`; les catégories
+ * système sont uniques par `(kind, code)`. En cas de même code, la
+ * résolution par organisation favorise la catégorie locale.
  *
- * ⚠️ **Champs IMMUABLES** : `organization_id`, `kind`, `code` — exclus
+ * ⚠️ **Champs IMMUABLES** : `organization_id`, `is_system`, `kind`, `code` — exclus
  *    du `UpdateAccountingCategoryDto`. Modifier l'un d'entre eux
  *    casserait la sémantique métier (catégorie « income » devenue
  *    « expense », code utilisé par les seeds, organisation
@@ -65,7 +63,9 @@ import { TenantContextRunner } from '../../../database/tenant-context';
 import type {
   AccountingEntryKind,
   CreateAccountingCategoryDto,
+  CreatePlatformAccountingCategoryDto,
   ListAccountingCategoriesQuery,
+  ListPlatformAccountingCategoriesQuery,
   UpdateAccountingCategoryDto,
 } from './accounting-categories.dto';
 
@@ -80,8 +80,12 @@ import type {
 export interface AccountingCategoriesRow {
   /** UUID PK (server-generated). */
   id: string;
-  /** UUID de l'organisation propriétaire (FK `organizations.id`). */
-  organizationId: string;
+  /** UUID de l'organisation propriétaire, nul pour une catégorie système. */
+  organizationId: string | null;
+  /** Nom lisible de l'organisation, chargé uniquement pour les vues plateforme. */
+  organizationName?: string | null;
+  /** Vrai pour une catégorie système partagée. */
+  isSystem: boolean;
   /** `income` ou `expense`. Immuable. */
   kind: AccountingEntryKind;
   /** Code technique unique par `(organizationId, kind)`. Immuable. */
@@ -101,6 +105,7 @@ export interface AccountingCategoriesRow {
 const SELECT_COLUMNS = `
   id,
   organization_id  AS "organizationId",
+  is_system        AS "isSystem",
   kind::text       AS kind,
   code,
   label,
@@ -155,6 +160,31 @@ export class AccountingCategoriesRepository extends SqlRepository {
   }
 
   /**
+   * Cherche une catégorie avec le nom de son organisation propriétaire
+   * pour afficher une fiche plateforme sans exposer un UUID seul.
+   *
+   * @param ctx Contexte plateforme contrôlé par les guards et la RLS.
+   * @param id UUID de la catégorie.
+   * @returns La ligne enrichie ou `null`.
+   */
+  async findByIdForPlatform(
+    ctx: TenantContext,
+    id: string,
+  ): Promise<AccountingCategoriesRow | null> {
+    return this.queryOne<AccountingCategoriesRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS},
+              (SELECT COALESCE(NULLIF(o.trade_name, ''), o.legal_name)
+                 FROM organizations o
+                WHERE o.id = accounting_categories.organization_id
+              ) AS "organizationName"
+         FROM accounting_categories
+        WHERE id = $1`,
+      [id],
+    );
+  }
+
+  /**
    * Cherche une catégorie par son triplet unique
    * `(organizationId, kind, code)`.
    *
@@ -185,9 +215,10 @@ export class AccountingCategoriesRepository extends SqlRepository {
       ctx,
       `SELECT ${SELECT_COLUMNS}
          FROM accounting_categories
-        WHERE organization_id = $1
+        WHERE (organization_id = $1 OR is_system)
           AND kind = $2::entry_kind
           AND code = $3
+        ORDER BY (organization_id IS NULL) ASC
         LIMIT 1`,
       [organizationId, kind, code],
     );
@@ -209,6 +240,29 @@ export class AccountingCategoriesRepository extends SqlRepository {
   async list(
     ctx: TenantContext,
     query: ListAccountingCategoriesQuery,
+  ): Promise<{ rows: AccountingCategoriesRow[]; nextCursor: string | null }> {
+    return this.listRows(ctx, query);
+  }
+
+  /**
+   * Liste les catégories toutes portées pour l'administration plateforme.
+   *
+   * @param ctx Contexte plateforme contrôlé par les guards de permission.
+   * @param query Filtres métier, scope et pagination.
+   * @returns Page de catégories avec son curseur opaque.
+   */
+  async listForPlatform(
+    ctx: TenantContext,
+    query: ListPlatformAccountingCategoriesQuery,
+  ): Promise<{ rows: AccountingCategoriesRow[]; nextCursor: string | null }> {
+    return this.listRows(ctx, query, true);
+  }
+
+  private async listRows(
+    ctx: TenantContext,
+    query:
+      ListAccountingCategoriesQuery | ListPlatformAccountingCategoriesQuery,
+    includeOrganizationName = false,
   ): Promise<{ rows: AccountingCategoriesRow[]; nextCursor: string | null }> {
     const where: string[] = [];
     const params: unknown[] = [];
@@ -232,6 +286,14 @@ export class AccountingCategoriesRepository extends SqlRepository {
         `(label ILIKE ${p} ESCAPE '\\' OR code ILIKE ${p} ESCAPE '\\')`,
       );
     }
+    if ('scopeKind' in query && query.scopeKind === 'system') {
+      where.push('is_system = TRUE');
+    } else if ('scopeKind' in query && query.scopeKind === 'organization') {
+      where.push('is_system = FALSE');
+    }
+    if ('organizationId' in query && query.organizationId) {
+      where.push(`organization_id = ${addParam(query.organizationId)}`);
+    }
 
     // Pagination keyset (created_at, id) DESC
     const cursorClause = buildCursorClause(query.cursor, params.length + 1);
@@ -242,10 +304,17 @@ export class AccountingCategoriesRepository extends SqlRepository {
 
     const limitParam = addParam(query.limit + 1); // +1 pour détecter next
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+    const selectColumns = includeOrganizationName
+      ? `${SELECT_COLUMNS},
+         (SELECT COALESCE(NULLIF(o.trade_name, ''), o.legal_name)
+            FROM organizations o
+           WHERE o.id = accounting_categories.organization_id
+         ) AS "organizationName"`
+      : SELECT_COLUMNS;
 
     const rows = await this.query<AccountingCategoriesRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS}
+      `SELECT ${selectColumns}
          FROM accounting_categories
          ${whereSql}
          ORDER BY created_at DESC, id DESC
@@ -299,14 +368,43 @@ export class AccountingCategoriesRepository extends SqlRepository {
     const row = await this.queryOne<AccountingCategoriesRow>(
       ctx,
       `INSERT INTO accounting_categories (
-         organization_id, kind, code, label, is_active
+         organization_id, is_system, kind, code, label, is_active
        ) VALUES (
-         $1, $2::entry_kind, $3, $4, $5
+         $1, FALSE, $2::entry_kind, $3, $4, $5
        )
        RETURNING ${SELECT_COLUMNS}`,
       [organizationId, input.kind, input.code, input.label, input.isActive],
     );
     if (!row) throw new Error('accounting_categories: INSERT sans RETURNING');
+    return row;
+  }
+
+  /**
+   * Crée une catégorie système partagée sans organisation propriétaire.
+   *
+   * @param ctx Contexte plateforme protégé par permission et RLS.
+   * @param input Champs validés par Zod.
+   * @returns La catégorie créée.
+   */
+  async createForPlatform(
+    ctx: TenantContext,
+    input: CreatePlatformAccountingCategoryDto,
+  ): Promise<AccountingCategoriesRow> {
+    const row = await this.queryOne<AccountingCategoriesRow>(
+      ctx,
+      `INSERT INTO accounting_categories (
+         organization_id, is_system, kind, code, label, is_active
+       ) VALUES (
+         NULL, TRUE, $1::entry_kind, $2, $3, $4
+       )
+       RETURNING ${SELECT_COLUMNS}`,
+      [input.kind, input.code, input.label, input.isActive],
+    );
+    if (!row) {
+      throw new Error(
+        'accounting_categories: INSERT plateforme sans RETURNING',
+      );
+    }
     return row;
   }
 

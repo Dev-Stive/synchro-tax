@@ -1,6 +1,140 @@
 {
+  "tables": {
+    "add": "Add",
+    "booleanField": "Value",
+    "cancel": "Cancel",
+    "clearFilters": "Clear filters",
+    "clearSearch": "Clear search",
+    "close": "Close",
+    "columns": "Columns",
+    "create": "Create",
+    "delete": "Delete",
+    "duplicate": "Duplicate",
+    "edit": "Edit",
+    "emptyDescription": "Items you create will appear here.",
+    "enterValue": "Enter a value...",
+    "filtersAndOptions": "Filters and options",
+    "filterOptions": "Filters",
+    "firstPage": "First page",
+    "hideColumn": "Hide column",
+    "hidePassword": "Hide password",
+    "invalidValue": "Invalid value",
+    "lastPage": "Last page",
+    "moveRow": "Move row",
+    "no": "No",
+    "noData": "No data",
+    "noOptions": "No results.",
+    "notProvided": "Not provided",
+    "noResults": "No results found",
+    "noResultsDescription": "Change or remove your filters to see more results.",
+    "nextPage": "Next page",
+    "pageCount": "Page {current} / {total}",
+    "cursorPage": "Page {current}",
+    "previousPage": "Previous page",
+    "resultsCount": "{count, plural, one {# result in total.} other {# results in total.}}",
+    "resetFilters": "Reset filters",
+    "rowsPerPage": "Rows per page",
+    "rowActions": "Actions",
+    "save": "Save",
+    "saveError": "Error saving changes.",
+    "saveSuccess": "Changes saved.",
+    "searchAction": "Search",
+    "searchPlaceholder": "Search...",
+    "selectAll": "Select all rows",
+    "selectRow": "Select row",
+    "selectedCount": "{count} selected",
+    "selectionCount": "{selected} of {total} rows selected.",
+    "showPassword": "Show password",
+    "sortAscending": "Sort ascending",
+    "sortDescending": "Sort descending",
+    "validationError": "Validation error",
+    "visibleColumns": "Visible columns",
+    "yes": "Yes"
+  },
+  "statuses": {
+    "pending_verification": "Pending verification",
+    "active": "Active",
+    "locked": "Locked",
+    "disabled": "Disabled",
+    "anonymized": "Anonymized",
+    "verified": "Verified",
+    "unverified": "Not verified",
+    "accepted": "Accepted",
+    "closed": "Closed",
+    "expired": "Expired",
+    "failed": "Failed",
+    "open": "Open",
+    "pending": "Pending",
+    "revoked": "Revoked",
+    "suspended": "Suspended",
+    "unavailable": "Unavailable",
+    "user_consent": {
+      "up_to_date": "Up to date",
+      "pending_renewal": "Renewal required",
+      "never_accepted": "Never accepted"
+    },
+    "user_session": {
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "user_session_current": {
+      "active": "Current session",
+      "inactive": "Other session"
+    }
+  },
   "common": {
     "appName": "GUC",
+    "retry": "Retry",
+    "jsonValuePreview": {
+      "previewLabel": "JSON preview: {label}",
+      "copy": "Copy JSON",
+      "types": {
+        "array": "array",
+        "boolean": "boolean",
+        "null": "null",
+        "number": "number",
+        "object": "object",
+        "string": "string"
+      },
+      "editing": "Editing",
+      "editValue": "Edit {label}",
+      "newValue": "New value for {label}",
+      "removeValue": "Remove value {index} from {label}",
+      "remove": "Remove",
+      "add": "Add",
+      "values": {
+        "null": "No value",
+        "true": "Yes",
+        "false": "No",
+        "emptyObject": "No properties",
+        "emptyArray": "No values"
+      }
+    },
+    "integrationPlaceholder": {
+      "status": "API not enabled",
+      "description": "The interface and contract for this resource are being prepared. Backend endpoints are not enabled yet.",
+      "platformScope": "Platform resource",
+      "organizationScope": "Organization resource",
+      "identifier": "Identifier"
+    },
+    "backendUnavailable": {
+      "title": "The service is temporarily unavailable",
+      "description": "The service is not responding. You can retry, continue browsing this page, or contact support.",
+      "portalVerificationTitle": "Portal temporarily unavailable",
+      "portalVerificationDescription": "We cannot verify the organization associated with this link right now. For your security, sign-in and registration forms are hidden. Please try again shortly.",
+      "portalRetry": "Try again",
+      "portalReturn": "Return to GUC",
+      "retry": "Retry",
+      "retrying": "Checking…",
+      "continue": "Continue",
+      "contactSupport": "Contact support",
+      "report": "Send an error report",
+      "reportSubject": "Service temporarily unavailable",
+      "reportBody": "I encountered a service availability issue. Page: {path}. Reference: {reference}.",
+      "referenceLabel": "Incident reference",
+      "referenceUnavailable": "not available"
+    },
     "authTransitions": {
       "loginSuccess": "Sign-in successful. Preparing your workspace…",
       "mfaRequired": "Two-factor authentication is required. Opening verification…",
@@ -165,7 +299,11 @@
     "notFound": "The requested resource could not be found.",
     "conflict": "This action cannot be completed in the current state.",
     "rateLimited": "Too many requests. Please wait before trying again.",
-    "serviceUnavailable": "The service is temporarily unavailable. Please try again later."
+    "serviceUnavailable": "The service is temporarily unavailable. Please try again later.",
+    "unexpectedError": "An error occurred. Please try again in a few moments.",
+    "technicalDetails": "Technical details for support",
+    "correlationHint": "Share this reference with support so they can find the server logs.",
+    "stackTrace": "Error stack (development only)"
   },
   "navigation": {
     "home": "Home",
@@ -180,8 +318,25 @@
     "tax": "Tax",
     "organizations": "Organizations",
     "users": "Users",
+    "new": "New",
     "newOrganization": "New organization",
     "mobileMenu": "Menu",
+    "commandMenu": {
+      "triggerPlaceholder": "Search a page…",
+      "triggerAriaLabel": "Open the command menu (Ctrl+K or Cmd+K)",
+      "title": "Quick navigation",
+      "description": "Pages, workspaces, and actions available to your account",
+      "searchPlaceholder": "Search a page, action, or organization…",
+      "empty": "No results for this search.",
+      "searchTip": "Try a page name, organization, or action.",
+      "keyboardNavigation": "Use the arrow keys to browse results.",
+      "open": "open",
+      "close": "close",
+      "groupNavigation": "Navigation",
+      "groupAccount": "My account",
+      "groupAssistance": "Help",
+      "groupActions": "Actions"
+    },
     "settings": "Settings",
     "profile": "My profile",
     "signIn": "Sign in",
@@ -189,6 +344,9 @@
     "register": "Create an account",
     "sidebar": {
       "dashboard": "Dashboard",
+      "backToDashboardDescription": "Return to the administration dashboard.",
+      "backToOrganizationDashboardDescription": "Return to the organization dashboard.",
+      "backToMainDashboardDescription": "Return to the main dashboard.",
       "reports": "Reports",
       "sections": {
         "operations": "Operations",
@@ -209,7 +367,8 @@
       "declarations": "Tax declarations",
       "cases": "Cases",
       "payments": "Payments",
-      "marketplaceHome": "Marketplace home",
+      "marketplace": "Marketplace",
+      "marketplaceHome": "Overview",
       "catalog": "Catalog",
       "products": "Items",
       "documents": "Documents",
@@ -222,16 +381,22 @@
       "exchangeRates": "Exchange rates",
       "identifierSchemes": "Identifier schemes",
       "taxAuthorities": "Tax authorities",
-      "taxCentres": "Tax offices",
+      "taxCentres": "Tax centres",
       "permissions": "Permissions",
-      "rolePermissions": "Role permissions",
-      "platformRoleAssignments": "Platform role assignments",
+      "grants": "Role assignments",
       "taxRules": "Tax rules",
       "taxRuleSets": "Tax rule sets",
       "taxObligationTypes": "Tax obligation types",
       "taxRuleTestCases": "Tax rule test cases",
       "integrationProviders": "Integration providers",
       "integrationCapabilityTypes": "Integration capability types",
+      "integrationConnections": "Platform connections",
+      "integrationCapabilities": "Configured capabilities",
+      "integrationHealth": "Health status",
+      "integrationExchanges": "Exchanges",
+      "integrationInboundEvents": "Inbound events",
+      "integrationPlans": "Integration plans",
+      "integrationSubscriptions": "Subscriptions",
       "appListings": "App listings",
       "appPlans": "App plans",
       "appVersions": "App versions",
@@ -244,8 +409,62 @@
       "auditEvents": "Audit events",
       "retentionPolicies": "Retention policies",
       "accountPlans": "Account plans",
+      "adminAccountingCategories": "Accounting categories",
       "paymentProviders": "Payment providers",
       "messageTemplates": "Message templates",
+      "adminMarketplaceCategories": "Product categories",
+      "adminMarketplaceProductTypes": "Product types",
+      "adminMarketplaceAttributes": "Product attributes",
+      "adminMarketplaceSuggestions": "Type suggestions",
+      "taxRulesDescription": "Configure the rules used for tax assessment.",
+      "taxRegimesDescription": "Manage the tax regimes recognized by the platform.",
+      "taxRuleSetsDescription": "Version and publish consistent sets of tax rules.",
+      "taxObligationTypesDescription": "Define the obligations that apply to taxpayers.",
+      "taxRuleTestCasesDescription": "Validate rules with repeatable test cases.",
+      "integrationProvidersDescription": "Review the external providers and systems on record.",
+      "integrationCapabilityTypesDescription": "Define the capabilities supported by integrations.",
+      "integrationConnectionsDescription": "Configure platform-wide connections under their provider.",
+      "integrationCapabilitiesDescription": "Review configured capabilities under their parent connections.",
+      "integrationHealthDescription": "Review the circuit-breaker state associated with a capability.",
+      "integrationExchangesDescription": "Review the append-only log of external calls.",
+      "integrationInboundEventsDescription": "Review inbound events received by connections.",
+      "integrationPlansDescription": "Manage commercial plans belonging to each provider.",
+      "integrationSubscriptionsDescription": "Review subscriptions belonging to this organization.",
+      "appListingsDescription": "Review and manage applications offered on the platform.",
+      "extensionPointsDescription": "Configure where applications can extend the platform.",
+      "appPlansDescription": "Manage application plans and subscription tiers.",
+      "appVersionsDescription": "Review submitted and published application versions.",
+      "appCredentialsDescription": "Manage credentials used by applications.",
+      "apiScopesDescription": "Define permissions available through the API.",
+      "webhookTopicsDescription": "Manage events applications can subscribe to.",
+      "apiRateLimitPoliciesDescription": "Configure rate limits applied to APIs.",
+      "supportTicketsDescription": "Review and handle support requests.",
+      "supportTicketMessagesDescription": "Review conversations associated with tickets.",
+      "auditEventsDescription": "Review events recorded in the audit log.",
+      "retentionPoliciesDescription": "Define how long platform data is retained.",
+      "paymentProvidersDescription": "Manage available payment providers.",
+      "accountPlansDescription": "Manage the platform's chart of accounts plans.",
+      "adminAccountingCategoriesDescription": "Manage platform-wide income and expense categories.",
+      "supportDescription": "Manage platform support requests and their conversations.",
+      "complianceDescription": "Review audit history and manage platform data retention.",
+      "paymentsDescription": "Manage platform payment providers and their configuration.",
+      "accountingDescription": "Manage platform accounting plans, categories, and ledger resources.",
+      "marketplaceDescription": "Manage the global catalog and platform Marketplace resources.",
+      "integrationsDescription": "Configure providers, connections, and capabilities, then monitor exchanges.",
+      "marketplaceGroups": {
+        "catalog": "Catalog",
+        "review": "Review"
+      },
+      "integrationGroups": {
+        "configuration": "Configuration",
+        "operations": "Operations"
+      },
+      "messageTemplatesDescription": "Configure templates used for communications.",
+      "adminMarketplaceCategoriesDescription": "Manage global catalog categories.",
+      "adminMarketplaceProductTypesDescription": "Manage product types available to catalogs.",
+      "adminMarketplaceAttributesDescription": "Manage global attributes shared by product domain.",
+      "adminMarketplaceSuggestionsDescription": "Review suggestions for new product types.",
+      "adminModuleOverviewDescription": "Open the overview and browse this administration area.",
       "settings": "Settings",
       "overview": "Overview",
       "members": "Members",
@@ -253,10 +472,107 @@
       "identifiers": "Identifiers",
       "branding": "Branding",
       "users": "Users",
+      "usersDescription": "Manage accounts and their access to platform services.",
+      "userSessionsDescription": "Review the sessions and devices associated with each account.",
+      "userConsentsDescription": "Review consent status and history for each account.",
       "organizations": "Organizations",
+      "organizationsDescription": "Review and manage organizations registered on the platform.",
       "accessControl": "Access control",
+      "accessControlDescription": "Manage platform roles, permissions, and role assignments.",
+      "accessLanding": {
+        "eyebrow": "Platform administration",
+        "description": "Choose a resource to review and manage platform roles, permissions, and their assignments.",
+        "openSelector": "Choose a resource",
+        "search": "Search access resources…",
+        "empty": "No access resources match your search.",
+        "navigationError": "Unable to open the requested resource. Please try again.",
+        "selectTitle": "Select an access resource",
+        "selectDescription": "Choose an item from the selector at the top of the page to open its list and administration tools."
+      },
       "reference": "Reference data",
+      "referenceDescription": "View and manage shared data used throughout the platform.",
+      "referenceGroups": {
+        "fiscal": "Tax",
+        "geography": "Geography",
+        "monetary": "Currencies and exchange",
+        "accounting": "Accounting",
+        "identifiers": "Identifiers"
+      },
+      "referenceLanding": {
+        "eyebrow": "Platform administration",
+        "description": "Choose a reference resource to view or manage data shared across the platform.",
+        "openSelector": "Choose a resource",
+        "search": "Search reference resources…",
+        "empty": "No reference resources match your search.",
+        "navigationError": "Unable to open the requested resource. Please try again.",
+        "selectTitle": "Select a reference resource",
+        "selectDescription": "Choose a resource from the selector at the top of the page to open its list and administration tools."
+      },
+      "referenceResources": {
+        "countries": {
+          "title": "Countries",
+          "description": "National references used to configure the countries supported by the platform."
+        },
+        "currencies": {
+          "title": "Currencies",
+          "description": "Currencies used for transactions and displaying monetary amounts."
+        },
+        "locales": {
+          "title": "Languages",
+          "description": "Languages offered in the interface and presentation preferences."
+        },
+        "exchangeRates": {
+          "title": "Exchange rates",
+          "description": "Rates used to convert amounts and review how they change over time."
+        },
+        "identifierSchemes": {
+          "title": "Identifier schemes",
+          "description": "Identifier types recognized for taxpayers in each jurisdiction."
+        },
+        "accountPlans": {
+          "title": "Accounting plans",
+          "description": "Manage global accounting plans and their independent validation lifecycle."
+        },
+        "accountingCategories": {
+          "title": "Accounting categories",
+          "description": "Manage shared system accounting categories."
+        },
+        "taxAuthorities": {
+          "title": "Tax authorities",
+          "description": "Organizations responsible for administering tax obligations."
+        },
+        "taxCentres": {
+          "title": "Tax centres",
+          "description": "Local offices that connect taxpayers with tax administration services."
+        }
+      },
+      "accessControlGroups": {
+        "definitions": "Catalog and configuration",
+        "assignments": "Assignments"
+      },
+      "accessControlResources": {
+        "roles": {
+          "title": "Roles",
+          "description": "Define roles and the permissions included in each one."
+        },
+        "permissions": {
+          "title": "Permissions",
+          "description": "Browse the catalogue of capabilities that can be granted to roles."
+        },
+        "grants": {
+          "title": "Role assignments",
+          "description": "Review and manage administrator roles assigned to users."
+        }
+      },
       "tax": "Tax",
+      "integrationOverview": "Integration overview",
+      "organizationServices": "External services",
+      "organizationServicesDescription": "Review the external services your organization uses and set their priority.",
+      "organizationServicesOverview": "Services overview",
+      "servicePriorities": "Service priorities",
+      "servicePrioritiesDescription": "Set the order in which your organization uses external services.",
+      "serviceSubscriptions": "Subscribed services",
+      "serviceSubscriptionsDescription": "Review the services and plans your organization is subscribed to.",
       "integrations": "Integrations",
       "applications": "Applications",
       "support": "Support",
@@ -316,6 +632,2217 @@
         "support": "Support",
         "notifications": "Notifications"
       }
+    },
+    "organizationAudits": {
+      "eyebrow": "Organization administration",
+      "backToOrganizations": "Back to organizations",
+      "resourceNavigation": "Organization resources",
+      "scopedResourceCatalog": {
+        "loading": "Preparing resource…",
+        "loadingDescription": "Opening the organization resource page.",
+        "menu": {
+          "open": "Browse resources",
+          "openForOrganization": "Browse this organization's resources",
+          "sectionsTitle": "Organization resources",
+          "backToSections": "Overview",
+          "backToGroups": "Back to categories"
+        },
+        "sections": {
+          "organization": {
+            "title": "Organization",
+            "description": "Identity, memberships, and access."
+          },
+          "finance": {
+            "title": "Finance and tax",
+            "description": "Accounting, invoicing, tax, and payroll."
+          },
+          "operations": {
+            "title": "Services and apps",
+            "description": "Marketplace, integrations, and applications."
+          },
+          "oversight": {
+            "title": "Oversight and support",
+            "description": "Audit, support, and notifications."
+          }
+        },
+        "groups": {
+          "identity": {
+            "title": "Profile and compliance",
+            "description": "Verifications, identifiers, and fiscal years."
+          },
+          "access": {
+            "title": "Members and access",
+            "description": "Memberships, invitations, roles, and grants."
+          },
+          "accounting": {
+            "title": "Accounting and documents",
+            "description": "Entries, periods, business parties, and documents."
+          },
+          "invoicing": {
+            "title": "Invoicing and advances",
+            "description": "Invoices, payments, advances, and credit notes."
+          },
+          "tax": {
+            "title": "Tax",
+            "description": "Tax regimes, obligations, and calculations."
+          },
+          "declarations": {
+            "title": "Declarations",
+            "description": "Cases, events, and reviews."
+          },
+          "payments": {
+            "title": "Payments",
+            "description": "Attempts, events, and receipts."
+          },
+          "ledger": {
+            "title": "General ledger",
+            "description": "Accounts, journals, and accounting entries."
+          },
+          "treasury": {
+            "title": "Treasury and imports",
+            "description": "Financial accounts, transactions, and imports."
+          },
+          "payroll": {
+            "title": "Staff and payroll",
+            "description": "Employees, payroll runs, and lines."
+          },
+          "marketplace": {
+            "title": "Marketplace",
+            "description": "Catalog, categories, and suggestions."
+          },
+          "integrations": {
+            "title": "Integrations",
+            "description": "Integration routing and subscriptions."
+          },
+          "apps": {
+            "title": "Applications",
+            "description": "Installations, webhooks, and metadata."
+          },
+          "audit": {
+            "title": "Audit",
+            "description": "Events recorded for the organization."
+          },
+          "support": {
+            "title": "Support",
+            "description": "Support tickets and conversations."
+          },
+          "notifications": {
+            "title": "Notifications",
+            "description": "Notifications and delivery attempts."
+          }
+        },
+        "resources": {
+          "verifications": {
+            "title": "Verifications"
+          },
+          "identifiers": {
+            "title": "Identifiers"
+          },
+          "fiscal-years": {
+            "title": "Fiscal years"
+          },
+          "memberships": {
+            "title": "Memberships"
+          },
+          "invitations": {
+            "title": "Invitations"
+          },
+          "roles": {
+            "title": "Roles"
+          },
+          "grants": {
+            "title": "Access grants"
+          },
+          "accounting-categories": {
+            "title": "Accounting categories"
+          },
+          "accounting-periods": {
+            "title": "Accounting periods"
+          },
+          "accounting-entries": {
+            "title": "Accounting entries"
+          },
+          "business-parties": {
+            "title": "Business parties"
+          },
+          "documents": {
+            "title": "Supporting documents"
+          },
+          "document-links": {
+            "title": "Document links"
+          },
+          "document-timestamps": {
+            "title": "Document timestamps"
+          },
+          "document-sequences": {
+            "title": "Document sequences"
+          },
+          "invoices": {
+            "title": "Invoices"
+          },
+          "invoice-lines": {
+            "title": "Invoice lines"
+          },
+          "invoice-payments": {
+            "title": "Invoice payments"
+          },
+          "invoice-deliveries": {
+            "title": "Invoice deliveries"
+          },
+          "customer-advances": {
+            "title": "Customer advances"
+          },
+          "advance-applications": {
+            "title": "Advance applications"
+          },
+          "credit-note-applications": {
+            "title": "Credit note applications"
+          },
+          "organization-regime-assignments": {
+            "title": "Assigned tax regimes"
+          },
+          "organization-obligations": {
+            "title": "Tax obligations"
+          },
+          "tax-calculations": {
+            "title": "Tax calculations"
+          },
+          "tax-calculation-entries": {
+            "title": "Tax calculation entries"
+          },
+          "declaration-cases": {
+            "title": "Declaration cases"
+          },
+          "declaration-events": {
+            "title": "Declaration events"
+          },
+          "declaration-review-flags": {
+            "title": "Declaration review flags"
+          },
+          "payment-attempts": {
+            "title": "Payment attempts"
+          },
+          "payment-events": {
+            "title": "Payment events"
+          },
+          "payment-receipts": {
+            "title": "Payment receipts"
+          },
+          "ledger-accounts": {
+            "title": "Ledger accounts"
+          },
+          "accounting-category-accounts": {
+            "title": "Category-to-account links"
+          },
+          "journals": {
+            "title": "Accounting journals"
+          },
+          "journal-entries": {
+            "title": "Journal entries"
+          },
+          "journal-lines": {
+            "title": "Journal lines"
+          },
+          "financial-accounts": {
+            "title": "Financial accounts"
+          },
+          "account-transactions": {
+            "title": "Account transactions"
+          },
+          "import-batches": {
+            "title": "Import batches"
+          },
+          "import-rows": {
+            "title": "Import rows"
+          },
+          "employees": {
+            "title": "Employees"
+          },
+          "payroll-runs": {
+            "title": "Payroll runs"
+          },
+          "payroll-lines": {
+            "title": "Payroll lines"
+          },
+          "product-categories": {
+            "title": "Product categories"
+          },
+          "catalog-items": {
+            "title": "Catalog items"
+          },
+          "catalog-item-images": {
+            "title": "Catalog item images"
+          },
+          "catalog-item-attribute-values": {
+            "title": "Catalog item attributes"
+          },
+          "product-type-suggestions": {
+            "title": "Product type suggestions"
+          },
+          "integration-routes": {
+            "title": "Integration routes"
+          },
+          "integration-subscriptions": {
+            "title": "Integration subscriptions"
+          },
+          "app-listings": {
+            "title": "App listings"
+          },
+          "app-installations": {
+            "title": "App installations"
+          },
+          "app-installation-events": {
+            "title": "App installation events"
+          },
+          "app-access-tokens": {
+            "title": "App access tokens"
+          },
+          "oauth-authorization-codes": {
+            "title": "OAuth authorization codes"
+          },
+          "webhook-subscriptions": {
+            "title": "Webhook subscriptions"
+          },
+          "webhook-deliveries": {
+            "title": "Webhook deliveries"
+          },
+          "metafield-definitions": {
+            "title": "Metafield definitions"
+          },
+          "metafield-values": {
+            "title": "Metafield values"
+          },
+          "app-subscriptions": {
+            "title": "App subscriptions"
+          },
+          "audit-events": {
+            "title": "Audit events"
+          },
+          "support-tickets": {
+            "title": "Support tickets"
+          },
+          "support-ticket-messages": {
+            "title": "Support ticket messages"
+          },
+          "notifications": {
+            "title": "Notifications"
+          },
+          "notification-deliveries": {
+            "title": "Notification deliveries"
+          }
+        },
+        "page": {
+          "description": "Organization-scoped view of {resource}.",
+          "contentLabel": "{resource} content",
+          "contentTitle": "Feature content to be added",
+          "contentPending": "The platform read endpoint and feature components still need to be added. No member-only route is called."
+        },
+        "attributeDefinitions": {
+          "eyebrow": "Marketplace",
+          "title": "Product attributes",
+          "description": "Manage the product attributes available to this organization’s catalog.",
+          "loading": "Loading product attributes…",
+          "loadingDescription": "Retrieving this organization’s attribute definitions.",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "create": "Add an attribute",
+          "listTitle": "Attribute definitions",
+          "listDescription": "These organization-specific definitions power product attribute values in its catalog.",
+          "searchLabel": "Search attribute definitions",
+          "searchPlaceholder": "Search by name or code…",
+          "loadError": "Unable to load attribute definitions.",
+          "noSearchResults": "No attribute definitions match this search.",
+          "empty": "No attribute definitions have been created for this organization.",
+          "columns": {
+            "name": "Name",
+            "code": "Code",
+            "type": "Value type",
+            "required": "Required",
+            "status": "Status",
+            "actions": "Actions"
+          },
+          "valueTypes": {
+            "text": "Text",
+            "number": "Number",
+            "color": "Color",
+            "select": "Single choice",
+            "multiselect": "Multiple choice",
+            "boolean": "Yes / no"
+          },
+          "yes": "Yes",
+          "no": "No",
+          "active": "Active",
+          "inactive": "Inactive",
+          "edit": "Edit",
+          "deactivate": "Deactivate",
+          "activate": "Activate",
+          "createTitle": "Create an attribute definition",
+          "editTitle": "Edit {name}",
+          "formDescription": "The code and value type are stable once the definition is created.",
+          "saveError": "Unable to save this attribute definition.",
+          "fields": {
+            "code": "Stable code",
+            "name": "Display name",
+            "valueType": "Value type",
+            "sortOrder": "Display order",
+            "possibleValues": "Allowed values",
+            "required": "Required for every product",
+            "active": "Available for new products"
+          },
+          "possibleValuesPlaceholder": "Enter one value per line",
+          "possibleValuesHelp": "Required for single-choice and multiple-choice attributes.",
+          "saving": "Saving…",
+          "save": "Save changes",
+          "cancel": "Cancel"
+        }
+      },
+      "organizationId": "Organization ID",
+      "unavailable": "Not provided",
+      "emptyTitle": "No items to display",
+      "emptyDescription": "No resources match this selection.",
+      "yes": "Yes",
+      "no": "No",
+      "resourceDetails": {
+        "loading": "Loading resource…",
+        "loadError": "Unable to load this resource.",
+        "organizationName": "Organization",
+        "verificationSource": "Verification source",
+        "verifiedAt": "Verified at",
+        "isPrimary": "Primary identifier",
+        "userEmail": "Member email",
+        "periodFrom": "Period starts",
+        "periodTo": "Period ends",
+        "invitedBy": "Invited by",
+        "expiresAt": "Expires at",
+        "acceptedAt": "Accepted at",
+        "acceptedBy": "Accepted by",
+        "revokedAt": "Revoked at",
+        "closedBy": "Closed by",
+        "checkedBy": "Checked by",
+        "details": "Check details",
+        "membershipId": "Membership ID",
+        "roleId": "Role ID",
+        "validUntil": "Access valid until",
+        "grantedBy": "Granted by",
+        "grantedAt": "Granted at",
+        "revokedBy": "Revoked by"
+      },
+      "organizationKinds": {
+        "individual": "Individual",
+        "legal_entity": "Legal entity"
+      },
+      "organizations": {
+        "singular": "Organization",
+        "searchPlaceholder": "Search organizations",
+        "emptyTitle": "No organizations found",
+        "emptyDescription": "Try changing the search or filters.",
+        "columns": {
+          "name": "Organization",
+          "kind": "Legal form",
+          "verificationStatus": "Verification",
+          "marketplace": "Marketplace",
+          "createdAt": "Created at"
+        },
+        "detail": {
+          "loading": "Loading organization…",
+          "loadingDescription": "Retrieving the organization profile.",
+          "loadError": "Unable to load this organization.",
+          "profile": "Profile",
+          "legalName": "Legal name",
+          "tradeName": "Trade name",
+          "kind": "Legal form",
+          "country": "Country code",
+          "sector": "Sector",
+          "city": "City",
+          "status": "Status",
+          "verificationStatus": "Verification",
+          "marketplace": "Marketplace publication",
+          "marketPosition": "Marketplace placement",
+          "createdAt": "Created at",
+          "closedAt": "Closed at",
+          "contact": "Contact details",
+          "fiscal": "Fiscal information",
+          "presentation": "Public presentation",
+          "metadata": "Organization history",
+          "active": "Active",
+          "closed": "Closed",
+          "resources": {
+            "loading": "Loading…",
+            "seeMore": "See more",
+            "membershipsDescription": "Members and their access status in this organization.",
+            "identifiersDescription": "Official identifiers registered for this organization.",
+            "invitationsDescription": "Invitations sent to join this organization.",
+            "rolesDescription": "Custom roles and permissions assigned to this organization.",
+            "fiscalYearsDescription": "Fiscal years and accounting periods for this organization.",
+            "grantsDescription": "Access grants associated with this organization's members.",
+            "verificationsDescription": "Identity, fiscal, and activity checks for this organization.",
+            "memberships": {
+              "error": "Organization members could not be loaded.",
+              "empty": "No members have been recorded for this organization.",
+              "more": "Additional members are available."
+            },
+            "identifiers": {
+              "error": "Official organization identifiers could not be loaded.",
+              "empty": "No official identifiers have been recorded."
+            },
+            "invitations": {
+              "error": "Organization invitations could not be loaded.",
+              "empty": "No invitations have been sent for this organization."
+            },
+            "roles": {
+              "error": "Organization roles could not be loaded.",
+              "empty": "No organization roles have been defined."
+            },
+            "fiscalYears": {
+              "error": "Fiscal years could not be loaded.",
+              "empty": "No fiscal year has been recorded."
+            },
+            "grants": {
+              "error": "Access grants could not be loaded.",
+              "empty": "No access grants have been recorded."
+            },
+            "verifications": {
+              "error": "Verification checks could not be loaded.",
+              "empty": "No verification checks have been recorded."
+            }
+          }
+        },
+        "table": {}
+      },
+      "verifications": {
+        "title": "Verifications",
+        "description": "Identity, fiscal, and activity checks for this organization.",
+        "loadError": "Unable to load this organization’s verification checks.",
+        "searchPlaceholder": "Search check type, source, or reference",
+        "emptyTitle": "No verification checks",
+        "emptyDescription": "No checks match the current search or filters.",
+        "filters": {
+          "checkType": "Check type",
+          "result": "Result",
+          "source": "Source"
+        },
+        "checkTypes": {
+          "niu": "Tax identifier (NIU)",
+          "identity": "Identity",
+          "activity": "Business activity"
+        },
+        "sources": {
+          "manual_review": "Manual review",
+          "integration": "Integration"
+        },
+        "columns": {
+          "checkType": "Check type",
+          "result": "Result",
+          "source": "Source",
+          "checkedAt": "Checked at",
+          "externalReference": "External reference"
+        }
+      },
+      "identifiers": {
+        "title": "Identifiers",
+        "description": "Official identifiers for this organization, including inactive records.",
+        "loadError": "Unable to load this organization’s official identifiers.",
+        "searchPlaceholder": "Search scheme or identifier",
+        "activeOnly": "Active only",
+        "emptyTitle": "No official identifiers",
+        "emptyDescription": "No identifiers match the current search or filters.",
+        "filters": {
+          "verificationResult": "Verification",
+          "activity": "Activity"
+        },
+        "columns": {
+          "scheme": "Scheme",
+          "value": "Identifier",
+          "verificationResult": "Verification",
+          "active": "Active",
+          "createdAt": "Created at"
+        }
+      },
+      "memberships": {
+        "title": "Members",
+        "description": "Members of this organization and their current access status.",
+        "loading": "Loading members",
+        "loadingDescription": "Retrieving this organization’s members.",
+        "loadError": "Unable to load this organization’s members.",
+        "emptyTitle": "No members",
+        "emptyDescription": "No members match the current search or filters.",
+        "searchMember": "Search member (name, email, or ID)",
+        "columns": {
+          "user": "Member",
+          "status": "Status",
+          "memberSince": "Member since",
+          "joinedAt": "Joined at",
+          "revokedAt": "Revoked at",
+          "createdAt": "Created at",
+          "recordCreatedAt": "Record created",
+          "organization": "Organization",
+          "roles": "Roles",
+          "revokedBy": "Revoked by",
+          "actions": "Actions"
+        },
+        "filters": {
+          "status": "Status",
+          "limit": "Rows per page"
+        },
+        "pagination": {
+          "page": "Page {current}"
+        },
+        "statuses": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "revoked": "Revoked"
+        },
+        "values": {
+          "notAvailable": "Not provided",
+          "noRole": "No active role"
+        },
+        "actions": {
+          "viewUser": "View user",
+          "viewOrganization": "View organization"
+        }
+      },
+      "invitations": {
+        "title": "Invitations",
+        "description": "Invitations for this organization and their computed status, without secret tokens.",
+        "loadError": "Unable to load this organization’s invitations.",
+        "searchPlaceholder": "Search invitee or role",
+        "emptyTitle": "No invitations",
+        "emptyDescription": "No invitations match the current search or filters.",
+        "filters": {
+          "status": "Status",
+          "kind": "Kind"
+        },
+        "kinds": {
+          "staff": "Staff",
+          "customer": "Customer",
+          "supplier": "Supplier"
+        },
+        "columns": {
+          "invitee": "Invitee",
+          "kind": "Kind",
+          "role": "Role",
+          "status": "Status",
+          "createdAt": "Created at"
+        }
+      },
+      "fiscalYears": {
+        "title": "Fiscal years",
+        "description": "Fiscal periods for this organization and their current status.",
+        "loadError": "Unable to load this organization’s fiscal years.",
+        "searchPlaceholder": "Search fiscal years",
+        "emptyTitle": "No fiscal years",
+        "emptyDescription": "No fiscal years match the current search or filters.",
+        "filters": {
+          "status": "Status"
+        },
+        "columns": {
+          "label": "Label",
+          "period": "Period",
+          "status": "Status",
+          "closedAt": "Closed at"
+        }
+      },
+      "roles": {
+        "title": "Roles"
+      },
+      "grants": {
+        "title": "Grants",
+        "description": "Access grants associated with this organization's members.",
+        "searchMember": "Search member (name, email, or ID)",
+        "loadError": "Unable to load this organization’s access grants.",
+        "emptyTitle": "No access grants",
+        "emptyDescription": "No grants match the current search or filters.",
+        "columns": {
+          "membership": "Member",
+          "role": "Role",
+          "period": "Accounting period",
+          "status": "Status",
+          "grantedAt": "Granted at"
+        },
+        "form": {
+          "createTitle": "Create organization access grant",
+          "createDescription": "Assign an organization role to an active membership.",
+          "create": "Create grant",
+          "creating": "Creating grant…",
+          "cancel": "Cancel",
+          "loading": "Loading grant options…",
+          "editUnavailable": "Grant editing is not available.",
+          "organizationUnavailable": "The organization context is missing.",
+          "membershipsLoadError": "Active memberships could not be loaded.",
+          "rolesLoadError": "Organization roles could not be loaded.",
+          "membership": "Membership ID",
+          "membershipPlaceholder": "Select or enter a membership UUID",
+          "membershipDescription": "Choose a listed membership or enter its UUID.",
+          "membershipDescriptionTruncated": "Only the first 200 active memberships are listed; enter another membership UUID if needed.",
+          "role": "Role",
+          "rolePlaceholder": "Select an organization role",
+          "roleDescription": "System and custom organization roles are available.",
+          "noRoles": "No organization roles are available.",
+          "scopeTitle": "Accounting access and expiry",
+          "periodFrom": "Accounting period starts",
+          "periodTo": "Accounting period ends",
+          "validUntil": "Access expires at",
+          "validUntilDescription": "Leave blank for access that remains valid until revoked.",
+          "validation": {
+            "membershipRequired": "Enter a valid membership UUID.",
+            "roleRequired": "Select a valid role.",
+            "dateInvalid": "Enter a valid date and time.",
+            "periodOrder": "The period end must be on or after the period start."
+          }
+        }
+      }
+    },
+    "accessControl": {
+      "description": "Manage platform roles, permissions, and role assignments.",
+      "loading": "Loading access control…",
+      "loadingDescription": "Preparing role and permission resources.",
+      "rolePermissions": {
+        "title": "Role permissions",
+        "titleWithRole": "Permissions · <role>{roleName}</role>",
+        "backToRoles": "Back to roles",
+        "description": "Review and manage the permissions assigned to this role.",
+        "loading": "Loading role permissions…",
+        "loadingDescription": "Retrieving the role, permission catalogue, and associated permissions.",
+        "manage": "Manage role permissions",
+        "searchPlaceholder": "Search permission code or description",
+        "emptyTitle": "No permissions assigned",
+        "emptyDescription": "Change the search or add permissions to this role.",
+        "unknownScope": "Unknown scope",
+        "unknownPermissionDescription": "This code is not present in the permission catalog.",
+        "systemRoleNotice": "System role identity is fixed, but platform administrators can edit its label and assigned permissions.",
+        "assignedCount": "Assigned permissions: {count}",
+        "addPermissions": "Add permissions",
+        "addDialogTitle": "Add permissions to this role",
+        "addDialogDescription": "Select one or more permissions from the catalog.",
+        "addSearchPlaceholder": "Search permission code or description",
+        "addDialogEmpty": "No available permissions match your search.",
+        "selectPermission": "Select permission {code}",
+        "addSelected": "Add selected ({count})",
+        "removeSelected": "Remove selected ({count})",
+        "removeDialogTitle": "Remove selected permissions?",
+        "removeDialogDescription": "This will remove {count} permission(s) from this role.",
+        "removeConfirm": "Remove permissions",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "columns": {
+          "code": "Code",
+          "scopeKind": "Access level",
+          "description": "Description"
+        }
+      },
+      "resources": {
+        "permissions": {
+          "singular": "Permission",
+          "actions": {
+            "edit": "Edit",
+            "delete": "Delete",
+            "cancel": "Cancel",
+            "retry": "Retry"
+          },
+          "detail": {
+            "loading": "Loading permission",
+            "loadingDescription": "Retrieving the latest permission details.",
+            "loadError": "Could not load this permission.",
+            "notFound": "Permission not found",
+            "identity": "Permission details",
+            "code": "Code",
+            "scopeKind": "Access level",
+            "description": "Description",
+            "deleteTitle": "Delete permission?",
+            "deleteDescription": "This will permanently delete permission {code}. Permissions assigned to a role cannot be deleted."
+          },
+          "form": {
+            "missingId": "A permission code is required.",
+            "loading": "Loading permission",
+            "editDescription": "Only the description can be changed after a permission is created.",
+            "loadError": "Could not load this permission.",
+            "createTitle": "Create permission",
+            "editTitle": "Edit permission",
+            "createDescription": "Choose an access level, resource, and action. The permission code is assembled for you.",
+            "sections": {
+              "definition": "Permission definition",
+              "description": "Access description"
+            },
+            "fields": {
+              "code": "Permission code",
+              "scopeKind": "Access level",
+              "description": "Description",
+              "resource": "Resource / entity",
+              "action": "Action",
+              "selectScope": "Choose an access level",
+              "selectResource": "Choose a resource",
+              "selectAction": "Choose an action",
+              "customOption": "Enter a custom value",
+              "customResource": "e.g. invoices",
+              "customAction": "e.g. export",
+              "codePreview": "Choose a level, resource, and action"
+            },
+            "help": {
+              "open": "Open field help",
+              "code": "This code is assembled from your selections and cannot be edited directly.",
+              "immutableCode": "The permission code cannot be changed.",
+              "scopeKind": "Choose this first. Platform permissions use the fixed platform namespace; organization permissions use the selected resource.",
+              "description": "Explain what this permission allows.",
+              "resource": "Choose an existing organization resource or enter one manually using lowercase letters and underscores.",
+              "platformResource": "The platform level reserves the first code segment as platform.",
+              "action": "Choose a known action or enter another one. The description below records its exact capability.",
+              "actionScope": "The {action} action applies only to {resource} at the {scope} level. Describe its exact effect below."
+            },
+            "validation": {
+              "codeRequired": "Enter a permission code.",
+              "codeFormat": "The generated code must have exactly two segments and be no longer than 80 characters.",
+              "scopeRequired": "Choose an access level.",
+              "resourceRequired": "Choose or enter a resource.",
+              "actionRequired": "Choose or enter an action.",
+              "segmentFormat": "Use lowercase letters and underscores without spaces or dots.",
+              "platformScopeMismatch": "Use the platform access level for the platform namespace.",
+              "descriptionMin": "Use at least 3 characters.",
+              "descriptionMax": "Use no more than 500 characters."
+            },
+            "actions": {
+              "cancel": "Cancel",
+              "saving": "Saving…",
+              "save": "Save changes",
+              "create": "Create permission"
+            }
+          }
+        },
+        "roles": {
+          "singular": "Role",
+          "actions": {
+            "edit": "Edit",
+            "delete": "Delete",
+            "cancel": "Cancel"
+          },
+          "detail": {
+            "loading": "Loading role",
+            "loadingDescription": "Retrieving role details and assigned permissions.",
+            "loadError": "Could not load this role.",
+            "notFound": "Role not found",
+            "retry": "Retry",
+            "identity": "Role details",
+            "code": "Code",
+            "label": "Name",
+            "scopeKind": "Access level",
+            "type": "Role type",
+            "id": "Role ID",
+            "organizationId": "Organization ID",
+            "ownerOrganization": "Owning organization",
+            "organizationUnavailable": "Organization unavailable",
+            "systemRole": "System role",
+            "customRole": "Custom role",
+            "global": "Global",
+            "createdAt": "Created",
+            "permissions": "Assigned permissions",
+            "permissionCount": "{count} permissions",
+            "loadingPermissions": "Loading assigned permissions…",
+            "noPermissions": "No permissions are assigned to this role.",
+            "systemRoleNotice": "System role identity fields cannot be changed and system roles cannot be deleted. Platform administrators can edit the label and permissions.",
+            "managePermissions": "Manage permissions",
+            "deleteTitle": "Delete role?",
+            "deleteDescription": "This will permanently delete the custom role {label}."
+          },
+          "form": {
+            "missingId": "A role ID is required.",
+            "loading": "Loading role",
+            "editDescription": "Only the name can be changed after a role is created.",
+            "loadError": "Could not load this role.",
+            "permissionDenied": "You do not have permission to manage roles.",
+            "systemRoleOnly": "This role belongs to an organization. Its label can only be changed by that organization.",
+            "createTitle": "Create role",
+            "editTitle": "Edit role",
+            "createDescription": "Create a system or organization role and assign its permissions separately.",
+            "sections": {
+              "identity": "Identity",
+              "configuration": "Configuration"
+            },
+            "fields": {
+              "code": "Role code",
+              "label": "Name",
+              "scopeKind": "Access level",
+              "isSystem": "System role",
+              "organizationId": "Organization ID"
+            },
+            "help": {
+              "open": "Open field help",
+              "code": "Use lowercase letters and underscores, for example finance_manager.",
+              "immutableCode": "The role code cannot be changed.",
+              "label": "Enter a clear name for this role.",
+              "scopeKind": "Custom roles belong to an organization.",
+              "isSystem": "System roles are managed by the platform and do not belong to an organization.",
+              "organizationId": "Enter the UUID of the organization that owns this role.",
+              "immutableOrganization": "The owning organization cannot be changed."
+            },
+            "validation": {
+              "labelMin": "Use at least 2 characters.",
+              "labelMax": "Use no more than 120 characters.",
+              "codeRequired": "Enter a role code.",
+              "codeFormat": "Use lowercase letters and underscores (up to 60 characters).",
+              "organizationId": "Enter a valid organization UUID."
+            },
+            "actions": {
+              "cancel": "Cancel",
+              "saving": "Saving…",
+              "save": "Save changes",
+              "create": "Create role"
+            }
+          }
+        },
+        "grants": {
+          "singular": "Role assignment",
+          "detail": {
+            "loading": "Loading role assignment",
+            "loadingDescription": "Retrieving assignment and audit details.",
+            "loadError": "Could not load this role assignment.",
+            "notFound": "Role assignment not found",
+            "retry": "Retry",
+            "identity": "Assignment details",
+            "user": "User",
+            "email": "Email",
+            "id": "ID",
+            "role": "Role",
+            "roleCode": "Role code",
+            "reason": "Reason",
+            "audit": "Audit history",
+            "grantedBy": "Granted by",
+            "grantedAt": "Granted at",
+            "revokedAt": "Revoked at",
+            "revokedBy": "Revoked by",
+            "notRevoked": "Not revoked",
+            "revocationReasonAudit": "The revocation reason is retained in the audit event.",
+            "revoke": "Revoke access"
+          },
+          "form": {
+            "editUnavailable": "This role assignment cannot be edited; use the revoke action.",
+            "missingId": "A role assignment ID is required.",
+            "loading": "Loading role assignment",
+            "loadError": "Could not load this role assignment.",
+            "alreadyRevoked": "This role assignment has already been revoked.",
+            "createTitle": "Grant platform role",
+            "createDescription": "Assign an active user a platform role and record the reason.",
+            "sections": {
+              "principal": "User",
+              "access": "Role",
+              "audit": "Reason and audit"
+            },
+            "revokeTitle": "Revoke platform role",
+            "revokeDescription": "Enter a reason to revoke this active role assignment.",
+            "usersLoadError": "Could not load users.",
+            "loadingUsers": "Loading active users…",
+            "loadingRoles": "Loading platform roles…",
+            "noPlatformRoles": "No platform roles are available.",
+            "noEligibleUsers": "No active users without an existing role are available.",
+            "noContact": "No contact details",
+            "retry": "Retry",
+            "fields": {
+              "userSearch": "Find an active user",
+              "userSearchPlaceholder": "Search by name, email or phone",
+              "user": "User",
+              "selectUser": "Select a user",
+              "selectedUserLoading": "Loading selected user…",
+              "role": "Platform role",
+              "selectRole": "Select a role",
+              "reason": "Reason for granting access",
+              "revocationReason": "Reason for revocation"
+            },
+            "help": {
+              "open": "Open field help",
+              "userSearch": "Search results include active user accounts only.",
+              "user": "Choose an active account without an existing role.",
+              "role": "Only system roles with platform access are available.",
+              "grantReason": "This reason is recorded for the grant audit.",
+              "revokeReason": "This reason is recorded for the revocation audit."
+            },
+            "validation": {
+              "userRequired": "Select a valid user.",
+              "userHasRole": "This user already has a platform or organization role.",
+              "roleRequired": "Select a valid platform role.",
+              "reasonMin": "Enter a reason of at least 5 characters.",
+              "reasonMax": "Use no more than 500 characters."
+            },
+            "actions": {
+              "cancel": "Cancel",
+              "saving": "Saving…",
+              "create": "Grant role",
+              "revoke": "Revoke access"
+            }
+          }
+        }
+      },
+      "tables": {
+        "permissions": {
+          "searchPlaceholder": "Search permission code or description",
+          "emptyTitle": "No permissions found",
+          "emptyDescription": "Change the search or clear the scope filter.",
+          "columns": {
+            "code": "Code",
+            "scopeKind": "Access level",
+            "description": "Description",
+            "actions": "Actions"
+          },
+          "filters": {
+            "scopeKind": "Access level",
+            "search": "Search"
+          },
+          "values": {
+            "organization": "Organization",
+            "platform": "Platform"
+          },
+          "pagination": {
+            "limit": "Rows per page",
+            "page": "Page {current}"
+          },
+          "currentPageCount": "{count, plural, =0 {No permissions on this page} =1 {1 permission on this page} other {# permissions on this page}}",
+          "actions": {
+            "viewDetails": "View details",
+            "create": "Create permission",
+            "refresh": "Refresh",
+            "refreshing": "Refreshing…",
+            "retry": "Retry"
+          }
+        },
+        "roles": {
+          "searchPlaceholder": "Search roles by name or code",
+          "emptyTitle": "No roles found",
+          "emptyDescription": "Change the search or clear the filters.",
+          "columns": {
+            "id": "Role ID",
+            "code": "Code",
+            "label": "Role",
+            "scopeKind": "Access level",
+            "isSystem": "Type",
+            "organizationId": "Organization",
+            "createdAt": "Created",
+            "actions": "Actions"
+          },
+          "filters": {
+            "scopeKind": "Access level",
+            "isSystem": "Role type",
+            "search": "Search"
+          },
+          "values": {
+            "organization": "Organization",
+            "platform": "Platform",
+            "system": "System",
+            "custom": "Custom",
+            "global": "Global"
+          },
+          "actions": {
+            "viewDetails": "View details",
+            "viewPermissions": "View all permissions",
+            "create": "Create role",
+            "refresh": "Refresh",
+            "refreshing": "Refreshing…",
+            "retry": "Retry"
+          },
+          "pagination": {
+            "limit": "Rows per page",
+            "page": "Page {current}"
+          },
+          "currentPageCount": "{count, plural, =0 {No roles on this page} =1 {1 role on this page} other {# roles on this page}}"
+        },
+        "grants": {
+          "searchPlaceholder": "Search users, roles, or reasons",
+          "emptyTitle": "No role assignments found",
+          "emptyDescription": "Change the search or clear the status filter.",
+          "columns": {
+            "id": "Assignment ID",
+            "user": "User",
+            "role": "Assigned role",
+            "status": "Status",
+            "reason": "Reason",
+            "grantedById": "Grantor ID",
+            "grantedBy": "Granted by",
+            "grantedAt": "Granted",
+            "revokedAt": "Revoked",
+            "revokedByName": "Revoked by",
+            "actions": "Actions"
+          },
+          "filters": {
+            "status": "Assignment status",
+            "search": "Search"
+          },
+          "values": {
+            "active": "Active",
+            "revoked": "Revoked",
+            "emailUnavailable": "Email unavailable"
+          },
+          "pagination": {
+            "limit": "Rows per page",
+            "page": "Page {current}"
+          },
+          "currentPageCount": "{count, plural, =0 {No assignments on this page} =1 {1 assignment on this page} other {# assignments on this page}}",
+          "actions": {
+            "viewDetails": "View details",
+            "create": "Grant role",
+            "refresh": "Refresh",
+            "refreshing": "Refreshing…",
+            "retry": "Retry"
+          }
+        }
+      }
+    },
+    "reference": {
+      "overlay": {
+        "viewTitle": "Details · {resource}",
+        "editTitle": "Edit · {resource}",
+        "createTitle": "New · {resource}",
+        "viewDescription": "Identifier: {id}",
+        "creationUnavailable": "This resource cannot be created from this page.",
+        "notRegistered": {
+          "title": "Resource not registered",
+          "description": "The resource \"{resource}\" is not yet connected to the overlay. Register it in the registry to enable details and forms."
+        },
+        "details": {
+          "loading": "Loading resource…",
+          "loadingDescription": "Fetching the latest information.",
+          "loadError": "This resource could not be loaded.",
+          "notFound": "Resource not found",
+          "retry": "Retry",
+          "edit": "Edit",
+          "delete": "Delete",
+          "cancel": "Cancel",
+          "deleteTitle": "Delete this resource?",
+          "deleteDescription": "This action cannot be undone.",
+          "parentAuthority": "Parent tax authority",
+          "yes": "Yes",
+          "no": "No",
+          "sections": {
+            "identity": "Identity",
+            "configuration": "Configuration",
+            "validation": "Validation",
+            "contact": "Contact",
+            "location": "Location",
+            "pair": "Currency pair",
+            "source": "Source and audit"
+          }
+        },
+        "image": {
+          "upload": "Upload image",
+          "remove": "Remove image",
+          "replace": "Replace image",
+          "retry": "Retry",
+          "cancel": "Cancel upload",
+          "help": "Choose an image; it will be uploaded to this resource's storage.",
+          "cleanupError": "The temporary image could not be deleted. Retry before closing the form.",
+          "cleanupWarning": "The resource was saved, but its previous image could not be deleted."
+        },
+        "help": {
+          "open": "Field help"
+        }
+      },
+      "accountingCategories": {
+        "singular": "Accounting category",
+        "page": {
+          "eyebrow": "Platform accounting",
+          "title": "Accounting categories",
+          "description": "Manage shared system accounting categories.",
+          "loading": "Loading accounting categories…",
+          "currentPageCount": "{count, plural, =0 {No categories on this page} =1 {1 category on this page} other {# categories on this page}}"
+        },
+        "table": {
+          "label": "Category",
+          "code": "Code",
+          "kind": "Kind",
+          "scope": "Scope",
+          "organization": "Organization",
+          "status": "Status",
+          "createdAt": "Created",
+          "searchPlaceholder": "Search categories…",
+          "emptyTitle": "No accounting categories",
+          "emptyDescription": "Create a system category to get started.",
+          "emptySearchTitle": "No results",
+          "emptySearchDescription": "No categories match your search."
+        },
+        "scopes": {
+          "system": "System",
+          "organization": "Organization"
+        },
+        "kinds": {
+          "income": "Income",
+          "expense": "Expense"
+        },
+        "values": {
+          "enabled": "Active",
+          "disabled": "Inactive"
+        },
+        "filters": {
+          "kind": "Kind",
+          "scope": "Scope",
+          "isActive": "Status"
+        },
+        "actions": {
+          "create": "New category",
+          "viewDetails": "View details",
+          "edit": "Edit",
+          "delete": "Delete",
+          "cancel": "Cancel",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "retry": "Retry",
+          "save": "Save",
+          "saving": "Saving…"
+        },
+        "form": {
+          "createTitle": "New accounting category",
+          "createDescription": "Create a system category shared with all organizations.",
+          "editTitle": "Edit accounting category",
+          "editDescription": "Update the category label or status.",
+          "kind": "Kind",
+          "selectKind": "Select a kind",
+          "code": "Technical code",
+          "label": "Label",
+          "isActive": "Category is active",
+          "isActiveDescription": "Active categories can be selected for new accounting entries.",
+          "help": {
+            "open": "Field help",
+            "kind": "Choose whether this category records income or expense.",
+            "code": "Use a stable lowercase code with letters, numbers, and underscores. It cannot be changed after creation.",
+            "label": "Enter the name accounting users will see when assigning this category."
+          },
+          "submit": "Create category",
+          "submitError": "The category could not be created.",
+          "updateError": "The category could not be updated."
+        },
+        "detail": {
+          "loading": "Loading category…",
+          "loadingDescription": "Retrieving the latest category information.",
+          "loadError": "The accounting category could not be loaded.",
+          "notFound": "Accounting category not found",
+          "sections": {
+            "identity": "Identity",
+            "scope": "Scope and status"
+          },
+          "systemProtected": "System categories cannot be deleted."
+        },
+        "delete": {
+          "title": "Delete category",
+          "description": "Delete “{label}”? This action cannot be undone."
+        },
+        "pagination": {
+          "limit": "Items per page",
+          "page": "Page {current}"
+        },
+        "validation": {
+          "required": "This field is required.",
+          "codeFormat": "Use lowercase letters, numbers, and underscores.",
+          "invalidForm": "Check the entered values."
+        }
+      },
+      "taxAuthorities": {
+        "singular": "Tax authority",
+        "overlayForm": {
+          "sections": {
+            "identity": "Authority identity"
+          },
+          "help": {
+            "country": "The country determines the jurisdiction this authority belongs to.",
+            "code": "Unique lowercase technical key using letters, numbers, or underscores.",
+            "kind": "Classifies the authority for tax rules and processing.",
+            "name": "Official name shown in forms and selectors.",
+            "website": "HTTPS address of the authority's official website."
+          }
+        },
+        "page": {
+          "eyebrow": "Reference data",
+          "title": "Tax authorities",
+          "description": "Manage tax authorities and their country associations.",
+          "loading": "Loading tax administration…",
+          "currentPageCount": "{count, plural, =0 {0 tax authorities} =1 {1 tax authority on this page} other {# tax authorities on this page}}"
+        },
+        "table": {
+          "authority": "Administration",
+          "logo": "Logo",
+          "noLogo": "No logo configured",
+          "code": "Code",
+          "country": "Country",
+          "kind": "Type",
+          "createdAt": "Created",
+          "actions": "Actions",
+          "searchPlaceholder": "Search tax administrations…",
+          "emptyTitle": "No tax administrations",
+          "emptyDescription": "Create your first tax administration to get started.",
+          "emptySearchTitle": "No results",
+          "emptySearchDescription": "No tax administration matches your search."
+        },
+        "validation": {
+          "httpsUrl": "Enter a valid HTTPS URL or leave the field empty.",
+          "required": "This field is required.",
+          "codeFormat": "Use lowercase letters, numbers, and underscores only.",
+          "invalidForm": "Check the entered values."
+        },
+        "kinds": {
+          "tax": "Tax",
+          "customs": "Customs",
+          "social_security": "Social security",
+          "treasury": "Treasury",
+          "other": "Other"
+        },
+        "filters": {
+          "search": "Search",
+          "kind": "Type",
+          "country": "Country"
+        },
+        "actions": {
+          "create": "New administration",
+          "viewDetails": "View details",
+          "viewCentres": "View tax centres",
+          "edit": "Edit",
+          "delete": "Delete",
+          "cancel": "Cancel",
+          "back": "Back to tax authorities",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "creating": "Creating…",
+          "saving": "Saving…",
+          "retry": "Retry"
+        },
+        "form": {
+          "createTitle": "New tax administration",
+          "createDescription": "Add a tax administration and associate it with a country.",
+          "editTitle": "Edit tax administration",
+          "editDescription": "Update this tax administration’s information.",
+          "country": "Country",
+          "selectCountry": "Select a country",
+          "loadingCountries": "Loading countries…",
+          "noCountries": "Enable at least one country before creating a tax administration.",
+          "logoUrl": "Logo",
+          "websiteUrl": "Official website",
+          "submit": "Create administration",
+          "submitError": "The tax administration could not be created.",
+          "updateError": "The tax administration could not be updated."
+        },
+        "delete": {
+          "title": "Delete tax administration",
+          "description": "Do you really want to delete {name}? This action cannot be undone."
+        },
+        "pagination": {
+          "limit": "Items per page",
+          "page": "Page {current}"
+        },
+        "detail": {
+          "loading": "Loading tax authority…",
+          "loadingDescription": "Retrieving this authority’s information.",
+          "loadError": "The tax authority could not be loaded.",
+          "notFound": "Tax authority not found",
+          "noLogo": "No logo provided"
+        }
+      },
+      "taxCentres": {
+        "singular": "Tax centre",
+        "overlayForm": {
+          "missingAuthority": "Open this form from a tax authority to assign the centre.",
+          "loadingAuthority": "Loading tax authority…",
+          "loadingAuthorityDescription": "Checking the centre's parent association.",
+          "authorityLoadError": "The parent tax authority could not be loaded.",
+          "parentAuthority": "Parent tax authority",
+          "sections": {
+            "identity": "Centre information"
+          },
+          "fields": {
+            "code": "Centre code",
+            "name": "Centre name",
+            "category": "Category",
+            "city": "City",
+            "isActive": "Centre is active"
+          },
+          "help": {
+            "code": "Unique technical code within this authority. It cannot be changed after creation.",
+            "name": "Name shown to users when selecting the centre.",
+            "category": "Centre type or specialisation, if applicable.",
+            "city": "City where the centre is located.",
+            "isActive": "Inactive centres remain recorded but should no longer be offered."
+          },
+          "validation": {
+            "invalidForm": "Check the form fields and try again."
+          },
+          "save": "Save",
+          "saving": "Saving…",
+          "submitError": "The tax centre could not be saved."
+        },
+        "page": {
+          "eyebrow": "Reference data",
+          "title": "Tax centres",
+          "description": "Select a tax authority to view its assigned centres.",
+          "loadingAuthorities": "Loading tax authorities…",
+          "loading": "Loading tax centres…",
+          "openingCentre": "Opening the first tax centre…",
+          "authorityDescription": "Centres assigned to this tax authority.",
+          "resultCount": "{count, plural, =0 {No tax centres} =1 {1 tax centre} other {# tax centres}}",
+          "noAuthoritiesTitle": "No tax authorities",
+          "noAuthoritiesDescription": "Create a tax authority before assigning tax centres to it.",
+          "selectTitle": "Select a tax authority",
+          "selectDescription": "Choose an authority in the Reference data sub-navigation to view its tax centres."
+        },
+        "sidebar": {
+          "title": "Tax authorities",
+          "search": "Search tax authorities…",
+          "loading": "Loading tax authorities…",
+          "empty": "No tax authorities found.",
+          "error": "Tax authorities could not be loaded.",
+          "retry": "Try again",
+          "loadMore": "Load more tax authorities",
+          "addAuthority": "Add a tax authority",
+          "centresLoading": "Loading centres…",
+          "centresEmpty": "This authority has no centres."
+        },
+        "empty": {
+          "title": "No tax centres",
+          "description": "This authority does not have any tax centres yet.",
+          "searchTitle": "No results",
+          "searchDescription": "No tax centres match this search."
+        },
+        "table": {
+          "authority": "Tax authority",
+          "code": "Code",
+          "name": "Name",
+          "category": "Category",
+          "city": "City",
+          "status": "Status",
+          "actions": "Actions",
+          "notProvided": "Not provided",
+          "searchPlaceholder": "Search tax centres…"
+        },
+        "detail": {
+          "loadingName": "Loading tax centre…",
+          "loadError": "The tax centre could not be loaded.",
+          "notFound": "Tax centre not found",
+          "loading": "Loading tax centre…",
+          "loadingDescription": "Retrieving this centre’s information."
+        },
+        "validation": {
+          "required": "This field is required.",
+          "invalidForm": "Check the entered values."
+        },
+        "form": {
+          "createTitle": "Add a tax centre",
+          "createDescription": "Enter the centre to assign to this tax authority.",
+          "editTitle": "Edit tax centre",
+          "editDescription": "Update this tax centre’s information."
+        },
+        "delete": {
+          "title": "Delete this tax centre?",
+          "description": "The centre “{name}” will be deleted. It cannot be deleted while assigned to an organization."
+        },
+        "values": {
+          "active": "Active",
+          "inactive": "Inactive"
+        },
+        "actions": {
+          "addAuthority": "Add a tax authority",
+          "add": "Add a centre",
+          "viewDetails": "View centre details",
+          "create": "Create centre",
+          "creating": "Creating…",
+          "edit": "Edit",
+          "saving": "Saving…",
+          "cancel": "Cancel",
+          "delete": "Delete",
+          "createError": "The tax centre could not be created.",
+          "updateError": "The tax centre could not be updated.",
+          "retry": "Try again",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "backToLanding": "Back to authority selection"
+        }
+      },
+      "exchangeRates": {
+        "singular": "Exchange rate",
+        "page": {
+          "eyebrow": "Reference data",
+          "title": "Exchange rates",
+          "description": "Review historical rates and filter them by currency pair, period, or source.",
+          "currentPageCount": "{count, plural, =0 {No rates on this page} =1 {1 rate on this page} other {# rates on this page}}",
+          "loadingRates": "Loading exchange rates…"
+        },
+        "table": {
+          "baseCurrency": "Base currency",
+          "quoteCurrency": "Quote currency",
+          "baseCurrencyTooltip": "Base currency: {code}",
+          "quoteCurrencyTooltip": "Quote currency: {code}",
+          "rate": "Rate",
+          "rateDate": "Effective date",
+          "source": "Source",
+          "sourceReference": "Source reference",
+          "fixed": "Parity",
+          "recordedBy": "Recorded by",
+          "recordedAt": "Recorded at",
+          "actions": "Actions"
+        },
+        "filters": {
+          "baseCurrency": "Base currency",
+          "quoteCurrency": "Quote currency",
+          "currencyPlaceholder": "e.g. EUR",
+          "dateFrom": "Effective from",
+          "dateTo": "Effective through",
+          "source": "Source",
+          "allSources": "All sources",
+          "clearDates": "Clear dates"
+        },
+        "sources": {
+          "fixed_parity": "Fixed parity",
+          "central_bank": "Central bank",
+          "provider": "Provider",
+          "manual": "Manual entry"
+        },
+        "values": {
+          "fixed": "Fixed",
+          "variable": "Variable",
+          "notProvided": "Not provided",
+          "automated": "Automated",
+          "userUnavailable": "User unavailable"
+        },
+        "actions": {
+          "viewDetails": "View rate details",
+          "applyFilters": "Apply filters",
+          "resetFilters": "Reset",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "retry": "Retry"
+        },
+        "validation": {
+          "invalidCurrencyCode": "Enter a three-letter ISO 4217 currency code.",
+          "invalidDateRange": "The start date must be on or before the end date."
+        },
+        "empty": {
+          "title": "No exchange rates",
+          "description": "No rates match the selected filters."
+        },
+        "pagination": {
+          "limit": "Rows per page",
+          "page": "Page {current}"
+        },
+        "convert": {
+          "title": "Quick conversion",
+          "description": "Convert an amount between two currencies using the rate applicable on the selected date.",
+          "from": "Source currency",
+          "to": "Target currency",
+          "amount": "Amount",
+          "date": "Reference date",
+          "useSpecificDate": "Use a specific date",
+          "swap": "Swap currencies",
+          "submit": "Convert",
+          "converting": "Converting…",
+          "reset": "New conversion",
+          "result": {
+            "converted": "Converted amount",
+            "rate": "Applied rate",
+            "rateDate": "Rate date",
+            "source": "Source",
+            "fixedParity": "Fixed parity",
+            "automated": "Automatic",
+            "yes": "Yes"
+          },
+          "errors": {
+            "sameCurrency": "Source and target currencies must be different.",
+            "noCurrencies": "No enabled currencies are available for conversion.",
+            "invalidAmount": "Enter an amount greater than zero.",
+            "noRate": "No rate is available for this pair and date.",
+            "noPairAvailable": "No conversion is available for this currency pair. Please choose a different combination.",
+            "noPairsConfigured": "No exchange rate is configured in the system yet. Contact an administrator.",
+            "fxRequired": "Your subscription does not include currency conversion.",
+            "serviceUnavailable": "The conversion service is temporarily unavailable. Please try again later."
+          },
+          "pairsLoading": "Loading available currency pairs…"
+        },
+        "detail": {
+          "loading": "Loading exchange rate…",
+          "loadingDescription": "Retrieving the selected record.",
+          "loadError": "The exchange rate could not be loaded.",
+          "notFound": "Exchange rate not found",
+          "pairSection": "Pair and value",
+          "sourceSection": "Source and traceability",
+          "currencyNameLoading": "Loading currency name…",
+          "currencyNameUnavailable": "Currency name is unavailable."
+        }
+      },
+      "currencies": {
+        "singular": "Currency",
+        "overlayForm": {
+          "sections": {
+            "identity": "Currency identity",
+            "configuration": "Precision and availability"
+          },
+          "fields": {
+            "code": "ISO 4217 code",
+            "name": "Currency name",
+            "minorUnit": "Decimal places",
+            "isEnabled": "Currency is available"
+          },
+          "help": {
+            "code": "Three-letter ISO code. It is permanent after creation.",
+            "name": "Name displayed in selectors and monetary amounts.",
+            "minorUnit": "Number of digits kept after the decimal point for this currency.",
+            "isEnabled": "Disabled currencies remain in history but are no longer offered."
+          },
+          "validation": {
+            "invalid": "Check the code, name, and decimal places."
+          },
+          "save": "Save",
+          "saving": "Saving…",
+          "submitError": "The currency could not be saved."
+        },
+        "page": {
+          "eyebrow": "Reference data",
+          "title": "Currencies",
+          "description": "Manage active ISO 4217 currencies on the platform.",
+          "currentPageCount": "{count, plural, =0 {0 currencies} =1 {1 currency on this page} other {# currencies on this page}}"
+        },
+        "table": {
+          "code": "Code",
+          "name": "Name",
+          "namePlaceholder": "Currency name",
+          "minorUnit": "Decimal places",
+          "enabled": "Status",
+          "createdAt": "Created",
+          "updatedAt": "Updated",
+          "actions": "Actions",
+          "searchPlaceholder": "Search currencies…",
+          "emptyTitle": "No currencies",
+          "emptyDescription": "No currencies match the applied filters."
+        },
+        "filters": {
+          "enabled": "Status",
+          "search": "Search"
+        },
+        "values": {
+          "enabled": "Enabled",
+          "disabled": "Disabled"
+        },
+        "actions": {
+          "create": "New currency",
+          "viewDetails": "View details",
+          "viewExchangeRatesAsBase": "View rates as base currency",
+          "viewExchangeRatesAsQuote": "View rates as quote currency",
+          "edit": "Edit",
+          "enable": "Enable",
+          "disable": "Disable",
+          "delete": "Delete",
+          "cancel": "Cancel",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "retry": "Retry"
+        },
+        "form": {
+          "editTitle": "Edit currency",
+          "editDescription": "Update this currency's name, decimal places, or status."
+        },
+        "delete": {
+          "title": "Delete currency",
+          "description": "Are you sure you want to delete the {code} currency? This action cannot be undone."
+        },
+        "pagination": {
+          "limit": "Per page",
+          "page": "Page {current}"
+        },
+        "detail": {
+          "loading": "Loading currency…",
+          "loadingDescription": "Retrieving this currency’s information.",
+          "loadError": "The currency could not be loaded.",
+          "notFound": "Currency not found",
+          "relatedResources": "Related exchange rates",
+          "baseExchangeRates": "Rates where this currency is the base",
+          "quoteExchangeRates": "Rates where this currency is the quote"
+        }
+      },
+      "locales": {
+        "singular": "Locale",
+        "overlayForm": {
+          "help": {
+            "code": "Lowercase ISO 639 language code; it cannot be changed after creation.",
+            "name": "Name shown to users in their language preferences.",
+            "isRtl": "Enable this for languages written from right to left.",
+            "isEnabled": "Disabled languages are no longer offered to new accounts."
+          },
+          "sections": {
+            "identity": "Language identity",
+            "configuration": "Display and availability"
+          }
+        },
+        "page": {
+          "eyebrow": "Reference data",
+          "title": "Languages",
+          "description": "Manage the languages available across the platform.",
+          "currentPageCount": "{count, plural, =0 {0 languages} =1 {1 language on this page} other {# languages on this page}}"
+        },
+        "table": {
+          "code": "ISO code",
+          "name": "Language",
+          "logoUrl": "Logo",
+          "direction": "Text direction",
+          "enabled": "Availability",
+          "actions": "Actions",
+          "searchPlaceholder": "Search languages by name or code…",
+          "emptyTitle": "No languages to display",
+          "emptyDescription": "Add a language or adjust the applied filters."
+        },
+        "filters": {
+          "search": "Search",
+          "enabled": "Availability",
+          "direction": "Text direction"
+        },
+        "values": {
+          "enabled": "Enabled",
+          "disabled": "Disabled",
+          "rtl": "Right to left",
+          "ltr": "Left to right"
+        },
+        "actions": {
+          "create": "Add language",
+          "viewDetails": "View details",
+          "edit": "Edit",
+          "delete": "Delete",
+          "enable": "Enable",
+          "disable": "Disable",
+          "save": "Save",
+          "saving": "Saving…",
+          "cancel": "Cancel",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "back": "Back to languages",
+          "retry": "Retry"
+        },
+        "form": {
+          "createTitle": "Add a language",
+          "createDescription": "Enter the ISO 639 code, language name, and display settings.",
+          "editTitle": "Edit language",
+          "editDescription": "Update the language name, logo, writing direction, or availability.",
+          "settings": "Display settings",
+          "fields": {
+            "code": "ISO 639 code",
+            "name": "Language name",
+            "logoUrl": "Logo (optional)",
+            "isRtl": "Right-to-left writing",
+            "isEnabled": "Available for new accounts"
+          },
+          "errors": {
+            "code": "Enter a 2- or 3-letter lowercase ISO 639 code.",
+            "name": "Enter a name of at most 100 characters.",
+            "logoUrl": "Choose a valid PNG, JPEG, or WebP image."
+          },
+          "submitError": "The language could not be saved."
+        },
+        "delete": {
+          "title": "Delete language",
+          "description": "Are you sure you want to delete the {code} language? This action cannot be undone."
+        },
+        "pagination": {
+          "limit": "Rows per page",
+          "page": "Page {current}"
+        },
+        "detail": {
+          "loading": "Loading language…",
+          "loadingDescription": "Retrieving this language’s information.",
+          "loadError": "The language could not be loaded.",
+          "notFound": "Language not found",
+          "noLogo": "No logo provided"
+        }
+      },
+      "countries": {
+        "singular": "Country",
+        "page": {
+          "eyebrow": "Reference data",
+          "title": "Countries",
+          "description": "Manage countries, flags, and defaults used across platform workflows.",
+          "currentPageCount": "{count, plural, =0 {0 countries} =1 {1 country on this page} other {# countries on this page}}",
+          "loadingCountries": "Loading countries…"
+        },
+        "table": {
+          "country": "Country",
+          "code": "ISO code",
+          "phonePrefix": "Calling code",
+          "defaultCurrency": "Default currency",
+          "defaultLocale": "Default language",
+          "timezone": "Time zone",
+          "cemac": "CEMAC",
+          "ohada": "OHADA",
+          "enabled": "Availability",
+          "actions": "Actions",
+          "searchPlaceholder": "Search countries by name…",
+          "emptyTitle": "No countries to display",
+          "emptyDescription": "Add a country or adjust the search filters."
+        },
+        "values": {
+          "member": "Member",
+          "notMember": "Not a member",
+          "enabled": "Enabled",
+          "disabled": "Disabled"
+        },
+        "filters": {
+          "search": "Search",
+          "cemac": "CEMAC",
+          "ohada": "OHADA",
+          "enabled": "Availability"
+        },
+        "pagination": {
+          "limit": "Rows",
+          "page": "Page {current}",
+          "previous": "Previous page",
+          "next": "Next page"
+        },
+        "actions": {
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "create": "Add country",
+          "viewDetails": "View details",
+          "viewTaxAuthorities": "View tax authorities",
+          "viewIdentifierSchemes": "View identifier schemes",
+          "edit": "Edit",
+          "delete": "Delete",
+          "enable": "Enable",
+          "disable": "Disable",
+          "save": "Save",
+          "saving": "Saving…",
+          "cancel": "Cancel",
+          "back": "Back to countries",
+          "retry": "Retry"
+        },
+        "form": {
+          "createTitle": "Add a country",
+          "createDescription": "Enter the ISO code, contact details, and reference defaults for this country.",
+          "editTitle": "Edit country",
+          "editDescription": "The ISO code cannot be changed. Other settings can be updated.",
+          "preview": "Country preview",
+          "isoCode": "ISO code",
+          "phonePrefix": "Calling code",
+          "flagForCode": "Flag for {code}",
+          "fields": {
+            "code": "ISO 3166-1 alpha-2 country code",
+            "nameFr": "Name in French",
+            "nameEn": "Name in English",
+            "phonePrefix": "International calling code",
+            "defaultCurrency": "Default currency",
+            "defaultLocale": "Default language",
+            "timezone": "IANA time zone",
+            "logoUrl": "Country flag or logo",
+            "isCemac": "CEMAC member",
+            "isOhada": "OHADA member",
+            "isEnabled": "Available for new accounts"
+          },
+          "sections": {
+            "identity": "Identity",
+            "configuration": "Configuration",
+            "media": "Media",
+            "memberships": "Memberships"
+          },
+          "logoDescription": "Optional. The ISO flag is used when no logo is provided.",
+          "memberships": "Memberships and availability",
+          "selectCurrency": "Choose an enabled currency",
+          "selectLocale": "Choose an enabled language",
+          "loadingCurrencies": "Loading currencies…",
+          "loadingLocales": "Loading languages…",
+          "optionsError": "Available currencies or languages could not be loaded.",
+          "emptyOptions": "No enabled currencies or languages are available.",
+          "retryCurrencies": "Reload currencies",
+          "retryLocales": "Reload languages",
+          "submitError": "The country could not be saved.",
+          "validation": {
+            "codeFormat": "ISO alpha-2 code required: exactly two uppercase letters.",
+            "nameRequired": "Name required.",
+            "phonePrefixFormat": "Expected format: + followed by 1 to 4 digits, for example +237.",
+            "timezoneInvalid": "Invalid IANA time zone (e.g. Africa/Douala).",
+            "urlInvalid": "The uploaded image must be secure.",
+            "code": "Enter two uppercase ISO 3166-1 letters, for example CM.",
+            "nameFr": "Enter a French name (up to 100 characters).",
+            "nameEn": "Enter an English name (up to 100 characters).",
+            "phonePrefix": "Enter an international calling code, for example +237.",
+            "defaultCurrency": "Choose a valid ISO 4217 currency code.",
+            "defaultLocale": "Choose a valid ISO 639 language code.",
+            "timezone": "Enter an IANA time zone (up to 64 characters).",
+            "logoUrl": "Choose a valid image or leave the field empty."
+          },
+          "loadingCountry": "Loading country…",
+          "help": {
+            "open": "Help for this field",
+            "code": "Stable ISO 3166-1 alpha-2 country code, for example CM for Cameroon.",
+            "nameFr": "Official name shown in French-language interfaces.",
+            "nameEn": "Official name shown in English-language interfaces.",
+            "phonePrefix": "The country’s international calling code, without a local phone number.",
+            "defaultCurrency": "Currency preselected for organizations in this country.",
+            "defaultLocale": "Language preselected for users in this country.",
+            "timezone": "IANA time zone used to display local dates and times, for example Africa/Douala.",
+            "logoUrl": "Choose a PNG, JPEG, or WebP image. It will be uploaded to this country's dedicated storage.",
+            "isCemac": "Indicates whether this country belongs to the Central African Economic and Monetary Community.",
+            "isOhada": "Indicates whether this country belongs to the Organization for the Harmonization of Business Law in Africa.",
+            "isEnabled": "Controls whether this country can be selected when creating new organizations."
+          },
+          "image": {
+            "upload": "Upload an image",
+            "remove": "Remove image",
+            "replace": "Replace image",
+            "retry": "Try again",
+            "cancel": "Cancel upload"
+          }
+        },
+        "detail": {
+          "eyebrow": "Country record · {code}",
+          "description": "Reference settings and availability for this country.",
+          "identity": "Identity",
+          "configuration": "Configuration",
+          "relatedResources": "Related reference data",
+          "memberships": "Members",
+          "logo": "Country logo",
+          "noLogo": "No custom logo",
+          "notFound": "This country was not found or is no longer accessible.",
+          "loadingName": "Loading country…",
+          "loadError": "The country record could not be loaded.",
+          "loadingCountry": "Loading country details…",
+          "loadingCountryDescription": "Retrieving the selected country record."
+        },
+        "delete": {
+          "title": "Delete this country?",
+          "description": "Country {code} will be permanently deleted. The server will reject deletion if other data still references it."
+        }
+      },
+      "identifierSchemes": {
+        "singular": "Identifier scheme",
+        "overlayForm": {
+          "sections": {
+            "identity": "Identity and scope",
+            "validation": "Validation rules"
+          },
+          "globalScope": "All countries (global scheme)",
+          "help": {
+            "code": "Stable lowercase technical key; it is immutable after creation.",
+            "country": "Choose a country to scope this scheme, or leave it global.",
+            "label": "Readable identifier name shown in forms.",
+            "kind": "Identifier category used by business rules.",
+            "exampleValue": "Fictitious example only; never enter real personal data.",
+            "formatRegex": "Optional regular expression used to validate entered values.",
+            "formatConfirmed": "Select only after verifying the format with an official source.",
+            "enabled": "Disable the scheme to stop offering it."
+          },
+          "validation": {
+            "label": "Enter a label.",
+            "regex": "Enter a valid regular expression.",
+            "confirmation": "Confirm the format before setting a regular expression.",
+            "exampleValue": "The example value must be 200 characters or fewer.",
+            "country": "Select a valid country."
+          },
+          "submitError": "The identifier scheme could not be saved."
+        },
+        "page": {
+          "eyebrow": "Reference data",
+          "title": "Identifier schemes",
+          "description": "Manage the official identifier types (tax ID, company registry, national ID, social security) used by organizations.",
+          "currentPageCount": "{count, plural, =0 {No schemes} =1 {1 scheme} other {# schemes}} on this page",
+          "loadingSchemes": "Loading schemes…"
+        },
+        "table": {
+          "scheme": "Scheme",
+          "code": "Code",
+          "country": "Country",
+          "kind": "Type",
+          "exampleValue": "Example",
+          "format": "Format",
+          "formatRegex": "Regex",
+          "formatConfirmed": "Format confirmed",
+          "enabled": "Status",
+          "actions": "Actions",
+          "searchPlaceholder": "Search a scheme (label, code)…",
+          "emptyTitle": "No identifier schemes",
+          "emptyDescription": "Create your first scheme to get started.",
+          "emptySearchTitle": "No results",
+          "emptySearchDescription": "No scheme matches your search."
+        },
+        "kinds": {
+          "tax_id": "Tax identifier",
+          "company_registry": "Company registry",
+          "national_id": "National ID",
+          "social_security": "Social security",
+          "other": "Other"
+        },
+        "filters": {
+          "search": "Search",
+          "kind": "Type",
+          "country": "Country",
+          "enabled": "Status"
+        },
+        "values": {
+          "global": "Global",
+          "confirmed": "Confirmed",
+          "unconfirmed": "Unconfirmed",
+          "enabled": "Enabled",
+          "disabled": "Disabled"
+        },
+        "form": {
+          "editTitle": "Edit identifier scheme",
+          "editDescription": "Update the scheme information. Code and country are immutable.",
+          "loadingCountries": "Loading countries…",
+          "label": "Label",
+          "kind": "Identifier type",
+          "exampleValue": "Example value",
+          "formatRegex": "Format regular expression",
+          "formatConfirmed": "Format confirmed by an official source",
+          "enabled": "Scheme enabled",
+          "save": "Save",
+          "saving": "Saving…",
+          "validationLabel": "Enter a label.",
+          "validationRegex": "Enter a valid regular expression.",
+          "validationConfirmation": "Confirm the format before setting a regular expression.",
+          "submitError": "The scheme could not be updated."
+        },
+        "delete": {
+          "title": "Delete identifier scheme",
+          "description": "This action is permanent and will delete the scheme “{code}”. If referenced by organizations or third parties, deletion will fail."
+        },
+        "actions": {
+          "create": "New scheme",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "retry": "Retry",
+          "viewDetails": "View",
+          "edit": "Edit",
+          "enable": "Enable",
+          "disable": "Disable",
+          "confirmFormat": "Confirm format",
+          "unconfirmFormat": "Unconfirm format",
+          "delete": "Delete",
+          "cancel": "Cancel"
+        },
+        "validation": {
+          "invalidRegex": "Invalid regex (does not compile)",
+          "invalidCountryCode": "Invalid country code (2 uppercase letters)"
+        },
+        "pagination": {
+          "limit": "Items per page",
+          "page": "Page {current}"
+        },
+        "detail": {
+          "loading": "Loading identifier scheme…",
+          "loadingDescription": "Retrieving this scheme’s information.",
+          "loadError": "The identifier scheme could not be loaded.",
+          "notFound": "Identifier scheme not found"
+        }
+      },
+      "accountPlans": {
+        "singular": "Accounting plan",
+        "page": {
+          "eyebrow": "Platform accounting",
+          "title": "Accounting plans",
+          "description": "Manage global accounting plans and their independent validation lifecycle.",
+          "loading": "Loading accounting plans…",
+          "currentPageCount": "{count, plural, =0 {No plans on this page} =1 {1 plan on this page} other {# plans on this page}}"
+        },
+        "table": {
+          "name": "Accounting plan",
+          "country": "Country",
+          "status": "Status",
+          "createdAt": "Created",
+          "searchPlaceholder": "Search plans…",
+          "emptyTitle": "No accounting plans",
+          "emptyDescription": "Create a draft to get started.",
+          "emptySearchTitle": "No results",
+          "emptySearchDescription": "No plan matches these filters."
+        },
+        "filters": {
+          "status": "Status",
+          "allStatuses": "All statuses"
+        },
+        "statuses": {
+          "draft": "Draft",
+          "validated": "Validated",
+          "retired": "Retired"
+        },
+        "actions": {
+          "create": "New plan",
+          "edit": "Edit",
+          "delete": "Delete",
+          "validate": "Validate",
+          "cancel": "Cancel",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "retry": "Retry",
+          "save": "Save",
+          "saving": "Saving…"
+        },
+        "form": {
+          "code": "Code",
+          "version": "Version",
+          "name": "Name",
+          "country": "Country",
+          "selectCountry": "Select a country",
+          "noCountry": "No country",
+          "sourceReference": "Official source reference",
+          "sourceHelp": "A source must be provided before validation.",
+          "submitError": "The accounting plan could not be saved.",
+          "draftOnly": "Only drafts can be edited."
+        },
+        "detail": {
+          "loading": "Loading accounting plan…",
+          "loadingDescription": "Retrieving the latest information.",
+          "loadError": "The accounting plan could not be loaded.",
+          "notFound": "Accounting plan not found",
+          "noSource": "No source provided",
+          "createdBy": "Created by (identifier)",
+          "validatedBy": "Validated by (identifier)",
+          "validatedAt": "Validated at",
+          "sections": {
+            "identity": "Plan identity",
+            "validation": "Validation",
+            "traceability": "Traceability"
+          }
+        },
+        "delete": {
+          "title": "Delete draft",
+          "description": "Delete “{label}”? This action cannot be undone."
+        },
+        "validate": {
+          "title": "Validate accounting plan",
+          "description": "Validate “{label}” against its official source. Validation must be performed by someone other than its creator."
+        },
+        "pagination": {
+          "limit": "Plans per page",
+          "page": "Page {current}"
+        },
+        "validation": {
+          "invalidForm": "Check the entered values."
+        }
+      }
+    },
+    "organizations": {
+      "table": {
+        "eyebrow": "Organization administration",
+        "title": "Organizations",
+        "description": "Global list of organizations registered on the platform.",
+        "emptyTitle": "No organizations found",
+        "emptyDescription": "Adjust the search or filters.",
+        "filters": {
+          "search": "Search",
+          "kind": "Legal form",
+          "verificationStatus": "Verification",
+          "isPublished": "Publication",
+          "isFeatured": "Featured",
+          "includeClosed": "Include closed",
+          "countryCode": "Country",
+          "limit": "Items per page"
+        },
+        "columns": {
+          "name": "Organization",
+          "legalName": "Organization",
+          "kind": "Legal form",
+          "sector": "Sector",
+          "countryCode": "Country",
+          "region": "Region",
+          "city": "City",
+          "address": "Address",
+          "tradeName": "Trade name",
+          "verificationStatus": "Verification",
+          "verifiedAt": "Verified at",
+          "requireDeclarationReview": "Declaration review required",
+          "marketplacePublic": "Marketplace",
+          "featured": "Featured",
+          "slug": "Slug",
+          "createdBy": "Created by",
+          "closedBy": "Closed by",
+          "taxAuthority": "Tax authority",
+          "taxCentre": "Tax centre",
+          "accountPlan": "Accounting plan",
+          "id": "Identifier",
+          "baseCurrency": "Currency",
+          "closedAt": "Closed at",
+          "closedReason": "Closure reason",
+          "fiscalYearStartMonth": "Fiscal year start month",
+          "rowVersion": "Row version",
+          "logoUrl": "Logo URL",
+          "coverUrl": "Cover URL",
+          "websiteUrl": "Website",
+          "contactEmail": "Contact email",
+          "contactPhone": "Contact phone",
+          "shortDescription": "Short description",
+          "longDescription": "Full description",
+          "loginHeroText": "Login welcome text",
+          "loginBackgroundUrl": "Login background",
+          "theme": "Theme",
+          "sortOrder": "Marketplace order",
+          "marketplacePublishedAt": "Published at",
+          "createdAt": "Created at",
+          "updatedAt": "Updated at",
+          "actions": "Actions"
+        },
+        "kinds": {
+          "individual": "Individual",
+          "legal_entity": "Legal entity"
+        },
+        "verificationStatuses": {
+          "to_complete": "To complete",
+          "in_verification": "In verification",
+          "verified": "Verified",
+          "to_correct": "To correct",
+          "suspended": "Suspended"
+        },
+        "values": {
+          "noTradeName": "No trade name",
+          "published": "Published",
+          "unpublished": "Unpublished",
+          "featured": "Featured",
+          "notFeatured": "Not featured",
+          "includeClosed": "Include closed",
+          "activeOnly": "Active only",
+          "notAvailable": "Not provided",
+          "automated": "Automated",
+          "yes": "Yes",
+          "no": "No"
+        },
+        "actions": {
+          "viewDetails": "View details",
+          "viewResources": "View resources",
+          "editProfile": "Edit profile",
+          "editBranding": "Edit branding",
+          "updateFeature": "Update feature",
+          "forceUnpublish": "Unpublish from marketplace",
+          "closeOrganization": "Close organization",
+          "viewPublicPage": "View public page",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "retry": "Retry"
+        },
+        "dialogs": {
+          "feature": {
+            "title": "Update feature",
+            "description": "Update the marketplace curation for {organization}.",
+            "featured": "Featured organization",
+            "featuredDescription": "Show this organization as an editorial pick.",
+            "sortOrder": "Marketplace order",
+            "sortOrderDescription": "A lower number places the organization earlier.",
+            "sortOrderInvalid": "Enter a whole number between 0 and 32,767.",
+            "submit": "Save",
+            "saving": "Saving…",
+            "cancel": "Cancel"
+          },
+          "unpublish": {
+            "title": "Unpublish from marketplace",
+            "description": "This immediately removes {organization} from the public marketplace.",
+            "reason": "Required reason",
+            "reasonPlaceholder": "Describe why this organization is being unpublished…",
+            "reasonHint": "The reason is recorded in the audit log (3–500 characters).",
+            "reasonInvalid": "Enter a reason between 3 and 500 characters.",
+            "submit": "Unpublish organization",
+            "submitting": "Unpublishing…",
+            "cancel": "Cancel"
+          },
+          "actionUnavailable": "This action is available only for an existing organization."
+        },
+        "resources": {
+          "memberships": "Memberships",
+          "identifiers": "Identifiers",
+          "invitations": "Invitations",
+          "roles": "Roles",
+          "fiscalYears": "Fiscal years",
+          "grants": "Grants",
+          "verifications": "Verifications"
+        },
+        "page": {
+          "currentPageCount": "{count, plural, =0 {No organizations on this page} one {1 organization on this page} other {# organizations on this page}}",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "retry": "Retry"
+        },
+        "pagination": {
+          "page": "Page {current}"
+        },
+        "searchPlaceholder": "Search organizations"
+      }
     }
   },
   "public": {
@@ -334,6 +2861,629 @@
     }
   },
   "auth": {
+    "sessionRecovery": {
+      "eyebrow": "Session recovery",
+      "title": "Preparing your workspace",
+      "description": "We’re checking your session before opening your workspace."
+    },
+    "platformUsers": {
+      "table": {
+        "title": "Users",
+        "singular": "User",
+        "searchPlaceholder": "Search by name, email or phone",
+        "columns": {
+          "id": "ID",
+          "fullName": "Full name",
+          "email": "Email address",
+          "emailVerifiedAt": "Email verified at",
+          "phoneE164": "Phone",
+          "phoneVerifiedAt": "Phone verified at",
+          "status": "Status",
+          "roles": "Role",
+          "locale": "Language",
+          "lastLoginAt": "Last sign-in",
+          "createdAt": "Created at",
+          "updatedAt": "Updated at",
+          "anonymizedAt": "Anonymized at",
+          "actions": "Actions"
+        },
+        "filters": {
+          "status": "Status",
+          "roles": "Role",
+          "hasEmail": "Email provided",
+          "hasPhone": "Phone provided",
+          "emailVerified": "Email verification",
+          "phoneVerified": "Phone verification",
+          "locale": "Language",
+          "createdAfter": "Registered after",
+          "createdBefore": "Registered before",
+          "limit": "Rows per page"
+        },
+        "roles": {
+          "platform_admin": "Administrator",
+          "rules_validator": "Rules validator",
+          "support_agent": "Support agent",
+          "platform": "{role} · platform",
+          "organization": "{role} · {organization}",
+          "none": "No role"
+        },
+        "roleScopes": {
+          "platform": "Platform access",
+          "organization": "Organization access",
+          "none": "No active role"
+        },
+        "validation": {
+          "fullNameMin": "The full name must contain at least 2 characters.",
+          "fullNameMax": "The full name cannot exceed 200 characters.",
+          "locale": "Select a supported language."
+        },
+        "values": {
+          "notAvailable": "Not provided",
+          "verified": "Verified",
+          "notVerified": "Not verified",
+          "yes": "Yes",
+          "no": "No"
+        },
+        "detail": {
+          "loading": "Loading user…",
+          "loadingDescription": "We’re retrieving this account’s information.",
+          "loadError": "This user could not be loaded.",
+          "notFound": "User not found",
+          "anonymizedReadOnly": "This account has been anonymized and can no longer be edited.",
+          "sections": {
+            "identity": "Identity and preferences",
+            "contact": "Contact and verification",
+            "activity": "Account activity",
+            "permissions": "Permissions & roles",
+            "sessions": "Sessions",
+            "devices": "Devices",
+            "consents": "Consents",
+            "mfaFactors": "MFA factors",
+            "oauthIdentities": "OAuth identities"
+          },
+          "descriptions": {
+            "permissions": "Platform and organization roles assigned to this account.",
+            "sessions": "Active sessions and sign-in history.",
+            "devices": "Registered devices and their latest activity.",
+            "consents": "GDPR consents and processing preferences.",
+            "mfaFactors": "Two-factor authentication factors.",
+            "oauth": "Linked OAuth providers."
+          },
+          "actions": {
+            "seeMore": "See more"
+          },
+          "summaries": {
+            "sessions": {
+              "summary": "Last sign-in: {date} · {count, plural, =0 {no active sessions} one {1 active session} other {# active sessions}}",
+              "activeCount": "{count, plural, one {1 active session} other {# active sessions}}",
+              "never": "Never signed in",
+              "lastLogin": "Last sign-in: {date}"
+            },
+            "loading": "Loading…",
+            "unavailable": "Unavailable",
+            "permissions": "{count, plural, =0 {No role assigned} one {1 role assigned} other {# roles assigned}}",
+            "devices": "{count, plural, =0 {No active devices} one {1 active device} other {# active devices}}",
+            "consents": "{count, plural, =0 {No consents} one {1 consent} other {# consents}}",
+            "mfaFactors": "{count, plural, =0 {No active factors} one {1 active factor} other {# active factors}}",
+            "oauthIdentities": "{count, plural, =0 {No linked identities} one {1 linked identity} other {# linked identities}}"
+          }
+        },
+        "actions": {
+          "viewDetails": "View details",
+          "viewResources": "View resources",
+          "viewSessions": "Sessions",
+          "viewConsents": "Consents",
+          "viewPermissions": "Permissions",
+          "viewDevices": "Devices",
+          "viewMfaFactors": "MFA factors",
+          "viewOAuthIdentities": "OAuth identities",
+          "edit": "Edit",
+          "changeStatus": "Change status",
+          "anonymize": "Anonymize"
+        },
+        "pagination": {
+          "page": "Page {current}",
+          "previousPage": "Previous page",
+          "nextPage": "Next page"
+        },
+        "page": {
+          "eyebrow": "Account administration",
+          "title": "Users",
+          "description": "Review user accounts, filter by status or role, and manage profile and access changes.",
+          "currentPageCount": "{count, plural, one {# user on this page} other {# users on this page}}",
+          "roleFilter": "Role: {role}",
+          "roleScopeFilter": "Role scope: {scope}",
+          "statusFilter": "Status: {status}",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "loadingTitle": "Loading users…",
+          "loadingDescription": "We’re preparing the list of accounts.",
+          "loadErrorTitle": "Users could not be loaded",
+          "loadErrorDescription": "The user list is temporarily unavailable.",
+          "retry": "Retry",
+          "emptyTitle": "No users found",
+          "emptyDescription": "Try changing the search or filters to find user accounts.",
+          "emptyMessage": "No user accounts to display.",
+          "success": {
+            "title": "Changes saved",
+            "profile": "The user profile was updated.",
+            "status": "The user status was changed.",
+            "anonymized": "The user account was anonymized."
+          }
+        },
+        "actionForms": {
+          "view": {
+            "title": "User details",
+            "description": "Account information for {name}."
+          },
+          "edit": {
+            "title": "Edit profile",
+            "description": "Update the display name or preferred language for {name}."
+          },
+          "status": {
+            "title": "Change status",
+            "description": "Choose a permitted status transition for {name} and record the reason."
+          },
+          "anonymize": {
+            "title": "Anonymize account",
+            "description": "Permanently remove personal data for {name}.",
+            "warning": "This action is irreversible. Personal contact and identity data will be erased.",
+            "reasonPlaceholder": "Describe the approved request or reason for anonymization.",
+            "confirm": "Anonymize account",
+            "acknowledge": "I understand this action is permanent and cannot be undone.",
+            "confirmationRequired": "Confirm that you understand this action is permanent."
+          },
+          "fields": {
+            "fullName": "Full name",
+            "locale": "Preferred language",
+            "status": "New status",
+            "reason": "Audit reason"
+          },
+          "localeHelp": "This language is used for account communications.",
+          "profileScope": {
+            "description": "This page lets you change the full name and interface language.",
+            "roles": "Roles cannot be changed from this page.",
+            "roleLink": "Manage roles in access control",
+            "contact": "Users must update their own email address or phone number from their profile."
+          },
+          "fullNameHelp": "The name shown in the interface and communications for this account.",
+          "reasonHelp": "This reason is stored in the platform audit history.",
+          "helpTrigger": "Help for {field}",
+          "statusUnavailable": "No status changes are allowed for this account.",
+          "createUnavailable": "User accounts cannot be created from this page.",
+          "statusPlaceholder": "Choose a status",
+          "statusHelp": "Current status: {current}. Only valid transitions are available.",
+          "statusReasonPlaceholder": "Explain why this status change is needed.",
+          "reasonLength": "Enter at least {count} characters.",
+          "cancel": "Cancel",
+          "save": "Save profile",
+          "applyStatus": "Apply status",
+          "submitting": "Saving…",
+          "submitError": "The change could not be saved. Please try again."
+        }
+      }
+    },
+    "userAdministration": {
+      "landing": {
+        "eyebrow": "User accounts",
+        "sessions": {
+          "title": "User sessions",
+          "description": "Choose an account to inspect its sessions."
+        },
+        "consents": {
+          "title": "User consents",
+          "description": "Choose an account to inspect its consent history."
+        },
+        "select": {
+          "sessionsTitle": "Choose an account to view its sessions",
+          "sessionsDescription": "Choose an account from the selector to view its sessions.",
+          "consentsTitle": "Choose an account to view its consents",
+          "consentsDescription": "Choose an account from the selector to view its consent history."
+        }
+      },
+      "picker": {
+        "open": "Choose an account",
+        "changeAccount": "Change account",
+        "selectedLoading": "Loading account…",
+        "placeholder": "Select a user",
+        "search": "Search name, email, or phone",
+        "loading": "Loading users…",
+        "empty": "No users found.",
+        "noContact": "No contact details",
+        "loadMore": "Load more",
+        "loadError": "Could not load the account list.",
+        "retry": "Retry"
+      },
+      "permissions": {
+        "eyebrow": "Account administration",
+        "title": "Permissions · <userName>{name}</userName>",
+        "description": "Effective permissions and the platform or organization roles that grant them.",
+        "roleCount": "{count, plural, =0 {No active roles} one {# active role} other {# active roles}}",
+        "permissionCount": "{count, plural, =0 {No effective permissions} one {# effective permission} other {# effective permissions}}",
+        "sections": {
+          "assignments": "Effective role assignments",
+          "assignmentsDescription": "Active role assignments and their complete provenance.",
+          "permissions": "Effective permissions",
+          "permissionsDescription": "Each permission includes its description and the role assignments that grant it."
+        },
+        "columns": {
+          "permission": "Permission",
+          "roles": "Granted by roles"
+        },
+        "scopes": {
+          "platform": "Platform",
+          "organization": "Organization"
+        },
+        "metadata": {
+          "grantedBy": "Granted by",
+          "grantedAt": "Granted at",
+          "organization": "Organization",
+          "membershipId": "Membership ID",
+          "period": "Grant period",
+          "unbounded": "No limit",
+          "validUntil": "Valid until",
+          "reason": "Reason",
+          "assignmentId": "Assignment ID"
+        },
+        "permissionSource": {
+          "platform": "{role} · platform",
+          "organization": "{role} · {organization}"
+        },
+        "empty": {
+          "noRolesTitle": "No active role assignments",
+          "noRolesDescription": "This account has no currently effective platform or organization roles.",
+          "noPermissionsTitle": "No permissions granted",
+          "noPermissionsDescription": "The active role assignments do not grant any permissions."
+        },
+        "stats": {
+          "platformRoles": "Platform roles",
+          "orgRoles": "Organization roles",
+          "uniquePermissions": "Unique permissions"
+        },
+        "actions": {
+          "viewGrant": "View assignment"
+        },
+        "loadErrorTitle": "Could not resolve permissions",
+        "unresolvedRoles": "These active roles are missing from the catalog: {roles}."
+      },
+      "sidebar": {
+        "resourceNavigation": "Account resources",
+        "users": "Accounts",
+        "sessions": "Sessions",
+        "consents": "Consents",
+        "permissions": "Permissions",
+        "devices": "Devices",
+        "mfaFactors": "MFA factors",
+        "oauthIdentities": "OAuth identities",
+        "chooseAccount": "Select an account to view its resource.",
+        "search": "Search users",
+        "loading": "Loading…",
+        "empty": "No matching accounts.",
+        "error": "Could not load the list.",
+        "retry": "Retry",
+        "loadMore": "Load more users",
+        "backToUsers": "Back to users"
+      },
+      "loading": {
+        "permissions": {
+          "title": "Loading permissions…",
+          "description": "Preparing the account’s active roles and permissions."
+        },
+        "sessions": {
+          "title": "Loading sessions…",
+          "description": "Preparing this account’s sessions."
+        },
+        "sessionDetail": {
+          "title": "Loading session…",
+          "description": "Preparing this session’s details."
+        },
+        "consents": {
+          "title": "Loading consents…",
+          "description": "Preparing this account’s consent status and history."
+        },
+        "devices": {
+          "title": "Loading devices…",
+          "description": "Preparing the devices registered to this account."
+        },
+        "mfaFactors": {
+          "title": "Loading MFA factors…",
+          "description": "Preparing this account’s authentication factors."
+        },
+        "oauthIdentities": {
+          "title": "Loading linked identities…",
+          "description": "Preparing the external identities linked to this account."
+        }
+      },
+      "actions": {
+        "showHistory": "Include revoked",
+        "hideHistory": "Hide revoked"
+      },
+      "metadata": {
+        "activeSessionsCount": "Active sessions",
+        "ageInDays": "Age in days",
+        "appVersion": "App version",
+        "confirmedAt": "Confirmed",
+        "createdAt": "Registered",
+        "displayName": "Display name",
+        "email": "Email",
+        "id": "ID",
+        "kind": "Factor type",
+        "label": "Label",
+        "lastSeenAt": "Last activity",
+        "lastUsedAt": "Last used",
+        "linkedAt": "Linked",
+        "notAvailable": "Not available",
+        "platform": "Platform",
+        "provider": "Provider",
+        "pushStatus": "Push notifications",
+        "revokedAt": "Revoked",
+        "userAgent": "Browser and device details"
+      },
+      "status": {
+        "active": "Active",
+        "pending": "Pending confirmation",
+        "revoked": "Revoked"
+      },
+      "devices": {
+        "eyebrow": "Device administration",
+        "title": "Devices · <userName>{name}</userName>",
+        "description": "Registered devices for this account. Push tokens and other device secrets are never displayed.",
+        "count": "{count, plural, one {# device} other {# devices}}",
+        "columns": {
+          "device": "Device"
+        },
+        "sections": {
+          "device": "Device details",
+          "activity": "Activity",
+          "status": "Status"
+        },
+        "actions": {
+          "expand": "Show device information",
+          "collapse": "Hide device information"
+        },
+        "empty": {
+          "title": "No devices registered",
+          "description": "This account has not registered any devices in the selected view."
+        },
+        "platforms": {
+          "web": "Web",
+          "android": "Android",
+          "ios": "iOS",
+          "desktop": "Desktop"
+        },
+        "values": {
+          "unnamed": "Unlabeled device",
+          "currentDevice": "Current device",
+          "pushEnabled": "Push enabled",
+          "pushDisabled": "Push disabled"
+        }
+      },
+      "mfaFactors": {
+        "eyebrow": "Account security",
+        "title": "MFA factors · <userName>{name}</userName>",
+        "description": "Read-only view of the authentication factors registered to this account. Secrets and recovery codes are never displayed.",
+        "count": "{count, plural, one {# factor} other {# factors}}",
+        "sections": {
+          "factor": "Factor details",
+          "activity": "Activity"
+        },
+        "empty": {
+          "title": "No MFA factors",
+          "description": "No authentication factors are registered in the selected view."
+        },
+        "kinds": {
+          "totp": "Authenticator app",
+          "sms": "SMS",
+          "email": "Email",
+          "webauthn": "Security key"
+        },
+        "values": {
+          "unlabeled": "Unlabeled factor",
+          "notAvailable": "Not available",
+          "neverUsed": "Never used"
+        }
+      },
+      "oauthIdentities": {
+        "eyebrow": "Connected accounts",
+        "title": "OAuth identities · <userName>{name}</userName>",
+        "description": "External sign-in identities linked to this account. Provider tokens and credentials are never displayed.",
+        "count": "{count, plural, one {# linked identity} other {# linked identities}}",
+        "sections": {
+          "identity": "Identity details",
+          "activity": "Activity"
+        },
+        "empty": {
+          "title": "No linked identities",
+          "description": "This account has no external sign-in identities linked."
+        },
+        "providers": {
+          "google": "Google",
+          "facebook": "Facebook",
+          "apple": "Apple"
+        },
+        "values": {
+          "noDisplayName": "No display name provided",
+          "noEmail": "No email provided",
+          "neverUsed": "Never used"
+        }
+      },
+      "sessions": {
+        "singular": "Session",
+        "eyebrow": "Account administration",
+        "title": "Sessions · <userName>{name}</userName>",
+        "description": "Sessions associated with this account. Authentication secrets are never displayed.",
+        "loadingUser": "User account",
+        "count": "{count, plural, one {# session} other {# sessions}}",
+        "tableDescription": "Session activity and history for this account.",
+        "searchPlaceholder": "Search a session, IP address, or device…",
+        "columns": {
+          "session": "Session",
+          "created": "Created",
+          "lastSeen": "Last activity",
+          "ipAddress": "IP address",
+          "device": "Browser and device",
+          "expiresAt": "Expires",
+          "status": "Status",
+          "searchText": "Search",
+          "deviceClass": "Device type"
+        },
+        "filters": {
+          "status": "Status",
+          "device": "Device"
+        },
+        "values": {
+          "notAvailable": "Not provided",
+          "registeredDevice": "Registered device"
+        },
+        "device": {
+          "desktop": "Computer",
+          "mobile": "Phone",
+          "tablet": "Tablet",
+          "unknown": "Unknown device"
+        },
+        "browser": {
+          "brave": "Brave",
+          "chrome": "Chrome",
+          "edge": "Edge",
+          "firefox": "Firefox",
+          "opera": "Opera",
+          "safari": "Safari",
+          "samsung": "Samsung Internet",
+          "unknown": "Unknown browser"
+        },
+        "operatingSystem": {
+          "android": "Android",
+          "chromeOs": "ChromeOS",
+          "ios": "iOS",
+          "linux": "Linux",
+          "macos": "macOS",
+          "unknown": "Unknown operating system",
+          "windows": "Windows"
+        },
+        "status": {
+          "active": "Active",
+          "expired": "Expired",
+          "revoked": "Revoked"
+        },
+        "actions": {
+          "showHistory": "Include history",
+          "hideHistory": "Hide history",
+          "viewDetails": "View details"
+        },
+        "empty": {
+          "title": "No sessions to show",
+          "description": "This account has no sessions matching the selected filter."
+        }
+      },
+      "sessionDetail": {
+        "loading": "Loading session…",
+        "loadingDescription": "Retrieving this session’s details.",
+        "loadError": "This session could not be loaded.",
+        "notFound": "Session not found",
+        "eyebrow": "Account administration",
+        "title": "Session details",
+        "description": "Session associated with {name}.",
+        "loadingUser": "the selected user",
+        "metadataTitle": "Session metadata",
+        "back": "Back to sessions",
+        "notAvailable": "Not provided",
+        "sections": {
+          "activity": "Activity",
+          "connection": "Connection",
+          "revocation": "Revocation",
+          "associatedDevice": "Associated device"
+        },
+        "values": {
+          "yes": "Yes",
+          "no": "No",
+          "deviceNotLinked": "No registered device is linked to this session.",
+          "deviceLoading": "Loading linked device details…",
+          "deviceNotFound": "The linked registered device was not found for this account."
+        },
+        "status": {
+          "active": "Active",
+          "expired": "Expired",
+          "revoked": "Revoked"
+        },
+        "fields": {
+          "createdAt": "Created",
+          "lastSeenAt": "Last activity",
+          "expiresAt": "Expires",
+          "revokedAt": "Revoked at",
+          "ipAddress": "IP address",
+          "userAgent": "Browser and device",
+          "organizationId": "Origin organization",
+          "deviceId": "Associated device",
+          "isCurrent": "Current session",
+          "revocationReason": "Revocation reason"
+        },
+        "revocationReasons": {
+          "contact_changed": "Contact details changed",
+          "logout_other_devices": "Signed out of other devices",
+          "password_changed": "Password changed",
+          "password_reset": "Password reset",
+          "user_logout": "User logout",
+          "user_revocation": "Revoked by the user"
+        }
+      },
+      "consents": {
+        "singular": "Consent",
+        "eyebrow": "Account administration",
+        "title": "Consents · <userName>{name}</userName>",
+        "description": "Current status and append-only consent history for this account.",
+        "loadingUser": "User account",
+        "count": "{count, plural, one {# consent type} other {# consent types}}",
+        "currentVersion": "Currently required version: {version}",
+        "latestAcceptedVersion": "Latest accepted version",
+        "latestAcceptedAt": "Latest acceptance date",
+        "fields": {
+          "currentVersion": "Required version",
+          "latestAcceptedVersion": "Latest accepted version",
+          "latestAcceptedAt": "Latest acceptance"
+        },
+        "neverAccepted": "No acceptance recorded.",
+        "empty": {
+          "title": "No consents available",
+          "description": "No consent types are configured for this account."
+        },
+        "status": {
+          "title": "Status",
+          "up_to_date": "Up to date",
+          "pending_renewal": "Renewal required",
+          "never_accepted": "Never accepted"
+        },
+        "types": {
+          "terms_of_use": "Terms of use",
+          "personal_data_processing": "Personal data processing"
+        },
+        "history": {
+          "title": "Acceptance history",
+          "version": "Accepted version",
+          "acceptedAt": "Accepted at"
+        },
+        "actions": {
+          "viewDetails": "View details"
+        },
+        "detail": {
+          "loading": "Loading consent…",
+          "loadingDescription": "Retrieving this consent’s status and history.",
+          "loadError": "This consent could not be loaded.",
+          "notFound": "Consent not found",
+          "metadataTitle": "Consent details"
+        }
+      }
+    },
+    "organizationIdentity": {
+      "legalName": "Legal name",
+      "sector": "Sector",
+      "location": "Location"
+    },
+    "organizationPortal": {
+      "title": "Leave {organization}'s portal?",
+      "description": "The selected link does not keep this organization’s workspace. You can leave this portal and continue on GUC.",
+      "confirm": "Leave portal",
+      "cancel": "Stay here"
+    },
     "verifyLink": {
       "eyebrow": "Verification",
       "title": "Verify your account",
@@ -383,10 +3533,28 @@
       "forgotPassword": "Forgot your password?",
       "submit": "Sign in",
       "submitting": "Signing in…",
-      "longWait": "Sign-in is taking longer than expected. Keep this page open while we wait for the verification service to respond.",
+      "longWait": "Sign-in is taking longer than expected. Keep this page open while we complete your request.",
       "noAccount": "Don't have an account yet?",
       "signUp": "Create an account",
-      "securityNotice": "Never share your password or verification codes."
+      "securityNotice": "Never share your password or verification codes.",
+      "organizationAccess": {
+        "title": "Join {organization}",
+        "description": "You're authenticated. Link your account to the {organization} workspace to access it.",
+        "join": "Join",
+        "joining": "Joining…",
+        "notNow": "Not now",
+        "portalLabel": "Organization portal",
+        "accountDetails": "Account to be linked",
+        "nameLabel": "Name",
+        "emailLabel": "Email",
+        "phoneLabel": "Phone",
+        "accountSectionLabel": "Your account",
+        "benefitsSectionLabel": "What will happen",
+        "benefitLinked": "Your account will be linked to {organization}.",
+        "benefitAccess": "You'll immediately get access to all workspace features.",
+        "consent": "By joining, you agree to share your account identity (name, email, phone) with {organization}.",
+        "joinFailure": "Could not join the organization. Please try again in a moment."
+      }
     },
     "split": {
       "testimonialsLabel": "Customer testimonials",
@@ -458,7 +3626,46 @@
       "submitting": "Creating…",
       "alreadyAccount": "Already have an account?",
       "signIn": "Sign in",
-      "securityNotice": "Your data is encrypted and will never be shared without consent."
+      "securityNotice": "Your data is encrypted and will never be shared without consent.",
+      "portalConfirmation": {
+        "title": "Create your access to {organization}'s portal?",
+        "description": "Your GUC account will be created and linked to this organization's customer portal.",
+        "confirm": "Create my account and access",
+        "submitting": "Creating your account…",
+        "cancel": "Review my details",
+        "portalLabel": "Organization customer portal",
+        "accountDetails": "Account details",
+        "scope": "This sign-up creates a personal account and a customer record linked to this organization. You can then use this account to access the portal's services.",
+        "organizationFallback": "this organization"
+      }
+    },
+    "organizationAccessHelp": {
+      "open": "How does this portal work?",
+      "title": "Access to {organization}'s portal",
+      "description": "Here is what happens when you use an organization-specific portal.",
+      "organizationFallback": "this organization",
+      "steps": {
+        "purpose": {
+          "title": "A dedicated space",
+          "description": "This portal is for interactions between you and {organization}: information, documents, and services offered by the organization."
+        },
+        "identity": {
+          "title": "Your personal GUC account",
+          "description": "Sign in with the GUC account linked to your email address or phone number. Your account and password remain personal."
+        },
+        "existingAccount": {
+          "title": "Already have an account?",
+          "description": "Sign in here. If your account is not linked to {organization} yet, we'll ask for your consent before creating customer access."
+        },
+        "newAccount": {
+          "title": "Don't have an account yet?",
+          "description": "Use this portal's sign-up form. After confirmation, a GUC account and its customer access to {organization} will be created."
+        },
+        "privacy": {
+          "title": "Your choice is explicit",
+          "description": "Existing accounts are never linked automatically. Linking happens only after you confirm and applies to this portal."
+        }
+      }
     },
     "verify": {
       "eyebrow": "Verification",
@@ -754,7 +3961,39 @@
       "confirmTitle": "Confirm sign-out",
       "confirmDescription": "You will be signed out of this device. You'll need to sign in again to access your workspace.",
       "confirmButton": "Sign out",
-      "cancelButton": "Cancel"
+      "cancelButton": "Cancel",
+      "progressEyebrow": "YOUR SESSION",
+      "securityBadge": "Your workspace stays protected",
+      "retryBadge": "Confirmation needed",
+      "redirectTitle": "Signed out",
+      "redirectDescription": "You have been signed out. Redirecting to sign-in…",
+      "retryTitle": "Sign-out not confirmed",
+      "retryDescription": "We couldn't confirm sign-out. Retry to revoke this session.",
+      "retryButton": "Try again",
+      "retrying": "Signing out…",
+      "steps": {
+        "session": {
+          "title": "Session revoked",
+          "description": "Access from this device has been closed.",
+          "failedDescription": "The server could not confirm that this session was revoked."
+        },
+        "local": {
+          "title": "Local data cleared",
+          "description": "Cached account data has been removed from this device."
+        },
+        "redirect": {
+          "title": "Returning to sign-in",
+          "description": "You can sign in again to return to your workspace."
+        }
+      },
+      "stepCompleted": "Complete",
+      "stepCurrent": "In progress",
+      "stepPending": "Up next",
+      "stepFailed": "Needs confirmation",
+      "illustrationTitle": "Your account is protected",
+      "illustrationDescription": "This device is signed out. You can sign in again whenever you're ready.",
+      "illustrationRetryTitle": "One confirmation is still needed",
+      "illustrationRetryDescription": "Retry the request to confirm sign-out."
     },
     "changeContact": {
       "flow": {
@@ -947,7 +4186,8 @@
     "selectOrganization": "Open {organization}’s workspace",
     "switchProgress": {
       "eyebrow": "Navigation",
-      "title": "Getting your space ready",
+      "title": "Switching workspace",
+      "targetOrganization": "Opening {organization}",
       "leavingTitle": "Returning to your organizations",
       "leavingDescription": "We’re closing this workspace and refreshing your list.",
       "steps": {
@@ -1141,6 +4381,7 @@
         "joined": "Access since",
         "sector": "Sector",
         "verification": "Verification",
+        "readyForVerification": "Ready for verification",
         "activeMembers": "Active members",
         "suspendedMembers": "Suspended members",
         "invitations": "Pending invitations",
@@ -1247,6 +4488,10 @@
             "title": "Create the organization",
             "description": "The server creates the organization, activates your owner access, and prepares its fiscal year."
           },
+          "marketplace": {
+            "title": "Enable Marketplace",
+            "description": "We’re preparing your organization’s public storefront."
+          },
           "session": {
             "title": "Refresh your session",
             "description": "We’re linking your session to this workspace and loading your permissions."
@@ -1268,8 +4513,23 @@
         "redirecting": "Taking you to your workspace in {seconds}s…",
         "openWorkspace": "Open my workspace",
         "backToOrganizations": "View my organizations",
-        "selectionWarning": "The organization was created, but the active workspace could not be saved to your session. You can open it below."
+        "selectionWarning": "The organization was created, but the active workspace could not be saved to your session. You can open it below.",
+        "publicationWarning": "Your organization was created, but we couldn't confirm that its storefront was published. You can retry from Marketplace settings.",
+        "publicationSettings": "Open Marketplace settings"
       },
+      "marketplaceIntro": {
+        "title": "A storefront for your customers",
+        "description": "If your organization offers products or services, Marketplace lets you present them in a portal your customers can access.",
+        "benefits": {
+          "catalog": "Present your products and services in a dedicated catalog.",
+          "customerAccess": "Give your customers an online access point for your organization.",
+          "visibility": "Help new customers discover your business."
+        },
+        "imageCaption": "An online space branded for your organization"
+      },
+      "marketplaceEnabledLabel": "Marketplace",
+      "marketplaceEnabledDescription": "Enable the public storefront during setup. You can configure or turn it off later.",
+      "marketplaceEnabledOption": "Enable Marketplace storefront (recommended)",
       "restoringDraft": "Restoring your progress…",
       "restoringDraftSubtitle": "We’re retrieving the details and images saved in this session.",
       "creating": "Creating your organization…",
@@ -1377,9 +4637,9 @@
       "coverUrlLabel": "Cover image",
       "loginHeroTextLabel": "Sign-in page welcome text",
       "loginBackgroundUrlLabel": "Sign-in page background",
-      "primaryColorLabel": "Primary color (hexadecimal)",
-      "secondaryColorLabel": "Secondary color (hexadecimal)",
-      "accentColorLabel": "Accent color (hexadecimal)",
+      "primaryColorLabel": "Primary color",
+      "secondaryColorLabel": "Secondary color",
+      "accentColorLabel": "Accent color",
       "fontFamilyLabel": "Font family",
       "borderRadiusLabel": "Corner radius",
       "themeDefaultLabel": "Default",
@@ -1388,6 +4648,28 @@
       "colorResetLabel": "Use the default",
       "fontPreviewHeading": "Welcome to your workspace",
       "fontPreviewParagraph": "Readable typography makes your organization’s information easier to explore.",
+      "themeToolsTitle": "Design your customer portal identity",
+      "themeToolsDescription": "Create a harmonious palette and preview the experience reserved for your customers.",
+      "themeProposalOpen": "Propose a palette",
+      "portalPreviewOpen": "Preview the portal",
+      "themeProposalTitle": "A palette inspired by your brand",
+      "themeProposalDescription": "Choose your primary brand color. Perceptual shades and complementary colors are calculated for you, and remain editable before you apply them.",
+      "themeScopeNote": "This theme is visible to customers on your portal and in Marketplace. Your management dashboard keeps GUC’s visual identity.",
+      "themePrimaryQuestion": "What is your company's primary color?",
+      "themePaletteLabel": "Proposed OKLCH shades",
+      "themePaletteHint": "Choose a shade to adjust the primary color. Secondary and accent colors can also be edited.",
+      "themeRegenerate": "Regenerate",
+      "themeCancel": "Close",
+      "themeApply": "Apply this palette",
+      "portalPreviewBadge": "Customer portal",
+      "portalPreviewTitle": "Customer sign-in page preview",
+      "portalPreviewDescription": "Preview how your brand will appear on the space customers use to access your portal.",
+      "portalPreviewWelcome": "Welcome to {organization}",
+      "portalPreviewEmail": "Email address",
+      "portalPreviewPassword": "Password",
+      "portalPreviewContinue": "Sign in",
+      "portalPreviewWorkspaceNote": "This theme and font apply to customer portal and Marketplace pages, not to your management dashboard, which retains GUC branding.",
+      "portalPreviewHint": "Illustrative preview: sign-in fields are not active.",
       "borderRadiusPreviewTitle": "Corner radius preview",
       "borderRadiusPreviewButton": "Example button",
       "borderRadiusNone": "None",
@@ -1498,7 +4780,7 @@
       "imagesStep": "Images",
       "imagesStepDescription": "Add the organization’s logo, cover image, and sign-in image.",
       "appearanceStep": "Appearance",
-      "appearanceStepDescription": "Customize the workspace colors, font, and corner rounding.",
+      "appearanceStepDescription": "Customize the customer portal’s colors, font, and shapes. Your management dashboard keeps GUC branding.",
       "preferencesStep": "Preferences",
       "preferencesStepDescription": "Set the fiscal year start and declaration review requirements.",
       "tradeNameValidationHint": "The trading name cannot exceed 250 characters.",
@@ -1516,7 +4798,510 @@
     "allCategories": "All categories",
     "details": "View details",
     "featured": "Featured",
-    "empty": "No solutions match your search."
+    "empty": "No solutions match your search.",
+    "productTypes": {
+      "singular": "Product type",
+      "page": {
+        "eyebrow": "Global directory",
+        "title": "Product types",
+        "description": "Manage the global attributes offered for each product type.",
+        "globalBadge": "Shared across organizations",
+        "searchPlaceholder": "Search product types…",
+        "count": "{count, plural, one {# type} other {# types}}",
+        "loading": "Loading product types…",
+        "loadingDescription": "Preparing the global directory.",
+        "attributeCount": "{count, plural, one {# linked attribute} other {# linked attributes}}",
+        "activeCount": "{count, plural, one {# active type} other {# active types}}"
+      },
+      "status": {
+        "active": "Active",
+        "inactive": "Disabled"
+      },
+      "scopes": {
+        "fashion": "Fashion",
+        "footwear": "Footwear",
+        "electronics": "Electronics",
+        "food": "Food",
+        "home": "Home",
+        "beauty": "Beauty",
+        "service": "Services",
+        "digital": "Digital",
+        "other": "Other"
+      },
+      "actions": {
+        "retry": "Retry",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "backToList": "Back to product types",
+        "edit": "Edit",
+        "create": "Create product type",
+        "configure": "Configure",
+        "disable": "Disable",
+        "enable": "Enable",
+        "save": "Save",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "viewMode": "View mode",
+        "cardsView": "Show grid",
+        "tableView": "Show table"
+      },
+      "table": {
+        "columns": {
+          "name": "Label",
+          "code": "Code",
+          "icon": "Icon",
+          "scope": "Scope",
+          "attributes": "Attributes",
+          "sortOrder": "Sort order",
+          "status": "Status",
+          "createdAt": "Created",
+          "actions": "Actions"
+        },
+        "filters": {
+          "scope": "Scope",
+          "status": "Status"
+        },
+        "values": {
+          "defaultIcon": "Default icon"
+        },
+        "actions": {
+          "viewDetails": "View details"
+        },
+        "searchPlaceholder": "Search product types by label or code…"
+      },
+      "empty": {
+        "title": "No product types",
+        "description": "The global directory does not contain any product types.",
+        "searchTitle": "No results",
+        "searchDescription": "Try a different search."
+      },
+      "detail": {
+        "loading": "Loading product type…",
+        "loadingDescription": "Retrieving the product type and its linked attributes.",
+        "notFound": "Product type not found",
+        "description": "Configure the global attribute definitions for this type.",
+        "sections": {
+          "identity": "Product type identity"
+        },
+        "fields": {
+          "name": "Name",
+          "code": "Code",
+          "scope": "Scope",
+          "sortOrder": "Sort order",
+          "status": "Status"
+        },
+        "attributesTitle": "Attributes for this type",
+        "attributesDescription": "Choose which shared attribute definitions are available for this product type.",
+        "manageAttributes": "Manage domain attributes",
+        "definitionsLoading": "Loading definitions…",
+        "definitionsLoadingDescription": "Retrieving the global attribute configuration.",
+        "noDefinitionsTitle": "No definitions in this domain",
+        "noDefinitionsDescription": "The shared catalog for this domain does not contain any attributes yet.",
+        "hintedAttribute": "Suggested by this type",
+        "unconfiguredName": "Unconfigured attribute",
+        "notConfigured": "Needs configuration",
+        "required": "Required in forms",
+        "linkedAttribute": "Linked to this type",
+        "linkAttribute": "Add to type",
+        "unlinkAttribute": "Remove from type",
+        "requiredOverride": "Required status for this type",
+        "inherit": "Inherit",
+        "optional": "Optional",
+        "sortOrderOverride": "Attribute order for this type"
+      },
+      "form": {
+        "createTitle": "Configure attribute",
+        "editTitle": "Edit attribute",
+        "description": "Configure the “{code}” attribute of type {valueType}.",
+        "descriptionFallback": "Configure this global attribute definition.",
+        "code": "Code defined by the product type",
+        "name": "Display name",
+        "possibleValues": "Possible values",
+        "possibleValuesPlaceholder": "One value per line",
+        "possibleValuesDescription": "Required for choice lists. Enter one value per line.",
+        "required": "Mark as required",
+        "requiredDescription": "Signals that forms should expect a value. This does not block server-side saving.",
+        "possibleValuesRequired": "Enter at least one possible value.",
+        "save": "Save",
+        "saving": "Saving…"
+      },
+      "typeForm": {
+        "loading": "Loading product type…",
+        "loadingDescription": "Preparing the administration form.",
+        "loadError": "Could not load this product type.",
+        "submitError": "Could not save the product type.",
+        "scopeChangeWarning": "Changing the scope will remove the attribute associations configured for “{name}”.",
+        "confirmScopeChange": "Change scope",
+        "sections": {
+          "identity": "Identity",
+          "identityDescription": "Set the stable code and display label for this type.",
+          "presentation": "Presentation",
+          "presentationDescription": "Choose the business scope and icon for this type.",
+          "display": "Display",
+          "displayDescription": "Set the display order and availability."
+        },
+        "fields": {
+          "code": "Code",
+          "label": "Label",
+          "scope": "Scope",
+          "iconName": "Icon name",
+          "sortOrder": "Sort order",
+          "isActive": "Active type"
+        },
+        "help": {
+          "open": "Show help",
+          "code": "Unique snake_case identifier. It is immutable after creation and referenced by catalog items.",
+          "label": "Readable name shown in forms and the catalog.",
+          "scope": "Business domain used to classify this type and filter its attribute definitions.",
+          "iconName": "Lucide icon name. Leave blank to use the scope's default icon.",
+          "sortOrder": "Lower values appear first.",
+          "isActive": "Inactive types are not offered for new items. Existing references are preserved."
+        },
+        "placeholders": {
+          "code": "e.g. coffee_beans",
+          "label": "e.g. Coffee beans",
+          "scope": "Select a scope",
+          "iconName": "e.g. coffee"
+        },
+        "searchScopes": "Search scopes…",
+        "noScopes": "No scopes available.",
+        "validation": {
+          "codeRequired": "Code is required.",
+          "codeFormat": "Use 2–40 lowercase characters: letters, digits, and underscores; the first character must be a letter.",
+          "labelRequired": "Label is required.",
+          "labelTooLong": "Label must not exceed 60 characters.",
+          "iconNameTooLong": "Icon name must not exceed 60 characters.",
+          "sortOrderInteger": "Sort order must be a whole number.",
+          "sortOrderRange": "Sort order must be between 0 and 32767."
+        }
+      },
+      "typeConfirm": {
+        "disableTitle": "Disable this product type?",
+        "disableDescription": "“{name}” will no longer be offered for new items. Existing items and attribute values are preserved.",
+        "changeScopeTitle": "Confirm scope change?",
+        "changeScopeDescription": "“{name}” will move from {fromScope} to {toScope}. Its attribute associations will be removed; existing catalog items are preserved."
+      },
+      "confirm": {
+        "disableTitle": "Disable this attribute?",
+        "disableDescription": "“{name}” will no longer be offered in new forms. Existing values are kept."
+      }
+    },
+    "loading": {
+      "admin": {
+        "label": "Loading Marketplace",
+        "description": "Preparing the Marketplace overview."
+      },
+      "organization": {
+        "label": "Loading your Marketplace",
+        "description": "Preparing your organization's Marketplace overview."
+      },
+      "attributes": {
+        "label": "Loading attributes",
+        "description": "Preparing the Marketplace attribute directory."
+      },
+      "productTypes": {
+        "label": "Loading product types",
+        "description": "Preparing the global product type directory."
+      },
+      "suggestions": {
+        "label": "Loading suggestions",
+        "description": "Preparing the product type suggestions."
+      }
+    },
+    "categories": {
+      "singular": "Category",
+      "page": {
+        "eyebrow": "Marketplace",
+        "title": "Product categories",
+        "globalDescription": "Curate the global category library and its hierarchy for every organization.",
+        "organizationDescription": "Browse the categories available to your organization and add the ones you need.",
+        "globalBadge": "Global library",
+        "organizationBadge": "Organization selection",
+        "currentPageCount": "Categories on this page: {count}",
+        "loading": "Loading categories…",
+        "loadingDescription": "Preparing the category library."
+      },
+      "actions": {
+        "retry": "Retry",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "create": "Create category",
+        "addFromGlobal": "Add categories",
+        "cardsView": "View as cards",
+        "tableView": "View as table",
+        "select": "Add to organization",
+        "adding": "Adding…",
+        "edit": "Edit",
+        "createChild": "Create subcategory",
+        "disable": "Disable",
+        "enable": "Enable",
+        "remove": "Remove",
+        "removeFromOrganization": "Remove from organization",
+        "cancel": "Cancel",
+        "selectMode": "Select categories",
+        "cancelSelection": "Exit selection",
+        "removeSelected": "{count, plural, one {Remove selected category} other {Remove # selected categories}}",
+        "viewMode": "View mode",
+        "removeError": "The selected categories could not be removed."
+      },
+      "table": {
+        "columns": {
+          "name": "Category",
+          "code": "Code",
+          "parent": "Parent",
+          "description": "Description",
+          "icon": "Icon",
+          "sortOrder": "Display order",
+          "isActive": "Status",
+          "createdAt": "Created",
+          "updatedAt": "Updated",
+          "products": "Products",
+          "actions": "Actions"
+        },
+        "filters": {
+          "isActive": "Status",
+          "limit": "Rows per page"
+        },
+        "values": {
+          "active": "Active",
+          "inactive": "Inactive",
+          "root": "Root category",
+          "notAvailable": "—"
+        },
+        "searchPlaceholder": "Search by name or code…",
+        "pagination": {
+          "page": "Page {current}"
+        },
+        "actions": {
+          "viewDetails": "View details",
+          "edit": "Edit",
+          "createChild": "Create subcategory",
+          "disable": "Disable"
+        }
+      },
+      "cards": {
+        "rootCategory": "Root category",
+        "childCategory": "Subcategory",
+        "sortOrder": "Display order {order}",
+        "noDescription": "No description provided.",
+        "products": "Active products",
+        "productCount": "{count, plural, one {# product} other {# products}}",
+        "subcategoryCount": "{count, plural, one {# subcategory} other {# subcategories}}"
+      },
+      "form": {
+        "loading": "Loading category…",
+        "loadingDescription": "Fetching the category details.",
+        "loadError": "The category could not be loaded.",
+        "loadParentsError": "The parent categories could not be loaded. You can still create a root category.",
+        "submitError": "The category could not be saved.",
+        "sections": {
+          "identity": "Identity",
+          "identityDescription": "Name the category and position it in the hierarchy.",
+          "presentation": "Presentation",
+          "presentationDescription": "Add a visible cover and helpful context.",
+          "display": "Display and availability",
+          "displayDescription": "Control the category's ordering and availability."
+        },
+        "fields": {
+          "code": "Stable code",
+          "name": "Name",
+          "parent": "Parent category",
+          "description": "Description",
+          "imageUrl": "Cover image",
+          "iconName": "Icon name",
+          "sortOrder": "Display order",
+          "isActive": "Available to organizations"
+        },
+        "help": {
+          "open": "Learn more",
+          "code": "Use a stable lowercase code with letters, numbers and underscores. It cannot be changed after creation.",
+          "name": "This name is displayed in the marketplace and category hierarchy.",
+          "parent": "Choose a parent to create a subcategory. The current category and its descendants are excluded to prevent cycles.",
+          "description": "A short explanation helps users identify the right category.",
+          "imageUrl": "Upload a PNG, JPEG or WebP image to use as the category cover.",
+          "iconName": "Optional icon key used by the interface when no cover is available.",
+          "sortOrder": "Lower values appear first among categories with the same parent.",
+          "isActive": "Inactive categories remain visible in historical records but cannot be selected for new products."
+        },
+        "placeholders": {
+          "code": "e.g. home_appliances",
+          "name": "e.g. Home appliances",
+          "description": "Describe what belongs in this category…",
+          "iconName": "e.g. refrigerator"
+        },
+        "options": {
+          "root": "No parent (root category)"
+        },
+        "searchParents": "Search parent categories…",
+        "noParents": "No parent categories found.",
+        "imagePreview": "Cover image for {name}",
+        "imagePreviewFallback": "Category cover preview",
+        "imagePlaceholder": "The cover preview will appear here.",
+        "actions": {
+          "save": "Save changes",
+          "create": "Create category",
+          "saving": "Saving…",
+          "cancel": "Cancel"
+        },
+        "validation": {
+          "codeRequired": "A category code is required.",
+          "codeFormat": "Use 1–40 lowercase letters, numbers or underscores.",
+          "nameRequired": "A category name is required.",
+          "nameTooLong": "Use 100 characters or fewer for the category name.",
+          "descriptionTooLong": "Use 2,000 characters or fewer for the description.",
+          "imageUrl": "Choose a valid image file or remove the current image.",
+          "imageUrlTooLong": "The image address returned by storage is too long.",
+          "iconNameTooLong": "Use 60 characters or fewer for the icon name.",
+          "sortOrderInteger": "Enter a whole number for the display order.",
+          "sortOrderRange": "The display order must be between 0 and 32,767."
+        }
+      },
+      "detail": {
+        "loading": "Loading category…",
+        "loadingDescription": "Fetching category details.",
+        "loadError": "The category details could not be loaded.",
+        "notFound": "Category not found",
+        "childCategory": "Subcategory",
+        "rootCategory": "Root category",
+        "sortOrder": "Display order: {order}",
+        "sections": {
+          "identity": "Category information",
+          "hierarchy": "Category hierarchy",
+          "metadata": "Record history"
+        },
+        "hierarchy": {
+          "parents": "Parent category path",
+          "current": "Current category",
+          "children": "Subcategories",
+          "noChildren": "This category does not have any subcategories yet."
+        },
+        "noDescription": "No description provided.",
+        "noIcon": "No icon configured.",
+        "parentUnavailable": "The category hierarchy is unavailable.",
+        "loadingParent": "Loading the category hierarchy…",
+        "activeProducts": "Active products"
+      },
+      "confirmDisable": {
+        "title": "Disable this category?",
+        "description": "“{name}” will no longer be available for new selections. Existing products and historical references remain unchanged."
+      },
+      "confirmRemove": {
+        "title": "Remove this category?",
+        "description": "“{name}” will no longer be available to this organization. Products already using it are not changed."
+      },
+      "empty": {
+        "title": "No categories to show",
+        "globalDescription": "Create a global category to start organizing marketplace products.",
+        "organizationDescription": "Add categories from the global library to organize your products.",
+        "filteredDescription": "No categories match the current search or filters."
+      },
+      "selection": {
+        "selectCategory": "Select {name}",
+        "removeTitle": "{count, plural, one {Remove this category?} other {Remove these # categories?}}",
+        "removeDescription": "Selecting a parent includes all of its descendants. Every selected category will be removed from this organization."
+      },
+      "picker": {
+        "title": "Add categories from the global library",
+        "description": "Select active categories curated by the platform. A subcategory is available after its parent has been selected.",
+        "searchPlaceholder": "Search available categories…",
+        "loading": "Loading available categories…",
+        "loadingDescription": "Checking which categories can be added.",
+        "emptyTitle": "No categories available",
+        "noSearchResults": "No available categories match this search.",
+        "emptyDescription": "All eligible global categories have already been added.",
+        "selectError": "The selected categories could not be added.",
+        "selectVisible": "Select available categories on this page",
+        "selectedCount": "{count, plural, one {# category selected} other {# categories selected}}",
+        "clearSelection": "Clear selection",
+        "page": "Page {page}",
+        "previous": "Previous",
+        "next": "Next",
+        "parentRequired": "Select the parent category first.",
+        "partialSuccess": "{count, plural, one {# category was added.} other {# categories were added.}} The remaining categories are still selected.",
+        "addSelected": "{count, plural, one {Add category} other {Add # categories}}"
+      }
+    },
+    "attributes": {
+      "page": {
+        "eyebrow": "Marketplace directory",
+        "title": "Product attributes",
+        "description": "Define an attribute catalog that every product type in a domain can reuse.",
+        "globalBadge": "Shared by domain",
+        "loading": "Loading definitions…",
+        "loadingDescription": "Retrieving the global attribute catalog."
+      },
+      "filters": {
+        "scope": "Product domain",
+        "search": "Search",
+        "searchPlaceholder": "Search by name or code…"
+      },
+      "list": {
+        "title": "Domain definitions",
+        "count": "{count, plural, one {# definition} other {# definitions}}"
+      },
+      "empty": {
+        "title": "No attributes in this domain",
+        "description": "Create a definition to make it reusable by product types in this domain.",
+        "searchTitle": "No results",
+        "searchDescription": "No definition matches this search."
+      },
+      "valueTypes": {
+        "text": "Text",
+        "number": "Number",
+        "color": "Color",
+        "select": "Single choice",
+        "multiselect": "Multiple choices",
+        "boolean": "Yes / no"
+      },
+      "status": {
+        "active": "Active",
+        "inactive": "Disabled",
+        "required": "Required"
+      },
+      "fields": {
+        "sortOrder": "Display order",
+        "updatedAt": "Updated",
+        "possibleValues": "Possible values"
+      },
+      "actions": {
+        "retry": "Retry",
+        "create": "Add attribute",
+        "edit": "Edit",
+        "disable": "Disable",
+        "enable": "Enable",
+        "cancel": "Cancel"
+      },
+      "form": {
+        "createTitle": "Create definition",
+        "editTitle": "Edit definition",
+        "description": "This definition will be shared by product types in the {scope} domain.",
+        "code": "Stable code",
+        "codeDescription": "Technical identifier reused in catalog data.",
+        "invalidCode": "Use 2–40 lowercase characters: letters, digits, and underscores; the first character must be a letter.",
+        "name": "Display name",
+        "nameRequired": "Enter a name.",
+        "valueType": "Value type",
+        "valueTypeDescription": "This type cannot be changed after creation.",
+        "possibleValues": "Allowed values",
+        "possibleValuesDescription": "One value per line, without duplicates; at most 50 values.",
+        "possibleValuesPlaceholder": "For example: S, M, L",
+        "possibleValuesRequired": "Add at least one allowed value.",
+        "invalidPossibleValues": "Values must be unique, no longer than 100 characters, and within the allowed count.",
+        "sortOrder": "Display order",
+        "invalidSortOrder": "Enter an integer from 0 to 32767.",
+        "required": "Required value",
+        "requiredDescription": "Signals that forms expect a value; it does not block server-side saving.",
+        "active": "Active definition",
+        "activeDescription": "Disabled definitions are no longer offered for new items.",
+        "save": "Save",
+        "saving": "Saving…"
+      },
+      "confirm": {
+        "disableTitle": "Disable this attribute?",
+        "disableDescription": "“{name}” will no longer be offered for new items. Existing values are kept."
+      }
+    }
   },
   "support": {
     "title": "Support and contact",

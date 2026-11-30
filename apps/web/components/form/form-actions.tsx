@@ -49,6 +49,9 @@
  *    fullWidth — conflit avec `sm:w-auto`. Utiliser `fullWidth` à la
  *    place.
  *
+ * ⚠️ **`cancelClassName`** — classes additionnelles sur le bouton
+ *    d'annulation uniquement.
+ *
  * ⚠️ **`isPending` gèle TOUS les boutons** — y compris le cancel.
  *    Évite un cancel-during-submit qui laisserait la mutation
  *    orpheline.
@@ -151,6 +154,8 @@ export interface FormActionsProps {
    * `h-12 rounded-md text-base font-medium shadow-sm …`.
    */
   submitClassName?: string;
+  /** Classes additionnelles sur le bouton d'annulation uniquement. */
+  cancelClassName?: string;
   /**
    * Icône à gauche du label submit (remplacée par le spinner
    * pendant `isPending`).
@@ -247,6 +252,7 @@ export function FormActions({
   fullWidthOnMobile = true,
   fullWidth = false,
   submitClassName,
+  cancelClassName,
   submitIcon,
   cancelIcon,
 }: FormActionsProps) {
@@ -304,7 +310,10 @@ export function FormActions({
             variant="outline"
             onClick={onCancel}
             disabled={isPending}
-            className={cn(fullWidth ? 'w-full' : fullWidthOnMobile ? 'w-full sm:w-auto' : '')}
+            className={cn(
+              fullWidth ? 'w-full' : fullWidthOnMobile ? 'w-full sm:w-auto' : '',
+              cancelClassName,
+            )}
           >
             {resolvedCancelIcon && (
               <HugeiconsIcon icon={resolvedCancelIcon} className="size-4" aria-hidden="true" />

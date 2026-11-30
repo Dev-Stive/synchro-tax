@@ -158,6 +158,8 @@ import { CommonModule } from '../../common/common.module';
 import { CatalogItemsController } from './catalog-items/catalog-items.controller';
 import { CategoriesController } from './categories/categories.controller';
 import { AttributesController } from './attributes/attributes.controller';
+import { PlatformProductTypeAttributeDefinitionsController } from './attributes/product-type-attribute-definitions.controller';
+import { PlatformProductTypeAttributeLinksController } from './attributes/product-type-attribute-links.controller';
 import { ImagesController } from './images/images.controller';
 import { ProductTypesController } from './product-types/product-types.controller';
 import { SuggestionsController } from './suggestions/suggestions.controller';
@@ -226,6 +228,8 @@ import { UsersRepository } from '../auth/users/users.repository';
     CatalogItemsController,
     CategoriesController,
     AttributesController,
+    PlatformProductTypeAttributeDefinitionsController,
+    PlatformProductTypeAttributeLinksController,
     ImagesController,
     ProductTypesController,
     SuggestionsController,

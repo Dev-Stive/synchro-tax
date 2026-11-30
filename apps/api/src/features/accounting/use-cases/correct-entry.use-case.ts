@@ -144,7 +144,7 @@ import {
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
-import { OrganizationsRepository } from '../../organizations/organizations/organizations.repository';
+import { OrganizationsRepository } from '../../organizations/organizations.repository';
 import { ConvertAmountUseCase } from '../../reference/use-cases/convert-amount.use-case';
 import { AccountingCategoriesRepository } from '../accounting-categories/accounting-categories.repository';
 import type {

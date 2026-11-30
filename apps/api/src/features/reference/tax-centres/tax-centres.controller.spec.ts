@@ -28,7 +28,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
-import type { TaxCentreResponse } from './tax-centres.dto';
+import {
+  FindTaxCentresByAuthorityQuerySchema,
+  type TaxCentreResponse,
+} from './tax-centres.dto';
 import { TaxCentresController } from './tax-centres.controller';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -139,21 +142,69 @@ describe('TaxCentresController', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('findByAuthority', () => {
+    it('valide les filtres et applique la limite par défaut', () => {
+      expect(
+        FindTaxCentresByAuthorityQuerySchema.parse({ q: ' Douala ' }),
+      ).toEqual({ limit: 50, q: 'Douala' });
+      expect(
+        FindTaxCentresByAuthorityQuerySchema.parse({
+          limit: '25',
+          cursor: 'cge_bafoussam',
+        }),
+      ).toEqual({ limit: 25, cursor: 'cge_bafoussam' });
+      expect(() =>
+        FindTaxCentresByAuthorityQuerySchema.parse({ limit: '201' }),
+      ).toThrow();
+    });
+
     it('pass-through : appelle svc.findByAuthority(ctx, authorityId)', async () => {
-      const expected = [makeTaxCentreResponse()];
+      const expected = {
+        items: [makeTaxCentreResponse()],
+        nextCursor: 'cge_douala',
+      };
       h.svc.findByAuthority.mockResolvedValue(expected);
 
       const result = await h.controller.findByAuthority(ctx, AUTHORITY_CM_DGI);
 
-      expect(h.svc.findByAuthority).toHaveBeenCalledWith(ctx, AUTHORITY_CM_DGI);
+      expect(h.svc.findByAuthority).toHaveBeenCalledWith(
+        ctx,
+        AUTHORITY_CM_DGI,
+        { limit: 50 },
+      );
       expect(result).toBe(expected);
     });
 
-    it('tableau vide OK (config error côté admin, pas 404)', async () => {
-      h.svc.findByAuthority.mockResolvedValue([]);
+    it('transmet q, limit et cursor au service', async () => {
+      h.svc.findByAuthority.mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+
+      await h.controller.findByAuthority(ctx, AUTHORITY_CM_DGI, {
+        q: 'douala',
+        limit: 20,
+        cursor: 'cge_bafoussam',
+      });
+
+      expect(h.svc.findByAuthority).toHaveBeenCalledWith(
+        ctx,
+        AUTHORITY_CM_DGI,
+        {
+          q: 'douala',
+          limit: 20,
+          cursor: 'cge_bafoussam',
+        },
+      );
+    });
+
+    it('page vide OK (pas de 404)', async () => {
+      h.svc.findByAuthority.mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
 
       const result = await h.controller.findByAuthority(ctx, AUTHORITY_CM_DGI);
-      expect(result).toEqual([]);
+      expect(result).toEqual({ items: [], nextCursor: null });
     });
   });
 

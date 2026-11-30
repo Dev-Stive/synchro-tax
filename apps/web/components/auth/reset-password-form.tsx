@@ -120,6 +120,8 @@ import { FormField } from '@/components/form/form-field';
 import { PASSWORD_RULES, PasswordInput } from '@/components/form/password-input';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@workspace/ui/lib/utils';
+import { PublicOrganizationLookup } from '@workspace/contracts';
+import { OrganizationAuthLogo } from './organization-auth-logo';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -150,6 +152,11 @@ export interface ResetPasswordFormValues {
  * ⚠️ **JSDoc obligatoire sur chaque attribut**.
  */
 export interface ResetPasswordFormProps {
+  /** Organisation du portail courant, pour conserver son identité visuelle. */
+  organization?: PublicOrganizationLookup;
+  /** URL de retour à la connexion, avec slug si un portail est actif. */
+  loginHref?: string;
+
   /**
    * Callback de soumission — reçoit `{ newPassword }`. Le flow
    * ajoute `resetToken` (lu en `sessionStorage`) et transmet à
@@ -246,6 +253,8 @@ export interface ResetPasswordFormProps {
  *   ```
  */
 export function ResetPasswordForm({
+  organization,
+  loginHref = '/login',
   onSubmit,
   isPending = false,
   error,
@@ -313,6 +322,21 @@ export function ResetPasswordForm({
 
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-8', className)} noValidate>
+      {/* Logo + colonne (nom / sous-titre) */}
+      {organization ? (
+        <div className="flex flex-row items-center gap-3 text-left">
+          <OrganizationAuthLogo src={organization.logoUrl} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="truncate text-3xl font-semibold tracking-tight">
+              {organization.displayName}
+            </h1>
+            {organization.loginHeroText ? (
+              <p className="text-muted-foreground max-w-sm text-sm">{organization.loginHeroText}</p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {/* ════════════════════════════════════════════════════════════════
        *  STEP INDICATOR — 3 étapes, on est sur "newPassword"
        * ════════════════════════════════════════════════════════════════ */}
@@ -439,7 +463,7 @@ export function ResetPasswordForm({
       >
         <p className="text-muted-foreground text-center text-sm">
           <Link
-            href="/login"
+            href={loginHref}
             className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
           >
             {t('backToLogin')}

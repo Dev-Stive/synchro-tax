@@ -26,6 +26,11 @@
  *   - **Appel de la mutation** — `login.mutate({ ...formValues, orgSlug? })`.
  *     `orgSlug` n'est passé QUE si `organization` est fourni (login
  *     org-scoped). Sinon, login générique.
+ *   - **Accès au portail client** — si le login org-scoped renvoie
+ *     `needsOnboarding`, une confirmation contextualisée présente
+ *     l'organisation et le compte. Le rattachement appelle l'API
+ *     dédiée uniquement après accord ; en cas d'échec, le dialogue
+ *     reste ouvert avec une erreur explicite.
  *   - **MFA handoff** — sur 401 `auth.mfa_required`, le hook `useLogin`
  *     redirige automatiquement vers `/mfa?token=<challengeToken>`. Le
  *     flow affiche brièvement un `FormTransitionStatus` (spinner
@@ -38,7 +43,8 @@
  *   - **Validation 400** — l'`ApiError` complet est transmis pour
  *     afficher le détail backend et les erreurs par champ.
  *   - **Erreurs serveur (5xx)** — message générique traduit
- *     (`apiErrors.serviceUnavailable`).
+ *     (`apiErrors.serviceUnavailable` pour une passerelle indisponible,
+ *     `apiErrors.unexpectedError` pour les erreurs applicatives).
  *   - **Autres erreurs** — message backend affiché dans la bannière.
  *   - **Session déjà active** — détectée côté Server Component (page
  *     parente avec `getSession()`), PAS dans le flow. Le flow suppose
@@ -60,15 +66,16 @@
  *        pas d'erreur (le hook navigue) ;
  *      - `AUTH_PENDING_VERIFICATION` → `setTransitionMessage('accountActivationRequired')`,
  *        pas d'erreur (le hook navigue) ;
- *      - `status >= 500` → `apiErrors.serviceUnavailable` ;
+ *      - `status >= 500` → indisponibilité de passerelle ou erreur inattendue ;
  *      - `status === 400` avec `problem.errors[]` → l'`ApiError` complet
  *        (permet le rendu par champ) ;
  *      - `AUTH_INVALID_CREDENTIALS` → code transmis (traduit selon le
  *        canal actif par le form) ;
  *      - autres → `getErrorMessage(apiErr)`.
- *   4. **Mutation réussit** — `setTransitionMessage('loginSuccess')`
- *      puis le hook navigue (`router.push`). Le flow est démonté,
- *      l'état est GC.
+ *   4. **Mutation réussit sans rattachement** —
+ *      `setTransitionMessage('loginSuccess')` puis le hook navigue
+ *      (`router.push`). Pour `needsOnboarding`, le flow affiche le
+ *      dialogue de confirmation à la place de cette transition.
  *
  * ⚠️ **PAS de `useEffect` pour synchroniser `initialError`** — les
  *    props sont utilisées UNIQUEMENT comme état initial. React ne
@@ -100,9 +107,9 @@
  *    Priorité visuelle à l'erreur — un utilisateur qui arrive avec
  *    `?reset=1` puis commet une erreur de saisie ne voit QUE l'erreur.
  *
- * ⚠️ **PAS de redirection post-login dans le flow** — `useLogin` gère
- *    le `router.push('/dashboard')` après l'hydratation de la
- *    session. Le flow n'a PAS à re-router.
+ * ⚠️ **Redirection du login standard** — `useLogin` gère la destination
+ *    après l'hydratation de la session. Le flow ne redirige que les cas
+ *    `needsOnboarding`, après confirmation ou fermeture du dialogue.
  *
  * ⚠️ **Pré-remplissage — priorité email > phone** — si `defaultEmail`
  *    ET `defaultPhoneE164` sont fournis non vides, le canal email
@@ -121,7 +128,7 @@
  *    ce flow. Le backend reste la source de vérité métier.
  *
  * Dépend de :
- *   - `next/navigation` (`useRouter`)
+ *   - `@/i18n/navigation` (`useRouter`, préserve la locale des routes)
  *   - `next-intl` (`useTranslations`)
  *   - `react` (`useState`, `useCallback`)
  *   - `@/components/auth/login-form` (`LoginForm`, `LoginFormValues`)
@@ -144,18 +151,46 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
+import { useLocale, useTranslations } from 'next-intl';
 
-import type { PublicOrganizationLookup } from '@workspace/contracts';
+import type { LoginWithOrganizationResponse, PublicOrganizationLookup } from '@workspace/contracts';
 
 import type { FormAlertValue } from '@/components/form/form-alert';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
+import { OrganizationPortalOnboardingDialog } from '@/components/auth/organization-portal-onboarding-dialog';
 import { LoginForm, type LoginFormValues } from '@/components/auth/login-form';
 import { OAuthFlow } from '@/features/auth/flows/oauth-flow';
 import { useLogin } from '@/features/auth/hooks/auth/use-login';
-import { ErrorCode, getErrorCode, getErrorMessage, toApiError } from '@/lib/api/errors';
+import { useJoinOrganization } from '@/features/auth/hooks/me/use-join-organization';
+import {
+  ErrorCode,
+  getErrorCode,
+  getErrorMessage,
+  getHttpErrorMessageKey,
+  toApiError,
+} from '@/lib/api/errors';
+import { useOrganizationTheme } from '@/hooks/use-organization-theme';
 import { AnimatePresence } from 'framer-motion';
+
+async function fetchAuthenticatedHomePath(locale: string): Promise<string> {
+  const response = await fetch(`/api/auth/session/home?locale=${encodeURIComponent(locale)}`, {
+    cache: 'no-store',
+  });
+  const payload: unknown = await response.json();
+  if (
+    !response.ok ||
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('homePath' in payload) ||
+    typeof payload.homePath !== 'string' ||
+    !payload.homePath.startsWith('/') ||
+    payload.homePath.startsWith('//')
+  ) {
+    throw new Error('Unable to resolve the authenticated home route.');
+  }
+  return payload.homePath;
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -183,6 +218,9 @@ export interface LoginFlowProps {
    *    backend crée une session sans `organization_id` initial.
    */
   organization?: PublicOrganizationLookup;
+
+  /** Slug from the route, retained when the organization lookup is unavailable. */
+  organizationSlug?: string;
 
   /**
    * Message d'erreur à afficher IMMÉDIATEMENT au mount, avant toute
@@ -369,6 +407,7 @@ export interface LoginFlowProps {
  */
 export function LoginFlow({
   organization,
+  organizationSlug,
   initialError = null,
   initialNotice = null,
   offerMfaEnrollmentAfterLogin = false,
@@ -378,8 +417,14 @@ export function LoginFlow({
   oauthProvider = null,
 }: LoginFlowProps) {
   const router = useRouter();
+  const locale = useLocale();
   const apiErrorsT = useTranslations('apiErrors');
   const transitionsT = useTranslations('common.authTransitions');
+  const resolvedOrganizationSlug = organization?.slug ?? organizationSlug;
+  const scopedLoginPath = resolvedOrganizationSlug
+    ? `/login/${encodeURIComponent(resolvedOrganizationSlug)}`
+    : '/login';
+  const organizationTheme = useOrganizationTheme(organization?.theme);
 
   // ══════════════════════════════════════════════════════════════════════════
   // STATE — initialisé depuis les props (URL)
@@ -404,6 +449,10 @@ export function LoginFlow({
   const [error, setError] = useState<FormAlertValue>(initialError);
   const [notice, setNotice] = useState<string | null>(initialNotice);
   const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
+  const [onboarding, setOnboarding] = useState<LoginWithOrganizationResponse | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const joinOrganization = useJoinOrganization();
+  const onboardingT = useTranslations('auth.login.organizationAccess');
 
   // ══════════════════════════════════════════════════════════════════════════
   // HOOK — useLogin (mutation + MFA handoff + redirect post-success)
@@ -411,8 +460,14 @@ export function LoginFlow({
 
   const login = useLogin({
     offerMfaEnrollmentAfterLogin,
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if ('needsOnboarding' in data && data.needsOnboarding) return;
       setTransitionMessage(transitionsT('loginSuccess'));
+    },
+    onNeedsOnboarding: (data) => {
+      setTransitionMessage(null);
+      setJoinError(null);
+      setOnboarding(data);
     },
     /**
      * Sur erreur :
@@ -423,7 +478,7 @@ export function LoginFlow({
      *   - **Validation 400** — l'`ApiError` complet est transmis si
      *     `problem.errors[]` existe (rendu par champ), sinon message
      *     générique `apiErrors.requestNotProcessed`.
-     *   - **Erreurs serveur (5xx)** — `apiErrors.serviceUnavailable`
+     *   - **Erreurs serveur (5xx)** — copie de disponibilité ou d'erreur générique
      *     (message générique localisé).
      *   - **Identifiants invalides** — code transmis pour traduction
      *     par le form (message contextualisé au canal actif).
@@ -455,7 +510,12 @@ export function LoginFlow({
 
       // Ne pas afficher de titre HTTP générique, souvent anglais.
       if (apiErr.status >= 500) {
-        setError(apiErrorsT('serviceUnavailable'));
+        const messageKey = getHttpErrorMessageKey(apiErr);
+        setError(
+          apiErrorsT(
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+          ),
+        );
       } else if (apiErr.status === 400) {
         setError(apiErr.problem.errors?.length ? apiErr : apiErrorsT('requestNotProcessed'));
       } else if (code === ErrorCode.AUTH_PASSWORD_LOGIN_UNAVAILABLE) {
@@ -497,10 +557,10 @@ export function LoginFlow({
       setTransitionMessage(null);
       login.mutate({
         ...values,
-        ...(organization ? { orgSlug: organization.slug } : {}),
+        ...(resolvedOrganizationSlug ? { orgSlug: resolvedOrganizationSlug } : {}),
       });
     },
-    [login, organization],
+    [login, resolvedOrganizationSlug],
   );
 
   /**
@@ -538,19 +598,74 @@ export function LoginFlow({
    *    correspondant. Si l'utilisateur n'avait rien saisi, pas de
    *    param (le formulaire forgot démarre vide).
    *
-   * ⚠️ **Préserve le contexte org ?** — NON. `/password/forgot` est
-   *    générique (le compte cible est trouvé par lookup). L'org n'est
-   *    pas pertinente pour la récupération.
+   * ⚠️ **`org` conservé dans la query string** — la recherche du compte
+   *    reste globale, mais l'utilisateur garde l'identité du portail
+   *    et revient au login de la même organisation après la récupération.
    */
   const handleForgotPassword = useCallback(
     (contact: { email?: string; phoneE164?: string }) => {
       const params = new URLSearchParams();
       if (contact.email) params.set('email', contact.email);
       if (contact.phoneE164) params.set('phone', contact.phoneE164);
+      if (resolvedOrganizationSlug) params.set('org', resolvedOrganizationSlug);
       const query = params.toString();
       router.push(`/password/forgot${query ? `?${query}` : ''}`);
     },
-    [router],
+    [resolvedOrganizationSlug, router],
+  );
+
+  const handleJoinOrganization = useCallback(async () => {
+    setJoinError(null);
+    setTransitionMessage(transitionsT('loginSuccess'));
+    try {
+      await joinOrganization.mutateAsync();
+      setOnboarding(null);
+      let homePath = scopedLoginPath;
+      try {
+        homePath = await fetchAuthenticatedHomePath(locale);
+      } catch (cause) {
+        console.error('Unable to resolve the authenticated home after portal linking.', cause);
+      }
+      router.replace(homePath);
+    } catch (cause) {
+      console.error('Unable to join the organization portal after confirmation.', cause);
+      setTransitionMessage(null);
+      setJoinError(onboardingT('joinFailure'));
+    }
+  }, [
+    joinOrganization,
+    locale,
+    onboardingT,
+    router,
+    scopedLoginPath,
+    setJoinError,
+    setOnboarding,
+    transitionsT,
+  ]);
+
+  const handleCloseOnboarding = useCallback(
+    async (open: boolean) => {
+      if (open || joinOrganization.isPending) return;
+      setJoinError(null);
+      setOnboarding(null);
+      setTransitionMessage(transitionsT('loginSuccess'));
+      let homePath = scopedLoginPath;
+      try {
+        homePath = await fetchAuthenticatedHomePath(locale);
+      } catch (cause) {
+        console.error('Unable to resolve the authenticated home after portal login.', cause);
+      }
+      router.replace(homePath);
+    },
+    [
+      joinOrganization.isPending,
+      locale,
+      router,
+      scopedLoginPath,
+      setJoinError,
+      setOnboarding,
+      transitionsT,
+    ],
   );
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -579,6 +694,7 @@ export function LoginFlow({
             <div className="flex flex-col gap-4">
               <LoginForm
                 organization={organization}
+                organizationSlug={resolvedOrganizationSlug}
                 onSubmit={handleSubmit}
                 isPending={login.isPending}
                 error={error}
@@ -591,12 +707,21 @@ export function LoginFlow({
             </div>
             <OAuthFlow
               organization={organization}
+              organizationSlug={resolvedOrganizationSlug}
               oauthError={oauthError}
               oauthProvider={oauthProvider}
             />
           </>
         )}
       </AnimatePresence>
+      <OrganizationPortalOnboardingDialog
+        onboarding={onboarding}
+        onOpenChange={handleCloseOnboarding}
+        onConfirm={handleJoinOrganization}
+        isJoining={joinOrganization.isPending}
+        joinError={joinError}
+        organizationTheme={organizationTheme}
+      />
     </div>
   );
 }

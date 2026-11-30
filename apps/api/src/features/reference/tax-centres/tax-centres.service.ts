@@ -35,23 +35,21 @@
  *    pour le rattachement fiscal, mais reste référencé par les
  *    organisations existantes (FK `organizations.tax_centre_id`).
  *
- * ⚠️ **Pas de `created_at`** — cette table n'a NI `created_at` NI
- *    `updated_at` (référentiel pur). **Conséquence : `list` n'a pas de
- *    pagination keyset** — le repo retourne tous les résultats filtrés
- *    avec un plafond de sécurité (`limit` défaut 200, max 500). Le
- *    service reflète cette limitation : pas de `nextCursor`,
- *    seulement `{ items, count }`.
+ * ⚠️ **Pas de `created_at`** — la liste générale n'a pas de pagination
+ *    keyset et conserve son plafond de sécurité (`limit` défaut 200,
+ *    max 500). La liste d'une administration est keyset-paginée par
+ *    `code`, unique dans ce périmètre.
  *
- * ⚠️ **`findByAuthority` retourne `TaxCentreResponse[]`** — méthode
+ * ⚠️ **`findByAuthority` retourne `{ items, nextCursor }`** — méthode
  *    dédiée pour les centres d'une administration (trié par
- *    `code ASC`, sans pagination). Utilisée par le formulaire de
+ *    `code ASC`, paginée par curseur). Utilisée par le formulaire de
  *    rattachement fiscal (`GET /reference/tax-centres/authority/:id`).
  *
  * ⚠️ **Conventions de retour** :
  *    - `findById` → `TaxCentreResponse` (404 si absent)
  *    - `findByAuthorityAndCode` → `TaxCentreResponse | null`
  *      (**pas de throw** — usage interne)
- *    - `findByAuthority` → `TaxCentreResponse[]` (jamais de throw)
+ *    - `findByAuthority` → `{ items, nextCursor }` (jamais de throw)
  *    - `list` → `{ items, count }` (jamais de throw — pas de
  *      `nextCursor`, voir note ci-dessus)
  *    - `create` → `TaxCentreResponse` (le repo jette 23505 → 409 /
@@ -81,9 +79,11 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import type {
   CreateTaxCentreDto,
+  FindTaxCentresByAuthorityQuery,
   ListTaxCentresQuery,
   ListTaxCentresResponseDto,
   TaxCentreResponse,
+  TaxCentresByAuthorityResponseDto,
   UpdateTaxCentreDto,
 } from './tax-centres.dto';
 import {
@@ -151,15 +151,11 @@ export class TaxCentresService {
   }
 
   /**
-   * Liste les centres d'une administration fiscale donnée. Triés par
-   * `code ASC`.
+   * Liste paginée des centres d'une administration, triés par `code ASC`.
    *
    * Utilisé par `GET /reference/tax-centres/authority/:authorityId`
    * (SessionGuard-only) — le formulaire de rattachement fiscal affiche
    * les centres de l'administration sélectionnée.
-   *
-   * Pas de pagination — une administration a typiquement 1 à 20
-   * centres.
    *
    * ⚠️ **Aucun throw** — un tableau vide est un résultat valide (pas
    *    de centre pour cette administration → config error côté admin,
@@ -167,14 +163,19 @@ export class TaxCentresService {
    *
    * @param ctx         Contexte tenant
    * @param authorityId UUID de l'administration fiscale parente
-   * @returns Tableau de DTOs (vide si aucun centre)
+   * @returns `{ items, nextCursor }`; le curseur est null sur la dernière page
    */
   async findByAuthority(
     ctx: RequestContext,
     authorityId: string,
-  ): Promise<TaxCentreResponse[]> {
-    const rows = await this.repo.findByAuthority(ctx, authorityId);
-    return rows.map((r) => this.toResponse(r));
+    query: FindTaxCentresByAuthorityQuery = { limit: 50 },
+  ): Promise<TaxCentresByAuthorityResponseDto> {
+    const { rows, nextCursor } = await this.repo.findByAuthority(
+      ctx,
+      authorityId,
+      query,
+    );
+    return { items: rows.map((r) => this.toResponse(r)), nextCursor };
   }
 
   /**
@@ -184,12 +185,12 @@ export class TaxCentresService {
    *   - `authorityId` — restreindre à une administration
    *   - `isActive` — centres actifs uniquement
    *
-   * ⚠️ **Pas de pagination keyset** — cette table n'a pas de
+   * ⚠️ **Pas de pagination keyset globale** — cette table n'a pas de
    *    `created_at`. Le repo retourne TOUS les résultats filtrés avec
    *    un plafond de sécurité (`limit` défaut 200, max 500). Le service
    *    expose `{ items, count }` (pas de `nextCursor`). Pour un volume
-   *    important, filtrer par `authorityId` (chaque administration a
-   *    typiquement 1–20 centres — la pagination n'est pas nécessaire).
+   *    important, utiliser `findByAuthority` pour la pagination scoped
+   *    à une administration.
    *
    * ⚠️ **Aucun throw** — une page vide est un résultat valide.
    *

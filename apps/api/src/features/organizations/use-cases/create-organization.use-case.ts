@@ -37,7 +37,7 @@
  *
  * Dépend de :
  *   - `../organizations/organizations.repository.ts` (create)
- *   - `../organization-memberships/organization-memberships.repository.ts`
+ *   - `../memberships/memberships.repository.ts`
  *   - `../access-grants/access-grants.repository.ts` (create grant)
  *   - `../../access-control/roles/roles.repository.ts` (find system owner role)
  *   - `../fiscal-years/fiscal-years.repository.ts` (create)
@@ -63,7 +63,7 @@ import {
 
 import type { TenantContext } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
-import { RolesRepository } from '../../access-control/roles/roles.repository';
+import { RolesRepository } from '../../access/roles/roles.repository';
 import {
   FiscalYearsRepository,
   type FiscalYearsRow,
@@ -73,14 +73,14 @@ import type {
   CreateOrganizationDto,
   CreateOrganizationResponse,
   OrganizationResponse,
-} from '../organizations/organizations.dto';
+} from '../organizations.dto';
 import {
   OrganizationsRepository,
   type OrganizationsRow,
-} from '../organizations/organizations.repository';
+} from '../organizations.repository';
 import { CurrenciesRepository } from '../../reference/currencies/currencies.repository';
-import { OrganizationMembershipsRepository } from '../organization-memberships/organization-memberships.repository';
-import { AccessGrantsRepository } from '../access-grants/access-grants.repository';
+import { OrganizationMembershipsRepository } from '../memberships/memberships.repository';
+import { AccessGrantsRepository } from '../grants/grants.repository';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CONSTANTES

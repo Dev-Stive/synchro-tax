@@ -151,7 +151,7 @@ export function OrganizationWelcomeCarousel({
             alt=""
             fill
             unoptimized
-            priority={activeIndex === 0}
+            preload={activeIndex === 0}
             sizes="(max-width: 1024px) 100vw, 50vw"
             className="object-cover"
           />

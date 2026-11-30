@@ -61,6 +61,7 @@ import { TenantContextRunner } from '../../../database/tenant-context';
 import type {
   AdminStatusTarget,
   ListUsersQuery,
+  PlatformRoleCode,
   UpdateUserDto,
   UserStatus,
 } from './users.dto';
@@ -77,6 +78,7 @@ export interface UserRow {
   fullName: string;
   email: string | null;
   emailVerifiedAt: Date | null;
+  avatarUrl: string | null;
   phoneE164: string | null;
   phoneVerifiedAt: Date | null;
   /** ⚠️ Sensible — ne jamais exposer côté API. */
@@ -94,6 +96,46 @@ export interface UserRow {
   identitySubject: string | null;
 }
 
+/** Rôle d'organisation actuellement effectif, enrichi de son tenant. */
+export interface OrganizationRoleSummaryRow {
+  roleCode: string;
+  roleLabel: string;
+  organizationId: string;
+  organizationName: string;
+}
+
+/** Description d'une permission héritée d'un rôle effectif. */
+export interface UserRolePermissionRow {
+  code: string;
+  description: string;
+}
+
+/** Attribution effective chargée pour la page de permissions d'un compte. */
+export interface UserRolePermissionAssignmentRow {
+  assignmentId: string;
+  source: 'platform' | 'organization';
+  roleId: string;
+  roleCode: string;
+  roleLabel: string;
+  membershipId: string | null;
+  organizationId: string | null;
+  organizationName: string | null;
+  reason: string | null;
+  grantedBy: string;
+  grantedByFullName: string;
+  grantedAt: Date;
+  periodFrom: string | null;
+  periodTo: string | null;
+  validUntil: Date | null;
+  permissions: UserRolePermissionRow[];
+}
+
+/** Projection réservée à l'administration, enrichie des rôles des deux scopes. */
+export interface UserListRow extends UserRow {
+  platformRoles: PlatformRoleCode[];
+  organizationRoles: OrganizationRoleSummaryRow[];
+}
+
 /**
  * Colonnes sélectionnées par les SELECT du dépôt. Centralisé pour
  * garantir qu'on n'oublie pas une colonne et qu'on n'en ajoute pas une
@@ -104,6 +146,7 @@ const SELECT_COLUMNS = `
   full_name             AS "fullName",
   email,
   email_verified_at     AS "emailVerifiedAt",
+  avatar_url            AS "avatarUrl",
   phone_e164            AS "phoneE164",
   phone_verified_at     AS "phoneVerifiedAt",
   password_hash         AS "passwordHash",
@@ -119,6 +162,72 @@ const SELECT_COLUMNS = `
   identity_provider     AS "identityProvider",
   identity_subject      AS "identitySubject"
 `;
+
+/**
+ * Rôles d'organisation dont le membership et le grant sont actifs.
+ * `period_from` / `period_to` limitent le périmètre des données accessibles,
+ * pas l'existence de l'attribution. Les codes sont conservés avec le nom du
+ * tenant pour éviter toute ambiguïté entre des rôles personnalisés de même code.
+ */
+const ORGANIZATION_ROLES_SELECT = `
+  COALESCE((
+    SELECT jsonb_agg(
+             jsonb_build_object(
+               'roleCode', active_roles.code,
+               'roleLabel', active_roles.label,
+               'organizationId', active_roles.organization_id,
+               'organizationName', active_roles.organization_name
+             )
+             ORDER BY active_roles.organization_name, active_roles.label, active_roles.code
+           )
+      FROM (
+        SELECT DISTINCT
+               r.code,
+               r.label,
+               o.id AS organization_id,
+               COALESCE(NULLIF(o.trade_name, ''), o.legal_name) AS organization_name
+          FROM organization_memberships m
+          JOIN access_grants ag ON ag.membership_id = m.id
+          JOIN roles r ON r.id = ag.role_id
+          JOIN organizations o ON o.id = m.organization_id
+         WHERE m.user_id = users.id
+           AND m.status = 'active'
+           AND ag.status = 'active'
+           AND (ag.valid_until IS NULL OR ag.valid_until > now())
+           AND r.scope_kind = 'organization'
+           AND (r.organization_id = m.organization_id OR (r.organization_id IS NULL AND r.is_system))
+      ) AS active_roles
+  ), '[]'::jsonb) AS "organizationRoles"
+`;
+
+/** Expression réutilisée par les filtres de portée de la liste des comptes. */
+const HAS_ACTIVE_PLATFORM_ROLE = `EXISTS (
+  SELECT 1
+    FROM platform_role_assignments pra
+    JOIN roles platform_role ON platform_role.id = pra.role_id
+   WHERE pra.user_id = users.id
+     AND pra.revoked_at IS NULL
+     AND platform_role.scope_kind = 'platform'
+     AND platform_role.is_system = TRUE
+)`;
+
+/**
+ * Expression réutilisée pour tester les attributions organisationnelles
+ * actives. Les dates de période bornent les données accessibles, pas le grant.
+ */
+const HAS_ACTIVE_ORGANIZATION_ROLE = `EXISTS (
+  SELECT 1
+    FROM organization_memberships m
+    JOIN access_grants ag ON ag.membership_id = m.id
+    JOIN roles organization_role ON organization_role.id = ag.role_id
+   WHERE m.user_id = users.id
+     AND m.status = 'active'
+     AND ag.status = 'active'
+     AND (ag.valid_until IS NULL OR ag.valid_until > now())
+     AND organization_role.scope_kind = 'organization'
+     AND (organization_role.organization_id = m.organization_id
+          OR (organization_role.organization_id IS NULL AND organization_role.is_system))
+)`;
 
 @Injectable()
 export class UsersRepository extends SqlRepository {
@@ -190,6 +299,38 @@ export class UsersRepository extends SqlRepository {
     return this.queryOne<UserRow>(
       ctx,
       `SELECT ${SELECT_COLUMNS} FROM users WHERE id = $1`,
+      [id],
+    );
+  }
+
+  /**
+   * Cherche un compte pour la fiche d'administration, avec ses rôles
+   * plateforme et organisation actuellement effectifs. Cette projection
+   * reste distincte de `findById`, utilisé par les parcours d'authentification
+   * qui n'ont pas besoin de ces rôles.
+   *
+   * @param ctx Contexte tenant soumis à la RLS.
+   * @param id UUID du compte plateforme.
+   * @returns La ligne et ses rôles globaux actifs, ou `null`.
+   */
+  async findAdminById(
+    ctx: TenantContext,
+    id: string,
+  ): Promise<UserListRow | null> {
+    return this.queryOne<UserListRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS},
+              COALESCE((
+                SELECT array_agg(r.code ORDER BY r.code)
+                  FROM platform_role_assignments pra
+                  JOIN roles r ON r.id = pra.role_id
+                 WHERE pra.user_id = users.id
+                   AND pra.revoked_at IS NULL
+                   AND r.scope_kind = 'platform'
+              ), ARRAY[]::text[]) AS "platformRoles",
+              ${ORGANIZATION_ROLES_SELECT}
+         FROM users
+        WHERE id = $1`,
       [id],
     );
   }
@@ -394,7 +535,7 @@ export class UsersRepository extends SqlRepository {
   async list(
     ctx: TenantContext,
     query: ListUsersQuery,
-  ): Promise<{ rows: UserRow[]; nextCursor: string | null }> {
+  ): Promise<{ rows: UserListRow[]; nextCursor: string | null }> {
     const where: string[] = [];
     const params: unknown[] = [];
 
@@ -405,6 +546,50 @@ export class UsersRepository extends SqlRepository {
 
     if (query.status) {
       where.push(`status = ${addParam(query.status)}::user_status`);
+    }
+    if (query.roleCode === 'none' || query.roleScopeKind === 'none') {
+      where.push(`NOT (${HAS_ACTIVE_PLATFORM_ROLE})`);
+      where.push(`NOT (${HAS_ACTIVE_ORGANIZATION_ROLE})`);
+    } else if (query.roleScopeKind === 'platform') {
+      where.push(HAS_ACTIVE_PLATFORM_ROLE);
+    } else if (query.roleScopeKind === 'organization') {
+      where.push(HAS_ACTIVE_ORGANIZATION_ROLE);
+    }
+
+    if (query.roleCode && query.roleCode !== 'none') {
+      const roleCode = addParam(query.roleCode);
+      const roleCodePredicates: string[] = [];
+
+      if (query.roleScopeKind !== 'organization') {
+        roleCodePredicates.push(`EXISTS (
+          SELECT 1
+            FROM platform_role_assignments pra
+            JOIN roles role ON role.id = pra.role_id
+           WHERE pra.user_id = users.id
+             AND pra.revoked_at IS NULL
+             AND role.scope_kind = 'platform'
+             AND role.code = ${roleCode}
+        )`);
+      }
+
+      if (query.roleScopeKind !== 'platform') {
+        roleCodePredicates.push(`EXISTS (
+          SELECT 1
+            FROM organization_memberships m
+            JOIN access_grants ag ON ag.membership_id = m.id
+            JOIN roles role ON role.id = ag.role_id
+           WHERE m.user_id = users.id
+             AND m.status = 'active'
+             AND ag.status = 'active'
+             AND (ag.valid_until IS NULL OR ag.valid_until > now())
+             AND role.scope_kind = 'organization'
+             AND role.code = ${roleCode}
+             AND (role.organization_id = m.organization_id
+                  OR (role.organization_id IS NULL AND role.is_system))
+        )`);
+      }
+
+      where.push(`(${roleCodePredicates.join(' OR ')})`);
     }
     if (query.locale) {
       where.push(`locale = ${addParam(query.locale)}`);
@@ -418,6 +603,16 @@ export class UsersRepository extends SqlRepository {
       where.push(`phone_e164 IS NOT NULL`);
     } else if (query.hasPhone === false) {
       where.push(`phone_e164 IS NULL`);
+    }
+    if (query.emailVerified === true) {
+      where.push(`email IS NOT NULL AND email_verified_at IS NOT NULL`);
+    } else if (query.emailVerified === false) {
+      where.push(`email IS NOT NULL AND email_verified_at IS NULL`);
+    }
+    if (query.phoneVerified === true) {
+      where.push(`phone_e164 IS NOT NULL AND phone_verified_at IS NOT NULL`);
+    } else if (query.phoneVerified === false) {
+      where.push(`phone_e164 IS NOT NULL AND phone_verified_at IS NULL`);
     }
     if (query.search) {
       const pattern = `%${query.search.replace(/[%_]/g, '\\$&')}%`;
@@ -446,9 +641,18 @@ export class UsersRepository extends SqlRepository {
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
 
-    const rows = await this.query<UserRow>(
+    const rows = await this.query<UserListRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS}
+      `SELECT ${SELECT_COLUMNS},
+              COALESCE((
+                SELECT array_agg(r.code ORDER BY r.code)
+                  FROM platform_role_assignments pra
+                  JOIN roles r ON r.id = pra.role_id
+                 WHERE pra.user_id = users.id
+                   AND pra.revoked_at IS NULL
+                   AND r.scope_kind = 'platform'
+              ), ARRAY[]::text[]) AS "platformRoles",
+              ${ORGANIZATION_ROLES_SELECT}
          FROM users
          ${whereSql}
          ORDER BY created_at DESC, id DESC
@@ -465,6 +669,108 @@ export class UsersRepository extends SqlRepository {
         : null;
 
     return { rows: pageRows, nextCursor };
+  }
+
+  /**
+   * Liste les attributions et permissions actuellement effectives d'un
+   * utilisateur, toutes organisations confondues.
+   *
+   * Les lignes plateforme proviennent de `platform_role_assignments`;
+   * les lignes organisationnelles partent du `membership_id` de
+   * `access_grants`, puis vérifient l'état du membership, les dates de
+   * validité et la cohérence du scope du rôle. L'appelant doit être une
+   * route plateforme autorisée par `platform.manage_users`; les policies
+   * dédiées de lecture permettent alors cette projection sans désactiver la RLS.
+   *
+   * @param ctx Contexte tenant de l'administrateur.
+   * @param userId UUID du compte dont les droits effectifs sont consultés.
+   * @returns Une ligne par attribution effective, avec les permissions décrites.
+   */
+  async listEffectiveRolePermissions(
+    ctx: TenantContext,
+    userId: string,
+  ): Promise<UserRolePermissionAssignmentRow[]> {
+    return this.query<UserRolePermissionAssignmentRow>(
+      ctx,
+      `SELECT
+         'platform'::text AS source,
+         pra.id AS "assignmentId",
+         r.id AS "roleId",
+         r.code AS "roleCode",
+         r.label AS "roleLabel",
+         NULL::uuid AS "membershipId",
+         NULL::uuid AS "organizationId",
+         NULL::text AS "organizationName",
+         pra.reason,
+         pra.granted_by AS "grantedBy",
+         grantor.full_name AS "grantedByFullName",
+         pra.granted_at AS "grantedAt",
+         NULL::date::text AS "periodFrom",
+         NULL::date::text AS "periodTo",
+         NULL::timestamptz AS "validUntil",
+         COALESCE((
+           SELECT jsonb_agg(
+                    jsonb_build_object('code', p.code, 'description', p.description)
+                    ORDER BY p.code
+                  )
+             FROM role_permissions rp
+             JOIN permissions p ON p.code = rp.permission_code
+            WHERE rp.role_id = r.id
+              AND p.scope_kind = r.scope_kind
+         ), '[]'::jsonb) AS permissions
+        FROM platform_role_assignments pra
+        JOIN roles r ON r.id = pra.role_id
+        JOIN users grantor ON grantor.id = pra.granted_by
+       WHERE pra.user_id = $1
+         AND pra.revoked_at IS NULL
+         AND r.scope_kind = 'platform'
+         AND r.is_system = TRUE
+
+       UNION ALL
+
+      SELECT
+         'organization'::text AS source,
+         ag.id AS "assignmentId",
+         r.id AS "roleId",
+         r.code AS "roleCode",
+         r.label AS "roleLabel",
+         m.id AS "membershipId",
+         o.id AS "organizationId",
+         COALESCE(NULLIF(o.trade_name, ''), o.legal_name) AS "organizationName",
+         NULL::text AS reason,
+         ag.granted_by AS "grantedBy",
+         grantor.full_name AS "grantedByFullName",
+         ag.granted_at AS "grantedAt",
+         ag.period_from::text AS "periodFrom",
+         ag.period_to::text AS "periodTo",
+         ag.valid_until AS "validUntil",
+         COALESCE((
+           SELECT jsonb_agg(
+                    jsonb_build_object('code', p.code, 'description', p.description)
+                    ORDER BY p.code
+                  )
+             FROM role_permissions rp
+             JOIN permissions p ON p.code = rp.permission_code
+            WHERE rp.role_id = r.id
+              AND p.scope_kind = r.scope_kind
+         ), '[]'::jsonb) AS permissions
+        FROM access_grants ag
+        JOIN organization_memberships m ON m.id = ag.membership_id
+        JOIN organizations o ON o.id = m.organization_id
+        JOIN roles r ON r.id = ag.role_id
+        JOIN users grantor ON grantor.id = ag.granted_by
+       WHERE m.user_id = $1
+         AND m.status = 'active'
+         AND ag.status = 'active'
+         AND (ag.valid_until IS NULL OR ag.valid_until > now())
+         AND (ag.period_from IS NULL OR ag.period_from <= CURRENT_DATE)
+         AND (ag.period_to IS NULL OR ag.period_to >= CURRENT_DATE)
+         AND r.scope_kind = 'organization'
+         AND (r.organization_id = m.organization_id
+              OR (r.organization_id IS NULL AND r.is_system))
+       ORDER BY source, "organizationName" NULLS FIRST, "roleLabel", "grantedAt" DESC`,
+      [userId],
+    );
   }
 
   // ══════════════════════════════════════════════════════════════════════════

@@ -337,6 +337,23 @@ describe('InvitationsRepository', () => {
     });
   });
 
+  describe('listForPlatform', () => {
+    it('recherche un contact ou le code du rôle avant la pagination', async () => {
+      harness.respondWith([]);
+
+      await repo.listForPlatform(makeCtx(), 'org-uuid', {
+        limit: 5,
+        q: 'amina',
+      });
+
+      const { sql, params } = harness.log[0];
+      expect(sql).toContain('i.invitee_email ILIKE $2 ESCAPE');
+      expect(sql).toContain('i.invitee_phone ILIKE $2 ESCAPE');
+      expect(sql).toContain('r.code ILIKE $2 ESCAPE');
+      expect(params).toEqual(['org-uuid', '%amina%', 6]);
+    });
+  });
+
   // ──────────────────────────────────────────────────────────────────────
   describe('create', () => {
     it('enchaîne INSERT + findById', async () => {

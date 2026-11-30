@@ -31,8 +31,9 @@
  *    bloquant — les données restent visibles pendant l'actualisation.
  *
  * **Source initiale** — le layout authentifié charge déjà les
- *    organisations dans la session. Le loader initialise sa query depuis
- *    `useAuth().organizations`, évitant une seconde requête à l'arrivée.
+ *    organisations et leur activité récente dans la session. Le loader
+ *    initialise sa query depuis ces données, évitant une seconde requête
+ *    à l'arrivée.
  *
  * ⚠️ **Images réelles uniquement** — les cartes utilisent les champs
  *    `coverUrl` et `logoUrl` de l'organisation. Si une image n'est pas
@@ -57,7 +58,7 @@
  *
  * Dépend de :
  *   - `react` (`useEffect`, `useMemo`, `useState`)
- *   - `@tanstack/react-query` (`useQuery`, `useQueryClient`, `useIsFetching`)
+ *   - `@tanstack/react-query` (`useQueryClient`, `useIsFetching`)
  *   - `next-intl` (`useTranslations`)
  *   - `@hugeicons/core-free-icons` (`Add01Icon`,
  *     `GridViewIcon`, `RefreshIcon`, `Search01Icon`,
@@ -68,7 +69,9 @@
  *   - `@/features/me/organizations/organization-activity-timeline`
  *   - `@/features/me/organizations/organization-selection-list`
  *   - `@/features/me/organizations/organization-welcome-carousel`
- *   - `@/features/me/organizations/api` (`MyOrganization`)
+ *   - `@/features/auth/api/api` (`MyOrganization`)
+ *   - `@/features/auth/hooks/me` (`useMyOrganizations`)
+ *   - `@/features/auth/sessions/api` (`userSessionsApi`)
  *   - `@/i18n/navigation` (`Link`)
  *   - `@/providers/auth-provider` (`useAuth`)
  *   - `@/lib/constants/routes` (`dashboardPaths`)
@@ -84,9 +87,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import type { ListMyOrganizationsResponseDto } from '@workspace/contracts';
+import type { MyOrganizationsControllerListResponse } from '@workspace/contracts';
 
 import {
   Add01Icon,
@@ -104,8 +107,9 @@ import { OrganizationActivityTimeline } from '@/features/me/organizations/organi
 import { OrganizationEmptyState } from '@/features/me/organizations/organization-empty-state';
 import { OrganizationSelectionList } from '@/features/me/organizations/organization-selection-list';
 import { WELCOME_SLIDES } from '@/features/me/organizations/organization-welcome-carousel';
-import type { MyOrganization } from '@/features/me/organizations/api';
-import { http } from '@/lib/api/client';
+import type { MyOrganization } from '@/features/auth/api/api';
+import { useMyOrganizations } from '@/features/auth/hooks/me';
+import { userSessionsApi } from '@/features/auth/sessions/api';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/providers/auth-provider';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
@@ -114,7 +118,6 @@ import { meKeys } from '@/lib/state/query-keys';
 import { Button, buttonVariants } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import { cn } from '@workspace/ui/lib/utils';
-import { setCurrentSessionOrganization } from '@/features/me/organizations/client-api';
 import { toast } from '@workspace/ui/components/toast';
 import {
   Tooltip,
@@ -133,7 +136,7 @@ interface OrganizationDashboardProps {
   /** Accès organisationnels actifs retournés par l'API. */
   organizations: MyOrganization[];
   /** Événements récents des organisations où l'utilisateur peut consulter l'audit. */
-  recentActivity: ListMyOrganizationsResponseDto['recentActivity'];
+  recentActivity: MyOrganizationsControllerListResponse['recentActivity'];
   /** Affiche un message après une redirection depuis un portail indisponible. */
   portalAccessError: boolean;
 }
@@ -159,45 +162,40 @@ export function OrganizationDashboardLoader({
   const t = useTranslations('organizations.dashboard');
   const { organizations: sessionOrganizations, session, setSession } = useAuth();
   const currentOrganizationId = session?.currentOrganizationId;
-  const [organizationClearFailureId, setOrganizationClearFailureId] = useState<string | null>(null);
-  const isClearingOrganization = Boolean(
-    currentOrganizationId && currentOrganizationId !== organizationClearFailureId,
+  const [organizationToClear, setOrganizationToClear] = useState<string | null>(
+    () => currentOrganizationId ?? null,
   );
+  const isClearingOrganization = Boolean(organizationToClear);
   const [longLoad, setLongLoad] = useState(false);
-  const query = useQuery({
-    queryKey: meKeys.organizations(),
-    queryFn: async () => {
-      const response = await http.get<ListMyOrganizationsResponseDto>('/v1/me/organizations');
-      return {
-        items: Array.isArray(response.items) ? response.items : [],
-        recentActivity: Array.isArray(response.recentActivity) ? response.recentActivity : [],
-      };
-    },
+  const query = useMyOrganizations({
     // Le layout authentifié a déjà chargé ces données dans la session.
     // On initialise la query avec elles pour éviter un second appel à l'arrivée.
-    initialData: { items: sessionOrganizations, recentActivity: [] },
-    initialDataUpdatedAt: 0,
-    staleTime: 30_000,
+    initialData: {
+      items: sessionOrganizations,
+      recentActivity: session?.recentActivity ?? [],
+    },
   });
   const isLoading =
     isClearingOrganization || query.isPending || (query.isFetching && query.data === undefined);
 
   useEffect(() => {
-    if (!currentOrganizationId || !session) return;
+    if (!organizationToClear || !session) return;
 
     let cancelled = false;
-    void setCurrentSessionOrganization(null)
+    void userSessionsApi
+      .setCurrentOrganization({ organizationId: null })
       .then((updatedSession) => {
         if (!cancelled) {
           setSession({
             ...session,
             currentOrganizationId: updatedSession.organizationId,
           });
+          setOrganizationToClear(null);
         }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setOrganizationClearFailureId(currentOrganizationId);
+          setOrganizationToClear(null);
           toast.add({
             type: 'error',
             description: getErrorMessage(toApiError(error)),
@@ -208,7 +206,7 @@ export function OrganizationDashboardLoader({
     return () => {
       cancelled = true;
     };
-  }, [currentOrganizationId, session, setSession]);
+  }, [organizationToClear, session, setSession]);
 
   useEffect(() => {
     if (!isLoading) return;
@@ -217,7 +215,7 @@ export function OrganizationDashboardLoader({
     return () => window.clearTimeout(timer);
   }, [isLoading]);
 
-  if (query.data !== undefined && !isClearingOrganization) {
+  if (query.data !== undefined) {
     return (
       <OrganizationDashboard
         organizations={query.data.items}

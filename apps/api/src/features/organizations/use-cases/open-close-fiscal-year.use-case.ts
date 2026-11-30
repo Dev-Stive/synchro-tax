@@ -71,7 +71,7 @@ import {
   FiscalYearsRepository,
   type FiscalYearsRow,
 } from '../fiscal-years/fiscal-years.repository';
-import { OrganizationsRepository } from '../organizations/organizations.repository';
+import { OrganizationsRepository } from '../organizations.repository';
 import {
   CreateFiscalYearDto,
   FiscalYearResponse,

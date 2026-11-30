@@ -34,7 +34,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
-import type { OrganizationIdentifiersRow } from '../organization-identifiers/organization-identifiers.repository';
+import type { OrganizationIdentifiersRow } from '../identifiers/identifiers.repository';
 import { VerifyIdentifierUseCase } from './verify-identifier.use-case';
 
 // ══════════════════════════════════════════════════════════════════════════════

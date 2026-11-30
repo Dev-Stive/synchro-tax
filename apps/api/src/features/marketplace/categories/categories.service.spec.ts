@@ -3,22 +3,22 @@
  * via `vi.fn()` — aucune connexion DB.
  *
  * Périmètre :
- *   - 6 méthodes publiques couvertes
+ *   - Lectures, mutations du référentiel et sélections couvertes
  *   - 4 helpers purs testés indirectement (`toTenantCtx`,
  *     `requireOrgId`, `toResponse`, `toNodeResponse`, `buildTree`)
  *   - 3 codes d'erreur vérifiés (codes stables + structure RFC 7807)
  *
  * Couverture exhaustive :
- *   - `findById` : happy (12 champs), 404
+ *   - `findById` : happy (11 champs), 404
  *   - `list` : happy, vide
- *   - `create` : happy (passe organizationId), 500 si orgId null
+ *   - `create` : création globale sans contexte organisationnel
  *   - `update` : 6 tests (cycle check absent/présent/null, 422 cycle,
  *     404 introuvable, anti-régression ordre cycle-check→update)
  *   - `softDisable` : 3 tests (happy, 404, 409)
  *   - `findTree` : 6 tests (racine seule, 1 niveau, 3 niveaux,
  *     plusieurs racines, vide, orphelin défensif)
- *   - Anti-régression requireOrgId uniquement sur create : 5 tests
- *     (findById/list/update/softDisable/findTree NE font PAS requireOrgId)
+ *   - Les lectures de sélection exigent un contexte organisationnel; les
+ *     opérations du référentiel plateforme n'en exigent pas.
  *
  * Total : 26 tests.
  *
@@ -33,10 +33,11 @@
  *
  * Ressources DB touchées : AUCUNE (mock).
  *
- * Migrations d'origine :
+ * Migrations :
  *   - `0018_commerce_payroll`
- *   - `0021_rls_supabase_hardening`
  *   - `0024_organization_marketplace`
+ *   - `0041_marketplace_category_scopes`
+ *   - `0041_marketplace_category_scopes`
  */
 
 import {
@@ -84,7 +85,6 @@ function makeCtx(overrides: Partial<RequestContext> = {}): RequestContext {
 function makeRow(overrides: Partial<CategoryRow> = {}): CategoryRow {
   return {
     id: CAT_ID,
-    organizationId: ORG_ID,
     parentId: null,
     code: 'vetements',
     name: 'Vêtements',
@@ -109,7 +109,10 @@ interface Harness {
   repo: {
     findById: ReturnType<typeof vi.fn>;
     list: ReturnType<typeof vi.fn>;
+    listAvailable: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
+    selectForOrganization: ReturnType<typeof vi.fn>;
+    deselectForOrganization: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     softDisable: ReturnType<typeof vi.fn>;
     wouldCreateCycle: ReturnType<typeof vi.fn>;
@@ -122,7 +125,10 @@ function createHarness(): Harness {
   const repo = {
     findById: vi.fn(),
     list: vi.fn(),
+    listAvailable: vi.fn(),
     create: vi.fn(),
+    selectForOrganization: vi.fn(),
+    deselectForOrganization: vi.fn(),
     update: vi.fn(),
     softDisable: vi.fn(),
     wouldCreateCycle: vi.fn(),
@@ -152,7 +158,7 @@ describe('CategoriesService', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('findById', () => {
-    it('happy path : mappe les 12 champs (dates ISO)', async () => {
+    it('happy path : mappe les 11 champs (dates ISO)', async () => {
       h.repo.findById.mockResolvedValue(makeRow());
 
       const result = await h.service.findById(ctx, CAT_ID);
@@ -162,7 +168,6 @@ describe('CategoriesService', () => {
         CAT_ID,
       );
       expect(result.id).toBe(CAT_ID);
-      expect(result.organizationId).toBe(ORG_ID);
       expect(result.parentId).toBeNull();
       expect(result.code).toBe('vetements');
       expect(result.name).toBe('Vêtements');
@@ -170,6 +175,18 @@ describe('CategoriesService', () => {
       expect(result.isActive).toBe(true);
       expect(result.createdAt).toBe('2026-01-15T08:00:00.000Z');
       expect(result.updatedAt).toBe('2026-01-15T08:00:00.000Z');
+    });
+
+    describe('findSelectedById', () => {
+      it('ne retourne qu’une catégorie sélectionnée par l’organisation courante', async () => {
+        h.repo.findById.mockResolvedValue(makeRow());
+        await h.service.findSelectedById(ctx, CAT_ID);
+        expect(h.repo.findById).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: USER_ID }),
+          CAT_ID,
+          ORG_ID,
+        );
+      });
     });
 
     it('404 avec code categories.not_found', async () => {
@@ -214,11 +231,23 @@ describe('CategoriesService', () => {
       expect(h.repo.list).toHaveBeenCalledWith(
         expect.objectContaining({ userId: USER_ID }),
         { limit: 50 },
+        ORG_ID,
       );
       expect(result.items).toHaveLength(2);
       expect(result.items[0].parentId).toBeNull();
       expect(result.items[1].parentId).toBe(PARENT_ID);
       expect(result.nextCursor).toBe('cursor-abc');
+    });
+
+    it("inclut le nombre d'articles actifs fourni par le dépôt", async () => {
+      h.repo.list.mockResolvedValue({
+        rows: [makeRow({ productCount: 7 })],
+        nextCursor: null,
+      });
+
+      const result = await h.service.list(ctx, { limit: 50 });
+
+      expect(result.items[0]?.productCount).toBe(7);
     });
 
     it('vide : items=[] nextCursor=null', async () => {
@@ -231,8 +260,41 @@ describe('CategoriesService', () => {
     });
   });
 
+  describe('available categories', () => {
+    it('ne propose que les catégories actives non sélectionnées', async () => {
+      h.repo.listAvailable.mockResolvedValue({ rows: [], nextCursor: null });
+      await h.service.listAvailable(ctx, { limit: 50 });
+      expect(h.repo.listAvailable).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: USER_ID }),
+        { limit: 50, isActive: true },
+        ORG_ID,
+      );
+    });
+  });
+
+  describe('category selection', () => {
+    it('sélectionne une catégorie et retourne sa représentation globale', async () => {
+      h.repo.findById.mockResolvedValue(makeRow());
+      const result = await h.service.selectForOrganization(ctx, CAT_ID);
+      expect(h.repo.selectForOrganization).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: USER_ID }),
+        ORG_ID,
+        CAT_ID,
+        USER_ID,
+      );
+      expect(result.id).toBe(CAT_ID);
+    });
+
+    it('retire une sélection existante', async () => {
+      h.repo.deselectForOrganization.mockResolvedValue(true);
+      await expect(
+        h.service.deselectForOrganization(ctx, CAT_ID),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   // ──────────────────────────────────────────────────────────────────────
-  // create — requireOrgId
+  // create — global platform category
   // ──────────────────────────────────────────────────────────────────────
 
   describe('create', () => {
@@ -241,14 +303,13 @@ describe('CategoriesService', () => {
       name: 'Vêtements',
     };
 
-    it('happy path : délègue au repo avec organizationId explicite', async () => {
+    it('crée une catégorie globale sans organisation propriétaire', async () => {
       h.repo.create.mockResolvedValue(makeRow());
 
       const result = await h.service.create(ctx, dto);
 
       expect(h.repo.create).toHaveBeenCalledWith(
         expect.objectContaining({ userId: USER_ID }),
-        ORG_ID,
         dto,
       );
       // Anti-régression : create NE fait PAS de cycle check
@@ -256,16 +317,17 @@ describe('CategoriesService', () => {
       expect(result.id).toBe(CAT_ID);
     });
 
-    it('500 si organizationId absent (bug câblage)', async () => {
+    it('ne requiert pas de contexte organisationnel', async () => {
       const badCtx = {
         ...ctx,
         organizationId: null,
       } as unknown as RequestContext;
 
-      await expect(h.service.create(badCtx, dto)).rejects.toThrow(
-        InternalServerErrorException,
-      );
-      expect(h.repo.create).not.toHaveBeenCalled();
+      h.repo.create.mockResolvedValue(makeRow());
+      await expect(h.service.create(badCtx, dto)).resolves.toMatchObject({
+        id: CAT_ID,
+      });
+      expect(h.repo.create).toHaveBeenCalled();
     });
   });
 
@@ -548,10 +610,10 @@ describe('CategoriesService', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // Anti-régression — requireOrgId UNIQUEMENT sur create
+  // Organization-scoped reads and selections require an active organization
   // ──────────────────────────────────────────────────────────────────────
 
-  describe('anti-régression — requireOrgId uniquement sur create', () => {
+  describe('organization context requirements', () => {
     const badCtx = {
       ...makeCtx(),
       organizationId: null,
@@ -563,10 +625,12 @@ describe('CategoriesService', () => {
       expect(h.repo.findById).toHaveBeenCalled();
     });
 
-    it('list NE fait PAS de requireOrgId (RLS fait foi)', async () => {
+    it('list requiert l’organisation courante', async () => {
       h.repo.list.mockResolvedValue({ rows: [], nextCursor: null });
-      await h.service.list(badCtx, { limit: 50 });
-      expect(h.repo.list).toHaveBeenCalled();
+      await expect(h.service.list(badCtx, { limit: 50 })).rejects.toThrow(
+        InternalServerErrorException,
+      );
+      expect(h.repo.list).not.toHaveBeenCalled();
     });
 
     it('update NE fait PAS de requireOrgId (RLS fait foi)', async () => {
@@ -581,13 +645,15 @@ describe('CategoriesService', () => {
       expect(h.repo.softDisable).toHaveBeenCalled();
     });
 
-    it('findTree NE fait PAS de requireOrgId (RLS fait foi)', async () => {
+    it('findTree requiert l’organisation courante', async () => {
       h.repo.findTreeFlat.mockResolvedValue([]);
-      await h.service.findTree(badCtx, {
-        includeInactive: false,
-        maxDepth: 5,
-      });
-      expect(h.repo.findTreeFlat).toHaveBeenCalled();
+      await expect(
+        h.service.findTree(badCtx, {
+          includeInactive: false,
+          maxDepth: 5,
+        }),
+      ).rejects.toThrow(InternalServerErrorException);
+      expect(h.repo.findTreeFlat).not.toHaveBeenCalled();
     });
   });
 });

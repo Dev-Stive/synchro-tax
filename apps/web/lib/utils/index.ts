@@ -3,6 +3,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { ChangeContactChannel } from '@/components/auth/change-contact-form';
+import type { PlatformUsersControllerListQuery } from '@workspace/contracts';
+import type { useTranslations } from 'next-intl';
 
 /**
  * Masque une valeur de contact pour l'affichage.
@@ -48,4 +50,64 @@ export function isInFuture(iso: string | undefined): boolean {
   const ts = Date.parse(iso);
   if (Number.isNaN(ts)) return false;
   return ts > Date.now();
+}
+
+/**
+ * Resolves the display label for a role-filter badge.
+ *
+ * @param roleCode The active role-code filter.
+ * @param translate Translation function for the users table namespace.
+ * @returns A localized label for known platform roles, or the role code.
+ */
+export function roleLabel(
+  roleCode: NonNullable<PlatformUsersControllerListQuery['roleCode']>,
+  translate: ReturnType<typeof useTranslations<'auth.platformUsers.table'>>,
+): string {
+  switch (roleCode) {
+    case 'platform_admin':
+      return translate('roles.platform_admin');
+    case 'rules_validator':
+      return translate('roles.rules_validator');
+    case 'support_agent':
+      return translate('roles.support_agent');
+    case 'none':
+      return translate('roles.none');
+    default:
+      return roleCode;
+  }
+}
+
+/**
+ * Returns a visible API error message with a localized fallback for unknown errors.
+ *
+ * @param error Error value returned by the query.
+ * @param fallback Localized generic load-error message.
+ * @returns A useful message for the administrator.
+ */
+export function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message.trim() ? error.message : fallback;
+}
+
+/**
+ * Uses a search parameter only when it has a single string value.
+ *
+ * @param value A possibly repeated Next.js search parameter.
+ * @returns The parameter value, or `undefined` when absent or repeated.
+ */
+export function readSingleParam(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * Narrows a search parameter to one of the supported UI filter values.
+ *
+ * @param value Parameter value from the URL.
+ * @param options Values accepted by the corresponding filter.
+ * @returns `true` when the value belongs to the provided readonly options.
+ */
+export function isOneOf<const T extends readonly string[]>(
+  value: string | undefined,
+  options: T,
+): value is T[number] {
+  return value !== undefined && options.some((option) => option === value);
 }

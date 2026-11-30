@@ -13,8 +13,9 @@
  *   2. **Query string builder** — accepte un objet `query` typé et le
  *      sérialise proprement (skip `undefined`/`null`, encode URI).
  *
- *   3. **Idempotency-Key auto-généré** — UUID v4 sur chaque POST
- *      (sauf si fourni). Aligné sur l'`IdempotencyInterceptor` backend.
+ *   3. **Idempotency-Key auto-généré** — UUID v4 sur chaque mutation
+ *      (POST/PUT/PATCH/DELETE, sauf si fourni). Aligné sur
+ *      l'`IdempotencyInterceptor` backend.
  *
  *   4. **Cookie httpOnly automatique** — `credentials: 'include'`
  *      force l'envoi du cookie `guc_session` sur chaque requête.
@@ -99,7 +100,8 @@
 
 import { API } from '@/lib/constants/config';
 
-import { ApiError, type ProblemDetail, toApiError } from './errors';
+import { ApiError, parseRetryAfterMs, type ProblemDetail, toApiError } from './errors';
+import { notifyBackendRecoveryConfirmed, notifyIfBackendUnavailable } from './backend-availability';
 import { newIdempotencyKey } from '@/lib/utils/id';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -109,8 +111,9 @@ import { newIdempotencyKey } from '@/lib/utils/id';
 /** Verbes HTTP supportés par `httpRequest()`. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-/** Valeur scalaire acceptée dans `query`. */
-export type QueryValue = string | number | boolean | undefined | null;
+/** Valeur acceptée dans `query`; les tableaux sont sérialisés en paramètres répétés. */
+export type QueryValue =
+  string | number | boolean | (string | number | boolean)[] | undefined | null;
 
 /**
  * Options de `httpRequest()`.
@@ -130,7 +133,7 @@ export interface HttpRequestOptions extends Omit<RequestInit, 'body' | 'method' 
   query?: Record<string, QueryValue>;
   /** Méthode HTTP (défaut : `GET`). */
   method?: HttpMethod;
-  /** Idempotency-Key (POST uniquement, auto-généré si absent). */
+  /** Idempotency-Key (auto-généré pour toute mutation si absent). */
   idempotencyKey?: string;
   /** Timeout en ms (défaut : 15 000). Ignoré si `signal` fourni. */
   timeoutMs?: number;
@@ -151,7 +154,7 @@ export const DEFAULT_TIMEOUT_MS = 15_000;
 /**
  * Méthodes mutantes — utilisées pour :
  *   - set `cache: 'no-store'` par défaut (pas de cache RSC accidentel) ;
- *   - générer l'`Idempotency-Key` sur POST.
+ *   - générer l'`Idempotency-Key` sur toute mutation.
  */
 const MUTATION_METHODS: ReadonlySet<HttpMethod> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -163,8 +166,8 @@ const MUTATION_METHODS: ReadonlySet<HttpMethod> = new Set(['POST', 'PUT', 'PATCH
  *    les URLs signées Supabase, etc.).
  *
  * ⚠️ **Skip `undefined` / `null`** — un `query: { cursor: undefined }`
- *    ne produit PAS `?cursor=undefined` (bug classique). Seules les
- *    valeurs scalaires (`string`/`number`/`boolean`) sont incluses.
+ *    ne produit PAS `?cursor=undefined` (bug classique). Les tableaux
+ *    sont sérialisés en paramètres répétés (`id=a&id=b`).
  *
  * ⚠️ **Merge avec `?` existant** — si `path` contient déjà un `?`
  *    (`?foo=bar`), les query params sont ajoutés avec `&`.
@@ -184,7 +187,10 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined || value === null) continue;
-    search.append(key, String(value));
+    const values = Array.isArray(value) ? value : [value];
+    for (const item of values) {
+      search.append(key, String(item));
+    }
   }
   const qs = search.toString();
   if (!qs) return base;
@@ -250,8 +256,8 @@ function prepareRequest(
     headers.set('Accept', 'application/json');
   }
 
-  // Idempotency-Key sur POST uniquement (aligné backend).
-  if (method === 'POST' && !headers.has('Idempotency-Key')) {
+  // Le backend exige une clé sur chaque mutation authentifiée.
+  if (isMutation && !headers.has('Idempotency-Key')) {
     headers.set('Idempotency-Key', options.idempotencyKey ?? newIdempotencyKey());
   }
 
@@ -296,7 +302,9 @@ async function executeRequest(path: string, options: HttpRequestOptions): Promis
     return await fetch(url, init);
   } catch (raw) {
     // AbortError / TimeoutError / TypeError réseau → ApiError uniforme.
-    throw toApiError(raw);
+    const error = toApiError(raw);
+    if (!options.signal?.aborted) notifyIfBackendUnavailable(error);
+    throw error;
   }
 }
 
@@ -310,6 +318,7 @@ async function executeRequest(path: string, options: HttpRequestOptions): Promis
 async function throwIfNotOk(response: Response): Promise<void> {
   if (response.ok) return;
 
+  const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
   const contentType = response.headers.get('Content-Type') ?? '';
   let data: unknown;
 
@@ -335,15 +344,22 @@ async function throwIfNotOk(response: Response): Promise<void> {
     'title' in data &&
     'status' in data
   ) {
-    throw new ApiError(data as ProblemDetail);
+    const error = new ApiError(data as ProblemDetail, retryAfterMs);
+    notifyIfBackendUnavailable(error);
+    throw error;
   }
 
   // Sinon (proxy, load balancer, HTML, etc.) → ProblemDetail générique.
-  throw new ApiError({
-    type: 'about:blank',
-    title: response.statusText || `HTTP ${response.status}`,
-    status: response.status,
-  });
+  const error = new ApiError(
+    {
+      type: 'about:blank',
+      title: response.statusText || `HTTP ${response.status}`,
+      status: response.status,
+    },
+    retryAfterMs,
+  );
+  notifyIfBackendUnavailable(error);
+  throw error;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -473,6 +489,7 @@ export async function httpRequest<T>(path: string, options: HttpRequestOptions =
   // Le corps a déjà été consommé : construire l'erreur depuis `data`
   // directement, sans repasser par throwIfNotOk avec une réponse vide.
   if (!response.ok) {
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
     if (
       typeof data === 'object' &&
       data !== null &&
@@ -480,15 +497,23 @@ export async function httpRequest<T>(path: string, options: HttpRequestOptions =
       'title' in data &&
       'status' in data
     ) {
-      throw new ApiError(data as ProblemDetail);
+      const error = new ApiError(data as ProblemDetail, retryAfterMs);
+      notifyIfBackendUnavailable(error);
+      throw error;
     }
-    throw new ApiError({
-      type: 'about:blank',
-      title: response.statusText || `HTTP ${response.status}`,
-      status: response.status,
-    });
+    const error = new ApiError(
+      {
+        type: 'about:blank',
+        title: response.statusText || `HTTP ${response.status}`,
+        status: response.status,
+      },
+      retryAfterMs,
+    );
+    notifyIfBackendUnavailable(error);
+    throw error;
   }
 
+  notifyBackendRecoveryConfirmed();
   return data as T;
 }
 
@@ -531,6 +556,7 @@ export async function httpFetchRaw(
   if (!response.ok) {
     await throwIfNotOk(response);
   }
+  notifyBackendRecoveryConfirmed();
   return response;
 }
 
@@ -579,7 +605,7 @@ export const http = {
   ): Promise<T> => httpRequest<T>(path, { ...options, method: 'POST', body }),
 
   /**
-   * `PUT` — body requis (remplacement complet), idempotent par nature.
+   * `PUT` — body requis (remplacement complet), `Idempotency-Key` auto.
    *
    * @example
    *   await http.put<RoleResponse>(`/v1/access/roles/${id}/permissions`, {
@@ -593,7 +619,7 @@ export const http = {
   ): Promise<T> => httpRequest<T>(path, { ...options, method: 'PUT', body }),
 
   /**
-   * `PATCH` — body requis (mise à jour partielle).
+   * `PATCH` — body requis (mise à jour partielle), `Idempotency-Key` auto.
    *
    * @example
    *   await http.patch<UserResponse>('/v1/me', { fullName: 'Amina' });
@@ -605,8 +631,7 @@ export const http = {
   ): Promise<T> => httpRequest<T>(path, { ...options, method: 'PATCH', body }),
 
   /**
-   * `DELETE` — body optionnel (rare, mais supporté par le backend
-   * pour `/v1/auth/oauth/:provider/unlink` avec `{ reason? }`).
+   * `DELETE` — body optionnel; `Idempotency-Key` auto.
    *
    * @example
    *   await http.delete(`/v1/me/sessions/${id}`);

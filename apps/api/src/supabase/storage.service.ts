@@ -46,8 +46,21 @@ import { type GucSupabaseClient, SUPABASE_CLIENT } from './supabase.client';
 export const GUC_DOCUMENTS_BUCKET = 'guc-documents' as const;
 export const GUC_ORGANIZATION_ASSETS_BUCKET =
   'guc-organization-assets' as const;
-type StorageBucket =
-  typeof GUC_DOCUMENTS_BUCKET | typeof GUC_ORGANIZATION_ASSETS_BUCKET;
+export const GUC_COUNTRY_ASSETS_BUCKET = 'guc-country-assets' as const;
+export const GUC_LOCALE_ASSETS_BUCKET = 'guc-locale-assets' as const;
+export const GUC_TAX_AUTHORITY_ASSETS_BUCKET =
+  'guc-tax-authority-assets' as const;
+export const GUC_PRODUCT_CATEGORY_ASSETS_BUCKET =
+  'guc-product-category-assets' as const;
+
+export type PublicAssetBucket =
+  | typeof GUC_ORGANIZATION_ASSETS_BUCKET
+  | typeof GUC_COUNTRY_ASSETS_BUCKET
+  | typeof GUC_LOCALE_ASSETS_BUCKET
+  | typeof GUC_TAX_AUTHORITY_ASSETS_BUCKET
+  | typeof GUC_PRODUCT_CATEGORY_ASSETS_BUCKET;
+
+type StorageBucket = typeof GUC_DOCUMENTS_BUCKET | PublicAssetBucket;
 
 /**
  * Options d'upload.
@@ -283,10 +296,11 @@ export class StorageService {
    * @param key Clé opaque reconstruite par la feature propriétaire.
    * @returns URL HTTPS directe de Supabase Storage, sans URL API locale.
    */
-  publicUrl(key: string): string {
-    return this.supabase.storage
-      .from(GUC_ORGANIZATION_ASSETS_BUCKET)
-      .getPublicUrl(key).data.publicUrl;
+  publicUrl(
+    key: string,
+    bucket: PublicAssetBucket = GUC_ORGANIZATION_ASSETS_BUCKET,
+  ): string {
+    return this.supabase.storage.from(bucket).getPublicUrl(key).data.publicUrl;
   }
 
   /**

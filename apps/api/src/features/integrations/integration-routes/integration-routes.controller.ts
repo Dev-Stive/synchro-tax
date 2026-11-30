@@ -1,32 +1,18 @@
 /**
- * Rôle : Contrôleur HTTP de `integration_routes` sous /v1/organizations/:organizationId/integration-routes. OpenAPI (Swagger decorators), permissions, idempotence en création, pagination curseur. Traduit les erreurs du service en problem+json RFC 9457.
+ * Rôle : prototype non activé du contrôleur de `integration_routes`, ressource multi-scope.
  *
- * Dépend de :
- *   - apps/api/src/features/integrations/integration-routes/integration-routes.service.ts
- *   - apps/api/src/common/guards/session.guard.ts
- *   - apps/api/src/common/guards/permissions.guard.ts
- *   - apps/api/src/common/guards/organization.guard.ts
- *   - apps/api/src/common/interceptors/idempotency.interceptor.ts
+ * Contrat futur : endpoints plateforme `/v1/platform/integrations/routes` pour les scopes
+ * `platform` et `country`; endpoints tenant
+ * `/v1/organizations/:organizationId/integrations/routes` limités à `route_scope=organization`.
+ * L’identifiant tenant provient du chemin et du contexte authentifié, jamais du body.
  *
- * Ressources DB touchées : integration_routes
+ * Accès futur : `platform.manage_integrations` pour plateforme/pays, `integrations.manage` pour
+ * routes d’organisation. Ne jamais permettre au tenant de modifier une route globale ou pays.
+ * Le guard DB vérifie que le code de capacité correspond à `capability_id`.
  *
- * À implémenter :
- *   - @Get() list
- *   - @Get(':id') get
- *   - @Post() create
- *   - @Patch(':id') update
- *   - @Delete(':id') delete
- *
- * À respecter :
- *   - Permission lecture : organization.read · écriture : integrations.manage.
- *   - Documenter OpenAPI via @ApiOperation / @ApiResponse / @ApiTags.
- *   - Ne jamais renvoyer le message PostgreSQL brut au client.
- *   - @Post() exige Idempotency-Key (via IdempotencyInterceptor).
- *   - Pagination : ?limit=50&cursor=xxx, max 200.
- *   - Le organizationId est extrait du path via @Param,
-ParseUUIDPipe, jamais du body.
- *
- * Migrations d'origine : 0015_integration_routing
+ * Ce contrôleur n’est pas enregistré et ses décorateurs de route sont des squelettes.
+ * Contrats, DTO, erreurs, pagination et tests : `apps/api/src/features/integrations/README.md`.
+ * Migration : 0015, scopes matérialisés par 0023.
  */
 import {
   Controller,

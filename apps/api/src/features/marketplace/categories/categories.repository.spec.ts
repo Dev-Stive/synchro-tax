@@ -59,7 +59,6 @@ const PARENT_ID = '33333333-3333-4333-8333-333333333333';
 function makeRow(overrides: Partial<CategoryRow> = {}): CategoryRow {
   return {
     id: CAT_ID,
-    organizationId: ORG_ID,
     parentId: null,
     code: 'vetements',
     name: 'Vêtements',
@@ -152,6 +151,14 @@ describe('CategoriesRepository', () => {
       const [, sql] = h.queryOne.mock.calls[0];
       expect(sql).not.toContain('is_active = TRUE');
     });
+
+    it('limite la lecture organisationnelle aux catégories sélectionnées', async () => {
+      await h.repo.findById(ctx, CAT_ID, ORG_ID);
+      const [, sql, params] = h.queryOne.mock.calls[0];
+      expect(sql).toContain('organization_product_categories');
+      expect(sql).toContain('selected.organization_id = $2');
+      expect(params).toEqual([CAT_ID, ORG_ID]);
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────
@@ -171,6 +178,32 @@ describe('CategoriesRepository', () => {
       expect(nextCursor).toBeNull();
     });
 
+    it("compte les articles actifs dans le périmètre de l'organisation", async () => {
+      await h.repo.list(ctx, { limit: 5 }, ORG_ID);
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('FROM catalog_items ci');
+      expect(sql).toContain('ci.organization_id = $1');
+      expect(sql).toContain('ci.is_active = TRUE');
+      expect(params).toEqual([ORG_ID, 6]);
+    });
+
+    it('filtre les catégories sélectionnées par organisation', async () => {
+      await h.repo.list(ctx, { limit: 50 }, ORG_ID);
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('organization_product_categories');
+      expect(sql).toContain('selected.organization_id = $1');
+      expect(params).toEqual([ORG_ID, 51]);
+    });
+
+    it('les catégories disponibles excluent les sélections et attendent leur parent', async () => {
+      await h.repo.listAvailable(ctx, { limit: 50 }, ORG_ID);
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('NOT EXISTS');
+      expect(sql).toContain('selected_parent');
+      expect(params).toEqual([ORG_ID, 51]);
+    });
+
     it('parentId = null → WHERE parent_id IS NULL (racines)', async () => {
       await h.repo.list(ctx, { limit: 50, parentId: null });
       const [, sql, params] = h.query.mock.calls[0];
@@ -188,7 +221,7 @@ describe('CategoriesRepository', () => {
     it('parentId absent → pas de filtre parent', async () => {
       await h.repo.list(ctx, { limit: 50 });
       const [, sql] = h.query.mock.calls[0];
-      expect(sql).not.toContain('parent_id');
+      expect(sql).not.toContain('WHERE parent_id');
     });
 
     it('filtre isActive=true', async () => {
@@ -294,60 +327,81 @@ describe('CategoriesRepository', () => {
       isActive: true,
     };
 
-    it('INSERT 9 params', async () => {
+    it('INSERT les champs du référentiel sans portée organisationnelle', async () => {
       h.queryOne.mockResolvedValue(makeRow());
 
-      await h.repo.create(ctx, ORG_ID, validDto);
+      await h.repo.create(ctx, validDto);
 
       const [, sql, params] = h.queryOne.mock.calls[0];
       expect(sql).toContain('INSERT INTO product_categories');
+      expect(sql).toContain('parent_id, code, name, description');
+      expect(sql).not.toContain('organization_id');
+      expect(sql).not.toContain('is_system');
       expect(sql).toContain('RETURNING');
-      expect(params).toHaveLength(9);
-      expect(params[0]).toBe(ORG_ID);
-      expect(params[1]).toBeNull(); // parentId
-      expect(params[2]).toBe('vetements');
-      expect(params[3]).toBe('Vêtements');
-      expect(params[4]).toBe('Tout ce qui se porte');
-      expect(params[5]).toBe('https://cdn.guc.cm/vetements.jpg');
-      expect(params[6]).toBe('shirt');
-      expect(params[7]).toBe(10);
-      expect(params[8]).toBe(true);
+      expect(params).toHaveLength(8);
+      expect(params[0]).toBeNull(); // parentId
+      expect(params[1]).toBe('vetements');
+      expect(params[2]).toBe('Vêtements');
+      expect(params[3]).toBe('Tout ce qui se porte');
+      expect(params[4]).toBe('https://cdn.guc.cm/vetements.jpg');
+      expect(params[5]).toBe('shirt');
+      expect(params[6]).toBe(10);
+      expect(params[7]).toBe(true);
+    });
+
+    describe('organization category selection', () => {
+      it('insère une sélection idempotente', async () => {
+        await h.repo.selectForOrganization(ctx, ORG_ID, CAT_ID, 'user-id');
+        const [, sql, params] = h.execute.mock.calls[0];
+        expect(sql).toContain('INSERT INTO organization_product_categories');
+        expect(sql).toContain(
+          'ON CONFLICT (organization_id, category_id) DO NOTHING',
+        );
+        expect(params).toEqual([ORG_ID, CAT_ID, 'user-id']);
+      });
+
+      it('retourne false si aucune sélection n’a été retirée', async () => {
+        h.queryOne.mockResolvedValue(null);
+        await expect(
+          h.repo.deselectForOrganization(ctx, ORG_ID, CAT_ID),
+        ).resolves.toBe(false);
+      });
     });
 
     it('parentId = uuid (sous-catégorie)', async () => {
       h.queryOne.mockResolvedValue(makeRow());
-      await h.repo.create(ctx, ORG_ID, { ...validDto, parentId: PARENT_ID });
+      await h.repo.create(ctx, { ...validDto, parentId: PARENT_ID });
       const [, , params] = h.queryOne.mock.calls[0];
-      expect(params[1]).toBe(PARENT_ID);
+      expect(params[0]).toBe(PARENT_ID);
     });
 
     it('défauts : sortOrder=0, isActive=true', async () => {
       h.queryOne.mockResolvedValue(makeRow());
-      await h.repo.create(ctx, ORG_ID, {
+      await h.repo.create(ctx, {
         code: 'chaussures',
         name: 'Chaussures',
       });
       const [, , params] = h.queryOne.mock.calls[0];
-      expect(params[7]).toBe(0);
-      expect(params[8]).toBe(true);
+      expect(params[6]).toBe(0);
+      expect(params[7]).toBe(true);
     });
 
     it('champs optionnels null', async () => {
       h.queryOne.mockResolvedValue(makeRow());
-      await h.repo.create(ctx, ORG_ID, {
+      await h.repo.create(ctx, {
         code: 'x',
         name: 'X',
       });
       const [, , params] = h.queryOne.mock.calls[0];
-      expect(params[1]).toBeNull(); // parentId
-      expect(params[4]).toBeNull(); // description
-      expect(params[5]).toBeNull(); // imageUrl
-      expect(params[6]).toBeNull(); // iconName
+      expect(params[0]).toBeNull(); // parentId
+      expect(params[3]).toBeNull(); // description
+      expect(params[4]).toBeNull(); // imageUrl
+      expect(params[5]).toBeNull(); // iconName
     });
 
     it('throws si RETURNING vide', async () => {
       h.queryOne.mockResolvedValue(null);
-      await expect(h.repo.create(ctx, ORG_ID, validDto)).rejects.toThrow(
+      await expect(h.repo.create(ctx, validDto)).rejects.toThrow(
         'product_categories: INSERT sans RETURNING',
       );
     });
@@ -497,6 +551,20 @@ describe('CategoriesRepository', () => {
       expect(params).toEqual([false, 5]);
     });
 
+    it("compte les articles actifs par organisation dans chaque niveau de l'arbre", async () => {
+      await h.repo.findTreeFlat(
+        ctx,
+        { includeInactive: false, maxDepth: 5 },
+        ORG_ID,
+      );
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql.match(/SELECT COUNT\(\*\)::integer/g)).toHaveLength(2);
+      expect(sql).toContain('ci.organization_id = $3');
+      expect(sql).toContain('ci.is_active = TRUE');
+      expect(params).toEqual([false, 5, ORG_ID]);
+    });
+
     it('includeInactive = false → filtre is_active = TRUE', async () => {
       h.query.mockResolvedValue([]);
       await h.repo.findTreeFlat(ctx, {
@@ -527,7 +595,7 @@ describe('CategoriesRepository', () => {
       expect(params[1]).toBe(10);
     });
 
-    it('ORDER BY depth, sort_order, name, id', async () => {
+    it('ORDER BY depth, sortOrder, name, id', async () => {
       h.query.mockResolvedValue([]);
       await h.repo.findTreeFlat(ctx, {
         includeInactive: false,
@@ -535,7 +603,7 @@ describe('CategoriesRepository', () => {
       });
       const [, sql] = h.query.mock.calls[0];
       expect(sql).toContain(
-        'ORDER BY depth ASC, sort_order ASC, name ASC, id ASC',
+        'ORDER BY depth ASC, "sortOrder" ASC, name ASC, id ASC',
       );
     });
 

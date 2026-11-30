@@ -138,6 +138,7 @@ export class CurrenciesService {
    *
    * Filtres :
    *   - `isEnabled` — devise activée
+   *   - `q` — recherche insensible à la casse sur le code et le nom
    *
    * Tri : `code ASC` (curseur keyset = dernier `code`).
    *

@@ -224,7 +224,6 @@ export function AppShell({
       {isOrganizationRoute && <MarketplaceActivationDialog />}
     </SidebarProvider>
   );
-
   // ── Sans palette : rendu direct ──────────────────────────────────
   if (!showCommandMenu) {
     return shell;

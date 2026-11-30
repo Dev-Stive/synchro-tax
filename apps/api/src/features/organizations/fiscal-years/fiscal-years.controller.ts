@@ -79,6 +79,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
@@ -121,7 +122,7 @@ import { FiscalYearsService } from './fiscal-years.service';
  * Toutes les routes exigent une session valide + appartenance à
  * l'organisation + une permission.
  */
-@ApiTags('fiscal-years')
+@ApiTags('organizations/fiscal-years')
 @ApiCookieAuth('sessionCookie')
 @Controller('organizations/:organizationId/fiscal-years')
 export class FiscalYearsController {
@@ -176,6 +177,37 @@ export class FiscalYearsController {
     query: ListFiscalYearsQuery,
   ): Promise<ListFiscalYearsResponseDto> {
     return this.svc.list(ctx, query);
+  }
+
+  /**
+   * Détail d'un **exercice fiscal** de l'organisation courante.
+   *
+   * @throws `NotFoundException` (404, `fiscal_years.not_found`).
+   */
+  @Get(':fiscalYearId')
+  @RequirePermission(ORGANIZATIONS_PERMISSIONS.ORGANIZATION_READ)
+  @ApiOperation({
+    summary: 'Détail d’un exercice fiscal',
+    description:
+      'Retourne un exercice fiscal avec ses bornes [from, to) et son ' +
+      'statut. Réservé à `organization.read`.',
+  })
+  @ApiParam({ name: 'fiscalYearId', format: 'uuid' })
+  @ApiResponse({ status: 200, type: FiscalYearResponse })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  @ApiResponse({
+    status: 403,
+    description: 'Permission organization.read requise',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Exercice fiscal introuvable ou hors organisation',
+  })
+  async findById(
+    @CurrentContext() ctx: RequestContext,
+    @Param('fiscalYearId', ParseUUIDPipe) fiscalYearId: string,
+  ): Promise<FiscalYearResponse> {
+    return this.svc.findById(ctx, fiscalYearId);
   }
 
   // ══════════════════════════════════════════════════════════════════════════

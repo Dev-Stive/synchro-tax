@@ -1,14 +1,14 @@
 /**
- * Rôle : **Flow de création d'organisation** — wizard 7 étapes
- * (Identité → Localisation → Coordonnées → Vitrine → Images →
- * Apparence → Préférences) construit sur `StepForm`. Chaque
+ * Rôle : **Flow de création d'organisation** — wizard 8 étapes
+ * (Identité → Localisation → Fiscalité → Coordonnées → Vitrine →
+ * Images → Apparence → Préférences) construit sur `StepForm`. Chaque
  * étape est une carte collapsible animée (`form-alert` pattern) qui
  * injecte son propre bloc de champs. Validation par étape, contrôlée
  * côté client, avec `isValid` calculé par le flow et passé au
  * `<StepForm>`. Les erreurs de champ n'apparaissent qu'après une
  * tentative de validation de l'étape.
  *
- * **Structure des 7 étapes** (ordre imposé par le schéma de
+ * **Structure des 8 étapes** (ordre imposé par le schéma de
  * dépendance backend `CreateOrganizationRequest`) :
  *
  *   1. **`identity`** — champs nécessaires pour identifier l'entité :
@@ -19,15 +19,17 @@
  *
  *   2. **`location`** — pays CEMAC immuable, région, ville et adresse.
  *
- *   3. **`contact`** — site web, e-mail et téléphone publics.
+ *   3. **`fiscal`** — centre des impôts et centre fiscal facultatifs.
  *
- *   4. **`branding`** — slug et textes de la vitrine marketplace.
+ *   4. **`contact`** — site web, e-mail et téléphone publics.
  *
- *   5. **`images`** — logo, image de couverture et fond de connexion.
+ *   5. **`branding`** — présentation Marketplace et slug de la vitrine.
  *
- *   6. **`appearance`** — texte d’accueil et thème visuel.
+ *   6. **`images`** — logo, image de couverture et fond de connexion.
  *
- *   7. **`preferences`** — début d’exercice fiscal et revue des
+ *   7. **`appearance`** — texte d’accueil et thème visuel.
+ *
+ *   8. **`preferences`** — début d’exercice fiscal et revue des
  *      déclarations.
  *
  * Chaque champ expose son aide contextuelle et son exemple dans un
@@ -59,6 +61,13 @@
  *    saisie manuelle et propose des suffixes numériques à la régénération.
  *    Seul le serveur peut confirmer l'unicité globale du slug.
  *
+ * ⚠️ **Marketplace activée par défaut** — l'utilisateur peut désactiver
+ *    la vitrine dans l'étape Branding. Ce choix est restauré avec le
+ *    brouillon ; les anciens brouillons sans ce champ restent activés.
+ *    La publication est faite après la création de l'organisation. Si
+ *    elle échoue, l'organisation reste créée et l'écran de succès donne
+ *    accès aux paramètres pour réessayer.
+ *
  * ⚠️ **Disposition du parcours** — sur grand écran, le carrousel occupe
  *    la première colonne et le formulaire la seconde, légèrement plus
  *    large pour rapprocher son contenu du centre de l'écran. Sur mobile,
@@ -69,14 +78,15 @@
  *    du contrôle pour préserver une largeur de saisie confortable.
  *
  * ⚠️ **Progression de création** — remplace le formulaire par une
- *    timeline des étapes observables (préparation, traitement serveur,
- *    actualisation de session et ouverture de l’espace). Les opérations
+ *    timeline des étapes observables (préparation, création serveur,
+ *    actualisation de session, activation Marketplace facultative et
+ *    ouverture de l’espace). Les opérations
  *    internes du serveur sont présentées ensemble puisqu'elles sont
  *    exécutées dans une seule requête HTTP.
  *
  * ⚠️ **Champs désactivés pendant `isPending`** — le formulaire est
  *    remplacé par la progression pendant la mutation. Les
- *    inputs conservent aussi `disabled={create.isPending}` en défense
+ *    inputs conservent aussi `disabled={createOrganization.isPending}` en défense
  *    en profondeur lorsqu'ils sont rendus.
  *
  * ⚠️ **Validation côté client — NON-STRICTE** — le flow valide les
@@ -156,7 +166,7 @@
  *   - `@/i18n/navigation` (`Link`)
  *   - `@/features/organizations/organizations/api` (`createOrganization`,
  *     upload et suppression des images)
- *   - `@/features/me/organizations/client-api` (sélection active de session)
+ *   - `@/features/auth/sessions/api` (sélection active de session)
  *   - `@/providers/auth-provider` (synchronisation immédiate du contexte)
  *   - `@/lib/api/errors` (`toApiError`)
  *   - `@/lib/constants/config` (`CEMAC_COUNTRIES`, `DEFAULT_COUNTRY`,
@@ -182,7 +192,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -193,6 +202,10 @@ import type { CreateOrganizationRequest, ThemeRequest } from '@workspace/contrac
 
 import type { UploadedFile } from '@/components/form/file-uploader';
 import { StepForm, type StepFormStep } from '@/components/common/step-form';
+import {
+  OrganizationPortalPreviewDialog,
+  OrganizationThemeProposalDialog,
+} from '@/features/organizations/components/organization-theme-dialogs';
 import { EmailInput } from '@/components/form/email-input';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
@@ -201,7 +214,7 @@ import {
   type OrganizationCreationStage,
 } from './organization-creation-progress';
 import { FormField as SharedFormField, type FormFieldProps } from '@/components/form/form-field';
-import { FormHelpDialog } from '@/components/form/form-help';
+import { FormHelpDialogText } from '@/components/form/form-help';
 import { ColorSelector } from '@/components/form/color-selector';
 import { ImageInput } from '@/components/form/image-input';
 import { PhoneInput } from '@/components/form/phone-input';
@@ -209,27 +222,30 @@ import { SelectField, type SelectOption } from '@/components/form/select-field';
 import { SlugGeneratorField } from '@/components/form/slug-generator-field';
 import { TextareaField } from '@/components/form/textarea-field';
 import { UrlInput } from '@/components/form/url-input';
+import { uploadAsset } from '@/features/organizations/api';
 import {
-  createOrganization,
-  deleteOrganizationAsset,
-  uploadOrganizationAsset,
-} from '@/features/organizations/organizations/api';
-import { setCurrentSessionOrganization } from '@/features/me/organizations/client-api';
+  useCreateOrganization,
+  useDeleteOrganizationAsset,
+  usePublishOrganizationMarketplace,
+} from '@/features/organizations/hooks';
+import { userSessionsApi } from '@/features/auth/sessions/api';
 import { OrganizationCreateVisual } from '@/features/me/organizations/organization-create-visual';
+import { OrganizationMarketplaceIntro } from '@/features/organizations/components/organization-marketplace-intro';
 import { ORGANIZATION_CREATION_SUCCESS_KEY } from './organization-creation-success';
 import { Link } from '@/i18n/navigation';
 import { toApiError } from '@/lib/api/errors';
 import { CEMAC_COUNTRIES, DEFAULT_COUNTRY, DEFAULT_CURRENCY } from '@/lib/constants/config';
 import { dashboardPaths } from '@/lib/constants/routes';
 import { countryCodeToFlagEmoji } from '@/lib/utils/country';
-import { organizationFontFamilyStack } from '@/lib/utils/organization-font-family';
+import { organizationFontFamilyStack } from '@/lib/utils/organization-theme';
 import { newIdempotencyKey, newUuid } from '@/lib/utils/id';
 import { isValidSlug, toSlug } from '@/lib/utils/slug';
 import { useTaxAuthoritiesByCountry, useTaxCentres } from '@/features/reference/hooks';
 import { useAuth } from '@/providers/auth-provider';
+import { BooleanSetting } from '@/components/form/boolean-setting';
 import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import { Button } from '@workspace/ui/components/button';
-import { Checkbox } from '@workspace/ui/components/checkbox';
+import { Eye, Palette } from 'lucide-react';
 import {
   Command,
   CommandEmpty,
@@ -331,9 +347,9 @@ function FormField(props: Omit<FormFieldProps, 'variant'>) {
 
 function TaxReferenceLogo({ src, fallback }: { src: string | null | undefined; fallback: string }) {
   return (
-    <Avatar className="border-border size-9 shrink-0 rounded-md border bg-white">
-      <AvatarImage src={src ?? undefined} alt="" className="p- rounded-md object-contain" />
-      <AvatarFallback className="rounded-md text-xl" aria-hidden="true">
+    <Avatar className="size-9 shrink-0 rounded-full bg-white">
+      <AvatarImage src={src ?? undefined} alt="" className="rounded-full object-contain" />
+      <AvatarFallback className="rounded-full text-xl" aria-hidden="true">
         {fallback}
       </AvatarFallback>
     </Avatar>
@@ -386,13 +402,12 @@ function organizationFieldHelp(
   exampleLabel: string,
 ) {
   return (
-    <FormHelpDialog title={title} triggerLabel={triggerLabel}>
-      <p>{body}</p>
+    <FormHelpDialogText title={title} triggerLabel={triggerLabel} description={body}>
       <div className="border-border bg-muted/40 space-y-1 rounded-md border p-3">
         <p className="text-foreground text-xs font-semibold">{exampleLabel}</p>
         <p className="text-foreground/90">{example}</p>
       </div>
-    </FormHelpDialog>
+    </FormHelpDialogText>
   );
 }
 
@@ -576,6 +591,7 @@ interface OrganizationOnboardingDraft {
   borderRadius: ThemeRequest['borderRadius'] | '';
   fiscalYearStartMonth: number;
   requireDeclarationReview: boolean;
+  marketplaceEnabled?: boolean;
 }
 
 interface LocationSuggestionsResult {
@@ -679,7 +695,8 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
     (draft.taxAuthorityId === undefined || typeof draft.taxAuthorityId === 'string') &&
     (draft.taxCentreId === undefined || typeof draft.taxCentreId === 'string') &&
     typeof draft.fiscalYearStartMonth === 'number' &&
-    typeof draft.requireDeclarationReview === 'boolean'
+    typeof draft.requireDeclarationReview === 'boolean' &&
+    (draft.marketplaceEnabled === undefined || typeof draft.marketplaceEnabled === 'boolean')
   );
 }
 
@@ -731,6 +748,7 @@ export function CreateOrganizationFlow() {
   const [sector, setSector] = useState<string[]>([]);
   const [countryCode, setCountryCode] = useState<CountryCode>(DEFAULT_COUNTRY);
   const [slug, setSlug] = useState('');
+  const [marketplaceEnabled, setMarketplaceEnabled] = useState(true);
   const [taxAuthorityId, setTaxAuthorityId] = useState('');
   const [taxCentreId, setTaxCentreId] = useState('');
   const [taxCentreSelectOpen, setTaxCentreSelectOpen] = useState(false);
@@ -798,6 +816,27 @@ export function CreateOrganizationFlow() {
   const [accentColor, setAccentColor] = useState('');
   const [fontFamily, setFontFamily] = useState<ThemeRequest['fontFamily'] | ''>('');
   const [borderRadius, setBorderRadius] = useState<ThemeRequest['borderRadius'] | ''>('');
+  const [themeProposalOpen, setThemeProposalOpen] = useState(false);
+  const [portalPreviewOpen, setPortalPreviewOpen] = useState(false);
+  const previewTheme = useMemo<ThemeRequest | null>(() => {
+    if (
+      !primaryColor.trim() &&
+      !secondaryColor.trim() &&
+      !accentColor.trim() &&
+      !fontFamily &&
+      !borderRadius
+    ) {
+      return null;
+    }
+
+    return {
+      ...(primaryColor.trim() ? { primaryColor: primaryColor.trim() } : {}),
+      ...(secondaryColor.trim() ? { secondaryColor: secondaryColor.trim() } : {}),
+      ...(accentColor.trim() ? { accentColor: accentColor.trim() } : {}),
+      ...(fontFamily ? { fontFamily } : {}),
+      ...(borderRadius ? { borderRadius } : {}),
+    };
+  }, [accentColor, borderRadius, fontFamily, primaryColor, secondaryColor]);
   const [fiscalYearStartMonth, setFiscalYearStartMonth] = useState(1);
   const [requireDeclarationReview, setRequireDeclarationReview] = useState(false);
 
@@ -806,6 +845,7 @@ export function CreateOrganizationFlow() {
   const [draftReady, setDraftReady] = useState(false);
   const draftRef = useRef<OrganizationOnboardingDraft | null>(null);
   const submissionPreparingRef = useRef(false);
+  const submittedMarketplaceRef = useRef({ enabled: true, slug: '' });
   const [isPreparingSubmission, setIsPreparingSubmission] = useState(false);
   const [submissionProgress, setSubmissionProgress] = useState<OrganizationCreationStage | null>(
     null,
@@ -818,15 +858,12 @@ export function CreateOrganizationFlow() {
     retry: t('retryUpload'),
     cancel: t('cancelUpload'),
   };
-  const create = useMutation({
-    mutationFn: ({
-      input,
-      idempotencyKey,
-    }: {
-      input: CreateOrganizationRequest;
-      idempotencyKey: string;
-    }) => createOrganization(input, idempotencyKey),
+  const publishMarketplace = usePublishOrganizationMarketplace();
+  const deleteOrganizationAsset = useDeleteOrganizationAsset();
+  const createOrganization = useCreateOrganization({
     onSuccess: async ({ organization }) => {
+      let marketplacePublicationFailed = false;
+
       try {
         window.sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
       } catch (cause) {
@@ -875,7 +912,9 @@ export function CreateOrganizationFlow() {
       setSubmissionProgress('session');
       let selectionFailed = false;
       try {
-        const updatedSession = await setCurrentSessionOrganization(organization.id);
+        const updatedSession = await userSessionsApi.setCurrentOrganization({
+          organizationId: organization.id,
+        });
         if (session) {
           setSession({
             ...session,
@@ -887,12 +926,33 @@ export function CreateOrganizationFlow() {
         selectionFailed = true;
       }
 
+      if (submittedMarketplaceRef.current.enabled) {
+        if (selectionFailed) {
+          marketplacePublicationFailed = true;
+        } else {
+          setSubmissionProgress('marketplace');
+          try {
+            await publishMarketplace.mutateAsync({
+              id: organization.id,
+              body: { slug: submittedMarketplaceRef.current.slug },
+            });
+          } catch (cause) {
+            console.error(
+              'Organization creation succeeded, but Marketplace publication could not be confirmed.',
+              cause,
+            );
+            marketplacePublicationFailed = true;
+          }
+        }
+      }
+
       const successParams = new URLSearchParams({
         success: '1',
         organizationId: organization.id,
         receipt,
       });
       if (selectionFailed) successParams.set('selectionFailed', '1');
+      if (marketplacePublicationFailed) successParams.set('publicationFailed', '1');
       await closeProgressBeforeNavigation();
       router.replace(`${dashboardPaths.newOrganization}?${successParams.toString()}`);
       router.refresh();
@@ -962,6 +1022,7 @@ export function CreateOrganizationFlow() {
       setTaxAuthorityId(draftValue.taxAuthorityId ?? '');
       setTaxCentreId(draftValue.taxCentreId ?? '');
       setSlug(draftValue.slug);
+      setMarketplaceEnabled(draftValue.marketplaceEnabled ?? true);
       setRegion(draftValue.region);
       setCity(draftValue.city);
       setAddress(draftValue.address);
@@ -991,7 +1052,7 @@ export function CreateOrganizationFlow() {
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
-    if (!draftReady || create.isPending || create.isSuccess) return;
+    if (!draftReady || createOrganization.isPending || createOrganization.isSuccess) return;
 
     const draft: OrganizationOnboardingDraft = {
       version: 1,
@@ -1026,6 +1087,7 @@ export function CreateOrganizationFlow() {
       borderRadius,
       fiscalYearStartMonth,
       requireDeclarationReview,
+      marketplaceEnabled,
     };
     draftRef.current = draft;
 
@@ -1039,8 +1101,8 @@ export function CreateOrganizationFlow() {
     }
   }, [
     draftReady,
-    create.isPending,
-    create.isSuccess,
+    createOrganization.isPending,
+    createOrganization.isSuccess,
     currentStepId,
     completedStepIds,
     validatedStepIds,
@@ -1071,6 +1133,7 @@ export function CreateOrganizationFlow() {
     borderRadius,
     fiscalYearStartMonth,
     requireDeclarationReview,
+    marketplaceEnabled,
     t,
   ]);
 
@@ -1139,7 +1202,9 @@ export function CreateOrganizationFlow() {
     isOptionalHttpsUrl(websiteUrl);
 
   const publicProfileIsValid =
-    isValidSlug(slug) && shortDescription.length <= 200 && longDescription.length <= 20_000;
+    (!marketplaceEnabled || isValidSlug(slug)) &&
+    shortDescription.length <= 200 &&
+    longDescription.length <= 20_000;
 
   const imagesAreValid =
     isOptionalOrganizationImageUrl(logoUrl) &&
@@ -1205,7 +1270,7 @@ export function CreateOrganizationFlow() {
    */
   const handleSubmit = () => {
     if (
-      create.isPending ||
+      createOrganization.isPending ||
       submissionPreparingRef.current ||
       imageUploadInProgress ||
       !identityIsValid ||
@@ -1237,7 +1302,7 @@ export function CreateOrganizationFlow() {
       requireDeclarationReview,
       ...(taxAuthorityId ? { taxAuthorityId } : {}),
       ...(taxCentreId ? { taxCentreId } : {}),
-      slug,
+      ...(marketplaceEnabled ? { slug } : {}),
       ...(tradeName.trim() ? { tradeName: tradeName.trim() } : {}),
       ...(sector.length
         ? {
@@ -1284,7 +1349,14 @@ export function CreateOrganizationFlow() {
     void getCreateOrganizationIdempotencyKey(input)
       .then((idempotencyKey) => {
         setSubmissionProgress('creating');
-        create.mutate({ input, idempotencyKey });
+        submittedMarketplaceRef.current = {
+          enabled: marketplaceEnabled,
+          slug,
+        };
+        createOrganization.mutate({
+          body: input,
+          idempotencyKey,
+        });
       })
       .catch((cause: unknown) => {
         console.error('Unable to prepare the organization creation request.', cause);
@@ -1345,7 +1417,7 @@ export function CreateOrganizationFlow() {
               onValueChange={(value) => {
                 if (value === 'legal_entity' || value === 'individual') setKind(value);
               }}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
               required
             >
               <SelectTrigger id="organization-kind" className="h-12 w-full text-base">
@@ -1388,7 +1460,7 @@ export function CreateOrganizationFlow() {
               autoComplete="organization"
               minLength={2}
               maxLength={250}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
               required
             />
           </FormField>
@@ -1418,7 +1490,7 @@ export function CreateOrganizationFlow() {
               }}
               placeholder={t('tradeNamePlaceholder')}
               maxLength={250}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -1451,7 +1523,7 @@ export function CreateOrganizationFlow() {
               selectedValuesLabel={(count) => t('sectorSelectedCount', { count })}
               selectedListLabel={t('sectorSelectedList')}
               placeholder={t('sectorPlaceholder')}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
             <p className="text-muted-foreground mt-1 text-sm tabular-nums" aria-live="polite">
               {t('sectorSelectionCount', { count: sector.length })}
@@ -1494,7 +1566,7 @@ export function CreateOrganizationFlow() {
                   setCity('');
                 }
               }}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
               required
             >
               <SelectTrigger id="organization-country" className="h-12 w-full text-base">
@@ -1547,7 +1619,7 @@ export function CreateOrganizationFlow() {
                 }}
                 placeholder={t('regionPlaceholder')}
                 maxLength={120}
-                disabled={create.isPending}
+                disabled={createOrganization.isPending}
               />
               <datalist id="organization-region-suggestions">
                 {regionSuggestions.map((suggestion) => (
@@ -1587,7 +1659,7 @@ export function CreateOrganizationFlow() {
                 onChange={(event) => setCity(event.target.value)}
                 placeholder={t('cityPlaceholder')}
                 maxLength={120}
-                disabled={create.isPending}
+                disabled={createOrganization.isPending}
               />
               <datalist id="organization-city-suggestions">
                 {citySuggestions.map((suggestion) => (
@@ -1626,7 +1698,7 @@ export function CreateOrganizationFlow() {
               placeholder={t('addressPlaceholder')}
               maxLength={500}
               autoComplete="street-address"
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
         </div>
@@ -1655,7 +1727,7 @@ export function CreateOrganizationFlow() {
                 setTaxAuthorityId(nextAuthorityId);
                 setTaxCentreId('');
               }}
-              disabled={create.isPending || taxAuthoritiesQuery.isPending}
+              disabled={createOrganization.isPending || taxAuthoritiesQuery.isPending}
             >
               <SelectTrigger id="organization-tax-authority" className="h-14 w-full text-base">
                 <SelectValue>
@@ -1717,7 +1789,9 @@ export function CreateOrganizationFlow() {
                     variant="outline"
                     role="combobox"
                     aria-expanded={taxCentreSelectOpen}
-                    disabled={create.isPending || !taxAuthorityId || taxCentresQuery.isPending}
+                    disabled={
+                      createOrganization.isPending || !taxAuthorityId || taxCentresQuery.isPending
+                    }
                     className="h-14 w-full justify-between px-4 text-base font-normal"
                   />
                 }
@@ -1847,7 +1921,7 @@ export function CreateOrganizationFlow() {
               onChange={setWebsiteUrl}
               placeholder="https://"
               showFavicon
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -1874,7 +1948,7 @@ export function CreateOrganizationFlow() {
               onChange={setContactEmail}
               placeholder={t('contactEmailPlaceholder')}
               autoComplete="email"
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -1902,7 +1976,7 @@ export function CreateOrganizationFlow() {
               placeholder={t('contactPhonePlaceholder')}
               defaultCountry={countryCode}
               allowedCountryCode={countryCode}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
         </div>
@@ -1919,11 +1993,22 @@ export function CreateOrganizationFlow() {
       isValid: publicProfileIsValid,
       content: (
         <div className="space-y-5">
+          <OrganizationMarketplaceIntro />
+
+          <BooleanSetting
+            id="organization-marketplace-enabled"
+            label={t('marketplaceEnabledOption')}
+            description={t('marketplaceEnabledDescription')}
+            checked={marketplaceEnabled}
+            onCheckedChange={setMarketplaceEnabled}
+            disabled={createOrganization.isPending}
+          />
+
           {/* Marketplace slug */}
           <FormField
             id="organization-slug"
             label={t('slugLabel')}
-            required
+            required={marketplaceEnabled}
             description={t('slugHint')}
             help={organizationFieldHelp(
               t('slugLabel'),
@@ -1932,7 +2017,10 @@ export function CreateOrganizationFlow() {
               t('fieldHelpButtonLabel'),
               t('fieldHelpExampleLabel'),
             )}
-            error={validationError(!isValidSlug(slug), t('slugValidationHint'))}
+            error={validationError(
+              marketplaceEnabled && !isValidSlug(slug),
+              t('slugValidationHint'),
+            )}
           >
             <SlugGeneratorField
               id="organization-slug"
@@ -1942,7 +2030,7 @@ export function CreateOrganizationFlow() {
               onChange={setSlug}
               inputLabel={t('slugLabel')}
               regenerateLabel={t('slugRegenerate')}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending || !marketplaceEnabled}
             />
           </FormField>
 
@@ -1970,7 +2058,7 @@ export function CreateOrganizationFlow() {
               placeholder={t('shortDescriptionPlaceholder')}
               maxLength={200}
               rows={3}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -1999,7 +2087,7 @@ export function CreateOrganizationFlow() {
               maxLength={20_000}
               rows={5}
               autoResize
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
         </div>
@@ -2037,9 +2125,11 @@ export function CreateOrganizationFlow() {
                 setLogoImage(file);
                 setImageErrors((current) => ({ ...current, logo: '' }));
               }}
-              onError={(message) => setImageErrors((current) => ({ ...current, logo: message }))}
-              upload={uploadOrganizationAsset}
-              onDelete={(file) => deleteOrganizationAsset(file.id)}
+              onError={(message) =>
+                setImageErrors((current) => ({ ...current, logo: message ?? '' }))
+              }
+              upload={uploadAsset}
+              onDelete={(file) => deleteOrganizationAsset.mutateAsync(file.id)}
               onUploadReady={(file) => persistDraftImage('logoImage', file)}
               onUploadRollback={() => persistDraftImage('logoImage', logoImage)}
               labels={imageInputLabels}
@@ -2047,10 +2137,11 @@ export function CreateOrganizationFlow() {
               onUploadStateChange={(isUploading) =>
                 setImageUploads((current) => ({ ...current, logo: isUploading }))
               }
+              variant="avatar"
               aspect="square"
               objectFit="contain"
               accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -2081,9 +2172,11 @@ export function CreateOrganizationFlow() {
                 setCoverImage(file);
                 setImageErrors((current) => ({ ...current, cover: '' }));
               }}
-              onError={(message) => setImageErrors((current) => ({ ...current, cover: message }))}
-              upload={uploadOrganizationAsset}
-              onDelete={(file) => deleteOrganizationAsset(file.id)}
+              onError={(message) =>
+                setImageErrors((current) => ({ ...current, cover: message ?? '' }))
+              }
+              upload={uploadAsset}
+              onDelete={(file) => deleteOrganizationAsset.mutateAsync(file.id)}
               onUploadReady={(file) => persistDraftImage('coverImage', file)}
               onUploadRollback={() => persistDraftImage('coverImage', coverImage)}
               labels={imageInputLabels}
@@ -2093,7 +2186,7 @@ export function CreateOrganizationFlow() {
               }
               aspect="wide"
               accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -2125,10 +2218,10 @@ export function CreateOrganizationFlow() {
                 setImageErrors((current) => ({ ...current, loginBackground: '' }));
               }}
               onError={(message) =>
-                setImageErrors((current) => ({ ...current, loginBackground: message }))
+                setImageErrors((current) => ({ ...current, loginBackground: message ?? '' }))
               }
-              upload={uploadOrganizationAsset}
-              onDelete={(file) => deleteOrganizationAsset(file.id)}
+              upload={uploadAsset}
+              onDelete={(file) => deleteOrganizationAsset.mutateAsync(file.id)}
               onUploadReady={(file) => persistDraftImage('loginBackgroundImage', file)}
               onUploadRollback={() =>
                 persistDraftImage('loginBackgroundImage', loginBackgroundImage)
@@ -2143,7 +2236,7 @@ export function CreateOrganizationFlow() {
               }
               aspect="wide"
               accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
         </div>
@@ -2157,6 +2250,36 @@ export function CreateOrganizationFlow() {
       isValid: appearanceIsValid,
       content: (
         <div className="space-y-5">
+          <section className="border-border/80 bg-muted/20 border-l-3 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">{t('themeToolsTitle')}</p>
+              <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                {t('themeToolsDescription')}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setThemeProposalOpen(true)}
+                disabled={createOrganization.isPending}
+                className="h-10 gap-2"
+              >
+                <Palette className="size-4" aria-hidden="true" />
+                {t('themeProposalOpen')}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => setPortalPreviewOpen(true)}
+                disabled={createOrganization.isPending}
+                className="h-10 gap-2"
+              >
+                <Eye className="size-4" aria-hidden="true" />
+                {t('portalPreviewOpen')}
+              </Button>
+            </div>
+          </section>
+
           {/* Login hero text */}
           <FormField
             id="organization-login-hero-text"
@@ -2178,7 +2301,7 @@ export function CreateOrganizationFlow() {
               onChange={(event) => setLoginHeroText(event.target.value)}
               placeholder={t('loginHeroTextPlaceholder')}
               maxLength={300}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -2208,7 +2331,7 @@ export function CreateOrganizationFlow() {
               defaultLabel={t('themeDefaultLabel')}
               tonesLabel={t('colorTonesLabel')}
               resetLabel={t('colorResetLabel')}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -2237,7 +2360,7 @@ export function CreateOrganizationFlow() {
               defaultLabel={t('themeDefaultLabel')}
               tonesLabel={t('colorTonesLabel')}
               resetLabel={t('colorResetLabel')}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -2266,7 +2389,7 @@ export function CreateOrganizationFlow() {
               defaultLabel={t('themeDefaultLabel')}
               tonesLabel={t('colorTonesLabel')}
               resetLabel={t('colorResetLabel')}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             />
           </FormField>
 
@@ -2289,7 +2412,7 @@ export function CreateOrganizationFlow() {
                   const next = THEME_FONT_FAMILIES.find((item) => item === value);
                   setFontFamily(next ?? '');
                 }}
-                disabled={create.isPending}
+                disabled={createOrganization.isPending}
               >
                 <SelectTrigger id="organization-font-family" className="h-12 w-full text-base">
                   <SelectValue>
@@ -2357,7 +2480,7 @@ export function CreateOrganizationFlow() {
                   const next = THEME_BORDER_RADII.find((item) => item === value);
                   setBorderRadius(next ?? '');
                 }}
-                disabled={create.isPending}
+                disabled={createOrganization.isPending}
               >
                 <SelectTrigger id="organization-border-radius" className="h-12 w-full text-base">
                   <SelectValue>
@@ -2424,7 +2547,7 @@ export function CreateOrganizationFlow() {
                   setFiscalYearStartMonth(month);
                 }
               }}
-              disabled={create.isPending}
+              disabled={createOrganization.isPending}
             >
               <SelectTrigger
                 id="organization-fiscal-year-start-month"
@@ -2455,7 +2578,7 @@ export function CreateOrganizationFlow() {
           </FormField>
 
           {/* Require declaration review */}
-          <FormField
+          <BooleanSetting
             id="organization-require-declaration-review"
             label={t('requireDeclarationReviewLabel')}
             description={t('requireDeclarationReviewDescription')}
@@ -2466,14 +2589,10 @@ export function CreateOrganizationFlow() {
               t('fieldHelpButtonLabel'),
               t('fieldHelpExampleLabel'),
             )}
-          >
-            <Checkbox
-              id="organization-require-declaration-review"
-              checked={requireDeclarationReview}
-              onCheckedChange={(checked) => setRequireDeclarationReview(checked === true)}
-              disabled={create.isPending}
-            />
-          </FormField>
+            checked={requireDeclarationReview}
+            onCheckedChange={setRequireDeclarationReview}
+            disabled={createOrganization.isPending}
+          />
         </div>
       ),
     },
@@ -2485,6 +2604,30 @@ export function CreateOrganizationFlow() {
 
   return (
     <div className="grid h-full min-h-0 w-full grid-rows-1 gap-2 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <OrganizationThemeProposalDialog
+        open={themeProposalOpen}
+        onOpenChange={setThemeProposalOpen}
+        initialPalette={{
+          primaryColor,
+          secondaryColor,
+          accentColor,
+        }}
+        onApply={(palette) => {
+          setPrimaryColor(palette.primaryColor);
+          setSecondaryColor(palette.secondaryColor);
+          setAccentColor(palette.accentColor);
+        }}
+      />
+      <OrganizationPortalPreviewDialog
+        open={portalPreviewOpen}
+        onOpenChange={setPortalPreviewOpen}
+        organizationName={tradeName.trim() || legalName}
+        logoUrl={logoUrl}
+        coverUrl={coverUrl}
+        loginBackgroundUrl={loginBackgroundUrl}
+        heroText={loginHeroText}
+        theme={previewTheme}
+      />
       <OrganizationCreateVisual className="hidden lg:flex" />
       <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 lg:px-6">
         <div className="mx-auto w-full max-w-2xl space-y-6">
@@ -2522,6 +2665,7 @@ export function CreateOrganizationFlow() {
                       key="creation-progress"
                       stage={submissionProgress}
                       isExiting={isProgressExiting}
+                      marketplaceEnabled={marketplaceEnabled}
                     />
                   ) : (
                     <motion.div
@@ -2549,7 +2693,7 @@ export function CreateOrganizationFlow() {
                         onStepChange={handleStepChange}
                         onValidationAttempt={handleValidationAttempt}
                         onComplete={handleSubmit}
-                        isPending={create.isPending || isPreparingSubmission}
+                        isPending={createOrganization.isPending || isPreparingSubmission}
                       />
                     </motion.div>
                   )}

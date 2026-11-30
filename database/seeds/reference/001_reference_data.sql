@@ -30,9 +30,9 @@ INSERT INTO countries (code, name_fr, name_en, phone_prefix, default_currency, d
 ON CONFLICT (code) DO NOTHING;
 
 -- ─── Schémas d'identification ──────────────────────────────────────────────
-INSERT INTO identifier_schemes (code, country_code, kind, label) VALUES
-  ('cm_niu', 'CM', 'tax_id', 'Numéro d''identifiant unique (NIU), Cameroun'),
-  ('ohada_rccm', NULL, 'company_registry', 'Registre du commerce et du crédit mobilier (RCCM)')
+INSERT INTO identifier_schemes (code, country_code, kind, label, example_value) VALUES
+  ('cm_niu', 'CM', 'tax_id', 'Numéro d''identifiant unique (NIU), Cameroun', 'M000000000000X'),
+  ('ohada_rccm', NULL, 'company_registry', 'Registre du commerce et du crédit mobilier (RCCM)', 'RC/EXEMPLE/2026/B/000000')
 ON CONFLICT (code) DO NOTHING;
 
 -- ─── Taux de change (parités fixes) ────────────────────────────────────────
@@ -49,35 +49,35 @@ INSERT INTO tax_authorities (country_code, code, name, kind, website_url) VALUES
 ON CONFLICT DO NOTHING;
 
 -- ─── Types de produits ─────────────────────────────────────────────────────
-INSERT INTO product_types (code, label, scope, attribute_hints, sort_order) VALUES
-  ('tshirt',        'T-shirt',                'fashion',      '{"size":"select","color":"color"}', 10),
-  ('shirt',         'Chemise',                'fashion',      '{"size":"select","color":"color","fit":"select"}', 20),
-  ('pants',         'Pantalon',               'fashion',      '{"size":"select","color":"color"}', 30),
-  ('dress',         'Robe',                   'fashion',      '{"size":"select","color":"color"}', 40),
-  ('jacket',        'Veste',                  'fashion',      '{"size":"select","color":"color","matter":"select"}', 50),
-  ('shoe',          'Chaussure',              'footwear',     '{"size":"select","color":"color"}', 60),
-  ('sneaker',       'Basket',                 'footwear',     '{"size":"select","color":"color"}', 70),
-  ('sandal',        'Sandale',                'footwear',     '{"size":"select","color":"color"}', 80),
-  ('phone',         'Téléphone',              'electronics',  '{"storage":"select","color":"color"}', 90),
-  ('tablet',        'Tablette',               'electronics',  '{"storage":"select","color":"color"}', 100),
-  ('laptop',        'Ordinateur portable',    'electronics',  '{"cpu":"text","ram":"select"}', 110),
-  ('headphone',     'Casque audio',           'electronics',  '{"color":"color","wireless":"boolean"}', 120),
-  ('charger',       'Chargeur',               'electronics',  '{"power_w":"number","color":"color"}', 130),
-  ('vegetable',     'Légume',                 'food',         '{"origin":"text","bio":"boolean"}', 140),
-  ('fruit',         'Fruit',                  'food',         '{"origin":"text","bio":"boolean"}', 150),
-  ('meat',          'Viande',                 'food',         '{"cut":"select","origin":"text"}', 160),
-  ('fish',          'Poisson',                'food',         '{"species":"text","origin":"text"}', 170),
-  ('bread',         'Pain',                   'food',         '{"flour":"select","weight_g":"number"}', 180),
-  ('spice',         'Épice',                  'food',         '{"origin":"text","heat":"select"}', 190),
-  ('drink',         'Boisson',                'food',         '{"volume_ml":"number","flavor":"text"}', 200),
-  ('furniture',     'Meuble',                 'home',         '{"matter":"select","color":"color","dimensions":"text"}', 210),
-  ('kitchen_utensil','Ustensile de cuisine',  'home',         '{"matter":"select","size":"select"}', 220),
-  ('cosmetic',      'Produit cosmétique',     'beauty',       '{"volume_ml":"number","skin_type":"select"}', 230),
-  ('service_hour',  'Prestation horaire',     'service',      '{"duration_h":"number"}', 240),
-  ('service_day',   'Prestation journalière', 'service',      '{"duration_d":"number"}', 250),
-  ('service_fixed', 'Prestation forfaitaire', 'service',      '{}', 260),
-  ('digital_file',  'Fichier numérique',      'digital',      '{"file_format":"select","file_size_mb":"number"}', 270),
-  ('subscription',  'Abonnement',             'digital',      '{"duration_months":"number"}', 280)
+INSERT INTO product_types (code, label, scope, sort_order) VALUES
+  ('tshirt',        'T-shirt',                'fashion',      10),
+  ('shirt',         'Chemise',                'fashion',      20),
+  ('pants',         'Pantalon',               'fashion',      30),
+  ('dress',         'Robe',                   'fashion',      40),
+  ('jacket',        'Veste',                  'fashion',      50),
+  ('shoe',          'Chaussure',              'footwear',     60),
+  ('sneaker',       'Basket',                 'footwear',     70),
+  ('sandal',        'Sandale',                'footwear',     80),
+  ('phone',         'Téléphone',              'electronics',  90),
+  ('tablet',        'Tablette',               'electronics',  100),
+  ('laptop',        'Ordinateur portable',    'electronics',  110),
+  ('headphone',     'Casque audio',           'electronics',  120),
+  ('charger',       'Chargeur',               'electronics',  130),
+  ('vegetable',     'Légume',                 'food',         140),
+  ('fruit',         'Fruit',                  'food',         150),
+  ('meat',          'Viande',                 'food',         160),
+  ('fish',          'Poisson',                'food',         170),
+  ('bread',         'Pain',                   'food',         180),
+  ('spice',         'Épice',                  'food',         190),
+  ('drink',         'Boisson',                'food',         200),
+  ('furniture',     'Meuble',                 'home',         210),
+  ('kitchen_utensil','Ustensile de cuisine',  'home',         220),
+  ('cosmetic',      'Produit cosmétique',     'beauty',       230),
+  ('service_hour',  'Prestation horaire',     'service',      240),
+  ('service_day',   'Prestation journalière', 'service',      250),
+  ('service_fixed', 'Prestation forfaitaire', 'service',      260),
+  ('digital_file',  'Fichier numérique',      'digital',      270),
+  ('subscription',  'Abonnement',             'digital',      280)
 ON CONFLICT (code) DO NOTHING;
 
 -- ─── Capacités d'intégration ───────────────────────────────────────────────

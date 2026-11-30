@@ -14,14 +14,25 @@
 
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import Image from 'next/image';
 import { getPublicOrganization } from '@/features/marketplace/api';
 import { dashboardPaths } from '@/lib/constants/routes';
+import { OrganizationThemeScope } from '@/components/layout/organization-theme-scope';
 
+/** Propriétés du layout du portail organisationnel. */
 interface Props {
+  /** Pages de portail à habiller avec l'identité de l'organisation. */
   children: React.ReactNode;
+  /** Locale et slug public de l'organisation. */
   params: Promise<{ locale: string; slug: string }>;
 }
 
+/**
+ * Charge l'organisation du portail et vérifie la présence de la session.
+ *
+ * @param props Enfants et paramètres localisés de la route.
+ * @returns Le portail habillé ou redirige l'utilisateur si l'accès est absent.
+ */
 export default async function PortalLayout({ children, params }: Props) {
   const { locale, slug } = await params;
   const org = await getPublicOrganization(slug);
@@ -37,14 +48,24 @@ export default async function PortalLayout({ children, params }: Props) {
   }
 
   return (
-    <div className="bg-background min-h-screen">
+    <OrganizationThemeScope theme={org.theme} className="bg-background min-h-screen">
       <header className="bg-background border-b px-6 py-4">
         <div className="mx-auto flex max-w-5xl items-center gap-3">
-          {org.logoUrl && <img src={org.logoUrl} alt="" className="h-8 w-8" />}
+          {org.logoUrl && (
+            <Image
+              src={org.logoUrl}
+              alt=""
+              width={32}
+              height={32}
+              sizes="32px"
+              className="size-8 object-contain"
+              unoptimized
+            />
+          )}
           <span className="font-semibold">{org.displayName} — Espace client</span>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-6 py-10">{children}</main>
-    </div>
+    </OrganizationThemeScope>
   );
 }

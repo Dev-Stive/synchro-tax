@@ -1,58 +1,175 @@
-/**
- * Rôle : Règles d'application de `account_plans` : autorisation, mapping DTO ↔ Row, appel du dépôt, publication d'audit. Les transitions de statut passent OBLIGATOIREMENT par les cas d'usage de ledger/use-cases/. Ne fait aucun SQL — toute requête est déléguée au dépôt.
- *
- * Dépend de :
- *   - apps/api/src/features/ledger/account-plans/account-plans.repository.ts
- *   - apps/api/src/features/ledger/account-plans/account-plans.dto.ts
- *   - apps/api/src/common/interceptors/audit.interceptor.ts
- *
- * Ressources DB touchées : account_plans
- *
- * À implémenter :
- *   - findById(ctx: TenantContext, id: string): Promise<AccountPlansRow | null>
- *   - list(ctx: TenantContext, query: ListAccountPlansQuery): Promise<AccountPlansRow[]>
- *   - create(ctx: TenantContext, dto: CreateAccountPlansDto): Promise<AccountPlansRow>
- *   - update(ctx: TenantContext, id: string, dto: UpdateAccountPlansDto): Promise<AccountPlansRow>
- *   - delete(ctx: TenantContext, id: string): Promise<void>
- *
- * À respecter :
- *   - Vérifier la permission AVANT toute opération (PermissionsGuard).
- *   - Toute écriture doit produire une ligne audit_events.
- *   - Ne jamais écrire le statut directement : utiliser un cas d'usage dédié.
- *   - Injecter le repository via constructor(private readonly repo: ...).
- *   - Erreurs métier : throw new ConflictException() / NotFoundException() / BadRequestException().
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 
+import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import { TenantContextRunner } from '../../../database/tenant-context';
+import type {
+  AccountPlanResponse,
+  CreateAccountPlanDto,
+  ListAccountPlansQuery,
+  ListAccountPlansResponseDto,
+  UpdateAccountPlanDto,
+} from './account-plans.dto';
 import {
   AccountPlansRepository,
-  AccountPlansRow,
+  type AccountPlansRow,
 } from './account-plans.repository';
-import type { TenantContext } from '../../../database/tenant-context';
+import { PublishAccountPlanUseCase } from '../use-cases/publish-account-plan.use-case';
 
-/**
- * Service métier de `account_plans`.
- * Vérifie les permissions, mappe les DTO, appelle le dépôt.
- */
 @Injectable()
 export class AccountPlansService {
-  constructor(private readonly repo: AccountPlansRepository) {}
+  private readonly logger = new Logger(AccountPlansService.name);
 
-  /**
-   * Retourne une ligne par ID, ou lance NotFoundException.
-   */
-  async findById(ctx: TenantContext, id: string): Promise<AccountPlansRow> {
+  constructor(
+    private readonly repo: AccountPlansRepository,
+    private readonly publishUseCase: PublishAccountPlanUseCase,
+    private readonly runner: TenantContextRunner,
+  ) {}
+
+  async findById(
+    ctx: RequestContext,
+    id: string,
+  ): Promise<AccountPlanResponse> {
     const row = await this.repo.findById(ctx, id);
-    if (!row) throw new NotFoundException();
-    return row;
+    if (!row) throw this.notFound();
+    return this.toResponse(row);
   }
 
-  /** Liste paginée. */
-  list(ctx: TenantContext, limit?: number) {
-    return this.repo.list(ctx, limit);
+  async list(
+    ctx: RequestContext,
+    query: ListAccountPlansQuery,
+  ): Promise<ListAccountPlansResponseDto> {
+    const { rows, nextCursor } = await this.repo.list(ctx, query);
+    return { items: rows.map((row) => this.toResponse(row)), nextCursor };
   }
 
-  // TODO: create/update/delete si exposés
+  async create(
+    ctx: RequestContext,
+    input: CreateAccountPlanDto,
+  ): Promise<AccountPlanResponse> {
+    const userId = this.requireUserId(ctx);
+    const row = await this.repo.create(ctx, userId, input);
+    await this.audit(ctx, 'ledger.account_plan_created', row.id, {
+      code: row.code,
+      version: row.version,
+    });
+    return this.toResponse(row);
+  }
+
+  async update(
+    ctx: RequestContext,
+    id: string,
+    input: UpdateAccountPlanDto,
+  ): Promise<AccountPlanResponse> {
+    const row = await this.repo.update(ctx, id, input);
+    if (!row) {
+      const current = await this.repo.findById(ctx, id);
+      if (!current) throw this.notFound();
+      throw this.draftOnlyConflict();
+    }
+    await this.audit(ctx, 'ledger.account_plan_updated', row.id, {
+      changedFields: Object.keys(input),
+    });
+    return this.toResponse(row);
+  }
+
+  async validate(
+    ctx: RequestContext,
+    id: string,
+  ): Promise<AccountPlanResponse> {
+    const row = await this.publishUseCase.execute(ctx, { id });
+    return this.toResponse(row);
+  }
+
+  async deleteDraft(ctx: RequestContext, id: string): Promise<void> {
+    const deleted = await this.repo.deleteDraft(ctx, id);
+    if (!deleted) {
+      const current = await this.repo.findById(ctx, id);
+      if (!current) throw this.notFound();
+      throw this.draftOnlyConflict();
+    }
+    await this.audit(ctx, 'ledger.account_plan_deleted', id, {});
+  }
+
+  private requireUserId(ctx: RequestContext): string {
+    if (!ctx.userId) {
+      throw new InternalServerErrorException(
+        'AccountPlansService : userId manquant malgré le guard plateforme.',
+      );
+    }
+    return ctx.userId;
+  }
+
+  private async audit(
+    ctx: RequestContext,
+    action: string,
+    id: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      await this.runner.run(
+        { userId: ctx.userId, organizationIds: ctx.organizationIds },
+        async (q) => {
+          await q.query(
+            `INSERT INTO audit_events
+               (actor_type, actor_user_id, organization_id, action,
+                object_type, object_id, outcome, correlation_id, metadata)
+             VALUES ('user', $1, NULL, $2, 'account_plan', $3,
+                     'success', $4, $5::jsonb)`,
+            [
+              ctx.userId,
+              action,
+              id,
+              ctx.correlationId,
+              JSON.stringify(metadata),
+            ],
+          );
+        },
+      );
+    } catch (error) {
+      this.logger.warn(`Audit ${action} ignoré : ${(error as Error).message}`);
+    }
+  }
+
+  private notFound(): NotFoundException {
+    return new NotFoundException({
+      type: 'https://guc.cm/errors/not-found',
+      title: 'Plan comptable introuvable',
+      status: 404,
+      detail: 'Aucun plan comptable ne correspond à cet identifiant.',
+      code: 'account_plans.not_found',
+    });
+  }
+
+  private draftOnlyConflict(): ConflictException {
+    return new ConflictException({
+      type: 'https://guc.cm/errors/conflict',
+      title: 'Modification impossible',
+      status: 409,
+      detail:
+        'Seuls les plans comptables au statut brouillon sont modifiables.',
+      code: 'account_plans.draft_only',
+    });
+  }
+
+  private toResponse(row: AccountPlansRow): AccountPlanResponse {
+    return {
+      id: row.id,
+      code: row.code,
+      version: row.version,
+      name: row.name,
+      countryCode: row.countryCode,
+      status: row.status,
+      sourceReference: row.sourceReference,
+      validatedBy: row.validatedBy,
+      validatedAt: row.validatedAt?.toISOString() ?? null,
+      createdBy: row.createdBy,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
 }

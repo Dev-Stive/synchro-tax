@@ -2,7 +2,8 @@
  * Rôle : Tests unitaires du `SessionGuard`. Vérifie la lecture du
  * cookie httpOnly, la validation de session (existence / révocation /
  * expiration / statut utilisateur), et l'enrichissement du
- * `RequestContext`. `@Public()` est honoré (bypass).
+ *    `RequestContext`. `@Public()` reste anonyme mais accepte une session
+ *    valide de façon optionnelle pour enrichir les logs.
  *
  * ⚠️ **Stratégie** — `TenantContextRunner.run` est mocké avec une
  *    queue de réponses. Chaque `q.query(sql, params)` consomme une
@@ -17,7 +18,7 @@
  *    (via la queue de réponses — 2 queries attendues : lookup + touch).
  *
  * Couverture exhaustive :
- *   - `@Public()` bypass
+ *   - `@Public()` anonyme sans cookie et enrichissement avec cookie valide
  *   - Cookie absent → 401
  *   - Format invalide (`verifyFormat` false) → 401
  *   - Session introuvable → 401
@@ -51,7 +52,10 @@ import {
   SESSION_REFRESH_GRACE_SECONDS,
 } from '../../auth/session-policy';
 import { SessionGuard } from './session.guard';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import {
+  IS_PUBLIC_KEY,
+  SKIP_OPTIONAL_SESSION_KEY,
+} from '../decorators/public.decorator';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HARNESS
@@ -190,7 +194,7 @@ describe('SessionGuard', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // Bypass @Public()
+  // Session optionnelle sur @Public()
   // ──────────────────────────────────────────────────────────────────────
 
   describe('@Public() bypass', () => {
@@ -204,6 +208,67 @@ describe('SessionGuard', () => {
       expect(result).toBe(true);
       expect(harness.runner.run).not.toHaveBeenCalled();
       expect(tokenSvc.verifyFormat).not.toHaveBeenCalled();
+    });
+
+    it('enrichit le contexte si le cookie contient une session valide', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === IS_PUBLIC_KEY ? true : undefined,
+      );
+      tokenSvc.verifyFormat.mockReturnValue(true);
+      harness.respondWith([makeSessionRow()], []);
+      const executionContext = makeContext({
+        cookies: { [COOKIE_NAME]: FAKE_TOKEN },
+      });
+
+      await expect(guard.canActivate(executionContext)).resolves.toBe(true);
+
+      const req = executionContext.switchToHttp().getRequest<Request>();
+      expect(getOrInitContext(req).userId).toBe('user-uuid');
+      expect(harness.runner.run).toHaveBeenCalled();
+    });
+
+    it('ignore un cookie invalide sans refuser une route publique', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === IS_PUBLIC_KEY ? true : undefined,
+      );
+      tokenSvc.verifyFormat.mockReturnValue(false);
+
+      await expect(
+        guard.canActivate(
+          makeContext({ cookies: { [COOKIE_NAME]: 'garbage' } }),
+        ),
+      ).resolves.toBe(true);
+      expect(harness.runner.run).not.toHaveBeenCalled();
+    });
+
+    it('continue en mode anonyme si la lookup optionnelle échoue', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === IS_PUBLIC_KEY ? true : undefined,
+      );
+      tokenSvc.verifyFormat.mockReturnValue(true);
+      harness.rejectNext(new Error('database unavailable'));
+
+      await expect(
+        guard.canActivate(
+          makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } }),
+        ),
+      ).resolves.toBe(true);
+    });
+
+    it('ignore complètement le cookie sur une route publique marquée sans session', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === IS_PUBLIC_KEY || key === SKIP_OPTIONAL_SESSION_KEY
+          ? true
+          : undefined,
+      );
+
+      await expect(
+        guard.canActivate(
+          makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } }),
+        ),
+      ).resolves.toBe(true);
+      expect(tokenSvc.verifyFormat).not.toHaveBeenCalled();
+      expect(harness.runner.run).not.toHaveBeenCalled();
     });
   });
 
@@ -468,6 +533,23 @@ describe('SessionGuard', () => {
       expect(touchQuery).toBeDefined();
       expect(touchQuery!.sql).toContain('last_seen_at < now() - interval');
       expect(touchQuery!.params).toEqual(['session-uuid']);
+    });
+
+    it('ne lance pas plusieurs transactions last_seen_at pour la même session', async () => {
+      harness.respondWith([makeSessionRow()], [], [makeSessionRow()]); // lookup + touch + lookup; le second touch doit être ignoré
+
+      await guard.canActivate(
+        makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } }),
+      );
+      await guard.canActivate(
+        makeContext({ cookies: { [COOKIE_NAME]: FAKE_TOKEN } }),
+      );
+
+      expect(
+        harness.queries.filter((query) =>
+          query.sql.includes('UPDATE user_sessions'),
+        ),
+      ).toHaveLength(1);
     });
 
     it("échec de l'UPDATE → auth réussit quand même (best-effort)", async () => {

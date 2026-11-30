@@ -97,7 +97,8 @@ export class DevicesController {
    * Liste les appareils de l’utilisateur courant, enrichis.
    *
    * Chaque device inclut `isCurrent`, `activeSessionsCount`, `ageInDays`,
-   * `pushEnabled` (jamais la référence push elle-même).
+   * `pushEnabled` (jamais la référence push elle-même) et le User-Agent de
+   * la session la plus récemment active associée, à titre indicatif.
    */
   @Get()
   @ApiOperation({
@@ -106,7 +107,8 @@ export class DevicesController {
       'Retourne les appareils de l’utilisateur (actifs par défaut, ou ' +
       'tous avec `includeRevoked=true`, filtrés par `platform` si ' +
       'fourni). Chaque device est enrichi : `isCurrent` (session ' +
-      'courante), `activeSessionsCount`, `ageInDays`, `pushEnabled`.',
+      'courante), `activeSessionsCount`, `ageInDays`, `pushEnabled` et le ' +
+      'User-Agent de sa session la plus récente, fourni à titre indicatif.',
   })
   @ApiQuery({ type: ListDevicesQueryDto })
   @ApiResponse({

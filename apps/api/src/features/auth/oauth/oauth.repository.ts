@@ -413,6 +413,52 @@ export class OAuthRepository extends SqlRepository {
   }
 
   /**
+   * Liste **tous les liens** d'un utilisateur arbitraire — **scope admin**
+   * (`PlatformUsersController.listUserOAuthIdentities`).
+   *
+   * ⚠️ **Bypass RLS** — `runAsSystem` (pool admin). Les policies
+   *    `user_identity_providers_*_self` filtrent par
+   *    `user_id = app_user_id()`. Un admin qui consulte un AUTRE
+   *    compte doit bypasser la RLS, sinon `findByUserId(ctx)` retourne
+   *    les liens de l'ADMIN (pas du compte ciblé).
+   *
+   * ⚠️ **Tri identique à `findByUserId`** — `CASE provider` (google →
+   *    facebook → apple) puis `linked_at ASC`. Cohérence visuelle entre
+   *    la vue self-service et la vue admin.
+   *
+   * ⚠️ **Pas de pagination** — 3 rows max (un lien par provider
+   *    whitelisté). Le `LIMIT` serait superflu.
+   *
+   * ⚠️ **Permission check en amont** — c'est `PlatformRoleGuard` au
+   *    niveau du contrôleur qui filtre (`platform_admin` /
+   *    `support_agent`). Le repo ne re-vérifie pas — il fait confiance
+   *    au contexte déjà validé.
+   *
+   * @param ctx    Contexte tenant (traçabilité — `ctx.userId` = admin).
+   * @param userId UUID du compte cible (PAS `ctx.userId`).
+   * @returns Liste triée (vide si aucun lien).
+   */
+  async findByUserIdSystem(userId: string): Promise<UserIdentityProviderRow[]> {
+    return this.runner.runAsSystem(async (client) => {
+      const { rows } = await client.query<UserIdentityProviderRow>(
+        `SELECT ${SELECT_COLUMNS}
+           FROM user_identity_providers
+          WHERE user_id = $1
+          ORDER BY
+            CASE provider
+              WHEN 'google'   THEN 1
+              WHEN 'facebook' THEN 2
+              WHEN 'apple'    THEN 3
+              ELSE 99
+            END ASC,
+            linked_at ASC`,
+        [userId],
+      );
+      return rows;
+    });
+  }
+
+  /**
    * Récupère **un lien spécifique** de l'utilisateur courant par
    * provider.
    *

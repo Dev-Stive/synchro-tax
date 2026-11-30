@@ -125,7 +125,7 @@ export class SessionsRepository extends SqlRepository {
       `SELECT ${SELECT_COLUMNS}
          FROM user_sessions
         WHERE user_id = $1
-          AND ($2::boolean OR revoked_at IS NULL)
+          AND ($2::boolean OR (revoked_at IS NULL AND expires_at > now()))
         ORDER BY last_seen_at DESC`,
       [userId, includeRevoked],
     );
@@ -196,18 +196,50 @@ export class SessionsRepository extends SqlRepository {
     userId: string,
     deviceId: string,
   ): Promise<string | null> {
-    const row = await this.queryOne<{ organizationId: string }>(
-      ctx,
-      `SELECT organization_id AS "organizationId"
-         FROM user_sessions
-        WHERE user_id = $1
-          AND device_id = $2
-          AND organization_id IS NOT NULL
-        ORDER BY last_seen_at DESC, created_at DESC
-        LIMIT 1`,
-      [userId, deviceId],
-    );
-    return row?.organizationId ?? null;
+    // Les trois opérations restent dans une transaction afin de ne pas
+    // reprendre une connexion du pool pour chaque étape :
+    //   1. découverte RLS-safe des memberships de l'utilisateur ;
+    //   2. pose de leurs IDs comme scope RLS local ;
+    //   3. lecture de la dernière préférence encore ouverte et accessible.
+    return this.withTenant(ctx, async (q) => {
+      const { rows: accessibleOrganizations } = await q.query<{
+        organizationId: string;
+      }>(
+        `SELECT organization_id AS "organizationId"
+           FROM organization_memberships
+          WHERE user_id = $1
+            AND status = 'active'
+         UNION
+         SELECT organization_id AS "organizationId"
+           FROM business_parties
+          WHERE user_id = $1
+            AND archived_at IS NULL`,
+        [userId],
+      );
+      const organizationIds = accessibleOrganizations.map(
+        (organization) => organization.organizationId,
+      );
+      if (organizationIds.length === 0) return null;
+
+      await q.query(`SELECT set_config('app.organization_ids', $1, true)`, [
+        organizationIds.join(','),
+      ]);
+
+      const { rows } = await q.query<{ organizationId: string }>(
+        `SELECT session.organization_id AS "organizationId"
+           FROM user_sessions session
+           JOIN organizations organization
+             ON organization.id = session.organization_id
+            AND organization.closed_at IS NULL
+          WHERE session.user_id = $1
+            AND session.device_id = $2
+            AND session.organization_id = ANY($3::uuid[])
+          ORDER BY session.last_seen_at DESC, session.created_at DESC
+          LIMIT 1`,
+        [userId, deviceId, organizationIds],
+      );
+      return rows[0]?.organizationId ?? null;
+    });
   }
 
   // ══════════════════════════════════════════════════════════════════════════

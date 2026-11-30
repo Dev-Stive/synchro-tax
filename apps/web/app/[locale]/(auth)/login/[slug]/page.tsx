@@ -2,7 +2,7 @@
  * Rôle : Page de login **org-scoped** (`/login/<slug>`). Charge
  * l'organisation via `GET /v1/organizations/marketplace/:slug/lookup`,
  * puis rend `<AuthSplitLayout variant="login" organization={org}
- * backHref="/login">` contenant un `<LoginFlow organization={org} />`
+ * organizationSlug={slug}>` contenant un `<LoginFlow organization={org} />`
  * qui coordonne le formulaire et OAuth pendant les transitions.
  *
  * **Sources d'erreurs / notices / prefill (identiques à `/login`)** :
@@ -33,7 +33,10 @@
  *   - `openGraph.images` — utilise `organization.logoUrl` si présent
  *   - `robots: { index: false }` — pas d'indexation SEO
  *
- * ⚠️ **Org introuvable → `<OrganizationNotFound>` (pas `notFound()`)** —
+ * ⚠️ **Lookup indisponible → formulaire conservé sans branding** —
+ *    le formulaire reste org-scoped via le slug du chemin. Une
+ *    organisation explicitement introuvable affiche
+ *    `<OrganizationNotFound>` (pas `notFound()`).
  *    Un slug inconnu (faute de frappe, lien obsolète) affiche une
  *    page friendly avec un bouton « Retour au login » plutôt qu'un
  *    404 brut. Le layout `AuthSplitLayout` reste (carousel désactivé
@@ -52,18 +55,17 @@
  *    La notice est perdue, mais c'est acceptable (l'utilisateur a un
  *    problème plus grave à résoudre : le slug).
  *
- * ⚠️ **`getOrganizationLookup` cached via `React.cache()`** — la
+ * ⚠️ **Lookup via `getAuthOrganizationLookup`** — la
  *    même requête est faite par `generateMetadata` ET par la page.
  *    Sans cache, 2 fetch HTTP identiques par navigation. Avec
  *    `React.cache()`, 1 seul fetch dédupliqué par requête.
  *
- * ⚠️ **Back button `← Retour`** — `backHref="/login"` fourni au
- *    split → l'utilisateur peut revenir au login générique. Utile
- *    si l'utilisateur arrive sur `/login/<slug>` par erreur ou si
- *    l'org est introuvable.
+ * ⚠️ **Pas de bouton retour sur le login d'entrée** — les liens qui
+ *    quitteraient le portail demandent une confirmation. Les étapes
+ *    secondaires conservent le slug dans leur bouton retour.
  *
- * ⚠️ **Session déjà active → redirect** — AVANT le lookup org
- *    (pas de fetch inutile).
+ * ⚠️ **Session déjà active** — détectée côté client après le rendu
+ *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
  * ⚠️ **`initialNotice` — traduit côté Server** — idem `/login`.
  *    `getTranslations()` résout les clés i18n, la chaîne finale est
@@ -78,12 +80,10 @@
  * ⚠️ **Pas de `bg-card` / padding** — le split fournit tout.
  *
  * Dépend de :
- *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
  *   - `next-intl/server` (`getTranslations`)
- *   - `react` (`cache` — déduplication lookup entre metadata et page)
- *   - `@/lib/api/server` (`serverRequest`)
- *   - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ *   - `@/lib/auth/organization-lookup` (`getAuthOrganizationLookup`)
+ *   - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -97,18 +97,14 @@
  */
 
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { cache } from 'react';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { OrganizationNotFound } from '@/components/common/organization-not-found';
 import { LoginFlow } from '@/features/auth/flows/login-flow';
-import { serverRequest } from '@/lib/api/server';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
-import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -147,42 +143,6 @@ interface PageProps {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// HELPERS
-// ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Charge le branding d'une organisation (endpoint public), avec cache
- * par requête.
- *
- * ⚠️ **`cache()` React** — `generateMetadata` et la page appellent
- *    tous les deux `getOrganizationLookup(slug, locale)`. Sans ce
- *    cache, 2 fetch HTTP par navigation. Avec `cache()`, la 2ᵉ
- *    invocation retourne le résultat memoïsé (1 seul fetch).
- *
- * ⚠️ **Erreur silencieuse → `null`** — si le lookup échoue (slug
- *    obsolète, réseau, org non publiée), on retourne `null` et la
- *    page affiche `<OrganizationNotFound>`. Pas de fallback branding
- *    générique (le login org-scoped DOIT correspondre à l'org).
- *
- * ⚠️ **`redirectOn401: false`** — l'endpoint lookup est public (pas
- *    de session requise). Un 401 sur cet endpoint serait un bug
- *    serveur (mauvaise route), pas une session expirée. On veut voir
- *    l'erreur, pas rediriger.
- */
-const getOrganizationLookup = cache(
-  async (slug: string, locale: Locale): Promise<PublicOrganizationLookup | null> => {
-    try {
-      return await serverRequest<PublicOrganizationLookup>(
-        `/v1/organizations/marketplace/${encodeURIComponent(slug)}/lookup`,
-        { locale, redirectOn401: false },
-      );
-    } catch {
-      return null;
-    }
-  },
-);
-
-// ════════════════════════════════════════════════════════════════════════════
 // METADATA
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -205,7 +165,7 @@ export async function generateMetadata({
   params: Promise<{ locale: string; slug: string }>;
 }): Promise<Metadata> {
   const { locale, slug } = await params;
-  const organization = await getOrganizationLookup(slug, locale as Locale);
+  const { organization } = await getAuthOrganizationLookup(slug, locale as Locale);
 
   return generateAuthMetadata({
     locale: locale as Locale,
@@ -224,18 +184,9 @@ export default async function OrgLoginPage({ params, searchParams }: PageProps) 
     await searchParams;
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 1. Session déjà active → redirect (AVANT le lookup — pas de fetch
-  //    inutile si déjà connecté)
+  // Organisation — lookup partagé et cache par requête
   // ══════════════════════════════════════════════════════════════════════════
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // 2. Organisation — fetch (cached via React.cache)
-  // ══════════════════════════════════════════════════════════════════════════
-  const organization = await getOrganizationLookup(slug, locale as Locale);
+  const { organization, unavailable } = await getAuthOrganizationLookup(slug, locale as Locale);
 
   // ══════════════════════════════════════════════════════════════════════════
   // 3. Org introuvable → fallback friendly (pas un 404 brut)
@@ -250,9 +201,9 @@ export default async function OrgLoginPage({ params, searchParams }: PageProps) 
   // ⚠️ **Notices/prefill NE SONT PAS rendus** — un slug invalide est
   //    plus grave qu'une notice perdue. L'utilisateur doit d'abord
   //    résoudre le slug (retour au login générique).
-  if (!organization) {
+  if (!organization && !unavailable) {
     return (
-      <AuthSplitLayout variant="login" backHref="/login" showCarousel={false}>
+      <AuthSplitLayout variant="login" organizationSlug={slug} showCarousel={false}>
         <OrganizationNotFound slug={slug} backHref="/login" />
       </AuthSplitLayout>
     );
@@ -291,9 +242,15 @@ export default async function OrgLoginPage({ params, searchParams }: PageProps) 
   //    utilise `organization.slug` pour le redirect post-login et
   //    `organization.countryCode` pour le PhoneInput.
   return (
-    <AuthSplitLayout variant="login" organization={organization} backHref="/login">
+    <AuthSplitLayout
+      variant="login"
+      organization={organization ?? undefined}
+      organizationSlug={slug}
+      backendUnavailable={unavailable}
+    >
       <LoginFlow
-        organization={organization}
+        organization={organization ?? undefined}
+        organizationSlug={slug}
         initialError={error ?? null}
         initialNotice={initialNotice}
         offerMfaEnrollmentAfterLogin={verified === '1'}

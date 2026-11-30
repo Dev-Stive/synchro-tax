@@ -1,31 +1,30 @@
 /**
- * Rôle : Dépôt SQL des **attributs produits** — deux tables liées :
+ * Rôle : Dépôt SQL des **attributs produits** — trois tables liées :
  *
- *    1. **`product_attribute_definitions`** — CRUD des définitions
- *       d'axes d'attributs (couleur, taille, matière…). Org-scoped,
- *       `code` unique par organisation. Chaque définition a un
+ *    1. **`product_attribute_definitions`** — définitions globales
+ *       rattachées à un scope de types de produit.
+ *       `code` unique par scope. Chaque définition a un
  *       `value_type` qui détermine la forme des valeurs autorisées.
  *
- *    2. **`catalog_item_attribute_values`** — assignation d'une valeur
+ *    2. **`product_type_attribute_definitions`** — association explicite
+ *       entre un type et les définitions de son scope (ordre et override).
+ *
+ *    3. **`catalog_item_attribute_values`** — assignation d'une valeur
  *       d'attribut à un article du catalogue. Clé primaire composite
  *       `(catalog_item_id, attribute_definition_id)`.
  *
  *    Seul point d'accès à ces tables depuis l'API. Toutes les requêtes
  *    passent par `TenantContextRunner` (RLS appliquée par la base).
  *
- * ⚠️ **Table ORG-SCOPED** — chaque définition et chaque valeur
- *    appartient à UNE organisation. RLS
- *    `product_attribute_definitions_org_isolation` et
- *    `catalog_item_attribute_values_org_isolation` (migration 0018 +
- *    0021) filtrent par
- *    `organization_id = ANY(app_organization_ids())`.
+ * ⚠️ **Périmètres distincts** — définitions globales administrées par
+ *    la plateforme; valeurs isolées par `organization_id` via la RLS.
  *
  * ⚠️ **Soft-disable uniquement pour les définitions** — pas de hard
- *    DELETE exposé. Un DELETE sur `product_attribute_definitions`
- *    échoue si au moins une valeur y fait référence (FK composite
- *    `catalog_item_attribute_values_attribute_definition_id_orga_fkey`,
- *    NO ACTION). `softDisableDefinition()` positionne `is_active =
- *    false` — seule voie de retrait. Aucun `deleteDefinition()` exposé.
+ *    DELETE exposé. Les valeurs d'articles référencent les définitions
+ *    globales par `attribute_definition_id`; les contraintes de clé
+ *    étrangère préservent les valeurs historiques. `softDisableDefinition()`
+ *    positionne `is_active = false` — seule voie de retrait. Aucun
+ *    `deleteDefinition()` n'est exposé.
  *
  * ⚠️ **`code` et `value_type` IMMUABLES** — exclus du
  *    `updateDefinition()` par construction (absents du
@@ -71,7 +70,8 @@
  *
  * ⚠️ **`listValuesForItem` — pas de JOIN sur les définitions** — la
  *    réponse contient les UUIDs bruts (`attributeDefinitionId`). Le
- *    client fait un JOIN côté client avec `GET /attribute-definitions`
+ *    client fait un JOIN côté client avec
+ *    `GET /product-types/:code/attribute-definitions`
  *    (endpoint léger, mis en cache). Évite les N+1 côté serveur.
  *
  * ⚠️ **Pagination keyset `(sort_order ASC, name ASC, id ASC)`** — clé
@@ -82,7 +82,7 @@
  *    Implémentation locale ci-dessous pour éviter la confusion.
  *
  * ⚠️ **Recherche `search` — ILIKE sur `name` ET `code`** — pas
- *    d'index trigram côté DB (définitions < 100 par org typique),
+ *    d'index trigram côté DB (peu de définitions par type de produit),
  *    scan séquentiel acceptable. Le repo échappe `%` et `_` avant
  *    l'ILIKE.
  *
@@ -121,8 +121,10 @@ import type {
   AttributeValueType,
   CreateAttributeDefinitionDto,
   ListAttributeDefinitionsQuery,
+  SetProductTypeAttributeLinkDto,
   UpdateAttributeDefinitionDto,
 } from './attributes.dto';
+import type { ProductTypeScope } from '../product-types/product-types.dto';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -148,7 +150,7 @@ import type {
  */
 export interface AttributeDefinitionsRow {
   id: string;
-  organizationId: string;
+  productTypeScope: ProductTypeScope;
   code: string;
   name: string;
   valueType: AttributeValueType;
@@ -158,6 +160,16 @@ export interface AttributeDefinitionsRow {
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Row of `product_type_attribute_definitions`. */
+export interface ProductTypeAttributeLinkRow {
+  productTypeCode: string;
+  attributeDefinitionId: string;
+  productTypeScope: ProductTypeScope;
+  isRequiredOverride: boolean | null;
+  sortOrder: number;
+  createdAt: Date;
 }
 
 /**
@@ -188,7 +200,7 @@ export interface AttributeValuesRow {
  */
 const SELECT_DEFINITION_COLUMNS = `
   id,
-  organization_id AS "organizationId",
+  product_type_scope::text AS "productTypeScope",
   code,
   name,
   value_type::text AS "valueType",
@@ -306,29 +318,31 @@ export class AttributesRepository extends SqlRepository {
    *    définition désactivée. Les endpoints `GET /:id` admin veulent
    *    voir l'état exact pour permettre la réactivation.
    *
-   * ⚠️ **RLS filtre déjà par `organization_id`** — un UUID d'une
-   *    définition appartenant à une autre org retourne `null`. Pas de
-   *    fuite cross-org possible.
+   * ⚠️ Le scope fait partie du filtre : une définition d'un autre domaine
+   *    ne peut pas être administrée par cette route.
    *
-   * @param ctx Contexte tenant (RLS filtre par `organization_id`)
-   * @param id  UUID de la définition
-   * @returns La row complète, ou `null` si introuvable / autre org
+   * @param ctx             Contexte requête (table globale)
+   * @param id              UUID de la définition
+   * @param productTypeScope Scope propriétaire de la définition
+   * @returns La row complète, ou `null` si introuvable / autre scope
    */
   async findDefinitionById(
     ctx: TenantContext,
     id: string,
+    productTypeScope: ProductTypeScope,
   ): Promise<AttributeDefinitionsRow | null> {
     return this.queryOne<AttributeDefinitionsRow>(
       ctx,
       `SELECT ${SELECT_DEFINITION_COLUMNS}
          FROM product_attribute_definitions
-         WHERE id = $1`,
-      [id],
+         WHERE id = $1
+           AND product_type_scope = $2::product_type_scope`,
+      [id, productTypeScope],
     );
   }
 
   /**
-   * Liste paginée des définitions d'attributs de l'organisation, avec
+   * Liste paginée des définitions d'attributs d'un scope produit, avec
    * filtres.
    *
    * Tri : `(sort_order ASC, name ASC, id ASC)` — ordre d'affichage
@@ -354,14 +368,16 @@ export class AttributesRepository extends SqlRepository {
    * ⚠️ **`LIMIT limit + 1`** — technique du "fetch N+1" pour détecter
    *    s'il y a une page suivante sans COUNT coûteux.
    *
-   * @param ctx   Contexte tenant (RLS filtre par `organization_id`)
+   * @param ctx   Contexte requête (définitions globales)
    * @param query Filtres + pagination (validés par
    *              `ListAttributeDefinitionsQuerySchema`)
+   * @param productTypeScope Scope produit propriétaire
    * @returns `{ rows, nextCursor }` — `nextCursor` null si dernière page
    */
   async listDefinitions(
     ctx: TenantContext,
     query: ListAttributeDefinitionsQuery,
+    productTypeScope: ProductTypeScope,
   ): Promise<{
     rows: AttributeDefinitionsRow[];
     nextCursor: string | null;
@@ -374,6 +390,9 @@ export class AttributesRepository extends SqlRepository {
       return `$${params.length}`;
     };
 
+    where.push(
+      `product_type_scope = ${addParam(productTypeScope)}::product_type_scope`,
+    );
     if (query.valueType) {
       where.push(
         `value_type = ${addParam(query.valueType)}::product_attribute_value_type`,
@@ -414,6 +433,155 @@ export class AttributesRepository extends SqlRepository {
     return this.paginateDefinitions(rows, query.limit);
   }
 
+  /**
+   * Liste les définitions effectivement rattachées à un type.
+   * L'ordre et le caractère obligatoire proviennent de l'association.
+   */
+  async listDefinitionsForProductType(
+    ctx: TenantContext,
+    query: ListAttributeDefinitionsQuery,
+    productTypeCode: string,
+  ): Promise<{
+    rows: AttributeDefinitionsRow[];
+    nextCursor: string | null;
+  }> {
+    const where: string[] = [`pt.code = $1`];
+    const params: unknown[] = [productTypeCode];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.valueType) {
+      where.push(
+        `pad.value_type = ${addParam(query.valueType)}::product_attribute_value_type`,
+      );
+    }
+    if (query.isActive !== undefined) {
+      where.push(`pad.is_active = ${addParam(query.isActive)}`);
+    }
+    if (query.search) {
+      const pattern = `%${query.search.replace(/[%_]/g, '\\$&')}%`;
+      const p = addParam(pattern);
+      where.push(
+        `(pad.name ILIKE ${p} ESCAPE '\\' OR pad.code ILIKE ${p} ESCAPE '\\')`,
+      );
+    }
+    const cursor = decodeDefinitionCursor(query.cursor);
+    if (cursor) {
+      const soParam = addParam(cursor.sortOrder);
+      const nParam = addParam(cursor.name);
+      const iParam = addParam(cursor.id);
+      where.push(
+        `(pta.sort_order, pad.name, pad.id) > (${soParam}, ${nParam}, ${iParam})`,
+      );
+    }
+
+    const limitParam = addParam(query.limit + 1);
+    const rows = await this.query<AttributeDefinitionsRow>(
+      ctx,
+      `SELECT pad.id,
+              pad.product_type_scope::text AS "productTypeScope",
+              pad.code,
+              pad.name,
+              pad.value_type::text AS "valueType",
+              pad.possible_values AS "possibleValues",
+              COALESCE(pta.is_required_override, pad.is_required) AS "isRequired",
+              pta.sort_order AS "sortOrder",
+              pad.is_active AS "isActive",
+              pad.created_at AS "createdAt",
+              pad.updated_at AS "updatedAt"
+         FROM product_type_attribute_definitions pta
+         JOIN product_types pt
+           ON pt.code = pta.product_type_code
+          AND pt.scope = pta.product_type_scope
+         JOIN product_attribute_definitions pad
+           ON pad.id = pta.attribute_definition_id
+          AND pad.product_type_scope = pta.product_type_scope
+        WHERE ${where.join(' AND ')}
+        ORDER BY pta.sort_order ASC, pad.name ASC, pad.id ASC
+        LIMIT ${limitParam}`,
+      params,
+    );
+    return this.paginateDefinitions(rows, query.limit);
+  }
+
+  /** Liste les associations d'un type, y compris les overrides. */
+  async listProductTypeAttributeLinks(
+    ctx: TenantContext,
+    productTypeCode: string,
+  ): Promise<ProductTypeAttributeLinkRow[]> {
+    return this.query<ProductTypeAttributeLinkRow>(
+      ctx,
+      `SELECT product_type_code AS "productTypeCode",
+              attribute_definition_id AS "attributeDefinitionId",
+              product_type_scope::text AS "productTypeScope",
+              is_required_override AS "isRequiredOverride",
+              sort_order AS "sortOrder",
+              created_at AS "createdAt"
+         FROM product_type_attribute_definitions
+        WHERE product_type_code = $1
+        ORDER BY sort_order ASC, attribute_definition_id ASC`,
+      [productTypeCode],
+    );
+  }
+
+  /** Ajoute ou configure l'association, en garantissant le scope par JOIN. */
+  async upsertProductTypeAttributeLink(
+    ctx: TenantContext,
+    productTypeCode: string,
+    definitionId: string,
+    input: SetProductTypeAttributeLinkDto,
+  ): Promise<ProductTypeAttributeLinkRow | null> {
+    return this.queryOne<ProductTypeAttributeLinkRow>(
+      ctx,
+      `INSERT INTO product_type_attribute_definitions (
+         product_type_code, attribute_definition_id, product_type_scope,
+         is_required_override, sort_order
+       )
+       SELECT pt.code, pad.id, pt.scope, $3, COALESCE($4, pad.sort_order)
+         FROM product_types pt
+         JOIN product_attribute_definitions pad
+           ON pad.id = $2
+          AND pad.product_type_scope = pt.scope
+          AND pad.is_active = TRUE
+        WHERE pt.code = $1
+       ON CONFLICT (product_type_code, attribute_definition_id)
+       DO UPDATE SET
+         is_required_override = EXCLUDED.is_required_override,
+         sort_order = EXCLUDED.sort_order
+       RETURNING product_type_code AS "productTypeCode",
+                 attribute_definition_id AS "attributeDefinitionId",
+                 product_type_scope::text AS "productTypeScope",
+                 is_required_override AS "isRequiredOverride",
+                 sort_order AS "sortOrder",
+                 created_at AS "createdAt"`,
+      [
+        productTypeCode,
+        definitionId,
+        input.isRequiredOverride ?? null,
+        input.sortOrder ?? null,
+      ],
+    );
+  }
+
+  /** Détache une définition d'un type sans supprimer les valeurs existantes. */
+  async deleteProductTypeAttributeLink(
+    ctx: TenantContext,
+    productTypeCode: string,
+    definitionId: string,
+  ): Promise<boolean> {
+    const row = await this.queryOne<{ productTypeCode: string }>(
+      ctx,
+      `DELETE FROM product_type_attribute_definitions
+        WHERE product_type_code = $1
+          AND attribute_definition_id = $2
+       RETURNING product_type_code AS "productTypeCode"`,
+      [productTypeCode, definitionId],
+    );
+    return row !== null;
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // DÉFINITIONS — ÉCRITURE
   // ══════════════════════════════════════════════════════════════════════════
@@ -430,16 +598,13 @@ export class AttributesRepository extends SqlRepository {
    *    ::jsonb`. La validation sémantique (obligatoire pour
    *    `select`/`multiselect`) est faite par Zod côté DTO.
    *
-   * ⚠️ **Unicité `code` par org** — `(organization_id, code)` index
-   *    unique → SQLSTATE 23505 → **409** via le filtre global si
-   *    collision.
+   * ⚠️ **Unicité `(product_type_scope, code)`** — la contrainte DB
+   *    protège le catalogue partagé de chaque domaine produit.
    *
-   * ⚠️ **RLS INSERT** — policy `product_attribute_definitions_org_isolation
-   *    FOR ALL` requiert `organization_id = ANY(app_organization_ids())`.
-   *    Un UUID d'une autre org → SQLSTATE 42501.
+   * ⚠️ **RLS INSERT** — réservé à `platform.manage_marketplace`.
    *
    * @param ctx            Contexte tenant
-   * @param organizationId UUID de l'organisation propriétaire
+   * @param productTypeScope Scope produit propriétaire
    * @param input          Champs validés par
    *                       `CreateAttributeDefinitionSchema`
    * @returns La ligne créée (SELECT complet via `RETURNING`)
@@ -448,21 +613,21 @@ export class AttributesRepository extends SqlRepository {
    */
   async createDefinition(
     ctx: TenantContext,
-    organizationId: string,
+    productTypeScope: ProductTypeScope,
     input: CreateAttributeDefinitionDto,
   ): Promise<AttributeDefinitionsRow> {
     const row = await this.queryOne<AttributeDefinitionsRow>(
       ctx,
       `INSERT INTO product_attribute_definitions (
-         organization_id, code, name, value_type, possible_values,
+         product_type_scope, code, name, value_type, possible_values,
          is_required, sort_order, is_active
        ) VALUES (
-         $1, $2, $3, $4::product_attribute_value_type, $5::jsonb,
-         $6, $7, $8
+         $1::product_type_scope, $2, $3, $4::product_attribute_value_type,
+         $5::jsonb, $6, $7, $8
        )
        RETURNING ${SELECT_DEFINITION_COLUMNS}`,
       [
-        organizationId,
+        productTypeScope,
         input.code,
         input.name,
         input.valueType,
@@ -503,16 +668,18 @@ export class AttributesRepository extends SqlRepository {
    *      - **désactiver** via PATCH (mais `softDisableDefinition()`
    *        est préférée pour la sémantique idempotente et l'audit)
    *
-   * @param ctx   Contexte tenant (RLS filtre par `organization_id`)
+   * @param ctx   Contexte de requête
    * @param id    UUID de la définition à modifier
+   * @param productTypeCode Code du type de produit propriétaire
    * @param dto   Champs validés par
    *              `UpdateAttributeDefinitionSchema`
-   * @returns La ligne mise à jour, ou `null` si introuvable / autre org
+   * @returns La ligne mise à jour, ou `null` si l'ID n'appartient pas au scope demandé
    */
   async updateDefinition(
     ctx: TenantContext,
     id: string,
     dto: UpdateAttributeDefinitionDto,
+    productTypeScope: ProductTypeScope,
   ): Promise<AttributeDefinitionsRow | null> {
     const sets: string[] = [];
     const params: unknown[] = [];
@@ -541,16 +708,18 @@ export class AttributesRepository extends SqlRepository {
 
     if (sets.length === 0) {
       // Body vide — retourne l'état courant sans UPDATE inutile.
-      return this.findDefinitionById(ctx, id);
+      return this.findDefinitionById(ctx, id, productTypeScope);
     }
 
     const idParam = addParam(id);
+    const productTypeScopeParam = addParam(productTypeScope);
 
     return this.queryOne<AttributeDefinitionsRow>(
       ctx,
       `UPDATE product_attribute_definitions
           SET ${sets.join(', ')}
         WHERE id = ${idParam}
+          AND product_type_scope = ${productTypeScopeParam}::product_type_scope
         RETURNING ${SELECT_DEFINITION_COLUMNS}`,
       params,
     );
@@ -565,23 +734,23 @@ export class AttributesRepository extends SqlRepository {
    *    **404** (introuvable) de **409** (déjà désactivée) via un
    *    `findDefinitionById` préalable.
    *
-   * ⚠️ **Pas de hard DELETE** — la FK
-   *    `catalog_item_attribute_values_attribute_definition_id_orga_fkey`
-   *    (NO ACTION) bloque la suppression si au moins une valeur y fait
-   *    référence. Les valeurs existantes restent en base — la
-   *    définition est simplement exclue des propositions UI.
+   * ⚠️ **Pas de hard DELETE** — les valeurs d'articles conservent leur
+   *    référence à la définition globale. Les valeurs existantes restent
+   *    en base — la définition est simplement exclue des propositions UI.
    *
    * ⚠️ **Réversible via `updateDefinition({ isActive: true })`** — pas
    *    de `reactivateDefinition()` dédié.
    *
-   * @param ctx Contexte tenant (RLS filtre par `organization_id`)
-   * @param id  UUID de la définition
-   * @returns La ligne désactivée, ou `null` si introuvable / déjà
-   *          désactivée / autre org
+   * @param ctx             Contexte de requête
+   * @param id              UUID de la définition
+   * @param productTypeScope Scope propriétaire
+   * @returns La ligne désactivée, ou `null` si introuvable, déjà
+   *          désactivée ou rattachée à un autre scope
    */
   async softDisableDefinition(
     ctx: TenantContext,
     id: string,
+    productTypeScope: ProductTypeScope,
   ): Promise<AttributeDefinitionsRow | null> {
     return this.queryOne<AttributeDefinitionsRow>(
       ctx,
@@ -589,8 +758,90 @@ export class AttributesRepository extends SqlRepository {
           SET is_active = false
         WHERE id = $1
           AND is_active = TRUE
+          AND product_type_scope = $2::product_type_scope
         RETURNING ${SELECT_DEFINITION_COLUMNS}`,
-      [id],
+      [id, productTypeScope],
+    );
+  }
+
+  /**
+   * Résout le scope global d'un type de produit pour servir le catalogue
+   * d'attributs partagé par les types de ce domaine.
+   */
+  async findProductTypeScope(
+    ctx: TenantContext,
+    productTypeCode: string,
+  ): Promise<ProductTypeScope | null> {
+    const row = await this.queryOne<{
+      scope: ProductTypeScope;
+    }>(
+      ctx,
+      `SELECT scope::text AS scope
+         FROM product_types
+        WHERE code = $1`,
+      [productTypeCode],
+    );
+    return row?.scope ?? null;
+  }
+
+  /**
+   * Trouve une définition seulement si elle est associée au type indiqué.
+   * Les définitions désactivées restent lisibles pour préserver les
+   * opérations sur les valeurs historiques.
+   */
+  async findProductTypeAttributeDefinition(
+    ctx: TenantContext,
+    productTypeCode: string,
+    definitionId: string,
+  ): Promise<AttributeDefinitionsRow | null> {
+    return this.queryOne<AttributeDefinitionsRow>(
+      ctx,
+      `SELECT pad.id,
+              pad.product_type_scope::text AS "productTypeScope",
+              pad.code,
+              pad.name,
+              pad.value_type::text AS "valueType",
+              pad.possible_values AS "possibleValues",
+              COALESCE(pta.is_required_override, pad.is_required) AS "isRequired",
+              pta.sort_order AS "sortOrder",
+              pad.is_active AS "isActive",
+              pad.created_at AS "createdAt",
+              pad.updated_at AS "updatedAt"
+         FROM product_type_attribute_definitions pta
+         JOIN product_types pt
+           ON pt.code = pta.product_type_code
+          AND pt.scope = pta.product_type_scope
+         JOIN product_attribute_definitions pad
+           ON pad.id = pta.attribute_definition_id
+          AND pad.product_type_scope = pta.product_type_scope
+        WHERE pt.code = $1
+          AND pad.id = $2`,
+      [productTypeCode, definitionId],
+    );
+  }
+
+  /**
+   * Retourne le type de produit d'un article accessible dans le contexte
+   * organisationnel courant.
+   */
+  async findCatalogItemProductType(
+    ctx: TenantContext,
+    catalogItemId: string,
+  ): Promise<{
+    productTypeCode: string | null;
+    productTypeScope: ProductTypeScope | null;
+  } | null> {
+    return this.queryOne<{
+      productTypeCode: string | null;
+      productTypeScope: ProductTypeScope | null;
+    }>(
+      ctx,
+      `SELECT ci.product_type_code AS "productTypeCode",
+              pt.scope::text AS "productTypeScope"
+         FROM catalog_items ci
+         LEFT JOIN product_types pt ON pt.code = ci.product_type_code
+        WHERE ci.id = $1`,
+      [catalogItemId],
     );
   }
 
@@ -602,11 +853,11 @@ export class AttributesRepository extends SqlRepository {
    * Liste les valeurs d'attributs assignées à un article.
    *
    * ⚠️ **Pas de pagination** — bornée par le nombre de définitions
-   *    actives de l'org (< 20 typique). Retour complet en une requête.
+   *    actives du type (< 20 typique). Retour complet en une requête.
    *
    * ⚠️ **Pas de JOIN sur `product_attribute_definitions`** — la
    *    réponse contient les UUIDs bruts. Le client fait un JOIN côté
-   *    client avec `GET /attribute-definitions` (endpoint léger, mis
+   *    client avec `GET /product-types/:code/attribute-definitions` (endpoint léger, mis
    *    en cache). Évite les N+1 côté serveur.
    *
    * ⚠️ **Tri par `attribute_definition_id`** — ordre stable même sans
@@ -650,9 +901,9 @@ export class AttributesRepository extends SqlRepository {
    *      - `(catalog_item_id, organization_id) → catalog_items(id,
    *        organization_id)` — bloque si l'article n'est pas dans
    *        l'org,
-   *      - `(attribute_definition_id, organization_id) →
-   *        product_attribute_definitions(id, organization_id)` —
-   *        bloque si la définition n'est pas dans l'org.
+   *    - `attribute_definition_id → product_attribute_definitions(id)`
+   *        — le service vérifie que la définition appartient au type
+   *        de produit de l'article.
    *    Le service passe `ctx.organizationId` — cohérent avec
    *    `OrganizationGuard`.
    *

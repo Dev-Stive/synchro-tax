@@ -21,7 +21,9 @@
  *        traduits par défaut (`auth.logout.*`) ou surchargés via props.
  *     3. Sur confirm → `useLogout().logoutAsync({ reason })` :
  *        - `onSettled` (dans `useLogout`) nettoie le cache, reset le
- *          `AuthProvider`, `router.push('/login')` + `refresh()`.
+ *          `AuthProvider` et remplace la route par `/logout`.
+ *        - Si le serveur ne confirme pas, `/logout` propose une nouvelle
+ *          tentative avec un état transmis en mémoire, sans paramètre URL.
  *        - Le dialog se ferme (`setOpen(false)` dans `finally`)
  *          même si `useLogout` a déjà navigué (sécurité anti-flash).
  *
@@ -69,10 +71,9 @@
  *
  * ⚠️ **`onConfirm` async + `finally { setOpen(false) }`** — la
  *    fermeture du dialog est garantie même si :
- *      - `logoutAsync` throw (réseau, 5xx) — `onSettled` a déjà
- *        forcé le logout client-side, la navigation vers `/login`
- *        est imminente ;
- *      - `useLogout` a déjà navigué — `router.push('/login')` démonte
+ *      - `logoutAsync` throw (réseau, 5xx) — `onSettled` a nettoyé le
+ *        cache local et laisse l'écran de reprise visible ;
+ *      - `useLogout` a déjà navigué — `router.replace('/logout')` démonte
  *        le composant entier, `setOpen(false)` est un no-op safe.
  *
  * ⚠️ **`reason` — audit trail** — string optionnelle transmise à
@@ -131,9 +132,9 @@
  *    fait par `useLogout().onSettled`. Le composant est
  *    purement "UI + trigger".
  *
- * ⚠️ **Pas de `router.push` ici** — la navigation est gérée par
+ * ⚠️ **Pas de navigation ici** — le remplacement de route est géré par
  *    `useLogout`. Si un jour la logique change (ex. redirect vers
- *    `/` au lieu de `/login`), la modification se fait à UN seul
+ *    `/` au lieu de l'écran de transition), la modification se fait à UN seul
  *    endroit (`use-logout.ts`), pas dans les N call sites.
  *
  * Dépend de :
@@ -346,7 +347,7 @@ export function LogoutConfirm({
   //    d'exemple (pattern à ajouter si besoin).
   const [open, setOpen] = useState(false);
 
-  // ── Hook de logout — mutation + cleanup + redirect ───────────────
+  // ── Hook de logout — mutation + cleanup + transition ─────────────
   //
   // ⚠️ **`logoutAsync`** (pas `logout`) — on doit pouvoir `await` la
   //    résolution pour fermer le dialog proprement. `logout`
@@ -359,21 +360,19 @@ export function LogoutConfirm({
   // ── Soumission — appel mutation + fermeture dialog ───────────────
   //
   // ⚠️ **`try/catch/finally`** — `logoutAsync` peut throw (réseau,
-  //    5xx), mais `useLogout.onSettled` a DÉJÀ forcé le logout
-  //    client-side (clear cache + clearSession + router.push). Donc
-  //    on `catch` sans action, et `finally { setOpen(false); }` ferme
-  //    le dialog.
+  //    5xx), mais `useLogout.onSettled` a DÉJÀ nettoyé le cache local
+  //    et affiché la route de reprise. Le catch est silencieux; le
+  //    message et la nouvelle tentative sont gérés par cette route.
   //
   // ⚠️ **`setOpen(false)` dans `finally`** — même si `useLogout` a
-  //    déjà navigué (`router.push('/login')` démonte le composant),
+  //    déjà navigué (`router.replace('/logout')` démonte le composant),
   //    `setOpen(false)` est un no-op safe. Protège contre les cas où
   //    la navigation est retardée (Next.js slow route transition).
   const handleConfirm = async () => {
     try {
       await logoutAsync(reason ? { reason } : undefined);
     } catch {
-      // Silencieux — onSettled a déjà forcé le logout client-side.
-      // L'utilisateur sera redirigé vers /login par onSettled.
+      // Silencieux — l'écran de reprise affichera la nouvelle tentative.
     } finally {
       setOpen(false);
     }

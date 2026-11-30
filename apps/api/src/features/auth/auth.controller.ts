@@ -27,7 +27,7 @@
  *   - `/v1/me/mfa/factors/*`        → `mfa-factors.controller.ts`
  *   - `/v1/me/mfa/recovery-codes/*` → `mfa-recovery-codes.controller.ts`
  *   - `/v1/me/devices/*`            → `devices.controller.ts`
- *   - `/v1/me/consents/*`           → `user-consents.controller.ts`
+ *   - `/v1/me/consents/*`           → `consents.controller.ts`
  *   - `/v1/me/sessions/*` + `/v1/me`→ `me.controller.ts`
  *   - `/v1/ussd/webhook`            → `ussd-sessions.controller.ts` (HMAC)
  *   - `/v1/platform/users/*`        → `users.controller.ts` (PlatformRoleGuard)

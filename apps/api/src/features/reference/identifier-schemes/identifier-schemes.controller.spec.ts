@@ -68,6 +68,7 @@ function makeIdentifierSchemeResponse(
     countryCode: 'CM',
     kind: 'tax_id',
     label: 'Numéro d’Identifiant Unique (NIU)',
+    exampleValue: 'M000000000000X',
     formatRegex: '^[A-Z]\\d{12}[A-Z]$',
     formatConfirmed: true,
     isEnabled: true,

@@ -41,7 +41,7 @@ import { createHmac } from 'node:crypto';
 
 import type { TenantContext } from '../../../database/tenant-context';
 import type { InvitationsRow } from '../invitations/invitations.repository';
-import type { OrganizationsRow } from '../organizations/organizations.repository';
+import type { OrganizationsRow } from '../organizations.repository';
 import { PreviewInvitationUseCase } from './preview-invitation.use-case';
 
 // ══════════════════════════════════════════════════════════════════════════════

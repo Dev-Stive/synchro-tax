@@ -64,6 +64,11 @@
  * ⚠️ **« Toutes les organisations »** — lien vers le dashboard de
  *    sélection, avant l'action de création.
  *
+ * ⚠️ **Changement d'espace** — affiche la progression partagée avec
+ *    la liste des organisations, puis la conserve jusqu'au changement
+ *    de route. En cas d'échec de mise à jour de session, l'overlay est
+ *    retiré et une notification explicite est affichée.
+ *
  * ⚠️ **« Créer une organisation »** — lien vers
  *    `/dashboard/new`. Visible uniquement si
  *    `showCreateButton` (défaut `true`). Positionné sous un
@@ -91,6 +96,8 @@
  *     `CheckmarkIcon`, `Store01Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/ui/lib/utils` (`cn`)
+ *   - `features/me/organizations/organization-switch-progress`
+ *     (`OrganizationSwitchProgress`)
  *
  * Utilisé par :
  *   - `components/layout/app-sidebar.tsx` (en-tête vertical)
@@ -102,7 +109,7 @@
 
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type MouseEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 import type { MyOrganizationItemDto, MyOrganizationItemDtoKind } from '@workspace/contracts';
@@ -121,7 +128,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/providers/auth-provider';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
-import { setCurrentSessionOrganization } from '@/features/me/organizations/client-api';
+import { userSessionsApi } from '@/features/auth/sessions/api';
 import { organizationPath } from '@/lib/utils/organization-path';
 import { dashboardPaths } from '@/lib/constants/routes';
 import { Spinner } from '@/components/common/loading';
@@ -137,8 +144,12 @@ import {
   DropdownMenuTrigger,
 } from '@workspace/ui/components/dropdown-menu';
 import { cn } from '@workspace/ui/lib/utils';
-import { useIsMobile } from '@/lib/hooks/use-media-query';
+import { useIsMobile } from '@/hooks/use-media-query';
 import { toast } from '@workspace/ui/components/toast';
+import {
+  OrganizationSwitchProgress,
+  type OrganizationSwitchStage,
+} from '@/features/me/organizations/organization-switch-progress';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -286,18 +297,23 @@ export function OrganizationSwitcher({
     session?.currentOrganizationId ??
     undefined;
   const [savingOrganizationId, setSavingOrganizationId] = useState<string | null>(null);
-  const allOrganizationsOrigin = useRef<string | null>(null);
+  const [switchStage, setSwitchStage] = useState<OrganizationSwitchStage>('preparing');
+  const [switchingOrganizationName, setSwitchingOrganizationName] = useState<string | null>(null);
+  const [isNavigationPending, startNavigation] = useTransition();
+  const navigationOrigin = useRef<string | null>(null);
 
   useEffect(() => {
     if (
-      savingOrganizationId === 'all' &&
-      allOrganizationsOrigin.current !== null &&
-      pathname !== allOrganizationsOrigin.current
+      savingOrganizationId !== null &&
+      navigationOrigin.current !== null &&
+      pathname !== navigationOrigin.current &&
+      !isNavigationPending
     ) {
-      allOrganizationsOrigin.current = null;
+      navigationOrigin.current = null;
       setSavingOrganizationId(null);
+      setSwitchingOrganizationName(null);
     }
-  }, [pathname, savingOrganizationId]);
+  }, [isNavigationPending, pathname, savingOrganizationId]);
 
   // ── Groupes par kind ─────────────────────────────────────────────
   const { staffOrgs, clientOrgs, activeOrg } = useMemo(() => {
@@ -337,21 +353,34 @@ export function OrganizationSwitcher({
     event.preventDefault();
     if (savingOrganizationId) return;
 
+    const destination = resolveHref(organization);
+    if (destination === pathname) return;
+
+    navigationOrigin.current = pathname;
     setSavingOrganizationId(organization.id);
+    setSwitchingOrganizationName(organization.displayName);
+    setSwitchStage('preparing');
     try {
-      const updatedSession = await setCurrentSessionOrganization(organization.id);
-      if (session) {
-        setSession({ ...session, currentOrganizationId: updatedSession.organizationId });
-      }
+      setSwitchStage('session');
+      const updatedSession = await userSessionsApi.setCurrentOrganization({
+        organizationId: organization.id,
+      });
       onOrgSelect?.(organization);
-      router.push(resolveHref(organization));
+      setSwitchStage('opening');
+      startNavigation(() => {
+        if (session) {
+          setSession({ ...session, currentOrganizationId: updatedSession.organizationId });
+        }
+        router.push(destination);
+      });
     } catch (error) {
+      navigationOrigin.current = null;
+      setSavingOrganizationId(null);
+      setSwitchingOrganizationName(null);
       toast.add({
         type: 'error',
         description: getErrorMessage(toApiError(error)),
       });
-    } finally {
-      setSavingOrganizationId(null);
     }
   };
 
@@ -359,21 +388,25 @@ export function OrganizationSwitcher({
     event.preventDefault();
     if (savingOrganizationId) return;
 
-    allOrganizationsOrigin.current = pathname;
+    navigationOrigin.current = pathname;
     setSavingOrganizationId('all');
+    setSwitchingOrganizationName(null);
     try {
-      const updatedSession = await setCurrentSessionOrganization(null);
+      const updatedSession = await userSessionsApi.setCurrentOrganization({
+        organizationId: null,
+      });
       if (session) {
         setSession({ ...session, currentOrganizationId: updatedSession.organizationId });
       }
       router.push(dashboardPaths.home);
-      if (allOrganizationsOrigin.current === dashboardPaths.home) {
-        allOrganizationsOrigin.current = null;
+      if (navigationOrigin.current === dashboardPaths.home) {
+        navigationOrigin.current = null;
         setSavingOrganizationId(null);
       }
     } catch (error) {
-      allOrganizationsOrigin.current = null;
+      navigationOrigin.current = null;
       setSavingOrganizationId(null);
+      setSwitchingOrganizationName(null);
       toast.add({
         type: 'error',
         description: getErrorMessage(toApiError(error)),
@@ -401,7 +434,7 @@ export function OrganizationSwitcher({
   const triggerInner = (
     <>
       <span className="flex min-w-0 items-center gap-2">
-        <Avatar className="size-8 shrink-0">
+        <Avatar className={cn('shrink-0', isMinimal ? 'size-6' : 'size-8')}>
           {resolveLogoUrl(activeOrg ?? staffOrgs[0] ?? clientOrgs[0]!) ? (
             <AvatarImage
               src={resolveLogoUrl(activeOrg ?? staffOrgs[0] ?? clientOrgs[0]!)!}
@@ -455,7 +488,7 @@ export function OrganizationSwitcher({
     className: cn(
       'data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground',
       isMinimal
-        ? 'h-14 w-full justify-center rounded-none p-0'
+        ? 'h-14 w-full justify-center rounded-none p-0 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-md! group-data-[collapsible=icon]:p-1!'
         : 'h-14 w-full justify-start gap-2 rounded-none',
       className,
     ),
@@ -501,8 +534,15 @@ export function OrganizationSwitcher({
   // ══════════════════════════════════════════════════════════════════
   return (
     <>
+      {savingOrganizationId !== null && savingOrganizationId !== 'all' && (
+        <OrganizationSwitchProgress
+          stage={switchStage}
+          overlay
+          organizationName={switchingOrganizationName ?? undefined}
+        />
+      )}
       {savingOrganizationId === 'all' && (
-        <div className="bg-background/85 z-100 fixed inset-0 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div className="bg-background/95 dark:bg-background/90 z-100 fixed inset-0 flex items-center justify-center p-4 backdrop-blur-sm">
           <div aria-busy="true" className="flex items-center gap-4 rounded-xl p-5">
             <Spinner size="md" ariaLabel={t('switchProgress.leavingTitle')} />
             <div className="space-y-1">
