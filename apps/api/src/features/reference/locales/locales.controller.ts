@@ -96,7 +96,8 @@ export class LocalesController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Liste paginée des locales avec filtres `isEnabled` + `isRtl`.
+   * Liste paginée des locales avec recherche et filtres
+   * `isEnabled` + `isRtl`.
    *
    * ⚠️ **`@Public()`** — les pages publiques (login, register,
    *    marketplace) affichent le sélecteur de langue.
@@ -106,9 +107,9 @@ export class LocalesController {
   @ApiOperation({
     summary: 'Liste paginée des locales (public)',
     description:
-      'Retourne les locales avec filtres `isEnabled` et `isRtl`, et ' +
-      'pagination keyset. Endpoint anonyme — utilisé par les pages de ' +
-      'login/register.',
+      'Retourne les locales avec recherche `q` sur le code et le nom, ' +
+      'filtres `isEnabled` et `isRtl`, et pagination keyset. Endpoint ' +
+      'anonyme — utilisé par les pages de login/register.',
   })
   @ApiQuery({ type: ListLocalesQueryDto })
   @ApiResponse({ status: 200, type: ListLocalesResponseDto })

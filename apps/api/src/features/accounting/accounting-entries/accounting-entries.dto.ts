@@ -66,7 +66,6 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -524,6 +523,28 @@ export type CancelAccountingEntryDto = z.infer<
   typeof CancelAccountingEntrySchema
 >;
 
+/**
+ * Query params de détection de doublons.
+ *
+ * - `periodFrom` / `periodTo` — bornes INCLUSIVES (`YYYY-MM-DD`),
+ *   filtrées sur `entry_date`.
+ * - `minOccurrences` — nombre minimum d'écritures dans un cluster pour
+ *   le retourner (défaut 2 = toute paire potentielle).
+ */
+export const DetectDuplicatesQuerySchema = z
+  .object({
+    periodFrom: z.iso.date('Date YYYY-MM-DD attendue'),
+    periodTo: z.iso.date('Date YYYY-MM-DD attendue'),
+    minOccurrences: z.coerce.number().int().min(2).max(10).default(2),
+  })
+  .strict()
+  .refine((dto) => dto.periodFrom <= dto.periodTo, {
+    message: '`periodTo` doit être ≥ `periodFrom`',
+    path: ['periodTo'],
+  });
+
+export type DetectDuplicatesQuery = z.infer<typeof DetectDuplicatesQuerySchema>;
+
 // ══════════════════════════════════════════════════════════════════════════════
 // CLASSES OPENAPI — RÉPONSES
 // ══════════════════════════════════════════════════════════════════════════════
@@ -928,6 +949,120 @@ export class ListAccountingEntriesResponseDto {
     example: 'eyJkIjoiMjAyNi0wMS0xNSIsImkiOiIuLi4ifQ',
   })
   nextCursor!: string | null;
+}
+
+/** Point mensuel du cashflow retourné par le dashboard comptable. */
+export class DashboardCashflowItemResponse {
+  @ApiProperty({ example: '2026-01' })
+  month!: string;
+
+  @ApiProperty({ example: '125000.00' })
+  income!: string;
+
+  @ApiProperty({ example: '45000.00' })
+  expenses!: string;
+
+  @ApiProperty({ example: '80000.00' })
+  net!: string;
+
+  @ApiProperty({ example: 12 })
+  entries!: number;
+}
+
+/** Solde d’un compte inclus dans la balance du dashboard. */
+export class DashboardTrialBalanceItemResponse {
+  @ApiProperty({ format: 'uuid' })
+  ledgerAccountId!: string;
+
+  @ApiProperty({ example: '411' })
+  number!: string;
+
+  @ApiProperty({ example: 'Clients' })
+  label!: string;
+
+  @ApiProperty({ example: '100000.00' })
+  totalDebit!: string;
+
+  @ApiProperty({ example: '25000.00' })
+  totalCredit!: string;
+
+  @ApiProperty({ example: '75000.00' })
+  balance!: string;
+}
+
+/** Totaux consolidés du cashflow. */
+export class DashboardTotalsResponse {
+  @ApiProperty({ example: '125000.00' })
+  totalIncome!: string;
+
+  @ApiProperty({ example: '45000.00' })
+  totalExpenses!: string;
+
+  @ApiProperty({ example: '80000.00' })
+  totalNet!: string;
+}
+
+/** Réponse complète de `GET /v1/accounting/entries/dashboard`. */
+export class DashboardSummaryResponseDto {
+  @ApiProperty({ type: [DashboardCashflowItemResponse] })
+  cashflow!: DashboardCashflowItemResponse[];
+
+  @ApiProperty({ type: [DashboardTrialBalanceItemResponse] })
+  trialBalance!: DashboardTrialBalanceItemResponse[];
+
+  @ApiProperty({ type: DashboardTotalsResponse })
+  totals!: DashboardTotalsResponse;
+}
+
+/** Référence minimale à une écriture dans un groupe de doublons. */
+export class DuplicateEntryRefResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'TRX-2026-0042' })
+  entryNumber!: string;
+
+  @ApiProperty({ format: 'date', example: '2026-01-15' })
+  entryDate!: string;
+
+  @ApiProperty({ example: 'validated' })
+  status!: string;
+
+  @ApiProperty({ example: 'Vente comptant' })
+  description!: string;
+}
+
+/** Groupe d’écritures potentiellement dupliquées. */
+export class DuplicateGroupResponse {
+  @ApiProperty({ enum: ACCOUNTING_ENTRY_KINDS })
+  kind!: AccountingEntryKind;
+
+  @ApiProperty({ example: '25000.00' })
+  amount!: string;
+
+  @ApiProperty({ example: 'XAF' })
+  currency!: string;
+
+  @ApiProperty({ format: 'uuid', nullable: true })
+  partyId!: string | null;
+
+  @ApiProperty({ example: 2 })
+  count!: number;
+
+  @ApiProperty({ type: [DuplicateEntryRefResponse] })
+  entries!: DuplicateEntryRefResponse[];
+}
+
+/** Réponse complète de `GET /v1/accounting/entries/duplicates`. */
+export class DetectDuplicatesResponseDto {
+  @ApiProperty({ type: [DuplicateGroupResponse] })
+  groups!: DuplicateGroupResponse[];
+
+  @ApiProperty({ example: 1 })
+  totalGroups!: number;
+
+  @ApiProperty({ example: 2 })
+  totalEntries!: number;
 }
 
 // ══════════════════════════════════════════════════════════════════════════════

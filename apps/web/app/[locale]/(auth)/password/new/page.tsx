@@ -1,7 +1,6 @@
 /**
  * Rôle : Page étape 3 du password-reset (`/password/new`) — saisie
- * du nouveau mot de passe. Server Component — vérifie la session,
- * redirige si connecté, rend `<ResetPasswordFlow>` DANS
+ * du nouveau mot de passe. Server Component — rend `<ResetPasswordFlow>` DANS
  * `<AuthSplitLayout variant="reset">`.
  *
  * **Metadata** — générée par `generateAuthMetadata({ locale, page:
@@ -10,7 +9,7 @@
  *   - `description` — lue depuis `auth.newPassword.metadata.description`
  *   - `robots: { index: false }` — pas d'indexation SEO
  *
- * ⚠️ **PAS de query string** — le `resetToken` (preuve que l'étape 2
+ * ⚠️ **`?org=` facultatif, sans token dans l'URL** — le `resetToken` (preuve que l'étape 2
  *    a réussi) est stocké en `sessionStorage` (kind
  *    `'password-reset-token'`), JAMAIS dans l'URL. Un token en URL
  *    fuiterait via :
@@ -18,8 +17,8 @@
  *      - historique navigateur (visible par un utilisateur tiers) ;
  *      - logs serveur (WAF, proxies).
  *
- * ⚠️ **Session déjà active → redirect `/{locale}`** — un utilisateur
- *    connecté qui arrive sur `/password/new` n'a rien à faire ici.
+ * ⚠️ **Session déjà active** — détectée côté client après le rendu
+ *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
  * ⚠️ **Back button `← Retour`** — `backHref="/password/forgot"`
  *    fourni au split → l'utilisateur peut revenir à l'étape 1 pour
@@ -40,14 +39,13 @@
  *        `/password/forgot`.
  *    Le guard au niveau page NE DOIT PAS dupliquer cette logique.
  *
- * ⚠️ **Pas de `searchParams` à lire** — la page n'accepte aucun
- *    query param. Toute donnée sensible transite via
- *    `sessionStorage` (voir point précédent).
+ * ⚠️ **Seul `org` peut être lu dans `searchParams`** — toute donnée
+ *    sensible transite via `sessionStorage` (voir point précédent).
  *
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- * - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ * - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -60,11 +58,10 @@
  */
 
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { ResetPasswordFlow } from '@/features/auth/flows/reset-password-flow';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -78,6 +75,8 @@ import type { Locale } from '@/i18n/routing';
 interface PageProps {
   /** `{ locale }` — segment `[locale]` de l'URL. */
   params: Promise<{ locale: string }>;
+  /** Slug du portail propagé sur le parcours de récupération. */
+  searchParams: Promise<{ org?: string }>;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -104,14 +103,9 @@ export async function generateMetadata({
 // PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
-export default async function NewPasswordPage({ params }: PageProps) {
+export default async function NewPasswordPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-
-  // ── Session déjà active → redirect (reset inutile) ────────────────
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
+  const { org } = await searchParams;
 
   // ── Rendu ─────────────────────────────────────────────────────────
   //
@@ -119,9 +113,19 @@ export default async function NewPasswordPage({ params }: PageProps) {
   //    vérifie `readChallengeSession('password-reset-token')` et
   //    redirige vers `/password/forgot` si absent/expiré.
   //    Ne PAS dupliquer ici.
+  const { organization, unavailable } = org
+    ? await getAuthOrganizationLookup(org, locale as Locale)
+    : { organization: null, unavailable: false };
+
   return (
-    <AuthSplitLayout variant="reset" backHref="/password/forgot">
-      <ResetPasswordFlow />
+    <AuthSplitLayout
+      variant="reset"
+      organization={organization ?? undefined}
+      organizationSlug={org}
+      backendUnavailable={unavailable}
+      backHref="/password/forgot"
+    >
+      <ResetPasswordFlow organization={organization ?? undefined} />
     </AuthSplitLayout>
   );
 }

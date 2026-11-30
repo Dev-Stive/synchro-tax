@@ -429,8 +429,10 @@ export class BusinessPartiesRepository extends SqlRepository {
    *
    * ⚠️ **`signupAt = now()`** — timestamp serveur, jamais client.
    *
-   * ⚠️ **Unicité `business_parties_org_user_key`** — doublon
-   *    `(organizationId, userId)` → 23505 → 409 via le filtre.
+   * ⚠️ **Unicité active `(organizationId, userId)`** — une fiche
+   *    archivée ne bloque pas une nouvelle inscription. En cas de
+   *    requêtes concurrentes, la fiche active créée par la première
+   *    requête est retournée à la seconde.
    *
    * ⚠️ **`taxIdentifier` / `taxIdentifierScheme` non renseignés ici**
    *    — un compte qui s'inscrit via landing/invitation n'a pas
@@ -463,6 +465,9 @@ export class BusinessPartiesRepository extends SqlRepository {
          is_customer, is_supplier,
          signup_source, invited_by, signup_at
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+       ON CONFLICT (organization_id, user_id)
+         WHERE user_id IS NOT NULL AND archived_at IS NULL
+       DO NOTHING
        RETURNING ${SELECT_COLUMNS_MINIMAL}`,
       [
         input.organizationId,
@@ -476,10 +481,18 @@ export class BusinessPartiesRepository extends SqlRepository {
         input.invitedBy,
       ],
     );
-    if (!row) {
-      throw new Error('business_parties: INSERT sans RETURNING');
-    }
-    return row;
+    if (row) return row;
+
+    const existing = await this.findByOrgAndUser(
+      ctx,
+      input.organizationId,
+      input.userId,
+    );
+    if (existing) return existing;
+
+    throw new Error(
+      'business_parties: INSERT sans RETURNING ni fiche active existante',
+    );
   }
 
   // ══════════════════════════════════════════════════════════════════════════

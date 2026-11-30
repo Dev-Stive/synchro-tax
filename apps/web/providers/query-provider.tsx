@@ -12,7 +12,7 @@
  *    pattern `useState` est plus explicite).
  *
  * ⚠️ **Configuration par défaut** :
- *      - `staleTime: 30_000` — les données restent fraîches 30 s
+ *      - `staleTime: 60_000` — les données restent fraîches 60 s
  *        avant un refetch automatique (évite les requêtes en rafale
  *        sur les navigations rapides).
  *      - au plus 2 retries, uniquement pour réseau/timeout/429/502-504 ;
@@ -82,7 +82,7 @@ export function QueryProvider({ children }: QueryProviderProps) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 30_000,
+            staleTime: 60_000,
             retry: shouldRetryTransientQuery,
             retryDelay: transientQueryRetryDelay,
             refetchOnWindowFocus: false,

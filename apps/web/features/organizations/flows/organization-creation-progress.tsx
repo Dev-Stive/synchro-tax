@@ -4,7 +4,8 @@ import { motion } from 'framer-motion';
 import { Check, Circle, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-export type OrganizationCreationStage = 'preparing' | 'creating' | 'session' | 'complete';
+export type OrganizationCreationStage =
+  'preparing' | 'creating' | 'marketplace' | 'session' | 'complete';
 
 const PROGRESS_STEPS = [
   {
@@ -23,6 +24,11 @@ const PROGRESS_STEPS = [
     descriptionKey: 'progress.steps.session.description',
   },
   {
+    id: 'marketplace',
+    titleKey: 'progress.steps.marketplace.title',
+    descriptionKey: 'progress.steps.marketplace.description',
+  },
+  {
     id: 'ready',
     titleKey: 'progress.steps.ready.title',
     descriptionKey: 'progress.steps.ready.description',
@@ -33,20 +39,26 @@ const STAGE_INDEX: Record<OrganizationCreationStage, number> = {
   preparing: 0,
   creating: 1,
   session: 2,
-  complete: 3,
+  marketplace: 3,
+  complete: 4,
 };
 
 interface OrganizationCreationProgressProps {
   stage: OrganizationCreationStage;
   isExiting: boolean;
+  marketplaceEnabled: boolean;
 }
 
 export function OrganizationCreationProgress({
   stage,
   isExiting,
+  marketplaceEnabled,
 }: OrganizationCreationProgressProps) {
   const t = useTranslations('organizations.onboarding');
-  const activeIndex = STAGE_INDEX[stage];
+  const steps = marketplaceEnabled
+    ? PROGRESS_STEPS
+    : PROGRESS_STEPS.filter((step) => step.id !== 'marketplace');
+  const activeIndex = stage === 'complete' ? steps.length - 1 : STAGE_INDEX[stage];
   const isComplete = stage === 'complete';
 
   return (
@@ -73,13 +85,13 @@ export function OrganizationCreationProgress({
       </div>
 
       <ol className="space-y-0">
-        {PROGRESS_STEPS.map((step, index) => {
+        {steps.map((step, index) => {
           const isDone = index < activeIndex || isComplete;
           const isCurrent = index === activeIndex && !isComplete;
 
           return (
             <li key={step.id} className="relative flex gap-4 pb-6 last:pb-0">
-              {index < PROGRESS_STEPS.length - 1 && (
+              {index < steps.length - 1 && (
                 <span
                   aria-hidden
                   className={`left-3.75 absolute top-8 h-[calc(100%-1rem)] w-0.5 transition-colors duration-300 ${

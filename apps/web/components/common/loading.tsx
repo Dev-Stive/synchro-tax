@@ -413,21 +413,11 @@ export function LoadingDots({
       aria-live="polite"
       className={cn('inline-flex items-center', DOTS_SIZE_CLASSES[size], className)}
     >
-      {[0, 1, 2].map((i) => (
-        <motion.span
-          key={i}
-          className="bg-primary rounded-full"
-          animate={{
-            opacity: [0.3, 1, 0.3],
-            scale: [0.8, 1, 0.8],
-          }}
-          transition={{
-            duration: 1.4,
-            repeat: Infinity,
-            delay: i * 0.2,
-            ease: 'easeInOut',
-          }}
-          aria-hidden="true"
+      {[0, 1, 2].map((dot) => (
+        <span
+          key={dot}
+          className="bg-muted-foreground/60 rounded-full motion-safe:animate-pulse"
+          style={{ animationDelay: `${dot * 200}ms` }}
         />
       ))}
       <span className="sr-only">{ariaLabel}</span>

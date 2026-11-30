@@ -1,6 +1,6 @@
 /**
- * Rôle : Service **HTTP-facing** des catégories hiérarchiques de produits.
- * Mappe `CategoryRow → CategoryResponse` (plates) et
+ * Rôle : Service HTTP-facing du référentiel global des catégories et des
+ * sélections organisationnelles. Mappe `CategoryRow → CategoryResponse` (plates) et
  * `CategoryNodeRow → CategoryNode` (arbre), 404 uniformes, plus **deux
  * invariants métier** :
  *
@@ -16,18 +16,15 @@
  *      `categories.already_disabled`**. Sur happy path, 1 seul UPDATE
  *      (1 round-trip).
  *
- * ⚠️ **`requireOrgId` — uniquement sur `create`** — seule méthode qui a
- *    besoin de l'UUID de l'organisation cible (passé explicitement au
- *    repo pour l'INSERT). Toutes les autres (`findById`, `list`,
- *    `update`, `softDisable`, `findTree`) reposent sur la RLS
- *    `product_categories_org_isolation` qui filtre automatiquement par
- *    `app.organization_ids`.
+ * ⚠️ **Contexte organisationnel explicite** — les lectures et mutations de
+ *    sélection exigent une organisation courante. Les méthodes réservées à la
+ *    plateforme accèdent au référentiel global et n'en requièrent pas.
  *
  * ⚠️ **`create` — PAS de cycle check** — la catégorie n'existe pas
  *    encore, elle ne peut pas être son propre ancêtre. Le `parentId`
  *    fourni pointe vers une catégorie existante. Pas de cycle possible.
- *    Le seul risque est une FK composite violation (parentId d'une
- *    autre org) → 23503 → 409 filtre global.
+ *    Le parent éventuel est une catégorie globale; son existence est vérifiée
+ *    par la FK simple du référentiel.
  *
  * ⚠️ **`update` — cycle check UNIQUEMENT si `parentId` fourni** :
  *      - `parentId === undefined` (absent) → pas de cycle check,
@@ -68,10 +65,9 @@
  *    multi-étapes (facturation, IA). Voir README marketplace
  *    §Anti-régression.
  *
- * ⚠️ **Pas de pré-check `code` unicité** — la DB tranche via l'index
- *    partiel `(organization_id, code)`. Un doublon → SQLSTATE 23505 →
- *    **409 `categories.code_taken`** via le filtre global. Éviter le
- *    SELECT redondant.
+ * ⚠️ **Unicité des codes dans les sélections** — un même code peut exister
+ *    dans le référentiel global, mais une organisation ne peut en sélectionner
+ *    qu'une occurrence. La garde SQL tranche les conflits (23505).
  *
  * ⚠️ **Codes d'erreur stables** (RFC 7807-like) :
  *    - `categories.not_found` (404)
@@ -103,13 +99,15 @@
  *     (`RequestContext`)
  *   - `../../../database/tenant-context.ts` (`TenantContext`)
  *
- * Ressources DB touchées : `product_categories` (via repo).
+ * Ressources DB touchées : `product_categories`,
+ * `organization_product_categories` (via repo).
  *
  * Migrations d'origine :
  *   - `0018_commerce_payroll` (create table + CHECK)
  *   - `0021_rls_supabase_hardening` (RLS)
  *   - `0024_organization_marketplace` (utilisée par
  *     `v_public_catalog_items` via `JOIN product_categories`)
+ *   - `0041_marketplace_category_scopes` (référentiel global et sélections)
  */
 
 import {
@@ -154,7 +152,7 @@ export class CategoriesService {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Charge une catégorie par UUID (admin org-scoped).
+   * Charge une catégorie globale par UUID (administration plateforme).
    *
    * ⚠️ **Inclut les catégories désactivées** — `is_active=false`
    *    retourné tel quel. L'admin veut voir l'état complet (réactivation
@@ -162,6 +160,11 @@ export class CategoriesService {
    *
    * @throws NotFoundException (404, `categories.not_found`) si
    *         introuvable / hors périmètre RLS
+   *
+   * @param ctx Contexte authentifié transmis au dépôt; l'accès global est
+   *            autorisé par le rôle et la permission contrôlés par le guard.
+   * @param id UUID de la définition globale.
+   * @returns DTO complet de la catégorie, y compris si elle est inactive.
    */
   async findById(ctx: RequestContext, id: string): Promise<CategoryResponse> {
     const row = await this.repo.findById(toTenantCtx(ctx), id);
@@ -170,7 +173,32 @@ export class CategoriesService {
   }
 
   /**
-   * Liste paginée des catégories de l'organisation, avec filtres admin.
+   * Charge une catégorie uniquement si elle est sélectionnée par
+   * l'organisation courante.
+   *
+   * @param ctx Contexte de requête contenant l'organisation courante.
+   * @param id UUID de la définition globale à rechercher.
+   * @returns DTO complet de la catégorie sélectionnée, active ou inactive.
+   * @throws InternalServerErrorException si le contexte n'a pas
+   *         d'organisation (erreur de câblage).
+   * @throws NotFoundException (404, `categories.not_found`) si la catégorie
+   *         n'existe pas ou n'est pas sélectionnée par cette organisation.
+   */
+  async findSelectedById(
+    ctx: RequestContext,
+    id: string,
+  ): Promise<CategoryResponse> {
+    const row = await this.repo.findById(
+      toTenantCtx(ctx),
+      id,
+      requireOrgId(ctx),
+    );
+    if (!row) throw notFoundCategory(id);
+    return toResponse(row);
+  }
+
+  /**
+   * Liste paginée des catégories sélectionnées par l'organisation courante.
    *
    * Tri : `(sort_order ASC, name ASC, id ASC)` — ordre éditorial.
    * Curseur 3-tuple `{so, n, i}` encodé base64url (local au module).
@@ -181,12 +209,67 @@ export class CategoriesService {
    *      - `uuid` → enfants directs
    *
    * ⚠️ **Aucun throw** — une page vide est un résultat valide.
+   *
+   * @param ctx Contexte de l'organisation courante.
+   * @param query Filtres et curseur validés par le schéma de liste.
+   * @returns Page plate des catégories sélectionnées et curseur suivant,
+   *          ou `null` si la page est terminale.
+   * @throws InternalServerErrorException si l'organisation courante manque.
    */
   async list(
     ctx: RequestContext,
     query: ListCategoriesQuery,
   ): Promise<ListCategoriesResponseDto> {
+    const { rows, nextCursor } = await this.repo.list(
+      toTenantCtx(ctx),
+      query,
+      requireOrgId(ctx),
+    );
+    return {
+      items: rows.map(toResponse),
+      nextCursor,
+    };
+  }
+
+  /**
+   * Liste les catégories du référentiel global, sans filtre de sélection
+   * organisationnelle.
+   *
+   * @param ctx Contexte authentifié de l'administrateur plateforme.
+   * @param query Filtres et curseur validés par `ListCategoriesQuerySchema`.
+   * @returns Page plate `{ items, nextCursor }`; les catégories inactives
+   *          sont incluses si `query.isActive` est absent.
+   */
+  async listForPlatform(
+    ctx: RequestContext,
+    query: ListCategoriesQuery,
+  ): Promise<ListCategoriesResponseDto> {
     const { rows, nextCursor } = await this.repo.list(toTenantCtx(ctx), query);
+    return {
+      items: rows.map(toResponse),
+      nextCursor,
+    };
+  }
+
+  /**
+   * Liste les catégories globales que l'organisation peut sélectionner.
+   * Les enfants ne sont proposés qu'après sélection de leur parent.
+   *
+   * @param ctx Contexte de l'organisation courante.
+   * @param query Filtres et curseur; par défaut, seules les catégories
+   *              actives sont disponibles.
+   * @returns Page plate des catégories non sélectionnées et curseur suivant.
+   * @throws InternalServerErrorException si l'organisation courante manque.
+   */
+  async listAvailable(
+    ctx: RequestContext,
+    query: ListCategoriesQuery,
+  ): Promise<ListCategoriesResponseDto> {
+    const { rows, nextCursor } = await this.repo.listAvailable(
+      toTenantCtx(ctx),
+      { ...query, isActive: query.isActive ?? true },
+      requireOrgId(ctx),
+    );
     return {
       items: rows.map(toResponse),
       nextCursor,
@@ -198,41 +281,95 @@ export class CategoriesService {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Crée une nouvelle catégorie.
-   *
-   * ⚠️ **`requireOrgId` — SEULE méthode avec cette garde** — la
-   *    création a besoin de l'UUID cible (passé explicitement au repo
-   *    pour l'INSERT). Son absence = bug câblage (OrganizationGuard
-   *    manquant) → 500.
+   * Crée une définition globale. Cette opération est réservée à
+   * l'administration plateforme et ne nécessite pas d'organisation courante.
    *
    * ⚠️ **PAS de cycle check** — la catégorie n'existe pas encore, elle
    *    ne peut pas être son propre ancêtre. Le `parentId` fourni
    *    pointe vers une catégorie existante. Un self-parent
    *    (`parentId === id`) est impossible (id généré par la DB).
    *
-   * ⚠️ **Pas de pré-check `code` unicité** — la DB tranche via l'index
-   *    partiel. Un doublon → SQLSTATE 23505 → **409
-   *    `categories.code_taken`** via le filtre global.
+   * @throws HTTP 409 (SQLSTATE 23505) si une contrainte d'unicité est violée.
+   * @throws HTTP 422 (SQLSTATE 23514) si le parent ou une autre contrainte
+   *         de validation est invalide.
    *
-   * @throws InternalServerErrorException (500) si `ctx.organizationId`
-   *         absent (bug câblage)
-   * @throws ConflictException (409) si `code` déjà pris (23505) ou
-   *         `parentId` invalide cross-org (23503)
+   * @param ctx Contexte d'authentification de l'appel plateforme.
+   * @param dto Champs de création déjà validés par `CreateCategorySchema`.
+   * @returns Définition globale créée, sans association organisationnelle.
    */
   async create(
     ctx: RequestContext,
     dto: CreateCategoryDto,
   ): Promise<CategoryResponse> {
-    const organizationId = requireOrgId(ctx);
-
-    const row = await this.repo.create(toTenantCtx(ctx), organizationId, dto);
+    const row = await this.repo.create(toTenantCtx(ctx), dto);
 
     this.logger.log(
       `Catégorie créée ` +
-        `(id=${row.id}, code=${row.code}, parent=${row.parentId ?? 'null'}, ` +
-        `org=${organizationId})`,
+        `(id=${row.id}, code=${row.code}, parent=${row.parentId ?? 'null'})`,
     );
     return toResponse(row);
+  }
+
+  /**
+   * Sélectionne une catégorie globale pour l'organisation courante. L'UPSERT
+   * du dépôt rend l'état idempotent; le service recharge ensuite la définition
+   * afin de retourner le DTO complet attendu par la réponse HTTP `201`.
+   *
+   * @param ctx Contexte de l'organisation courante et de l'utilisateur
+   *            ayant effectué la sélection.
+   * @param categoryId UUID de la catégorie globale.
+   * @returns DTO complet de la catégorie désormais sélectionnée.
+   * @throws InternalServerErrorException si l'organisation courante manque.
+   * @throws NotFoundException (404, `categories.not_found`) si la catégorie
+   *         n'existe pas.
+   * @throws HTTP 409 (SQLSTATE 23505) si le code est déjà sélectionné par
+   *         cette organisation.
+   * @throws HTTP 422 (SQLSTATE 23514) si la catégorie est inactive ou si
+   *         son parent n'est pas sélectionné.
+   */
+  async selectForOrganization(
+    ctx: RequestContext,
+    categoryId: string,
+  ): Promise<CategoryResponse> {
+    const organizationId = requireOrgId(ctx);
+    const tenantCtx = toTenantCtx(ctx);
+
+    await this.repo.selectForOrganization(
+      tenantCtx,
+      organizationId,
+      categoryId,
+      ctx.userId,
+    );
+
+    const row = await this.repo.findById(tenantCtx, categoryId, organizationId);
+    if (!row) throw notFoundCategory(categoryId);
+    return toResponse(row);
+  }
+
+  /**
+   * Retire la sélection organisationnelle sans supprimer la définition
+   * globale. Une sélection absente est traitée comme une ressource introuvable,
+   * pas comme un succès idempotent.
+   *
+   * @param ctx Contexte de l'organisation courante.
+   * @param categoryId UUID de la catégorie à retirer.
+   * @returns `void` après suppression; le contrôleur répond `204` sans corps.
+   * @throws InternalServerErrorException si l'organisation courante manque.
+   * @throws NotFoundException (404, `categories.not_found`) si la catégorie
+   *         n'est pas sélectionnée par cette organisation.
+   * @throws HTTP 422 (SQLSTATE 23514/23503) si des enfants sélectionnés ou
+   *         des articles dépendent encore de cette association.
+   */
+  async deselectForOrganization(
+    ctx: RequestContext,
+    categoryId: string,
+  ): Promise<void> {
+    const removed = await this.repo.deselectForOrganization(
+      toTenantCtx(ctx),
+      requireOrgId(ctx),
+      categoryId,
+    );
+    if (!removed) throw notFoundCategory(categoryId);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -267,16 +404,20 @@ export class CategoriesService {
    * ⚠️ **`code` IMMUABLE** — exclu du `UpdateCategoryDto`. Une
    *    tentative → 400 Zod.
    *
-   * ⚠️ **`parentId` invalide (cross-org)** — si `parentId` pointe vers
-   *    une catégorie d'une autre org : `wouldCreateCycle` retourne
-   *    `false` (RLS filtre la chaîne), puis l'UPDATE lève 23503 (FK
-   *    composite `(parent_id, organization_id)`), mappé en 409 par le
-   *    filtre global.
+   * ⚠️ **`parentId` sélectionné** — si la catégorie est déjà utilisée par
+   *    des organisations, le nouveau parent doit être sélectionné par chacune;
+   *    la base refuse les changements incompatibles.
    *
    * @throws NotFoundException (404) si introuvable / autre org
    * @throws UnprocessableEntityException (422) si cycle détecté
    *         (`categories.cycle_detected`)
-   * @throws ConflictException (409) si `parentId` cross-org (23503)
+   * @throws HTTP 422 (SQLSTATE 23514) si les associations existantes rendent
+   *         le nouveau parent invalide.
+   *
+   * @param ctx Contexte authentifié de l'administrateur plateforme.
+   * @param id UUID de la définition globale à modifier.
+   * @param dto Patch partiel validé; `code` ne peut pas être modifié.
+   * @returns Définition globale mise à jour.
    */
   async update(
     ctx: RequestContext,
@@ -310,8 +451,7 @@ export class CategoriesService {
     if (!row) throw notFoundCategory(id);
 
     this.logger.log(
-      `Catégorie mise à jour ` +
-        `(id=${row.id}, code=${row.code}, org=${row.organizationId})`,
+      `Catégorie mise à jour ` + `(id=${row.id}, code=${row.code})`,
     );
     return toResponse(row);
   }
@@ -346,6 +486,10 @@ export class CategoriesService {
    * @throws NotFoundException (404) si introuvable / autre org
    * @throws ConflictException (409) si déjà désactivée
    *         (`categories.already_disabled`)
+   *
+   * @param ctx Contexte authentifié de l'administrateur plateforme.
+   * @param id UUID de la définition globale à désactiver.
+   * @returns Définition globale désactivée (`isActive: false`).
    */
   async softDisable(
     ctx: RequestContext,
@@ -356,8 +500,7 @@ export class CategoriesService {
     const row = await this.repo.softDisable(tenantCtx, id);
     if (row) {
       this.logger.log(
-        `Catégorie désactivée ` +
-          `(id=${row.id}, code=${row.code}, org=${row.organizationId})`,
+        `Catégorie désactivée ` + `(id=${row.id}, code=${row.code})`,
       );
       return toResponse(row);
     }
@@ -416,8 +559,28 @@ export class CategoriesService {
    * @param query `{ includeInactive, maxDepth }` (validé par
    *              `GetCategoryTreeQuerySchema`)
    * @returns Arbre complet (racines + enfants récursifs)
+   * @throws InternalServerErrorException si l'organisation courante manque.
    */
   async findTree(
+    ctx: RequestContext,
+    query: GetCategoryTreeQuery,
+  ): Promise<CategoryTreeResponseDto> {
+    const flat = await this.repo.findTreeFlat(
+      toTenantCtx(ctx),
+      query,
+      requireOrgId(ctx),
+    );
+    return { items: buildTree(flat) };
+  }
+
+  /**
+   * Charge l'arbre du référentiel global pour l'administration plateforme.
+   *
+   * @param ctx Contexte authentifié de l'administrateur plateforme.
+   * @param query Profondeur maximale et filtre d'inclusion des inactives.
+   * @returns Arbre global (`items`) avec les enfants récursifs.
+   */
+  async findTreeForPlatform(
     ctx: RequestContext,
     query: GetCategoryTreeQuery,
   ): Promise<CategoryTreeResponseDto> {
@@ -433,9 +596,11 @@ export class CategoriesService {
 /**
  * Convertit un `RequestContext` (HTTP) en `TenantContext` (repo).
  *
- * ⚠️ **`organizationId` retiré** — le repo utilise `organizationIds`
- *    (pluriel) pour la RLS. Le `organizationId` singulier est passé
- *    séparément à `create`.
+ * `organizationId` (singulier) reste dans le contexte HTTP pour les
+ * opérations qui ciblent une sélection; les requêtes plateforme l'ignorent.
+ *
+ * @param ctx Contexte HTTP contenant l'utilisateur et ses organisations.
+ * @returns Contexte minimal attendu par le dépôt SQL.
  */
 function toTenantCtx(ctx: RequestContext): TenantContext {
   return {
@@ -447,22 +612,28 @@ function toTenantCtx(ctx: RequestContext): TenantContext {
 /**
  * Garantit que `ctx.organizationId` est non-null.
  *
- * ⚠️ **Appelé UNIQUEMENT par `create`** — les autres méthodes reposent
- *    sur la RLS (voir JSDoc en tête de fichier).
+ * Utilisé par les opérations qui ciblent l'organisation courante.
  *
+ * @param ctx Contexte HTTP à vérifier.
+ * @returns UUID de l'organisation courante.
  * @throws InternalServerErrorException (500) si absent (bug câblage)
  */
 function requireOrgId(ctx: RequestContext): string {
   if (!ctx.organizationId) {
     throw new InternalServerErrorException(
       'CategoriesService : organizationId manquant. ' +
-        'Le contrôleur doit être protégé par @UseGuards(OrganizationGuard).',
+        'Le contrôleur doit être protégé par OrganizationGuard.',
     );
   }
   return ctx.organizationId;
 }
 
-/** `NotFoundException` uniforme pour les catégories introuvables. */
+/**
+ * Construit l'exception 404 uniforme pour une catégorie introuvable.
+ *
+ * @param id UUID recherché.
+ * @returns `NotFoundException` portant le code stable `categories.not_found`.
+ */
 function notFoundCategory(id: string): NotFoundException {
   return new NotFoundException({
     type: 'https://guc.cm/errors/not-found',
@@ -476,15 +647,17 @@ function notFoundCategory(id: string): NotFoundException {
 /**
  * Mapper `CategoryRow → CategoryResponse` (plate).
  *
- * ⚠️ **12 champs mappés** — correspondance exacte avec le DTO
+ * ⚠️ **11 champs mappés** — correspondance exacte avec le DTO
  *    `CategoryResponse`. Dates converties en ISO strings
  *    (`toISOString()`). Le driver `pg` retourne des `Date` JS pour
  *    `timestamptz`.
+ *
+ * @param row Ligne persistée renvoyée par PostgreSQL.
+ * @returns DTO sérialisable de la définition globale.
  */
 function toResponse(row: CategoryRow): CategoryResponse {
   return {
     id: row.id,
-    organizationId: row.organizationId,
     parentId: row.parentId,
     code: row.code,
     name: row.name,
@@ -493,6 +666,9 @@ function toResponse(row: CategoryRow): CategoryResponse {
     iconName: row.iconName,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
+    ...(typeof row.productCount === 'number'
+      ? { productCount: row.productCount }
+      : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -507,11 +683,13 @@ function toResponse(row: CategoryRow): CategoryResponse {
  *
  * ⚠️ **`children` peuplé par `buildTree`** — ce mapper crée un nœud
  *    "feuille" qui sera rattaché à son parent lors de la 2ᵉ passe.
+ *
+ * @param row Ligne hiérarchique incluant la profondeur calculée en SQL.
+ * @returns Nœud DTO avec `children` initialisé à un tableau vide.
  */
 function toNodeResponse(row: CategoryNodeRow): CategoryNode {
   return {
     id: row.id,
-    organizationId: row.organizationId,
     parentId: row.parentId,
     code: row.code,
     name: row.name,
@@ -520,6 +698,9 @@ function toNodeResponse(row: CategoryNodeRow): CategoryNode {
     iconName: row.iconName,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
+    ...(typeof row.productCount === 'number'
+      ? { productCount: row.productCount }
+      : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     children: [],
@@ -541,6 +722,9 @@ function toNodeResponse(row: CategoryNodeRow): CategoryNode {
  *
  * ⚠️ **Complexité** — O(n) temps, O(n) mémoire. Pour ~500 catégories
  *    (borne supérieure réaliste), < 1 ms.
+ *
+ * @param flat Lignes plates triées issues de `findTreeFlat`.
+ * @returns Racines de l'arbre, avec tous les descendants attachés.
  */
 function buildTree(flat: CategoryNodeRow[]): CategoryNode[] {
   const nodesById = new Map<string, CategoryNode>();

@@ -10,11 +10,10 @@
  *    (`userId`, `organizationIds`) ne filtrent rien — la policy
  *    `app_full_access` (migration 0021) autorise la lecture universelle.
  *
- * ⚠️ **Service READ-ONLY** — aucun `create` / `update` / `delete` /
- *    `softDisable`. `REVOKE INSERT, UPDATE, DELETE ON product_types
- *    FROM guc_app` (migration 0021). Ajouts/modifications via migration
- *    SQL dédiée (`00XX_product_types_<slug>.sql`), jamais via l'API.
- *    Anti-régression testée dans la spec.
+ * ⚠️ **Écritures plateforme** — les méthodes de création, mise à jour
+ *    et désactivation logique sont appelées par les routes protégées
+ *    (`PlatformRoleGuard` + `platform.manage_marketplace`). La migration
+ *    `0044_product_types_admin_crud` rétablit les privilèges SQL requis.
  *
  * ⚠️ **`TenantContext` (PAS `RequestContext`)** — endpoints `@Public()`,
  *    pas de session. Le controller passe `{ userId: null,
@@ -37,10 +36,10 @@
  *    service décide explicitement : `undefined → true`, mais une
  *    valeur explicite est respectée telle quelle (y compris `false`).
  *
- * ⚠️ **Pagination simple `limit` + `offset`** — la table a **28 rows
- *    stables** (seed migration 0018). Pas de cursor keyset : le tri
- *    `(sort_order ASC, code ASC)` est déterministe (code immuable), et
- *    l'offset est fiable (table read-only, pas de mutation concurrente).
+ * ⚠️ **Pagination simple `limit` + `offset`** — le tri
+ *    `(sort_order ASC, code ASC)` reste déterministe; le code primaire
+ *    reste immuable même si les administrateurs modifient les autres
+ *    champs.
  *
  *    ⚠️ **`total` retourné par le repo** — `Promise.all` dans le repo
  *    calcule `COUNT(*)` (sans LIMIT/OFFSET) en parallèle du SELECT
@@ -55,53 +54,56 @@
  *    Le 404 n'arrive QUE si le code est totalement inconnu (jamais
  *    seedé ou supprimé par migration).
  *
- * ⚠️ **`attribute_hints` — passthrough** — objet JSONB parsé
- *    automatiquement par le driver `pg` (`Record<string,
- *    ProductAttributeValueType>`). Le service ne valide PAS sa forme
- *    sémantique (les clés peuvent ne correspondre à aucune
- *    `product_attribute_definitions` de l'org — c'est un **hint UX**,
- *    pas un contrat).
- *
  * ⚠️ **Codes d'erreur stables** (RFC 7807-like) :
- *    - `product_types.not_found` (404) — `findByCode` avec un code
- *      inconnu.
+ *    - `product_types.not_found` (404) — code inconnu.
+ *    - `product_types.already_disabled` (409) — désactivation répétée.
  *
- * ⚠️ **Pas de vérification user actif** — endpoints `@Public()`, pas de
- *    session. Le service fait confiance au `@Public()` du controller.
+ * ⚠️ **Contexte d'accès distinct** — les lectures publiques reçoivent
+ *    un contexte anonyme; les mutations n'arrivent au service qu'après
+ *    les guards de rôle plateforme et de permission.
  *
- * ⚠️ **Pas d'audit `audit_events` ici** — endpoints purement lecture,
- *    aucun write. Aucun audit à écrire.
+ * ⚠️ **Pas d'audit `audit_events` ici** — l'autorisation est vérifiée
+ *    par les guards partagés; la persistance suit les patterns CRUD
+ *    existants de la feature Marketplace.
  *
- * ⚠️ **Pas de use-case** — orchestration triviale (2 méthodes read-only,
- *    un default à appliquer, un 404 à mapper). Un use-case serait du
- *    bruit.
+ * ⚠️ **Pas de use-case** — les opérations restent de simples appels
+ *    repository et mappings de 404/409, sans orchestration transactionnelle.
  *
- * ⚠️ **Pas de pré-check / pas de double-check** — les 2 méthodes font
- *    exactement 1 SELECT (repo `list` fait 2 SELECT en parallèle pour
- *    COUNT + rows, mais c'est un détail du repo). Aucun cycle de
- *    diagnostic, aucune opération transactionnelle.
+ * ⚠️ **Pas de pré-check pour les mises à jour** — le repository retourne
+ *    `null` si le code est absent; seule la désactivation fait une
+ *    lecture secondaire afin de distinguer 404 d'une désactivation
+ *    répétée (409).
  *
  * Dépend de :
  *   - `./product-types.repository.ts` (`ProductTypesRepository`,
  *     `ProductTypeRow`)
- *   - `./product-types.dto.ts` (`ListProductTypesQuery`,
- *     `ListProductTypesResponseDto`, `ProductTypeResponse`)
+ *   - `./product-types.dto.ts` (schémas CRUD et DTO de réponse)
  *   - `../../../database/tenant-context.ts` (`TenantContext`)
  *
- * Ressources DB touchées : `product_types` (via repo).
+ * Ressources DB touchées : `product_types` et les tables d'association /
+ * définitions (via repo).
  *
- * Migrations d'origine :
+ * Migrations concernées :
  *   - `0018_commerce_payroll` (create + seed 28 types)
- *   - `0021_rls_supabase_hardening` (REVOKE INSERT/UPDATE/DELETE)
+ *   - `0021_rls_supabase_hardening` (privilèges initiaux en lecture seule)
+ *   - `0043_product_attribute_platform_management` (attributs associés)
+ *   - `0044_product_types_admin_crud` (écritures plateforme)
  */
 
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 
 import type { TenantContext } from '../../../database/tenant-context';
 import type {
+  CreateProductTypeDto,
   ListProductTypesQuery,
   ListProductTypesResponseDto,
   ProductTypeResponse,
+  UpdateProductTypeDto,
 } from './product-types.dto';
 import {
   ProductTypesRepository,
@@ -113,8 +115,7 @@ export class ProductTypesService {
   private readonly logger = new Logger(ProductTypesService.name);
 
   /**
-   * @param repo Dépôt SQL de `product_types` (read-only). Seul
-   *             collaborateur du service.
+   * @param repo Dépôt SQL du référentiel global `product_types`.
    */
   constructor(private readonly repo: ProductTypesRepository) {}
 
@@ -200,6 +201,77 @@ export class ProductTypesService {
     if (!row) throw notFoundProductType(code);
     return toResponse(row);
   }
+
+  /**
+   * Crée un type global.
+   *
+   * Les collisions de code restent des violations d'unicité PostgreSQL
+   * et sont converties en réponse HTTP 409 par le filtre partagé.
+   *
+   * @param ctx Contexte plateforme
+   * @param dto Body validé par `CreateProductTypeSchema`
+   * @returns Le type créé
+   */
+  async create(
+    ctx: TenantContext,
+    dto: CreateProductTypeDto,
+  ): Promise<ProductTypeResponse> {
+    const row = await this.repo.create(ctx, dto);
+    this.logger.log(`Created global product type ${row.code}`);
+    return toResponse(row);
+  }
+
+  /**
+   * Modifie partiellement un type sans changer son code primaire.
+   *
+   * @param ctx Contexte plateforme
+   * @param code Code primaire immuable
+   * @param dto Champs validés par `UpdateProductTypeSchema`
+   * @returns Le type mis à jour
+   * @throws NotFoundException (404, `product_types.not_found`)
+   */
+  async update(
+    ctx: TenantContext,
+    code: string,
+    dto: UpdateProductTypeDto,
+  ): Promise<ProductTypeResponse> {
+    const row = await this.repo.update(ctx, code, dto);
+    if (!row) throw notFoundProductType(code);
+    this.logger.log(`Updated global product type ${code}`);
+    return toResponse(row);
+  }
+
+  /**
+   * Désactive un type sans supprimer les articles existants.
+   *
+   * @param ctx Contexte plateforme
+   * @param code Code primaire immuable
+   * @returns Le type désactivé
+   * @throws NotFoundException (404) si le code est inconnu
+   * @throws ConflictException (409, `product_types.already_disabled`)
+   *         si le type est déjà inactif
+   */
+  async softDisable(
+    ctx: TenantContext,
+    code: string,
+  ): Promise<ProductTypeResponse> {
+    const row = await this.repo.softDisable(ctx, code);
+    if (row) {
+      this.logger.log(`Disabled global product type ${code}`);
+      return toResponse(row);
+    }
+
+    const existing = await this.repo.findByCode(ctx, code);
+    if (!existing) throw notFoundProductType(code);
+
+    throw new ConflictException({
+      type: 'https://guc.cm/errors/conflict',
+      title: 'Type de produit déjà désactivé',
+      status: 409,
+      detail: `Le type de produit "${code}" est déjà désactivé.`,
+      code: 'product_types.already_disabled',
+    });
+  }
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -227,20 +299,15 @@ function notFoundProductType(code: string): NotFoundException {
 /**
  * Mapper `ProductTypeRow → ProductTypeResponse`.
  *
- * ⚠️ **8 champs mappés** — correspondance exacte avec le DTO
+ * ⚠️ **9 champs mappés** — correspondance exacte avec le DTO
  *    `ProductTypeResponse`. Pas de `organizationId` (table globale).
  *
  * ⚠️ **Date convertie en ISO string** (`toISOString()`). `pg`
  *    retourne des `Date` JS pour `timestamptz`.
  *
- * ⚠️ **`attributeHints` passthrough** — objet JSONB déjà parsé par
- *    `pg`. Pas de transformation, pas de validation sémantique (hint
- *    UX uniquement).
- *
  * ⚠️ **`scope` passthrough** — string castée `::text` par le repo
- *    (enum PostgreSQL → string). La validation que la valeur est dans
- *    l'union `ProductTypeScope` est faite par Zod côté DTO (à la
- *    lecture), pas par le service (à l'écriture — read-only).
+ *    (enum PostgreSQL → string). Les écritures valident la valeur via
+ *    les schémas Zod; la lecture fait confiance à l'enum PostgreSQL.
  */
 function toResponse(row: ProductTypeRow): ProductTypeResponse {
   return {
@@ -248,7 +315,8 @@ function toResponse(row: ProductTypeRow): ProductTypeResponse {
     label: row.label,
     scope: row.scope,
     iconName: row.iconName,
-    attributeHints: row.attributeHints,
+    attributeDefinitionCodes: row.attributeDefinitionCodes,
+    attributeDefinitionCount: row.attributeDefinitionCount,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
     createdAt: row.createdAt.toISOString(),

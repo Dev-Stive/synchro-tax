@@ -29,52 +29,52 @@ export default async function AdminDashboardPage({
     },
     {
       title: t('sections.accessControl'),
-      href: adminPaths.accessControl,
+      href: adminPaths.roles,
       permissions: [PERMISSION.PLATFORM_MANAGE_USERS],
     },
     {
       title: t('sections.reference'),
-      href: adminPaths.reference,
+      href: adminPaths.referenceCountries,
       permissions: [PERMISSION.PLATFORM_MANAGE_REFERENCES],
     },
     {
       title: t('sections.compliance'),
-      href: adminPaths.compliance,
+      href: adminPaths.auditEvents,
       permissions: [PERMISSION.PLATFORM_READ_AUDIT],
     },
     {
       title: t('sections.integrations'),
-      href: adminPaths.integrations,
+      href: adminPaths.integrationProviders,
       permissions: [PERMISSION.PLATFORM_MANAGE_INTEGRATIONS],
     },
     {
       title: t('sections.appPlatform'),
-      href: adminPaths.appPlatform,
+      href: adminPaths.appListings,
       permissions: [PERMISSION.PLATFORM_REVIEW_APPS],
     },
     {
       title: t('sections.ledger'),
-      href: adminPaths.ledger,
+      href: adminPaths.accountPlans,
       permissions: [PERMISSION.PLATFORM_READ_AUDIT],
     },
     {
       title: t('sections.payments'),
-      href: adminPaths.payments,
+      href: adminPaths.paymentProviders,
       permissions: [PERMISSION.PLATFORM_MANAGE_INTEGRATIONS],
     },
     {
       title: t('sections.tax'),
-      href: adminPaths.tax,
+      href: adminPaths.taxRules,
       permissions: [PERMISSION.PLATFORM_VALIDATE_RULES],
     },
     {
       title: t('sections.support'),
-      href: adminPaths.support,
+      href: adminPaths.supportTickets,
       permissions: [PERMISSION.PLATFORM_HANDLE_SUPPORT],
     },
     {
       title: t('sections.notifications'),
-      href: adminPaths.notifications,
+      href: adminPaths.messageTemplates,
       permissions: [PERMISSION.PLATFORM_HANDLE_SUPPORT],
     },
   ].filter(({ permissions }) =>

@@ -50,6 +50,7 @@
  */
 
 import {
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -60,8 +61,10 @@ import type { RequestContext } from '../../../common/decorators/current-context.
 import type {
   AccountingCategoryResponse,
   CreateAccountingCategoryDto,
+  CreatePlatformAccountingCategoryDto,
   ListAccountingCategoriesQuery,
   ListAccountingCategoriesResponseDto,
+  ListPlatformAccountingCategoriesQuery,
   UpdateAccountingCategoryDto,
 } from './accounting-categories.dto';
 import {
@@ -106,6 +109,23 @@ export class AccountingCategoriesService {
   }
 
   /**
+   * Charge le détail plateforme avec le nom de l'organisation propriétaire.
+   *
+   * @param ctx Contexte plateforme autorisé par `platform.manage_references`.
+   * @param id UUID de la catégorie.
+   * @returns Détail destiné à l'administration des référentiels.
+   * @throws NotFoundException si la catégorie est introuvable.
+   */
+  async findByIdForPlatform(
+    ctx: RequestContext,
+    id: string,
+  ): Promise<AccountingCategoryResponse> {
+    const row = await this.repo.findByIdForPlatform(ctx, id);
+    if (!row) throw this.notFound();
+    return this.toResponse(row);
+  }
+
+  /**
    * Liste paginée avec filtres (`kind`, `isActive`, `q`).
    *
    * ⚠️ **Aucun throw** — une page vide est un résultat valide.
@@ -122,6 +142,26 @@ export class AccountingCategoriesService {
     const { rows, nextCursor } = await this.repo.list(ctx, query);
     return {
       items: rows.map((r) => this.toResponse(r)),
+      nextCursor,
+    };
+  }
+
+  /**
+   * Liste paginée de catégories système et organisationnelles pour
+   * l'administration plateforme.
+   *
+   * @param ctx Contexte plateforme autorisé par
+   *   `platform.manage_references`.
+   * @param query Filtres métier, scope et pagination.
+   * @returns Page de catégories, y compris les catégories système.
+   */
+  async listForPlatform(
+    ctx: RequestContext,
+    query: ListPlatformAccountingCategoriesQuery,
+  ): Promise<ListAccountingCategoriesResponseDto> {
+    const { rows, nextCursor } = await this.repo.listForPlatform(ctx, query);
+    return {
+      items: rows.map((row) => this.toResponse(row)),
       nextCursor,
     };
   }
@@ -159,6 +199,26 @@ export class AccountingCategoriesService {
     this.logger.log(
       `Catégorie créée (id=${row.id}, code=${row.code}, ` +
         `kind=${row.kind}, org=${organizationId})`,
+    );
+    return this.toResponse(row);
+  }
+
+  /**
+   * Crée une catégorie système partagée avec toutes les organisations.
+   *
+   * @param ctx Contexte utilisateur plateforme.
+   * @param input Données validées par `CreatePlatformAccountingCategorySchema`.
+   * @returns Catégorie créée.
+   */
+  async createForPlatform(
+    ctx: RequestContext,
+    input: CreatePlatformAccountingCategoryDto,
+  ): Promise<AccountingCategoryResponse> {
+    const row = await this.repo.createForPlatform(ctx, input);
+    this.logger.log(
+      `Catégorie ${row.isSystem ? 'système' : 'organisationnelle'} créée ` +
+        `(id=${row.id}, code=${row.code}, kind=${row.kind}, ` +
+        `org=${row.organizationId ?? 'null'}, by=${ctx.userId})`,
     );
     return this.toResponse(row);
   }
@@ -213,6 +273,34 @@ export class AccountingCategoriesService {
     this.logger.log(`Catégorie supprimée (id=${id})`);
   }
 
+  /**
+   * Supprime une catégorie organisationnelle depuis l'administration
+   * plateforme. Les catégories système sont protégées explicitement ici et
+   * par le trigger DB; les FK protègent les catégories déjà utilisées.
+   *
+   * @param ctx Contexte de session plateforme.
+   * @param id UUID de la catégorie.
+   * @throws NotFoundException si la catégorie n'existe pas.
+   * @throws ConflictException si la catégorie est système.
+   */
+  async deleteForPlatform(ctx: RequestContext, id: string): Promise<void> {
+    const category = await this.repo.findById(ctx, id);
+    if (!category) throw this.notFound();
+    if (category.isSystem) {
+      throw new ConflictException({
+        type: 'https://guc.cm/errors/conflict',
+        title: 'Catégorie système protégée',
+        status: 409,
+        detail: 'Une catégorie système ne peut pas être supprimée.',
+        code: 'accounting_categories.system_delete_forbidden',
+      });
+    }
+
+    const deleted = await this.repo.delete(ctx, id);
+    if (!deleted) throw this.notFound();
+    this.logger.log(`Catégorie organisationnelle supprimée (id=${id})`);
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
   // INTERNES
   // ══════════════════════════════════════════════════════════════════════════
@@ -258,6 +346,10 @@ export class AccountingCategoriesService {
     return {
       id: row.id,
       organizationId: row.organizationId,
+      ...(row.organizationName !== undefined
+        ? { organizationName: row.organizationName }
+        : {}),
+      isSystem: row.isSystem,
       kind: row.kind,
       code: row.code,
       label: row.label,

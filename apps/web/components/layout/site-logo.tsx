@@ -606,7 +606,7 @@ export function SiteLogo({
             sizes={imageSizes}
             className={cn('object-contain', darkLogoSrc && 'dark:hidden')}
             onError={() => setImgError(true)}
-            priority={priority}
+            preload={priority}
             data-slot="site-logo-img"
           />
           {/* Dark mode — uniquement si darkLogoSrc fourni */}
@@ -618,7 +618,7 @@ export function SiteLogo({
               sizes={imageSizes}
               className="hidden object-contain dark:block"
               onError={() => setImgError(true)}
-              priority={priority}
+              preload={priority}
               data-slot="site-logo-img-dark"
             />
           )}

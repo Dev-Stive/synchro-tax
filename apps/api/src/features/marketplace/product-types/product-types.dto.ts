@@ -7,42 +7,23 @@
  *    organisations. Aucune RLS `tenant_isolation` : lecture universelle.
  *    Le seed initial (28 types) est chargé par la migration 0018.
  *
- * ⚠️ **READ-ONLY en HTTP — AUCUN endpoint d'écriture** :
- *    - `REVOKE INSERT, UPDATE, DELETE ON product_types FROM guc_app`
- *      (migration 0021).
- *    - Ajouts/retraits/modifications = **migration dédiée** (nouveau
- *      fichier `00XX_product_types_<ajout>.sql`), jamais via l'API.
- *    - Ce module expose donc UNIQUEMENT `GET /product-types` et
- *      `GET /product-types/:code`. Pas de `POST`, `PATCH`, `DELETE`.
+ * ⚠️ **Lecture publique, écritures plateforme** :
+ *    - `GET /product-types` et `GET /product-types/:code` restent
+ *      publics afin d'alimenter les formulaires et vitrines.
+ *    - `POST`, `PATCH` et `DELETE` logique sont réservés aux
+ *      administrateurs plateforme (`platform.manage_marketplace`).
+ *    - La désactivation logique préserve les références depuis
+ *      `catalog_items.product_type_code`; elle est réversible via PATCH.
  *
  * ⚠️ **Endpoints `@Public()`** — aucune session requise. Utiles :
  *    1. **Formulaire de création d'article** — le frontend admin
- *       propose les 28 types disponibles pour pré-remplir
- *       `attribute_hints`.
+ *       propose les types disponibles et charge ensuite leurs
+ *       définitions via les associations de type.
  *    2. **Formulaire de suggestion IA** (`POST /suggestions`) — le
  *       client peut pré-sélectionner un type avant l'appel, ou
  *       post-traiter la réponse IA avec la liste des types valides.
  *    3. **Vitrine publique** — filtrage par type sur la marketplace
  *       (`?productTypeCode=tshirt`).
- *
- * ⚠️ **`attribute_hints` — aide UX, PAS un contrat fort** — chaque type
- *    embarque une map `{ attributeCode: valueType }` utilisée par le
- *    frontend pour construire dynamiquement le formulaire initial quand
- *    l'utilisateur sélectionne ce type. Ex. pour `tshirt` :
- *    ```json
- *    { "size": "select", "color": "color" }
- *    ```
- *    Cela signifie : « suggère un champ `size` (type `select`) et un
- *    champ `color` (type `color`) ». L'organisation peut :
- *    - **ignorer** ces hints et définir ses propres attributs via
- *      `product_attribute_definitions`,
- *    - **override** en changeant les `valueType` ou en ajoutant des
- *      attributs supplémentaires.
- *
- *    Les `attributeCode` référencés dans `attribute_hints` DOIVENT
- *    correspondre à des `code` de `product_attribute_definitions` créées
- *    par l'org — sinon les hints sont sans effet (l'org doit d'abord
- *    créer la définition).
  *
  * ⚠️ **`scope` — 9 valeurs métier (enum DB `product_type_scope`)** :
  *    `fashion`, `footwear`, `electronics`, `food`, `home`, `beauty`,
@@ -51,30 +32,20 @@
  *    - catégorisation de la marketplace publique (sections par domaine),
  *    - analytics (répartition des articles par domaine).
  *
- * ⚠️ **Pas de pagination cursored** — la table a **28 rows stables**
- *    (seed migration 0018). `limit` + `offset` suffisent (pagination
- *    simple). Un keyset (`cursor`) serait overkill et fragile (les
- *    `code` sont immuables, un tri par `sort_order` + `code` est
- *    déterministe).
+ * ⚠️ **Pas de pagination cursored** — `limit` + `offset` sont
+ *    conservés pour ce référentiel global, avec un tri déterministe
+ *    par `sort_order` puis `code`.
  *
- * ⚠️ **Ajouter un type en V2 — procédure** :
- *    1. Créer une migration `00XX_product_types_<slug>.sql` :
- *       ```sql
- *       INSERT INTO product_types (code, label, scope, attribute_hints)
- *       VALUES ('<code>', '<label>', '<scope>', '{...}')
- *       ON CONFLICT (code) DO NOTHING;
- *       ```
- *    2. Mettre à jour cette JSDoc + `PRODUCT_TYPE_SCOPES` si un nouveau
- *       `scope` est nécessaire (rare).
- *    3. **Ne jamais** supprimer un type existant — les articles qui le
- *       référencent auraient un `product_type_code` orphelin. Utiliser
- *       `is_active = false` (soft-disable) à la place.
+ * ⚠️ **Code immuable** — `code` est la clé primaire référencée par les
+ *    articles. Il est fourni à la création et exclu du schéma PATCH.
+ *    Le scope peut être modifié; la migration d'administration retire
+ *    alors les associations d'attributs qui ne correspondent plus.
  *
  * ⚠️ **`label` vs `name`** — la colonne s'appelle `label` (pas `name`)
  *    en DB. Ne pas confondre avec `product_attribute_definitions.name`
- *    (définitions d'attributs, org-scoped). Un `product_type` a un
- *    `label` court (`"T-shirt"`), une `attribute_definition` a un
- *    `name` (`"Couleur"`).
+ *    (nom d'une définition globale rattachée à un type de produit). Un
+ *    `product_type` a un `label` court (`"T-shirt"`), une
+ *    `attribute_definition` a un `name` (`"Couleur"`).
  *
  * ⚠️ **`iconName` — bibliothèque frontend** — référence une icône de la
  *    bibliothèque utilisée côté web (`lucide-react`). Pas de validation
@@ -88,9 +59,10 @@
  *
  * Ressources DB touchées : AUCUNE (ce fichier ne fait pas de SQL).
  *
- * Migrations d'origine :
+ * Migrations concernées :
  *   - `0018_commerce_payroll` (create + seed 28 types)
- *   - `0021_rls_supabase_hardening` (REVOKE INSERT/UPDATE/DELETE)
+ *   - `0021_rls_supabase_hardening` (privilèges initiaux en lecture seule)
+ *   - `0044_product_types_admin_crud` (écritures plateforme)
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -136,6 +108,7 @@ export const PRODUCT_TYPE_SCOPES = [
   'other',
 ] as const;
 export type ProductTypeScope = (typeof PRODUCT_TYPE_SCOPES)[number];
+export const ProductTypeScopeSchema = z.enum(PRODUCT_TYPE_SCOPES);
 
 /**
  * Labels français des scopes — utilisés par le frontend pour les
@@ -160,28 +133,6 @@ export const PRODUCT_TYPE_SCOPE_LABELS: Readonly<
   digital: 'Numérique',
   other: 'Autres',
 } as const;
-
-/**
- * Types de valeur acceptés dans `attribute_hints` — miroir de l'enum
- * PostgreSQL `product_attribute_value_type`. Utilisé par le frontend
- * pour construire le bon widget de formulaire :
- *   - `text`        → input texte
- *   - `number`      → input numérique
- *   - `color`       → color picker (hex)
- *   - `select`      → dropdown mono-choix
- *   - `multiselect` → multi-checkboxes
- *   - `boolean`     → switch on/off
- */
-export const PRODUCT_ATTRIBUTE_VALUE_TYPES = [
-  'text',
-  'number',
-  'color',
-  'select',
-  'multiselect',
-  'boolean',
-] as const;
-export type ProductAttributeValueType =
-  (typeof PRODUCT_ATTRIBUTE_VALUE_TYPES)[number];
 
 /**
  * Regex `code` d'un type de produit — alignée sur
@@ -233,70 +184,11 @@ export const PRODUCT_TYPE_SORT_ORDER_MIN = 0;
 export const PRODUCT_TYPE_SORT_ORDER_MAX = 32767;
 
 /**
- * Taille max de `attribute_hints` en JSONB — alignée sur
- * `product_types_attribute_hints_check`
- * (`pg_column_size(attribute_hints) <= 2048`).
- *
- * ⚠️ **Vérifiée par Zod** via `.refine()` (approximation via
- *    `JSON.stringify(...).length`).
- */
-export const PRODUCT_TYPE_ATTRIBUTE_HINTS_MAX_BYTES = 2048;
-
-/**
- * Nombre max de clés dans `attribute_hints` — garde-fou Zod (une map de
- * 50+ attributs n'a pas de sens pour un type de produit générique). Pas
- * de contrainte DB mais protection applicative.
- */
-export const PRODUCT_TYPE_ATTRIBUTE_HINTS_MAX_KEYS = 50;
-
-/**
  * Plafonds de pagination — alignés sur les autres modules marketplace.
- * La table ayant 28 rows stables, `limit` plafonne bas et `offset` est
- * utilisé (pas de keyset).
+ * La pagination offset-based est conservée pour ce référentiel global.
  */
 export const PRODUCT_TYPES_LIMIT_MAX = 100;
 export const PRODUCT_TYPES_LIMIT_DEFAULT = 50;
-
-// ════════════════════════════════════════════════════════════════════════════
-// SCHEMA ZOD RÉUTILISABLE — `attribute_hints`
-// ════════════════════════════════════════════════════════════════════════════
-
-/**
- * Schéma Zod d'un objet `attribute_hints` — map `{ attributeCode: valueType }`.
- *
- * ⚠️ Validation :
- *    - objet (pas array, pas primitive),
- *    - max 50 clés,
- *    - chaque clé respecte le regex de code d'attribut
- *      (`^[a-z][a-z0-9_]{1,40}$`),
- *    - chaque valeur ∈ `PRODUCT_ATTRIBUTE_VALUE_TYPES`,
- *    - taille totale JSON ≤ 2048 octets (approximation par
- *      `JSON.stringify().length`).
- *
- * ⚠️ **Aucune vérification sémantique** — le schéma ne sait pas si les
- *    `attributeCode` référencés existent en DB (dépend de l'org). C'est
- *    un **hint UX**, pas un contrat. Le frontend affiche un warning si
- *    un hint ne correspond à aucune définition active.
- */
-const AttributeHintsSchema = z
-  .record(
-    z
-      .string()
-      .regex(
-        /^[a-z][a-z0-9_]{1,40}$/,
-        "Code d'attribut snake_case commençant par une lettre",
-      ),
-    z.enum(PRODUCT_ATTRIBUTE_VALUE_TYPES),
-  )
-  .refine(
-    (obj) => Object.keys(obj).length <= PRODUCT_TYPE_ATTRIBUTE_HINTS_MAX_KEYS,
-    `Maximum ${PRODUCT_TYPE_ATTRIBUTE_HINTS_MAX_KEYS} hints`,
-  )
-  .refine(
-    (obj) =>
-      JSON.stringify(obj).length <= PRODUCT_TYPE_ATTRIBUTE_HINTS_MAX_BYTES,
-    `Hints trop volumineux (max ${PRODUCT_TYPE_ATTRIBUTE_HINTS_MAX_BYTES} octets)`,
-  );
 
 // ════════════════════════════════════════════════════════════════════════════
 // SCHÉMAS ZOD — QUERY
@@ -306,8 +198,8 @@ const AttributeHintsSchema = z
  * Filtres de `GET /v1/marketplace/product-types` — liste paginée du
  * référentiel global.
  *
- * ⚠️ **Pagination simple `limit` + `offset`** — la table a 28 rows
- *    stables. Un cursor keyset serait overkill.
+ * ⚠️ **Pagination simple `limit` + `offset`** — le tri reste
+ *    déterministe par `sort_order` puis `code`.
  *
  * ⚠️ **`isActive` défaut = `true` (côté service)** — par défaut, seuls
  *    les types actifs sont proposés (les types désactivés sont retirés
@@ -331,8 +223,6 @@ export const ListProductTypesQuerySchema = z
 
     /**
      * Recherche ILIKE sur `label` et `code` — 1–100 chars.
-     *
-     * ⚠️ Pas d'index trigram (28 rows) — scan séquentiel < 1 ms.
      */
     search: z.string().trim().min(1).max(100).optional(),
 
@@ -347,10 +237,8 @@ export const ListProductTypesQuerySchema = z
     /**
      * Décalage pour la pagination simple (`offset`).
      *
-     * ⚠️ **Pas de cursor** — la table est stable (seed migration),
-     *    `offset` est déterministe. Pas de risque de "sauter" une ligne
-     *    comme avec `cursor` sous mutations concurrentes (impossible
-     *    ici : read-only).
+     * ⚠️ **Pas de curseur** — l'ordre est déterministe et la pagination
+     *    reste compatible avec les listes existantes.
      */
     offset: z.coerce.number().int().min(0).default(0),
   })
@@ -379,6 +267,98 @@ export const GetProductTypeByCodeParamSchema = z
 export type GetProductTypeByCodeParam = z.infer<
   typeof GetProductTypeByCodeParamSchema
 >;
+
+// ════════════════════════════════════════════════════════════════════════════
+// SCHÉMAS ZOD — ÉCRITURE ADMIN PLATEFORME
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Création d'un type dans le référentiel global.
+ *
+ * Le code est immuable après création, car il est référencé par les
+ * articles. Les valeurs par défaut de tri et d'état sont matérialisées
+ * ici afin que l'API et PostgreSQL appliquent le même contrat.
+ */
+export const CreateProductTypeSchema = z
+  .object({
+    /** Clé primaire snake_case référencée par `catalog_items`. */
+    code: z
+      .string()
+      .trim()
+      .regex(PRODUCT_TYPE_CODE_REGEX, 'Code snake_case attendu')
+      .max(PRODUCT_TYPE_CODE_MAX),
+    /** Libellé affiché du type de produit. */
+    label: z
+      .string()
+      .trim()
+      .min(PRODUCT_TYPE_LABEL_MIN)
+      .max(PRODUCT_TYPE_LABEL_MAX),
+    /** Scope métier et enum PostgreSQL associé. */
+    scope: ProductTypeScopeSchema,
+    /** Icône Lucide facultative; `null` laisse le frontend choisir son fallback. */
+    iconName: z
+      .string()
+      .trim()
+      .max(PRODUCT_TYPE_ICON_NAME_MAX)
+      .nullable()
+      .optional()
+      .transform((value) => (value === '' ? null : (value ?? null))),
+    /** Ordre d'affichage; les petites valeurs sont affichées en premier. */
+    sortOrder: z
+      .number()
+      .int()
+      .min(PRODUCT_TYPE_SORT_ORDER_MIN)
+      .max(PRODUCT_TYPE_SORT_ORDER_MAX)
+      .optional()
+      .default(0),
+    /** État initial; désactivé exclut le type de la liste publique par défaut. */
+    isActive: z.boolean().optional().default(true),
+  })
+  .strict();
+
+export type CreateProductTypeDto = z.infer<typeof CreateProductTypeSchema>;
+
+/**
+ * Mise à jour partielle d'un type existant.
+ *
+ * `code` est volontairement absent : les articles stockent ce code
+ * comme clé étrangère. Un corps vide est accepté et retourne l'état courant.
+ */
+export const UpdateProductTypeSchema = z
+  .object({
+    /** Nouveau libellé affiché. */
+    label: z
+      .string()
+      .trim()
+      .min(PRODUCT_TYPE_LABEL_MIN)
+      .max(PRODUCT_TYPE_LABEL_MAX)
+      .optional(),
+    /**
+     * Nouveau scope métier. Changer de scope supprime les associations
+     * d'attributs de l'ancien scope via le trigger de base de données.
+     */
+    scope: ProductTypeScopeSchema.optional(),
+    /** Icône Lucide facultative; `null` supprime l'icône personnalisée. */
+    iconName: z
+      .string()
+      .trim()
+      .max(PRODUCT_TYPE_ICON_NAME_MAX)
+      .nullable()
+      .optional()
+      .transform((value) => (value === '' ? null : value)),
+    /** Nouvel ordre d'affichage. */
+    sortOrder: z
+      .number()
+      .int()
+      .min(PRODUCT_TYPE_SORT_ORDER_MIN)
+      .max(PRODUCT_TYPE_SORT_ORDER_MAX)
+      .optional(),
+    /** Active ou désactive le type sans supprimer les références existantes. */
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
+export type UpdateProductTypeDto = z.infer<typeof UpdateProductTypeSchema>;
 
 // ════════════════════════════════════════════════════════════════════════════
 // CLASSES OPENAPI — RÉPONSES
@@ -439,19 +419,19 @@ export class ProductTypeResponse {
 
   @ApiProperty({
     description:
-      "Indices d'attributs suggérés pour ce type — map " +
-      '`{ attributeCode: valueType }`. Aide UX : le frontend ' +
-      'construit le formulaire initial à partir de ces hints. ' +
-      "L'organisation peut ignorer/override via ses propres " +
-      '`product_attribute_definitions`.',
-    type: Object,
-    additionalProperties: {
-      type: 'string',
-      enum: PRODUCT_ATTRIBUTE_VALUE_TYPES as any,
-    },
-    example: { size: 'select', color: 'color' },
+      'Codes des définitions actives explicitement associées au type.',
+    type: [String],
+    example: ['size', 'color'],
   })
-  attributeHints!: Record<string, ProductAttributeValueType>;
+  attributeDefinitionCodes!: string[];
+
+  @ApiProperty({
+    description:
+      'Nombre de définitions actives associées à ce type de produit.',
+    minimum: 0,
+    example: 4,
+  })
+  attributeDefinitionCount!: number;
 
   @ApiProperty({
     description:
@@ -485,7 +465,7 @@ export class ProductTypeResponse {
  * Réponse paginée de `GET /v1/marketplace/product-types`.
  *
  * ⚠️ **Pagination simple** — `total` + `limit` + `offset` (pas de
- *    cursor). Cohérent avec la petite taille de la table (28 rows).
+ *    curseur). Le total couvre les filtres avant pagination.
  */
 export class ListProductTypesResponseDto {
   @ApiProperty({
@@ -497,8 +477,8 @@ export class ListProductTypesResponseDto {
   @ApiProperty({
     description:
       'Nombre total de types correspondant aux filtres (sans pagination). ' +
-      "Utile pour afficher « 28 types » dans l'UI.",
-    example: 28,
+      'Nombre de types correspondant aux filtres avant pagination.',
+    example: 40,
   })
   total!: number;
 
@@ -568,8 +548,7 @@ export class ListProductTypesQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Décalage pour la pagination simple (`offset`). Pas de cursor — ' +
-      'table stable de 28 rows.',
+      'Décalage pour la pagination simple (`offset`). Pas de curseur.',
     minimum: 0,
     default: 0,
     example: 0,
@@ -598,4 +577,117 @@ export class GetProductTypeByCodeParamDto {
     example: 'tshirt',
   })
   code!: string;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// CLASSES OPENAPI — ÉCRITURE ADMIN PLATEFORME
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Body OpenAPI de `POST /v1/marketplace/product-types`.
+ *
+ * La validation runtime est assurée par `CreateProductTypeSchema`;
+ * les décorateurs décrivent le contrat Swagger.
+ */
+export class CreateProductTypeBodyDto {
+  @ApiProperty({
+    description:
+      'Code snake_case unique et immuable, référencé par les articles.',
+    pattern: PRODUCT_TYPE_CODE_REGEX.source,
+    maxLength: PRODUCT_TYPE_CODE_MAX,
+    example: 'coffee_beans',
+  })
+  code!: string;
+
+  @ApiProperty({
+    description: 'Libellé affiché du type de produit (1 à 60 caractères).',
+    minLength: PRODUCT_TYPE_LABEL_MIN,
+    maxLength: PRODUCT_TYPE_LABEL_MAX,
+    example: 'Grains de café',
+  })
+  label!: string;
+
+  @ApiProperty({
+    description:
+      'Scope métier du type; doit correspondre à un enum PostgreSQL.',
+    enum: PRODUCT_TYPE_SCOPES,
+    example: 'food',
+  })
+  scope!: ProductTypeScope;
+
+  @ApiPropertyOptional({
+    description:
+      'Nom d’icône Lucide facultatif. `null` utilise l’icône par défaut du scope.',
+    type: String,
+    nullable: true,
+    maxLength: PRODUCT_TYPE_ICON_NAME_MAX,
+    example: 'coffee',
+  })
+  iconName?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Ordre d’affichage, de 0 à 32767; défaut 0.',
+    minimum: PRODUCT_TYPE_SORT_ORDER_MIN,
+    maximum: PRODUCT_TYPE_SORT_ORDER_MAX,
+    default: 0,
+    example: 20,
+  })
+  sortOrder?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'État initial du type. Un type inactif est exclu des listes actives; défaut true.',
+    default: true,
+    example: true,
+  })
+  isActive?: boolean;
+}
+
+/**
+ * Body OpenAPI de `PATCH /v1/marketplace/product-types/:code`.
+ *
+ * Seuls les champs fournis sont modifiés; `code` n’est pas éditable.
+ */
+export class UpdateProductTypeBodyDto {
+  @ApiPropertyOptional({
+    description: 'Nouveau libellé affiché (1 à 60 caractères).',
+    minLength: PRODUCT_TYPE_LABEL_MIN,
+    maxLength: PRODUCT_TYPE_LABEL_MAX,
+    example: 'Café en grains',
+  })
+  label?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Nouveau scope métier. Son changement retire les associations ' +
+      'd’attributs de l’ancien scope.',
+    enum: PRODUCT_TYPE_SCOPES,
+    example: 'food',
+  })
+  scope?: ProductTypeScope;
+
+  @ApiPropertyOptional({
+    description:
+      'Nom d’icône Lucide facultatif; `null` retire l’icône personnalisée.',
+    type: String,
+    nullable: true,
+    maxLength: PRODUCT_TYPE_ICON_NAME_MAX,
+    example: 'coffee',
+  })
+  iconName?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Nouvel ordre d’affichage (0 à 32767).',
+    minimum: PRODUCT_TYPE_SORT_ORDER_MIN,
+    maximum: PRODUCT_TYPE_SORT_ORDER_MAX,
+    example: 20,
+  })
+  sortOrder?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Active ou désactive le type sans supprimer les articles associés.',
+    example: false,
+  })
+  isActive?: boolean;
 }

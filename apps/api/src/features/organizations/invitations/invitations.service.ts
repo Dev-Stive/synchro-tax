@@ -41,9 +41,15 @@ import type {
   ListInvitationsResponseDto,
   UpdateInvitationsDto,
 } from './invitations.dto';
+import type {
+  PlatformListOrganizationInvitationsQuery,
+  PlatformListInvitationsResponseDto,
+  PlatformInvitationResponse,
+} from '../platform.dto';
 import {
   InvitationsRepository,
   type InvitationsRow,
+  type PlatformInvitationsRow,
 } from './invitations.repository';
 
 @Injectable()
@@ -82,6 +88,64 @@ export class InvitationsService {
       items: rows.map((r) => this.toResponse(r)),
       nextCursor,
     };
+  }
+
+  /**
+   * Liste les invitations de toutes les organisations pour l'audit
+   * plateforme. Les hashes de jetons ne figurent pas dans les rows.
+   *
+   * @param ctx Contexte plateforme validé par les guards et la permission.
+   * @param query Filtres transversaux et pagination.
+   * @returns Une page d'invitations exposées sous forme de DTO.
+   */
+  async listForPlatform(
+    ctx: RequestContext,
+    organizationId: string,
+    query: PlatformListOrganizationInvitationsQuery,
+  ): Promise<PlatformListInvitationsResponseDto> {
+    const { rows, nextCursor } = await this.repo.listForPlatform(
+      ctx,
+      organizationId,
+      query,
+    );
+    return {
+      items: rows.map(({ organizationName, status, ...row }) => ({
+        ...this.toResponse(row),
+        organizationName,
+        status,
+      })),
+      nextCursor,
+    };
+  }
+
+  /**
+   * Charge une invitation par ID en contexte plateforme.
+   *
+   * ⚠️ **Réutilise** la logique du `findById` org-scoped existant. La
+   *    seule différence est l'absence de `ctx.organizationId` (contexte
+   *    plateforme). Le filtre `row.organizationId === organizationId`
+   *    reproduit le contrôle de scope.
+   *
+   * @throws `NotFoundException` (404, `invitations.not_found`).
+   */
+  async findByIdForPlatform(
+    ctx: RequestContext,
+    organizationId: string,
+    invitationId: string,
+  ): Promise<PlatformInvitationResponse> {
+    const row = await this.repo.findByIdForPlatform(ctx, invitationId);
+    if (!row || row.organizationId !== organizationId) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/not-found',
+        title: 'Invitation introuvable',
+        status: 404,
+        detail:
+          'Cette invitation n’existe pas ou n’appartient pas à cette organisation.',
+        code: 'invitations.not_found',
+      });
+    }
+    const { organizationName, status, ...invitation } = row;
+    return { ...this.toResponse(invitation), organizationName, status };
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -198,7 +262,9 @@ export class InvitationsService {
     });
   }
 
-  private toResponse(row: InvitationsRow): InvitationResponse {
+  private toResponse(
+    row: Omit<InvitationsRow, 'tokenHash'>,
+  ): InvitationResponse {
     return {
       id: row.id,
       organizationId: row.organizationId,

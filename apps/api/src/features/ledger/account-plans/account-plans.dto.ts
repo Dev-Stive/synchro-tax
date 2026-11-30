@@ -1,42 +1,154 @@
-/**
- * Rôle : Schémas Zod de `account_plans` : création, modification, liste, filtres. Les CHECK de la base restent la référence — le schéma refuse tôt les entrées invalides. Aligné sur l'OpenAPI généré.
- *
- * Dépend de :
- *   - apps/api/src/features/ledger/account-plans/account-plans.repository.ts
- *
- * Ressources DB touchées : account_plans
- *
- * À implémenter :
- *   - export const CreateAccountPlansSchema: z.ZodObject<...>
- *   - export const UpdateAccountPlansSchema = CreateAccountPlansSchema.partial()
- *   - export const ListAccountPlansQuerySchema: z.ZodObject<{ limit?, cursor?, ...filtres }>
- *   - export type CreateAccountPlansDto = z.infer<typeof CreateAccountPlansSchema>
- *   - export type UpdateAccountPlansDto = z.infer<typeof UpdateAccountPlansSchema>
- *   - export type ListAccountPlansQuery = z.infer<typeof ListAccountPlansQuerySchema>
- *
- * À respecter :
- *   - Ne jamais autoriser l'écriture directe de id/organization_id/row_version.
- *   - Types PostgreSQL → Zod : NUMERIC → z.string().regex(/^-?\d+(\.\d+)?$/), timestamptz → z.iso.datetime(), daterange → { from: z.string(), to: z.string() }.
- *   - Exporter aussi les types Row depuis le Repository pour cohérence.
- *   - Les champs calculés (created_at, updated_at) sont retirés du Create/Update.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 
-/** Schéma Zod pour la création d'un AccountPlans. */
-export const CreateAccountPlansSchema = z.object({
-  // TODO: déclarer les champs obligatoires/optionnels
-});
+export const ACCOUNT_PLAN_STATUSES = ['draft', 'validated', 'retired'] as const;
 
-export const UpdateAccountPlansSchema = CreateAccountPlansSchema.partial();
+const accountPlanFields = {
+  code: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[a-z0-9_]+$/),
+  version: z.string().trim().min(1).max(20),
+  name: z.string().trim().min(1).max(200),
+  countryCode: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullable()
+    .optional(),
+  sourceReference: z.string().trim().min(1).max(1000).nullable().optional(),
+};
 
-/** Schéma Zod pour la liste paginée. */
-export const ListAccountPlansQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(200).optional().default(50),
-  cursor: z.string().optional(),
-});
+export const CreateAccountPlanSchema = z.object(accountPlanFields).strict();
 
-export type CreateAccountPlansDto = z.infer<typeof CreateAccountPlansSchema>;
-export type UpdateAccountPlansDto = z.infer<typeof UpdateAccountPlansSchema>;
+export const UpdateAccountPlanSchema = z
+  .object({
+    name: accountPlanFields.name.optional(),
+    countryCode: accountPlanFields.countryCode,
+    sourceReference: accountPlanFields.sourceReference,
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Au moins un champ doit être modifié.',
+  });
+
+export const ListAccountPlansQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    cursor: z.string().optional(),
+    status: z.enum(ACCOUNT_PLAN_STATUSES).optional(),
+    countryCode: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .optional(),
+    q: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict();
+
+export type AccountPlanStatus = (typeof ACCOUNT_PLAN_STATUSES)[number];
+export type CreateAccountPlanDto = z.infer<typeof CreateAccountPlanSchema>;
+export type UpdateAccountPlanDto = z.infer<typeof UpdateAccountPlanSchema>;
 export type ListAccountPlansQuery = z.infer<typeof ListAccountPlansQuerySchema>;
+
+export class CreateAccountPlanRequest {
+  @ApiProperty({ example: 'ohada', pattern: '^[a-z0-9_]+$' })
+  code!: string;
+
+  @ApiProperty({ example: '2017', maxLength: 20 })
+  version!: string;
+
+  @ApiProperty({ example: 'Système comptable OHADA', maxLength: 200 })
+  name!: string;
+
+  @ApiPropertyOptional({ type: String, example: 'CM', nullable: true })
+  countryCode?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: 'Acte uniforme OHADA relatif au droit comptable',
+    nullable: true,
+  })
+  sourceReference?: string | null;
+}
+
+export class UpdateAccountPlanRequest {
+  @ApiPropertyOptional({
+    type: String,
+    example: 'Système comptable OHADA révisé',
+  })
+  name?: string;
+
+  @ApiPropertyOptional({ type: String, example: 'CM', nullable: true })
+  countryCode?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: 'Acte uniforme OHADA révisé',
+    nullable: true,
+  })
+  sourceReference?: string | null;
+}
+
+export class AccountPlanResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'ohada' })
+  code!: string;
+
+  @ApiProperty({ example: '2017' })
+  version!: string;
+
+  @ApiProperty({ example: 'Système comptable OHADA' })
+  name!: string;
+
+  @ApiProperty({ type: String, example: 'CM', nullable: true })
+  countryCode!: string | null;
+
+  @ApiProperty({ enum: ACCOUNT_PLAN_STATUSES, example: 'draft' })
+  status!: AccountPlanStatus;
+
+  @ApiProperty({ type: String, example: 'Acte uniforme OHADA', nullable: true })
+  sourceReference!: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  validatedBy!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  validatedAt!: string | null;
+
+  @ApiProperty({ format: 'uuid' })
+  createdBy!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+}
+
+export class ListAccountPlansQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 200, default: 50 })
+  limit?: number;
+
+  @ApiPropertyOptional({ type: String })
+  cursor?: string;
+
+  @ApiPropertyOptional({ type: String, enum: ACCOUNT_PLAN_STATUSES })
+  status?: AccountPlanStatus;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: 'CM',
+    pattern: '^[A-Z]{2}$',
+  })
+  countryCode?: string;
+
+  @ApiPropertyOptional({ type: String, example: 'OHADA' })
+  q?: string;
+}
+
+export class ListAccountPlansResponseDto {
+  @ApiProperty({ type: [AccountPlanResponse] })
+  items!: AccountPlanResponse[];
+
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
+}

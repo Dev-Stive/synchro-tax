@@ -158,6 +158,21 @@ export const GetRateQuerySchema = z
 export type GetRateQuery = z.infer<typeof GetRateQuerySchema>;
 
 /**
+ * Query params de `GET /reference/exchange-rates/pairs`.
+ *
+ * La date est optionnelle; le contrôleur utilise aujourd’hui par défaut.
+ */
+export const ListAvailableExchangeRatePairsQuerySchema = z
+  .object({
+    date: z.iso.date().optional(),
+  })
+  .strict();
+
+export type ListAvailableExchangeRatePairsQuery = z.infer<
+  typeof ListAvailableExchangeRatePairsQuerySchema
+>;
+
+/**
  * Corps de `POST /reference/exchange-rates/convert`.
  *
  * ⚠️ **`amount`** est un **number** JSON — le use-case
@@ -522,4 +537,30 @@ export class GetRateQueryDto {
     format: 'date',
   })
   date?: string;
+}
+
+/** Query params documentaires de `GET /reference/exchange-rates/pairs`. */
+export class ListAvailableExchangeRatePairsQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Date de référence (YYYY-MM-DD). Seuls les taux applicables à cette date sont utilisés.',
+    example: '2026-01-15',
+    format: 'date',
+  })
+  date?: string;
+}
+
+/** Paire source/cible convertible à la date demandée. */
+export class AvailableExchangeRatePairDto {
+  @ApiProperty({
+    description: 'Code ISO 4217 de la devise source.',
+    example: 'EUR',
+  })
+  base!: string;
+
+  @ApiProperty({
+    description: 'Code ISO 4217 de la devise cible.',
+    example: 'XAF',
+  })
+  quote!: string;
 }

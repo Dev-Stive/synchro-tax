@@ -372,6 +372,7 @@ export class SetCurrentOrganizationRequest {
     description:
       'UUID de l’organisation à associer à la session courante, ou null ' +
       'pour désassocier toute organisation.',
+    type: String,
     format: 'uuid',
     nullable: true,
     example: '11111111-1111-4111-8111-111111111111',

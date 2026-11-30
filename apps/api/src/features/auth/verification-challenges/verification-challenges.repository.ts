@@ -18,7 +18,7 @@
  * `auth_verification_deliveries`.
  *
  * Opérations prises en charge :
- *   - lire les challenges actifs ou un challenge par ID/user/purpose ;
+ *   - lire les challenges actifs ou un challenge par ID/users/purpose ;
  *   - créer un challenge, avec ou sans demande de livraison durable ;
  *   - incrémenter les tentatives et consommer un challenge sous concurrence ;
  *   - purger les challenges expirés ;

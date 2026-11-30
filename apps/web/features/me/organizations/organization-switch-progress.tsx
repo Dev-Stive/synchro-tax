@@ -54,6 +54,8 @@ export interface OrganizationSwitchProgressProps {
   stage: OrganizationSwitchStage;
   /** Affiche la progression en surimpression de la page actuelle. */
   overlay?: boolean;
+  /** Nom de l'organisation cible affiché pendant le changement d'espace. */
+  organizationName?: string;
 }
 
 /**
@@ -65,6 +67,7 @@ export interface OrganizationSwitchProgressProps {
 export function OrganizationSwitchProgress({
   stage,
   overlay = false,
+  organizationName,
 }: OrganizationSwitchProgressProps) {
   const t = useTranslations('organizations.switchProgress');
   const activeIndex = STAGE_INDEX[stage];
@@ -73,7 +76,7 @@ export function OrganizationSwitchProgress({
     <div
       className={
         overlay
-          ? 'bg-background/85 z-100 fixed inset-0 flex items-center justify-center overflow-y-auto p-4 backdrop-blur-sm'
+          ? 'bg-background dark:bg-background/98 z-100 fixed inset-0 flex items-center justify-center overflow-y-auto p-4 backdrop-blur-md'
           : 'flex min-h-[50svh] items-center justify-center p-4'
       }
       aria-busy="true"
@@ -91,6 +94,11 @@ export function OrganizationSwitchProgress({
               {t('eyebrow')}
             </p>
             <h2 className="text-xl font-semibold tracking-tight">{t('title')}</h2>
+            {organizationName && (
+              <p className="text-muted-foreground mt-2 text-sm">
+                {t('targetOrganization', { organization: organizationName })}
+              </p>
+            )}
           </div>
         </div>
 

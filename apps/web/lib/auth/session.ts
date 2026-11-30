@@ -1,7 +1,7 @@
 /**
  * Rôle : **Chargement de la session courante** (utilisateur + organisations
- * + permissions effectives agrégées, permissions par organisation et
- * permissions plateforme distinctes)
+ * + activité récente + permissions effectives agrégées, permissions par
+ * organisation et permissions plateforme distinctes)
  * — depuis l'API NestJS via le cookie httpOnly `guc_session`. Utilisé par
  * les **Server Components**, **Server Actions** et le **proxy** (protection
  * des routes authentifiées).
@@ -123,11 +123,12 @@ import { cache } from 'react';
 import type {
   MeControllerProfileResponse,
   MeControllerMyPermissionsResponse,
+  MyOrganizationsControllerListResponse,
   MyOrganizationItemDto,
   SessionResponseDto,
 } from '@workspace/contracts';
 
-import { listMyOrganizations } from '@/features/me/organizations/api';
+import { listMyOrganizations } from '@/features/auth/api/server-api';
 import { routing, type Locale } from '@/i18n/routing';
 import { isApiError } from '@/lib/api/errors';
 import { serverRequest } from '@/lib/api/server';
@@ -158,7 +159,8 @@ export type User = MeControllerProfileResponse;
 export type Organization = MyOrganizationItemDto;
 
 /**
- * Session composite — utilisateur + organisations + permissions agrégées.
+ * Session composite — utilisateur + organisations + activité récente et
+ * permissions agrégées.
  *
  * ⚠️ **`permissions` = UNION de TOUTES les orgs de l'utilisateur** —
  *    calculée en interrogeant `/v1/me/permissions?organizationId=X`
@@ -172,6 +174,8 @@ export type Organization = MyOrganizationItemDto;
 export interface Session {
   user: User;
   organizations: Organization[];
+  /** Activité récente autorisée pour le tableau de bord des organisations. */
+  recentActivity: MyOrganizationsControllerListResponse['recentActivity'];
   /** Permissions effectives distinctes pour chaque organisation. */
   organizationPermissions: Record<string, PermissionCode[]>;
   /** Permissions issues exclusivement des rôles plateforme actifs. */
@@ -342,9 +346,9 @@ const _loadCurrentSessions = cache((locale: Locale): Promise<SessionResponseDto[
  *   1. Vérifie `/v1/me` avant de charger les ressources de session.
  *      Si l'authentification est refusée, retourne `null` sans appeler
  *      inutilement `/v1/me/organizations` et `/v1/me/sessions`.
- *   2. `Promise.all` sur les organisations et sessions. Le fetch
- *      organisations est partagé avec la page via `listMyOrganizations`
- *      (React.cache).
+ *   2. `Promise.all` sur les organisations (activité incluse) et sessions.
+ *      Le fetch organisations est partagé avec la page via
+ *      `listMyOrganizations` (React.cache).
  *   3. Dédup des `organizationId` (un user peut avoir 2 entrées pour
  *      la même org : staff + customer).
  *   4. `Promise.all` sur `_loadOrgPermissions` par org unique
@@ -395,8 +399,9 @@ const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
   if (organizationsResult.status === 'rejected') throw organizationsResult.reason;
   if (sessionsResult.status === 'rejected') throw sessionsResult.reason;
 
-  const { value: organizations } = organizationsResult;
+  const { value: organizationData } = organizationsResult;
   const { value: sessionsRes } = sessionsResult;
+  const { items: organizations, recentActivity } = organizationData;
 
   const current = sessionsRes.find((session) => session.isCurrent);
 
@@ -430,6 +435,7 @@ const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
   return {
     user,
     organizations,
+    recentActivity,
     organizationPermissions,
     platformPermissions,
     currentOrganizationId: current?.organizationId ?? null,
@@ -498,18 +504,37 @@ export function hasSession(locale?: string): Promise<boolean> {
 }
 
 /**
- * Destination initiale d'une session authentifiée, en tenant compte
- * de son organisation courante et du type d'appartenance.
+ * Destination initiale d'une session authentifiée, sans charger les
+ * permissions de chaque organisation, qui ne sont pas nécessaires au routage.
+ *
+ * @param locale Locale de la requête.
+ * @returns Route d'accueil ou `null` si le backend confirme l'absence de session.
+ * @throws `ApiError` si la vérification d'identité ou une ressource requise échoue.
  */
 export async function getAuthenticatedHomePath(locale?: string): Promise<string | null> {
-  const session = await getSession(locale);
-  if (!session) return null;
+  const l = normalizeLocale(locale);
+  try {
+    await _loadCurrentUser(l);
+  } catch (error) {
+    if (isApiError(error) && [401, 403].includes(error.status)) {
+      return null;
+    }
+    throw error;
+  }
 
-  if (session.platformPermissions.size > 0) return adminPaths.home;
+  const platformPermissions = await _loadPlatformPermissions(l);
+  if (platformPermissions.size > 0) return adminPaths.home;
+
+  const [organizationData, sessions] = await Promise.all([
+    listMyOrganizations(l),
+    _loadCurrentSessions(l),
+  ]);
 
   return (
-    currentOrganizationPath(session.organizations, session.currentOrganizationId) ??
-    dashboardPaths.home
+    currentOrganizationPath(
+      organizationData.items,
+      sessions.find((session) => session.isCurrent)?.organizationId,
+    ) ?? dashboardPaths.home
   );
 }
 

@@ -17,11 +17,10 @@
  *      (×2 par tentative) + ±30 % jitter pour éviter le thundering
  *      herd (100 clients qui retry en même temps à 1 s pile).
  *
- *   3. **Idempotency-Key POST préservée** — CRITIQUE : `httpRequest()`
- *      génère une clé UUID à CHAQUE appel. Un retry aveugle génère
- *      2 clés différentes ⇒ 2 ressources créées backend. `retryRequest`
- *      génère la clé UNE FOIS avant la boucle, la réutilise pour
- *      chaque tentative ⇒ backend voit la même clé ⇒ 1 seule ressource.
+ *   3. **Idempotency-Key préservée pour les mutations** — CRITIQUE :
+ *      `httpRequest()` génère une clé UUID à CHAQUE appel. Un retry
+ *      aveugle génère des clés différentes. `retryRequest` génère la
+ *      clé UNE FOIS avant la boucle et la réutilise pour chaque tentative.
  *
  *   4. **Max retries configurable** — `2` par défaut (3 tentatives
  *      total). Surchargeable par endpoint via `{ maxRetries: N }`.
@@ -84,7 +83,13 @@
 
 import { newIdempotencyKey } from '@/lib/utils/id';
 import { httpRequest, type HttpRequestOptions } from './client';
-import { isApiError, isNetworkError, isRateLimited, isTimeoutError } from './errors';
+import {
+  getRetryAfterMs,
+  isApiError,
+  isNetworkError,
+  isRateLimited,
+  isTimeoutError,
+} from './errors';
 import { sleep } from '@/lib/utils/misc';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -215,7 +220,10 @@ function defaultShouldRetry(err: unknown): boolean {
  * @param attempt - Numéro de la tentative qui vient d'échouer (0-indexed).
  * @returns Délai en millisecondes (500 ms à 8 s).
  */
-function computeBackoffMs(attempt: number): number {
+function computeBackoffMs(attempt: number, error: unknown): number {
+  const retryAfterMs = getRetryAfterMs(error);
+  if (retryAfterMs !== null) return retryAfterMs;
+
   const exponential = BASE_DELAY_MS * Math.pow(2, attempt);
   // ±30 % de jitter : [0.7, 1.0] × exponential, floor = 500 ms min.
   const jitterFactor = 0.7 + Math.random() * 0.3;
@@ -236,9 +244,9 @@ function computeBackoffMs(attempt: number): number {
  *   - Backoff 500 ms → 1 s (jitter ±30 %) ;
  *   - Pas de retry sur 400 / 401 / 403 / 404 / 409 / 422 (définitifs).
  *
- * ⚠️ **Idempotency-Key POST** — généré UNE FOIS avant la boucle et
- *    réutilisé sur chaque tentative. Backend voit la même clé ⇒ pas
- *    de duplicate. Indispensable pour `POST /v1/invoices`, etc.
+ * ⚠️ **Idempotency-Key des mutations** — générée UNE FOIS avant la boucle
+ *    et réutilisée sur chaque tentative. Le backend voit la même clé lors
+ *    d'un rejeu idempotent.
  *
  * ⚠️ **Abort caller** — si `signal.aborted` est `true` AVANT une
  *    tentative, throw immédiatement (pas de tentative HTTP gaspillée).
@@ -304,16 +312,18 @@ export async function retryRequest<T>(path: string, options: RetryRequestOptions
     ...httpOptions
   } = options;
 
-  // ⚠️ CRITIQUE — générer l'Idempotency-Key UNE SEULE FOIS pour POST.
+  // ⚠️ CRITIQUE — générer l'Idempotency-Key UNE SEULE FOIS par mutation.
   //
   // Sans cette préservation, chaque `httpRequest` appelé dans la boucle
   // générerait un UUID différent (voir client.ts → newIdempotencyKey()).
-  // Le backend verrait 2 clés → 2 ressources créées → duplicate.
+  // Le backend verrait plusieurs mutations au lieu d'un rejeu idempotent.
   //
   // Note : on NE PEUT PAS réutiliser `newIdempotencyKey()` de client.ts
   // (private). On inline le pattern (crypto.randomUUID + fallback).
-  const stableIdempotencyKey =
-    method === 'POST' ? (callerIdempotencyKey ?? newIdempotencyKey()) : callerIdempotencyKey;
+  const isMutation = method !== 'GET';
+  const stableIdempotencyKey = isMutation
+    ? (callerIdempotencyKey ?? newIdempotencyKey())
+    : callerIdempotencyKey;
 
   const baseOptions: HttpRequestOptions = {
     ...httpOptions,
@@ -340,7 +350,7 @@ export async function retryRequest<T>(path: string, options: RetryRequestOptions
       if (!shouldRetry(err, attempt)) break;
 
       // Backoff + jitter.
-      const delayMs = computeBackoffMs(attempt);
+      const delayMs = computeBackoffMs(attempt, err);
 
       // Callback observabilité (Sentry breadcrumb, toast, metrics).
       onRetry?.(err, attempt + 1, delayMs);
@@ -362,7 +372,7 @@ export async function retryRequest<T>(path: string, options: RetryRequestOptions
  * Helpers raccourcis — `httpRetry.<verb>()` équivalent à `retryRequest()`
  * avec la méthode fixée.
  *
- * ⚠️ **POST retry-safe** — l'Idempotency-Key est préservée entre les
+ * ⚠️ **Mutation retry-safe** — l'Idempotency-Key est préservée entre les
  *    tentatives (bug classique évité). Un `httpRetry.post('/v1/invoices',
  *    body)` qui échoue 2 fois sur réseau crée UNE seule facture côté
  *    backend (même clé d'idempotence).
@@ -384,8 +394,8 @@ export const httpRetry = {
     retryRequest<T>(path, { ...options, method: 'GET' }),
 
   /**
-   * `POST` avec retry — **safe grâce à l'Idempotency-Key préservée**.
-   * Le backend voit la même clé sur chaque tentative ⇒ pas de duplicate.
+   * `POST` avec retry — **la même Idempotency-Key est préservée**.
+   * Cela permet au backend de dédupliquer les tentatives.
    *
    * @example
    *   const login = await httpRetry.post<LoginResponse>(

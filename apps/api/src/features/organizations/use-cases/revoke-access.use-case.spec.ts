@@ -44,7 +44,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
-import type { AccessGrantsRow } from '../access-grants/access-grants.repository';
+import type { AccessGrantsRow } from '../grants/grants.repository';
 import { RevokeAccessUseCase } from './revoke-access.use-case';
 
 // ══════════════════════════════════════════════════════════════════════════════

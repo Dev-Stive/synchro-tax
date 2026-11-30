@@ -307,8 +307,8 @@ import { SecretVaultService } from './secrets/secret-vault.service.js';
 
     // ── 3. RateLimitInterceptor ───────────────────────────────────────
     /**
-     * Applique le token-bucket (`api_rate_limit_policies`) aux apps
-     * tierces. Skip si `ctx.rateLimitPolicy === null` (routes user).
+     * Applique les policies DB aux apps tierces et un bucket Redis partagé
+     * aux utilisateurs authentifiés. Ignore les requêtes sans identité.
      *
      * ⚠️ **Après Logging, AVANT Idempotency** : un 429 ne doit PAS
      * réserver une clé d'idempotence — sinon un client bloqué par

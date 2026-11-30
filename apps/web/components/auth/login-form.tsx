@@ -57,6 +57,9 @@
  *    `text-center`). Signature futuriste cohérente avec les cards
  *    d'entreprise (Figma, Linear, Stripe). Le logo de l'organisation
  *    (si fourni) apparaît en haut à gauche, cerclé `ring-2 ring-border`.
+ *    Le logo distant est déclaré avec `width={56}` et `height={56}` :
+ *    ces dimensions intrinsèques réservent son ratio, tandis que
+ *    `size-14` garde sa taille visuelle à 56 px.
  *
  * ⚠️ **`FormActions fullWidth`** — le CTA est pleine largeur **à
  *    tous les breakpoints**. Le lien inscription est passé via
@@ -111,7 +114,7 @@
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *   - `@workspace/ui/lib/utils` (`cn`)
- *   - `next/image` (`Image` — logo org)
+ *   - `@/components/auth/organization-auth-logo` (logo distant + icône de repli)
  *
  * Utilisé par :
  *   - `features/auth/flows/login-flow.tsx`
@@ -123,10 +126,9 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Login03FreeIcons, Mail01Icon, SmartPhone01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import Image from 'next/image';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
@@ -137,6 +139,8 @@ import { FormField } from '@/components/form/form-field';
 import { FormHelp } from '@/components/form/form-help';
 import { PasswordInput } from '@/components/form/password-input';
 import { PhoneInput } from '@/components/form/phone-input';
+import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
+import { OrganizationAccessHelp } from '@/components/auth/organization-access-help';
 import { Link } from '@/i18n/navigation';
 import { setPendingLoginMethod, useLastLoginMethod } from '@/lib/auth/last-login-method';
 import { ErrorCode } from '@/lib/api/errors';
@@ -190,6 +194,9 @@ export interface LoginFormProps {
    *   - `defaultCountry` du `<PhoneInput>` utilise `countryCode`.
    */
   organization?: PublicOrganizationLookup;
+
+  /** Slug conservé lorsque le lookup public de l'organisation est indisponible. */
+  organizationSlug?: string;
 
   /**
    * Callback de soumission (déclenché par `<form onSubmit>`).
@@ -374,6 +381,7 @@ const LOGIN_ERROR_TRANSLATION_KEYS: Record<
  */
 export function LoginForm({
   organization,
+  organizationSlug,
   onSubmit,
   isPending = false,
   error,
@@ -387,6 +395,7 @@ export function LoginForm({
   const t = useTranslations('auth.login');
   const errorsT = useTranslations('auth.errors');
   const lastLoginMethod = useLastLoginMethod();
+  const locale = useLocale();
 
   // ── State contrôlé localement ──────────────────────────────────────
   //
@@ -498,9 +507,17 @@ export function LoginForm({
   };
 
   // ── Lien inscription (org-scoped ou générique) ────────────────────
-  const signUpHref = organization
-    ? (`/register/${organization.slug}` as const)
-    : ('/register' as const);
+  const scopedSlug = organization?.slug ?? organizationSlug;
+  const signUpHref = scopedSlug ? (`/register/${scopedSlug}` as const) : ('/register' as const);
+
+  const countryName = organization
+    ? locale === 'en' || locale === 'sg'
+      ? organization.countryNameEn
+      : organization.countryNameFr
+    : undefined;
+
+  // Localisation affichable — `''` si pas d'organisation
+  const location = organization ? [organization.city, countryName].filter(Boolean).join(', ') : '';
 
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-8', className)} noValidate>
@@ -510,21 +527,26 @@ export function LoginForm({
       <header className="space-y-3 text-left">
         {organization ? (
           <>
-            {organization.logoUrl && (
-              <Image
-                src={organization.logoUrl}
-                alt={organization.displayName}
-                className="ring-border size-14 rounded-full object-cover ring-2"
-                loading="eager"
-              />
-            )}
-            <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.2em]">
+            {/* Eyebrow au-dessus */}
+            <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-widest">
               {t('signingInto')}
             </p>
-            <h1 className="text-3xl font-semibold tracking-tight">{organization.displayName}</h1>
-            {organization.loginHeroText && (
-              <p className="text-muted-foreground max-w-sm text-sm">{organization.loginHeroText}</p>
-            )}
+
+            {/* Logo + colonne (nom / sous-titre) */}
+            <div className="flex flex-row items-center gap-3">
+              <OrganizationAuthLogo src={organization.logoUrl} />
+
+              <div className="flex min-w-0 flex-col gap-1">
+                <h1 className="truncate text-3xl font-semibold tracking-tight">
+                  {organization.displayName}
+                </h1>
+                {organization.loginHeroText && (
+                  <p className="text-muted-foreground max-w-sm text-sm">
+                    {organization.legalName} — {location}
+                  </p>
+                )}
+              </div>
+            </div>
           </>
         ) : (
           <>
@@ -721,6 +743,9 @@ export function LoginForm({
       </AnimatePresence>
 
       {/* ── Footnote sécurité ───────────────────────────────────────── */}
+      {scopedSlug ? (
+        <OrganizationAccessHelp organization={organization} organizationSlug={scopedSlug} />
+      ) : null}
       <p className="text-muted-foreground/70 text-center text-xs">{t('securityNotice')}</p>
     </form>
   );
@@ -799,7 +824,7 @@ function ChannelSwitch({ value, onChange, disabled }: ChannelSwitchProps) {
             {isActive && (
               <motion.span
                 layoutId="login-channel-indicator"
-                className="bg-background dark:bg-primary absolute inset-0 rounded-md shadow-sm"
+                className="bg-background/50 dark:bg-primary absolute inset-0 rounded-md shadow-md"
                 transition={{ type: 'spring', stiffness: 400, damping: 30 }}
                 aria-hidden="true"
               />

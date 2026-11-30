@@ -54,6 +54,7 @@ import {
   CurrenciesRepository,
   type CurrenciesRow,
 } from './currencies.repository';
+import { ListCurrenciesQuerySchema } from './currencies.dto';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HELPERS
@@ -122,6 +123,21 @@ describe('CurrenciesRepository', () => {
     ctx = makeCtx();
   });
 
+  describe('ListCurrenciesQuerySchema', () => {
+    it('normalise et accepte une recherche de 1 à 100 caractères', () => {
+      const query = ListCurrenciesQuerySchema.parse({ q: '  Franc  ' });
+
+      expect(query.q).toBe('Franc');
+    });
+
+    it('rejette une recherche vide ou trop longue', () => {
+      expect(() => ListCurrenciesQuerySchema.parse({ q: '   ' })).toThrow();
+      expect(() =>
+        ListCurrenciesQuerySchema.parse({ q: 'x'.repeat(101) }),
+      ).toThrow();
+    });
+  });
+
   // ──────────────────────────────────────────────────────────────────────
   // findByCode
   // ──────────────────────────────────────────────────────────────────────
@@ -181,11 +197,39 @@ describe('CurrenciesRepository', () => {
       expect(params).toEqual([false, 51]);
     });
 
+    it('recherche q sur le code et le nom, insensible à la casse', async () => {
+      await h.repo.list(ctx, { limit: 50, q: 'Franc' });
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('(code ILIKE $1 OR name ILIKE $1)');
+      expect(params).toEqual(['%Franc%', 51]);
+    });
+
+    it('échappe les jokers SQL dans q', async () => {
+      await h.repo.list(ctx, { limit: 50, q: String.raw`100%_\\euro` });
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('(code ILIKE $1 OR name ILIKE $1)');
+      expect(params).toEqual([String.raw`%100\%\_\\\\euro%`, 51]);
+    });
+
     it('curseur : WHERE code > $cursor', async () => {
       await h.repo.list(ctx, { limit: 50, cursor: 'XAF' });
       const [, sql, params] = h.query.mock.calls[0];
       expect(sql).toContain('code > $1');
       expect(params).toEqual(['XAF', 51]);
+    });
+
+    it('combine filtre, recherche et curseur dans l’ordre des paramètres', async () => {
+      await h.repo.list(ctx, {
+        limit: 50,
+        isEnabled: true,
+        q: 'Franc',
+        cursor: 'EUR',
+      });
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('is_enabled = $1');
+      expect(sql).toContain('(code ILIKE $2 OR name ILIKE $2)');
+      expect(sql).toContain('code > $3');
+      expect(params).toEqual([true, '%Franc%', 'EUR', 51]);
     });
 
     it('filtre + curseur combinés', async () => {

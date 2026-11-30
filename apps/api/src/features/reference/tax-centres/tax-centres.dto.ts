@@ -41,11 +41,9 @@
  *
  * ⚠️ **Pas de `created_at`** — cette table n'a NI `created_at` NI
  *    `updated_at` NI `row_version` (contrairement à `tax_authorities`).
- *    Conséquence : **pas de pagination keyset stable** (pas de clé
- *    composite de tri). Le `list()` retourne **tous** les résultats
- *    filtrés, avec un plafond de sécurité (`limit` défaut 200, max 500).
- *    Justifié par le volume attendu (table vide au lancement, chaque
- *    administration a typiquement 1 à 20 centres).
+ *    La liste générale est plafonnée (`limit`, défaut 200, max 500).
+ *    La liste d'une administration utilise le `code`, unique dans ce
+ *    périmètre, comme curseur keyset stable.
  *
  * ⚠️ **DELETE = hard DELETE** — la contrainte FK `ON DELETE NO ACTION`
  *    bloque la suppression si le centre est référencé par une
@@ -134,7 +132,7 @@ const PAGINATION_SCHEMA = {
 export const ListTaxCentresQuerySchema = z
   .object({
     limit: PAGINATION_SCHEMA.limit,
-    authorityId: z.string().uuid().optional(),
+    authorityId: z.uuid().optional(),
     isActive: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
@@ -143,6 +141,19 @@ export const ListTaxCentresQuerySchema = z
   .strict();
 
 export type ListTaxCentresQuery = z.infer<typeof ListTaxCentresQuerySchema>;
+
+/** Filtres et pagination de GET /reference/tax-centres/authority/:authorityId. */
+export const FindTaxCentresByAuthorityQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    cursor: z.string().optional(),
+    q: z.string().trim().max(100).optional(),
+  })
+  .strict();
+
+export type FindTaxCentresByAuthorityQuery = z.infer<
+  typeof FindTaxCentresByAuthorityQuerySchema
+>;
 
 /**
  * Schéma de création d'un centre fiscal
@@ -404,13 +415,10 @@ export class UpdateTaxCentreRequest {
 }
 
 /**
- * Réponse paginée (plafonnée) d'une liste de centres fiscaux.
+ * Réponse plafonnée de la liste générale des centres fiscaux.
  *
- * ⚠️ Pas de `nextCursor` — cette table n'a pas de `created_at`, donc
- *    pas de pagination keyset stable. Le champ `limit` (défaut 200,
- *    max 500) protège contre les requêtes accidentellement énormes.
- *    Pour la pagination réelle, filtrer par `authorityId` (le volume
- *    par administration est faible, < 20 en pratique).
+ * La pagination par curseur est exposée séparément par
+ * `TaxCentresByAuthorityResponseDto`.
  */
 export class ListTaxCentresResponseDto {
   @ApiProperty({ type: [TaxCentreResponse] })
@@ -429,9 +437,6 @@ export class ListTaxCentresResponseDto {
 /**
  * Query params documentaires de `GET /reference/tax-centres`.
  * (Voir `ListCountriesQueryDto` pour la note « OpenAPI uniquement ».)
- *
- * ⚠️ **Pas de `cursor`** — cette table n'a pas de `created_at`, donc
- *    pas de pagination keyset stable. Le `limit` plafonne la requête.
  */
 export class ListTaxCentresQueryDto {
   @ApiPropertyOptional({
@@ -462,4 +467,49 @@ export class ListTaxCentresQueryDto {
   @IsOptional()
   @IsIn(['true', 'false'])
   isActive?: 'true' | 'false';
+}
+
+export class FindTaxCentresByAuthorityQueryDto {
+  @ApiPropertyOptional({
+    description: 'Nombre max de résultats (1–200).',
+    default: 50,
+    minimum: 1,
+    maximum: 200,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Curseur keyset : code du dernier centre de la page précédente.',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Recherche textuelle insensible à la casse sur le code, le nom, la catégorie et la ville.',
+    maxLength: 100,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
+export class TaxCentresByAuthorityResponseDto {
+  @ApiProperty({ type: [TaxCentreResponse] })
+  items!: TaxCentreResponse[];
+
+  @ApiProperty({
+    type: String,
+    description:
+      'Code du dernier centre de la page courante, à envoyer comme curseur. `null` si dernière page.',
+    nullable: true,
+  })
+  nextCursor!: string | null;
 }

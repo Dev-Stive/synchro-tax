@@ -33,9 +33,10 @@
  *    appels HTTP. Les décisions (redirect MFA, invalidation cache,
  *    toast d'erreur) vivent dans les hooks (`use-login.ts`, etc.).
  *
- * ⚠️ **Idempotency-Key automatique** — `http.post` génère un
- *    `Idempotency-Key` UUID v4 sur chaque POST (côté `client.ts`).
- *    Aucune action nécessaire ici.
+ * ⚠️ **Idempotency-Key automatique** — le client génère une clé UUID v4
+ *    sur chaque mutation (POST/PUT/PATCH/DELETE), comme l'exige
+ *    l'intercepteur backend. Une clé explicite peut être fournie pour
+ *    conserver la même identité lors de tentatives répétées.
  *
  * ⚠️ **Credential cookies automatique** — `http` pose
  *    `credentials: 'include'` sur chaque requête.
@@ -65,29 +66,61 @@
  *   - `hooks/oauth/use-oauth.ts`, `use-oauth-link.ts`,
  *     `use-oauth-unlink.ts`, `use-apple-sign-in.ts`
  *
- *   **Me** (`hooks/me/` — 5 hooks) :
+ *   **Me** (`hooks/me/` — 6 hooks) :
  *   - `hooks/me/use-profile.ts`, `use-sessions.ts`, `use-devices.ts`,
- *     `use-mfa-factors.ts`, `use-consents.ts`
+ *     `use-mfa-factors.ts`, `use-consents.ts`, `use-join-organization.ts`
  *
- *   **Platform** (`hooks/platform/` — 1 hook) :
- *   - `hooks/platform/use-users.ts`
+ *   **Façades par ressource** :
+ *   - `devices/api.ts`, `sessions/api.ts`, `consents/api.ts`,
+ *     `mfa-factors/api.ts`, `oauth/api.ts`
  *
  * Migration d'origine : aucune (façade HTTP pure).
  */
 
 import type {
   ChangePasswordRequest,
-  ListOAuthIdentitiesResponseDto,
   LoginRequest,
   LoginResponse,
   LoginWithOrganizationResponse,
+  JoinOrganizationResponse,
   LogoutRequest,
   LogoutResponse,
   MeControllerProfileResponse,
   MeControllerMyPermissionsResponse,
   MfaChallengeRequest,
   MfaChallengeResponse,
+  MeControllerListSessionsQuery,
+  MeControllerListSessionsResponse,
+  MeControllerMyPlatformPermissionsResponse,
+  MeControllerRevokeAllOtherSessionsBody,
+  MeControllerRevokeAllOtherSessionsResponse,
+  MeControllerRevokeSessionBody,
+  MeControllerRevokeSessionResponse,
+  MeControllerSetCurrentSessionOrganizationBody,
+  MeControllerSetCurrentSessionOrganizationResponse,
+  MeControllerUpdateProfileBody,
+  MeControllerUpdateProfileResponse,
   MyOrganizationsControllerListResponse,
+  DevicesControllerHeartbeatBody,
+  DevicesControllerHeartbeatResponse,
+  DevicesControllerListQuery,
+  DevicesControllerListResponse,
+  DevicesControllerRegisterBody,
+  DevicesControllerRegisterResponse,
+  DevicesControllerRevokeBody,
+  DevicesControllerRevokeResponse,
+  DevicesControllerRevokeAllExceptCurrentBody,
+  DevicesControllerRevokeAllExceptCurrentResponse,
+  DevicesControllerUpdateBody,
+  DevicesControllerUpdateResponse,
+  MfaFactorsControllerListQuery,
+  MfaFactorsControllerListResponse,
+  MeControllerListOAuthIdentitiesQuery,
+  MeControllerListOAuthIdentitiesResponse,
+  UserConsentsControllerListResponse,
+  UserConsentsControllerRecordBody,
+  UserConsentsControllerRecordResponse,
+  MyOrganizationItemDto,
   OAuthIdentityResponseProvider,
   OAuthLinkRequest,
   OAuthLinkResponse,
@@ -105,7 +138,6 @@ import type {
   RegisterForOrgResponse,
   RegisterRequest,
   RegisterResponse,
-  SessionResponseDto,
   VerifyRequest,
   VerifyResendRequest,
   VerifyResendResponse,
@@ -130,6 +162,9 @@ import type {
 
 import { http } from '@/lib/api/client';
 import { BFF } from '@/lib/constants/routes';
+
+/** Organisation accessible au compte authentifié. */
+export type MyOrganization = MyOrganizationItemDto;
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -183,8 +218,41 @@ const AUTH_BACKEND = {
   /** `GET /v1/me/sessions` — sessions de l'utilisateur courant. */
   mySessions: '/v1/me/sessions',
 
+  /** `PATCH /v1/me` — met à jour le profil de l'utilisateur courant. */
+  updateProfile: '/v1/me',
+
+  /** `GET /v1/me/platform-permissions` — droits plateforme du compte courant. */
+  myPlatformPermissions: '/v1/me/platform-permissions',
+
+  /** `PATCH /v1/me/sessions/current/organization` — sélectionne l'organisation active. */
+  setCurrentSessionOrganization: '/v1/me/sessions/current/organization',
+
+  /** `DELETE /v1/me/sessions` — révoque toutes les autres sessions. */
+  revokeAllOtherSessions: '/v1/me/sessions',
+
+  /** `DELETE /v1/me/sessions/:id` — révoque une session du compte courant. */
+  revokeSession: (id: string) => `/v1/me/sessions/${encodeURIComponent(id)}`,
+
+  /** Racine des appareils de l'utilisateur courant. */
+  myDevices: '/v1/me/devices',
+
+  /** `PATCH /v1/me/devices/:id` — modifie la configuration d'un appareil. */
+  updateDevice: (id: string) => `/v1/me/devices/${encodeURIComponent(id)}`,
+
+  /** `DELETE /v1/me/devices/:id` — révoque un appareil et ses sessions. */
+  revokeDevice: (id: string) => `/v1/me/devices/${encodeURIComponent(id)}`,
+
+  /** `POST /v1/me/devices/:id/heartbeat` — met à jour la dernière activité. */
+  heartbeatDevice: (id: string) => `/v1/me/devices/${encodeURIComponent(id)}/heartbeat`,
+
+  /** `GET|POST|DELETE /v1/me/consents` — consentements de l'utilisateur courant. */
+  myConsents: '/v1/me/consents',
+
   /** `PATCH /v1/me/password` — change/définit le mot de passe. */
   changePassword: '/v1/me/password',
+
+  /** `POST /v1/me/business-parties/join` — rattache le compte au portail de sa session. */
+  joinOrganization: '/v1/me/business-parties/join',
 
   /**
    * `GET /v1/me/permissions?organizationId=X` — permissions effectives
@@ -478,7 +546,8 @@ export const authApi = {
    * (inclut `organization`, `isStaff`, `isCustomer`, `needsOnboarding`).
    *
    * ⚠️ **`needsOnboarding`** — `true` si ni staff ni client de l'org.
-   *    Le hook `use-login` redirige alors vers `/dashboard`.
+   *    Le portail présente une confirmation explicite, puis appelle
+   *    `POST /v1/me/business-parties/join` avec le scope de session.
    *
    * @param slug Slug d'organisation (URL-safe).
    * @param body `{ email, password }` ou `{ phoneE164, password }`.
@@ -490,6 +559,14 @@ export const authApi = {
     http.post<LoginWithOrganizationResponse>(BFF.auth.loginByOrg(slug), body, {
       timeoutMs: 60_000,
     }),
+
+  /**
+   * Rattache explicitement le compte courant comme client du portail
+   * org-scoped de sa session. Aucun identifiant d'organisation n'est
+   * envoyé par le navigateur.
+   */
+  joinOrganization: (): Promise<JoinOrganizationResponse> =>
+    http.post<JoinOrganizationResponse>(AUTH_BACKEND.joinOrganization, {}),
 
   // ══════════════════════════════════════════════════════════════════════════
   // ME / PROFILE (direct backend — session déjà posée par login)
@@ -525,16 +602,205 @@ export const authApi = {
     http.get<MyOrganizationsControllerListResponse>(AUTH_BACKEND.myOrganizations),
 
   /**
-   * `GET /v1/me/sessions` (direct) — sessions actives.
+   * `GET /v1/me/sessions` (direct) — sessions actives ou toutes les sessions
+   * lorsque `includeRevoked=true`.
    *
    * ⚠️ **La session courante est marquée `isCurrent: true`** — porte
    *    l'`expiresAt` à utiliser pour `use-refresh.scheduleRefresh()`.
    *
-   * @returns `SessionResponseDto[]` (courante incluse).
+   * @param query Filtres OpenAPI de la liste des sessions.
+   * @returns Sessions avec leurs métadonnées et indicateur `isCurrent`.
    * @throws `ApiError` — 401 (`auth.session_required`), 500.
    */
-  mySessions: (): Promise<SessionResponseDto[]> =>
-    http.get<SessionResponseDto[]>(AUTH_BACKEND.mySessions),
+  mySessions: (
+    query: MeControllerListSessionsQuery = {},
+  ): Promise<MeControllerListSessionsResponse> =>
+    http.get<MeControllerListSessionsResponse>(AUTH_BACKEND.mySessions, { query }),
+
+  /**
+   * `DELETE /v1/me/sessions/:id` — révoque une session appartenant au compte.
+   *
+   * @param id UUID de la session cible.
+   * @param body Motif de révocation facultatif, journalisé par le backend.
+   * @returns Résultat de la révocation.
+   * @throws `ApiError` — 401 si non authentifié; 404 si la session
+   *   n'existe pas ou n'appartient pas à l'utilisateur.
+   */
+  revokeMySession: (
+    id: string,
+    body: MeControllerRevokeSessionBody = {},
+  ): Promise<MeControllerRevokeSessionResponse> =>
+    http.delete<MeControllerRevokeSessionResponse>(AUTH_BACKEND.revokeSession(id), { body }),
+
+  /**
+   * `DELETE /v1/me/sessions` — déconnecte les autres appareils en révoquant
+   * toutes les sessions sauf la session courante.
+   *
+   * @param body Motif facultatif d'audit.
+   * @returns Nombre de sessions révoquées.
+   * @throws `ApiError` — 401 si non authentifié.
+   */
+  revokeAllOtherSessions: (
+    body: MeControllerRevokeAllOtherSessionsBody = {},
+  ): Promise<MeControllerRevokeAllOtherSessionsResponse> =>
+    http.delete<MeControllerRevokeAllOtherSessionsResponse>(AUTH_BACKEND.revokeAllOtherSessions, {
+      body,
+    }),
+
+  /**
+   * `PATCH /v1/me/sessions/current/organization` — choisit l'organisation
+   * associée à la session courante; `organizationId: null` la désassocie.
+   *
+   * @param body Sélection validée par le backend selon les appartenances actives.
+   *   Le client HTTP ajoute automatiquement la clé d'idempotence requise.
+   * @returns La session courante mise à jour.
+   * @throws `ApiError` — 400 si l'organisation est invalide; 401 si non authentifié.
+   */
+  setCurrentSessionOrganization: (
+    body: MeControllerSetCurrentSessionOrganizationBody,
+  ): Promise<MeControllerSetCurrentSessionOrganizationResponse> =>
+    http.patch<MeControllerSetCurrentSessionOrganizationResponse>(
+      AUTH_BACKEND.setCurrentSessionOrganization,
+      body,
+    ),
+
+  /**
+   * `PATCH /v1/me` — met à jour les champs modifiables du profil courant.
+   *
+   * @param body Champs de profil autorisés par le contrat OpenAPI (`fullName`,
+   *   `locale`).
+   * @returns Profil utilisateur actualisé.
+   * @throws `ApiError` — 400 si le DTO est invalide; 401 si non authentifié.
+   */
+  updateProfile: (
+    body: MeControllerUpdateProfileBody,
+  ): Promise<MeControllerUpdateProfileResponse> =>
+    http.patch<MeControllerUpdateProfileResponse>(AUTH_BACKEND.updateProfile, body),
+
+  /**
+   * `GET /v1/me/platform-permissions` — retourne les permissions provenant
+   * exclusivement des rôles plateforme actifs.
+   *
+   * @returns Permissions plateforme effectives, distinctes des permissions d'organisation.
+   * @throws `ApiError` — 401 si la session est absente ou expirée.
+   */
+  myPlatformPermissions: (): Promise<MeControllerMyPlatformPermissionsResponse> =>
+    http.get<MeControllerMyPlatformPermissionsResponse>(AUTH_BACKEND.myPlatformPermissions),
+
+  /**
+   * `GET /v1/me/devices` — liste les appareils du compte.
+   *
+   * @param query Filtres OpenAPI, notamment `includeRevoked` et `platform`.
+   * @returns Appareils enrichis avec `isCurrent`, les sessions actives et l'ancienneté.
+   * @throws `ApiError` — 401 si non authentifié; 400 si le filtre est invalide.
+   */
+  listDevices: (query: DevicesControllerListQuery = {}): Promise<DevicesControllerListResponse> =>
+    http.get<DevicesControllerListResponse>(AUTH_BACKEND.myDevices, { query }),
+
+  /**
+   * `POST /v1/me/devices` — enregistre un nouvel appareil.
+   *
+   * La plateforme est immuable après création. Le jeton push, si fourni,
+   * doit être une référence opaque et jamais le jeton en clair.
+   *
+   * @param body Identité et configuration initiale de l'appareil.
+   * @returns Appareil créé (HTTP 201).
+   * @throws `ApiError` — 400 si le DTO est invalide; 401 si non authentifié;
+   *   409/422 si la limite d'appareils est atteinte ou l'enregistrement refusé.
+   */
+  registerDevice: (
+    body: DevicesControllerRegisterBody,
+  ): Promise<DevicesControllerRegisterResponse> =>
+    http.post<DevicesControllerRegisterResponse>(AUTH_BACKEND.myDevices, body),
+
+  /**
+   * `PATCH /v1/me/devices/:id` — modifie le libellé, la version ou la
+   * référence push d'un appareil appartenant au compte.
+   *
+   * @param id UUID de l'appareil.
+   * @param body Champs de configuration partiels.
+   * @returns Appareil actualisé.
+   * @throws `ApiError` — 400 si le DTO est invalide; 401 sans session;
+   *   404 si l'appareil n'appartient pas au compte.
+   */
+  updateDevice: (
+    id: string,
+    body: DevicesControllerUpdateBody,
+  ): Promise<DevicesControllerUpdateResponse> =>
+    http.patch<DevicesControllerUpdateResponse>(AUTH_BACKEND.updateDevice(id), body),
+
+  /**
+   * `POST /v1/me/devices/:id/heartbeat` — enregistre l'activité d'un appareil.
+   *
+   * Le backend limite la mise à jour de `lastSeenAt` à une fois par minute.
+   *
+   * @param id UUID de l'appareil.
+   * @param body Version applicative facultative.
+   * @returns État actualisé de l'appareil.
+   * @throws `ApiError` — 401 sans session; 404 si l'appareil n'appartient pas au compte.
+   */
+  heartbeatDevice: (
+    id: string,
+    body: DevicesControllerHeartbeatBody = {},
+  ): Promise<DevicesControllerHeartbeatResponse> =>
+    http.post<DevicesControllerHeartbeatResponse>(AUTH_BACKEND.heartbeatDevice(id), body),
+
+  /**
+   * `DELETE /v1/me/devices/:id` — révoque un appareil ainsi que ses sessions
+   * actives dans une opération atomique.
+   *
+   * @param id UUID de l'appareil.
+   * @param body Motif facultatif de révocation.
+   * @returns Résultat et compte des ressources révoquées.
+   * @throws `ApiError` — 401 sans session; 404 si l'appareil n'appartient pas au compte.
+   */
+  revokeDevice: (
+    id: string,
+    body: DevicesControllerRevokeBody = {},
+  ): Promise<DevicesControllerRevokeResponse> =>
+    http.delete<DevicesControllerRevokeResponse>(AUTH_BACKEND.revokeDevice(id), { body }),
+
+  /**
+   * `DELETE /v1/me/devices` — révoque tous les autres appareils et leurs
+   * sessions, en conservant l'appareil de la session courante.
+   *
+   * Le backend exige que la session courante soit associée à un appareil.
+   *
+   * @param body Motif facultatif de révocation.
+   * @returns Nombre d'appareils et de sessions révoqués.
+   * @throws `ApiError` — 401 sans session; erreur métier si aucun appareil courant.
+   */
+  revokeAllOtherDevices: (
+    body: DevicesControllerRevokeAllExceptCurrentBody = {},
+  ): Promise<DevicesControllerRevokeAllExceptCurrentResponse> =>
+    http.delete<DevicesControllerRevokeAllExceptCurrentResponse>(AUTH_BACKEND.myDevices, {
+      body,
+    }),
+
+  /**
+   * `GET /v1/me/consents` — charge le statut et l'historique des consentements.
+   *
+   * @returns Un élément par type de consentement avec version courante,
+   *   dernière version acceptée et historique.
+   * @throws `ApiError` — 401 si non authentifié.
+   */
+  myConsents: (): Promise<UserConsentsControllerListResponse> =>
+    http.get<UserConsentsControllerListResponse>(AUTH_BACKEND.myConsents),
+
+  /**
+   * `POST /v1/me/consents` — enregistre l'acceptation d'une version de document.
+   *
+   * La requête est idempotente pour une même paire consentement/version.
+   *
+   * @param body Type de consentement et version présentée à l'utilisateur.
+   * @returns Enregistrement et indicateur `idempotent`.
+   * @throws `ApiError` — 400 si le type ou le DTO est invalide; 401 sans session;
+   *   422 si la version ne correspond pas à celle attendue par le backend.
+   */
+  recordConsent: (
+    body: UserConsentsControllerRecordBody,
+  ): Promise<UserConsentsControllerRecordResponse> =>
+    http.post<UserConsentsControllerRecordResponse>(AUTH_BACKEND.myConsents, body),
 
   // ══════════════════════════════════════════════════════════════════════════
   // ME / PROFILE (direct backend — session déjà posée par login)
@@ -643,19 +909,24 @@ export const authApi = {
    *    `email`, `webauthn` sont réservés au contrat mais pas encore
    *    implémentés côté backend. Filtrer si besoin.
    *
+   * @param query Filtres OpenAPI; `includeRevoked` inclut les facteurs révoqués.
    * @returns `MfaFactorResponseDto[]` — `[]` si aucun facteur.
    * @throws `ApiError` — 401 (`auth.session_required`).
    */
-  mfaFactors: (): Promise<MfaFactorResponseDto[]> =>
-    http.get<MfaFactorResponseDto[]>(AUTH_BACKEND.mfaFactors),
+  mfaFactors: (
+    query: MfaFactorsControllerListQuery = {},
+  ): Promise<MfaFactorsControllerListResponse> =>
+    http.get<MfaFactorsControllerListResponse>(AUTH_BACKEND.mfaFactors, { query }),
 
   /**
    * `POST /v1/me/mfa/factors` (direct) — enrôle un facteur TOTP en
-   * statut `pending`. Retourne `{ id, secret, otpauthUrl, qrCodeUrl? }`.
+   * statut `pending`. Retourne le facteur, le secret, l'URI otpauth et
+   * les codes de secours en clair (une seule fois).
    *
    * ⚠️ **Facteur PENDING** — pas encore actif pour login. Confirmer
    *    via `mfaConfirm(id, { code })` avec un code TOTP généré par
-   *    l'authenticator.
+   *    l'authenticator. Les codes de secours sont générés dès
+   *    l'enrôlement, mais ne sont présentés au flow qu'après confirmation.
    *
    * @param body `{ friendlyName? }` (optionnel — label user-facing).
    * @returns `EnrollTotpResponseDto`.
@@ -667,17 +938,11 @@ export const authApi = {
 
   /**
    * `POST /v1/me/mfa/factors/:id/confirm` (direct) — valide le premier
-   * code TOTP + active le facteur. **Émet les recovery codes one-time**
-   * (affichés une seule fois, hashed en DB après).
-   *
-   * ⚠️ **`recoveryCodes` — one-time display** — à transmettre à
-   *    l'utilisateur MAINTENANT. Ne PAS les stocker en cache TanStack
-   *    (invalidés immédiatement). Le flow `mfa-enroll-flow` les garde
-   *    en state local uniquement.
+   * code TOTP et active le facteur.
    *
    * @param id UUID du facteur à confirmer.
    * @param body `{ code }` (code TOTP à 6 chiffres).
-   * @returns `{ ok: true, recoveryCodes: string[] }`.
+   * @returns `MfaFactorResponseDto`.
    * @throws `ApiError` — 400 (`mfa.invalid_code`), 401, 404
    *         (`mfa.factor_not_found`), 409 (`mfa.already_confirmed`).
    */
@@ -1229,12 +1494,16 @@ export const authApi = {
    * **Session requise** — self-service (user-scoped).
    *
    * ⚠️ **`subject` JAMAIS exposé** — anti-fingerprinting cross-service.
+   * ⚠️ `includeRevoked` est accepté par le contrat mais ignoré en V1.
    *
-   * @returns `ListOAuthIdentitiesResponseDto` (`{ items }` — 0 à 3).
+   * @param query Filtres OpenAPI des identités liées.
+   * @returns Réponse OpenAPI `{ items }` — 0 à 3 identités OAuth.
    * @throws `ApiError` — 401 (`auth.session_required`).
    */
-  listOAuthIdentities: (): Promise<ListOAuthIdentitiesResponseDto> =>
-    http.get<ListOAuthIdentitiesResponseDto>(AUTH_BACKEND.oauthIdentities),
+  listOAuthIdentities: (
+    query: MeControllerListOAuthIdentitiesQuery = {},
+  ): Promise<MeControllerListOAuthIdentitiesResponse> =>
+    http.get<MeControllerListOAuthIdentitiesResponse>(AUTH_BACKEND.oauthIdentities, { query }),
 } as const;
 
 /** Type union des valeurs de retour (utile pour tests). */

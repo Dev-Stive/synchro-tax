@@ -4,7 +4,7 @@
  * branding, marketplace, identifiants, vérifications, memberships,
  * access grants, invitations, exercices fiscaux, self-service).
  *
- * ⚠️ **11 contrôleurs, 8 repositories, 8 services, 7 use-cases** —
+ * ⚠️ **12 contrôleurs, 9 repositories, 9 services, 7 use-cases** —
  *    chaque classe est fournie **ici** (feature-scoped) et n'est
  *    partagée cross-feature que via les `exports`.
  *
@@ -73,7 +73,7 @@ import { DatabaseModule } from '../../database/database.module';
 import { CommonModule } from '../../common/common.module';
 import { ReferenceModule } from '../reference/reference.module';
 import { SupabaseModule } from '../../supabase/supabase.module';
-import { AccessControlModule } from '../access-control/access-control.module';
+import { AccessControlModule } from '../access/access-control.module';
 
 // ── Cross-feature repositories (dupliqués — voir JSDoc) ────────────────
 import { UsersRepository } from '../auth/users/users.repository';
@@ -81,40 +81,41 @@ import { BusinessPartiesRepository } from '../accounting/business-parties/busine
 
 // ── Controllers ────────────────────────────────────────────────────────
 // org-scoped
-import { OrganizationsController } from './organizations/organizations.controller';
-import { OrganizationIdentifiersController } from './organization-identifiers/organization-identifiers.controller';
-import { OrganizationVerificationsController } from './organization-verifications/organization-verifications.controller';
-import { OrganizationMembershipsController } from './organization-memberships/organization-memberships.controller';
-import { AccessGrantsController } from './access-grants/access-grants.controller';
+import { OrganizationsController } from './organizations.controller';
+import { OrganizationIdentifiersController } from './identifiers/identifiers.controller';
+import { OrganizationVerificationsController } from './verifications/verifications.controller';
+import { OrganizationMembershipsController } from './memberships/memberships.controller';
+import { AccessGrantsController } from './grants/grants.controller';
 import {
   InvitationsController,
   InvitationsPublicController,
 } from './invitations/invitations.controller';
 import { FiscalYearsController } from './fiscal-years/fiscal-years.controller';
+import { OrganizationRolesController } from './roles/roles.controller';
 // self-service
-import { MyOrganizationsController } from './my-organizations/my-organizations.controller';
+import { MyOrganizationsController } from '../auth/organizations/organizations.controller';
 // plateforme
-import { PlatformOrganizationsController } from './organizations/platform.controller';
+import { PlatformOrganizationsController } from './platform.controller';
 
 // ── Repositories ───────────────────────────────────────────────────────
-import { OrganizationsRepository } from './organizations/organizations.repository';
-import { OrganizationIdentifiersRepository } from './organization-identifiers/organization-identifiers.repository';
-import { OrganizationVerificationsRepository } from './organization-verifications/organization-verifications.repository';
-import { OrganizationMembershipsRepository } from './organization-memberships/organization-memberships.repository';
-import { AccessGrantsRepository } from './access-grants/access-grants.repository';
+import { OrganizationsRepository } from './organizations.repository';
+import { OrganizationIdentifiersRepository } from './identifiers/identifiers.repository';
+import { OrganizationVerificationsRepository } from './verifications/verifications.repository';
+import { OrganizationMembershipsRepository } from './memberships/memberships.repository';
+import { AccessGrantsRepository } from './grants/grants.repository';
 import { InvitationsRepository } from './invitations/invitations.repository';
 import { FiscalYearsRepository } from './fiscal-years/fiscal-years.repository';
-import { MyOrganizationsRepository } from './my-organizations/my-organizations.repository';
+import { MyOrganizationsRepository } from '../auth/organizations/organizations.repository';
 
 // ── Services ───────────────────────────────────────────────────────────
-import { OrganizationsService } from './organizations/organizations.service';
-import { OrganizationIdentifiersService } from './organization-identifiers/organization-identifiers.service';
-import { OrganizationVerificationsService } from './organization-verifications/organization-verifications.service';
-import { OrganizationMembershipsService } from './organization-memberships/organization-memberships.service';
-import { AccessGrantsService } from './access-grants/access-grants.service';
+import { OrganizationsService } from './organizations.service';
+import { OrganizationIdentifiersService } from './identifiers/identifiers.service';
+import { OrganizationVerificationsService } from './verifications/verifications.service';
+import { OrganizationMembershipsService } from './memberships/memberships.service';
+import { AccessGrantsService } from './grants/grants.service';
 import { InvitationsService } from './invitations/invitations.service';
 import { FiscalYearsService } from './fiscal-years/fiscal-years.service';
-import { MyOrganizationsService } from './my-organizations/my-organizations.service';
+import { MyOrganizationsService } from '../auth/organizations/organizations.service';
 
 // ── Use-cases ──────────────────────────────────────────────────────────
 import { CreateOrganizationUseCase } from './use-cases/create-organization.use-case';
@@ -128,9 +129,9 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
 /**
  * Module NestJS de la feature `organizations`.
  *
- * Déclare **11 contrôleurs** (admin org-scoped + self-service
+ * Déclare **12 contrôleurs** (admin org-scoped + self-service
  * `/v1/me/organizations` + plateforme `platform/organizations` +
- * public `invitations/:token/*` et images de marque), **8 repositories**,
+ * public `invitations/:token/*` et images de marque), **9 repositories**,
  * **9 services**,
  * **7 use-cases**, et **2 repositories cross-feature** (dupliqués pour
  * éviter le cycle avec `AuthModule` — voir JSDoc du fichier).
@@ -156,6 +157,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     AccessGrantsController,
     InvitationsController,
     FiscalYearsController,
+    OrganizationRolesController,
 
     // ── public + auth cross-org (SessionGuard seul sur accept) ────────
     // `@Public()` sur preview, SessionGuard sur accept.
@@ -172,7 +174,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
 
   providers: [
     // ══════════════════════════════════════════════════════════════════
-    // REPOSITORIES (8)
+    // REPOSITORIES (9)
     // ══════════════════════════════════════════════════════════════════
     OrganizationsRepository,
     OrganizationIdentifiersRepository,
@@ -184,7 +186,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     MyOrganizationsRepository,
 
     // ══════════════════════════════════════════════════════════════════
-    // SERVICES (8)
+    // SERVICES (9)
     // ══════════════════════════════════════════════════════════════════
     OrganizationsService,
     OrganizationIdentifiersService,

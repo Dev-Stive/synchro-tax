@@ -90,6 +90,7 @@ function makeRow(
   return {
     id: CATEGORY_ID,
     organizationId: ORG_ID,
+    isSystem: false,
     kind: 'income',
     code: 'sales_food',
     label: 'Ventes restauration',
@@ -157,6 +158,23 @@ describe('AccountingCategoriesRepository', () => {
       expect(result).toEqual(row);
     });
 
+    describe('findByIdForPlatform', () => {
+      it('inclut le nom résolu de l’organisation dans le détail plateforme', async () => {
+        const row = makeRow({
+          organizationName: 'Organisation de démonstration',
+        });
+        h.queryOne.mockResolvedValue(row);
+
+        const result = await h.repo.findByIdForPlatform(ctx, CATEGORY_ID);
+
+        const [, sql, params] = h.queryOne.mock.calls[0];
+        expect(sql).toContain('AS "organizationName"');
+        expect(sql).toContain('FROM organizations o');
+        expect(params).toEqual([CATEGORY_ID]);
+        expect(result).toEqual(row);
+      });
+    });
+
     it('retourne null si introuvable', async () => {
       h.queryOne.mockResolvedValue(null);
       const result = await h.repo.findById(ctx, 'unknown-uuid');
@@ -182,7 +200,7 @@ describe('AccountingCategoriesRepository', () => {
 
       const [, sql, params] = h.queryOne.mock.calls[0];
       expect(sql).toContain('FROM accounting_categories');
-      expect(sql).toContain('organization_id = $1');
+      expect(sql).toContain('organization_id = $1 OR is_system');
       expect(sql).toContain('kind = $2::entry_kind');
       expect(sql).toContain('code = $3');
       expect(sql).toContain('LIMIT 1');
@@ -315,9 +333,7 @@ describe('AccountingCategoriesRepository', () => {
       const rows = Array.from({ length: 51 }, (_, i) =>
         makeRow({
           id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
-          createdAt: new Date(
-            `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
-          ),
+          createdAt: new Date(Date.UTC(2026, 0, i + 1)),
         }),
       );
       h.query.mockResolvedValue(rows);
@@ -350,6 +366,36 @@ describe('AccountingCategoriesRepository', () => {
       expect(rows).toEqual([]);
       expect(nextCursor).toBeNull();
     });
+
+    it('listForPlatform filtre portée et organisation', async () => {
+      h.query.mockResolvedValue([]);
+
+      await h.repo.listForPlatform(ctx, {
+        limit: 25,
+        scopeKind: 'organization',
+        organizationId: OTHER_ORG_ID,
+      });
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('is_system = FALSE');
+      expect(sql).toContain('organization_id = $1');
+      expect(sql).toContain('AS "organizationName"');
+      expect(params).toEqual([OTHER_ORG_ID, 26]);
+    });
+
+    it('listForPlatform filtre les catégories système', async () => {
+      h.query.mockResolvedValue([]);
+
+      await h.repo.listForPlatform(ctx, {
+        limit: 25,
+        scopeKind: 'system',
+      });
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('is_system = TRUE');
+      expect(sql).toContain('AS "organizationName"');
+      expect(params).toEqual([26]);
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────
@@ -370,6 +416,8 @@ describe('AccountingCategoriesRepository', () => {
 
       const [, sql, params] = h.queryOne.mock.calls[0];
       expect(sql).toContain('INSERT INTO accounting_categories');
+      expect(sql).toContain('organization_id, is_system, kind');
+      expect(sql).toContain('$1, FALSE, $2::entry_kind');
       expect(sql).toContain('$2::entry_kind');
       expect(sql).toContain('RETURNING');
       expect(params).toEqual([
@@ -407,6 +455,23 @@ describe('AccountingCategoriesRepository', () => {
           isActive: true,
         }),
       ).rejects.toThrow('accounting_categories: INSERT sans RETURNING');
+    });
+
+    it('crée une catégorie système sans organisation', async () => {
+      const row = makeRow({ organizationId: null, isSystem: true });
+      h.queryOne.mockResolvedValue(row);
+
+      const result = await h.repo.createForPlatform(ctx, {
+        kind: 'income',
+        code: 'system_sales',
+        label: 'Ventes',
+        isActive: true,
+      });
+
+      const [, sql, params] = h.queryOne.mock.calls[0];
+      expect(sql).toContain('organization_id, is_system, kind');
+      expect(params).toEqual(['income', 'system_sales', 'Ventes', true]);
+      expect(result).toEqual(row);
     });
   });
 

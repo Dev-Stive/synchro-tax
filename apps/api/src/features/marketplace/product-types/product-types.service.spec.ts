@@ -3,7 +3,7 @@
  * via `vi.fn()` — aucune connexion DB.
  *
  * Périmètre :
- *   - 2 méthodes publiques couvertes (list, findByCode)
+ *   - lecture, création, mise à jour et désactivation logique couvertes
  *   - 2 helpers purs testés indirectement (`notFoundProductType`,
  *     `toResponse`)
  *   - 1 code d'erreur vérifié (`product_types.not_found`)
@@ -18,15 +18,11 @@
  *     * scope + search passthrough
  *     * anti-leak : pas de champs hors DTO
  *   - `findByCode` : 3 tests
- *     * happy (8 champs mappés)
+ *     * happy (9 champs mappés)
  *     * 404 product_types.not_found
  *     * pas de filtre isActive (types désactivés résolus)
- *   - Anti-régression : 5 tests
- *     * pas de create/update/delete/softDisable
- *     * pas de requireOrgId
- *     * TenantContext (pas RequestContext) en signature
- *     * pas de cycle check / pas de double SELECT
- *     * read-only : aucune méthode de write exposée
+ *   - CRUD plateforme : création, PATCH partiel, 404, désactivation et 409
+ *   - pas de requireOrgId : le référentiel reste global
  *
  * Total : 15 tests.
  *
@@ -44,7 +40,7 @@
  *   - `0021_rls_supabase_hardening`
  */
 
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TenantContext } from '../../../database/tenant-context';
@@ -74,7 +70,8 @@ function makeRow(overrides: Partial<ProductTypeRow> = {}): ProductTypeRow {
     label: 'T-shirt',
     scope: 'fashion',
     iconName: 'shirt',
-    attributeHints: { size: 'select', color: 'color' },
+    attributeDefinitionCodes: ['size', 'color'],
+    attributeDefinitionCount: 2,
     isActive: true,
     sortOrder: 10,
     createdAt: new Date('2026-01-15T08:00:00Z'),
@@ -86,6 +83,9 @@ interface Harness {
   repo: {
     list: ReturnType<typeof vi.fn>;
     findByCode: ReturnType<typeof vi.fn>;
+    create: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+    softDisable: ReturnType<typeof vi.fn>;
   };
   service: ProductTypesService;
 }
@@ -94,6 +94,9 @@ function createHarness(): Harness {
   const repo = {
     list: vi.fn(),
     findByCode: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    softDisable: vi.fn(),
   };
   const service = new ProductTypesService(
     repo as unknown as ProductTypesRepository,
@@ -231,19 +234,20 @@ describe('ProductTypesService', () => {
       const result = await h.service.list(ctx, makeQuery());
 
       const item = result.items[0];
-      // Champs présents (8)
+      // Champs présents (9)
       expect(item).toHaveProperty('code');
       expect(item).toHaveProperty('label');
       expect(item).toHaveProperty('scope');
       expect(item).toHaveProperty('iconName');
-      expect(item).toHaveProperty('attributeHints');
+      expect(item).toHaveProperty('attributeDefinitionCodes');
+      expect(item).toHaveProperty('attributeDefinitionCount');
       expect(item).toHaveProperty('isActive');
       expect(item).toHaveProperty('sortOrder');
       expect(item).toHaveProperty('createdAt');
       // Champs INTERDITS (rien d'autre dans le DTO)
       expect(item).not.toHaveProperty('organizationId'); // pas dans DTO
       expect(item).not.toHaveProperty('updatedAt'); // pas dans DTO
-      expect(Object.keys(item).length).toBe(8);
+      expect(Object.keys(item).length).toBe(9);
     });
   });
 
@@ -252,7 +256,7 @@ describe('ProductTypesService', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('findByCode', () => {
-    it('happy path : mappe les 8 champs (date ISO)', async () => {
+    it('happy path : mappe les 9 champs (date ISO)', async () => {
       h.repo.findByCode.mockResolvedValue(makeRow());
 
       const result = await h.service.findByCode(ctx, 'tshirt');
@@ -262,10 +266,8 @@ describe('ProductTypesService', () => {
       expect(result.label).toBe('T-shirt');
       expect(result.scope).toBe('fashion');
       expect(result.iconName).toBe('shirt');
-      expect(result.attributeHints).toEqual({
-        size: 'select',
-        color: 'color',
-      });
+      expect(result.attributeDefinitionCount).toBe(2);
+      expect(result.attributeDefinitionCodes).toEqual(['size', 'color']);
       expect(result.isActive).toBe(true);
       expect(result.sortOrder).toBe(10);
       expect(result.createdAt).toBe('2026-01-15T08:00:00.000Z');
@@ -306,34 +308,93 @@ describe('ProductTypesService', () => {
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // Anti-régression — workflow read-only
+  // CRUD plateforme
   // ──────────────────────────────────────────────────────────────────────
 
-  describe('anti-régression — workflow read-only', () => {
-    it('pas de méthode create()', () => {
-      expect(
-        (h.service as unknown as Record<string, unknown>).create,
-      ).toBeUndefined();
+  describe('create', () => {
+    it('crée et mappe le type retourné par le repository', async () => {
+      const row = makeRow({ code: 'coffee_beans', label: 'Grains de café' });
+      h.repo.create.mockResolvedValue(row);
+
+      const result = await h.service.create(ctx, {
+        code: 'coffee_beans',
+        label: 'Grains de café',
+        scope: 'food',
+        iconName: null,
+        sortOrder: 0,
+        isActive: true,
+      });
+
+      expect(h.repo.create).toHaveBeenCalledWith(
+        ctx,
+        expect.objectContaining({ code: 'coffee_beans', scope: 'food' }),
+      );
+      expect(result.code).toBe('coffee_beans');
+      expect(result.createdAt).toBe('2026-01-15T08:00:00.000Z');
+    });
+  });
+
+  describe('update', () => {
+    it('met à jour le type et mappe sa réponse', async () => {
+      const row = makeRow({ label: 'T-shirt premium' });
+      h.repo.update.mockResolvedValue(row);
+
+      const result = await h.service.update(ctx, 'tshirt', {
+        label: 'T-shirt premium',
+      });
+
+      expect(h.repo.update).toHaveBeenCalledWith(ctx, 'tshirt', {
+        label: 'T-shirt premium',
+      });
+      expect(result.label).toBe('T-shirt premium');
     });
 
-    it('pas de méthode update()', () => {
-      expect(
-        (h.service as unknown as Record<string, unknown>).update,
-      ).toBeUndefined();
+    it('retourne 404 lorsque le type à modifier est absent', async () => {
+      h.repo.update.mockResolvedValue(null);
+      await expect(
+        h.service.update(ctx, 'missing', { label: 'Missing' }),
+      ).rejects.toMatchObject({
+        status: 404,
+        response: expect.objectContaining({ code: 'product_types.not_found' }),
+      });
+    });
+  });
+
+  describe('softDisable', () => {
+    it('désactive et retourne la ligne', async () => {
+      h.repo.softDisable.mockResolvedValue(makeRow({ isActive: false }));
+
+      const result = await h.service.softDisable(ctx, 'tshirt');
+
+      expect(result.isActive).toBe(false);
+      expect(h.repo.softDisable).toHaveBeenCalledWith(ctx, 'tshirt');
     });
 
-    it('pas de méthode delete()', () => {
-      expect(
-        (h.service as unknown as Record<string, unknown>).delete,
-      ).toBeUndefined();
+    it('distingue un code absent d’un type déjà désactivé', async () => {
+      h.repo.softDisable.mockResolvedValue(null);
+      h.repo.findByCode.mockResolvedValue(makeRow({ isActive: false }));
+
+      await expect(h.service.softDisable(ctx, 'tshirt')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
     });
 
-    it('pas de méthode softDisable()', () => {
-      expect(
-        (h.service as unknown as Record<string, unknown>).softDisable,
-      ).toBeUndefined();
-    });
+    it('retourne 404 si le code est inconnu', async () => {
+      h.repo.softDisable.mockResolvedValue(null);
+      h.repo.findByCode.mockResolvedValue(null);
 
+      await expect(h.service.softDisable(ctx, 'missing')).rejects.toMatchObject(
+        {
+          status: 404,
+          response: expect.objectContaining({
+            code: 'product_types.not_found',
+          }),
+        },
+      );
+    });
+  });
+
+  describe('référentiel global', () => {
     it('pas de requireOrgId : le service accepte un TenantContext sans organizationId', async () => {
       // Le service ne doit JAMAIS throw pour cause d'organizationId
       // manquant — la table est globale.
@@ -350,14 +411,10 @@ describe('ProductTypesService', () => {
       ).resolves.toBeDefined();
     });
 
-    it('le service n’expose QUE 2 méthodes publiques (list, findByCode)', () => {
-      // Anti-régression structurelle : toute méthode ajoutée plus tard
-      // doit être explicitement testée (donc intentionnelle).
-      const proto = Object.getOwnPropertyNames(
-        ProductTypesService.prototype,
-      ).filter((n) => n !== 'constructor');
-      // `list` et `findByCode` uniquement.
-      expect(proto.sort()).toEqual(['findByCode', 'list']);
+    it('expose explicitement les opérations du CRUD global', () => {
+      expect(typeof h.service.create).toBe('function');
+      expect(typeof h.service.update).toBe('function');
+      expect(typeof h.service.softDisable).toBe('function');
     });
   });
 });

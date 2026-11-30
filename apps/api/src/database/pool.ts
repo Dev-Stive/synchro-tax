@@ -16,8 +16,9 @@
  *     cet import ne crée aucune dépendance circulaire avec `tenant-context.ts`.
  *
  * À respecter :
- *   - Deux instances distinctes, chacune `OnModuleDestroy` (fermeture propre
- *     sur SIGTERM/SIGINT via `app.enableShutdownHooks()`).
+
+*   - Deux instances distinctes, chacune `OnApplicationShutdown` pour fermer
+ *     après le serveur HTTP et laisser finir les requêtes en cours.
  *   - `AdminPool` : `max` volontairement bas (2) — les lookups bypass RLS
  *     sont rares ; un pool large masquerait une fuite.
  *   - Aucun appel direct à `pool.connect()` hors `TenantContextRunner`.
@@ -32,7 +33,7 @@
  * Migrations d'origine : 0011_row_level_security, 0021_rls_supabase_hardening
  */
 
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { Pool as PgPool, type PoolConfig } from 'pg';
 import { env } from '../config/env';
 import { sanitizeDbMessage } from './sanitize';
@@ -62,19 +63,34 @@ import { sanitizeDbMessage } from './sanitize';
  * ```
  */
 @Injectable()
-export class Pool extends PgPool implements OnModuleDestroy {
+export class Pool extends PgPool implements OnApplicationShutdown {
   private readonly logger = new Logger(Pool.name);
 
   constructor() {
     const config: PoolConfig = {
       connectionString: env.DATABASE_URL,
       max: 20,
-      min: 0,
+      min: 2, // ← CHANGÉ : 0 → 2. Pré-chauffe 2 connexions.
+      //   Élimine les 5 s d'acquire sur les premières requêtes
+      //   après inactivité. Coût : 2 sockets vers le pooler.
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
-      statement_timeout: 5_000,
+      connectionTimeoutMillis: 15_000, // ← CHANGÉ : 5 s → 15 s.
+      //   Supabase cold-connect peut prendre
+      //   8-12 s (auth SASL + handshake pgbouncer).
+      //   5 s = faux timeout, retry en cascade.
+      statement_timeout: 10_000, // ← CHANGÉ : 5 s → 10 s.
+      //   5 s est trop agressif pour /v1/me qui
+      //   prend 3-5 s à cause de l'acquire (cascade).
       application_name: 'guc-api',
       allowExitOnIdle: false,
+      // ── NOUVEAU — prévention TCP idle resets ─────────────────────
+      keepAlive: true, // Active TCP keepalive.
+      // Sans ça, les routeurs/NAT/Supabase
+      // peuvent silent close une socket idle
+      // (c'est exactement ton ECONNRESET).
+      keepAliveInitialDelayMillis: 10_000, // Premier probe après 10 s.
+      // Aligné avec idleTimeoutMillis/3 →
+      // la socket ne meurt jamais entre 2 requêtes.
     };
 
     super(config);
@@ -98,10 +114,10 @@ export class Pool extends PgPool implements OnModuleDestroy {
   }
 
   /**
-   * Ferme le pool proprement à l'arrêt du module.
-   * Appelé par Nest via `app.enableShutdownHooks()` sur SIGTERM/SIGINT.
+   * Ferme le pool après la fermeture du serveur HTTP pour ne pas couper
+   * les requêtes en cours pendant l'arrêt.
    */
-  async onModuleDestroy(): Promise<void> {
+  async onApplicationShutdown(): Promise<void> {
     this.logger.log('Fermeture du pool guc_api...');
     await this.end();
     this.logger.log('Pool guc_api fermé');
@@ -135,19 +151,21 @@ export class Pool extends PgPool implements OnModuleDestroy {
  *    sensible au DoS. `5s` suffit pour un lookup.
  */
 @Injectable()
-export class AdminPool extends PgPool implements OnModuleDestroy {
+export class AdminPool extends PgPool implements OnApplicationShutdown {
   private readonly logger = new Logger(AdminPool.name);
 
   constructor() {
     const config: PoolConfig = {
       connectionString: env.DATABASE_URL_DIRECT,
       max: 2,
-      min: 0,
+      min: 1,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 30_000,
-      statement_timeout: 5_000,
+      connectionTimeoutMillis: 15_000,
+      statement_timeout: 10_000,
       application_name: 'guc-api-system',
       allowExitOnIdle: false,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
     };
 
     super(config);
@@ -164,7 +182,7 @@ export class AdminPool extends PgPool implements OnModuleDestroy {
     );
   }
 
-  async onModuleDestroy(): Promise<void> {
+  async onApplicationShutdown(): Promise<void> {
     this.logger.log('Fermeture de l’AdminPool...');
     await this.end();
     this.logger.log('AdminPool fermé');

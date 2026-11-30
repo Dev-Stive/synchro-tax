@@ -1,27 +1,24 @@
+/**
+ * Rôle : Layout du tableau de bord global. Le layout `(app)` parent a déjà
+ * validé la session et hydraté `AuthProvider`; ce segment ne recharge donc
+ * pas la session.
+ *
+ * Les comptes plateforme sont redirigés côté client. Cela conserve le
+ * layout authentifié partagé pendant la navigation vers `/admin` et évite
+ * un redirect serveur qui relançait tout le chargement de session.
+ */
+
 import type { ReactNode } from 'react';
 
-import { hasLocale } from 'next-intl';
-import { notFound } from 'next/navigation';
+import { PlatformDashboardRouteGate } from './platform-dashboard-route-gate';
 
-import { routing } from '@/i18n/routing';
-import { redirect } from '@/i18n/navigation';
-import { requireSession } from '@/lib/auth/session';
-import { adminPaths } from '@/lib/constants/routes';
-
-export default async function DashboardLayout({
-  children,
-  params,
-}: {
-  children: ReactNode;
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) notFound();
-
-  const session = await requireSession(locale);
-  if (session.platformPermissions.size > 0) {
-    redirect({ href: adminPaths.home, locale });
-  }
-
-  return children;
+/**
+ * Rend le contenu du dashboard derrière le gate plateforme.
+ *
+ * @param props.children - Page de sélection des organisations.
+ * @returns Le contenu si l'utilisateur est un membre standard; sinon un
+ *          état de transition jusqu'à l'espace plateforme.
+ */
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+  return <PlatformDashboardRouteGate>{children}</PlatformDashboardRouteGate>;
 }

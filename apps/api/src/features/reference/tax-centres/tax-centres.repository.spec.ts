@@ -5,9 +5,8 @@
  *
  * ⚠️ **Particularité** — 2ᵉ repository de la feature `reference` avec
  *    UUID PK, mais **PAS de `created_at`** (contrairement à
- *    `tax_authorities`). Conséquence : `list()` n'a pas de pagination
- *    keyset stable — il retourne **tous** les résultats filtrés,
- *    plafonnés par `limit` (défaut 200, max 500).
+ *    `tax_authorities`). La liste par administration est paginée sur
+ *    `code`, unique dans ce périmètre.
  *
  *    L'unicité métier est **composite** `(authority_id, code)` — deux
  *    administrations peuvent avoir un centre de même code.
@@ -28,7 +27,8 @@
  *     - not found : null
  *     - prouve que 2 administrations avec même code ne matchent pas
  *   - **findByAuthority** :
- *     - SELECT WHERE authority_id = $1, ORDER BY code ASC
+ *     - SELECT WHERE authority_id = $1, ORDER BY code ASC, LIMIT + 1
+ *     - filtres q, curseur et calcul nextCursor
  *     - retour vide si aucun
  *   - **list** :
  *     - sans filtre : ORDER BY code ASC, authority_id ASC, LIMIT 200
@@ -250,27 +250,58 @@ describe('TaxCentresRepository', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('findByAuthority', () => {
-    it('SELECT WHERE authority_id = $1, ORDER BY code ASC', async () => {
+    it('pagine par code avec LIMIT + 1', async () => {
       const rows = [
         makeTaxCentreRow({ code: 'cge_douala' }),
         makeTaxCentreRow({ id: CENTRE_UUID_2, code: 'cdi_yaounde' }),
+        makeTaxCentreRow({ id: CENTRE_UUID_3, code: 'dgi_yaounde' }),
       ];
       h.query.mockResolvedValue(rows);
 
-      const result = await h.repo.findByAuthority(ctx, AUTHORITY_CM_DGI);
+      const result = await h.repo.findByAuthority(ctx, AUTHORITY_CM_DGI, {
+        limit: 2,
+      });
 
       expect(h.query).toHaveBeenCalledTimes(1);
       const [, sql, params] = h.query.mock.calls[0];
       expect(sql).toContain('WHERE authority_id = $1');
       expect(sql).toContain('ORDER BY code ASC');
-      expect(params).toEqual([AUTHORITY_CM_DGI]);
-      expect(result).toEqual(rows);
+      expect(sql).toContain('LIMIT $2');
+      expect(params).toEqual([AUTHORITY_CM_DGI, 3]);
+      expect(result).toEqual({
+        rows: rows.slice(0, 2),
+        nextCursor: 'cdi_yaounde',
+      });
     });
 
-    it('retourne [] si aucun centre pour cette administration', async () => {
+    it('retourne une page vide et aucun curseur si aucun centre', async () => {
       h.query.mockResolvedValue([]);
-      const result = await h.repo.findByAuthority(ctx, AUTHORITY_CM_DOUANES);
-      expect(result).toEqual([]);
+      const result = await h.repo.findByAuthority(ctx, AUTHORITY_CM_DOUANES, {
+        limit: 50,
+      });
+      expect(result).toEqual({ rows: [], nextCursor: null });
+    });
+
+    it('applique q et cursor avant la limite', async () => {
+      h.query.mockResolvedValue([]);
+
+      await h.repo.findByAuthority(ctx, AUTHORITY_CM_DGI, {
+        q: 'douala',
+        cursor: 'cge_bafoussam',
+        limit: 10,
+      });
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('name ILIKE $2 ESCAPE');
+      expect(sql).toContain('code ILIKE $2 ESCAPE');
+      expect(sql).toContain('code > $3');
+      expect(sql).toContain('LIMIT $4');
+      expect(params).toEqual([
+        AUTHORITY_CM_DGI,
+        '%douala%',
+        'cge_bafoussam',
+        11,
+      ]);
     });
   });
 

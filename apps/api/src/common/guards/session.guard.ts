@@ -13,6 +13,9 @@
  * À respecter :
  *   - Cookie lu via `req.cookies[config.session.cookieName]` (cookie-parser
  *     monté dans main.ts).
+ *   - Les routes `@Public()` restent accessibles sans session; un cookie
+ *     valide enrichit néanmoins le contexte pour les logs, sans rendre
+ *     obligatoires les cookies invalides ou les accès anonymes.
  *   - Le token est stocké en base sous forme d'empreinte SHA-256 hex
  *     (`user_sessions.token_hash`). On hashe le token reçu avant la lookup.
  *   - Session révoquée (`revoked_at IS NOT NULL`) → 401.
@@ -57,7 +60,10 @@ import {
   getOrInitContext,
   type AuthenticatedUser,
 } from '../decorators/current-context.decorator';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import {
+  IS_PUBLIC_KEY,
+  SKIP_OPTIONAL_SESSION_KEY,
+} from '../decorators/public.decorator';
 import { SessionTokenService } from '../../auth/session-token.service';
 
 /**
@@ -65,6 +71,8 @@ import { SessionTokenService } from '../../auth/session-token.service';
  * Évite un UPDATE par requête HTTP, ce qui saturerait la base.
  */
 const LAST_SEEN_THROTTLE_INTERVAL = '5 minutes';
+const LAST_SEEN_THROTTLE_INTERVAL_MS = 5 * 60 * 1_000;
+const MAX_LAST_SEEN_ATTEMPTS = 10_000;
 
 /**
  * Ligne de session enrichie de l'utilisateur, telle que retournée par la
@@ -124,6 +132,7 @@ interface SessionWithUserRow {
 export class SessionGuard implements CanActivate {
   private readonly logger = new Logger(SessionGuard.name);
   private readonly cookieName: string;
+  private readonly lastSeenAttempts = new Map<string, number>();
 
   constructor(
     private readonly runner: TenantContextRunner,
@@ -138,63 +147,60 @@ export class SessionGuard implements CanActivate {
    * Vérifie la session courante et enrichit `request.context`.
    *
    * @param context Contexte d'exécution Nest
-   * @returns `true` si la session est valide
-   * @throws UnauthorizedException si cookie absent, session invalide,
-   *         révoquée, expirée, ou utilisateur non actif
+   * @returns `true` pour une session valide ou une route publique
+   * @throws UnauthorizedException sur une route protégée si le cookie est
+   *         absent, la session invalide, révoquée ou expirée, ou l'utilisateur inactif
    */
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    // ── Bypass @Public() ────────────────────────────────────────────────
-    if (
-      this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ])
-    ) {
-      return true;
-    }
-
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     const req = context.switchToHttp().getRequest<Request>();
     const ctx = getOrInitContext(req);
 
-    // ── 1. Cookie présent ? ────────────────────────────────────────────
+    const skipOptionalSession = this.reflector.getAllAndOverride<boolean>(
+      SKIP_OPTIONAL_SESSION_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isPublic && skipOptionalSession) return true;
+
     const cookies = (req as Request & { cookies?: Record<string, string> })
       .cookies;
     const rawToken = cookies?.[this.cookieName];
+
+    // Public resources stay anonymous-accessible, but a valid optional
+    // session still enriches request logs and downstream context.
+    if (isPublic) {
+      if (!rawToken || !this.sessionToken.verifyFormat(rawToken)) return true;
+
+      try {
+        const row = await this.findSession(rawToken);
+        if (
+          row &&
+          row.revoked_at === null &&
+          row.expires_at.getTime() > Date.now() &&
+          row.status === 'active'
+        ) {
+          this.attachSession(ctx, row);
+          void this.touchLastSeen(row.session_id);
+        }
+      } catch (error) {
+        const errorName = error instanceof Error ? error.name : 'unknown';
+        this.logger.warn(
+          `Optional session lookup failed for a public request (${errorName}); continuing anonymously.`,
+        );
+      }
+
+      return true;
+    }
 
     // ── 2. Hash SHA-256 hex (64 chars, comme documents.sha256) ─────────
     if (!this.sessionToken.verifyFormat(rawToken)) {
       throw new (await this.unauthorizedClass())();
     }
 
-    // ── 3. Hash SHA-256 hex — même fonction que generate().tokenHash ──
-    const tokenHash = this.sessionToken.hash(rawToken);
-
-    // ── 4. Lookup session + user (transaction RLS) ────────────────────
-    const row = await this.runner.run(
-      { userId: null, organizationIds: [] },
-      async (q) => {
-        const { rows } = await q.query<SessionWithUserRow>(
-          `SELECT
-            s.id                       AS session_id,
-            s.expires_at,
-            s.revoked_at,
-            s.organization_id,
-            u.id                       AS user_id,
-            u.full_name,
-            u.email,
-            u.phone_e164,
-            u.locale,
-            u.status::text             AS status,
-            u.avatar_url
-          FROM user_sessions s
-          JOIN users u ON u.id = s.user_id
-          WHERE s.token_hash = $1
-          LIMIT 1`,
-          [tokenHash],
-        );
-        return rows[0] ?? null;
-      },
-    );
+    const row = await this.findSession(rawToken);
 
     // ── 5. Validations ─────────────────────────────────────────────────
     const now = Date.now();
@@ -223,12 +229,47 @@ export class SessionGuard implements CanActivate {
     void this.touchLastSeen(row.session_id);
 
     // ── 7. Pose le contexte partagé ────────────────────────────────────
+    this.attachSession(ctx, row);
+
+    return true;
+  }
+
+  private async findSession(
+    rawToken: string,
+  ): Promise<SessionWithUserRow | null> {
+    const tokenHash = this.sessionToken.hash(rawToken);
+    return this.runner.run({ userId: null, organizationIds: [] }, async (q) => {
+      const { rows } = await q.query<SessionWithUserRow>(
+        `SELECT
+            s.id                       AS session_id,
+            s.expires_at,
+            s.revoked_at,
+            s.organization_id,
+            u.id                       AS user_id,
+            u.full_name,
+            u.email,
+            u.phone_e164,
+            u.locale,
+            u.status::text             AS status,
+            u.avatar_url
+          FROM user_sessions s
+          JOIN users u ON u.id = s.user_id
+          WHERE s.token_hash = $1
+          LIMIT 1`,
+        [tokenHash],
+      );
+      return rows[0] ?? null;
+    });
+  }
+
+  private attachSession(
+    ctx: ReturnType<typeof getOrInitContext>,
+    row: SessionWithUserRow,
+  ): void {
     ctx.userId = row.user_id;
     ctx.sessionId = row.session_id;
     ctx.user = this.toAuthenticatedUser(row);
     ctx.organizationId = row.organization_id;
-
-    return true;
   }
 
   /**
@@ -242,6 +283,8 @@ export class SessionGuard implements CanActivate {
    * @param sessionId `user_sessions.id` de la session courante
    */
   private async touchLastSeen(sessionId: string): Promise<void> {
+    if (!this.shouldAttemptLastSeenTouch(sessionId)) return;
+
     try {
       await this.runner.run(
         { userId: null, organizationIds: [] },
@@ -261,6 +304,31 @@ export class SessionGuard implements CanActivate {
         `Touch last_seen_at ignoré (session=${sessionId}) : ${(err as Error).message}`,
       );
     }
+  }
+
+  /**
+   * Évite d'acquérir une connexion pour le même UPDATE plus d'une fois
+   * toutes les cinq minutes par processus. La clause SQL reste la garde
+   * inter-processus; cet état local ne sert qu'à réduire les acquisitions.
+   */
+  private shouldAttemptLastSeenTouch(sessionId: string): boolean {
+    const now = Date.now();
+    const lastAttempt = this.lastSeenAttempts.get(sessionId);
+    if (
+      lastAttempt !== undefined &&
+      now - lastAttempt < LAST_SEEN_THROTTLE_INTERVAL_MS
+    ) {
+      return false;
+    }
+
+    this.lastSeenAttempts.delete(sessionId);
+    this.lastSeenAttempts.set(sessionId, now);
+    if (this.lastSeenAttempts.size > MAX_LAST_SEEN_ATTEMPTS) {
+      const oldestSessionId = this.lastSeenAttempts.keys().next().value;
+      if (oldestSessionId !== undefined)
+        this.lastSeenAttempts.delete(oldestSessionId);
+    }
+    return true;
   }
 
   /**

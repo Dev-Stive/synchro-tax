@@ -30,9 +30,9 @@ INSERT INTO countries (code, name_fr, name_en, phone_prefix, default_currency, d
 ON CONFLICT (code) DO NOTHING;
 
 -- ─── Schémas d'identification ──────────────────────────────────────────────
-INSERT INTO identifier_schemes (code, country_code, kind, label) VALUES
-  ('cm_niu', 'CM', 'tax_id', 'Numéro d''identifiant unique (NIU), Cameroun'),
-  ('ohada_rccm', NULL, 'company_registry', 'Registre du commerce et du crédit mobilier (RCCM)')
+INSERT INTO identifier_schemes (code, country_code, kind, label, example_value) VALUES
+  ('cm_niu', 'CM', 'tax_id', 'Numéro d''identifiant unique (NIU), Cameroun', 'M000000000000X'),
+  ('ohada_rccm', NULL, 'company_registry', 'Registre du commerce et du crédit mobilier (RCCM)', 'RC/EXEMPLE/2026/B/000000')
 ON CONFLICT (code) DO NOTHING;
 
 -- ─── Taux de change (parités fixes) ────────────────────────────────────────

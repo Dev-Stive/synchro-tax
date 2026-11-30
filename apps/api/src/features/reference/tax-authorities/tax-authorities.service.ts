@@ -25,9 +25,9 @@
  *        lookups cross-feature (`tax_rule_sets.authority_id` résolu
  *        par `authority_code`)
  *
- * ⚠️ **Champs immuables** : `code` et `countryCode` — exclus du
- *    `UpdateTaxAuthorityDto` par construction. Le client ne peut
- *    modifier que `name`, `kind`, `logoUrl`, `websiteUrl`.
+ * ⚠️ **`code` et `countryCode` modifiables** — l’UUID reste la clé
+ *    stable des références. Le code technique demeure globalement unique
+ *    et le pays doit correspondre à un pays existant.
  *
  * ⚠️ **Pas de soft-disable** — contrairement à `countries` /
  *    `currencies` / `locales` qui ont `isEnabled`, cette table n'a pas
@@ -248,10 +248,6 @@ export class TaxAuthoritiesService {
 
   /**
    * Met à jour partiellement une administration fiscale (patch).
-   *
-   * ⚠️ **`code` et `countryCode` immuables** — exclus du
-   *    `UpdateTaxAuthorityDto` par construction. Le client ne peut
-   *    modifier que `name`, `kind`, `logoUrl`, `websiteUrl`.
    *
    * ⚠️ **Body vide accepté** — si aucun champ n'est fourni, le repo
    *    retourne l'état courant SANS exécuter d'UPDATE inutile

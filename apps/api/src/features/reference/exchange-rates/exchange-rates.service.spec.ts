@@ -3,33 +3,32 @@
  * `ExchangeRatesRepository` est mocké via `vi.fn()` — aucune connexion
  * DB, aucun réseau.
  *
- * ⚠️ **Périmètre strict** — on teste UNIQUEMENT :
- *   - La délégation au repo (1 méthode : `list`)
+ * ⚠️ **Périmètre strict** — on teste :
+ *   - La délégation aux méthodes de lecture HTTP (`list`, `getById`,
+ *     `listAvailablePairs`)
  *   - Le mapping `ExchangeRatesRow → ExchangeRateResponse` (10 champs
  *     dont `rate` string préservé et `recordedAt` Date → ISO 8601)
  *   - La propagation des erreurs PG (le service ne les catch PAS)
  *
- * ⚠️ **Service à UNE méthode** — contrairement aux 6 autres services
- *    du module, `ExchangeRatesService` n'expose QUE `list()`. Les
- *    opérations `findByCurrencyPairAndDate` (conversion) et `insert`
- *    (sync worker) sont faites par les **use-cases** qui appellent le
- *    repo directement (convention du projet : use-cases → repos,
- *    services → HTTP-only).
+ * ⚠️ Les opérations `findByCurrencyPairAndDate` (conversion) et
+ *    `insert` (sync worker) restent réservées aux **use-cases** qui
+ *    appellent le repo directement.
  *
  * ⚠️ **Anti-régression critique** — les tests vérifient que :
  *    - `create` / `update` / `delete` / `upsert` / `softDelete` ne
  *      sont PAS exposés (append-only strict — trigger DB)
  *    - `findByCurrencyPairAndDate` / `insert` ne sont PAS exposés
  *      (usage internal — use-cases appellent le repo directement)
- *    - Le harness ne fournit que `list` (un dev qui tenterait d'ajouter
- *      `repo.insert(...)` au service aurait une erreur TS à la
- *      compilation)
+ *    - Le harness ne fournit aucune méthode d'écriture ou réservée
+ *      aux use-cases
  *
  * Stratégie :
- *   - Instanciation directe : `new ExchangeRatesService(mockRepo)`.
- *   - Un harness expose **uniquement** `list`.
+ *   - Instanciation directe avec un repo mocké.
+ *   - Le harness expose uniquement les méthodes de lecture appelées
+ *     par le service.
  *
  * Couverture exhaustive :
+ *   - **getById** : mapping de la ligne et 404 si UUID absent
  *   - **list** :
  *     - happy : `{ items, nextCursor }` mappé
  *     - items vide → `{ items: [], nextCursor: null }` (pas de 404)
@@ -64,6 +63,7 @@
  * Migrations d'origine : `0004_reference_data`.
  */
 
+import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
@@ -114,16 +114,15 @@ function makeExchangeRateRow(
 }
 
 /**
- * Harness : `ExchangeRatesRepository` mocké avec la **seule** méthode
- * consommée par le service (`list`). Toutes les autres méthodes sont
- * **délibérément absentes** — un dev qui tenterait de consommer
- * `repo.findByCurrencyPairAndDate`, `repo.insert`, `repo.create`,
- * `repo.update` ou `repo.delete` depuis le service aurait une erreur
- * TS à la compilation (`harness.repo.X` → undefined).
+ * Harness : le repo expose les méthodes de lecture exercées par le
+ * service. Les méthodes d'écriture et les opérations réservées aux
+ * use-cases restent délibérément absentes.
  */
 interface Harness {
   repo: {
     list: ReturnType<typeof vi.fn>;
+    findById: ReturnType<typeof vi.fn>;
+    listAvailablePairs: ReturnType<typeof vi.fn>;
   };
   service: ExchangeRatesService;
 }
@@ -131,8 +130,10 @@ interface Harness {
 function createHarness(): Harness {
   const repo = {
     list: vi.fn(),
+    findById: vi.fn(),
+    listAvailablePairs: vi.fn(),
   };
-  const service = new ExchangeRatesService(repo as never);
+  const service = new ExchangeRatesService(repo as never, {} as never);
   return { repo, service };
 }
 
@@ -147,6 +148,37 @@ describe('ExchangeRatesService', () => {
   beforeEach(() => {
     h = createHarness();
     ctx = makeCtx();
+  });
+
+  describe('getById', () => {
+    it('retourne le taux demandé avec tous ses champs mappés', async () => {
+      const row = makeExchangeRateRow();
+      h.repo.findById.mockResolvedValue(row);
+
+      const result = await h.service.getById(ctx, row.id);
+
+      expect(h.repo.findById).toHaveBeenCalledWith(ctx, row.id);
+      expect(result).toEqual({
+        id: row.id,
+        baseCurrency: 'EUR',
+        quoteCurrency: 'XAF',
+        rate: '655.9570000000',
+        rateDate: '2026-01-15',
+        source: 'fixed_parity',
+        sourceReference: 'BEAC — parité fixe FCFA/EUR',
+        isFixed: true,
+        recordedBy: null,
+        recordedAt: '2026-01-15T08:00:00.000Z',
+      });
+    });
+
+    it('lève NotFoundException quand le taux est absent', async () => {
+      h.repo.findById.mockResolvedValue(null);
+
+      await expect(
+        h.service.getById(ctx, '11111111-1111-4111-8111-111111111111'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────
@@ -222,6 +254,42 @@ describe('ExchangeRatesService', () => {
         rateDateTo: '2026-12-31',
         source: 'fixed_parity',
         cursor: 'abc',
+      });
+    });
+
+    describe('listAvailablePairs', () => {
+      it('returns direct pairs and conversions composable through EUR', async () => {
+        h.repo.listAvailablePairs.mockResolvedValue([
+          { base: 'EUR', quote: 'XAF' },
+          { base: 'USD', quote: 'EUR' },
+          { base: 'GBP', quote: 'EUR' },
+        ]);
+
+        const result = await h.service.listAvailablePairs(ctx, '2026-06-15');
+
+        expect(h.repo.listAvailablePairs).toHaveBeenCalledWith(
+          ctx,
+          '2026-06-15',
+        );
+        expect(result).toEqual([
+          { base: 'EUR', quote: 'XAF' },
+          { base: 'GBP', quote: 'EUR' },
+          { base: 'GBP', quote: 'XAF' },
+          { base: 'USD', quote: 'EUR' },
+          { base: 'USD', quote: 'XAF' },
+        ]);
+      });
+
+      it('does not expose same-currency pairs', async () => {
+        h.repo.listAvailablePairs.mockResolvedValue([
+          { base: 'EUR', quote: 'XAF' },
+          { base: 'XAF', quote: 'EUR' },
+        ]);
+
+        const result = await h.service.listAvailablePairs(ctx, '2026-06-15');
+
+        expect(result).not.toContainEqual({ base: 'EUR', quote: 'EUR' });
+        expect(result).not.toContainEqual({ base: 'XAF', quote: 'XAF' });
       });
     });
 
@@ -419,18 +487,15 @@ describe('ExchangeRatesService', () => {
     });
 
     it('le harness n’expose PAS create/update/delete sur le repo', () => {
-      // Double sécurité : le harness ne fournit que `list`. Un dev qui
-      // tenterait d'ajouter un appel `repo.create(...)` (ou update/
-      // delete) dans le service aurait une erreur TS à la compilation.
+      // Double sécurité : le harness ne fournit aucune opération d'écriture.
       expect((h.repo as Record<string, unknown>).create).toBeUndefined();
       expect((h.repo as Record<string, unknown>).update).toBeUndefined();
       expect((h.repo as Record<string, unknown>).delete).toBeUndefined();
     });
 
     it('le harness n’expose PAS findByCurrencyPairAndDate / insert sur le repo', () => {
-      // Le service ne consomme QUE `list` du repo — les autres méthodes
-      // sont réservées aux use-cases qui détiennent leur propre
-      // injection de `ExchangeRatesRepository`.
+      // Ces opérations sont réservées aux use-cases qui détiennent leur
+      // propre injection de `ExchangeRatesRepository`.
       expect(
         (h.repo as Record<string, unknown>).findByCurrencyPairAndDate,
       ).toBeUndefined();

@@ -193,6 +193,30 @@ describe('LoginByOrgUseCase', () => {
     );
   });
 
+  it('vérifie les appartenances avec un contexte authentifié et scoped', async () => {
+    orgs.findBySlug.mockResolvedValue(BASE_ORG);
+    login.execute.mockResolvedValue(BASE_LOGIN_RESULT);
+    memberships.findByOrgAndUser.mockResolvedValue(null);
+    parties.findByOrgAndUser.mockResolvedValue(null);
+
+    await useCase.execute(makeCtx(), 'acme-cm', body, http, TTL);
+
+    const authenticatedContext = {
+      userId: 'user-uuid',
+      organizationIds: ['org-uuid'],
+    };
+    expect(memberships.findByOrgAndUser).toHaveBeenCalledWith(
+      authenticatedContext,
+      'org-uuid',
+      'user-uuid',
+    );
+    expect(parties.findByOrgAndUser).toHaveBeenCalledWith(
+      authenticatedContext,
+      'org-uuid',
+      'user-uuid',
+    );
+  });
+
   it('utilise tradeName si présent, sinon legalName', async () => {
     orgs.findBySlug.mockResolvedValue({
       ...BASE_ORG,

@@ -1181,8 +1181,12 @@ erDiagram
   }
   product_categories {
     uuid id PK
-    uuid organization_id FK
     uuid parent_id FK
+  }
+  organization_product_categories {
+    uuid organization_id PK, FK
+    uuid category_id PK, FK
+    uuid selected_by FK
   }
   product_type_suggestions {
     uuid id PK
@@ -1200,12 +1204,13 @@ erDiagram
   product_attribute_definitions ||--o{ catalog_item_attribute_values : "attribute_definition_id"
   catalog_items ||--o{ catalog_item_attribute_values : "catalog_item_id"
   catalog_items ||--o{ catalog_item_images : "catalog_item_id"
-  product_categories |o--o{ catalog_items : "category_id"
+  organization_product_categories |o--o{ catalog_items : "organization_id + category_id"
   currencies ||--o{ catalog_items : "currency"
   organizations ||--o{ catalog_items : "organization_id"
   product_types |o--o{ catalog_items : "product_type_code"
   organizations ||--o{ product_attribute_definitions : "organization_id"
-  organizations ||--o{ product_categories : "organization_id"
+  organizations ||--o{ organization_product_categories : "organization_id"
+  product_categories ||--o{ organization_product_categories : "category_id"
   product_categories |o--o{ product_categories : "parent_id"
   users ||--o{ product_type_suggestions : "created_by"
   organizations ||--o{ product_type_suggestions : "organization_id"

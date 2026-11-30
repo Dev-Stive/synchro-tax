@@ -176,6 +176,8 @@ export interface UseVerifyLinkOptions {
   onError?: (error: unknown) => void;
   /** Reprend un reset de mot de passe après validation du lien. */
   returnToPasswordReset?: boolean;
+  /** Slug à conserver après validation du lien de vérification. */
+  organizationSlug?: string;
   /** Contact vérifié, à restaurer dans le parcours mot de passe oublié. */
   contact?: { email?: string; phoneE164?: string };
 }
@@ -517,9 +519,12 @@ export function useVerifyLink(options: UseVerifyLinkOptions = {}) {
         if (options.contact.phoneE164) {
           params.set('phone', options.contact.phoneE164);
         }
+        if (options.organizationSlug) params.set('org', options.organizationSlug);
         router.replace(`/password/forgot?${params.toString()}`);
       } else {
-        router.replace('/login?verified=1');
+        const params = new URLSearchParams({ verified: '1' });
+        if (options.organizationSlug) params.set('org', options.organizationSlug);
+        router.replace(`/login?${params.toString()}`);
       }
     },
 

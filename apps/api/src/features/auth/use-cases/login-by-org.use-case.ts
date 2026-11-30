@@ -15,7 +15,8 @@
  *      `organizationId = org.id` — la session résultante porte
  *      `user_sessions.organization_id = org.id` (traçabilité, pas de
  *      scope RLS).
- *   4. Détermine la relation de l'utilisateur avec l'org :
+ *   4. Détermine la relation de l'utilisateur avec l'org en recréant
+ *      un contexte RLS authentifié après le login :
  *        - `isStaff`     → `organization_memberships` actif
  *        - `isCustomer`  → `business_parties.user_id` non nul
  *   5. Retourne `{ token, response }` — le jeton est posé en cookie
@@ -32,10 +33,10 @@
  *    challenge token (V2).
  *
  * ⚠️ **Aucune écriture `business_parties` ici** — rejoindre une org
- *    est une action explicite (consentement RGPD). Endpoint séparé :
- *    `POST /v1/me/business-parties/join` (module organizations, à
- *    venir). Le flag `needsOnboarding = true` invite le frontend à
- *    proposer cette action, sans la forcer.
+ *    est une action explicite (consentement RGPD). Le frontend peut
+ *    proposer `POST /v1/me/business-parties/join` après confirmation ;
+ *    le flag `needsOnboarding = true` n'ajoute pas automatiquement le
+ *    compte au portail.
  *
  * ⚠️ **Anti-énumération préservée** — slug inconnu → 404 `marketplace.
  *    organization_not_found` **AVANT** tout login — un attaquant ne
@@ -48,7 +49,7 @@
  * Dépend de :
  *   - `./login.use-case.ts` (vérification mot de passe + détection MFA)
  *   - `../../organizations/organizations/organizations.repository.ts`
- *   - `../../organizations/organization-memberships/organization-memberships.repository.ts`
+ *   - `../../organizations/memberships/memberships.repository.ts`
  *   - `../../accounting/business-parties/business-parties.repository.ts`
  *
  * Ressources DB touchées : `organizations` (lecture), `business_parties`
@@ -62,8 +63,8 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import type { TenantContext } from '../../../database/tenant-context';
 import { BusinessPartiesRepository } from '../../accounting/business-parties/business-parties.repository';
-import { OrganizationMembershipsRepository } from '../../organizations/organization-memberships/organization-memberships.repository';
-import { OrganizationsRepository } from '../../organizations/organizations/organizations.repository';
+import { OrganizationMembershipsRepository } from '../../organizations/memberships/memberships.repository';
+import { OrganizationsRepository } from '../../organizations/organizations.repository';
 import type { LoginBody, LoginWithOrganizationResponse } from '../auth.dto';
 import { LoginUseCase } from './login.use-case';
 
@@ -153,9 +154,14 @@ export class LoginByOrgUseCase {
     });
 
     // ── 3. Relation staff / client ──────────────────────────────────────
+    // The incoming request context is anonymous; scope these reads only after authentication.
+    const userContext: TenantContext = {
+      userId: result.user.id,
+      organizationIds: [org.id],
+    };
     const [staff, party] = await Promise.all([
-      this.memberships.findByOrgAndUser(ctx, org.id, result.user.id),
-      this.parties.findByOrgAndUser(ctx, org.id, result.user.id),
+      this.memberships.findByOrgAndUser(userContext, org.id, result.user.id),
+      this.parties.findByOrgAndUser(userContext, org.id, result.user.id),
     ]);
     const isStaff = staff !== null;
     const isCustomer = party !== null;

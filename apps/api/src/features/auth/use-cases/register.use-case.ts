@@ -9,7 +9,7 @@
  *   - `../users/users.service.ts` (update — réutilisé pour l'INSERT ?)
  *     → non : on utilise `UsersRepository.create` (à ajouter) OU on
  *       passe par `UsersRepository` directement
- *   - `../user-consents/user-consents.service.ts` (recordConsent)
+ *   - `../consents/consents.service.ts` (recordConsent)
  *   - `../verification-challenges/verification-challenges.service.ts`
  *     (createForDelivery)
  *   - `../../../auth/password.service.ts` (validate, hash)
@@ -55,7 +55,7 @@ import {
 import { PasswordService } from '../../../auth/password.service';
 import { AuthLinkWatchService } from '../auth-link-watch.service';
 import type { TenantContext } from '../../../database/tenant-context';
-import { UserConsentsService } from '../user-consents/user-consents.service';
+import { UserConsentsService } from '../consents/consents.service';
 import { UsersRepository, type UserRow } from '../users/users.repository';
 import { VerificationChallengesService } from '../verification-challenges/verification-challenges.service';
 import { RegisterBody } from '../auth.dto';

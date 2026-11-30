@@ -9,12 +9,12 @@
  *
  *   2. **`scanning`** — le facteur a été créé côté backend (`POST
  *      /v1/me/mfa/factors` a réussi), on a `{ factorId, secret,
- *      otpauthUrl, qrCodeUrl? }`. Affiche `<MfaEnrollForm>` avec le
+ *      otpauthUri, recoveryCodes }`. Affiche `<MfaEnrollForm>` avec le
  *      QR + le champ OTP. Sur submit → `useMfaConfirm.mutate({
  *      factorId, code })`.
  *
  *   3. **`done`** — le facteur est confirmé. Affiche les codes de
- *      secours (one-time, retournés par `useMfaConfirm.onSuccess`).
+ *      secours (one-time, retournés par `useMfaEnroll.onSuccess`).
  *      **L'utilisateur DOIT les sauvegarder maintenant** — ils ne
  *      seront PLUS jamais affichés (hashed en DB, régénérables
  *      uniquement par `POST /v1/me/mfa/recovery-codes`).
@@ -48,12 +48,10 @@
  *    l'ID (c'est un UUID backend). Le flow le garde en state
  *    (`enrollData.factorId`) et l'injecte dans `confirm.mutate()`.
  *
- * ⚠️ **`recoveryCodes` — one-time display** — affichés en étape
- *    `done`. Set par `useMfaConfirm.onSuccess` (le backend génère
- *    les codes APRÈS confirmation du TOTP — pas à la création du
- *    facteur pending). Passés en prop à `<RecoveryCodesDisplay>`
- *    inline. L'utilisateur doit les copier/sauvegarder AVANT de
- *    quitter.
+ * ⚠️ **`recoveryCodes` — one-time display** — reçus de
+ *    `useMfaEnroll.onSuccess`, gardés en mémoire locale et affichés
+ *    en étape `done` après confirmation du facteur. L'utilisateur
+ *    doit les copier/sauvegarder avant de quitter.
  *
  * ⚠️ **`error` reset à chaque transition** — `setError(null)` avant
  *    chaque transition (enroll, confirm). Évite qu'un ancien
@@ -131,10 +129,8 @@ type EnrollStep = 'intro' | 'scanning' | 'done';
  * ⚠️ **`factorId`** — UUID backend, jamais exposé au form. Le flow
  *    le garde en state et l'injecte dans `useMfaConfirm.mutate()`.
  *
- * ⚠️ **Pas de `recoveryCodes` ici** — les codes de secours sont
- *    générés à la CONFIRMATION (pas à la création du facteur
- *    pending). Ils vivent dans un state séparé (`recoveryCodes`),
- *    set par `useMfaConfirm.onSuccess`.
+ * ⚠️ **Pas de `recoveryCodes` ici** — ils sont conservés dans le state
+ *    séparé `recoveryCodes`, défini par `useMfaEnroll.onSuccess`.
  */
 interface EnrollData {
   /** UUID du facteur TOTP créé (pending confirmation). */
@@ -187,9 +183,8 @@ export function MfaEnrollFlow({ optional = false, returnTo = '/' }: MfaEnrollFlo
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Enrôlement — crée un facteur TOTP en `pending`. Retourne
-   * `{ factorId, secret, otpauthUrl, qrCodeUrl? }`. Les recovery codes
-   * ne sont PAS retournés ici (ils le seront à `confirm`).
+   * Enrôlement — crée un facteur TOTP en `pending`. Retourne le secret,
+   * l'URI otpauth et les codes de secours one-time.
    */
   const enroll = useMfaEnroll({
     onSuccess: (data) => {
@@ -198,6 +193,7 @@ export function MfaEnrollFlow({ optional = false, returnTo = '/' }: MfaEnrollFlo
         secret: data.secret,
         otpauthUrl: data.otpauthUri,
       });
+      setRecoveryCodes(data.recoveryCodes);
       setError(null);
       setStep('scanning');
     },
@@ -208,16 +204,11 @@ export function MfaEnrollFlow({ optional = false, returnTo = '/' }: MfaEnrollFlo
   });
 
   /**
-   * Confirmation — valide le code TOTP saisi. Retourne les recovery
-   * codes (one-time). Sur succès → `step='done'`.
-   *
-   * ⚠️ **`setRecoveryCodes` ici** — les codes sont générés par le
-   *    backend à la CONFIRMATION du TOTP (pas à la création du
-   *    facteur pending). Cohérent avec le JSDoc en-tête.
+   * Confirmation — valide le code TOTP saisi. Sur succès →
+   * `step='done'`, où les codes reçus à l'enrôlement sont affichés.
    */
   const confirm = useMfaConfirm({
-    onSuccess: (data) => {
-      setRecoveryCodes(data.recoveryCodes);
+    onSuccess: () => {
       setError(null);
       setStep('done');
     },

@@ -4,14 +4,17 @@
  * localisé, bouton retry optionnel et identifiant de corrélation pour
  * le support.
  *
- * **3 variantes de taille** :
+ * **4 variantes de taille** :
  *
- *   1. **`variant="compact"`** — petit, dans une colonne étroite / dialog.
+ *   1. **`variant="inline"`** — bannière compacte, dismissible, pour les
+ *      erreurs de requête dans une page qui contient un tableau.
  *
- *   2. **`variant="default"`** (défaut) — taille standard pour une page
+ *   2. **`variant="compact"`** — petit, dans une colonne étroite / dialog.
+ *
+ *   3. **`variant="default"`** (défaut) — taille standard pour une page
  *      de liste, un onglet, un panneau.
  *
- *   3. **`variant="hero"`** — grande taille pour les pages d'erreur
+ *   4. **`variant="hero"`** — grande taille pour les pages d'erreur
  *      pleine page (`app/error.tsx`, `app/[locale]/(app)/error.tsx`).
  *
  * ⚠️ **Accepte 4 formes d'erreur** — l'API est volontairement souple :
@@ -27,9 +30,14 @@
  *
  * ⚠️ **`correlationId` — support** — si l'erreur est un problem-details
  *    avec `correlationId` (backend `ProblemDetailsFilter`), on
- *    l'affiche dans un `<details>` masquable avec un bouton copier.
- *    Le message invite l'utilisateur à le communiquer au support.
+ *    l'affiche dans un `<details>` replié avec un bouton copier et on
+ *    propose un lien vers le formulaire de support avec la référence
+ *    préremplie.
  *    Ne PAS l'afficher en permanence — surcharge visuelle.
+ *
+ * ⚠️ **`stack` — développement uniquement** — les traces renvoyées dans
+ *    `ProblemDetail.stack` sont affichées dans les détails techniques
+ *    uniquement hors production; elles ne sont jamais rendues en production.
  *
  * ⚠️ **`onRetry` — gère son propre pending** — le caller passe une
  *    callback async et un booléen `isPending`. Le bouton affiche un
@@ -53,12 +61,16 @@
  *    s'est mal passé (couleur destructive, icône alerte). `EmptyState`
  *    = rien à afficher (couleur muted, icône neutre). Ne PAS mélanger.
  *
+ * ⚠️ **Variante `inline`** — bannière compacte destinée aux erreurs
+ *    récupérables dans les pages de ressources; propose une action de
+ *    réessai, la fermeture de l'alerte et les détails de corrélation repliés.
+ *
  * Dépend de :
  *   - `@/lib/api/errors` (`toApiError`, `getErrorMessage`,
  *     `getErrorCorrelationId`, `isApiError`, `ApiError`)
  *   - `@workspace/ui/components/button` (`Button`)
  *   - `@hugeicons/react` (`HugeiconsIcon`) + `@hugeicons/core-free-icons`
- *     (`Alert02Icon`, `Loading03Icon`, `RefreshIcon`, `Copy01Icon`)
+ *     (`Alert02Icon`, `CancelCircleIcon`, `Loading03Icon`, `RefreshIcon`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
@@ -75,7 +87,13 @@
 
 'use client';
 
-import { Alert02Icon, Loading03Icon, RefreshIcon } from '@hugeicons/core-free-icons';
+import {
+  Alert02Icon,
+  CancelCircleIcon,
+  Loading03Icon,
+  Mail01Icon,
+  RefreshIcon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -83,11 +101,12 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
 
+import { Link } from '@/i18n/navigation';
 import {
   getErrorMessage,
-  getErrorCorrelationId,
   getHttpErrorMessageKey,
   isApiError,
+  isNextControlFlowError,
   toApiError,
 } from '@/lib/api/errors';
 
@@ -98,9 +117,9 @@ import { CopyButton } from './copy-button';
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Variante de taille de l'état d'erreur.
+ * Variante de présentation de l'état d'erreur.
  */
-export type ErrorStateVariant = 'compact' | 'default' | 'hero';
+export type ErrorStateVariant = 'compact' | 'default' | 'hero' | 'inline';
 
 /**
  * Forme d'erreur acceptée — 4 variantes.
@@ -134,7 +153,7 @@ export interface ErrorStateProps {
   showCorrelationId?: boolean;
   /** Nœud action secondaire (lien support, etc.). */
   action?: React.ReactNode;
-  /** Variante de taille (défaut `'default'`). */
+  /** Variante de présentation (défaut `'default'`; `inline` est compacte et fermable). */
   variant?: ErrorStateVariant;
   /** Classe CSS additionnelle. */
   className?: string;
@@ -165,6 +184,15 @@ const VARIANT_STYLES: Record<
     title: 'text-sm font-semibold',
     description: 'text-xs',
     gap: 'gap-2',
+  },
+  inline: {
+    container:
+      'w-full max-w-none flex-row items-start rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-left',
+    icon: 'size-8 shrink-0',
+    iconSize: 'size-4',
+    title: 'text-sm font-semibold',
+    description: 'text-xs',
+    gap: 'gap-3',
   },
   default: {
     container: 'py-12 px-6',
@@ -308,17 +336,38 @@ export function ErrorState({
   variant = 'default',
   className,
 }: ErrorStateProps) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [dismissedError, setDismissedError] = useState<{ error: ErrorStateError } | null>(null);
   const apiErrorsT = useTranslations('apiErrors');
+  const supportT = useTranslations('common.backendUnavailable');
+  const tablesT = useTranslations('tables');
   const info = extractErrorInfo(error);
   const styles = VARIANT_STYLES[variant];
+  const developmentStack =
+    process.env.NODE_ENV === 'production'
+      ? undefined
+      : isApiError(error)
+        ? error.problem.stack
+        : error instanceof Error
+          ? error.stack
+          : undefined;
 
-  const httpErrorKey = getHttpErrorMessageKey(error);
+  const messageError = isApiError(error)
+    ? error
+    : error instanceof Error && !isNextControlFlowError(error)
+      ? toApiError(error)
+      : error;
+  const httpErrorKey = getHttpErrorMessageKey(messageError);
   const finalTitle = titleOverride ?? (httpErrorKey ? apiErrorsT(httpErrorKey) : info.title);
   const finalDescription = descriptionOverride ?? (httpErrorKey ? undefined : info.description);
   const finalCorrelationId = info.correlationId;
+  const supportHref = finalCorrelationId
+    ? `/support?reference=${encodeURIComponent(finalCorrelationId)}#contact`
+    : undefined;
 
-  const showDetails = showCorrelationId && finalCorrelationId;
+  const showDetails =
+    (showCorrelationId && Boolean(finalCorrelationId)) || Boolean(developmentStack);
+
+  if (variant === 'inline' && dismissedError?.error === error) return null;
 
   return (
     <div
@@ -328,6 +377,7 @@ export function ErrorState({
         'mx-auto flex max-w-md flex-col items-center text-center',
         styles.gap,
         styles.container,
+        variant === 'inline' && 'mx-0',
         className,
       )}
     >
@@ -343,21 +393,52 @@ export function ErrorState({
       </div>
 
       {/* Titre + description */}
-      <div className="space-y-1">
+      <div className={cn('min-w-0 space-y-1', variant === 'inline' && 'flex-1')}>
         <h2 className={cn('text-destructive', styles.title)}>{finalTitle}</h2>
         {finalDescription && (
           <p className={cn('text-muted-foreground', styles.description)}>{finalDescription}</p>
         )}
+        {showDetails && (
+          <details className={cn('text-left', variant === 'inline' ? 'mt-1' : 'mt-2')}>
+            <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">
+              {apiErrorsT('technicalDetails')}
+            </summary>
+            {showCorrelationId && finalCorrelationId && (
+              <>
+                <div className="bg-muted mt-2 flex items-center gap-2 rounded-md p-2">
+                  <code className="flex-1 truncate font-mono text-xs">{finalCorrelationId}</code>
+                  <CopyButton value={finalCorrelationId} variant="ghost" size="icon-xs" />
+                </div>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {apiErrorsT('correlationHint')}
+                </p>
+              </>
+            )}
+            {developmentStack && (
+              <div className="mt-3 space-y-1">
+                <p className="text-muted-foreground text-xs">{apiErrorsT('stackTrace')}</p>
+                <pre className="bg-muted max-h-72 overflow-auto whitespace-pre-wrap rounded-md p-3 text-left font-mono text-xs">
+                  {developmentStack}
+                </pre>
+              </div>
+            )}
+          </details>
+        )}
       </div>
 
       {/* Retry + action */}
-      <div className="flex flex-col items-center gap-2">
+      <div
+        className={cn(
+          'flex flex-col items-center gap-2',
+          variant === 'inline' && 'shrink-0 flex-row gap-1',
+        )}
+      >
         {retryable && onRetry && (
           <Button
             onClick={onRetry}
             disabled={isPending}
             variant="default"
-            size={variant === 'compact' ? 'sm' : 'default'}
+            size={variant === 'compact' || variant === 'inline' ? 'sm' : 'default'}
           >
             {isPending ? (
               <HugeiconsIcon
@@ -372,27 +453,30 @@ export function ErrorState({
           </Button>
         )}
         {action}
+        {supportHref && (
+          <Button
+            variant="outline"
+            size={variant === 'compact' || variant === 'inline' ? 'sm' : 'default'}
+            nativeButton={false}
+            render={<Link href={supportHref} />}
+          >
+            <HugeiconsIcon icon={Mail01Icon} className="size-4" aria-hidden="true" />
+            {supportT('contactSupport')}
+          </Button>
+        )}
+        {variant === 'inline' && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={tablesT('close')}
+            title={tablesT('close')}
+            onClick={() => setDismissedError({ error })}
+          >
+            <HugeiconsIcon icon={CancelCircleIcon} className="size-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
-
-      {/* CorrelationId (support) */}
-      {showDetails && (
-        <details
-          className="mt-2 text-left"
-          open={detailsOpen}
-          onToggle={(e) => setDetailsOpen((e.target as HTMLDetailsElement).open)}
-        >
-          <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">
-            Détails techniques pour le support
-          </summary>
-          <div className="bg-muted mt-2 flex items-center gap-2 rounded-md p-2">
-            <code className="flex-1 truncate font-mono text-xs">{finalCorrelationId}</code>
-            <CopyButton value={finalCorrelationId} variant="ghost" size="icon-xs" />
-          </div>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Communiquez cet identifiant au support pour retrouver l’erreur dans les logs serveur.
-          </p>
-        </details>
-      )}
     </div>
   );
 }

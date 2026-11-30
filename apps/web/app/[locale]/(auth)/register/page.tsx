@@ -1,6 +1,6 @@
 /**
  * Rôle : Page d'inscription **générique** (`/register`). Server
- * Component — vérifie la session, redirige si connecté, puis rend
+ * Component — rend
  * `<AuthSplitLayout variant="register">` contenant `<RegisterFlow>` +
  * `<OAuthFlow>`.
  *
@@ -27,8 +27,8 @@
  * ⚠️ **Pas de `<Suspense>`** — `searchParams` est une prop Server
  *    Component, résolue au rendu. Pas de `useSearchParams()` client.
  *
- * ⚠️ **Session déjà active → redirect** — avant même de lire
- *    `searchParams`.
+ * ⚠️ **Session déjà active** — détectée côté client après le rendu
+ *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
  * ⚠️ **Layout — 2 flows empilés** — `<RegisterFlow>` (form) +
  *    `<OAuthFlow>` (boutons providers), séparés par `space-y-8`
@@ -37,7 +37,7 @@
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- * - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ * - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -49,12 +49,10 @@
  */
 
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { RegisterFlow } from '@/features/auth/flows/register-flow';
 import { OAuthFlow } from '@/features/auth/flows/oauth-flow';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -66,8 +64,6 @@ import type { Locale } from '@/i18n/routing';
  * Props des fonctions Next.js de cette page.
  */
 interface PageProps {
-  /** `{ locale }` — segment `[locale]` de l'URL. */
-  params: Promise<{ locale: string }>;
   /** Query string de l'URL (`?oauth_error=`). */
   searchParams: Promise<{
     /** Code d'erreur OAuth retourné par le callback BFF. */
@@ -99,15 +95,8 @@ export async function generateMetadata({
 // PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
-export default async function RegisterPage({ params, searchParams }: PageProps) {
-  const { locale } = await params;
+export default async function RegisterPage({ searchParams }: PageProps) {
   const { oauth_error } = await searchParams;
-
-  // ── Session déjà active → redirect ────────────────────────────────
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
 
   // ── Rendu ─────────────────────────────────────────────────────────
   return (

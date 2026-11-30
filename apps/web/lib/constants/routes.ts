@@ -75,6 +75,8 @@
 export const authPaths = {
   /** Connexion générique (sans contexte org). */
   login: '/login',
+  /** Écran transitoire affiché après la suppression du layout authentifié. */
+  logout: '/logout',
   /** Connexion contextualisée par slug d'org. */
   loginByOrg: (slug: string) => `/login/${slug}`,
   /** Inscription générique. */
@@ -148,7 +150,7 @@ export const mePaths = {
   /** Facteurs MFA (TOTP enrôlement, recovery codes). */
   mfaFactors: '/me/mfa-factors',
   /** Consentements RGPD (historique append-only). */
-  userConsents: '/me/user-consents',
+  userConsents: '/me/consents',
   /** Notifications in-app (listing + mark-as-read). */
   notifications: '/me/notifications',
   /** Préférences notifications (canal × événement). */
@@ -204,7 +206,9 @@ export function orgPaths(organizationId: string) {
     // ── Dashboard ──────────────────────────────────────────────────────
     dashboard: `${base}/dashboard`,
     settings: `${base}/settings`,
-    marketplaceSettings: `${base}/settings/marketplace`,
+    roles: `${base}/settings/roles`,
+    rolePermissionsForRole: (roleId: string) =>
+      `${base}/settings/roles/${encodeURIComponent(roleId)}/permissions`,
 
     // ── Comptabilité ───────────────────────────────────────────────────
     accounting: `${base}/accounting`,
@@ -229,7 +233,7 @@ export function orgPaths(organizationId: string) {
     // ── Fiscalité ──────────────────────────────────────────────────────
     tax: `${base}/tax`,
     taxObligations: `${base}/tax/organization-obligations`,
-    taxCalculations: `${base}/tax/tax-calculations`,
+    taxCalculations: `${base}/tax/calculations`,
 
     // ── Paiements ──────────────────────────────────────────────────────
     payments: `${base}/payments`,
@@ -257,9 +261,10 @@ export function orgPaths(organizationId: string) {
     payrollRunNew: `${base}/payroll/payroll-runs/new`,
     payrollLines: `${base}/payroll/payroll-lines`,
 
-    // ── Intégrations ───────────────────────────────────────────────────
-    integrations: `${base}/integrations`,
-    integrationConnections: `${base}/integrations/connections`,
+    // ── Services externes (intégrations organisationnelles) ────────────
+    services: `${base}/services`,
+    servicePriorities: `${base}/services/priorities`,
+    serviceSubscriptions: `${base}/services/subscriptions`,
 
     // ── App Platform (add-ons) ─────────────────────────────────────────
     appPlatform: `${base}/app-platform`,
@@ -292,14 +297,6 @@ export function orgPaths(organizationId: string) {
       /** Création (`POST /categories`). */
       categoryNew: `${base}/marketplace/categories/new`,
 
-      // ── Attributs ─────────────────────────────────────────────────────
-      /** Liste des définitions (`GET /attribute-definitions`). */
-      attributeDefinitions: `${base}/marketplace/attribute-definitions`,
-      /** Détail + édition (`GET /:id`, `PATCH /:id`). */
-      attributeDefinitionDetail: (id: string) => `${base}/marketplace/attribute-definitions/${id}`,
-      /** Création (`POST /attribute-definitions`). */
-      attributeDefinitionNew: `${base}/marketplace/attribute-definitions/new`,
-
       // ── Types de produits (référentiel GLOBAL, read-only) ─────────────
       /** Liste (`GET /product-types` — `@Public()`). */
       productTypes: `${base}/marketplace/product-types`,
@@ -323,6 +320,33 @@ export function orgPaths(organizationId: string) {
 // ADMIN — pages administrateur GUC (`[locale]/(app)/admin/*`)
 // ════════════════════════════════════════════════════════════════════════════
 
+/** Ressources pouvant être consultées dans le contexte d'un compte utilisateur. */
+export const ADMIN_USER_SCOPED_RESOURCES = [
+  'permissions',
+  'sessions',
+  'consents',
+  'devices',
+  'mfa-factors',
+  'oauth-identities',
+] as const;
+
+/** Ressource d'administration scoppée à un compte utilisateur. */
+export type AdminUserScopedResource = (typeof ADMIN_USER_SCOPED_RESOURCES)[number];
+
+/** Routes organisationnelles disposant déjà d'une lecture plateforme. */
+export const ADMIN_ORGANIZATION_SCOPED_RESOURCES = [
+  'verifications',
+  'identifiers',
+  'memberships',
+  'invitations',
+  'fiscal-years',
+  'roles',
+  'grants',
+] as const;
+
+/** Ressource d'administration scoppée à une organisation précise. */
+export type AdminOrganizationScopedResource = (typeof ADMIN_ORGANIZATION_SCOPED_RESOURCES)[number];
+
 /**
  * Routes du groupe `[locale]/(app)/admin/*` — outils réservés aux
  * utilisateurs disposant d'un rôle plateforme actif.
@@ -333,54 +357,91 @@ export const adminPaths = {
   /** Organisations (listing, curation marketplace). */
   organizations: '/admin/organizations',
   organizationDetail: (id: string) => `/admin/organizations/${id}`,
-  /** Utilisateurs (listing, statut, anonymisation). */
+  /** Route d'une ressource associée à une organisation précise. */
+  organizationResourceForOrganization: (id: string, resource: AdminOrganizationScopedResource) =>
+    `/admin/organizations/${encodeURIComponent(id)}/${resource}`,
+  organizationRolePermissionsForRole: (organizationId: string, roleId: string) =>
+    `/admin/organizations/${encodeURIComponent(organizationId)}/roles/${encodeURIComponent(roleId)}/permissions`,
+  /** Utilisateurs (liste et overlays de consultation, statut, anonymisation). */
   users: '/admin/users',
-  userDetail: (id: string) => `/admin/users/${id}`,
-  userSessions: '/admin/user-sessions',
-  userConsents: '/admin/user-consents',
-  /** Référentiels. */
-  reference: '/admin/reference',
+  /** Racine des vues d'administration scoppées à un compte. */
+  userScope: (id: string) => `/admin/users/${id}`,
+  userScopeRoot: '/admin/user',
+  /** Route d'une ressource associée à un compte précis. */
+  userResourceForUser: (id: string, resource: AdminUserScopedResource) =>
+    `/admin/users/${id}/${resource}`,
+  /** Permissions effectives agrégées pour un compte précis. */
+  userPermissionsForUser: (id: string) => `/admin/users/${id}/permissions`,
+  /** Sessions associées à un compte précis. */
+  userSessionsForUser: (id: string) => `/admin/users/${id}/sessions`,
+  /** Consentements associés à un compte précis. */
+  userConsentsForUser: (id: string) => `/admin/users/${id}/consents`,
+  /** Appareils associés à un compte précis. */
+  userDevicesForUser: (id: string) => `/admin/users/${id}/devices`,
+  /** Facteurs MFA associés à un compte précis. */
+  userMfaFactorsForUser: (id: string) => `/admin/users/${id}/mfa-factors`,
+  /** Identités OAuth associées à un compte précis. */
+  userOAuthIdentitiesForUser: (id: string) => `/admin/users/${id}/oauth-identities`,
+  /** Préfixe technique des routes de référentiels (pas une page d’accueil). */
+  referenceBase: '/admin/reference',
   referenceCountries: '/admin/reference/countries',
+  referenceTaxAuthoritiesForCountry: (countryCode: string) =>
+    `/admin/reference/countries/${encodeURIComponent(countryCode)}/tax-authorities`,
+  referenceIdentifierSchemesForCountry: (countryCode: string) =>
+    `/admin/reference/countries/${encodeURIComponent(countryCode)}/identifier-schemes`,
   referenceCurrencies: '/admin/reference/currencies',
+  referenceExchangeRatesForCurrency: (currencyCode: string, side: 'base' | 'quote') =>
+    `/admin/reference/currencies/${encodeURIComponent(currencyCode)}/exchange-rates/${side}`,
   referenceLocales: '/admin/reference/locales',
-  referenceLocalesNew: '/admin/reference/locales/new',
-  referenceLocalesDetail: (id: string) => `/admin/reference/locales/${id}`,
   referenceExchangeRates: '/admin/reference/exchange-rates',
-  referenceExchangeRatesNew: '/admin/reference/exchange-rates/new',
-  referenceExchangeRatesDetail: (id: string) => `/admin/reference/exchange-rates/${id}`,
   referenceIdentifierSchemes: '/admin/reference/identifier-schemes',
   referenceTaxAuthorities: '/admin/reference/tax-authorities',
-  referenceTaxCentres: '/admin/reference/tax-centres',
-  referenceTaxCentresNew: '/admin/reference/tax-centres/new',
-  referenceTaxCentresDetail: (id: string) => `/admin/reference/tax-centres/${id}`,
-  /** Access control (permissions, rôles, platform_role_assignments). */
-  accessControl: '/admin/access-control',
-  permissions: '/admin/access-control/permissions',
-  permissionNew: '/admin/access-control/permissions/new',
-  permissionDetail: (id: string) => `/admin/access-control/permissions/${id}`,
-  roles: '/admin/access-control/roles',
-  rolePermissions: '/admin/access-control/role-permissions',
-  platformRoleAssignments: '/admin/access-control/platform-role-assignments',
-  platformRoleAssignmentNew: '/admin/access-control/platform-role-assignments/new',
-  platformRoleAssignmentDetail: (id: string) =>
-    `/admin/access-control/platform-role-assignments/${id}`,
+  /** Liste des centres sous l’UUID de leur administration parente. */
+  referenceTaxCentresForAuthority: (authorityId: string) =>
+    `/admin/reference/tax-authorities/${encodeURIComponent(authorityId)}/tax-centres`,
+  referenceTaxCentreDetail: (authorityId: string, centreId: string) =>
+    `/admin/reference/tax-authorities/${encodeURIComponent(authorityId)}/tax-centres/${encodeURIComponent(centreId)}`,
+  /** Contrôle d’accès (rôles, catalogue de permissions et grants). */
+  permissions: '/admin/access/permissions',
+  roles: '/admin/access/roles',
+  rolePermissionsForRole: (roleId: string) =>
+    `/admin/access/roles/${encodeURIComponent(roleId)}/permissions`,
+  grants: '/admin/access/grants',
   /** Support (tickets masqués via `v_support_tickets_masked`). */
-  support: '/admin/support',
-  supportTickets: '/admin/support/support-tickets',
-  supportTicketMessages: '/admin/support/support-ticket-messages',
+  supportTickets: '/admin/support/tickets',
+  supportTicketMessages: '/admin/support/messages',
+  /** Référentiels globaux du catalogue marketplace. */
+  marketplace: '/admin/marketplace',
+  marketplaceCategories: '/admin/marketplace/categories',
+  marketplaceProductTypes: '/admin/marketplace/product-types',
   /** Audit, anomalies, conformité. */
-  compliance: '/admin/compliance',
   auditEvents: '/admin/compliance/audit-events',
   retentionPolicies: '/admin/compliance/retention-policies',
-  /** Intégrations plateforme (providers, connections, routes). */
+  /** Intégrations plateforme. Les ressources enfants gardent les identifiants de leurs parents. */
   integrations: '/admin/integrations',
-  integrationProviders: '/admin/integrations/integration-providers',
-  integrationCapabilityTypes: '/admin/integrations/integration-capability-types',
+  integrationProviders: '/admin/integrations/providers',
+  integrationProviderConnections: (providerId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections`,
+  integrationConnectionCapabilities: (providerId: string, connectionId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/capabilities`,
+  integrationCapabilityHealth: (providerId: string, connectionId: string, capabilityId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/capabilities/${encodeURIComponent(capabilityId)}/health`,
+  integrationConnectionExchanges: (providerId: string, connectionId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/exchanges`,
+  integrationConnectionInboundEvents: (providerId: string, connectionId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/inbound-events`,
+  integrationProviderPlans: (providerId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/plans`,
+  integrationConnections: '/admin/integrations/connections',
+  integrationCapabilities: '/admin/integrations/capabilities',
+  integrationHealth: '/admin/integrations/health',
+  integrationExchanges: '/admin/integrations/exchanges',
+  integrationInboundEvents: '/admin/integrations/inbound-events',
+  integrationPlans: '/admin/integrations/plans',
+  integrationCapabilityTypes: '/admin/integrations/capability-types',
   /** Notifications plateforme (templates, deliveries). */
-  notifications: '/admin/notifications',
   messageTemplates: '/admin/notifications/message-templates',
   /** App Platform (apps, installations, webhooks). */
-  appPlatform: '/admin/app-platform',
   appListings: '/admin/app-platform/app-listings',
   extensionPoints: '/admin/app-platform/extension-points',
   appPlans: '/admin/app-platform/app-plans',
@@ -389,20 +450,202 @@ export const adminPaths = {
   apiScopes: '/admin/app-platform/api-scopes',
   webhookTopics: '/admin/app-platform/webhook-topics',
   apiRateLimitPolicies: '/admin/app-platform/api-rate-limit-policies',
-  /** Comptabilité plateforme (audit entrées, plans). */
-  ledger: '/admin/ledger',
-  accountPlans: '/admin/ledger/account-plans',
+  /** Ressources comptables administrées par la plateforme. */
+  accounting: '/admin/accounting',
+  accountPlans: '/admin/accounting/plans',
+  accountPlanDetail: (id: string) => overlayPath('/admin/accounting/plans', { mode: 'view', id }),
+  accountingCategories: '/admin/accounting/categories',
   /** Paiements plateforme (providers, attempts). */
-  payments: '/admin/payments',
-  paymentProviders: '/admin/payments/payment-providers',
+  paymentProviders: '/admin/payments/providers',
+  /** Marketplace plateforme (référentiels globaux et curation). */
+  adminMarketplaceCategories: '/admin/marketplace/categories',
+  adminMarketplaceProductTypes: '/admin/marketplace/product-types',
+  adminMarketplaceAttributes: '/admin/marketplace/attributes',
+  adminMarketplaceSuggestions: '/admin/marketplace/suggestions',
   /** Fiscalité plateforme (rules, rule sets). */
-  tax: '/admin/tax',
-  taxRules: '/admin/tax/tax-rules',
-  taxRegimes: '/admin/tax/tax-regimes',
-  taxRuleSets: '/admin/tax/tax-rule-sets',
-  taxObligationTypes: '/admin/tax/tax-obligation-types',
-  taxRuleTestCases: '/admin/tax/tax-rule-test-cases',
+  taxRules: '/admin/tax/rules',
+  taxRegimes: '/admin/tax/regimes',
+  taxRuleSets: '/admin/tax/rule-sets',
+  taxObligationTypes: '/admin/tax/obligation-types',
+  taxRuleTestCases: '/admin/tax/rule-test-cases',
 } as const;
+
+// ════════════════════════════════════════════════════════════════════════════
+// OVERLAY — URL builders
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Cible d'ouverture d'un overlay de ressource.
+ *
+ *   - `{ mode: 'create' }` → `?create`
+ *   - `{ mode: 'view', id }` → `?view=<id>`
+ *   - `{ mode: 'edit', id }` → `?edit=<id>`
+ *   - `{ mode: 'edit', id, formView: 'status' }` → `?edit=<id>&form=status`
+ */
+export type OverlayTarget =
+  | { mode: 'create'; parentId?: string }
+  | { mode: 'view'; id: string }
+  | { mode: 'edit'; id: string; formView?: string }
+  | {
+      mode: 'foreign-view';
+      resource: string;
+      id: string;
+      parentId?: string;
+    }
+  | { mode: 'foreign-create'; resource: string; parentId?: string }
+  | {
+      mode: 'foreign-edit';
+      resource: string;
+      id: string;
+      parentId?: string;
+      formView?: string;
+    };
+
+const FOREIGN_OVERLAY_RESOURCES: Record<string, string> = {
+  '/admin/access/grants': 'access.grants',
+  '/admin/access/permissions': 'access.permissions',
+  '/admin/access/roles': 'access.roles',
+  '/admin/accounting/categories': 'accounting.categories',
+  '/admin/accounting/plans': 'accounting.plans',
+  '/admin/organizations': 'organizations.organizations',
+  '/admin/reference/countries': 'reference.countries',
+  '/admin/reference/currencies': 'reference.currencies',
+  '/admin/reference/exchange-rates': 'reference.exchange-rates',
+  '/admin/reference/identifier-schemes': 'reference.identifier-schemes',
+  '/admin/reference/locales': 'reference.locales',
+  '/admin/reference/tax-authorities': 'reference.tax-authorities',
+  '/admin/users': 'auth.users',
+};
+
+/**
+ * Construit l'URL d'ouverture d'un overlay.
+ *
+ * @param resourcePath — chemin de base locale-free (ex. `adminPaths.referenceCountries`).
+ * @param target       — cible (create / view / edit).
+ * Les ressources du registre transversal restent sur la route courante.
+ * Les autres conservent la navigation historique vers leur route dédiée.
+ *
+ * @example
+ *   overlayPath(adminPaths.referenceCountries, { mode: 'view', id: 'CM' })
+ *   // → '?ref=reference.countries&view=CM'
+ *
+ *   overlayPath(adminPaths.referenceCountries, { mode: 'create' })
+ *   // → '?ref=reference.countries&create='
+ */
+export function overlayPath(resourcePath: string, target: OverlayTarget): string {
+  if (target.mode === 'foreign-create') {
+    return resourceOverlayPath(target.resource, { mode: 'create', parentId: target.parentId });
+  }
+  if (target.mode === 'foreign-view') {
+    return resourceOverlayPath(target.resource, {
+      mode: 'view',
+      id: target.id,
+      parentId: target.parentId,
+    });
+  }
+  if (target.mode === 'foreign-edit') {
+    return resourceOverlayPath(target.resource, {
+      mode: 'edit',
+      id: target.id,
+      parentId: target.parentId,
+      formView: target.formView,
+    });
+  }
+  const foreignResource = FOREIGN_OVERLAY_RESOURCES[resourcePath];
+  if (foreignResource) return resourceOverlayPath(foreignResource, target);
+
+  if (target.mode === 'create') {
+    const query = new URLSearchParams({ create: '' });
+    if (target.parentId) query.set('parentId', target.parentId);
+    return `${resourcePath}?${query.toString()}`;
+  }
+  const query = new URLSearchParams({ [target.mode]: target.id });
+  if (target.mode === 'edit' && target.formView) {
+    query.set('form', target.formView);
+  }
+  return `${resourcePath}?${query.toString()}`;
+}
+
+/**
+ * Construit une cible d'overlay qualifiée sans changer la route courante.
+ *
+ * Le marqueur `ref` permet au registre global de résoudre une
+ * ressource d'une autre feature; `overlayParent` conserve son contexte
+ * lorsqu'elle est scoppée à un parent.
+ */
+export function resourceOverlayPath(
+  resource: string,
+  target:
+    | { mode: 'view' | 'edit'; id: string; parentId?: string; formView?: string }
+    | { mode: 'create'; parentId?: string },
+  parentId = target.parentId,
+): string {
+  const query = new URLSearchParams({ ref: resource });
+  if (target.mode === 'create') {
+    query.set('create', '');
+  } else {
+    query.set(target.mode, target.id);
+    if (target.mode === 'edit' && target.formView) {
+      query.set('form', target.formView);
+    }
+  }
+  if (parentId) query.set('overlayParent', parentId);
+  return `?${query.toString()}`;
+}
+
+/**
+ * Change l'état de l'overlay sans relancer la navigation Next.js de la page.
+ * La route et les autres paramètres restent inchangés.
+ */
+export function setOverlayTarget(target: OverlayTarget | null, replace = false): void {
+  if (typeof window === 'undefined') return;
+
+  const url = new URL(window.location.href);
+  url.searchParams.delete('view');
+  url.searchParams.delete('edit');
+  url.searchParams.delete('create');
+  url.searchParams.delete('form');
+  url.searchParams.delete('ref');
+  url.searchParams.delete('overlayParent');
+  url.searchParams.delete('parentId');
+
+  if (target?.mode === 'create') {
+    url.searchParams.set('create', '');
+    if (target.parentId) url.searchParams.set('parentId', target.parentId);
+  } else if (
+    target?.mode === 'foreign-create' ||
+    target?.mode === 'foreign-view' ||
+    target?.mode === 'foreign-edit'
+  ) {
+    const foreignTarget =
+      target.mode === 'foreign-create'
+        ? { mode: 'create' as const, parentId: target.parentId }
+        : target.mode === 'foreign-view'
+          ? { mode: 'view' as const, id: target.id, parentId: target.parentId }
+          : {
+              mode: 'edit' as const,
+              id: target.id,
+              parentId: target.parentId,
+              formView: target.formView,
+            };
+    const foreignQuery = new URLSearchParams(
+      resourceOverlayPath(target.resource, foreignTarget).slice(1),
+    );
+    foreignQuery.forEach((value, key) => url.searchParams.set(key, value));
+  } else if (target) {
+    url.searchParams.set(target.mode, target.id);
+    if (target.mode === 'edit' && target.formView) {
+      url.searchParams.set('form', target.formView);
+    }
+  }
+
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  if (replace) {
+    window.history.replaceState(null, '', nextUrl);
+  } else {
+    window.history.pushState(null, '', nextUrl);
+  }
+}
 
 export type AdminPath = (typeof adminPaths)[keyof typeof adminPaths];
 

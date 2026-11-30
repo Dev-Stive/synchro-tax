@@ -1,6 +1,6 @@
 /**
  * Rôle : Page « Mot de passe oublié » (`/password/forgot`). Server
- * Component — vérifie la session, redirige si connecté, rend
+ * Component — rend
  * `<ForgotPasswordFlow>` DANS `<AuthSplitLayout variant="forgot">`.
  *
  * **Metadata** — générée par `generateAuthMetadata({ locale, page:
@@ -9,18 +9,16 @@
  *   - `description` — lue depuis `auth.forgotPassword.metadata.description`
  *   - `robots: { index: false }` — pas d'indexation SEO
  *
- * ⚠️ **Session déjà active → redirect `/{locale}`** — un utilisateur
- *    connecté qui arrive sur `/password/forgot` (via lien email
- *    périmé, retour arrière) n'a rien à faire ici. Il connaît son
- *    mot de passe. Redirect propre évite la confusion.
+ * ⚠️ **Session déjà active** — détectée côté client après le rendu
+ *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
  * ⚠️ **Back button `← Retour`** — `backHref="/login"` fourni au
  *    split → l'utilisateur peut revenir au login s'il se souvient
  *    finalement de son mot de passe.
  *
- * ⚠️ **Aucun lookup d'organisation** — le reset password est
- *    global à l'utilisateur (pas org-scoped). Pas de branding org
- *    dans le header, pas de `?org=` à lire.
+ * ⚠️ **`?org=` optionnel** — le reset password reste global au
+ *    compte, mais un slug présent active le branding, préserve le
+ *    retour vers `/login/<slug>` et accompagne les autres étapes.
  *
  * ⚠️ **Pas de `<Suspense>`** — la page ne lit AUCUN `searchParams`
  *    (l'URL `/password/forgot` n'a pas de query à parser). Le flow
@@ -37,7 +35,7 @@
  * Dépend de :
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
- * - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ * - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -50,11 +48,10 @@
  */
 
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { ForgotPasswordFlow } from '@/features/auth/flows/forgot-password-flow';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
+import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -68,6 +65,8 @@ import type { Locale } from '@/i18n/routing';
 interface PageProps {
   /** `{ locale }` — segment `[locale]` de l'URL. */
   params: Promise<{ locale: string }>;
+  /** Slug de portail transmis depuis un login organisationnel. */
+  searchParams: Promise<{ org?: string }>;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -94,19 +93,24 @@ export async function generateMetadata({
 // PAGE
 // ════════════════════════════════════════════════════════════════════════════
 
-export default async function ForgotPasswordPage({ params }: PageProps) {
+export default async function ForgotPasswordPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  const { org } = await searchParams;
 
-  // ── Session déjà active → redirect (pas de reset nécessaire) ─────
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
+  const { organization, unavailable } = org
+    ? await getAuthOrganizationLookup(org, locale as Locale)
+    : { organization: null, unavailable: false };
 
   // ── Rendu ─────────────────────────────────────────────────────────
   return (
-    <AuthSplitLayout variant="forgot" backHref="/login">
-      <ForgotPasswordFlow />
+    <AuthSplitLayout
+      variant="forgot"
+      organization={organization ?? undefined}
+      organizationSlug={org}
+      backendUnavailable={unavailable}
+      backHref="/login"
+    >
+      <ForgotPasswordFlow organization={organization ?? undefined} />
     </AuthSplitLayout>
   );
 }

@@ -121,6 +121,12 @@ export interface MfaChallengeVariables {
  */
 export interface UseMfaChallengeOptions {
   /**
+   * Slug du portail initiateur du challenge, préservé en cas d'échec MFA
+   * définitif pour renvoyer l'utilisateur au bon écran de connexion.
+   */
+  organizationSlug?: string;
+
+  /**
    * Appelé quand le code TOTP/recovery est faux (401
    * `auth.mfa_invalid`) — l'utilisateur PEUT réessayer avec le même
    * challenge token tant que < 5 essais.
@@ -148,7 +154,7 @@ export interface UseMfaChallengeOptions {
 /**
  * Hook MFA challenge — finalise le login après le 401 `auth.mfa_required`.
  *
- * @param options - `{ onInvalidCode?, onSuccess? }`. Optionnel.
+ * @param options - Callbacks et contexte de portail facultatifs.
  * @returns `useMutation<MfaChallengeResponse, Error, MfaChallengeVariables>`.
  *
  * @example Page MFA minimale
@@ -304,7 +310,11 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
           code,
           getErrorMessage(err),
         );
-        router.push('/login');
+        router.push(
+          options.organizationSlug
+            ? `/login/${encodeURIComponent(options.organizationSlug)}`
+            : '/login',
+        );
         return;
       }
 

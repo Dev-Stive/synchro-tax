@@ -108,12 +108,14 @@ const PAGINATION_SCHEMA = {
  * Filtres :
  *   - `isEnabled` — devise activée (défaut : tous — l'admin voit tout,
  *                   le public doit utiliser `/enabled`)
+ *   - `q` — recherche insensible à la casse sur le code ISO et le nom
  *   - `cursor` / `limit` — pagination keyset (tri `code ASC`)
  */
 export const ListCurrenciesQuerySchema = z
   .object({
     limit: PAGINATION_SCHEMA.limit,
     cursor: PAGINATION_SCHEMA.cursor,
+    q: z.string().trim().min(1).max(100).optional(),
     isEnabled: z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
@@ -337,6 +339,20 @@ export class ListCurrenciesQueryDto {
   @IsOptional()
   @IsString()
   cursor?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Recherche ILIKE sur `code` et `name` (insensible à la casse). ' +
+      '1-100 caractères.',
+    minLength: 1,
+    maxLength: 100,
+    example: 'franc',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  q?: string;
 
   @ApiPropertyOptional({
     description: 'Filtrer les devises activées.',

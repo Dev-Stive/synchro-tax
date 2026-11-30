@@ -14,24 +14,41 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { organizationPath } from '@/lib/utils/organization-path';
 
 interface Preview {
+  /** Identifiant de l'organisation invitante. */
   organizationId: string;
+  /** Slug public de l'organisation, absent si aucun portail n'est publié. */
   organizationSlug: string | null;
+  /** Nom affiché de l'organisation invitante. */
   organizationName: string;
+  /** URL publique du logo de l'organisation, si disponible. */
   organizationLogoUrl: string | null;
+  /** Type d'accès proposé par l'invitation. */
   kind: 'staff' | 'customer' | 'supplier';
+  /** Rôle d'équipe proposé pour une invitation de type staff. */
   roleCode: string | null;
+  /** Date d'expiration de l'invitation. */
   expiresAt: string;
 }
 
+/** Paramètres de la route d'acceptation d'invitation. */
 interface Props {
+  /** Locale et jeton reçus depuis le segment de route. */
   params: { locale: string; token: string };
 }
 
+/** URL de base du backend, surchargeable par l'environnement de déploiement. */
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
+/**
+ * Présente une invitation et permet à son destinataire de l'accepter.
+ *
+ * @param props Paramètres de route contenant la locale et le jeton d'invitation.
+ * @returns Le statut, le contexte de l'invitation et son action d'acceptation.
+ */
 export default function InvitationAcceptPage({ params }: Props) {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -87,7 +104,15 @@ export default function InvitationAcceptPage({ params }: Props) {
   return (
     <div className="container mx-auto max-w-md px-4 py-16 text-center">
       {preview!.organizationLogoUrl && (
-        <img src={preview!.organizationLogoUrl} alt="" className="mx-auto mb-4 h-16 w-16" />
+        <Image
+          src={preview!.organizationLogoUrl}
+          alt=""
+          width={64}
+          height={64}
+          sizes="64px"
+          className="mx-auto mb-4 size-16 object-contain"
+          unoptimized
+        />
       )}
       <h1 className="text-2xl font-bold">{preview!.organizationName}</h1>
       <p className="text-muted-foreground mt-2">

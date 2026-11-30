@@ -148,6 +148,8 @@ export interface VerifyLinkFlowProps {
    * en cas d'erreur.
    */
   returnToPasswordReset?: boolean;
+  /** Slug du portail de départ à conserver après validation. */
+  organizationSlug?: string;
 
   /**
    * Email du user (contextuel) — utilisé pour pré-remplir
@@ -187,6 +189,7 @@ export interface VerifyLinkFlowProps {
 export function VerifyLinkFlow({
   token,
   returnToPasswordReset = false,
+  organizationSlug,
   email,
   phoneE164,
 }: VerifyLinkFlowProps) {
@@ -209,6 +212,7 @@ export function VerifyLinkFlow({
   // ── Hook : validation du lien + retour selon son contexte ────────
   const verify = useVerifyLink({
     returnToPasswordReset,
+    organizationSlug,
     contact: { email, phoneE164 },
     // ⚠️ **`onSuccess` NON défini** — le hook gère lui-même le
     //    redirect. Ajouter un `onSuccess` ici causerait une double

@@ -460,7 +460,7 @@ export function UserMenu({
     try {
       await logoutAsync({ reason: logoutReason });
     } catch {
-      // Silencieux — `useLogout.onSettled` a déjà forcé le cleanup.
+      // Silencieux — `onSettled` nettoie le client et affiche la reprise.
     } finally {
       setLogoutOpen(false);
     }

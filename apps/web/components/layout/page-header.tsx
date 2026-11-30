@@ -1,6 +1,6 @@
 /**
- * Rôle : **Header de page app** — bloc titre + description + eyebrow +
- * slot `actions` (aligné à droite sur `lg+`). Pattern réutilisé sur
+ * Rôle : **Header de page app** — bloc titre + description + eyebrow badge +
+ * slot `actions` (à droite ou sous le contenu). Pattern réutilisé sur
  * toutes les pages internes (`/me/*`, `/o/:id/*`, `/admin/*`).
  * Standardise le `border-b` de séparation, le `mb-6`, et l'espacement
  * eyebrow/title/description.
@@ -13,12 +13,6 @@
  *   2. **`variant="compact"`** — pas de border-b, mb-4. Usage : page
  *      avec sections déjà séparées, ou dialog/sheet header.
  *
- * **2 alignements** :
- *
- *   1. **`align="left"`** (défaut) — texte aligné à gauche, actions
- *      à droite (dashboard, listes, fiches).
- *   2. **`align="center"`** — tout centré (pages hero-like, `not-found`,
- *      confirmation).
  *
  * ⚠️ **`actions` — slot ReactNode** — le caller construit le contenu
  *    (badge, bouton, groupe de boutons). Voir `reset-password/page.tsx`
@@ -26,10 +20,8 @@
  *    icône `LockKeyholeIcon` + 2 lignes de texte. Le composant ne
  *    présuppose RIEN sur la forme de `actions`.
  *
- * ⚠️ **`eyebrow` — uppercase tracking wide** — la signature
- *    futuriste (voir `login-form.tsx` / `register-form.tsx`).
- *    Toujours rendu en `text-primary` + `tracking-[0.12em]` +
- *    `text-[11px] font-bold uppercase`.
+ * ⚠️ **`eyebrow` — badge de contexte** — rendu comme un badge compact
+ *    avec son icône optionnelle, au-dessus du titre.
  *
  * ⚠️ **`eyebrowIcon`** — icône optionnelle à gauche de l'eyebrow.
  *    Typiquement `ShieldCheckIcon` (auth), `Settings01Icon` (settings),
@@ -111,7 +103,7 @@ export interface PageHeaderProps {
    *    page, ou passer `as` pour rendre un autre niveau. Par défaut,
    *    rendu en `<h1>` (donc hiérarchie correcte si un seul par page).
    */
-  title: string;
+  title: ReactNode;
 
   /**
    * Description optionnelle (rendue en `<p>` sous le titre).
@@ -120,7 +112,7 @@ export interface PageHeaderProps {
   description?: string;
 
   /**
-   * Eyebrow au-dessus du titre (uppercase tracking wide, `text-primary`).
+   * Badge de contexte au-dessus du titre.
    * Ex. `"Récupération de compte"`, `"Sessions actives"`.
    */
   eyebrow?: string;
@@ -164,6 +156,18 @@ export interface PageHeaderProps {
    * Classe CSS additionnelle sur le conteneur racine.
    */
   className?: string;
+}
+
+/**
+ * Accentue une valeur personnalisée interpolée dans un titre de page.
+ * Les couleurs suivent les tokens de thème, y compris en mode sombre.
+ */
+export function PageHeaderValue({ children }: { children: ReactNode }) {
+  return (
+    <span className="bg-primary/10 text-primary ring-primary/20 inline-flex max-w-full items-center rounded-md px-2 py-0.5 align-middle text-[0.85em] font-semibold ring-1 ring-inset">
+      {children}
+    </span>
+  );
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -221,13 +225,14 @@ export function PageHeader({
   const isCenter = align === 'center';
   const hasActions = Boolean(actions);
   const hasBadges = Boolean(badges && badges.length > 0);
+  const hasSideActions = hasActions && !isCenter;
 
   return (
     <header
       className={cn(
         // Layout
         'flex flex-col gap-5',
-        hasActions && !isCenter && 'lg:flex-row lg:items-end lg:justify-between',
+        hasSideActions && 'lg:flex-row lg:items-end lg:justify-between',
         // Spacing
         isCompact ? 'mb-4' : 'mb-6 pb-6',
         // Border (défaut uniquement)
@@ -241,21 +246,23 @@ export function PageHeader({
       <div className={cn('max-w-3xl space-y-2', isCenter && 'mx-auto')}>
         {/* Eyebrow */}
         {eyebrow && (
-          <p
+          <span
             className={cn(
-              'text-primary flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em]',
+              'bg-primary/10 text-primary inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
               isCenter && 'justify-center',
             )}
           >
             {eyebrowIcon && (
-              <HugeiconsIcon icon={eyebrowIcon} className="size-4" aria-hidden="true" />
+              <HugeiconsIcon icon={eyebrowIcon} className="size-3.5" aria-hidden="true" />
             )}
             {eyebrow}
-          </p>
+          </span>
         )}
 
         {/* Title */}
-        <h1 className="text-foreground text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
+        <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-2xl md:text-3xl">
+          {title}
+        </h1>
 
         {/* Description */}
         {description && (
@@ -283,11 +290,7 @@ export function PageHeader({
       {/* ── Slot actions ─────────────────────────────────────────────── */}
       {hasActions && (
         <div
-          className={cn(
-            'shrink-0 self-start',
-            !isCenter && 'lg:self-auto',
-            isCenter && 'self-center',
-          )}
+          className={cn('shrink-0', hasSideActions && 'lg:self-auto', isCenter && 'self-center')}
         >
           {actions}
         </div>

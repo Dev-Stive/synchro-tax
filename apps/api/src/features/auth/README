@@ -6,7 +6,7 @@
 │  ussd-sessions.controller.ts→ UssdSessionUseCase          │
 │  me.controller.ts           → service direct (CRUD)       │
 │  devices.controller.ts      → service direct (CRUD)       │
-│  user-consents.controller.ts→ service direct (CRUD)       │
+│  consents.controller.ts→ service direct (CRUD)       │
 │  mfa-recovery-codes.ctrl.ts → service direct (CRUD)       │
 │  users.controller.ts        → service direct (admin CRUD) │
 └────────────────────────────────────────────────────────────┘

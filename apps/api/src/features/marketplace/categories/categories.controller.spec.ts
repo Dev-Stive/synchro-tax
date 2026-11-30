@@ -1,17 +1,18 @@
 /**
- * Rôle : Tests unitaires du `CategoriesController` — **6 endpoints**
- * (aucun public, tous admin org-scoped).
+ * Rôle : Tests unitaires des routes catégories globales et organisationnelles.
  *
- * ⚠️ **Périmètre — 6 endpoints** :
+ * ⚠️ **Périmètre — référentiel global, consultation et sélection** :
  *
  *    | Verbe  | Route                                              | Méthode service  | Permission          |
  *    |---|---|---|---|
  *    | `GET`    | `/v1/marketplace/categories/tree`                 | `findTree`       | `marketplace.read`  |
- *    | `GET`    | `/v1/marketplace/categories/:id`                  | `findById`       | `marketplace.read`  |
+ *    | `GET`    | `/v1/marketplace/categories/available`            | `listAvailable`  | `marketplace.read`  |
+ *    | `GET`    | `/v1/marketplace/categories/:id`                  | `findSelectedById` | `marketplace.read`  |
  *    | `GET`    | `/v1/marketplace/categories`                      | `list`           | `marketplace.read`  |
- *    | `POST`   | `/v1/marketplace/categories`                      | `create`         | `marketplace.write` |
- *    | `PATCH`  | `/v1/marketplace/categories/:id`                  | `update`         | `marketplace.write` |
- *    | `DELETE` | `/v1/marketplace/categories/:id`                  | `softDisable`    | `marketplace.write` |
+ *    | `POST`   | `/v1/marketplace/categories/:id/selection`        | `select`         | `marketplace.write` |
+ *    | `DELETE` | `/v1/marketplace/categories/:id/selection`        | `deselect`       | `marketplace.write` |
+ *    | `GET`    | `/v1/marketplace/global-categories[/*]`           | routes globales  | `platform.manage_references` |
+ *    | `POST/PATCH/DELETE` | `/v1/marketplace/global-categories[/:id]` | `create/update/softDisable` | `platform.manage_references` |
  *
  * ⚠️ **Stratégie — instanciation directe** — `new CategoriesController(mockSvc)`
  *    sans passer par `Test.createTestingModule` ni `supertest`. Justification :
@@ -23,16 +24,16 @@
  *        **déjà validés**.
  *      - Aucune latence HTTP — les ~40 tests s'exécutent en < 100 ms.
  *
- * ⚠️ **Harness — 6 méthodes service mockées** (une par endpoint) :
+ * ⚠️ **Harness — méthodes service mockées** :
  *
  *    | Méthode | Utilisé par |
  *    |---|---|
  *    | `findTree` | GET /tree |
- *    | `findById` | GET /:id |
+ *    | `findSelectedById` | GET /:id |
  *    | `list` | GET / |
- *    | `create` | POST / |
- *    | `update` | PATCH /:id |
- *    | `softDisable` | DELETE /:id |
+ *    | `listAvailable` | GET /available |
+ *    | `selectForOrganization` | POST /:id/selection |
+ *    | `deselectForOrganization` | DELETE /:id/selection |
  *
  * ⚠️ **Couverture exhaustive — ~40 tests** :
  *
@@ -57,8 +58,7 @@
  *    **`create` (5 tests)** :
  *    - happy path (retourne le DTO créé)
  *    - verify service called with (ctx, body) — 2 args
- *    - propage ConflictException (code taken 23505)
- *    - propage ConflictException (parentId cross-org 23503)
+ *    - propage validation exception for an invalid parent
  *    - propage ForbiddenException (permission absente)
  *
  *    **`update` (7 tests)** :
@@ -67,7 +67,7 @@
  *    - verify service called with (ctx, id, body) — 3 args
  *    - propage NotFoundException (introuvable)
  *    - propage UnprocessableEntityException (cycle_detected)
- *    - propage ConflictException (parentId cross-org 23503)
+ *    - propage validation exception for an incompatible parent
  *    - body vide accepté (passthrough strict)
  *
  *    **`softDisable` (4 tests)** :
@@ -81,7 +81,7 @@
  *    - `softDisable` : PAS de `@HttpCode(204)` (retourne 200 avec body)
  *
  *    **Anti-régression (3 tests)** :
- *    - Aucune méthode n'a de `@UseGuards` local
+ *    - Les routes du référentiel global ont `PlatformRoleGuard`
  *    - Aucune méthode n'est `@Public()` (catégories = admin-only)
  *    - Toutes les méthodes ont `@RequirePermission`
  *
@@ -108,10 +108,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { PERMISSION_METADATA_KEY } from '../../../common/decorators/require-permission.decorator';
+import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import type {
   CategoryNode,
   CategoryResponse,
@@ -135,7 +137,7 @@ const PARENT_ID = '44444444-4444-4444-8444-444444444444';
 function makeCtx(overrides: Partial<RequestContext> = {}): RequestContext {
   return {
     userId: USER_ID,
-    organizationId: ORG_ID,
+    organizationId: null,
     organizationIds: [ORG_ID],
     permissions: new Set(['marketplace.read', 'marketplace.write']),
     user: null,
@@ -147,13 +149,12 @@ function makeCtx(overrides: Partial<RequestContext> = {}): RequestContext {
   };
 }
 
-/** Row plate (`CategoryResponse`) — 12 champs. */
+/** Row plate (`CategoryResponse`) — 11 champs. */
 function makeCategory(
   overrides: Partial<CategoryResponse> = {},
 ): CategoryResponse {
   return {
     id: CAT_ID,
-    organizationId: ORG_ID,
     parentId: null,
     code: 'vetements',
     name: 'Vêtements',
@@ -204,9 +205,15 @@ function makeTreeResponse(
 
 interface Harness {
   svc: {
-    findTree: ReturnType<typeof vi.fn>;
+    findTreeForPlatform: ReturnType<typeof vi.fn>;
+    listForPlatform: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
+    findTree: ReturnType<typeof vi.fn>;
+    findSelectedById: ReturnType<typeof vi.fn>;
     list: ReturnType<typeof vi.fn>;
+    listAvailable: ReturnType<typeof vi.fn>;
+    selectForOrganization: ReturnType<typeof vi.fn>;
+    deselectForOrganization: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     softDisable: ReturnType<typeof vi.fn>;
@@ -216,9 +223,15 @@ interface Harness {
 
 function createHarness(): Harness {
   const svc = {
-    findTree: vi.fn(),
+    findTreeForPlatform: vi.fn(),
+    listForPlatform: vi.fn(),
     findById: vi.fn(),
+    findTree: vi.fn(),
+    findSelectedById: vi.fn(),
     list: vi.fn(),
+    listAvailable: vi.fn(),
+    selectForOrganization: vi.fn(),
+    deselectForOrganization: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     softDisable: vi.fn(),
@@ -238,6 +251,57 @@ describe('CategoriesController', () => {
   beforeEach(() => {
     h = createHarness();
     ctx = makeCtx();
+  });
+
+  describe('chemins HTTP du référentiel global', () => {
+    it('sépare le CRUD global des routes de sélection organisationnelle', () => {
+      const prototype = CategoriesController.prototype;
+
+      expect(Reflect.getMetadata(PATH_METADATA, prototype.create)).toBe(
+        'marketplace/global-categories',
+      );
+      expect(Reflect.getMetadata(PATH_METADATA, prototype.update)).toBe(
+        'marketplace/global-categories/:id',
+      );
+      expect(Reflect.getMetadata(PATH_METADATA, prototype.softDisable)).toBe(
+        'marketplace/global-categories/:id',
+      );
+      expect(Reflect.getMetadata(PATH_METADATA, prototype.select)).toBe(
+        'marketplace/categories/:id/selection',
+      );
+    });
+  });
+
+  describe('routes globales', () => {
+    it('délègue l’arbre global au service sans filtre organisationnel', async () => {
+      const query = { includeInactive: true, maxDepth: 3 };
+      const expected = makeTreeResponse();
+      h.svc.findTreeForPlatform.mockResolvedValue(expected);
+
+      await expect(h.controller.findGlobalTree(ctx, query)).resolves.toBe(
+        expected,
+      );
+      expect(h.svc.findTreeForPlatform).toHaveBeenCalledWith(ctx, query);
+    });
+
+    it('délègue la liste globale au service plateforme', async () => {
+      const query = { limit: 25 };
+      const expected = makeListResponse();
+      h.svc.listForPlatform.mockResolvedValue(expected);
+
+      await expect(h.controller.listGlobal(ctx, query)).resolves.toBe(expected);
+      expect(h.svc.listForPlatform).toHaveBeenCalledWith(ctx, query);
+    });
+
+    it('charge le détail global sans exiger une sélection organisationnelle', async () => {
+      const expected = makeCategory();
+      h.svc.findById.mockResolvedValue(expected);
+
+      await expect(h.controller.findGlobalById(ctx, CAT_ID)).resolves.toBe(
+        expected,
+      );
+      expect(h.svc.findById).toHaveBeenCalledWith(ctx, CAT_ID);
+    });
   });
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -269,8 +333,8 @@ describe('CategoriesController', () => {
       expect(result).toBe(expected);
       expect(result.items).toHaveLength(1);
       expect(result.items[0].children).toHaveLength(2);
-      // Projection : 13 champs par nœud (12 + children)
-      expect(Object.keys(result.items[0]).length).toBe(13);
+      // Projection : 12 champs par nœud (11 + children)
+      expect(Object.keys(result.items[0]).length).toBe(12);
     });
 
     it('arbre vide — items=[]', async () => {
@@ -334,27 +398,27 @@ describe('CategoriesController', () => {
   describe('findById', () => {
     it('happy path — retourne le DTO complet', async () => {
       const expected = makeCategory();
-      h.svc.findById.mockResolvedValue(expected);
+      h.svc.findSelectedById.mockResolvedValue(expected);
 
       const result = await h.controller.findById(ctx, CAT_ID);
 
-      expect(h.svc.findById).toHaveBeenCalledTimes(1);
+      expect(h.svc.findSelectedById).toHaveBeenCalledTimes(1);
       expect(result).toBe(expected);
       expect(result.id).toBe(CAT_ID);
     });
 
     it('verify service called with (ctx, id) — 2 args + références', async () => {
-      h.svc.findById.mockResolvedValue(makeCategory());
+      h.svc.findSelectedById.mockResolvedValue(makeCategory());
 
       await h.controller.findById(ctx, CAT_ID);
 
-      expect(h.svc.findById.mock.calls[0].length).toBe(2);
-      expect(h.svc.findById.mock.calls[0][0]).toBe(ctx);
-      expect(h.svc.findById.mock.calls[0][1]).toBe(CAT_ID);
+      expect(h.svc.findSelectedById.mock.calls[0].length).toBe(2);
+      expect(h.svc.findSelectedById.mock.calls[0][0]).toBe(ctx);
+      expect(h.svc.findSelectedById.mock.calls[0][1]).toBe(CAT_ID);
     });
 
     it('propage NotFoundException (categories.not_found)', async () => {
-      h.svc.findById.mockRejectedValue(
+      h.svc.findSelectedById.mockRejectedValue(
         new NotFoundException({
           code: 'categories.not_found',
           message: 'Catégorie introuvable',
@@ -383,6 +447,7 @@ describe('CategoriesController', () => {
         items: [makeCategory(), makeCategory({ id: 'cat-2' })],
         nextCursor: 'cursor-abc',
       });
+
       h.svc.list.mockResolvedValue(expected);
 
       const result = await h.controller.list(ctx, { limit: 50 });
@@ -391,11 +456,41 @@ describe('CategoriesController', () => {
       expect(result).toBe(expected);
       expect(result.items).toHaveLength(2);
       expect(result.nextCursor).toBe('cursor-abc');
-      // Projection plate : 12 champs (pas de children)
-      expect(Object.keys(result.items[0]).length).toBe(12);
+      // Projection plate : 11 champs (pas de children)
+      expect(Object.keys(result.items[0]).length).toBe(11);
       expect(
         (result.items[0] as unknown as Record<string, unknown>).children,
       ).toBeUndefined();
+    });
+
+    describe('sélection organisationnelle', () => {
+      it('liste les catégories globales disponibles', async () => {
+        const expected = makeListResponse();
+        const query = { limit: 50 };
+        h.svc.listAvailable.mockResolvedValue(expected);
+
+        await expect(h.controller.listAvailable(ctx, query)).resolves.toBe(
+          expected,
+        );
+        expect(h.svc.listAvailable).toHaveBeenCalledWith(ctx, query);
+      });
+
+      it('sélectionne une catégorie globale pour le contexte organisationnel', async () => {
+        const expected = makeCategory();
+        h.svc.selectForOrganization.mockResolvedValue(expected);
+
+        await expect(h.controller.select(ctx, CAT_ID)).resolves.toBe(expected);
+        expect(h.svc.selectForOrganization).toHaveBeenCalledWith(ctx, CAT_ID);
+      });
+
+      it('retire la sélection organisationnelle', async () => {
+        h.svc.deselectForOrganization.mockResolvedValue(undefined);
+
+        await expect(
+          h.controller.deselect(ctx, CAT_ID),
+        ).resolves.toBeUndefined();
+        expect(h.svc.deselectForOrganization).toHaveBeenCalledWith(ctx, CAT_ID);
+      });
     });
 
     it('empty list — items=[], nextCursor=null', async () => {
@@ -462,41 +557,19 @@ describe('CategoriesController', () => {
       expect(h.svc.create.mock.calls[0][1]).toBe(body);
     });
 
-    it('propage ConflictException (code taken 23505)', async () => {
+    it('propage une erreur de validation du parent', async () => {
       h.svc.create.mockRejectedValue(
-        new ConflictException({
-          code: 'categories.code_taken',
-          message: 'Code déjà utilisé',
-        }),
-      );
-
-      try {
-        await h.controller.create(ctx, body);
-        expect.fail('should have thrown');
-      } catch (err) {
-        expect(err).toBeInstanceOf(ConflictException);
-        expect((err as ConflictException).getResponse()).toMatchObject({
-          code: 'categories.code_taken',
-        });
-      }
-    });
-
-    it('propage ConflictException (parentId cross-org 23503)', async () => {
-      h.svc.create.mockRejectedValue(
-        new ConflictException({
-          code: 'categories.parent_not_found',
-          message: 'Catégorie parente introuvable',
-        }),
+        new UnprocessableEntityException('Catégorie parente introuvable'),
       );
 
       await expect(
         h.controller.create(ctx, { ...body, parentId: PARENT_ID }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(UnprocessableEntityException);
     });
 
     it('propage ForbiddenException (permission absente)', async () => {
       h.svc.create.mockRejectedValue(
-        new ForbiddenException('marketplace.write absente'),
+        new ForbiddenException('platform.manage_references absente'),
       );
 
       await expect(h.controller.create(ctx, body)).rejects.toThrow(
@@ -579,17 +652,14 @@ describe('CategoriesController', () => {
       }
     });
 
-    it('propage ConflictException (parentId cross-org 23503)', async () => {
+    it('propage une erreur de validation pour un parent incompatible', async () => {
       h.svc.update.mockRejectedValue(
-        new ConflictException({
-          code: 'categories.parent_not_found',
-          message: 'Catégorie parente introuvable',
-        }),
+        new UnprocessableEntityException('Parent incompatible'),
       );
 
       await expect(
         h.controller.update(ctx, CAT_ID, { parentId: PARENT_ID }),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(UnprocessableEntityException);
     });
 
     it('body vide accepté — passthrough strict', async () => {
@@ -689,28 +759,28 @@ describe('CategoriesController', () => {
       expect(perm).toEqual(['marketplace.read']);
     });
 
-    it('create : @RequirePermission(marketplace.write)', () => {
+    it('create : @RequirePermission(platform.manage_references)', () => {
       const perm = Reflect.getMetadata(
         PERMISSION_METADATA_KEY,
         CategoriesController.prototype.create,
       );
-      expect(perm).toEqual(['marketplace.write']);
+      expect(perm).toEqual(['platform.manage_references']);
     });
 
-    it('update : @RequirePermission(marketplace.write)', () => {
+    it('update : @RequirePermission(platform.manage_references)', () => {
       const perm = Reflect.getMetadata(
         PERMISSION_METADATA_KEY,
         CategoriesController.prototype.update,
       );
-      expect(perm).toEqual(['marketplace.write']);
+      expect(perm).toEqual(['platform.manage_references']);
     });
 
-    it('softDisable : @RequirePermission(marketplace.write)', () => {
+    it('softDisable : @RequirePermission(platform.manage_references)', () => {
       const perm = Reflect.getMetadata(
         PERMISSION_METADATA_KEY,
         CategoriesController.prototype.softDisable,
       );
-      expect(perm).toEqual(['marketplace.write']);
+      expect(perm).toEqual(['platform.manage_references']);
     });
 
     it('softDisable : PAS de @HttpCode(204) — retourne 200 avec body', () => {
@@ -731,21 +801,38 @@ describe('CategoriesController', () => {
 
   describe('anti-régression', () => {
     const allMethods = [
+      'findGlobalTree',
+      'listGlobal',
+      'findGlobalById',
       'findTree',
+      'listAvailable',
       'findById',
       'list',
+      'select',
+      'deselect',
       'create',
       'update',
       'softDisable',
     ] as const;
 
-    it('aucune méthode n’a de @UseGuards local (guards globaux)', () => {
+    it('seules les mutations globales exigent aussi un rôle plateforme', () => {
       for (const m of allMethods) {
         const guards = Reflect.getMetadata(
           'guards',
           CategoriesController.prototype[m],
         );
-        expect(guards).toBeUndefined();
+        if (
+          m === 'findGlobalTree' ||
+          m === 'listGlobal' ||
+          m === 'findGlobalById' ||
+          m === 'create' ||
+          m === 'update' ||
+          m === 'softDisable'
+        ) {
+          expect(guards).toContain(PlatformRoleGuard);
+        } else {
+          expect(guards).toBeUndefined();
+        }
       }
     });
 

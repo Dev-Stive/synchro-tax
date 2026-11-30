@@ -33,6 +33,7 @@
  *     - filtre countryCode : WHERE country_code = $1
  *     - filtre kind : WHERE kind = $1
  *     - filtres combinés
+ *     - recherche q : ILIKE sur name/code, paramètre unique et caractères génériques échappés
  *     - curseur : WHERE contient le prédicat keyset (created_at, id)
  *     - pagination : rows > limit → nextCursor = encodeCursor({createdAt, id})
  *     - dernière page : rows ≤ limit → nextCursor = null
@@ -278,6 +279,44 @@ describe('TaxAuthoritiesRepository', () => {
       expect(params).toEqual(['CM', 'tax', 51]);
     });
 
+    it('recherche q : ILIKE sur name et code avec un paramètre partagé', async () => {
+      await h.repo.list(ctx, { limit: 50, q: 'direction' });
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('(name ILIKE $1 OR code ILIKE $1)');
+      expect(params).toEqual(['%direction%', 51]);
+    });
+
+    it('échappe les jokers SQL dans q pour une recherche littérale', async () => {
+      await h.repo.list(ctx, { limit: 50, q: String.raw`100%_\\` });
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('(name ILIKE $1 OR code ILIKE $1)');
+      expect(params).toEqual([String.raw`%100\%\_\\\\%`, 51]);
+    });
+
+    it('combine q avec countryCode, kind et le curseur avant la limite', async () => {
+      const cursor = encodeCursor({
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        id: UUID_1,
+      });
+
+      await h.repo.list(ctx, {
+        limit: 50,
+        countryCode: 'CM',
+        kind: 'tax',
+        q: 'direction',
+        cursor,
+      });
+
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('country_code = $1');
+      expect(sql).toContain('kind = $2');
+      expect(sql).toContain('(name ILIKE $3 OR code ILIKE $3)');
+      expect(params.slice(0, 3)).toEqual(['CM', 'tax', '%direction%']);
+      expect(params.at(-1)).toBe(51);
+    });
+
     it('curseur : WHERE contient un prédicat keyset (created_at, id)', async () => {
       // Build a valid cursor (round-trip via encodeCursor)
       const cursor = encodeCursor({
@@ -318,9 +357,7 @@ describe('TaxAuthoritiesRepository', () => {
         makeTaxAuthorityRow({
           id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
           code: `authority_${i}`,
-          createdAt: new Date(
-            `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
-          ),
+          createdAt: new Date(Date.UTC(2026, 0, i + 1)),
         }),
       );
       h.query.mockResolvedValue(rows);

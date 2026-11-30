@@ -1,95 +1,13 @@
 /**
- * Rôle : Dépôt SQL de la table `product_categories` — catégories
- * hiérarchiques de produits d'une organisation. Seul point d'accès à
- * cette table depuis l'API. Toutes les requêtes passent par
- * `TenantContextRunner` (RLS appliquée par la base).
+ * Dépôt des définitions globales de catégories et de leurs associations
+ * organisationnelles. Les requêtes utilisent `TenantContextRunner`; la RLS
+ * autorise la lecture des définitions globales, limite les sélections à
+ * l'organisation courante et réserve les mutations à la plateforme.
  *
- * ⚠️ **Table ORG-SCOPED** — chaque catégorie appartient à UNE
- *    organisation. RLS `product_categories_org_isolation` (migration
- *    0018 + 0021) filtre par
- *    `organization_id = ANY(app_organization_ids())`.
- *
- * ⚠️ **Hiérarchie via auto-référence** — `parent_id` pointe vers une
- *    autre catégorie de la **même organisation** (FK composite
- *    `(parent_id, organization_id) → (id, organization_id)`). Le
- *    CHECK `product_categories_no_self_parent` interdit
- *    `parent_id = id`.
- *
- *    **Aucune protection contre les cycles au niveau DB** — un UPDATE
- *    qui créerait A → B → A est accepté par PostgreSQL. Le repo fournit
- *    `wouldCreateCycle()` pour que le service puisse vérifier avant
- *    l'UPDATE (documenté dans le DTO). Le service DOIT l'appeler quand
- *    `parentId` est fourni dans un `update()`.
- *
- * ⚠️ **Soft-disable uniquement — pas de hard DELETE** — la FK
- *    `catalog_items_category_fk` (NO ACTION) bloque la suppression
- *    d'une catégorie référencée par au moins un article (SQLSTATE
- *    23503). `softDisable()` positionne `is_active = false` — seule
- *    voie de retrait dans l'API. Aucun `delete()` exposé.
- *
- * ⚠️ **`code` IMMUABLE** — exclu du `update()` par construction (absent
- *    du `UpdateCategoryDto`). Changer un `code` casserait les
- *    références stables dans les exports CSV, les webhooks
- *    (`invoices/issued` payload), et les règles d'automatisation.
- *    Anti-régression testée dans la spec.
- *
- * ⚠️ **Pagination keyset 3-tuple `(sort_order ASC, name ASC, id ASC)`**
- *    — clé composite stable pour le tri d'affichage des catégories
- *    (ordre éditorial `sort_order`, puis alphabétique `name`, puis UUID
- *    en tiebreaker). Le curseur encode `{so, n, i}` en base64url (via
- *    `encodeCategoryCursor` / `decodeCategoryCursor` — helpers LOCAUX
- *    au module, pas `common/pagination/cursor.ts` qui ne gère que
- *    `(created_at, id)`).
- *
- * ⚠️ **`findTreeFlat` — `WITH RECURSIVE`** — retourne l'arbre **à
- *    plat** (une ligne par catégorie avec `depth` = niveau depuis la
- *    racine). Le tri `(depth ASC, sort_order ASC, name ASC, id ASC)`
- *    garantit que les parents apparaissent avant leurs enfants — le
- *    service peut alors construire l'arbre en un seul pass linéaire
- *    (pas besoin de trier ou de retrier côté JS).
- *
- *    ⚠️ **`maxDepth` — protection anti-DoS** — la requête récursive
- *       s'arrête à `depth < maxDepth`. Un arbre pathologique (boucle
- *       accidentelle, données corrompues) ne peut pas faire exploser
- *       la mémoire — la requête est bornée à
- *       `maxDepth × branches` lignes max.
- *
- *    ⚠️ **`includeInactive`** — par défaut, seules les catégories
- *       actives sont incluses dans l'arbre. `includeInactive = true`
- *       inclut aussi les désactivées (pour l'admin qui veut voir la
- *       structure historique).
- *
- * ⚠️ **`wouldCreateCycle` — `WITH RECURSIVE` sur les ancêtres** —
- *    remonte la chaîne `parent_id` depuis `proposedParentId` vers la
- *    racine. Si `categoryId` apparaît dans la chaîne, un cycle se
- *    formerait. Complexité O(depth) — bornée naturellement par la
- *    profondeur de l'arbre (typiquement < 10).
- *
- * ⚠️ **`update` — pas de verrou optimiste** — la table n'a PAS de
- *    `row_version`. Last-write-wins V1. Le trigger
- *    `product_categories_set_updated_at` bumpe `updated_at` à chaque
- *    UPDATE.
- *
- * ⚠️ **Recherche `search` — ILIKE sur `name` ET `code`** — pas d'index
- *    trigram côté DB (catégories < 100 par org typique), scan
- *    séquentiel acceptable. Le repo échappe `%` et `_` avant l'ILIKE.
- *
- * Dépend de :
- *   - `apps/api/src/database/sql-repository.ts` (`query`, `queryOne`)
- *   - `apps/api/src/database/tenant-context.ts` (`TenantContext`,
- *     `TenantContextRunner`)
- *   - `./categories.dto.ts` (`CreateCategoryDto`,
- *     `GetCategoryTreeQuery`, `ListCategoriesQuery`,
- *     `UpdateCategoryDto`)
- *
- * Ressources DB touchées : `product_categories` (SELECT / INSERT /
- * UPDATE — jamais DELETE).
- *
- * Migrations d'origine :
- *   - `0018_commerce_payroll` (create table + CHECK)
- *   - `0021_rls_supabase_hardening` (RLS)
- *   - `0024_organization_marketplace` (utilisée par
- *     `v_public_catalog_items` via `JOIN product_categories`)
+ * Les listes organisationnelles joignent `organization_product_categories`;
+ * les écritures catalogue sont protégées en plus par la FK composite vers
+ * cette table. Les catégories partagées gardent un code immuable et une
+ * hiérarchie contrôlée par le service et les gardes de sélection SQL.
  */
 
 import { Injectable } from '@nestjs/common';
@@ -113,16 +31,12 @@ import type {
  * (camelCase). Utilisée par `findById`, `list`, `create`, `update`,
  * `softDisable`.
  *
- * ⚠️ **`parentId` nullable** — `null` = catégorie racine. Toujours
- *    dans la même organisation (FK composite garantit l'isolation).
- *
  * ⚠️ **Pas de `depth`** — cette interface ne contient QUE les colonnes
- *    persistées. Le champ `depth` est calculé par `findTreeFlat` (voir
+ * persistées. Le champ `depth` est calculé par `findTreeFlat` (voir
  *    `CategoryNodeRow`).
  */
 export interface CategoryRow {
   id: string;
-  organizationId: string;
   parentId: string | null;
   code: string;
   name: string;
@@ -131,6 +45,7 @@ export interface CategoryRow {
   iconName: string | null;
   sortOrder: number;
   isActive: boolean;
+  productCount?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -155,7 +70,6 @@ export interface CategoryNodeRow extends CategoryRow {
  */
 const SELECT_COLUMNS = `
   id,
-  organization_id AS "organizationId",
   parent_id       AS "parentId",
   code,
   name,
@@ -180,6 +94,11 @@ const SELECT_COLUMNS = `
  *    un tri 3-tuple `(sort_order, name, id)`, pas `(created_at, id)`.
  *    Chaque module qui a besoin d'un tri différent définit son propre
  *    helper (le module `attributes` a `encodeDefinitionCursor`).
+ *
+ * @param sortOrder Ordre de tri stable de la catégorie.
+ * @param name Nom de la catégorie, deuxième clé de tri.
+ * @param id UUID, dernier départage du tri keyset.
+ * @returns Curseur JSON encodé en base64url, à transmettre tel quel.
  */
 export function encodeCategoryCursor(
   sortOrder: number,
@@ -203,6 +122,10 @@ export function encodeCategoryCursor(
  *    curseurs > 500 chars, mais pas les curseurs sémantiquement
  *    invalides (base64url valide mais JSON corrompu). Le fallback
  *    évite un 500.
+ *
+ * @param cursor Curseur fourni par le client; `undefined` signifie première
+ *               page.
+ * @returns Triplet de pagination décodé ou `null` si absent/invalide.
  */
 export function decodeCategoryCursor(
   cursor: string | undefined,
@@ -250,26 +173,52 @@ export class CategoriesRepository extends SqlRepository {
    *    catégorie désactivée. Les endpoints `GET /:id` admin veulent
    *    voir l'état exact pour permettre la réactivation.
    *
-   * ⚠️ **RLS filtre déjà par `organization_id`** — un UUID d'une
-   *    catégorie d'une autre org retourne `null`.
+   * Si `organizationId` est fourni, la catégorie n'est retournée que si
+   * l'organisation l'a sélectionnée.
    *
-   * @param ctx Contexte tenant (RLS filtre par `organization_id`)
+   * @param ctx Contexte RLS
    * @param id  UUID de la catégorie
+   * @param organizationId Portée optionnelle; si présente, la catégorie doit
+   *                       être sélectionnée par cette organisation.
    * @returns La row complète, ou `null` si introuvable / autre org
    */
-  async findById(ctx: TenantContext, id: string): Promise<CategoryRow | null> {
+  async findById(
+    ctx: TenantContext,
+    id: string,
+    organizationId?: string,
+  ): Promise<CategoryRow | null> {
+    const selectColumns = organizationId
+      ? `${SELECT_COLUMNS},
+         (
+           SELECT COUNT(*)::integer
+             FROM catalog_items ci
+            WHERE ci.category_id = product_categories.id
+              AND ci.organization_id = $2
+              AND ci.is_active = TRUE
+         ) AS "productCount"`
+      : SELECT_COLUMNS;
+    const selectionFilter = organizationId
+      ? `AND EXISTS (
+           SELECT 1
+             FROM organization_product_categories selected
+            WHERE selected.category_id = product_categories.id
+              AND selected.organization_id = $2
+         )`
+      : '';
     return this.queryOne<CategoryRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS} FROM product_categories WHERE id = $1`,
-      [id],
+      `SELECT ${selectColumns}
+         FROM product_categories
+        WHERE id = $1
+          ${selectionFilter}`,
+      organizationId ? [id, organizationId] : [id],
     );
   }
 
   /**
    * Liste paginée des catégories avec filtres.
    *
-   * Tri : `(sort_order ASC, name ASC, id ASC)` — ordre d'affichage
-   * éditorial. Pagination keyset 3-tuple (cf. `encodeCategoryCursor`).
+   * Tri : `(sort_order ASC, name ASC, id ASC)` — pagination keyset 3-tuple.
    *
    * ⚠️ **`parentId` — 3 états** :
    *      - `undefined` → pas de filtre (toutes les catégories)
@@ -287,22 +236,95 @@ export class CategoriesRepository extends SqlRepository {
    *    le défaut `actives seulement` s'il le souhaite (cf. JSDoc du
    *    DTO). Le repo retourne tout si non filtré.
    *
-   * @param ctx   Contexte tenant (RLS filtre par `organization_id`)
+   * @param ctx   Contexte RLS
    * @param query Filtres + pagination (validés par
    *              `ListCategoriesQuerySchema`)
+   * @param organizationId Si fourni, limite aux catégories sélectionnées
+   *                       par cette organisation; absent pour la plateforme.
    * @returns `{ rows, nextCursor }` — `nextCursor` null si dernière page
    */
   async list(
     ctx: TenantContext,
     query: ListCategoriesQuery,
+    organizationId?: string,
+  ): Promise<{ rows: CategoryRow[]; nextCursor: string | null }> {
+    return this.listWithSelection(ctx, query, organizationId, 'selected');
+  }
+
+  /**
+   * Liste les catégories globales non sélectionnées par l'organisation et
+   * dont le parent est sélectionné, avec les mêmes filtres et la même
+   * pagination keyset que `list`.
+   *
+   * @param ctx Contexte RLS de l'organisation.
+   * @param query Filtres et paramètres de pagination validés.
+   * @param organizationId UUID de l'organisation pour laquelle calculer la
+   *                       disponibilité.
+   * @returns `{ rows, nextCursor }`; les catégories inactives sont exclues
+   *          par le service lorsque `isActive` est absent.
+   */
+  async listAvailable(
+    ctx: TenantContext,
+    query: ListCategoriesQuery,
+    organizationId: string,
+  ): Promise<{ rows: CategoryRow[]; nextCursor: string | null }> {
+    return this.listWithSelection(ctx, query, organizationId, 'available');
+  }
+
+  /**
+   * Implémente les listes du référentiel en ajoutant, selon `selection`,
+   * la condition de sélection de l'organisation. Si `organizationId` est
+   * absent, retourne les lignes globales sans jointure de sélection.
+   *
+   * @param ctx Contexte RLS de la requête.
+   * @param query Filtres métier et pagination.
+   * @param organizationId Portée organisationnelle; absent pour la plateforme.
+   * @param selection `selected` pour les catégories choisies, `available`
+   *                  pour les catégories encore sélectionnables.
+   * @returns Lignes de la page et curseur de continuation éventuel.
+   */
+  private async listWithSelection(
+    ctx: TenantContext,
+    query: ListCategoriesQuery,
+    organizationId: string | undefined,
+    selection: 'selected' | 'available',
   ): Promise<{ rows: CategoryRow[]; nextCursor: string | null }> {
     const where: string[] = [];
     const params: unknown[] = [];
+    let organizationParam: string | undefined;
 
     const addParam = (value: unknown): string => {
       params.push(value);
       return `$${params.length}`;
     };
+
+    if (organizationId) {
+      organizationParam = addParam(organizationId);
+      where.push(
+        selection === 'selected'
+          ? `EXISTS (
+               SELECT 1
+                 FROM organization_product_categories selected
+                WHERE selected.category_id = product_categories.id
+                  AND selected.organization_id = ${organizationParam}
+             )`
+          : `NOT EXISTS (
+               SELECT 1
+                 FROM organization_product_categories selected
+                WHERE selected.category_id = product_categories.id
+                  AND selected.organization_id = ${organizationParam}
+             )
+             AND (
+               parent_id IS NULL
+               OR EXISTS (
+                 SELECT 1
+                   FROM organization_product_categories selected_parent
+                  WHERE selected_parent.category_id = product_categories.parent_id
+                    AND selected_parent.organization_id = ${organizationParam}
+               )
+             )`,
+      );
+    }
 
     // parentId : 3 états (undefined / null / uuid).
     if (query.parentId !== undefined) {
@@ -333,10 +355,20 @@ export class CategoriesRepository extends SqlRepository {
 
     const limitParam = addParam(query.limit + 1);
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+    const productCountColumn = organizationParam
+      ? `,
+         (
+           SELECT COUNT(*)::integer
+             FROM catalog_items ci
+            WHERE ci.category_id = product_categories.id
+              AND ci.organization_id = ${organizationParam}
+              AND ci.is_active = TRUE
+         ) AS "productCount"`
+      : '';
 
     const rows = await this.query<CategoryRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS}
+      `SELECT ${SELECT_COLUMNS}${productCountColumn}
          FROM product_categories
          ${whereSql}
          ORDER BY sort_order ASC, name ASC, id ASC
@@ -348,8 +380,8 @@ export class CategoriesRepository extends SqlRepository {
   }
 
   /**
-   * Retourne l'arbre complet d'une organisation, **à plat** (une ligne
-   * par catégorie avec `depth` = niveau depuis la racine).
+   * Retourne l'arbre global ou l'arbre des catégories sélectionnées par une
+   * organisation, à plat (une ligne par catégorie avec sa profondeur).
    *
    * ⚠️ **`WITH RECURSIVE`** — anchor sur les racines (`parent_id IS
    *    NULL`), puis récursion sur les enfants (`JOIN tree t ON
@@ -371,27 +403,61 @@ export class CategoriesRepository extends SqlRepository {
    *    peut construire l'arbre en un seul pass linéaire (pas de tri
    *    ou de retri côté JS).
    *
-   * ⚠️ **Pas de cycle de FK cross-org** — la FK composite
-   *    `(parent_id, organization_id) → (id, organization_id)` empêche
-   *    un `parent_id` de pointer vers une catégorie d'une autre org.
-   *    Combiné au RLS, aucun risque de fuite cross-org dans l'arbre.
+   * Le filtre organisationnel exige que chaque nœud soit sélectionné;
+   * la base garantit que le parent est sélectionné avant l'enfant.
    *
-   * @param ctx   Contexte tenant
+   * @param ctx   Contexte RLS
    * @param query `{ includeInactive, maxDepth }` (validé par
    *              `GetCategoryTreeQuerySchema`)
+   * @param organizationId Si fourni, chaque nœud de l'arbre doit être
+   *                       sélectionné par cette organisation.
    * @returns Tableau plat trié par `(depth, sort_order, name, id)`.
    *          Vide si l'org n'a aucune catégorie.
    */
   async findTreeFlat(
     ctx: TenantContext,
     query: GetCategoryTreeQuery,
+    organizationId?: string,
   ): Promise<CategoryNodeRow[]> {
+    const rootProductCountColumn = organizationId
+      ? `(
+           SELECT COUNT(*)::integer
+             FROM catalog_items ci
+            WHERE ci.category_id = product_categories.id
+              AND ci.organization_id = $3
+              AND ci.is_active = TRUE
+         ) AS "productCount"`
+      : 'NULL::integer AS "productCount"';
+    const childProductCountColumn = organizationId
+      ? `(
+           SELECT COUNT(*)::integer
+             FROM catalog_items ci
+            WHERE ci.category_id = c.id
+              AND ci.organization_id = $3
+              AND ci.is_active = TRUE
+         ) AS "productCount"`
+      : 'NULL::integer AS "productCount"';
+    const selectionFilter = organizationId
+      ? `AND EXISTS (
+           SELECT 1
+             FROM organization_product_categories selected
+            WHERE selected.category_id = product_categories.id
+              AND selected.organization_id = $3
+         )`
+      : '';
+    const recursiveSelectionFilter = organizationId
+      ? `AND EXISTS (
+           SELECT 1
+             FROM organization_product_categories selected
+            WHERE selected.category_id = c.id
+              AND selected.organization_id = $3
+         )`
+      : '';
     return this.query<CategoryNodeRow>(
       ctx,
       `WITH RECURSIVE tree AS (
          SELECT
            id,
-           organization_id AS "organizationId",
            parent_id       AS "parentId",
            code,
            name,
@@ -402,16 +468,17 @@ export class CategoriesRepository extends SqlRepository {
            is_active       AS "isActive",
            created_at      AS "createdAt",
            updated_at      AS "updatedAt",
+           ${rootProductCountColumn},
            1 AS depth
          FROM product_categories
          WHERE parent_id IS NULL
            AND ($1::boolean = TRUE OR is_active = TRUE)
+           ${selectionFilter}
 
          UNION ALL
 
          SELECT
            c.id,
-           c.organization_id,
            c.parent_id,
            c.code,
            c.name,
@@ -422,15 +489,19 @@ export class CategoriesRepository extends SqlRepository {
            c.is_active,
            c.created_at,
            c.updated_at,
+           ${childProductCountColumn},
            t.depth + 1
          FROM product_categories c
          JOIN tree t ON t.id = c.parent_id
          WHERE t.depth < $2
            AND ($1::boolean = TRUE OR c.is_active = TRUE)
+           ${recursiveSelectionFilter}
        )
        SELECT * FROM tree
-       ORDER BY depth ASC, sort_order ASC, name ASC, id ASC`,
-      [query.includeInactive, query.maxDepth],
+       ORDER BY depth ASC, "sortOrder" ASC, name ASC, id ASC`,
+      organizationId
+        ? [query.includeInactive, query.maxDepth, organizationId]
+        : [query.includeInactive, query.maxDepth],
     );
   }
 
@@ -505,12 +576,8 @@ export class CategoriesRepository extends SqlRepository {
    *      - `id` (généré par `gen_random_uuid()`)
    *      - `created_at` / `updated_at` (défaut `now()`)
    *
-   * ⚠️ **Unicité `code` par org** — `(organization_id, code)` index
-   *    unique → SQLSTATE 23505 → **409** via le filtre global si
-   *    collision.
-   *
-   * ⚠️ **FK composite `parent_id`** — un `parent_id` d'une autre org
-   *    → SQLSTATE 23503 → **409** via le filtre.
+   * Toutes les lignes de cette table sont des définitions globales; la RLS
+   * réserve les insertions à l'administration plateforme.
    *
    * ⚠️ **Pas de cycle possible à la création** — la catégorie
    *    n'existe pas encore, elle ne peut pas être son propre ancêtre.
@@ -518,7 +585,6 @@ export class CategoriesRepository extends SqlRepository {
    *    create.
    *
    * @param ctx            Contexte tenant
-   * @param organizationId UUID de l'organisation propriétaire
    * @param input          Champs validés par `CreateCategorySchema`
    * @returns La ligne créée (SELECT complet via `RETURNING`)
    *
@@ -526,20 +592,18 @@ export class CategoriesRepository extends SqlRepository {
    */
   async create(
     ctx: TenantContext,
-    organizationId: string,
     input: CreateCategoryDto,
   ): Promise<CategoryRow> {
     const row = await this.queryOne<CategoryRow>(
       ctx,
       `INSERT INTO product_categories (
-         organization_id, parent_id, code, name, description,
+         parent_id, code, name, description,
          image_url, icon_name, sort_order, is_active
        ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9
+        $1, $2, $3, $4, $5, $6, $7, $8
        )
        RETURNING ${SELECT_COLUMNS}`,
       [
-        organizationId,
         input.parentId ?? null,
         input.code,
         input.name,
@@ -554,6 +618,65 @@ export class CategoriesRepository extends SqlRepository {
       throw new Error('product_categories: INSERT sans RETURNING');
     }
     return row;
+  }
+
+  /**
+   * Ajoute une sélection organisationnelle. Le conflit sur la clé primaire
+   * composée est ignoré afin que l'état de sélection soit idempotent.
+   *
+   * @param ctx Contexte RLS de l'organisation.
+   * @param organizationId UUID de l'organisation qui sélectionne.
+   * @param categoryId UUID de la définition globale.
+   * @param selectedBy UUID de l'utilisateur initiateur, ou `null` si absent.
+   * @returns `void`; l'appelant recharge la catégorie pour composer le DTO
+   *          HTTP de réponse.
+   * @throws SQLSTATE 23514 si la catégorie est inactive ou son parent n'est
+   *         pas sélectionné.
+   * @throws SQLSTATE 23505 si le code est déjà sélectionné dans cette org.
+   */
+  async selectForOrganization(
+    ctx: TenantContext,
+    organizationId: string,
+    categoryId: string,
+    selectedBy: string | null,
+  ): Promise<void> {
+    await this.execute(
+      ctx,
+      `INSERT INTO organization_product_categories (
+         organization_id, category_id, selected_by
+       )
+       VALUES ($1, $2, $3)
+       ON CONFLICT (organization_id, category_id) DO NOTHING`,
+      [organizationId, categoryId, selectedBy],
+    );
+  }
+
+  /**
+   * Supprime une sélection précise, sans supprimer la catégorie globale.
+   *
+   * @param ctx Contexte RLS de l'organisation.
+   * @param organizationId UUID de l'organisation.
+   * @param categoryId UUID de la catégorie globale à désélectionner.
+   * @returns `true` si une ligne a été supprimée; `false` si aucune
+   *          sélection correspondante n'existait.
+   * @throws SQLSTATE 23514 si des sous-catégories sélectionnées dépendent
+   *         encore de cette sélection.
+   * @throws SQLSTATE 23503 si un article référence encore cette sélection.
+   */
+  async deselectForOrganization(
+    ctx: TenantContext,
+    organizationId: string,
+    categoryId: string,
+  ): Promise<boolean> {
+    const row = await this.queryOne<{ categoryId: string }>(
+      ctx,
+      `DELETE FROM organization_product_categories
+        WHERE organization_id = $1
+          AND category_id = $2
+        RETURNING category_id AS "categoryId"`,
+      [organizationId, categoryId],
+    );
+    return row !== null;
   }
 
   /**

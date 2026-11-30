@@ -18,13 +18,12 @@
  *    / `locales` qui ont `code` comme PK, cette table a un UUID
  *    server-generated. Le path param des routes CRUD est `:id`, pas
  *    `:code`. Le `code` est **unique global** (contrainte
- *    `tax_authorities_code` — pas de scope par pays) mais **immuable**
- *    après création (stable technical code).
+ *    `tax_authorities_code` — pas de scope par pays) et modifiable
+ *    sous réserve de conserver son unicité.
  *
- * ⚠️ **`country_code` est immuable** — une administration appartient à
- *    un pays donné. Changer le pays d'une administration existante
- *    casserait la sémantique des FKs (`organizations.tax_authority_id`,
- *    `tax_centres.authority_id`). Exclu de `UpdateTaxAuthoritySchema`.
+ * ⚠️ **`country_code` est modifiable** — la relation étrangère est
+ *    validée par la base; les rattachements d'organisations et centres
+ *    restent stables car ils référencent l'UUID de l'administration.
  *
  * ⚠️ **Pas de `is_enabled`** — toutes les administrations sont
  *    "actives" par nature (référentiel de confiance). Une administration
@@ -136,6 +135,7 @@ const HTTPS_URL = z
  * Filtres :
  *   - `countryCode` — restreindre à un pays (ex. `CM`)
  *   - `kind`        — restreindre à un type d'administration
+ *   - `q`           — recherche textuelle insensible à la casse sur le nom et le code
  *   - `cursor` / `limit` — pagination keyset
  *     (tri `created_at DESC, id DESC`)
  */
@@ -145,6 +145,7 @@ export const ListTaxAuthoritiesQuerySchema = z
     cursor: PAGINATION_SCHEMA.cursor,
     countryCode: z.string().regex(COUNTRY_CODE_REGEX).optional(),
     kind: z.enum(TAX_AUTHORITY_KINDS).optional(),
+    q: z.string().trim().max(100).optional(),
   })
   .strict();
 
@@ -190,22 +191,23 @@ export type CreateTaxAuthorityDto = z.infer<typeof CreateTaxAuthoritySchema>;
 
 /**
  * Schéma de mise à jour partielle d'une administration fiscale
- * (`PATCH /reference/tax-authorities/:id`).
- *
- * ⚠️ **`countryCode` est EXCLU** — immuable après création (une
- *    administration appartient à un pays, changer casserait les FKs
- *    et la sémantique métier).
- *
- * ⚠️ **`code` est EXCLU** — stable technical code, référencé par
- *    `tax_rule_sets.authority_id` (via UUID mais aussi par convention
- *    dans les seeds). Le changer casserait les scripts de seed.
- *
- * Tous les champs sont optionnels — patch partiel. Un body vide est
- * accepté (retourne l'état courant — voir
- * `TaxAuthoritiesRepository.update`).
+ * (`PATCH /reference/tax-authorities/:id`). Les références étrangères
+ * restent stables via l'UUID; le code doit rester unique globalement.
  */
 export const UpdateTaxAuthoritySchema = z
   .object({
+    countryCode: z
+      .string()
+      .regex(COUNTRY_CODE_REGEX, 'Code pays ISO 3166-1 alpha-2 requis (ex. CM)')
+      .optional(),
+    code: z
+      .string()
+      .regex(
+        TAX_AUTHORITY_CODE_REGEX,
+        'Code technique requis (snake_case, ex. cm_dgi)',
+      )
+      .max(40)
+      .optional(),
     name: z.string().trim().min(1).max(200).optional(),
     kind: z.enum(TAX_AUTHORITY_KINDS).optional(),
     logoUrl: HTTPS_URL.nullable().optional(),
@@ -363,10 +365,33 @@ export class CreateTaxAuthorityRequest {
  * Corps de `PATCH /reference/tax-authorities/:id`.
  *
  * Représentation OpenAPI uniquement — voir `UpdateTaxAuthoritySchema`
- * pour la validation réelle. `id`, `code` et `countryCode` ne sont pas
- * dans le body (immuables).
+ * pour la validation réelle. L’UUID n’est pas dans le body; le code
+ * technique et le pays peuvent être modifiés.
  */
 export class UpdateTaxAuthorityRequest {
+  @ApiPropertyOptional({
+    description:
+      'Code pays ISO 3166-1 alpha-2. Le code doit correspondre à un pays existant.',
+    example: 'CM',
+    pattern: '^[A-Z]{2}$',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(COUNTRY_CODE_REGEX)
+  countryCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Code technique unique global (snake_case).',
+    example: 'cm_dgi',
+    pattern: '^[a-z0-9_]+$',
+    maxLength: 40,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(TAX_AUTHORITY_CODE_REGEX)
+  @MaxLength(40)
+  code?: string;
+
   @ApiPropertyOptional({
     example: 'Direction Générale des Impôts (Gabon)',
     minLength: 1,
@@ -470,4 +495,15 @@ export class ListTaxAuthoritiesQueryDto {
   @IsOptional()
   @IsIn(TAX_AUTHORITY_KINDS)
   kind?: TaxAuthorityKind;
+
+  @ApiPropertyOptional({
+    description:
+      'Recherche textuelle libre sur le nom et le code, insensible à la casse. Maximum 100 caractères.',
+    example: 'direction',
+    maxLength: 100,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

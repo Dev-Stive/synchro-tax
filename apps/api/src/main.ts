@@ -20,8 +20,8 @@
  *   - Aucun `process.env` direct : tout passe par `ConfigService`.
  *   - `trust proxy = 1` (Railway/Vercel) : sans ça, `req.ip` renvoie
  *     l'IP du proxy au lieu du client.
- *   - `enableShutdownHooks()` déclenche `onModuleDestroy` sur `Pool` et
- *     `RedisService` → fermeture propre des connexions sur SIGTERM/SIGINT.
+ *   - Les handlers SIGINT/SIGTERM ferment d'abord le tunnel ngrok,
+ *     puis appellent `app.close()` pour déclencher les hooks d'arrêt Nest.
  *   - ⚠️ **CORP** : `crossOriginResourcePolicy: { policy: 'cross-origin' }`
  *     est obligatoire pour que le favicon et les assets statiques soient
  *     chargés depuis une origine différente (dashboard, outils externes).
@@ -40,7 +40,10 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { forward as forwardNgrok } from '@ngrok/ngrok';
+import {
+  forward as forwardNgrok,
+  type Listener as NgrokListener,
+} from '@ngrok/ngrok';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { join } from 'node:path';
@@ -49,17 +52,39 @@ import { join } from 'node:path';
 // et la validation Zod. Si `env` est invalide, le boot échoue ici.
 import { loadedEnvFile } from './config/env.js';
 import { AppModule } from './app.module.js';
-import { ObserveInstrument } from './observe.js';
+//import { ObserveInstrument } from './observe.js';
 import type { AppConfiguration } from './config/configuration.js';
 
 /**
  * Lance l'API GUC.
  *
  * Séquence : NestFactory (+ ObserveInstrument) → sécurité HTTP →
- * static assets → préfixe + CORS → OpenAPI → écoute + hooks d'arrêt.
+ * static assets → préfixe + CORS → OpenAPI → écoute → tunnel ngrok.
  */
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
+  let ngrokListener: NgrokListener | undefined;
+  let ngrokClosePromise: Promise<void> | undefined;
+  let shutdownPromise: Promise<void> | undefined;
+  let isShuttingDown = false;
+
+  const closeNgrokListener = (): Promise<void> => {
+    if (ngrokClosePromise) return ngrokClosePromise;
+    if (!ngrokListener) return Promise.resolve();
+
+    const listener = ngrokListener;
+    ngrokClosePromise = listener
+      .close()
+      .then(() => {
+        if (ngrokListener === listener) ngrokListener = undefined;
+        logger.log('Tunnel ngrok fermé.');
+      })
+      .finally(() => {
+        ngrokClosePromise = undefined;
+      });
+
+    return ngrokClosePromise;
+  };
 
   logger.log(
     loadedEnvFile
@@ -73,8 +98,55 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
     rawBody: true,
-    instrument: ObserveInstrument,
+    // instrument: ObserveInstrument,
   });
+
+  const shutdown = (signal: NodeJS.Signals): Promise<void> => {
+    if (shutdownPromise) return shutdownPromise;
+    isShuttingDown = true;
+
+    shutdownPromise = (async () => {
+      const shutdownErrors: unknown[] = [];
+
+      try {
+        await closeNgrokListener();
+      } catch (error) {
+        shutdownErrors.push(error);
+        logger.error('Impossible de fermer proprement le tunnel ngrok.', error);
+      }
+
+      try {
+        await app.close();
+      } catch (error) {
+        shutdownErrors.push(error);
+        logger.error("Impossible d'arrêter proprement l'API.", error);
+      }
+
+      if (shutdownErrors.length > 0) {
+        process.exitCode = 1;
+        throw new AggregateError(
+          shutdownErrors,
+          `Échec de l'arrêt après ${signal}.`,
+        );
+      }
+
+      logger.log(`Arrêt propre terminé après ${signal}.`);
+    })();
+
+    return shutdownPromise;
+  };
+
+  const handleShutdownSignal = (signal: NodeJS.Signals) => {
+    process.once(signal, () => {
+      void shutdown(signal).catch((error: unknown) => {
+        logger.error(`Échec de l'arrêt après ${signal}.`, error);
+        process.exitCode = 1;
+      });
+    });
+  };
+
+  handleShutdownSignal('SIGINT');
+  handleShutdownSignal('SIGTERM');
 
   // ══════════════════════════════════════════════════════════════════════════
   // 2. CONFIGURATION TYPÉE
@@ -202,39 +274,77 @@ async function bootstrap(): Promise<void> {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 8. DÉMARRAGE + HOOKS D'ARRÊT
+  // 8. DÉMARRAGE + ARRÊT SÉQUENCÉ
   // ══════════════════════════════════════════════════════════════════════════
-  app.enableShutdownHooks();
+  if (isShuttingDown) {
+    if (shutdownPromise) await shutdownPromise;
+    return;
+  }
 
   await app.listen(port);
+  app.getHttpServer().once('close', () => {
+    void closeNgrokListener().catch((error: unknown) => {
+      logger.error('Impossible de fermer proprement le tunnel ngrok.', error);
+      process.exitCode = 1;
+    });
+  });
+
+  if (isShuttingDown) {
+    if (shutdownPromise) await shutdownPromise;
+    return;
+  }
 
   logger.log(`🚀 API GUC démarrée sur ${publicUrl} (NODE_ENV=${nodeEnv})`);
   if (nodeEnv === 'development' && ngrokAuthtoken) {
     try {
+      if (isShuttingDown) return;
+
+      // Ferme tout tunnel déjà détenu par ce processus avant d'exposer
+      // de nouveau l'API. `app.listen()` a déjà confirmé que l'origine répond.
+      await closeNgrokListener();
       const listener = await forwardNgrok({
         addr: port,
         authtoken: ngrokAuthtoken,
         domain: ngrokDomain,
         authtoken_from_env: true,
       });
+      ngrokListener = listener;
+
+      if (isShuttingDown) {
+        await closeNgrokListener();
+        return;
+      }
+
       const tunnelUrl = listener.url();
       if (!tunnelUrl) {
-        await listener.close();
+        await closeNgrokListener();
         throw new Error('ngrok a créé un tunnel sans URL publique.');
       }
 
       logger.log(`Tunnel ngrok disponible sur ${tunnelUrl}`);
-      app.getHttpServer().once('close', () => {
-        void listener.close().catch((error: unknown) => {
-          logger.error(
-            'Impossible de fermer proprement le tunnel ngrok',
-            error,
-          );
-        });
-      });
     } catch (error) {
-      await app.close();
-      throw new Error('Échec du démarrage du tunnel ngrok.', { cause: error });
+      if (isShuttingDown) {
+        logger.error(
+          "L'ouverture du tunnel ngrok a échoué pendant l'arrêt.",
+          error,
+        );
+        return;
+      }
+
+      try {
+        await closeNgrokListener();
+      } catch (closeError) {
+        logger.error(
+          'Impossible de fermer le tunnel ngrok après son échec.',
+          closeError,
+        );
+      }
+
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.warn(
+        `Impossible de démarrer le tunnel ngrok (${reason}). ` +
+          `L'API reste disponible sur ${publicUrl}; seul l'accès public via ngrok est indisponible.`,
+      );
     }
   } else if (nodeEnv === 'development') {
     logger.warn(

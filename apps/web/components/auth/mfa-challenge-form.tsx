@@ -85,7 +85,7 @@
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *   - `@workspace/ui/lib/utils` (`cn`)
- *   - `next/image` (`Image` — logo org)
+ *   - `@/components/auth/organization-auth-logo` (logo distant + icône de repli)
  *
  * Utilisé par :
  *   - `features/auth/flows/mfa-challenge-flow.tsx`
@@ -103,7 +103,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { CheckmarkCircle02Icon, Timer02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import Image from 'next/image';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
@@ -111,6 +110,7 @@ import { FormActions } from '@/components/form/form-actions';
 import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { useCountdown } from '@/hooks/use-countdown';
 import { Link } from '@/i18n/navigation';
+import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
 import { formatTimeSeconds } from '@/lib/format/date';
 import { Button } from '@workspace/ui/components/button';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@workspace/ui/components/input-otp';
@@ -290,15 +290,23 @@ export function MfaChallengeForm({
       {/* ════════════════════════════════════════════════════════════════
        *  HEADER — LEFT-ALIGNED (brandé ou générique)
        * ════════════════════════════════════════════════════════════════ */}
+
+      {/* Logo + colonne (nom / sous-titre) */}
+      {organization ? (
+        <div className="flex flex-row items-center gap-3 text-left">
+          <OrganizationAuthLogo src={organization.logoUrl} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="truncate text-3xl font-semibold tracking-tight">
+              {organization.displayName}
+            </h1>
+            {organization.loginHeroText ? (
+              <p className="text-muted-foreground max-w-sm text-sm">{organization.loginHeroText}</p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       <header className="space-y-3 text-left">
-        {organization?.logoUrl && (
-          <Image
-            src={organization.logoUrl}
-            alt={organization.displayName}
-            className="ring-border size-14 rounded-full object-cover ring-2"
-            loading="eager"
-          />
-        )}
         <p className="text-primary text-[11px] font-bold uppercase tracking-[0.12em]">
           {t('eyebrow')}
         </p>

@@ -1,8 +1,7 @@
 /**
- * Rôle : Service du référentiel `exchange_rates` (feature reference).
- * Contrairement aux 6 autres services du module, il n'a **qu'UNE
- * méthode** : `list()`. Tout le reste est géré par les use-cases qui
- * appellent le repo directement — voir ci-dessous.
+ * Rôle : Service de lecture du référentiel `exchange_rates` (feature reference).
+ * Les opérations de lecture HTTP passent par ce service; les workflows
+ * d'écriture restent réservés aux use-cases qui appellent le repo directement.
  *
  * ⚠️ **Table append-only stricte** — la table a un trigger DB
  *    `exchange_rates_append_only` qui rejette UPDATE et DELETE (même
@@ -16,7 +15,7 @@
  *    public). Aucun `requireOrgId` — `ctx.organizationId = null`
  *    attendu.
  *
- * ⚠️ **Une méthode HTTP-facing** :
+ * ⚠️ **Méthodes HTTP-facing** :
  *
  *    - `list(ctx, query)` → `ListExchangeRatesResponseDto`
  *      Exposé par `GET /reference/exchange-rates` (SessionGuard-only).
@@ -24,6 +23,12 @@
  *      **opaque** base64url (contrairement aux tables `code`-PK qui
  *      paginent sur `code ASC` brut). Filtres : `baseCurrency`,
  *      `quoteCurrency`, `rateDateFrom`, `rateDateTo`, `source`.
+ *    - `getById(ctx, id)` → `ExchangeRateResponse`
+ *      Exposé par `GET /reference/exchange-rates/:id`.
+ *    - `listAvailablePairs(ctx, date)` → paires disponibles à la date.
+ *      Exposé par `GET /reference/exchange-rates/pairs`.
+ *    - `getRate(ctx, base, quote, date)` → dernier taux applicable.
+ *      Exposé par `GET /reference/exchange-rates/rate`.
  *
  * ⚠️ **PAS de `findByCurrencyPairAndDate` ni `insert` ici** — ces
  *    opérations sont faites par les **use-cases** qui appellent le
@@ -38,7 +43,6 @@
  *
  *    **Convention du projet** : contrôleurs HTTP → services → repos ;
  *    use-cases → repos directement (pas de service intermédiaire).
- *    Ce service ne redirige que ce qui est HTTP-facing (`list`).
  *
  * ⚠️ **PAS de méthode `create` / `update` / `delete` / `upsert` /
  *    `softDelete`** — append-only strict. Les tests anti-régression
@@ -46,7 +50,7 @@
  *    repo.
  *
  * Dépend de :
- *   - `./exchange-rates.repository.ts` (`list`, `type ExchangeRatesRow`)
+ *   - `./exchange-rates.repository.ts` (read methods, `type ExchangeRatesRow`)
  *   - `./exchange-rates.dto.ts` (`ListExchangeRatesResponseDto`,
  *     `ListExchangeRatesQuery`, `ExchangeRateResponse`)
  *   - `apps/api/src/common/decorators/current-context.decorator.ts`
@@ -68,6 +72,7 @@ import {
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import type {
+  AvailableExchangeRatePairDto,
   ExchangeRateResponse,
   ListExchangeRatesQuery,
   ListExchangeRatesResponseDto,
@@ -129,6 +134,63 @@ export class ExchangeRatesService {
       items: rows.map((r) => this.toResponse(r)),
       nextCursor,
     };
+  }
+
+  /**
+   * Retrieve one immutable rate by its UUID, without applying conversion
+   * subscription gates; rate audit details are readable like the list.
+   *
+   * @param ctx Request/RLS context.
+   * @param id UUID primary key.
+   * @returns Public exchange-rate response.
+   * @throws `NotFoundException` when the ID does not exist.
+   */
+  async getById(
+    ctx: RequestContext,
+    id: string,
+  ): Promise<ExchangeRateResponse> {
+    const row = await this.repo.findById(ctx, id);
+    if (!row) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/not-found',
+        title: 'Taux de change introuvable',
+        status: 404,
+        detail: `Le taux de change ${id} n’existe pas.`,
+        code: 'exchange_rates.not_found',
+      });
+    }
+    return this.toResponse(row);
+  }
+
+  /**
+   * Retourne les paires qui peuvent être converties à la date demandée,
+   * en incluant les conversions directes et celles composables via EUR.
+   */
+  async listAvailablePairs(
+    ctx: RequestContext,
+    date: string,
+  ): Promise<AvailableExchangeRatePairDto[]> {
+    const storedPairs = await this.repo.listAvailablePairs(ctx, date);
+    const pairs = new Map<string, AvailableExchangeRatePairDto>();
+    const addPair = (base: string, quote: string) => {
+      if (base !== quote) pairs.set(`${base}:${quote}`, { base, quote });
+    };
+
+    for (const pair of storedPairs) addPair(pair.base, pair.quote);
+
+    const toEuro = storedPairs.filter((pair) => pair.quote === 'EUR');
+    const fromEuro = storedPairs.filter((pair) => pair.base === 'EUR');
+    for (const source of toEuro) {
+      for (const target of fromEuro) {
+        addPair(source.base, target.quote);
+      }
+    }
+
+    return [...pairs.values()].sort(
+      (left, right) =>
+        left.base.localeCompare(right.base) ||
+        left.quote.localeCompare(right.quote),
+    );
   }
 
   // ══════════════════════════════════════════════════════════════════════════

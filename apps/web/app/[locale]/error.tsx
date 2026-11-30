@@ -5,6 +5,11 @@
  *
  * **Design pro — inspiré de la page d'erreur interne Next.js** :
  *
+ *   - Une indisponibilité backend attendue utilise le panneau global non
+ *     bloquant et masque le diagnostic de développement. Le panneau peut
+ *     relancer le rendu ou revenir à l'accueil si le segment a échoué.
+ *   - Les erreurs inattendues conservent le diagnostic détaillé ci-dessous.
+ *
  *   1. **Icône XL rouge** — `size-20` (80px) dans un cercle
  *      `bg-destructive/10` + bordure `destructive/20`. Signal
  *      visuel immédiat du ton « erreur ».
@@ -77,16 +82,22 @@
 
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Alert02Icon, ArrowDown01Icon, Home01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { usePathname } from 'next/navigation';
 
 import { CopyButton } from '@/components/common/copy-button';
+import { Spinner } from '@/components/common/loading';
 import { Link } from '@/i18n/navigation';
-import { AppFooter } from '@/components/layout/app-footer';
 import { routing, type Locale } from '@/i18n/routing';
+import { getErrorCorrelationId } from '@/lib/api/errors';
+import {
+  checkBackendLiveness,
+  isBackendUnavailableError,
+  notifyBackendUnavailable,
+} from '@/lib/api/backend-availability';
 
 // ════════════════════════════════════════════════════════════════════════════
 // ANIMATION VARIANTS
@@ -136,6 +147,7 @@ const ERROR_COPY: Record<
     reference: string;
     retry: string;
     home: string;
+    checkingAvailability: string;
   }
 > = {
   fr: {
@@ -150,6 +162,7 @@ const ERROR_COPY: Record<
     reference: 'Référence :',
     retry: 'Réessayer',
     home: 'Accueil',
+    checkingAvailability: 'Vérification de la disponibilité du service…',
   },
   en: {
     title: 'Something went wrong',
@@ -162,6 +175,7 @@ const ERROR_COPY: Record<
     reference: 'Reference:',
     retry: 'Try again',
     home: 'Home',
+    checkingAvailability: 'Checking service availability…',
   },
   es: {
     title: 'Se ha producido un error',
@@ -175,6 +189,7 @@ const ERROR_COPY: Record<
     reference: 'Referencia:',
     retry: 'Reintentar',
     home: 'Inicio',
+    checkingAvailability: 'Comprobando la disponibilidad del servicio…',
   },
   pt: {
     title: 'Ocorreu um erro',
@@ -188,6 +203,7 @@ const ERROR_COPY: Record<
     reference: 'Referência:',
     retry: 'Tentar novamente',
     home: 'Início',
+    checkingAvailability: 'A verificar a disponibilidade do serviço…',
   },
   ar: {
     title: 'حدث خطأ',
@@ -200,6 +216,7 @@ const ERROR_COPY: Record<
     reference: 'المرجع:',
     retry: 'إعادة المحاولة',
     home: 'الرئيسية',
+    checkingAvailability: 'جارٍ التحقق من توفر الخدمة…',
   },
   sg: {
     title: 'Something went wrong',
@@ -212,6 +229,7 @@ const ERROR_COPY: Record<
     reference: 'Reference:',
     retry: 'Try again',
     home: 'Home',
+    checkingAvailability: 'Checking service availability…',
   },
 };
 
@@ -255,21 +273,77 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
   const shouldReduceMotion = useReducedMotion();
   const initial = shouldReduceMotion ? false : 'hidden';
   const isDev = process.env.NODE_ENV !== 'production';
+  const [probeResult, setProbeResult] = useState<{
+    error: Error;
+    unavailable: boolean;
+  } | null>(null);
+  const hasProbeResult = probeResult?.error === error;
+  const isBackendUnavailable = hasProbeResult && probeResult.unavailable;
+  const isCheckingBackendAvailability = !isBackendUnavailable && !hasProbeResult;
   const copy = ERROR_COPY[getPathLocale(pathname)];
 
   // ── Logging — PII-safe en prod ────────────────────────────────────
+  //
+  // ⚠️ **Panne backend attendue** — le panneau global porte le diagnostic
+  //    et la reprise. Ne pas journaliser l'ApiError avec `console.error` :
+  //    en développement, cela déclenche l'overlay Next.js par-dessus l'UI.
   //
   // ⚠️ **`error.message` peut contenir de la PII** (emails, IDs, noms
   //    d'org). En prod, on ne logue QUE le `digest` (hash opaque
   //    Next.js) qui permet de retrouver le log complet côté serveur
   //    sans exposer la donnée client.
   useEffect(() => {
-    if (isDev) {
-      console.error('[guc:ui] locale error:', error);
-    } else {
-      console.error('[guc:ui] locale error digest=', error.digest);
-    }
-  }, [error, isDev]);
+    if (hasProbeResult) return;
+
+    let isCancelled = false;
+    const reportUnexpectedError = () => {
+      if (isDev) {
+        console.error('[guc:ui] locale error:', error);
+      } else {
+        console.error('[guc:ui] locale error digest=', error.digest);
+      }
+    };
+    const classifyError = async () => {
+      try {
+        await checkBackendLiveness(2_500);
+        if (isCancelled) return;
+        setProbeResult({ error, unavailable: false });
+        reportUnexpectedError();
+      } catch (probeError) {
+        if (isCancelled) return;
+        if (isBackendUnavailableError(probeError)) {
+          notifyBackendUnavailable(getErrorCorrelationId(probeError) ?? null, homeHref, retry);
+          setProbeResult({ error, unavailable: true });
+          console.warn(
+            '[guc:ui] backend unavailable; recovery actions are available.',
+            error.digest ?? 'no-error-digest',
+          );
+          return;
+        }
+
+        setProbeResult({ error, unavailable: false });
+        reportUnexpectedError();
+      }
+    };
+
+    void classifyError();
+    return () => {
+      isCancelled = true;
+    };
+  }, [error, hasProbeResult, homeHref, isDev, retry]);
+
+  if (isCheckingBackendAvailability || isBackendUnavailable) {
+    return (
+      <main
+        aria-busy={isCheckingBackendAvailability}
+        className="bg-background flex min-h-svh items-center justify-center"
+      >
+        {isCheckingBackendAvailability && (
+          <Spinner size="md" ariaLabel={copy.checkingAvailability} />
+        )}
+      </main>
+    );
+  }
 
   // ── Signature de copie (différente dev/prod) ──────────────────────
   //
@@ -289,7 +363,7 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
     : (error.digest ?? 'unknown-error');
 
   return (
-    <div className="bg-background flex min-h-svh flex-col">
+    <div className="bg-background flex min-h-full flex-col items-center justify-center">
       {/* ══════════════════════════════════════════════════════════════
        *  MAIN — contenu d'erreur animé
        * ══════════════════════════════════════════════════════════════ */}

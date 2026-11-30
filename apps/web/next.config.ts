@@ -33,7 +33,9 @@ const nextConfig: NextConfig = {
   turbopack: {},
   experimental: {
     globalNotFound: true,
+    optimizePackageImports: ['@hugeicons/core-free-icons'],
   },
+  allowedDevOrigins: ['192.168.1.43', '10.162.250.70'],
 
   async rewrites() {
     return [
@@ -50,6 +52,16 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname },
       { protocol: 'https', hostname: 'www.google.com', pathname: '/s2/favicons' },
       { protocol: 'https', hostname: '*.supabase.co', pathname: '/storage/**' },
+      {
+        protocol: 'https',
+        hostname: 'cdn.jsdelivr.net',
+        pathname: '/gh/devicons/devicon/icons/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.jsdelivr.net',
+        pathname: '/npm/@fortawesome/fontawesome-free@6.7.2/svgs/solid/**',
+      },
     ],
   },
 };

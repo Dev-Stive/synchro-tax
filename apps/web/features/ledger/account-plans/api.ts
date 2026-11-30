@@ -1,27 +1,37 @@
-/**
- * Rôle : Appels API pour `account_plans` : liste, détail, création, modification.
- *
- * Dépend de :
- *   - apps/web/lib/api/client.ts
- *
- * Ressources DB touchées : account_plans
- *
- * À implémenter :
- *   - export async function listAccountPlans()
- *   - export async function getAccountPlans(id: string)
- *   - export async function createAccountPlans(dto)
- *   - export async function updateAccountPlans(id, dto)
- *
- * À respecter :
- *   - Utiliser fetch typé depuis lib/api/client.ts.
- *   - Jamais de logique métier ici — seulement appels HTTP.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-// api — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import type {
+  AccountPlanResponse,
+  AccountPlansControllerListQuery,
+  CreateAccountPlanRequest,
+  ListAccountPlansResponseDto,
+  UpdateAccountPlanRequest,
+} from '@workspace/contracts';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: api');
-}
+import { http } from '@/lib/api/client';
+
+const ACCOUNT_PLANS_PATH = '/v1/ledger/account-plans';
+
+export const accountPlansApi = {
+  list(query: AccountPlansControllerListQuery = {}): Promise<ListAccountPlansResponseDto> {
+    return http.get<ListAccountPlansResponseDto>(ACCOUNT_PLANS_PATH, { query });
+  },
+
+  getById(id: string): Promise<AccountPlanResponse> {
+    return http.get<AccountPlanResponse>(`${ACCOUNT_PLANS_PATH}/${id}`);
+  },
+
+  create(body: CreateAccountPlanRequest): Promise<AccountPlanResponse> {
+    return http.post<AccountPlanResponse>(ACCOUNT_PLANS_PATH, body);
+  },
+
+  update(id: string, body: UpdateAccountPlanRequest): Promise<AccountPlanResponse> {
+    return http.patch<AccountPlanResponse>(`${ACCOUNT_PLANS_PATH}/${id}`, body);
+  },
+
+  validate(id: string): Promise<AccountPlanResponse> {
+    return http.post<AccountPlanResponse>(`${ACCOUNT_PLANS_PATH}/${id}/validate`);
+  },
+
+  deleteDraft(id: string): Promise<void> {
+    return http.delete<void>(`${ACCOUNT_PLANS_PATH}/${id}`);
+  },
+};

@@ -54,7 +54,7 @@ export default async function MarketplacePage({
             <Button
               variant="outline"
               className="h-9 rounded-lg"
-              render={<Link href={orgPaths(organizationId).marketplaceSettings} />}
+              render={<Link href={orgPaths(organizationId).marketplace.publicationSettings} />}
             >
               <HugeiconsIcon icon={Settings01Icon} className="me-2 size-4" aria-hidden />
               {t('settingsLink')}

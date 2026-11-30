@@ -83,7 +83,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import type { FormAlertValue } from '@/components/form/form-alert';
@@ -93,10 +93,17 @@ import { Loading } from '@/components/common/loading';
 import { usePasswordResetConfirm } from '@/features/auth/hooks/auth/use-password-reset';
 import { clearChallengeSession, readChallengeSession } from '@/lib/auth/challenge';
 import { toApiError } from '@/lib/api/errors';
+import { useRouter } from '@/i18n/navigation';
+import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
 // ════════════════════════════════════════════════════════════════════════════
+
+export interface ResetPasswordFlowProps {
+  /** Branding du portail conservé pendant la définition du nouveau mot de passe. */
+  organization?: PublicOrganizationLookup;
+}
 
 /**
  * Flow étape 3 — lit le token via `challenge.ts`, rend le form nouveau
@@ -112,7 +119,7 @@ import { toApiError } from '@/lib/api/errors';
  *   }
  *   ```
  */
-export function ResetPasswordFlow() {
+export function ResetPasswordFlow({ organization }: ResetPasswordFlowProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tStates = useTranslations('common.states');
@@ -120,6 +127,10 @@ export function ResetPasswordFlow() {
   const transitionsT = useTranslations('common.authTransitions');
 
   const fromLink = searchParams.get('from') === 'link';
+  const organizationSlug = organization?.slug ?? searchParams.get('org') ?? undefined;
+  const forgotHref = organizationSlug
+    ? `/password/forgot?org=${encodeURIComponent(organizationSlug)}`
+    : '/password/forgot';
 
   // ── State ────────────────────────────────────────────────────────
   const [error, setError] = useState<FormAlertValue>(null);
@@ -145,7 +156,7 @@ export function ResetPasswordFlow() {
 
     // ── Absent / expiré / kind invalide → retour étape 1 ──────
     if (!challenge) {
-      router.replace('/password/forgot');
+      router.replace(forgotHref);
       return;
     }
 
@@ -153,7 +164,7 @@ export function ResetPasswordFlow() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setResetToken(challenge.resetToken);
     setIsChecking(false);
-  }, [router]);
+  }, [forgotHref, router]);
 
   // ── Hook de mutation ──────────────────────────────────────────────
   //
@@ -162,6 +173,7 @@ export function ResetPasswordFlow() {
   //    d'appeler `options.onError?.(err)`. L'appel à `toApiError()`
   //    dans notre callback est idempotent.
   const confirm = usePasswordResetConfirm({
+    organizationSlug,
     onSuccess: () => {
       setTransitionMessage(transitionsT('passwordUpdated'));
     },
@@ -172,7 +184,7 @@ export function ResetPasswordFlow() {
       if (err.problem.code === 'auth.reset_token_invalid') {
         clearChallengeSession('password-reset-token');
         setTransitionMessage(transitionsT('redirectingToPasswordReset'));
-        router.replace('/password/forgot');
+        router.replace(forgotHref);
         return;
       }
 
@@ -204,6 +216,8 @@ export function ResetPasswordFlow() {
   // ── Rendu du form ─────────────────────────────────────────────────
   return (
     <ResetPasswordForm
+      organization={organization}
+      loginHref={organizationSlug ? `/login/${encodeURIComponent(organizationSlug)}` : '/login'}
       onSubmit={handleSubmit}
       isPending={confirm.isPending}
       notice={fromLink ? tReset('contextFromLink') : tReset('contextFromCode')}

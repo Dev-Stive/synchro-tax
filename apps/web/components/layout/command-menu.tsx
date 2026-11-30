@@ -45,7 +45,8 @@
  *      - **Administration** — affichée dans les chemins `/admin` ;
  *      - **Assistance** — support, marketplace publique ;
  *      - **Actions** — toggle thème clair/sombre,
- *        déconnexion (via `useLogout`).
+ *        déconnexion (via `useLogout.logout`, sans promesse rejetée
+ *        non traitée dans une action de menu fire-and-forget).
  *
  * ⚠️ **Permissions gating** — `allowed()` filtre les commandes
  *    qui déclarent une permission via `hasPermission` AVANT le rendu. Un
@@ -131,8 +132,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { usePathname, useRouter } from '@/i18n/navigation';
 import { useTheme } from 'next-themes';
+import { useTranslations } from 'next-intl';
 
 import {
   ArrowRight01Icon,
@@ -143,6 +144,7 @@ import {
   File02Icon,
   HelpCircleIcon,
   Home01Icon,
+  Key01Icon,
   LogOutIcon,
   Search01Icon,
   Settings01Icon,
@@ -156,6 +158,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 
+import { usePathname, useRouter } from '@/i18n/navigation';
 import { useLogout } from '@/features/auth/hooks/auth/use-logout';
 import { hasPermission } from '@/lib/auth/permissions';
 import type { PermissionCode } from '@/lib/constants/permissions';
@@ -282,11 +285,23 @@ function buildCommandGroups({
   pathname,
   setTheme,
   onLogout,
+  labels,
 }: {
   session: ReturnType<typeof useAuth>['session'];
   pathname: string;
   setTheme: (theme: string) => void;
   onLogout: () => void;
+  labels: {
+    navigation: string;
+    account: string;
+    administration: string;
+    assistance: string;
+    actions: string;
+    accessControl: { title: string; description: string };
+    roles: { title: string; description: string };
+    permissions: { title: string; description: string };
+    grants: { title: string; description: string };
+  };
 }): CommandMenuGroup[] {
   const orgId = pathname.match(/^\/o\/([^/]+)/)?.[1] ?? session?.organizations?.[0]?.id ?? '';
   const org = orgId ? orgPaths(orgId) : null;
@@ -361,7 +376,7 @@ function buildCommandGroups({
     ];
     groups.push({
       key: 'navigation',
-      label: 'Navigation',
+      label: labels.navigation,
       items: nav.filter(allowed),
     });
   }
@@ -420,7 +435,7 @@ function buildCommandGroups({
     ];
     groups.push({
       key: 'account',
-      label: 'Mon compte',
+      label: labels.account,
       items: account.filter(allowed),
     });
   }
@@ -428,7 +443,7 @@ function buildCommandGroups({
   if (pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`)) {
     groups.push({
       key: 'admin',
-      label: 'Administration',
+      label: labels.administration,
       items: [
         {
           id: 'admin-dashboard',
@@ -453,17 +468,38 @@ function buildCommandGroups({
         },
         {
           id: 'admin-access',
-          label: 'Contrôle d’accès',
-          description: 'Rôles et permissions',
+          label: labels.accessControl.title,
+          description: labels.accessControl.description,
           icon: Shield01Icon,
-          href: adminPaths.accessControl,
+          href: adminPaths.roles,
+        },
+        {
+          id: 'admin-roles',
+          label: labels.roles.title,
+          description: labels.roles.description,
+          icon: UserMultiple02Icon,
+          href: adminPaths.roles,
+        },
+        {
+          id: 'admin-permissions',
+          label: labels.permissions.title,
+          description: labels.permissions.description,
+          icon: Key01Icon,
+          href: adminPaths.permissions,
+        },
+        {
+          id: 'admin-role-assignments',
+          label: labels.grants.title,
+          description: labels.grants.description,
+          icon: Shield01Icon,
+          href: adminPaths.grants,
         },
         {
           id: 'admin-compliance',
           label: 'Conformité & audit',
           description: 'Logs, anomalies, RGPD',
           icon: File02Icon,
-          href: adminPaths.compliance,
+          href: adminPaths.auditEvents,
         },
       ],
     });
@@ -472,7 +508,7 @@ function buildCommandGroups({
   // ── Groupe : Assistance ───────────────────────────────────────────
   groups.push({
     key: 'help',
-    label: 'Assistance',
+    label: labels.assistance,
     items: [
       {
         id: 'help-support',
@@ -496,7 +532,7 @@ function buildCommandGroups({
   // ── Groupe : Actions ──────────────────────────────────────────────
   groups.push({
     key: 'actions',
-    label: 'Actions',
+    label: labels.actions,
     items: [
       {
         id: 'action-theme',
@@ -588,11 +624,10 @@ CommandMenu.displayName = 'CommandMenu';
  *   <CommandMenuTrigger className="w-full max-w-md" />
  *   ```
  */
-export function CommandMenuTrigger({
-  placeholder = 'Rechercher une page…',
-  className,
-}: CommandMenuTriggerProps) {
+export function CommandMenuTrigger({ placeholder, className }: CommandMenuTriggerProps) {
   const { setOpen } = useCommandMenu();
+  const t = useTranslations('navigation.commandMenu');
+  const resolvedPlaceholder = placeholder ?? t('triggerPlaceholder');
 
   return (
     <Button
@@ -603,10 +638,10 @@ export function CommandMenuTrigger({
         'text-muted-foreground hover:text-foreground border-border/70 bg-background/70 hover:bg-muted/60 rounded-full! h-9 w-full justify-start gap-2 px-3 text-sm font-normal shadow-none transition-colors',
         className,
       )}
-      aria-label="Ouvrir la palette de commandes (Ctrl+K ou Cmd+K)"
+      aria-label={t('triggerAriaLabel')}
     >
       <HugeiconsIcon icon={Search01Icon} className="size-4 shrink-0" aria-hidden />
-      <span className="flex-1 truncate text-left">{placeholder}</span>
+      <span className="flex-1 truncate text-left">{resolvedPlaceholder}</span>
       <kbd
         className="border-border bg-background pointer-events-none inline-flex h-5 select-none items-center gap-0.5 rounded border px-1.5 font-mono text-[10px] font-medium"
         aria-hidden
@@ -640,8 +675,11 @@ function CommandMenuDialog({
   const router = useRouter();
   const pathname = usePathname();
   const { session } = useAuth();
-  const { logoutAsync } = useLogout();
+  const { logout } = useLogout();
   const { setTheme } = useTheme();
+  const tMenu = useTranslations('navigation.commandMenu');
+  const tNavigation = useTranslations('navigation');
+  const tAccessResources = useTranslations('navigation.sidebar.accessControlResources');
 
   const groups = useMemo(
     () =>
@@ -649,11 +687,34 @@ function CommandMenuDialog({
         session,
         pathname,
         setTheme,
+        labels: {
+          navigation: tMenu('groupNavigation'),
+          account: tMenu('groupAccount'),
+          administration: tNavigation('sidebar.sections.administration'),
+          assistance: tMenu('groupAssistance'),
+          actions: tMenu('groupActions'),
+          accessControl: {
+            title: tNavigation('sidebar.accessControl'),
+            description: tNavigation('sidebar.accessControlDescription'),
+          },
+          roles: {
+            title: tAccessResources('roles.title'),
+            description: tAccessResources('roles.description'),
+          },
+          permissions: {
+            title: tAccessResources('permissions.title'),
+            description: tAccessResources('permissions.description'),
+          },
+          grants: {
+            title: tAccessResources('grants.title'),
+            description: tAccessResources('grants.description'),
+          },
+        },
         onLogout: () => {
-          void logoutAsync({ reason: 'user_logout' });
+          logout({ reason: 'user_logout' });
         },
       }),
-    [session, pathname, setTheme, logoutAsync],
+    [session, pathname, setTheme, logout, tMenu, tNavigation, tAccessResources],
   );
 
   const handleSelect = (item: CommandMenuItem) => {
@@ -669,38 +730,38 @@ function CommandMenuDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="border-border/70 bg-popover ring-foreground/5 max-h-[min(82dvh,44rem)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0 text-sm shadow-2xl ring-1 sm:max-w-2xl">
-        <DialogTitle className="sr-only">Menu de commandes</DialogTitle>
+        <DialogTitle className="sr-only">{tMenu('title')}</DialogTitle>
         <div className="border-border/60 bg-linear-to-r from-primary/10 via-background to-background flex min-h-16 items-center gap-4 border-b px-4 py-3 pr-12 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="bg-primary text-primary-foreground flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm">
               <HugeiconsIcon icon={Search01Icon} className="size-4" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-foreground text-base font-semibold">Navigation rapide</p>
+              <p className="text-foreground text-base font-semibold">{tMenu('title')}</p>
               <p className="text-muted-foreground truncate text-xs sm:text-sm">
-                Pages, espaces et actions disponibles pour votre compte
+                {tMenu('description')}
               </p>
             </div>
           </div>
         </div>
         <Command className="min-h-0 rounded-none p-0">
-          <div className="border-border/60 bg-muted/20 border-b px-3 py-3 sm:px-4">
-            <CommandInput
-              placeholder="Rechercher une page, une action, une organisation…"
-              className="border-border/70 bg-background placeholder:text-muted-foreground/80 h-11 rounded-lg border px-3 text-sm shadow-sm sm:text-base"
-            />
+          <div className="border-border/60 bg-muted/20 border-b pt-2 sm:px-0">
+            <div className="border-border focus-within:border-primary flex h-11 items-center border-b px-0 transition-colors">
+              <CommandInput
+                placeholder={tMenu('searchPlaceholder')}
+                wrapperClassName="w-full p-0"
+                inputGroupClassName="h-11! rounded-none! border-0! bg-transparent! shadow-none! ring-0! focus-within:border-0! focus-within:ring-0! focus-visible:border-0! focus-visible:ring-0!"
+                className="placeholder:text-muted-foreground/80 border-0! focus-visible:border-0! h-full rounded-none bg-transparent px-0 text-sm shadow-none outline-none focus-visible:ring-0 sm:text-base"
+              />
+            </div>
           </div>
           <CommandList className="max-h-[min(58dvh,34rem)] min-h-0 overflow-y-auto px-3 py-2 sm:px-4">
             <CommandEmpty className="flex min-h-40 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
               <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-xl">
                 <HugeiconsIcon icon={Search01Icon} className="size-5" aria-hidden />
               </span>
-              <span className="text-foreground text-base font-medium">
-                Aucun résultat pour cette recherche.
-              </span>
-              <span className="text-muted-foreground text-sm">
-                Essayez un nom de page, d’organisation ou une action.
-              </span>
+              <span className="text-foreground text-base font-medium">{tMenu('empty')}</span>
+              <span className="text-muted-foreground text-sm">{tMenu('searchTip')}</span>
             </CommandEmpty>
             {groups.map((group, idx) => (
               <Fragment key={group.key}>
@@ -753,21 +814,19 @@ function CommandMenuDialog({
           </CommandList>
         </Command>
         <div className="border-border/60 bg-muted/25 text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-3 text-xs sm:px-5">
-          <span className="hidden sm:inline">
-            Utilisez les flèches pour parcourir les résultats.
-          </span>
+          <span className="hidden sm:inline">{tMenu('keyboardNavigation')}</span>
           <span className="flex items-center gap-3 sm:ms-auto">
             <span>
               <kbd className="border-border bg-background text-foreground rounded-md border px-1.5 py-0.5 font-mono shadow-sm">
                 ↵
               </kbd>{' '}
-              ouvrir
+              {tMenu('open')}
             </span>
             <span>
               <kbd className="border-border bg-background text-foreground rounded-md border px-1.5 py-0.5 font-mono shadow-sm">
                 Esc
               </kbd>{' '}
-              fermer
+              {tMenu('close')}
             </span>
           </span>
         </div>

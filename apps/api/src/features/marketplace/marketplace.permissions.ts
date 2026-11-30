@@ -44,10 +44,6 @@
  *   | `product-types` (référentiel)  | `GET`                             | `MARKETPLACE_READ` (ou `@Public()`) |
  *   | `suggestions`                  | `GET /suggestions`                | `MARKETPLACE_READ`      |
  *   | `suggestions`                  | `POST /suggest`, `POST /:id/accept`, `POST /:id/reject` | `MARKETPLACE_WRITE` |
- *   | `organizations` (public)       | `GET /organizations(/:slug)`      | — (`@Public()`)         |
- *   | `catalog-items` (public)       | `GET /organizations/:slug/catalog-items` | — (`@Public()`)   |
- *   | `marketplace/publication`      | `POST /me/publish`, `POST /me/unpublish` | `MARKETPLACE_PUBLISH` |
- *   | `platform/marketplace`         | `PATCH /organizations/:id/feature`, `POST /organizations/:id/unpublish` | `PLATFORM_MANAGE_MARKETPLACE` |
  *
  * ⚠️ **V1 — permissions enforced via endpoints dédiés** :
  *    - `MARKETPLACE_PUBLISH` : `POST /v1/marketplace/me/publish` +
@@ -110,14 +106,6 @@ export const MARKETPLACE_PERMISSIONS = {
   // Écriture : créer/modifier/supprimer articles, catégories, attributs,
   //            images ; lancer une suggestion IA et l'accepter/refuser
   MARKETPLACE_WRITE: 'marketplace.write',
-
-  // Publication : bascule is_marketplace_public et définit/efface le slug.
-  MARKETPLACE_PUBLISH: 'marketplace.publish',
-
-  // ── Périmètre plateforme ──────────────────────────────────────────
-  // Mise en avant / retrait d'une organisation dans l'annuaire public
-  // (`is_featured`, `sort_order`, `is_marketplace_public` global).
-  PLATFORM_MANAGE_MARKETPLACE: 'platform.manage_marketplace',
 } as const;
 
 /** Union type des valeurs du catalogue. */

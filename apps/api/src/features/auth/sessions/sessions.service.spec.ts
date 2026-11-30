@@ -53,7 +53,10 @@ function makeSession(overrides: Partial<SessionRow> = {}): SessionRow {
 describe('SessionsService', () => {
   let repo: ReturnType<typeof makeRepo>;
   let tokenService: ReturnType<typeof makeTokenService>;
-  let organizations: { list: ReturnType<typeof vi.fn> };
+  let organizations: {
+    list: ReturnType<typeof vi.fn>;
+    hasAccessToOrganization: ReturnType<typeof vi.fn>;
+  };
   let service: SessionsService;
 
   function makeRepo() {
@@ -80,10 +83,14 @@ describe('SessionsService', () => {
   beforeEach(() => {
     repo = makeRepo();
     tokenService = makeTokenService();
-    organizations = { list: vi.fn() };
+    organizations = {
+      list: vi.fn(),
+      hasAccessToOrganization: vi.fn(),
+    };
     organizations.list.mockResolvedValue({
       items: [{ id: 'organization-uuid' }],
     });
+    organizations.hasAccessToOrganization.mockResolvedValue(true);
     service = new SessionsService(
       repo as never,
       tokenService as never,
@@ -238,14 +245,11 @@ describe('SessionsService', () => {
         'user-uuid',
         'device-uuid',
       );
-      expect(organizations.list).toHaveBeenCalledWith(makeCtx());
+      expect(organizations.hasAccessToOrganization).not.toHaveBeenCalled();
     });
 
-    it('ignore une préférence si l’utilisateur n’a plus accès à l’organisation', async () => {
-      repo.findLatestOrganizationForDevice.mockResolvedValue(
-        'organization-uuid',
-      );
-      organizations.list.mockResolvedValue({ items: [] });
+    it('ignore une préférence si le repository ne trouve aucune organisation accessible', async () => {
+      repo.findLatestOrganizationForDevice.mockResolvedValue(null);
 
       await expect(
         service.findLatestOrganizationForDevice(
@@ -363,7 +367,29 @@ describe('SessionsService', () => {
         expect.objectContaining({
           userId: 'user-uuid',
           tokenHash: 'hash-64-chars',
+          userAgent: 'Mozilla/5.0',
         }),
+      );
+    });
+
+    it('tronque le User-Agent à la limite prise en charge par la base', async () => {
+      tokenService.generate.mockReturnValue({
+        token: 'guc_t',
+        tokenHash: 'h',
+      });
+      repo.create.mockResolvedValue(makeSession());
+
+      await service.createForUser(makeCtx(), {
+        userId: 'user-uuid',
+        ipAddress: null,
+        userAgent: 'x'.repeat(513),
+        deviceId: null,
+        ttlSeconds: 3600,
+      });
+
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ userAgent: 'x'.repeat(512) }),
       );
     });
 

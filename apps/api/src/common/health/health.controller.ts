@@ -35,7 +35,7 @@ import type { Response } from 'express';
 
 import type { AppConfiguration } from '../../config/configuration';
 import { Pool } from '../../database/pool';
-import { Public } from '../decorators/public.decorator';
+import { Public, SkipOptionalSession } from '../decorators/public.decorator';
 import { RedisService } from '../redis/redis.service';
 
 /** Timeout global pour l'ensemble des checks de `/ready`. */
@@ -74,9 +74,11 @@ interface ReadyResponse {
 
 @ApiExcludeController()
 @Public()
+@SkipOptionalSession()
 @Controller('health')
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);
+  private readinessChecksInFlight: Promise<CheckResult[]> | null = null;
 
   constructor(
     private readonly pool: Pool,
@@ -107,14 +109,14 @@ export class HealthController {
   async readiness(
     @Res({ passthrough: true }) res: Response,
   ): Promise<ReadyResponse> {
-    const checks = await Promise.race([
-      this.runAllChecks(),
-      this.timeoutFallback(),
-    ]);
+    const checks = await this.runChecksWithTimeout();
 
     const failed = checks.filter((c) => !c.ok);
     const criticalFailed = failed.filter(
-      (check) => check.name === 'database' || check.name === 'redis',
+      (check) =>
+        check.name === 'database' ||
+        check.name === 'redis' ||
+        check.name === 'ready-timeout',
     );
     const status: ReadyStatus =
       criticalFailed.length > 0
@@ -175,24 +177,55 @@ export class HealthController {
   }
 
   /**
-   * Fallback retourné si le timeout global est atteint.
-   *
-   * Marque tous les checks comme `timeout` — le LB verra 503 et retirera
-   * le pod du pool jusqu'au prochain probe.
+   * Partage les checks readiness déjà en cours afin qu'une dépendance lente
+   * ne provoque pas une nouvelle acquisition à chaque appel de la sonde.
    */
-  private async timeoutFallback(): Promise<CheckResult[]> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve([
-          {
-            name: 'ready-timeout',
-            ok: false,
-            duration_ms: READY_TIMEOUT_MS,
-            error: `Readiness checks ont dépassé ${READY_TIMEOUT_MS} ms`,
-          },
-        ]);
-      }, READY_TIMEOUT_MS);
-    });
+  private getReadinessChecks(): Promise<CheckResult[]> {
+    if (this.readinessChecksInFlight) return this.readinessChecksInFlight;
+
+    const checks = this.runAllChecks();
+    this.readinessChecksInFlight = checks;
+    void checks.then(
+      () => {
+        if (this.readinessChecksInFlight === checks) {
+          this.readinessChecksInFlight = null;
+        }
+      },
+      () => {
+        if (this.readinessChecksInFlight === checks) {
+          this.readinessChecksInFlight = null;
+        }
+      },
+    );
+    return checks;
+  }
+
+  /**
+   * Borne le temps de réponse HTTP et libère son timer si les checks
+   * terminent avant l'échéance. Les appels suivants partagent tout check
+   * encore en cours après un timeout.
+   */
+  private async runChecksWithTimeout(): Promise<CheckResult[]> {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        this.getReadinessChecks(),
+        new Promise<CheckResult[]>((resolve) => {
+          timeout = setTimeout(() => {
+            resolve([
+              {
+                name: 'ready-timeout',
+                ok: false,
+                duration_ms: READY_TIMEOUT_MS,
+                error: `Readiness checks ont dépassé ${READY_TIMEOUT_MS} ms`,
+              },
+            ]);
+          }, READY_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
   }
 
   /**

@@ -62,6 +62,14 @@ SELECT pg_temp.expect_ok('platform assignment', $q$
   INSERT INTO platform_role_assignments (user_id, role_id, reason, granted_by)
   SELECT '00000000-0000-0000-0000-0000000000c1', id, 'validation des règles fiscales', '00000000-0000-0000-0000-0000000000a1' FROM roles WHERE code = 'rules_validator'
 $q$);
+SELECT pg_temp.expect_error('one active platform role per user', $q$
+  INSERT INTO platform_role_assignments (user_id, role_id, reason, granted_by)
+  SELECT '00000000-0000-0000-0000-0000000000c1', id, 'administration plateforme', '00000000-0000-0000-0000-0000000000a1' FROM roles WHERE code = 'platform_admin'
+$q$, '23505');
+SELECT pg_temp.expect_error('organization role holder cannot receive a platform role', $q$
+  INSERT INTO platform_role_assignments (user_id, role_id, reason, granted_by)
+  SELECT '00000000-0000-0000-0000-0000000000a2', id, 'administration plateforme', '00000000-0000-0000-0000-0000000000a1' FROM roles WHERE code = 'rules_validator'
+$q$, '23514');
 SELECT pg_temp.expect_error('duplicate active grant', $q$
   INSERT INTO access_grants (membership_id, role_id, granted_by)
   SELECT '00000000-0000-0000-0000-0000000000e2', id, '00000000-0000-0000-0000-0000000000a1' FROM roles WHERE code = 'accountant'

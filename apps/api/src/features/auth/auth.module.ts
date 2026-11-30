@@ -1,12 +1,13 @@
 /**
  * Rôle : Module de la feature auth. Déclare les **9 contrôleurs**
  * self-service + platform (dont `OAuthController`), leurs services/
- * repositories, et les **20 use-cases** de la façade `/v1/auth/*` +
+ * repositories, et les **21 use-cases** de la façade `/v1/auth/*` +
  * `/v1/me/*` (dont les 3 use-cases OAuth). Importe `DatabaseModule`
  * (Pool + TenantContextRunner), `CommonModule` (filtre RFC 9457,
  * guards globaux, i18n, Redis), `OrganizationsModule` (résolution
  * org-slug via `OrganizationsRepository` + `OrganizationMembershipsRepository`)
- * et `AccountingModule` (`BusinessPartiesRepository` pour le login-by-org).
+ * et `AccountingModule` (`BusinessPartiesRepository` pour le login-by-org
+ * et l'adhésion au portail org-scoped).
  *
  * ⚠️ **9 controllers** :
  *   - `AuthController` — 7 endpoints publics `/v1/auth/*`
@@ -100,7 +101,7 @@ import { CommonModule } from '../../common/common.module.js';
 import { DatabaseModule } from '../../database/database.module.js';
 import { AccountingModule } from '../accounting/accounting.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
-import { AccessControlModule } from '../access-control/access-control.module.js';
+import { AccessControlModule } from '../access/access-control.module.js';
 import { IntegrationsModule } from '../integrations/integrations.module.js';
 
 // ── Controllers ────────────────────────────────────────────────────────
@@ -110,7 +111,7 @@ import { MeController } from './sessions/me.controller.js';
 import { MfaFactorsController } from './mfa-factors/mfa-factors.controller.js';
 import { MfaRecoveryCodesController } from './mfa-recovery-codes/mfa-recovery-codes.controller.js';
 import { DevicesController } from './devices/devices.controller.js';
-import { UserConsentsController } from './user-consents/user-consents.controller.js';
+import { UserConsentsController } from './consents/consents.controller.js';
 import { UssdSessionsController } from './ussd-sessions/ussd-sessions.controller.js';
 import { PlatformUsersController } from './users/users.controller.js';
 
@@ -123,7 +124,7 @@ import { AuthWelcomeEmailDeliveriesRepository } from './auth-welcome-email-deliv
 import { MfaFactorsRepository } from './mfa-factors/mfa-factors.repository.js';
 import { MfaRecoveryCodesRepository } from './mfa-recovery-codes/mfa-recovery-codes.repository.js';
 import { DevicesRepository } from './devices/devices.repository.js';
-import { UserConsentsRepository } from './user-consents/user-consents.repository.js';
+import { UserConsentsRepository } from './consents/consents.repository.js';
 import { UssdSessionsRepository } from './ussd-sessions/ussd-sessions.repository.js';
 import { OAuthRepository } from './oauth/oauth.repository.js';
 
@@ -137,7 +138,7 @@ import { AuthWelcomeEmailDeliveryCron } from './auth-welcome-email-delivery.cron
 import { MfaFactorsService } from './mfa-factors/mfa-factors.service.js';
 import { MfaRecoveryCodesService } from './mfa-recovery-codes/mfa-recovery-codes.service.js';
 import { DevicesService } from './devices/devices.service.js';
-import { UserConsentsService } from './user-consents/user-consents.service.js';
+import { UserConsentsService } from './consents/consents.service.js';
 import { UssdSessionsService } from './ussd-sessions/ussd-sessions.service.js';
 import { OAuthService } from './oauth/oauth.service.js';
 import { OAuthStateService } from './oauth/oauth-state.service.js';
@@ -177,6 +178,7 @@ import { ChangePasswordUseCase } from './use-cases/change-password.use-case.js';
 import { RequestContactChangeUseCase } from './use-cases/request-contact-change.use-case.js';
 import { VerifyContactChangeUseCase } from './use-cases/verify-contact-change.use-case.js';
 import { CancelContactChangeUseCase } from './use-cases/cancel-contact-change.use-case.js';
+import { JoinOrganizationUseCase } from './use-cases/join-organization.use-case.js';
 /**
  * Module de la feature auth.
  *
@@ -281,7 +283,7 @@ import { CancelContactChangeUseCase } from './use-cases/cancel-contact-change.us
     AppleOAuthProvider,
 
     // ══════════════════════════════════════════════════════════════════
-    // USE-CASES (20 — auth, contact-change et OAuth)
+    // USE-CASES (21 — auth, contact-change et OAuth)
     // ══════════════════════════════════════════════════════════════════
     LoginUseCase,
     RegisterUseCase,
@@ -303,6 +305,7 @@ import { CancelContactChangeUseCase } from './use-cases/cancel-contact-change.us
     RequestContactChangeUseCase,
     VerifyContactChangeUseCase,
     CancelContactChangeUseCase,
+    JoinOrganizationUseCase,
   ],
   exports: [
     // ══════════════════════════════════════════════════════════════════

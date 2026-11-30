@@ -15,6 +15,7 @@ export default async function NewOrganizationPage({
     organizationId?: string;
     receipt?: string;
     selectionFailed?: string;
+    publicationFailed?: string;
   }>;
 }) {
   const [{ locale }, query] = await Promise.all([params, searchParams]);
@@ -38,6 +39,7 @@ export default async function NewOrganizationPage({
         userId={session.user.id}
         receipt={query.receipt}
         selectionFailed={query.selectionFailed === '1'}
+        publicationFailed={query.publicationFailed === '1'}
         fallback={
           <div className="h-full min-h-0 w-full p-1 sm:p-2">
             <CreateOrganizationFlow />

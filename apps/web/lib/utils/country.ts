@@ -32,3 +32,16 @@ export function countryCodeToFlagEmoji(countryCode: string): string {
     String.fromCodePoint(0x1f1e6 + letter.charCodeAt(0) - 0x41),
   ).join('');
 }
+
+/**
+ * Renvoie le nom d’un pays dans la locale active, avec le libellé API comme
+ * solution de repli quand `Intl.DisplayNames` ne reconnaît pas le code.
+ */
+export function getLocalizedCountryName(
+  countryCode: string,
+  locale: string,
+  fallback: string,
+): string {
+  const localizedName = new Intl.DisplayNames([locale], { type: 'region' }).of(countryCode);
+  return localizedName && localizedName !== countryCode ? localizedName : fallback;
+}

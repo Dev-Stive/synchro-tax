@@ -50,10 +50,10 @@
  * Migrations d'origine : `0004_reference_data`.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
 import type { TenantContext } from '../../../database/tenant-context';
 import type { TenantContextRunner } from '../../../database/tenant-context';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ListLocalesQuerySchema } from './locales.dto';
 import { LocalesRepository, type LocalesRow } from './locales.repository';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -149,6 +149,26 @@ describe('LocalesRepository', () => {
     });
   });
 
+  describe('ListLocalesQuerySchema', () => {
+    it('normalise et accepte une recherche q comprise entre 1 et 100 caractères', () => {
+      expect(ListLocalesQuerySchema.parse({ q: '  français  ' })).toMatchObject(
+        {
+          q: 'français',
+          limit: 50,
+        },
+      );
+    });
+
+    it('rejette une recherche q vide ou dépassant 100 caractères', () => {
+      expect(ListLocalesQuerySchema.safeParse({ q: '   ' }).success).toBe(
+        false,
+      );
+      expect(
+        ListLocalesQuerySchema.safeParse({ q: 'x'.repeat(101) }).success,
+      ).toBe(false);
+    });
+  });
+
   // ──────────────────────────────────────────────────────────────────────
   // list
   // ──────────────────────────────────────────────────────────────────────
@@ -181,12 +201,42 @@ describe('LocalesRepository', () => {
       expect(params).toEqual([true, 51]);
     });
 
+    it('recherche q sur le code et le nom, insensible à la casse', async () => {
+      await h.repo.list(ctx, { limit: 50, q: 'fran' });
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('(code ILIKE $1 OR name ILIKE $1)');
+      expect(params).toEqual(['%fran%', 51]);
+    });
+
+    it('échappe les jokers SQL dans q', async () => {
+      await h.repo.list(ctx, { limit: 50, q: String.raw`100%_\\lang` });
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('(code ILIKE $1 OR name ILIKE $1)');
+      expect(params).toEqual([String.raw`%100\%\_\\\\lang%`, 51]);
+    });
+
     it('filtre isEnabled + isRtl combinés', async () => {
       await h.repo.list(ctx, { limit: 50, isEnabled: true, isRtl: false });
       const [, sql, params] = h.query.mock.calls[0];
       expect(sql).toContain('is_enabled = $1');
       expect(sql).toContain('is_rtl = $2');
       expect(params).toEqual([true, false, 51]);
+    });
+
+    it('combine filtres, recherche et curseur dans l’ordre des paramètres', async () => {
+      await h.repo.list(ctx, {
+        limit: 50,
+        isEnabled: true,
+        isRtl: false,
+        q: 'fran',
+        cursor: 'ar',
+      });
+      const [, sql, params] = h.query.mock.calls[0];
+      expect(sql).toContain('is_enabled = $1');
+      expect(sql).toContain('is_rtl = $2');
+      expect(sql).toContain('(code ILIKE $3 OR name ILIKE $3)');
+      expect(sql).toContain('code > $4');
+      expect(params).toEqual([true, false, '%fran%', 'ar', 51]);
     });
 
     it('curseur : WHERE code > $cursor', async () => {

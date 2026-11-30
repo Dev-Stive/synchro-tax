@@ -69,7 +69,7 @@
  *   - `@/features/auth/hooks/auth/use-password-reset`
  *     (`usePasswordResetVerifyCode`, `usePasswordResetResend`)
  *   - `@/components/auth/verify-reset-code-form`
- *   - `@/components/common/loading` (`Loading`)
+ *   - `@/components/common/loading` (`Spinner`)
  *   - `@/lib/api/errors` (`toApiError`, `getErrorMessage`)
  *
  * Utilisé par :
@@ -83,13 +83,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import type { FormAlertValue } from '@/components/form/form-alert';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { VerifyResetCodeForm } from '@/components/auth/verify-reset-code-form';
-import { Loading } from '@/components/common/loading';
+import { Spinner } from '@/components/common/loading';
 import {
   usePasswordResetResend,
   usePasswordResetVerifyCode,
@@ -103,10 +103,17 @@ import {
   type PasswordResetCodeChallenge,
 } from '@/lib/auth/challenge';
 import { ErrorCode, toApiError } from '@/lib/api/errors';
+import { useRouter } from '@/i18n/navigation';
+import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
 // ════════════════════════════════════════════════════════════════════════════
+
+export interface VerifyResetCodeFlowProps {
+  /** Branding du portail conservé pendant la vérification du code. */
+  organization?: PublicOrganizationLookup;
+}
 
 /**
  * Flow étape 2 — contexte de contact local, countdown, resend.
@@ -123,10 +130,11 @@ import { ErrorCode, toApiError } from '@/lib/api/errors';
  *   // → redirect /password/forgot?email=amina@example.cm (pré-rempli)
  *   ```
  */
-export function VerifyResetCodeFlow() {
+export function VerifyResetCodeFlow({ organization }: VerifyResetCodeFlowProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const transitionsT = useTranslations('common.authTransitions');
+  const commonT = useTranslations('common');
   const t = useTranslations('auth.verifyResetCode');
 
   // ── URL params (pré-remplissage redirect, PAS fallback form) ──────
@@ -135,6 +143,7 @@ export function VerifyResetCodeFlow() {
   // locale a été perdue. Ils ne constituent pas une preuve d'identité.
   const urlEmail = searchParams.get('email') ?? undefined;
   const urlPhone = searchParams.get('phone') ?? undefined;
+  const organizationSlug = organization?.slug ?? searchParams.get('org') ?? undefined;
 
   // ── State ─────────────────────────────────────────────────────────
   const [error, setError] = useState<FormAlertValue>(null);
@@ -192,9 +201,10 @@ export function VerifyResetCodeFlow() {
     const params = new URLSearchParams();
     if (urlEmail) params.set('email', urlEmail);
     if (urlPhone) params.set('phone', urlPhone);
+    if (organizationSlug) params.set('org', organizationSlug);
     const qs = params.toString();
     router.replace(qs ? `/password/forgot?${qs}` : '/password/forgot');
-  }, [urlEmail, urlPhone, router]);
+  }, [organizationSlug, urlEmail, urlPhone, router]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // RESEND HREF — pré-remplit le canal à l'étape 1 (utilisé si expiré)
@@ -207,8 +217,9 @@ export function VerifyResetCodeFlow() {
     } else {
       params.set('phone', challenge.contact.value);
     }
+    if (organizationSlug) params.set('org', organizationSlug);
     return `/password/forgot?${params.toString()}`;
-  }, [challenge]);
+  }, [challenge, organizationSlug]);
 
   // ══════════════════════════════════════════════════════════════════════════
   // HOOK — usePasswordResetVerifyCode (mutation + redirect étape 3)
@@ -236,7 +247,10 @@ export function VerifyResetCodeFlow() {
       //
       // ⚠️ **PAS de `router.refresh()`** — la page étape 3 est un
       //    NOUVEAU render, rien à invalider côté RSC.
-      router.push('/password/new');
+      const nextParams = new URLSearchParams();
+      if (organizationSlug) nextParams.set('org', organizationSlug);
+      const nextQuery = nextParams.toString();
+      router.push(nextQuery ? `/password/new?${nextQuery}` : '/password/new');
     },
     onError: (raw) => {
       const err = toApiError(raw);
@@ -341,8 +355,8 @@ export function VerifyResetCodeFlow() {
   //    évite un flash de form vide avant le démontage.
   if (isBooting || !challenge) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loading variant="spinner" size="lg" />
+      <div aria-busy="true" aria-live="polite" className="flex items-center justify-center py-12">
+        <Spinner size="lg" ariaLabel={commonT('states.loading')} />
       </div>
     );
   }
@@ -361,6 +375,7 @@ export function VerifyResetCodeFlow() {
       )}
       <VerifyResetCodeForm
         key={challenge.resendAvailableAt}
+        organization={organization}
         contact={challenge.contact.value}
         contactIsEmail={challenge.contact.kind === 'email'}
         onSubmit={handleSubmit}
@@ -372,6 +387,7 @@ export function VerifyResetCodeFlow() {
         error={error}
         onDismiss={() => setError(null)}
         resendHref={resendHref}
+        loginHref={organizationSlug ? `/login/${encodeURIComponent(organizationSlug)}` : '/login'}
       />
     </>
   );

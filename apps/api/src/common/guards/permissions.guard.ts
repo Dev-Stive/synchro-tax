@@ -16,6 +16,8 @@
  *   - Lit `PERMISSION_METADATA_KEY` via `Reflector.getAllAndOverride` :
  *     la métadonnée de la MÉTHODE gagne sur celle de la CLASSE.
  *   - Aucune métadonnée → no-op (route publique pour l'utilisateur authentifié).
+ *   - `ANY_PERMISSION_METADATA_KEY` vérifie les permissions org/platform
+ *     sans mélanger leurs sources.
  *   - Les permissions `platform.*` sans contexte org sont résolues depuis
  *     les rôles plateforme actifs, sans fallback vers les grants org.
  *   - Une permission organisationnelle sans contexte d'appartenance est
@@ -43,7 +45,10 @@ import type { Request } from 'express';
 
 import { TenantContextRunner } from '../../database/tenant-context';
 import { getOrInitContext } from '../decorators/current-context.decorator';
-import { PERMISSION_METADATA_KEY } from '../decorators/require-permission.decorator';
+import {
+  ANY_PERMISSION_METADATA_KEY,
+  PERMISSION_METADATA_KEY,
+} from '../decorators/require-permission.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 /**
@@ -82,10 +87,17 @@ export class PermissionsGuard implements CanActivate {
     }
 
     // ── 1. Lit la métadonnée (méthode > classe) ────────────────────────
+    const anyRequired = this.reflector.getAllAndOverride<string[]>(
+      ANY_PERMISSION_METADATA_KEY,
+      [context.getHandler(), context.getClass()],
+    );
     const required = this.reflector.getAllAndOverride<string[]>(
       PERMISSION_METADATA_KEY,
       [context.getHandler(), context.getClass()],
     );
+    if (anyRequired && anyRequired.length > 0) {
+      return this.checkAnyPermission(context, anyRequired);
+    }
     if (!required || required.length === 0) {
       return true;
     }
@@ -138,6 +150,65 @@ export class PermissionsGuard implements CanActivate {
     await this.auditDenial(ctx, required, missing, req);
 
     // Message nu : le filtre global localise `errors.forbidden.title/detail`
+    throw new ForbiddenException();
+  }
+
+  /**
+   * Checks an OR permission policy across organization and platform grants.
+   * Successful grants are copied into the request context for downstream
+   * services that distinguish platform reads from organization reads.
+   */
+  private async checkAnyPermission(
+    context: ExecutionContext,
+    required: string[],
+  ): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<Request>();
+    const ctx = getOrInitContext(req);
+    if (ctx.userId === null) {
+      throw new ForbiddenException();
+    }
+
+    const granted = new Set<string>();
+    const organizationPermissions = required.filter(
+      (permission) => !permission.startsWith('platform.'),
+    );
+    if (
+      organizationPermissions.length > 0 &&
+      ctx.membershipId !== null &&
+      ctx.organizationId !== null
+    ) {
+      const organizationGrants = await this.loadEffectivePermissions(
+        ctx.userId,
+        ctx.organizationId,
+        ctx.organizationIds,
+      );
+      for (const permission of organizationGrants) {
+        granted.add(permission);
+      }
+    }
+
+    if (required.some((permission) => granted.has(permission))) {
+      ctx.permissions = granted;
+      return true;
+    }
+
+    if (required.some((permission) => permission.startsWith('platform.'))) {
+      const platformGrants = await this.loadPlatformPermissions(
+        ctx.userId,
+        ctx.organizationIds,
+      );
+      for (const permission of platformGrants) {
+        granted.add(permission);
+      }
+    }
+
+    if (required.some((permission) => granted.has(permission))) {
+      ctx.permissions = granted;
+      return true;
+    }
+
+    const missing = required.filter((permission) => !granted.has(permission));
+    await this.auditDenial(ctx, required, missing, req);
     throw new ForbiddenException();
   }
 

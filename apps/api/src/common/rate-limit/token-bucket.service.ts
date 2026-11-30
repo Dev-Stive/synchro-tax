@@ -1,7 +1,7 @@
 /**
  * Rôle : Implémente un token-bucket atomique dans Redis (Lua). Utilisé
- * par `RateLimitInterceptor` pour appliquer les politiques de
- * `api_rate_limit_policies` aux applications tierces.
+ * par `RateLimitInterceptor` pour les politiques des applications tierces
+ * et le quota de requêtes des utilisateurs authentifiés.
  *
  * Dépend de :
  *   - apps/api/src/common/redis/redis.service.ts (client Redis)
@@ -10,8 +10,7 @@
  *   - L'algorithme (refill + décompte) est **atomique** : un seul script
  *     Lua, pas de lecture puis écriture séparées (pas de race avec
  *     plusieurs instances API).
- *   - La clé Redis = `rate:install:{installation_id}:policy:{code}` —
- *     un bucket isolé par (installation, policy).
+ *   - La clé Redis isole chaque installation/policy ou utilisateur/API.
  *   - TTL = `capacity / leak_rate + 60 s` : au-delà, l'état est jetable
  *     (le bucket est plein de toute façon).
  *   - Retour typé explicite (`{ allowed, remaining, retry_after_ms }`),

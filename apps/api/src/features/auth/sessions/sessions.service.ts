@@ -51,7 +51,8 @@ import type {
   SessionResponseDto,
 } from './sessions.dto';
 import { SessionsRepository, type SessionRow } from './sessions.repository';
-import { MyOrganizationsService } from '../../organizations/my-organizations/my-organizations.service';
+import { truncateUserAgent } from '../user-agent.js';
+import { MyOrganizationsService } from '../organizations/organizations.service';
 
 /**
  * Entrée de `createForUser()` — appelée par `LoginUseCase`.
@@ -101,6 +102,33 @@ export class SessionsService {
   ): Promise<SessionResponseDto[]> {
     const rows = await this.repo.listForUser(ctx, userId, query.includeRevoked);
     return rows.map((row) => this.toResponse(row, currentSessionId));
+  }
+
+  /**
+   * Récupère une session précise pour une fiche utilisateur plateforme.
+   *
+   * @param ctx Contexte authentifié de l'administrateur.
+   * @param userId UUID du compte propriétaire.
+   * @param sessionId UUID de la session.
+   * @returns La session sans `token_hash`, ou 404 si elle n'appartient pas au compte.
+   */
+  async findSessionForUser(
+    ctx: TenantContext,
+    userId: string,
+    sessionId: string,
+  ): Promise<SessionResponseDto> {
+    const row = await this.repo.findByIdForUser(ctx, userId, sessionId);
+    if (!row) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/auth-session-not-found',
+        title: 'Session introuvable',
+        status: 404,
+        detail: "Cette session n'existe pas pour cet utilisateur.",
+        code: 'auth.session_not_found',
+      });
+    }
+
+    return this.toResponse(row, null);
   }
 
   /**
@@ -173,19 +201,11 @@ export class SessionsService {
     deviceId: string | null,
   ): Promise<string | null> {
     if (!deviceId) return null;
-    const organizationId = await this.repo.findLatestOrganizationForDevice(
-      ctx,
-      userId,
-      deviceId,
-    );
-    if (!organizationId) return null;
 
-    const organizations = await this.myOrganizations.list(ctx);
-    return organizations.items.some(
-      (organization) => organization.id === organizationId,
-    )
-      ? organizationId
-      : null;
+    // Le repository vérifie la préférence et l'accès courant dans la même
+    // transaction RLS. Cela évite une seconde acquisition de connexion pour
+    // vérifier les memberships puis l'état ouvert de l'organisation.
+    return this.repo.findLatestOrganizationForDevice(ctx, userId, deviceId);
   }
 
   async countActiveForUser(
@@ -334,7 +354,7 @@ export class SessionsService {
       userId: input.userId,
       tokenHash,
       ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
+      userAgent: truncateUserAgent(input.userAgent),
       deviceId: input.deviceId,
       organizationId: input.organizationId,
       expiresAt,

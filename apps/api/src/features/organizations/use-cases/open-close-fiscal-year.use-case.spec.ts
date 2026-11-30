@@ -35,7 +35,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import type { FiscalYearsRow } from '../fiscal-years/fiscal-years.repository';
-import type { OrganizationsRow } from '../organizations/organizations.repository';
+import type { OrganizationsRow } from '../organizations.repository';
 import { OpenCloseFiscalYearUseCase } from './open-close-fiscal-year.use-case';
 
 // ══════════════════════════════════════════════════════════════════════════════

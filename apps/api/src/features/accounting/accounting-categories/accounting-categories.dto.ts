@@ -3,19 +3,16 @@
  * (documentation OpenAPI uniquement) de la table `accounting_categories`
  * — catégories de recettes et de dépenses propres à une organisation.
  *
- * ⚠️ **Table ORG-SCOPED** — chaque catégorie appartient à UNE organisation
- *    (`organization_id` NOT NULL, FK → `organizations.id`). La RLS de la
- *    table (`accounting_categories_org_isolation`, migration
- *    `0011_row_level_security`) filtre par
- *    `organization_id = ANY(app_organization_ids())` — un user ne voit
- *    que les catégories des orgs dont il est membre actif.
+ * La table contient deux portées : les catégories système partagées
+ * (`is_system = true`, `organization_id = null`) et les catégories propres
+ * à une organisation (`is_system = false`, organisation non nulle). Les
+ * catégories système sont lisibles dans les espaces comptables et utilisables
+ * par leurs écritures; leur administration est réservée à la plateforme.
  *
- * ⚠️ **Unicité métier COMPOSITE `(organization_id, kind, code)`** — deux
- *    catégories de même `code` peuvent coexister si elles sont de `kind`
- *    différent (`income` vs `expense`) OU dans des orgs différentes.
- *    Un doublon sur le triplet → SQLSTATE 23505 sur
- *    `accounting_categories_organization_id_kind_code_key` → **409**
- *    via le filtre global.
+ * Les catégories d'organisation sont uniques par
+ * `(organization_id, kind, code)` et les catégories système par
+ * `(kind, code)`. Une catégorie système partagée peut avoir le même code
+ * qu'une catégorie d'organisation.
  *
  * ⚠️ **Champs IMMUABLES** : `organizationId` (FK scoping), `kind`
  *    (catégorie sémantique — renommer casserait les écritures passées),
@@ -23,10 +20,9 @@
  *    category_id`). Seuls `label` et `isActive` sont modifiables via
  *    `PATCH`.
  *
- * ⚠️ **Pas de catégories globales** — décision D-005 encore ouverte. Il
- *    n'y a PAS de catégories `organization_id = NULL` système. Chaque
- *    organisation crée les siennes (via `CreateOrganizationUseCase`
- *    qui seed un jeu par défaut, ou via l'API admin org).
+ * Les organisations peuvent utiliser les catégories système partagées et
+ * conserver leurs propres catégories. Les écritures et les correspondances
+ * comptables valident la portée de l'organisation en base.
  *
  * ⚠️ **`is_active` défaut DB `TRUE`** — une catégorie créée est
  *    immédiatement sélectionnable dans le formulaire d'écriture. Pour
@@ -59,6 +55,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -118,11 +115,8 @@ export const ACCOUNTING_CATEGORY_CODE_REGEX: RegExp = /^[a-z0-9_]+$/;
  *    route qui autorise `limit=500`), ne PAS modifier cette constante
  *    — créer un schéma dédié.
  */
-const PAGINATION_SCHEMA: {
-  limit: z.ZodDefault<z.ZodNumber>;
-  cursor: z.ZodOptional<z.ZodString>;
-} = {
-  limit: z.number().int().min(1).max(200).default(50),
+const PAGINATION_SCHEMA = {
+  limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().optional(),
 };
 
@@ -170,6 +164,31 @@ export type ListAccountingCategoriesQuery = z.infer<
 >;
 
 /**
+ * Filtres de la liste de gestion plateforme. La portée `system` exclut
+ * `organizationId`; la portée `organization` peut être filtrée par UUID.
+ */
+export const ListPlatformAccountingCategoriesQuerySchema =
+  ListAccountingCategoriesQuerySchema.extend({
+    scopeKind: z.enum(['system', 'organization']).optional(),
+    organizationId: z.string().uuid().optional(),
+  })
+    .strict()
+    .superRefine((query, context) => {
+      if (query.scopeKind === 'system' && query.organizationId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['organizationId'],
+          message: 'Une catégorie système ne peut pas cibler une organisation.',
+        });
+      }
+    });
+
+/** Type inféré des filtres de la liste plateforme. */
+export type ListPlatformAccountingCategoriesQuery = z.infer<
+  typeof ListPlatformAccountingCategoriesQuerySchema
+>;
+
+/**
  * Corps de `POST /v1/accounting/categories`.
  *
  * ⚠️ **`organizationId` ABSENT** — déduit de `ctx.organizationId`
@@ -191,7 +210,7 @@ export const CreateAccountingCategorySchema = z
     kind: z.enum(ACCOUNTING_ENTRY_KINDS),
     /**
      * Code technique stable (snake_case `[a-z0-9_]+`, ≤ 60 chars).
-     * Unique par couple `(organizationId, kind)`. Immuable après
+     * Unique par couple `(kind, code)` dans sa portée. Immuable après
      * création.
      */
     code: z
@@ -219,6 +238,19 @@ export const CreateAccountingCategorySchema = z
  */
 export type CreateAccountingCategoryDto = z.infer<
   typeof CreateAccountingCategorySchema
+>;
+
+/**
+ * Corps de création plateforme. Cette route ne crée que des catégories
+ * système; les catégories organisationnelles passent par la route scoppée.
+ * Le schéma strict partagé rejette notamment `scopeKind` et `organizationId`.
+ */
+export const CreatePlatformAccountingCategorySchema =
+  CreateAccountingCategorySchema;
+
+/** Type inféré du corps de création plateforme. */
+export type CreatePlatformAccountingCategoryDto = z.infer<
+  typeof CreatePlatformAccountingCategorySchema
 >;
 
 /**
@@ -265,7 +297,7 @@ export type UpdateAccountingCategoryDto = z.infer<
  * Réponse publique d'une catégorie comptable.
  *
  * Représentation complète d'une ligne `accounting_categories`
- * (7 champs) — adaptée à l'UI de gestion des catégories + au
+ * (8 champs) — adaptée à l'UI de gestion des catégories + au
  * sélecteur du formulaire d'écriture.
  */
 export class AccountingCategoryResponse {
@@ -279,17 +311,32 @@ export class AccountingCategoryResponse {
   })
   id!: string;
 
-  /**
-   * UUID de l'organisation propriétaire. Déduit de
-   * `ctx.organizationId` à la création, immuable.
-   */
+  /** Organisation propriétaire; `null` pour une catégorie système partagée. */
   @ApiProperty({
     description:
-      'UUID de l’organisation propriétaire. Déduit de ' +
-      '`ctx.organizationId` à la création, immuable.',
+      'UUID de l’organisation propriétaire; null pour une catégorie système.',
+    type: String,
     format: 'uuid',
+    nullable: true,
   })
-  organizationId!: string;
+  organizationId!: string | null;
+
+  /** Nom lisible de l'organisation, présent sur les réponses plateforme. */
+  @ApiPropertyOptional({
+    description:
+      'Nom commercial, sinon nom légal, de l’organisation propriétaire.',
+    type: String,
+    nullable: true,
+  })
+  organizationName?: string | null;
+
+  /** Vrai pour une catégorie système partagée, immuable après création. */
+  @ApiProperty({
+    description:
+      'Vrai pour une catégorie système partagée; faux pour une catégorie propre à une organisation.',
+    example: false,
+  })
+  isSystem!: boolean;
 
   /**
    * Nature : `income` (recette) ou `expense` (dépense). **Immuable
@@ -306,12 +353,12 @@ export class AccountingCategoryResponse {
 
   /**
    * Code technique stable (snake_case). **Immuable après création.**
-   * Unique par couple `(organizationId, kind)`.
+   * Unique par couple `(kind, code)` dans sa portée.
    */
   @ApiProperty({
     description:
       'Code technique stable (snake_case). **Immuable après création.** ' +
-      'Unique par couple `(organizationId, kind)`.',
+      'Unique par couple `(kind, code)` dans sa portée.',
     pattern: '^[a-z0-9_]+$',
     maxLength: 60,
     example: 'sales_food',
@@ -407,13 +454,11 @@ export class CreateAccountingCategoryRequest {
   kind!: AccountingEntryKind;
 
   /**
-   * Code technique stable (snake_case, unique par couple
-   * `(kind, code)` dans l'organisation).
+   * Code technique stable (snake_case, unique par nature dans sa portée).
    */
   @ApiProperty({
     description:
-      'Code technique (snake_case, unique par couple `(kind, code)` ' +
-      'dans l’organisation).',
+      'Code technique (snake_case, unique pour cette nature dans sa portée).',
     pattern: '^[a-z0-9_]+$',
     maxLength: 60,
     example: 'sales_food',
@@ -568,3 +613,27 @@ export class ListAccountingCategoriesQueryDto {
   @MaxLength(100)
   q?: string;
 }
+
+/** Filtres OpenAPI de `GET /v1/accounting/platform-categories`. */
+export class ListPlatformAccountingCategoriesQueryDto extends ListAccountingCategoriesQueryDto {
+  /** Portée à inclure dans la liste plateforme. */
+  @ApiPropertyOptional({
+    description: 'Portée de la catégorie.',
+    enum: ['system', 'organization'],
+  })
+  @IsOptional()
+  @IsIn(['system', 'organization'])
+  scopeKind?: 'system' | 'organization';
+
+  /** Restreint la liste à une organisation propriétaire. */
+  @ApiPropertyOptional({
+    description: 'UUID de l’organisation propriétaire.',
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string;
+}
+
+/** Corps OpenAPI de `POST /v1/accounting/platform-categories` (catégorie système). */
+export class CreatePlatformAccountingCategoryRequest extends CreateAccountingCategoryRequest {}

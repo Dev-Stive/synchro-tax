@@ -35,7 +35,7 @@ import type { AppConfiguration } from './config/configuration.js';
 import { DatabaseModule } from './database/database.module.js';
 import { CommonModule } from './common/common.module.js';
 import { SupabaseModule } from './supabase/supabase.module.js';
-import { ObserveModule } from './observe.js';
+//import { ObserveModule } from './observe.js';
 
 // ── Modules transverses (activent au fur et à mesure) ─────────────────────
 import { AuthModule } from './auth/auth.module.js';
@@ -44,14 +44,14 @@ import { AuthModule } from './auth/auth.module.js';
 import { AuthModule as AuthFeatureModule } from './features/auth/auth.module.js';
 import { OrganizationsModule } from './features/organizations/organizations.module.js';
 import { ReferenceModule } from './features/reference/reference.module.js';
-import { AccessControlModule } from './features/access-control/access-control.module.js';
+import { AccessControlModule } from './features/access/access-control.module.js';
 import { AccountingModule } from './features/accounting/accounting.module.js';
 import { DocumentsModule } from './features/documents/documents.module.js';
 // import { InvoicingModule } from './features/invoicing/invoicing.module.js';
 // import { TaxModule } from './features/tax/tax.module.js';
 // import { DeclarationsModule } from './features/declarations/declarations.module.js';
 // import { PaymentsModule } from './features/payments/payments.module.js';
-// import { LedgerModule } from './features/ledger/ledger.module.js';
+import { LedgerModule } from './features/ledger/ledger.module.js';
 // import { TreasuryModule } from './features/treasury/treasury.module.js';
 // import { PayrollModule } from './features/payroll/payroll.module.js';
 import { IntegrationsModule } from './features/integrations/integrations.module.js';
@@ -103,15 +103,15 @@ import { CronModule } from './cron/cron.module.js';
      * ⚠️ `appSecret` reste confiné au module Observe — jamais injecté
      * dans un service métier.
      */
-    ObserveModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<AppConfiguration, true>) => ({
-        appKey: config.get('observe.appKey', { infer: true }),
-        appSecret: config.get('observe.appSecret', { infer: true }),
-        serviceId: config.get('observe.serviceId', { infer: true }),
-      }),
-    }),
+    //ObserveModule.forRootAsync({
+    //imports: [ConfigModule],
+    //inject: [ConfigService],
+    //useFactory: (config: ConfigService<AppConfiguration, true>) => ({
+    // appKey: config.get('observe.appKey', { infer: true }),
+    // appSecret: config.get('observe.appSecret', { infer: true }),
+    // serviceId: config.get('observe.serviceId', { infer: true }),
+    //}),
+    //}),
 
     // ══════════════════════════════════════════════════════════════════════
     // 3. BASE DE DONNÉES (@Global — Pool + TenantContextRunner)
@@ -159,7 +159,7 @@ import { CronModule } from './cron/cron.module.js';
     // TaxModule,
     // DeclarationsModule,
     // PaymentsModule,
-    // LedgerModule,
+    LedgerModule,
     // TreasuryModule,
     // PayrollModule,
 

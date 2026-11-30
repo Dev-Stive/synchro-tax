@@ -15,7 +15,7 @@
  *   5. Le backend vérifie la session, trouve le lien, vérifie que ce
  *      n'est PAS le dernier moyen d'authentification, puis hard-delete
  *      la row `user_identity_providers`.
- *   6. Le hook **invalide automatiquement** `authKeys.oauthIdentities()`
+ *   6. Le hook **invalide automatiquement** `authKeys.oauthIdentities.all()`
  *      → `useOAuthIdentities()` re-fetch → la liste se met à jour
  *      (le provider disparaît).
  *
@@ -78,7 +78,7 @@
  *   - `@tanstack/react-query` (`useMutation`, `useQueryClient`)
  *   - `@workspace/contracts` (`OAuthUnlinkRequest`,
  *     `OAuthUnlinkResponse`, `OAuthIdentityResponseProvider`)
- *   - `@/features/auth/api/api` (`authApi.oauthUnlink`)
+ *   - `@/features/auth/oauth/api` (`oauthApi.unlink`)
  *   - `@/lib/api/errors` (`getErrorMessage`, `toApiError`)
  *   - `@/lib/state/query-keys` (`authKeys.oauthIdentities`)
  *
@@ -101,7 +101,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { OAuthIdentityResponseProvider, OAuthUnlinkResponse } from '@workspace/contracts';
 
-import { authApi } from '@/features/auth/api/api';
+import { oauthApi } from '@/features/auth/oauth/api';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
 import { authKeys } from '@/lib/state/query-keys';
 
@@ -243,7 +243,7 @@ export function useOAuthUnlink(options: UseOAuthUnlinkOptions = {}) {
     // ══════════════════════════════════════════════════════════════════════
 
     mutationFn: ({ provider, reason }) =>
-      // ⚠️ **`authApi.oauthUnlink(provider, { reason })`** — DELETE
+      // ⚠️ **`oauthApi.unlink(provider, { reason })`** — DELETE
       //    `/v1/auth/oauth/:provider/unlink` (direct backend). Le
       //    `provider` est un path param, `{ reason? }` un body JSON
       //    OPTIONNEL. La façade `api.ts` centralise l'URL + la
@@ -253,7 +253,7 @@ export function useOAuthUnlink(options: UseOAuthUnlinkOptions = {}) {
       //    `undefined`, le body effectif envoyé est `{}` (aucun
       //    champ). Backend `OAuthUnlinkSchema` accepte `undefined`
       //    ou `{ reason?: string }`.
-      authApi.oauthUnlink(provider, { reason }),
+      oauthApi.unlink(provider, { reason }),
 
     // ══════════════════════════════════════════════════════════════════════
     // ON SUCCESS — invalidate identities (refetch automatique)
@@ -262,7 +262,7 @@ export function useOAuthUnlink(options: UseOAuthUnlinkOptions = {}) {
     onSuccess: (data) => {
       options.onSuccess?.(data);
 
-      // ⚠️ **`invalidateQueries(authKeys.oauthIdentities())`** — la
+      // ⚠️ **`invalidateQueries(authKeys.oauthIdentities.all())`** — la
       //    liste `useOAuthIdentities()` re-fetch automatiquement,
       //    le provider disparaît sans intervention.
       //
@@ -273,7 +273,7 @@ export function useOAuthUnlink(options: UseOAuthUnlinkOptions = {}) {
       // ⚠️ **PAS `authKeys.me()`** — le profil user n'est PAS modifié
       //    par un unlink OAuth. Seule la liste des identités change.
       void queryClient.invalidateQueries({
-        queryKey: authKeys.oauthIdentities(),
+        queryKey: authKeys.oauthIdentities.all(),
       });
 
       // ⚠️ **PAS `router.push()` / `router.refresh()`** — l'utilisateur

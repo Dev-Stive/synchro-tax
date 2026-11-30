@@ -1,14 +1,17 @@
-// src/components/tables/data-table-faceted-filter.tsx
+'use client';
 
 /**
  * @module tables/data-table-faceted-filter
- * @description Filtre à facettes pour les colonnes
+ * @description Filtre multisélection ou sélection unique avec compteurs de facettes.
  */
 
-import { Check, SlidersHorizontal } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { useState } from 'react';
+import { CheckIcon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { useTranslations } from 'next-intl';
+import { cn } from '@workspace/ui/lib/utils';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
 import {
   Command,
   CommandEmpty,
@@ -17,15 +20,20 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from '@/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
+} from '@workspace/ui/components/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@workspace/ui/components/popover';
+import { Separator } from '@workspace/ui/components/separator';
 import type { DataTableFacetedFilterProps } from './types';
-import { useEffect, useState } from 'react';
 
 /**
- * Filtre à facettes pour une colonne donnée.
- * Permet de sélectionner plusieurs valeurs et affiche un résumé des sélections.
+ * Affiche un filtre à facettes. Le composant peut piloter directement une
+ * colonne TanStack, ou être contrôlé par des valeurs externes pour un filtrage
+ * distant.
+ *
+ * @template TData Type des objets de ligne.
+ * @template TValue Type des valeurs de la colonne filtrée.
+ * @param props Colonne optionnelle, options disponibles et état/callbacks de filtre.
+ * @returns Le bouton de filtre et son menu de sélection.
  */
 export function DataTableFacetedFilter<TData, TValue>({
   column,
@@ -35,104 +43,95 @@ export function DataTableFacetedFilter<TData, TValue>({
   selectedValues: controlledSelectedValues,
   singleSelect = false,
 }: DataTableFacetedFilterProps<TData, TValue>) {
-  // En l'absence de colonne, on fonctionne uniquement avec les props sélectionnées
-  const facets = column?.getFacetedUniqueValues?.();
+  const t = useTranslations('tables');
+  const facets = column?.getFacetedUniqueValues();
+  const columnFilterValue = column?.getFilterValue();
+  const columnSelectedValues = Array.isArray(columnFilterValue)
+    ? columnFilterValue.filter((value): value is string => typeof value === 'string')
+    : [];
+  const [uncontrolledSelected, setUncontrolledSelected] = useState<Set<string>>(() => new Set());
+  const internalSelected = new Set(
+    controlledSelectedValues ?? (column ? columnSelectedValues : uncontrolledSelected),
+  );
 
-  const [internalSelected, setInternalSelected] = useState<Set<string>>(() => {
-    if (controlledSelectedValues) return new Set(controlledSelectedValues);
-    if (column) {
-      const filterValue = column.getFilterValue?.();
-      return new Set(Array.isArray(filterValue) ? filterValue : []);
+  const applySelection = (values: string[]) => {
+    if (controlledSelectedValues === undefined && !column) {
+      setUncontrolledSelected(new Set(values));
     }
-    return new Set();
-  });
-
-  // Synchroniser lorsque la prop contrôlée change
-  useEffect(() => {
-    if (controlledSelectedValues !== undefined) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setInternalSelected(new Set(controlledSelectedValues));
-    } else if (column) {
-      const filterValue = column.getFilterValue?.();
-      setInternalSelected(new Set(Array.isArray(filterValue) ? filterValue : []));
+    onFacetChange?.(values);
+    if (controlledSelectedValues === undefined) {
+      column?.setFilterValue(values.length ? values : undefined);
     }
-  }, [controlledSelectedValues, column]);
+  };
 
   const handleSelect = (value: string, isSelected: boolean) => {
     if (singleSelect) {
-      const newValues = isSelected ? [] : [value];
-      setInternalSelected(new Set(newValues));
-      onFacetChange?.(newValues);
-      column?.setFilterValue?.(newValues.length ? newValues : undefined);
-    } else {
-      const newSet = new Set(internalSelected);
-      if (isSelected) {
-        newSet.delete(value);
-      } else {
-        newSet.add(value);
-      }
-      const newValues = Array.from(newSet);
-      setInternalSelected(newSet);
-      onFacetChange?.(newValues);
-      column?.setFilterValue?.(newValues.length ? newValues : undefined);
+      applySelection(isSelected ? [] : [value]);
+      return;
     }
+
+    const next = new Set(internalSelected);
+    if (isSelected) next.delete(value);
+    else next.add(value);
+    applySelection([...next]);
   };
 
-  const clearAll = () => {
-    setInternalSelected(new Set());
-    onFacetChange?.([]);
-    column?.setFilterValue?.(undefined);
-  };
+  const clearAll = () => applySelection([]);
+  const trigger = (
+    <Button variant="outline" size="sm" className="h-8 border-dashed">
+      <HugeiconsIcon icon={SlidersHorizontalIcon} className="mr-2 size-4" aria-hidden="true" />
+      {title}
+      {internalSelected.size > 0 && (
+        <>
+          <Separator orientation="vertical" className="mx-2 h-full" />
+          <Badge variant="secondary" className="rounded-sm px-1 font-normal lg:hidden">
+            {internalSelected.size}
+          </Badge>
+          <div className="hidden gap-1 lg:flex">
+            {singleSelect ? (
+              options
+                .filter((option) => internalSelected.has(option.value))
+                .slice(0, 1)
+                .map((option) => (
+                  <Badge
+                    variant="secondary"
+                    key={option.value}
+                    className="rounded-sm px-1 font-normal"
+                  >
+                    {option.label}
+                  </Badge>
+                ))
+            ) : internalSelected.size > 2 ? (
+              <Badge variant="secondary" className="rounded-sm px-1 font-normal">
+                {t('selectedCount', { count: internalSelected.size })}
+              </Badge>
+            ) : (
+              options
+                .filter((option) => internalSelected.has(option.value))
+                .map((option) => (
+                  <Badge
+                    variant="secondary"
+                    key={option.value}
+                    className="rounded-sm px-1 font-normal"
+                  >
+                    {option.label}
+                  </Badge>
+                ))
+            )}
+          </div>
+        </>
+      )}
+    </Button>
+  );
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-10 border-dashed">
-          <SlidersHorizontal className="mr-2 h-4 w-4" />
-          {title}
-          {internalSelected.size > 0 && (
-            <>
-              <Separator orientation="vertical" className="mx-2 h-full" />
-              <Badge variant="secondary" className="rounded-sm px-1 font-normal lg:hidden">
-                {internalSelected.size}
-              </Badge>
-              <div className="hidden gap-1 lg:flex">
-                {singleSelect ? (
-                  (() => {
-                    const selected = options.find((opt) => internalSelected.has(opt.value));
-                    return selected ? (
-                      <Badge variant="secondary" className="rounded-sm px-1 font-normal">
-                        {selected.label}
-                      </Badge>
-                    ) : null;
-                  })()
-                ) : internalSelected.size > 2 ? (
-                  <Badge variant="secondary" className="rounded-sm px-1 font-normal">
-                    {internalSelected.size} sélectionnés
-                  </Badge>
-                ) : (
-                  options
-                    .filter((opt) => internalSelected.has(opt.value))
-                    .map((opt) => (
-                      <Badge
-                        variant="secondary"
-                        key={opt.value}
-                        className="rounded-sm px-1 font-normal"
-                      >
-                        {opt.label}
-                      </Badge>
-                    ))
-                )}
-              </div>
-            </>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[200px] p-0" align="start">
+      <PopoverTrigger render={trigger} />
+      <PopoverContent className="w-50 p-0" align="start">
         <Command>
           <CommandInput placeholder={title} />
           <CommandList>
-            <CommandEmpty>Aucun résultat.</CommandEmpty>
+            <CommandEmpty>{t('noOptions')}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
                 const isSelected = internalSelected.has(option.value);
@@ -140,35 +139,40 @@ export function DataTableFacetedFilter<TData, TValue>({
                   <CommandItem
                     key={option.value}
                     onSelect={() => handleSelect(option.value, isSelected)}
-                    showCheckIcon={false}
+                    asChild
                   >
-                    <div
-                      className={cn(
-                        'flex size-4 items-center justify-center border',
-                        singleSelect ? 'rounded-full' : 'rounded-[4px]',
-                        isSelected
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-input [&_svg]:invisible',
-                      )}
-                    >
-                      {singleSelect ? (
-                        <div
-                          className={cn(
-                            'size-1.5 rounded-full',
-                            isSelected ? 'bg-white' : 'bg-transparent',
-                          )}
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'flex size-4 shrink-0 items-center justify-center border',
+                          singleSelect ? 'rounded-full' : 'rounded-lg',
+                          isSelected
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-input',
+                        )}
+                      >
+                        {isSelected &&
+                          (singleSelect ? (
+                            <span className="size-1.5 rounded-full bg-white" />
+                          ) : (
+                            <HugeiconsIcon icon={CheckIcon} className="size-3" aria-hidden="true" />
+                          ))}
+                      </span>
+                      {option.icon && (
+                        <HugeiconsIcon
+                          icon={option.icon}
+                          className="text-muted-foreground size-4"
+                          aria-hidden="true"
                         />
-                      ) : (
-                        <Check className="text-primary-foreground size-3.5" />
+                      )}
+                      <span>{option.label}</span>
+                      {facets?.get(option.value) != null && (
+                        <span className="text-muted-foreground ml-auto flex size-4 items-center justify-center font-mono text-xs">
+                          {facets.get(option.value)}
+                        </span>
                       )}
                     </div>
-                    {option.icon && <option.icon className="text-muted-foreground size-4" />}
-                    <span>{option.label}</span>
-                    {facets?.get?.(option.value) != null && (
-                      <span className="text-muted-foreground ml-auto flex size-4 items-center justify-center font-mono text-xs">
-                        {facets.get(option.value)}
-                      </span>
-                    )}
                   </CommandItem>
                 );
               })}
@@ -178,7 +182,7 @@ export function DataTableFacetedFilter<TData, TValue>({
                 <CommandSeparator />
                 <CommandGroup>
                   <CommandItem onSelect={clearAll} className="justify-center text-center">
-                    Effacer les filtres
+                    {t('clearFilters')}
                   </CommandItem>
                 </CommandGroup>
               </>

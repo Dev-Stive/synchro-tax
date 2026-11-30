@@ -23,16 +23,10 @@
  *    `UpdateTaxCentreDto` par construction.
  *
  * ⚠️ **Pas de `created_at`** — cette table n'a NI `created_at` NI
- *    `updated_at` (contrairement à `tax_authorities`). Conséquence :
- *    **PAS de pagination keyset stable** (pas de clé de tri
- *    globale). `list()` retourne **tous** les résultats filtrés, avec
- *    un plafond de sécurité (`limit`, défaut 200, max 500). Le tri
- *    est `code ASC, authority_id ASC` (déterministe, mais pas unique
- *    sur `code` seul).
- *
- *    Pour la pagination réelle sur un volume potentiellement important,
- *    filtrer par `authorityId` (chaque administration a typiquement
- *    1–20 centres). Le tri intra-administration reste stable.
+ *    `updated_at` (contrairement à `tax_authorities`). `list()` garde un
+ *    plafond de sécurité (`limit`, défaut 200, max 500), car le code
+ *    n'est pas unique globalement. `findByAuthority()` est paginé sur
+ *    `code ASC`, unique au sein de l'administration.
  *
  * ⚠️ **`delete()` = hard DELETE** — peut échouer sur FK
  *    `ON DELETE NO ACTION` (`organizations.tax_centre_id` — composite
@@ -57,6 +51,7 @@ import type { TenantContext } from '../../../database/tenant-context';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import type {
   CreateTaxCentreDto,
+  FindTaxCentresByAuthorityQuery,
   ListTaxCentresQuery,
   UpdateTaxCentreDto,
 } from './tax-centres.dto';
@@ -171,43 +166,71 @@ export class TaxCentresRepository extends SqlRepository {
   }
 
   /**
-   * Liste les centres d'une administration fiscale donnée. Triés par
-   * `code ASC` (stable et déterministe).
-   *
-   * Pas de pagination — une administration a typiquement 1 à 20
-   * centres, jamais des milliers.
+   * Liste les centres d'une administration fiscale donnée, triés et
+   * paginés par `code ASC`. Le code est unique au sein d'une
+   * administration et sert donc de curseur keyset.
    *
    * @param ctx         Contexte tenant
    * @param authorityId UUID de l'administration parente
-   * @returns Tableau de rows (vide si aucun centre pour cette
-   *          administration)
+   * @returns Lignes de la page et code de reprise (null en fin de liste)
    */
   async findByAuthority(
     ctx: TenantContext,
     authorityId: string,
-  ): Promise<TaxCentresRow[]> {
-    return this.query<TaxCentresRow>(
+    query: FindTaxCentresByAuthorityQuery,
+  ): Promise<{ rows: TaxCentresRow[]; nextCursor: string | null }> {
+    const where = ['authority_id = $1'];
+    const params: unknown[] = [authorityId];
+    const addParam = (value: unknown): string => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    if (query.q) {
+      const escaped = query.q.replace(/[\\%_]/g, '\\$&');
+      const pattern = addParam(`%${escaped}%`);
+      where.push(
+        `(code ILIKE ${pattern} ESCAPE '\\'` +
+          ` OR name ILIKE ${pattern} ESCAPE '\\'` +
+          ` OR category ILIKE ${pattern} ESCAPE '\\'` +
+          ` OR city ILIKE ${pattern} ESCAPE '\\')`,
+      );
+    }
+    if (query.cursor) {
+      where.push(`code > ${addParam(query.cursor)}`);
+    }
+
+    const limitParam = addParam(query.limit + 1);
+    const rows = await this.query<TaxCentresRow>(
       ctx,
       `SELECT ${SELECT_COLUMNS}
          FROM tax_centres
-        WHERE authority_id = $1
-        ORDER BY code ASC`,
-      [authorityId],
+        WHERE ${where.join(' AND ')}
+        ORDER BY code ASC
+        LIMIT ${limitParam}`,
+      params,
     );
+    const hasMore = rows.length > query.limit;
+    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+    const nextCursor =
+      hasMore && pageRows.length > 0
+        ? pageRows[pageRows.length - 1].code
+        : null;
+
+    return { rows: pageRows, nextCursor };
   }
 
   /**
    * Liste plafonnée avec filtres.
    *
-   * ⚠️ **Pas de pagination keyset** — cette table n'a pas de
+   * ⚠️ **Pas de pagination keyset globale** — cette table n'a pas de
    *    `created_at` (contrairement à `tax_authorities`). Le `limit`
    *    (défaut 200, max 500) borne la requête pour éviter des retours
    *    accidentellement énormes. Le tri est `code ASC, authority_id ASC`
    *    (déterministe, stable).
    *
-   *    **Pour un volume important** : filtrer par `authorityId`
-   *    (chaque administration a typiquement 1–20 centres — la
-   *    pagination n'est pas nécessaire).
+   *    Pour une liste paginée, utiliser `findByAuthority()`, qui s'appuie
+   *    sur le code unique dans le périmètre d'une administration.
    *
    * Filtres SQL dynamiques (chaque clause est paramétrée, jamais
    * interpolée). Les paramètres sont ajoutés dans l'ordre des `$n`.

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import {
   ArrowLeft01Icon,
@@ -25,11 +25,9 @@ import {
 import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import { Spinner } from '@/components/common/loading';
+import { FormAlert } from '@/components/form/form-alert';
 import { WELCOME_SLIDES } from '@/features/me/organizations/organization-welcome-carousel';
-import {
-  getOrganization,
-  publishOrganizationMarketplace,
-} from '@/features/organizations/organizations/api';
+import { useOrganization, usePublishOrganizationMarketplace } from '@/features/organizations/hooks';
 import { useRouter } from '@/i18n/navigation';
 import { toApiError } from '@/lib/api/errors';
 import { PERMISSION } from '@/lib/constants/permissions';
@@ -70,6 +68,7 @@ export function MarketplaceActivationDialog() {
   });
   const [slugInput, setSlugInput] = useState<string | null>(null);
   const [activeFeature, setActiveFeature] = useState(0);
+  const [publicationValidationError, setPublicationValidationError] = useState<string | null>(null);
   const organizationId = request.organizationId;
 
   useEffect(() => {
@@ -80,24 +79,14 @@ export function MarketplaceActivationDialog() {
       setRequest((current) => ({ organizationId: requestedId, version: current.version + 1 }));
       setSlugInput(null);
       setActiveFeature(0);
+      setPublicationValidationError(null);
     };
 
     window.addEventListener(MARKETPLACE_ACTIVATION_EVENT, handleRequest);
     return () => window.removeEventListener(MARKETPLACE_ACTIVATION_EVENT, handleRequest);
   }, []);
 
-  const organizationQueryKey = useMemo(
-    () => (organizationId ? ['organizations', organizationId, 'settings'] : ['organizations']),
-    [organizationId],
-  );
-  const organizationQuery = useQuery({
-    queryKey: organizationQueryKey,
-    queryFn: () => {
-      if (!organizationId) throw new Error(t('errors.missingOrganization'));
-      return getOrganization(organizationId);
-    },
-    enabled: Boolean(organizationId),
-  });
+  const organizationQuery = useOrganization(organizationId ?? '');
   const canPublish = Boolean(
     organizationId &&
     session?.organizationPermissions[organizationId]?.includes(PERMISSION.MARKETPLACE_PUBLISH),
@@ -116,22 +105,13 @@ export function MarketplaceActivationDialog() {
     router.push(orgPaths(organizationId).marketplace.root);
   }, [organization, organizationId, request.version, router]);
 
-  const publication = useMutation({
-    mutationFn: () => {
-      if (!organizationId || !canPublish || !slugIsValid) {
-        throw new Error(t('errors.invalidSlug'));
-      }
-
-      return publishOrganizationMarketplace(organizationId, { slug });
-    },
+  const publication = usePublishOrganizationMarketplace({
     onSuccess: async () => {
       if (!organizationId) return;
 
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: organizationQueryKey, refetchType: 'none' }),
-        queryClient.invalidateQueries({ queryKey: meKeys.organizations() }),
-      ]);
+      await queryClient.invalidateQueries({ queryKey: meKeys.organizations() });
       const destination = orgPaths(organizationId).marketplace;
+      setPublicationValidationError(null);
       setRequest((current) => ({ organizationId: null, version: current.version + 1 }));
       router.push(destination.root);
       router.refresh();
@@ -142,6 +122,7 @@ export function MarketplaceActivationDialog() {
     if (!nextOpen) {
       setRequest((current) => ({ organizationId: null, version: current.version + 1 }));
       setSlugInput(null);
+      setPublicationValidationError(null);
       publication.reset();
     }
   };
@@ -278,7 +259,16 @@ export function MarketplaceActivationDialog() {
                   className="space-y-3"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    publication.mutate();
+                    if (!organizationId) {
+                      setPublicationValidationError(t('errors.missingOrganization'));
+                      return;
+                    }
+                    if (!canPublish || !slugIsValid) {
+                      setPublicationValidationError(t('errors.invalidSlug'));
+                      return;
+                    }
+                    setPublicationValidationError(null);
+                    publication.mutate({ id: organizationId, body: { slug } });
                   }}
                 >
                   <div className="space-y-1.5">
@@ -292,7 +282,10 @@ export function MarketplaceActivationDialog() {
                       <Input
                         id="marketplace-public-slug"
                         value={slug}
-                        onChange={(event) => setSlugInput(event.target.value.toLowerCase())}
+                        onChange={(event) => {
+                          setSlugInput(event.target.value.toLowerCase());
+                          setPublicationValidationError(null);
+                        }}
                         placeholder={t('slugPlaceholder')}
                         minLength={3}
                         maxLength={62}
@@ -313,11 +306,12 @@ export function MarketplaceActivationDialog() {
                       {t('permissionRequired')}
                     </p>
                   )}
-                  {publication.error && (
-                    <p className="text-destructive text-sm" role="alert">
-                      {toApiError(publication.error).detail}
-                    </p>
-                  )}
+                  <FormAlert
+                    alert={
+                      publicationValidationError ??
+                      (publication.error ? toApiError(publication.error) : null)
+                    }
+                  />
 
                   <DialogFooter className="mt-5 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <Button type="button" variant="outline" onClick={() => closeDialog(false)}>

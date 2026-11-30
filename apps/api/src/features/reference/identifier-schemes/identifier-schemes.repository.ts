@@ -86,6 +86,8 @@ export interface IdentifierSchemesRow {
   countryCode: string | null;
   kind: IdentifierSchemeKind;
   label: string;
+  /** Exemple fictif de valeur (null si aucun exemple n'est renseigné). */
+  exampleValue: string | null;
   /** Regex de format (non null uniquement si `formatConfirmed = true`). */
   formatRegex: string | null;
   /** Format confirmé par une source officielle. */
@@ -104,6 +106,7 @@ const SELECT_COLUMNS = `
   country_code     AS "countryCode",
   kind,
   label,
+  example_value    AS "exampleValue",
   format_regex     AS "formatRegex",
   format_confirmed AS "formatConfirmed",
   is_enabled       AS "isEnabled"
@@ -191,6 +194,13 @@ export class IdentifierSchemesRepository extends SqlRepository {
     if (query.isEnabled !== undefined) {
       where.push(`is_enabled = ${addParam(query.isEnabled)}`);
     }
+
+    if (query.q) {
+      const term = `%${query.q}%`;
+      const qParam = addParam(term);
+      where.push(`(label ILIKE ${qParam} OR code ILIKE ${qParam})`);
+    }
+
     // Curseur keyset : WHERE code > $cursor
     if (query.cursor) {
       where.push(`code > ${addParam(query.cursor)}`);
@@ -283,14 +293,16 @@ export class IdentifierSchemesRepository extends SqlRepository {
     const row = await this.queryOne<IdentifierSchemesRow>(
       ctx,
       `INSERT INTO identifier_schemes (
-         code, country_code, kind, label, format_regex, format_confirmed, is_enabled
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         code, country_code, kind, label, example_value, format_regex,
+         format_confirmed, is_enabled
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${SELECT_COLUMNS}`,
       [
         input.code,
         input.countryCode ?? null,
         input.kind,
         input.label,
+        input.exampleValue ?? null,
         input.formatRegex ?? null,
         input.formatConfirmed,
         input.isEnabled,
@@ -346,6 +358,9 @@ export class IdentifierSchemesRepository extends SqlRepository {
     if (dto.kind !== undefined) sets.push(`kind = ${addParam(dto.kind)}`);
     if (dto.label !== undefined) {
       sets.push(`label = ${addParam(dto.label)}`);
+    }
+    if (dto.exampleValue !== undefined) {
+      sets.push(`example_value = ${addParam(dto.exampleValue)}`);
     }
     if (dto.formatRegex !== undefined) {
       sets.push(`format_regex = ${addParam(dto.formatRegex)}`);

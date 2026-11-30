@@ -123,6 +123,7 @@ function makeIdentifierSchemeRow(
     countryCode: 'CM',
     kind: 'tax_id',
     label: 'Numéro d’Identifiant Unique (NIU)',
+    exampleValue: 'M000000000000X',
     formatRegex: '^[A-Z]\\d{12}[A-Z]$',
     formatConfirmed: true,
     isEnabled: true,
@@ -598,13 +599,14 @@ describe('IdentifierSchemesService', () => {
         'cm_niu',
       );
 
-      // Vérifie TOUS les champs (7 au total) — un oubli dans le mapper
+      // Vérifie tous les champs — un oubli dans le mapper
       // casserait ce test avant la prod.
       expect(result).toEqual({
         code: 'cm_niu',
         countryCode: 'CM',
         kind: 'tax_id',
         label: 'Numéro d’Identifiant Unique (NIU)',
+        exampleValue: 'M000000000000X',
         formatRegex: '^[A-Z]\\d{12}[A-Z]$',
         formatConfirmed: true,
         isEnabled: true,

@@ -179,7 +179,7 @@ function WelcomeContent({ activeIndex, setActiveIndex }: WelcomeCarouselControls
         </div>
 
         <motion.aside
-          className="border-primary/70 text-foreground flex flex-col items-start justify-start border-s-2 ps-5 sm:ps-7 lg:max-w-[26rem] lg:ps-8"
+          className="border-primary/70 text-foreground lg:max-w-104 flex flex-col items-start justify-start border-s-2 ps-5 sm:ps-7 lg:ps-8"
           initial={prefersReducedMotion ? false : { opacity: 0, x: isRtl ? -18 : 18 }}
           whileInView={{ opacity: 1, x: 0 }}
           viewport={{ once: true, amount: 0.2 }}

@@ -114,8 +114,8 @@ export interface RequestContext extends TenantContext {
 
   /**
    * Identifiant de corrélation de la requête. Propagé depuis l'en-tête
-   * `X-Correlation-Id` s'il existe, sinon généré (uuid v7). Utilisé par
-   * `AuditInterceptor` et les logs structurés.
+   * `X-Correlation-Id` s'il s'agit d'un UUID canonique, sinon généré
+   * (uuid v7). Utilisé par `AuditInterceptor` et les logs structurés.
    */
   correlationId: string;
 
@@ -159,24 +159,16 @@ type RequestWithContext = Request & {
  * avec les systèmes de tracing (Jaeger, Tempo, OTLP).
  */
 export function uuidv7(): string {
-  const now = BigInt(Date.now());
-  const rand = randomBytes(10);
+  const bytes = randomBytes(16);
+  let timestamp = BigInt(Date.now());
+  for (let index = 5; index >= 0; index -= 1) {
+    bytes[index] = Number(timestamp & 0xffn);
+    timestamp >>= 8n;
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x70;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
 
-  const timeHex = now.toString(16).padStart(12, '0'); // 6 octets = 12 hex
-  const randHex = rand.toString('hex'); // 20 hex
-
-  // time(12) | ver(1)+rand(3) | var(1)+rand(3) | rand(4) | rand(12)
-  const variant = (0x8 | (parseInt(randHex.slice(3, 4), 16) & 0x3)).toString(
-    16,
-  );
-  const hex =
-    timeHex +
-    '7' +
-    randHex.slice(0, 3) +
-    variant +
-    randHex.slice(4, 7) +
-    randHex.slice(7, 11) +
-    randHex.slice(11, 23);
+  const hex = bytes.toString('hex');
 
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
@@ -186,7 +178,7 @@ export function uuidv7(): string {
  * ou en génère un nouveau si absent.
  *
  * Le header accepté est `X-Correlation-Id` (insensible à la casse).
- * Une valeur vide ou non-string est ignorée.
+ * Une valeur qui n'est pas un UUID canonique est ignorée.
  *
  * @param request Requête Express
  * @returns Identifiant de corrélation non vide
@@ -194,7 +186,12 @@ export function uuidv7(): string {
 export function resolveCorrelationId(request: Request): string {
   const raw = request.headers['x-correlation-id'];
   const candidate = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof candidate === 'string' && candidate.trim().length > 0) {
+  if (
+    typeof candidate === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      candidate.trim(),
+    )
+  ) {
     return candidate.trim();
   }
   return uuidv7();

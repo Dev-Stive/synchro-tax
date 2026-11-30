@@ -18,10 +18,9 @@
  *        `PATCH /:id/marketplace/feature`, `POST /:id/marketplace/unpublish`)
  *        vivent maintenant sous `platform/organizations`.
  *
- * ⚠️ **Un tag = un contrôleur** (granularité fine), pas une feature
- *    entière. Cette granularité reflète le découpage réel des
- *    contrôleurs — chaque tag correspond à une section Swagger qui a du
- *    sens pour un développeur frontend qui implémente un écran.
+ * ⚠️ **Un tag = une ressource logique** (granularité fine), pas une feature
+ *    entière. Un contrôleur peut exposer plusieurs ressources; chaque route
+ *    reçoit alors explicitement un seul tag Swagger.
  *
  * ⚠️ **Chaque tag déclaré ici DOIT être utilisé par au moins un
  *    contrôleur** via `@ApiTags('…')`. Un tag déclaré mais inutilisé
@@ -197,6 +196,7 @@ const TAGS: Array<{ name: string; description: string }> = [
     description:
       'Taux de change historisés (**append-only**, trigger ' +
       '`exchange_rates_append_only` refuse UPDATE/DELETE) + endpoint de ' +
+      'paires applicables `GET /pairs` (taux directs et pivot EUR) + ' +
       'conversion `POST /convert` (pure lecture : SELECT du taux le ' +
       'plus récent ≤ date + multiplication, aucune écriture). La parité ' +
       'fixe EUR → XAF (`655.957`) est seedée et **ne doit pas être ' +
@@ -393,17 +393,22 @@ const TAGS: Array<{ name: string; description: string }> = [
   {
     name: 'platform/organizations',
     description:
-      'Administration plateforme des organisations — **3 endpoints ' +
-      'consolidés** : `GET /v1/platform/organizations` (listing GLOBAL ' +
-      'avec filtres fiscaux + curation unifiés, pagination keyset), ' +
+      'Administration plateforme des organisations — listing global ' +
+      '`GET /v1/platform/organizations` (filtres fiscaux + curation ' +
+      'unifiés, pagination keyset), audits limités à une organisation ' +
+      '`GET /v1/platform/organizations/:organizationId/{verifications,' +
+      'identifiers,memberships,invitations,fiscal-years}`, et gestion ' +
       '`PATCH /v1/platform/organizations/:id/marketplace/feature` ' +
       '(curation : `is_featured` + `sort_order`), `POST ' +
       '/v1/platform/organizations/:id/marketplace/unpublish` (retrait ' +
       'forcé avec motif obligatoire, tracé dans `audit_events`). ' +
+      'Les audits et les rôles ne retournent que les données liées à ' +
+      'l’organisation dont l’identifiant figure dans le chemin. ' +
       '**⚠️ Permissions multiples** — `list` exige ' +
       '`platform.manage_users` ET `platform.manage_marketplace` (AND — ' +
-      'l’endpoint accepte les filtres fiscaux ET curation). Les 2 ' +
-      'mutations exigent `platform.manage_marketplace` uniquement. ' +
+      'l’endpoint accepte les filtres fiscaux ET curation). Les audits ' +
+      'et rôles exigent `platform.manage_users`; les 2 mutations de ' +
+      'curation exigent `platform.manage_marketplace` uniquement. ' +
       'Segment `/marketplace/` conservé sur les mutations — il explicite ' +
       'que l’action touche le côté marketplace de l’org (curation, ' +
       'visibilité publique), pas son profil fiscal. Toutes les actions ' +
@@ -411,6 +416,21 @@ const TAGS: Array<{ name: string; description: string }> = [
       '(`marketplace.organization_featured`, ' +
       '`marketplace.organization_force_unpublished`), même en cas de ' +
       'no-op idempotent (tentative tracée).',
+  },
+  {
+    name: 'accounting/platform-categories',
+    description:
+      'Administration plateforme des catégories comptables système et ' +
+      'organisationnelles — `GET /v1/accounting/platform-categories` ' +
+      '(listing avec filtres et pagination), `GET ' +
+      '/v1/accounting/platform-categories/:id` (détail), `POST` (création), ' +
+      '`PATCH /:id` (modification du libellé ou de l’état), `DELETE /:id` ' +
+      '(suppression d’une catégorie organisationnelle non référencée). ' +
+      'Toutes les routes exigent un rôle plateforme actif et la permission ' +
+      '`platform.manage_references`. Les catégories système sont partagées, ' +
+      'sans organisation propriétaire, et ne peuvent pas être supprimées; ' +
+      'les catégories référencées par des écritures ne peuvent pas être ' +
+      'supprimées non plus.',
   },
 
   // ═══════════════════════════════════════════════════════════════════
@@ -439,34 +459,19 @@ const TAGS: Array<{ name: string; description: string }> = [
   {
     name: 'access/roles',
     description:
-      'Rôles d’organisation ou de plateforme. Deux types : **système** ' +
-      '(`is_system = TRUE`, `organization_id = NULL`, seedés par ' +
-      'migration — immuables) et **custom** (org-scoped, créés/modifiés ' +
-      'par les admins de l’organisation avec `members.manage`). Routes : ' +
+      'Catalogue d’accès et rôles système. Les rôles personnalisés des ' +
+      'organisations sont administrés dans `platform/organizations`, ' +
+      'pas dans ce module. Routes : ' +
       '`GET /v1/access/roles` (listing), `GET /v1/access/roles/system` ' +
-      '(rôles système uniquement), `GET /v1/access/roles/org/:organizationId` ' +
-      '(rôles custom d’une org), `GET /v1/access/roles/:id`, `POST ' +
+      '(rôles système uniquement), `GET /v1/access/roles/:id`, `POST ' +
       '/v1/access/roles`, `PATCH /v1/access/roles/:id`, `DELETE ' +
       '/v1/access/roles/:id`, `PUT /v1/access/roles/:id/permissions` ' +
-      '(bulk transactionnel — remplace toutes les permissions du rôle). ' +
+      '(bulk transactionnel — remplace toutes les permissions du rôle ' +
+      'système). ' +
       '**Lecture SessionGuard-only** (tout authentifié peut lister pour ' +
-      'construire l’UI d’attribution). **Écriture des custom** via ' +
-      '`PermissionsGuard` (`members.manage`), **écriture des rôles ' +
-      'système** via `PlatformRoleGuard`. Un rôle système ne peut être ' +
-      'ni modifié ni supprimé (409).',
-  },
-  {
-    name: 'access/role-permissions',
-    description:
-      'Association rôle ↔ permission — **lecture seule en HTTP**. Pas ' +
-      'de `POST`/`DELETE` unitaire : la modification passe exclusivement ' +
-      'par `PUT /v1/access/roles/:id/permissions` (bulk transactionnel ' +
-      'DELETE + INSERT — sémantique « remplace l’état complet »). Ce ' +
-      'tag documente l’endpoint de lecture `GET ' +
-      '/v1/access/roles/:roleId/permissions` et le schéma de réponse ' +
-      'partagé avec `access/roles`. La sémantique bulk évite les races ' +
-      'conditions et garantit que l’UI peut envoyer un diff sans risque ' +
-      'de perdre une permission ajoutée entre-temps.',
+      'construire l’UI d’attribution). Les opérations d’administration ' +
+      'des rôles système exigent `PlatformRoleGuard`. Un rôle système ' +
+      'ne peut pas être supprimé (409).',
   },
   {
     name: 'access/platform-roles',
@@ -571,16 +576,16 @@ const TAGS: Array<{ name: string; description: string }> = [
       'dans l’org (trigger DB).',
   },
   {
-    name: 'access/grants',
+    name: 'organizations/grants',
     description:
       'Attribution de rôles supplémentaires à un membre — avec ' +
       '**périmètre de période comptable** (`period_from`/`period_to`) ' +
       'et **durée de validité** (`valid_until`). Routes : `GET ' +
-      '/v1/organizations/:organizationId/access/grants` (listing), ' +
+      '/v1/organizations/:organizationId/grants` (listing), ' +
       '`POST ' +
-      '/v1/organizations/:organizationId/memberships/:membershipId/access/grants` ' +
+      '/v1/organizations/:organizationId/memberships/:membershipId/grants` ' +
       '(attribution), `DELETE ' +
-      '/v1/organizations/:organizationId/access/grants/:grantId` ' +
+      '/v1/organizations/:organizationId/grants/:grantId` ' +
       '(révocation). Le rôle doit être org-scoped (custom de cette org ' +
       'OU système) — un rôle plateforme est refusé (400). ' +
       '**Idempotence stricte** (index unique partiel ' +
@@ -591,7 +596,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       'limité à janvier-mars uniquement).',
   },
   {
-    name: 'invitations',
+    name: 'organizations/invitations',
     description:
       'Invitations admin à rejoindre une organisation (staff / client / ' +
       'fournisseur). Routes : `GET ' +
@@ -626,7 +631,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       '(client/fournisseur) selon `kind`.',
   },
   {
-    name: 'fiscal-years',
+    name: 'organizations/fiscal-years',
     description:
       'Exercices fiscaux d’une organisation. Routes : `GET ' +
       '/v1/organizations/:organizationId/fiscal-years` (listing), ' +
@@ -651,16 +656,18 @@ const TAGS: Array<{ name: string; description: string }> = [
   {
     name: 'accounting/categories',
     description:
-      'Catégories de recettes et de dépenses propres à une organisation ' +
-      '— CRUD complet (`GET`, `GET /:id`, `POST`, `PATCH /:id`, ' +
-      '`DELETE /:id`). Une catégorie est soit `income`, soit `expense` ' +
-      '(`kind` immuable après création). Référencée par les écritures ' +
-      'comptables (`accounting_entries.category_id`). **Pas de ' +
-      'catégories globales** — toujours org-scoped (le plan comptable ' +
-      'de chaque org est indépendant). `DELETE` = soft-disable ' +
-      '(`is_active = false`) — les écritures référençantes ne sont PAS ' +
-      'supprimées (FK NO ACTION). Permissions : `accounting.read` / ' +
-      '`accounting.write`.',
+      'Catalogue comptable consulté dans le contexte d’une organisation ' +
+      '— CRUD org-scoped (`GET`, `GET /:id`, `POST`, `PATCH /:id`, ' +
+      '`DELETE /:id`). Les catégories système partagées et les catégories ' +
+      'propres à une organisation sont gérées séparément par ' +
+      '`/v1/accounting/platform-categories` avec `platform.manage_references`. ' +
+      'Une catégorie est soit `income`, soit `expense`; sa nature, son code ' +
+      'et sa portée sont immuables. Les catégories système peuvent être ' +
+      'utilisées par plusieurs organisations. `PATCH { isActive: false }` ' +
+      'désactive une catégorie sans effacer les écritures historiques; ' +
+      '`DELETE` est un hard delete refusé pour les catégories système ou ' +
+      'celles référencées. Permissions organisationnelles : ' +
+      '`accounting.read` / `accounting.write`.',
   },
   {
     name: 'accounting/entries',
@@ -758,44 +765,44 @@ const TAGS: Array<{ name: string; description: string }> = [
   {
     name: 'marketplace/categories',
     description:
-      'Catégories hiérarchiques de produits d’une organisation — CRUD ' +
-      'org-scoped. Routes : `GET /v1/marketplace/categories/tree` ' +
-      '(arbre récursif via `WITH RECURSIVE`, `includeInactive` + ' +
-      '`maxDepth`), `GET /categories` (listing plat paginé keyset ' +
-      '`sortOrder ASC, name ASC, id ASC`), `GET /categories/:id` ' +
-      '(détail), `POST /categories` (création), `PATCH /categories/:id` ' +
-      '(mise à jour — **cycle detection** via `wouldCreateCycle` avant ' +
-      'UPDATE, cycle → 422), `DELETE /categories/:id` (soft-disable — ' +
-      '**200 avec body**, le service retourne la row désactivée). Une ' +
-      'catégorie a un `parent_id` optionnel (auto-référence, pas de ' +
-      'cycle via CHECK DB `product_categories_no_self_parent` + ' +
-      'détection applicative), un `code` unique par org, une image et ' +
-      'une icône de couverture pour la vitrine marketplace. `code` ' +
-      'immuable (référence stable pour exports/webhooks). Utilisées ' +
-      'par `catalog_items.category_id` pour les filtres de la page ' +
-      'marketplace de l’org.',
+      'Catégories Marketplace — ce tag unique couvre les définitions ' +
+      'globales et leur sélection par organisation. Référentiel global : ' +
+      '`GET /v1/marketplace/global-categories` (liste), ' +
+      '`GET /v1/marketplace/global-categories/tree` (arbre), ' +
+      '`GET /v1/marketplace/global-categories/:id` (détail), ' +
+      '`POST /v1/marketplace/global-categories` (création), ' +
+      '`PATCH /v1/marketplace/global-categories/:id` (mise à jour, cycle ' +
+      'détecté → 422) et `DELETE /v1/marketplace/global-categories/:id` ' +
+      '(soft-disable, 200 avec body); ' +
+      'ces opérations exigent un rôle plateforme et ' +
+      '`platform.manage_references`. Sélection organisationnelle : ' +
+      '`GET /v1/marketplace/categories` (liste), ' +
+      '`GET /v1/marketplace/categories/tree`, ' +
+      '`GET /v1/marketplace/categories/available`, ' +
+      '`GET /v1/marketplace/categories/:id`, ' +
+      '`POST /v1/marketplace/categories/:id/selection` et ' +
+      '`DELETE /v1/marketplace/categories/:id/selection`; elles exigent ' +
+      'les permissions `marketplace.read` ou `marketplace.write`.',
   },
   {
     name: 'marketplace/attributes',
     description:
-      'Attributs produits d’une organisation — **définitions ' +
-      'org-scoped** + **valeurs par article**. Définitions : ' +
-      '`GET /v1/marketplace/attribute-definitions` (listing), `GET ' +
-      '/:id` (détail), `POST` (création), `PATCH /:id` (mise à jour), ' +
-      '`DELETE /:id` (soft-disable — 200 avec body). Valeurs : `GET ' +
+      'Attributs produits — définitions globales par type de produit et ' +
+      'valeurs d’articles isolées par organisation. Lecture des définitions : ' +
+      '`GET /v1/marketplace/product-types/:code/attribute-definitions`. ' +
+      'Administration du catalogue par scope (GET, POST, PATCH, DELETE) : ' +
+      '`/v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions`. ' +
+      'Associations par type (GET, PUT, DELETE) : ' +
+      '`/v1/platform/marketplace/product-types/:code/attribute-definitions`. ' +
+      'Valeurs : `GET ' +
       '/v1/marketplace/catalog-items/:itemId/attributes` (listing), ' +
       '`PUT /catalog-items/:itemId/attributes/:definitionId` (upsert ' +
       'idempotent), `DELETE /catalog-items/:itemId/attributes/:definitionId` ' +
-      '(hard delete — 204). Une définition a un `code` unique par org ' +
-      '(immuable — référence stable dans `v_public_catalog_items.attributes`), ' +
-      'un `value_type` (`text`, `number`, `color`, `select`, ' +
-      '`multiselect`, `boolean` — immuable), des `possible_values` ' +
-      'JSONB pour les types `select`/`multiselect` (validés par Zod ' +
-      'contre `value_type`). Les valeurs sont stockées dans ' +
-      '`catalog_item_attribute_values.value` (JSONB, max 2 Ko) — la ' +
-      'forme dépend du `value_type`. Alimente les formulaires ' +
-      'dynamiques du frontend via `product_types.attribute_hints` ' +
-      '(référentiel global).',
+      '(hard delete — 204). Chaque définition est unique par scope/code; ' +
+      'une association relie une définition au type de même scope. Les ' +
+      'valeurs sont stockées dans ' +
+      '`catalog_item_attribute_values.value` (JSONB, max 2 Ko) et ' +
+      'rattachées à un article et à son organisation.',
   },
   {
     name: 'marketplace/images',
@@ -830,12 +837,10 @@ const TAGS: Array<{ name: string; description: string }> = [
       '`limit` + `offset` — 28 rows stables, pas de curseur), `GET ' +
       '/product-types/:code` (détail par code snake_case). **Read-only ' +
       'en HTTP** — `REVOKE INSERT/UPDATE/DELETE` en DB (migration ' +
-      '0021), ajouts/retraits via migration SQL dédiée (jamais par ' +
-      'l’application). Chaque type a un `scope` métier (fashion, food, ' +
-      'electronics…) et des `attribute_hints` JSONB (ex. ' +
-      '`{"size":"select","color":"color"}`) que le frontend utilise ' +
-      'pour construire le formulaire initial quand l’utilisateur ' +
-      'sélectionne ce type. **`@Public()`** — utile AVANT session pour ' +
+      '0021). Chaque type a un `scope` métier (fashion, food, ' +
+      'electronics…) et expose les codes des définitions actives reliées ' +
+      'dans `product_type_attribute_definitions`. **`@Public()`** — utile ' +
+      'AVANT session pour ' +
       'le formulaire de suggestion IA. `isActive` default `true` ' +
       'appliqué côté service (`undefined → true`), pas par Zod.',
   },

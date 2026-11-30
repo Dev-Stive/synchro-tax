@@ -97,7 +97,9 @@ import { Mail01Icon, SentIcon, SmartPhone01Icon } from '@hugeicons/core-free-ico
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import type { PasswordResetRequest } from '@workspace/contracts';
+import type { PublicOrganizationLookup } from '@workspace/contracts';
 
+import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
 import { StepIndicator } from '@/components/common/step-indicator';
 import { EmailInput } from '@/components/form/email-input';
 import { FormActions } from '@/components/form/form-actions';
@@ -105,6 +107,7 @@ import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { FormField } from '@/components/form/form-field';
 import { PhoneInput } from '@/components/form/phone-input';
 import { Link } from '@/i18n/navigation';
+import { authPaths } from '@/lib/constants/routes';
 import { isE164Phone } from '@/lib/format/phone';
 import { cn } from '@workspace/ui/lib/utils';
 
@@ -127,6 +130,9 @@ export type ForgotPasswordChannel = 'email' | 'phone';
  * ⚠️ **JSDoc obligatoire sur chaque attribut**.
  */
 export interface ForgotPasswordFormProps {
+  /** Organisation du portail courant, pour conserver son identité visuelle. */
+  organization?: PublicOrganizationLookup;
+
   /**
    * Callback de soumission — reçoit le body `PasswordResetRequest`
    * (XOR `{ email }` OU `{ phoneE164 }`, jamais les deux).
@@ -237,6 +243,7 @@ const CHANNEL_OPTIONS: Array<{
  *   ```
  */
 export function ForgotPasswordForm({
+  organization,
   onSubmit,
   isPending = false,
   error,
@@ -326,6 +333,21 @@ export function ForgotPasswordForm({
 
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-8', className)} noValidate>
+      {/* Logo + colonne (nom / sous-titre) */}
+      {organization ? (
+        <div className="flex flex-row items-center gap-3 text-left">
+          <OrganizationAuthLogo src={organization.logoUrl} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="truncate text-3xl font-semibold tracking-tight">
+              {organization.displayName}
+            </h1>
+            {organization.loginHeroText ? (
+              <p className="text-muted-foreground max-w-sm text-sm">{organization.loginHeroText}</p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {/* ════════════════════════════════════════════════════════════════
        *  STEP INDICATOR — 3 étapes, on est sur "request"
        * ════════════════════════════════════════════════════════════════ */}
@@ -460,7 +482,7 @@ export function ForgotPasswordForm({
         <p className="text-muted-foreground text-center text-sm">
           {t('backToLoginPrompt')}{' '}
           <Link
-            href="/login"
+            href={organization ? authPaths.loginByOrg(organization.slug) : authPaths.login}
             className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
           >
             {t('backToLogin')}

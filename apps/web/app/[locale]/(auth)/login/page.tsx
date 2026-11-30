@@ -1,6 +1,6 @@
 /**
  * Rôle : Page de login **générique** (`/login`). Server Component —
- * vérifie la session, gère le redirect `?org=` vers le login
+ * gère le redirect `?org=` vers le login
  * org-scoped, puis rend `<AuthSplitLayout variant="login">`
  * contenant un `<LoginFlow>` qui coordonne formulaire et OAuth pendant
  * les transitions.
@@ -99,7 +99,7 @@
  *   - `next/navigation` (`redirect`)
  *   - `next` (`Metadata`)
  *   - `next-intl/server` (`getTranslations` — notice)
- *   - `@/lib/auth/session` (`getAuthenticatedHomePath`)
+ *   - `@/components/auth/auth-session-guard` (vérification de session après le rendu)
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
@@ -116,7 +116,6 @@ import { getTranslations } from 'next-intl/server';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { LoginFlow } from '@/features/auth/flows/login-flow';
-import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -204,16 +203,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
   } = await searchParams;
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 1. Session déjà active → redirect (AVANT org — si déjà connecté,
-  //    le param `org` n'a plus de sens)
-  // ══════════════════════════════════════════════════════════════════════════
-  const homePath = await getAuthenticatedHomePath(locale);
-  if (homePath) {
-    redirect(`/${locale}${homePath}`);
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // 2. `?org=` présent → redirect org-scoped en PRÉSERVANT tous les flags
+  // `?org=` présent → redirect org-scoped en PRÉSERVANT tous les flags
   // ══════════════════════════════════════════════════════════════════════════
   //
   // ⚠️ **Redirect serveur** (`redirect()`) — pas de `router.replace()`
@@ -244,7 +234,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 3. Notice (server-side, traduite) — priorité multi-cas
+  // Notice (server-side, traduite) — priorité multi-cas
   // ══════════════════════════════════════════════════════════════════════════
   //
   // ⚠️ **Une seule notice** — l'événement le plus significatif gagne :
@@ -272,7 +262,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
             : null;
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 4. Rendu
+  // Rendu
   // ══════════════════════════════════════════════════════════════════════════
   //
   // ⚠️ **`initialEmail` / `initialPhoneE164`** — passés TELS QUELS

@@ -67,6 +67,7 @@ import { TaxAuthoritiesController } from './tax-authorities/tax-authorities.cont
 import { TaxCentresController } from './tax-centres/tax-centres.controller';
 import { IdentifierSchemesController } from './identifier-schemes/identifier-schemes.controller';
 import { ExchangeRatesController } from './exchange-rates/exchange-rates.controller';
+import { ReferenceAssetsController } from './assets/reference-assets.controller';
 
 // ── Repositories (7) ───────────────────────────────────────────────────
 import { CountriesRepository } from './countries/countries.repository';
@@ -85,11 +86,13 @@ import { TaxAuthoritiesService } from './tax-authorities/tax-authorities.service
 import { TaxCentresService } from './tax-centres/tax-centres.service';
 import { IdentifierSchemesService } from './identifier-schemes/identifier-schemes.service';
 import { ExchangeRatesService } from './exchange-rates/exchange-rates.service';
+import { ReferenceAssetsService } from './assets/reference-assets.service';
 
 // ── Use-cases (2) ──────────────────────────────────────────────────────
 import { ConvertAmountUseCase } from './use-cases/convert-amount.use-case';
 import { SyncExchangeRatesUseCase } from './use-cases/sync-exchange-rates.use-case';
 import { IntegrationsModule } from '../integrations/integrations.module';
+import { SupabaseModule } from '../../supabase/supabase.module';
 
 /**
  * Module NestJS de la feature `reference`.
@@ -106,6 +109,7 @@ import { IntegrationsModule } from '../integrations/integrations.module';
     DatabaseModule,
     CommonModule,
     IntegrationsModule,
+    SupabaseModule,
   ],
 
   controllers: [
@@ -116,6 +120,7 @@ import { IntegrationsModule } from '../integrations/integrations.module';
     TaxCentresController,
     IdentifierSchemesController,
     ExchangeRatesController,
+    ReferenceAssetsController,
   ],
 
   providers: [
@@ -140,6 +145,7 @@ import { IntegrationsModule } from '../integrations/integrations.module';
     TaxCentresService,
     IdentifierSchemesService,
     ExchangeRatesService,
+    ReferenceAssetsService,
 
     // ══════════════════════════════════════════════════════════════════
     // USE-CASES (2)

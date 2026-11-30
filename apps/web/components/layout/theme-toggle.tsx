@@ -342,7 +342,7 @@ export function ThemeToggle({
           </Button>
         }
       />
-      <DropdownMenuContent align={align} className="w-56 gap-1 space-y-1 p-1.5">
+      <DropdownMenuContent align={align} className="w-56 gap-1 space-y-1 rounded-md p-1.5">
         {THEMES.map((mode) => {
           const Icon = THEME_ICONS[mode];
           const isActive = mode === currentMode;

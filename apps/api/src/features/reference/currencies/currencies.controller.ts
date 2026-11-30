@@ -91,8 +91,8 @@ export class CurrenciesController {
   @ApiOperation({
     summary: 'Liste paginée des devises',
     description:
-      'Retourne les devises avec filtre `isEnabled` et pagination ' +
-      'keyset. Tri : `code ASC`.',
+      'Retourne les devises avec recherche `q` sur le code et le nom, ' +
+      'filtre `isEnabled` et pagination keyset. Tri : `code ASC`.',
   })
   @ApiQuery({ type: ListCurrenciesQueryDto })
   @ApiResponse({ status: 200, type: ListCurrenciesResponseDto })

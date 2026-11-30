@@ -13,19 +13,15 @@
  *         précédent (fuite entre comptes).
  *      b. `clearSession()` — reset le contexte `AuthProvider`
  *         (`user: null`, `organizations: []`, `isAuthenticated: false`).
- *      c. `router.push('/login')` — navigation client-side vers la
- *         page de login.
- *      d. `router.refresh()` — force Next.js à re-render les Server
- *         Components (le cookie est effacé, donc `getSession()` au
- *         prochain render du layout renvoie `null`).
+ *      c. `router.replace('/logout')` — démonte le layout `(app)` et
+ *         affiche l'écran transitoire du layout `(auth)`.
+ *      d. Le résultat est transmis en mémoire à usage unique, sans état
+ *         dans l'URL; une visite directe de `/logout` est redirigée.
  *
- * ⚠️ **`onSettled` (pas `onSuccess`)** — même si l'appel réseau échoue
- *    (timeout, 502, réseau), on force le logout côté client :
- *      - Le token est peut-être déjà mort côté backend (expiré) ;
- *      - L'utilisateur a explicitement cliqué "Déconnexion" — le
- *        laisser "connecté" serait pire UX qu'un logout partiel ;
- *      - Le cookie sera effacé par le navigateur à la prochaine
- *        navigation vers `/login` (le BFF clear-cookie est idempotent).
+ * ⚠️ **`onSettled` (pas `onSuccess`)** — le cache client et l'état React
+ *    sont toujours nettoyés. Si le backend ne confirme pas la révocation,
+ *    le cookie peut encore être valide : la route `/logout` garde l'écran
+ *    visible et propose une nouvelle tentative.
  *
  * ⚠️ **`queryClient.clear()` (pas `invalidateQueries`)** —
  *    `invalidateQueries` marque les queries comme "stale" et les
@@ -34,14 +30,9 @@
  *    d'erreurs + flash). `clear()` supprime tout immédiatement
  *    (état vide = pas de fetch inutile).
  *
- * ⚠️ **`router.push` + `router.refresh` — les deux sont nécessaires** :
- *      - `push('/login')` — change l'URL et rend la page `/login`
- *        (Server Component qui vérifie `getSession()` → null, affiche
- *        le formulaire) ;
- *      - `refresh()` — force le re-render du LAYOUT serveur (qui
- *        contient `<AppProviders initialSession={...}>`). Sans
- *        `refresh`, `initialSession` resterait la valeur d'avant
- *        logout dans le cache RSC.
+ * ⚠️ **Pas de `router.refresh()`** — cette méthode relancerait les fetches
+ *    du segment courant. Le remplacement par `/logout` démonte le layout
+ *    authentifié et conserve les providers racine pendant la transition.
  *
  * ⚠️ **`authApi.logout()` accepte un body optionnel** `{ reason? }`
  *    (journalisé dans `user_sessions.revocation_reason` pour l'audit).
@@ -77,7 +68,7 @@
  *
  * Dépend de :
  *   - `@tanstack/react-query` (`useMutation`, `useQueryClient`)
- *   - `next/navigation` (`useRouter`)
+ *   - `@/i18n/navigation` (`useRouter`)
  *   - `@workspace/contracts` (`LogoutRequest`, `LogoutResponse`)
  *   - `@/features/auth/api/api` (`authApi.logout`)
  *   - `@/providers/auth-provider` (`useAuth().clearSession`)
@@ -85,9 +76,8 @@
  * Utilisé par :
  *   - `features/auth/flows/logout-flow.tsx` — bouton "Déconnexion"
  *   - `components/layout/user-menu.tsx` — item "Se déconnecter"
- *   - `features/auth/hooks/auth/use-refresh.ts` — logout forcé sur
- *     401 définitif (optionnel — actuellement le refresh hook
- *     redirige seulement vers `/login`)
+ *   - `features/auth/hooks/auth/use-refresh.ts` — le refresh conserve
+ *     sa redirection dédiée lorsque la session expire.
  *
  * Migration d'origine : `0002_identity` (user_sessions.revoked_at,
  *   revocation_reason).
@@ -101,6 +91,9 @@ import { useRouter } from '@/i18n/navigation';
 import type { LogoutRequest, LogoutResponse } from '@workspace/contracts';
 
 import { authApi } from '@/features/auth/api/api';
+import { getLogoutReturnTo, publishLogoutTransition } from '@/features/auth/lib/logout-transition';
+import { isApiError } from '@/lib/api/errors';
+import { authPaths } from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -117,7 +110,12 @@ import { useAuth } from '@/providers/auth-provider';
  *    Pour un logout forcé, passer `{ reason: 'admin_revoked' }` ou
  *    `{ reason: 'session_compromised' }`.
  */
-export type LogoutVariables = LogoutRequest | undefined;
+export type LogoutVariables =
+  | (LogoutRequest & {
+      /** Localized-router destination after logout; never sent to the API. */
+      returnTo?: string;
+    })
+  | undefined;
 
 /**
  * Résultat du hook — mutation + raccourcis pour l'UI.
@@ -162,7 +160,7 @@ export interface UseLogoutResult {
  *     try {
  *       await logoutAsync({ reason: 'admin_revoked' });
  *     } catch {
- *       // onSettled a déjà forcé le logout côté client — rien à faire
+ *       // onSettled a nettoyé le client; la route de reprise reste visible.
  *     }
  *   }
  *   ```
@@ -176,7 +174,8 @@ export interface UseLogoutResult {
  *         {isPending ? 'Déconnexion…' : 'Se déconnecter'}
  *       </button>
  *       {error && <p className="text-xs text-amber-600">
- *         Déconnexion partielle — vous serez redirigé au prochain refresh.
+ *         La révocation n'a pas été confirmée. L'écran `/logout` propose
+ *         une nouvelle tentative.
  *       </p>}
  *     </>
  *   );
@@ -185,50 +184,54 @@ export interface UseLogoutResult {
 export function useLogout(): UseLogoutResult {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { clearSession } = useAuth();
+  const { clearSession, session } = useAuth();
+
+  const activeOrganization = session?.organizations.find(
+    (organization) => organization.id === session.currentOrganizationId,
+  );
+  const scopedReturnTo =
+    activeOrganization?.slug &&
+    (activeOrganization.kind === 'customer' || activeOrganization.kind === 'supplier')
+      ? authPaths.loginByOrg(activeOrganization.slug)
+      : authPaths.login;
+  const returnTo = session ? scopedReturnTo : getLogoutReturnTo();
 
   const mutation = useMutation<LogoutResponse, Error, LogoutVariables>({
     // ⚠️ **`authApi.logout` au lieu de `http.post` direct** — centralise
     //    le path (`BFF.auth.logout`) dans `api.ts`. Un renommage de
     //    route ne touche QUE `routes.ts` + `api.ts`.
-    mutationFn: (variables) => authApi.logout(variables),
+    mutationFn: (variables) => {
+      const { returnTo: _returnTo, ...body } = variables ?? {};
+      return authApi.logout(Object.keys(body).length > 0 ? body : undefined);
+    },
 
-    // ⚠️ **`onSettled` = runs on success AND error** — on force le
-    //    logout côté client même si le backend est injoignable. Le
-    //    cookie sera effacé par le navigateur à la prochaine
-    //    navigation vers `/login` (le BFF clear-cookie est idempotent).
-    onSettled: () => {
+    onMutate: (variables) => {
+      const target = variables?.returnTo ?? returnTo;
+      publishLogoutTransition({ failed: false, pending: true, returnTo: target });
+      queryClient.clear();
+      clearSession();
+      router.replace(authPaths.logout);
+    },
+
+    // ⚠️ **`onSettled` = runs on success AND error** — le cache et l'état
+    //    client sont nettoyés dans les deux cas. Une erreur
+    //    réseau affiche une route de reprise puisque le cookie peut encore
+    //    être valide côté serveur.
+    onSettled: (_data, error) => {
       // ── 1. Wipe TanStack Query — pas de fuite entre comptes ────────
       //
       // ⚠️ **`clear()` (pas `invalidateQueries`)** — on ne veut PAS
       //    refetch après logout (401 sur toutes les requêtes
       //    protégées → cascade d'erreurs + flash). `clear()` supprime
       //    tout immédiatement (état vide = pas de fetch inutile).
-      queryClient.clear();
-
-      // ── 2. Reset `AuthProvider` (user: null, orgs: [], isAuth: false)
-      //
-      // ⚠️ **`clearSession()`** — méthode sémantique de `AuthProvider`.
-      //    Équivalent à `setSession(null)` mais permet une future
-      //    évolution (logging, broadcast multi-onglets) sans casser
-      //    le call site.
-      clearSession();
-
-      // ── 3. Navigation vers `/login` ────────────────────────────────
-      //
-      // ⚠️ **`push('/login')`** — change l'URL et rend la page login
-      //    (Server Component qui vérifie `getSession()` → null,
-      //    affiche le formulaire).
-      router.push('/login');
-
-      // ── 4. Sync RSC — force re-render du layout serveur ────────────
-      //
-      // ⚠️ **`refresh()`** — sans lui, `initialSession` resterait la
-      //    valeur d'avant logout dans le cache RSC. Après `refresh()`,
-      //    le layout serveur re-render avec `getSession()` → null →
-      //    `<AppProviders initialSession={null}>` → `AuthProvider`
-      //    re-confirme `null` (cohérence client/serveur).
-      router.refresh();
+      const logoutCouldNotBeConfirmed = Boolean(
+        error && !(isApiError(error) && error.status === 401),
+      );
+      publishLogoutTransition({
+        failed: logoutCouldNotBeConfirmed,
+        pending: false,
+        returnTo,
+      });
     },
   });
 

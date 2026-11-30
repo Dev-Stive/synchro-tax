@@ -31,7 +31,7 @@
  *
  * ⚠️ **`useOAuthIdentities` — pas d'invalidation par ce hook** —
  *    c'est aux mutations `useOAuthLink` / `useOAuthUnlink` de faire
- *    `queryClient.invalidateQueries({ queryKey: authKeys.oauthIdentities() })`
+ *    `queryClient.invalidateQueries({ queryKey: authKeys.oauthIdentities.all() })`
  *    après succès. Ce hook expose uniquement la lecture + `refetch()`
  *    manuel si nécessaire.
  *
@@ -64,8 +64,8 @@
  *   - `react` (`useCallback`)
  *   - `@workspace/contracts` (`OAuthIdentityResponseProvider`,
  *     `ListOAuthIdentitiesResponseDto`)
- *   - `@/features/auth/api/api` (`authApi.oauthAuthorizeUrl`,
- *     `authApi.listOAuthIdentities`, `OAuthAuthorizeOptions`)
+ *   - `@/features/auth/oauth/api` (`oauthApi.authorizeUrl`,
+ *     `oauthApi.listIdentities`, `OAuthAuthorizeOptions`)
  *   - `@/lib/state/query-keys` (`authKeys.oauthIdentities`)
  *
  * Utilisé par :
@@ -96,7 +96,7 @@ import type {
   OAuthIdentityResponseProvider,
 } from '@workspace/contracts';
 
-import { authApi, type OAuthAuthorizeOptions } from '@/features/auth/api/api';
+import { oauthApi, type OAuthAuthorizeOptions } from '@/features/auth/oauth/api';
 import { authKeys } from '@/lib/state/query-keys';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -196,7 +196,7 @@ export function useOAuthSignIn(): OAuthSignInFn {
 
   return useCallback<OAuthSignInFn>(
     (provider, opts) => {
-      // ⚠️ **`authApi.oauthAuthorizeUrl` au lieu de construire
+      // ⚠️ **`oauthApi.authorizeUrl` au lieu de construire
       //    l'URL manuellement** — centralise le BFF path
       //    (`/api/auth/oauth/:provider`) + l'encodage du slug `org`.
       //    Un renommage de route ne touche QUE `routes.ts` + `api.ts`.
@@ -214,7 +214,7 @@ export function useOAuthSignIn(): OAuthSignInFn {
       //    (`api.guc.cm/v1/auth/oauth/...`) — une navigation
       //    client-side ne fonctionnerait pas (route inconnue côté
       //    Next.js). Il FAUT une navigation pleine page.
-      window.location.href = authApi.oauthAuthorizeUrl(provider, {
+      window.location.href = oauthApi.authorizeUrl(provider, {
         ...opts,
         locale,
       });
@@ -327,7 +327,7 @@ export function useOAuthSignInWithState(): UseOAuthSignInWithStateResult {
  *    par `useQuery.error`).
  *
  * ⚠️ **Pas d'invalidation locale** — les mutations `useOAuthLink` /
- *    `useOAuthUnlink` appellent `queryClient.invalidateQueries({ queryKey: authKeys.oauthIdentities() })`
+ *    `useOAuthUnlink` appellent `queryClient.invalidateQueries({ queryKey: authKeys.oauthIdentities.all() })`
  *    après succès. Ce hook bénéficie automatiquement du refetch.
  *
  * ⚠️ **`subject` jamais exposé** — le backend filtre ce champ. Le
@@ -402,15 +402,15 @@ export function useOAuthSignInWithState(): UseOAuthSignInWithStateResult {
  */
 export function useOAuthIdentities(): UseQueryResult<ListOAuthIdentitiesResponseDto> {
   return useQuery<ListOAuthIdentitiesResponseDto>({
-    // ⚠️ **`authKeys.oauthIdentities()`** — clé stable
+    // ⚠️ **`authKeys.oauthIdentities.all()`** — clé stable
     //    (singleton liste). Utilisée par les mutations link/unlink
     //    pour invalider le cache après succès.
-    queryKey: authKeys.oauthIdentities(),
+    queryKey: authKeys.oauthIdentities.all(),
 
-    // ⚠️ **`authApi.listOAuthIdentities`** — `GET /v1/me/oauth/identities`
+    // ⚠️ **`oauthApi.listIdentities`** — `GET /v1/me/oauth/identities`
     //    (direct backend, session via cookie). Retourne
     //    `{ items: OAuthIdentityResponse[] }`.
-    queryFn: () => authApi.listOAuthIdentities(),
+    queryFn: () => oauthApi.listIdentities(),
 
     // ⚠️ **Pas de `staleTime` explicite** — hérite du `staleTime: 30_000`
     //    du `QueryProvider` (voir `providers/query-provider.tsx`). La

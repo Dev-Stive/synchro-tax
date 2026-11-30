@@ -1,24 +1,49 @@
-// src/components/tables/types.ts
+/**
+ * @module tables/types
+ * @description Contrats publics des composants, filtres, actions et options du tableau partagé.
+ */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import type { ColumnDef, Table } from '@tanstack/react-table';
-import type { LucideIcon } from 'lucide-react';
+import type { Column, ColumnDef, RowData, RowSelectionState, Table } from '@tanstack/react-table';
+import type { IconSvgElement } from '@hugeicons/react';
 import type React from 'react';
 
+/** Forme visuelle d’une cellule pendant le chargement du tableau. */
+export type DataTableSkeletonKind =
+  'text' | 'avatar' | 'avatarText' | 'badge' | 'badgeList' | 'code' | 'date' | 'actions';
+
+declare module '@tanstack/react-table' {
+  interface ColumnMeta<TData extends RowData, TValue> {
+    /** Variante de squelette adaptée au contenu normal de la colonne. */
+    skeletonKind?: DataTableSkeletonKind;
+  }
+}
+
 /**
- * Option de filtre facetté
+ * État de navigation des pages déjà consultées pour un même ensemble de filtres.
+ */
+export interface CursorState {
+  /** Filtres sans curseur; invalide l’historique quand ils changent. */
+  filterKey: string;
+  /** Index de page affiché, à partir de zéro. */
+  pageIndex: number;
+  /** Curseur opaque permettant de recharger chaque page visitée. */
+  cursors: Array<string | undefined>;
+}
+
+/**
+ * Option affichée dans un filtre à facettes.
  */
 export interface FacetedFilterOption {
   /** Libellé affiché */
   label: string;
   /** Valeur de filtrage */
-  value: any;
-  /** Icône optionnelle */
-  icon?: React.ComponentType<{ className?: string }>;
+  value: string;
+  /** Icône sémantique obligatoire affichée dans toutes les facettes. */
+  icon: IconSvgElement;
 }
 
 /**
- * Configuration d'un filtre facetté
+ * Configuration d'un filtre à facettes associé à une colonne.
  */
 export interface FacetedFilterConfig {
   /** Identifiant de la colonne cible */
@@ -32,14 +57,17 @@ export interface FacetedFilterConfig {
 }
 
 /**
- * Props de la barre d'outils
- * @template TData - Type des données de la table
+ * Propriétés de `DataTableToolbar`.
+ *
+ * @template TData Type des objets de ligne.
  */
 export interface DataTableToolbarProps<TData> {
   /** Instance de la table TanStack */
   table: Table<TData>;
-  /** Colonne utilisée pour la recherche textuelle (défaut: 'title') */
+  /** Colonne utilisée pour la recherche textuelle. À configurer par la feature. */
   searchColumn?: string;
+  /** Affiche ou masque le champ de recherche. Défaut : `true`. */
+  showSearch?: boolean;
   /** Placeholder du champ de recherche */
   searchPlaceholder?: string;
   /** Filtres facettés à afficher */
@@ -74,7 +102,9 @@ export interface DataTableToolbarProps<TData> {
 }
 
 /**
- * Props des options d'affichage des colonnes
+ * Propriétés de `DataTableViewOptions`.
+ *
+ * @template TData Type des objets de ligne.
  */
 export interface DataTableViewOptionsProps<TData> {
   /** Instance de la table */
@@ -82,15 +112,19 @@ export interface DataTableViewOptionsProps<TData> {
 }
 
 /**
- * Props de la pagination
+ * Propriétés de `DataTablePagination`; l'instance TanStack est absente en mode distant.
+ *
+ * @template TData Type des objets de ligne.
  */
 export interface DataTablePaginationProps<TData> {
   /** Instance de la table TanStack (mode local) */
   table?: Table<TData>;
+  /** Mode distant : pagination avec total de pages ou navigation par curseur. */
+  paginationMode?: 'pages' | 'cursor';
   /** Options de tailles de page */
   pageSizeOptions?: number[];
 
-  /** Nombre total de pages (requis en mode distant) */
+  /** Nombre total de pages (requis en mode distant `pages`). */
   pageCount?: number;
   /** Index de la page courante (0‑based) */
   pageIndex?: number;
@@ -98,6 +132,14 @@ export interface DataTablePaginationProps<TData> {
   pageSize?: number;
   /** Nombre total d’enregistrements */
   totalRows?: number;
+  /** Indique si un curseur suivant existe, en mode `cursor`. */
+  hasNextPage?: boolean;
+  /** Désactive les contrôles pendant le chargement d’une page distante. */
+  paginationLoading?: boolean;
+  /** Libellé personnalisé du sélecteur de taille. */
+  pageSizeLabel?: string;
+  /** Libellé personnalisé de la page courante. */
+  pageLabel?: string;
   /** Callback changement de page */
   onPageChange?: (pageIndex: number) => void;
   /** Callback changement de taille de page */
@@ -105,34 +147,31 @@ export interface DataTablePaginationProps<TData> {
 }
 
 /**
- * Props de l'en-tête de colonne avec tri
+ * Propriétés de `DataTableColumnHeader`.
+ *
+ * @template TData Type des objets de ligne.
+ * @template TValue Type de la valeur de la colonne.
  */
 export interface DataTableColumnHeaderProps<TData, TValue> {
   /** Colonne concernée */
-  column: ColumnDef<TData, TValue> & {
-    getIsSorted?: () => string | false;
-    toggleSorting?: (desc: boolean) => void;
-    getCanSort?: () => boolean;
-    toggleVisibility?: (visible: boolean) => void;
-  };
+  column: Column<TData, TValue>;
   /** Titre affiché */
   title: string;
   /** Icône */
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: IconSvgElement;
   /** Classes CSS additionnelles */
   className?: string;
 }
 
 /**
- * Props du filtre facetté
+ * Propriétés de `DataTableFacetedFilter`.
+ *
+ * @template TData Type des objets de ligne.
+ * @template TValue Type de la valeur de la colonne.
  */
 export interface DataTableFacetedFilterProps<TData, TValue> {
   /** Colonne concernée (optionnelle) */
-  column?: ColumnDef<TData, TValue> & {
-    getFilterValue?: () => any;
-    setFilterValue?: (value: any) => void;
-    getFacetedUniqueValues?: () => Map<any, number>;
-  };
+  column?: Column<TData, TValue>;
   /** Titre du filtre */
   title?: string;
   /** Options disponibles */
@@ -145,23 +184,40 @@ export interface DataTableFacetedFilterProps<TData, TValue> {
   singleSelect?: boolean;
 }
 
+/**
+ * Action personnalisable de ligne, éventuellement composée d'un sous-menu.
+ *
+ * @template TData Type des objets de ligne.
+ */
 export interface CustomRowAction<TData> {
+  /** Libellé de l'action affiché dans le menu. */
   label: string;
+  /** Désactive l'action tout en la laissant visible dans le menu, par exemple pour une ressource immuable. */
+  disabled?: boolean;
+  /** Classes CSS additionnelles pour l'élément du menu. */
   className?: string;
+  /** Icône ou contenu React affiché avant le libellé. */
   icon?: React.ReactNode;
-  onClick?: (row: TData) => void; // optionnel si sous-menu
+  /** Callback exécuté avec la ligne, ignoré si un sous-menu est défini. */
+  onClick?: (row: TData) => void;
   /** Sous‑menu imbriqué (ex: formats d’export). Si présent, `onClick` est ignoré. */
   submenu?: CustomRowAction<TData>[];
 }
 
 /**
- * Configuration des actions de ligne
+ * Configuration des actions intégrées et personnalisées d'une ligne.
+ *
+ * @template TData Type des objets de ligne.
  */
 export interface RowActionsConfig<TData> {
   /** Action d'édition */
   onEdit?: (row: TData) => void;
+  /** Détermine si l'action d'édition est disponible pour cette ligne. */
+  canEdit?: (row: TData) => boolean;
   /** Action de suppression */
   onDelete?: (row: TData) => void;
+  /** Détermine si l'action de suppression est disponible pour cette ligne. */
+  canDelete?: (row: TData) => boolean;
   /** Action de duplication */
   onDuplicate?: (row: TData) => void;
   /** Actions personnalisées supplémentaires */
@@ -169,7 +225,9 @@ export interface RowActionsConfig<TData> {
 }
 
 /**
- * Props du composant d'actions de ligne
+ * Propriétés de `DataTableRowActions`.
+ *
+ * @template TData Type des objets de ligne.
  */
 export interface DataTableRowActionsProps<TData> {
   /** Ligne concernée */
@@ -179,14 +237,12 @@ export interface DataTableRowActionsProps<TData> {
 }
 
 /**
- * Props du composant principal DataTable
- * @template TData - Type des données
- * @template TValue - Type des valeurs (générique)
- */
-
-/**
- * Props du composant principal DataTable.
- * Étend les props des composants internes pour éviter la redondance.
+ * Propriétés du composant principal `DataTable`. Les options de la
+ * barre d'outils, de la pagination et de l'état vide sont réutilisées depuis
+ * leurs contrats respectifs.
+ *
+ * @template TData Type des objets de ligne.
+ * @template TValue Type des valeurs des colonnes.
  */
 export interface DataTableProps<TData, TValue>
   // Props de la barre d'outils (recherche, facettes, bouton d'ajout, actions)
@@ -194,6 +250,7 @@ export interface DataTableProps<TData, TValue>
     Pick<
       DataTableToolbarProps<TData>,
       | 'searchColumn'
+      | 'showSearch'
       | 'searchPlaceholder'
       | 'facetedFilters'
       | 'addButtonText'
@@ -206,15 +263,21 @@ export interface DataTableProps<TData, TValue>
       | 'externalFilters'
       | 'onFiltersChange'
       | 'disableLocalFilters'
+      | 'onResetFilters'
     >,
     // Props de la pagination (options, mode distant)
     Pick<
       DataTablePaginationProps<TData>,
       | 'pageSizeOptions'
+      | 'paginationMode'
       | 'pageCount'
       | 'pageIndex'
       | 'pageSize'
       | 'totalRows'
+      | 'hasNextPage'
+      | 'paginationLoading'
+      | 'pageSizeLabel'
+      | 'pageLabel'
       | 'onPageChange'
       | 'onPageSizeChange'
     >,
@@ -227,6 +290,7 @@ export interface DataTableProps<TData, TValue>
       | 'EmptyIllustration'
       | 'emptyTitle'
       | 'onCreateNew'
+      | 'canCreate'
       | 'EmptyActionIcon'
       | 'createButtonText'
       | 'resetButtonText'
@@ -239,6 +303,12 @@ export interface DataTableProps<TData, TValue>
   className?: string;
   /** Activer la sélection des lignes */
   enableRowSelection?: boolean;
+  /** État contrôlé des lignes sélectionnées. */
+  rowSelection?: RowSelectionState;
+  /** Reçoit l’état de sélection TanStack des lignes. */
+  onRowSelectionChange?: (selection: RowSelectionState) => void;
+  /** Identifiant stable de chaque ligne, notamment pour conserver la sélection entre pages. */
+  getRowId?: (row: TData, index: number) => string;
   /** Activer la pagination */
   enablePagination?: boolean;
   /** Activer la barre d'outils */
@@ -255,6 +325,8 @@ export interface DataTableProps<TData, TValue>
   isLoading?: boolean;
   /** Nombre de lignes skeleton à afficher */
   skeletonRows?: number;
+  /** Silhouette de chargement personnalisée dans chaque colonne visible. */
+  skeletonColumnKinds?: readonly DataTableSkeletonKind[];
   /** Fonction appelée lorsque l'ordre des lignes change (drag & drop) */
   onReorder?: (newData: TData[]) => void;
   /** Fonction appelée lorsque l'utilisateur clique sur une ligne */
@@ -265,15 +337,16 @@ export interface DataTableProps<TData, TValue>
   manualPagination?: boolean;
 }
 
-export interface DragHandleProps {
-  /** Attributs dnd‑kit (à passer depuis le parent sortable) */
-  attributes?: any;
-  /** Listeners dnd‑kit */
-  listeners?: any;
-  /** Classes additionnelles */
-  className?: string;
-}
-
+/**
+ * Propriétés de `DataTableEmpty`.
+ *
+ * @template TData Type des objets de ligne de la table.
+ */
+/**
+ * Propriétés de {@link DataTableEmpty}.
+ *
+ * @template TData Type des objets de ligne de la table.
+ */
 export interface DataTableEmptyProps<TData> {
   /** Instance de la table TanStack */
   table: Table<TData>;
@@ -288,9 +361,9 @@ export interface DataTableEmptyProps<TData> {
   /** Description supplémentaire */
   emptyDescription?: string;
   /** Icône personnalisée (remplace l'icône par défaut) */
-  emptyIcon?: LucideIcon;
+  emptyIcon?: IconSvgElement;
   /**  Icône personnalisée (remplace l'icône par défaut) */
-  EmptyActionIcon?: LucideIcon;
+  EmptyActionIcon?: IconSvgElement;
   /** URL d'une image personnalisée (remplace l'icône) */
   EmptyIllustration?: string;
   /** Titre personnalisé */

@@ -50,9 +50,8 @@
  *
  * ⚠️ **`suggested_attributes` — map `{ code_attribut: valeur }`** —
  *    même structure que `catalog_item_attribute_values` :
- *      - clés = `code` de `product_attribute_definitions` (ou hints du
- *        `product_types.attribute_hints` si l'org n'a pas encore défini
- *        ses attributs),
+ *      - clés = `code` des définitions associées au type choisi dans
+ *        `product_type_attribute_definitions`,
  *      - valeurs = `string | number | boolean | string[]` selon le
  *        `value_type` attendu.
  *    L'IA propose des attributs **non validés** (elle ne connaît pas les

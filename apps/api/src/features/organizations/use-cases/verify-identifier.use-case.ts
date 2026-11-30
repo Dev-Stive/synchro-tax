@@ -34,9 +34,9 @@
  *    production (dette technique Vague 4).
  *
  * Dépend de :
- *   - `../organization-identifiers/organization-identifiers.repository.ts`
+ *   - `../identifiers/identifiers.repository.ts`
  *   - `../organization-verifications/organization-verifications.repository.ts`
- *   - `../organization-identifiers/organization-identifiers.dto.ts`
+ *   - `../identifiers/identifiers.dto.ts`
  *     (`VerifyIdentifierDto`, `IdentifierResponse`)
  *   - `../organization-verifications/organization-verifications.dto.ts`
  *     (`CreateVerificationDto`, `VerificationCheckType`)
@@ -62,13 +62,13 @@ import type {
   IdentifierResponse,
   VerifyIdentifierDto,
   VerificationSource,
-} from '../organization-identifiers/organization-identifiers.dto';
+} from '../identifiers/identifiers.dto';
 import {
   OrganizationIdentifiersRepository,
   type OrganizationIdentifiersRow,
-} from '../organization-identifiers/organization-identifiers.repository';
-import type { VerificationCheckType } from '../organization-verifications/organization-verifications.dto';
-import { OrganizationVerificationsRepository } from '../organization-verifications/organization-verifications.repository';
+} from '../identifiers/identifiers.repository';
+import type { VerificationCheckType } from '../verifications/verifications.dto';
+import { OrganizationVerificationsRepository } from '../verifications/verifications.repository';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HEURISTIQUE checkType

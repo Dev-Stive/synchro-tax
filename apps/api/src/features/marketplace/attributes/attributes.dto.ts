@@ -3,8 +3,10 @@
  * (documentation OpenAPI) des **attributs produits** — deux périmètres liés :
  *
  *   1. **Définitions** (`product_attribute_definitions`) — CRUD de l'axe
- *      d'attribut (couleur, taille, matière…). Org-scoped, `code` unique
- *      par organisation. Chaque définition a un `value_type` qui détermine
+ *      d'attribut (couleur, taille, matière…). Globales par scope de types,
+ *      `code` unique par scope. Les types sélectionnent les définitions
+ *      disponibles via `product_type_attribute_definitions`. Chaque définition a
+ *      un `value_type` qui détermine
  *      la forme des valeurs autorisées.
  *
  *   2. **Valeurs** (`catalog_item_attribute_values`) — assignation d'une
@@ -42,9 +44,10 @@
  *        `product_attribute_no_values_for_scalar`).
  *      - **Unicité** imposée par Zod (`refine`) — pas de doublon.
  *      - **Borné à 50 valeurs** (plafond UX + protection payload).
- *      - **Retirer une valeur ne nettoie PAS** les `catalog_item_attribute_values`
- *        existantes — l'admin doit nettoyer les articles manuellement
- *        (le service logge un WARN si des valeurs orphelines persistent).
+ *      - **Retirer une valeur ne nettoie PAS** les
+ *        `catalog_item_attribute_values` existantes. Les valeurs déjà
+ *        enregistrées restent conservées et doivent être corrigées sur les
+ *        articles concernés si elles ne sont plus valides.
  *
  * ⚠️ **Validation sémantique de `value` — côté SERVICE, pas Zod** — Zod
  *    accepte les 4 formes possibles (string, number, boolean, string[])
@@ -72,12 +75,19 @@
  *    100 chars = ~5000 octets → refusé. Zod impose la même limite via
  *    `.refine()` (fail-safe avant le SQL).
  *
- * ⚠️ **`GET /catalog-items/:itemId/attributes`** — retourne les valeurs
- *    assignées à un article. Pas de pagination (bornée par le nombre de
- *    définitions actives, typiquement < 20). La réponse contient les
- *    UUIDs bruts ; le client fait un JOIN côté client avec
- *    `GET /attribute-definitions` pour afficher les noms (payload
- *    < 2 Ko, pas de N+1 significatif).
+ * ⚠️ **Portées HTTP** :
+ *    - `GET /v1/marketplace/product-types/:code/attribute-definitions`
+ *      résout le scope du type et expose les définitions actives de ce
+ *      catalogue partagé aux formulaires.
+ *    - Les créations et modifications passent par
+ *      `/v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions`
+ *      et sont réservées aux administrateurs de la plateforme.
+ *    - `GET /v1/marketplace/catalog-items/:itemId/attributes` retourne les
+ *      valeurs de l'article courant. Pas de pagination (nombre de valeurs
+ *      borné par les définitions du type, typiquement < 20).
+ *
+ *    Les valeurs restent organisationnelles. Les définitions, elles, sont
+ *    globales au scope produit et réutilisables par tous ses types.
  *
  * Dépend de :
  *   - `zod` (validation runtime — source de vérité)
@@ -110,6 +120,11 @@ import {
   MinLength,
 } from 'class-validator';
 import { z } from 'zod';
+
+import {
+  PRODUCT_TYPE_SCOPES,
+  type ProductTypeScope,
+} from '../product-types/product-types.dto';
 
 // ════════════════════════════════════════════════════════════════════════════
 // CONSTANTES CANONIQUES
@@ -265,16 +280,14 @@ const PossibleValuesArraySchema = z
   );
 
 /**
- * Corps de `POST /v1/marketplace/attribute-definitions` — création d'une
- * définition d'attribut par l'admin d'une organisation.
- *
- * ⚠️ `organizationId` n'est PAS dans le body — déduit de
- *    `ctx.organizationId` (posé par `OrganizationGuard`).
+ * Corps de création d'une définition d'attribut globale au scope produit.
+ * La définition est partagée par scope; sa disponibilité pour un type est
+ * gérée séparément par `product_type_attribute_definitions`.
  */
 export const CreateAttributeDefinitionSchema = z
   .object({
     /**
-     * Code snake_case unique par organisation (commence par une lettre,
+     * Code snake_case unique par scope produit (commence par une lettre,
      * 1–40 chars). **Immuable** après création.
      */
     code: z
@@ -338,15 +351,15 @@ export type CreateAttributeDefinitionDto = z.infer<
 >;
 
 /**
- * Corps de `PATCH /v1/marketplace/attribute-definitions/:id` — mise à
+ * Corps de `PATCH /v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions/:id` — mise à
  * jour partielle. Tous les champs optionnels.
  *
  * ⚠️ `code` et `valueType` **exclus** — immuables (cf. JSDoc en tête).
  *
  * ⚠️ **Retirer une valeur de `possible_values` ne nettoie PAS** les
- *    `catalog_item_attribute_values` qui la référencent. Le service
- *    logge un WARN si des valeurs orphelines persistent (l'admin doit
- *    migrer les articles manuellement).
+ *    `catalog_item_attribute_values` déjà enregistrées. Les valeurs
+ *    historiques sont conservées et doivent être corrigées sur les
+ *    articles concernés si elles ne sont plus valides.
  */
 export const UpdateAttributeDefinitionSchema = z
   .object({
@@ -391,10 +404,11 @@ export type UpdateAttributeDefinitionDto = z.infer<
 >;
 
 /**
- * Filtres de `GET /v1/marketplace/attribute-definitions`.
+ * Filtres des endpoints de lecture et d'administration des définitions
+ * par scope de type produit.
  *
  * ⚠️ **`search`** — ILIKE sur `name` et `code`. Pas d'index trigram côté
- *    DB (définitions < 100 par org typique), scan séquentiel acceptable.
+ *    DB (nombre de définitions limité par scope), scan séquentiel acceptable.
  */
 export const ListAttributeDefinitionsQuerySchema = z
   .object({
@@ -483,7 +497,7 @@ export type SetAttributeValueDto = z.infer<typeof SetAttributeValueSchema>;
 
 /**
  * Une définition d'attribut — ligne complète de
- * `product_attribute_definitions`.
+ * `product_attribute_definitions`, partagée dans son scope produit.
  */
 export class AttributeDefinitionResponse {
   @ApiProperty({
@@ -495,15 +509,16 @@ export class AttributeDefinitionResponse {
 
   @ApiProperty({
     description:
-      "UUID de l'organisation propriétaire. Déduit de " +
-      '`ctx.organizationId` à la création, immuable.',
-    format: 'uuid',
+      'Scope de type produit qui partage cette définition avec les autres ' +
+      'types du même domaine.',
+    enum: PRODUCT_TYPE_SCOPES,
+    example: 'fashion',
   })
-  organizationId!: string;
+  productTypeScope!: ProductTypeScope;
 
   @ApiProperty({
     description:
-      'Code snake_case unique par organisation (commence par une ' +
+      'Code snake_case unique par scope produit (commence par une ' +
       'lettre). **Immuable** après création (référence stable dans les ' +
       'webhooks et exports).',
     pattern: DEFINITION_CODE_REGEX.source,
@@ -620,7 +635,7 @@ export class AttributeValueResponse {
 }
 
 /**
- * Réponse paginée de `GET /attribute-definitions`.
+ * Réponse paginée des définitions associées à un type de produit.
  */
 export class ListAttributeDefinitionsResponseDto {
   @ApiProperty({
@@ -644,15 +659,50 @@ export class ListAttributeDefinitionsResponseDto {
 }
 
 /**
+ * Association entre un type de produit et une définition de son scope.
+ */
+export class ProductTypeAttributeLinkResponse {
+  @ApiProperty({ example: 'tshirt' })
+  productTypeCode!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  attributeDefinitionId!: string;
+
+  @ApiProperty({ enum: PRODUCT_TYPE_SCOPES })
+  productTypeScope!: ProductTypeScope;
+
+  @ApiProperty({
+    description:
+      'Override du caractère obligatoire; `null` hérite de la définition.',
+    nullable: true,
+    type: Boolean,
+  })
+  isRequiredOverride!: boolean | null;
+
+  @ApiProperty({ minimum: 0, maximum: 32767 })
+  sortOrder!: number;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+}
+
+/** Associations configurées pour un type de produit. */
+export class ListProductTypeAttributeLinksResponseDto {
+  @ApiProperty({ type: [ProductTypeAttributeLinkResponse] })
+  items!: ProductTypeAttributeLinkResponse[];
+}
+
+/**
  * Réponse de `GET /catalog-items/:itemId/attributes` — liste les valeurs
  * d'attributs assignées à un article.
  *
  * ⚠️ **Pas de pagination** — le nombre d'attributs par article est borné
- *    par le nombre de définitions actives de l'organisation (typiquement
+ *    par le nombre de définitions actives du scope produit (typiquement
  *    < 20). Payload < 4 Ko même avec tous les attributs remplis.
  *
  * ⚠️ **Pas de JOIN sur les noms** — la réponse contient les UUIDs bruts.
- *    Le client fait un JOIN côté client avec `GET /attribute-definitions`
+ *    Le client fait un JOIN côté client avec
+ *    `GET /product-types/:code/attribute-definitions`
  *    (endpoint léger, mis en cache). Évite les N+1 côté serveur.
  */
 export class ListAttributeValuesForItemResponseDto {
@@ -668,13 +718,13 @@ export class ListAttributeValuesForItemResponseDto {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Corps OpenAPI de `POST /v1/marketplace/attribute-definitions` — miroir
+ * Corps OpenAPI de `POST /v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions` — miroir
  * de `CreateAttributeDefinitionSchema`.
  */
 export class CreateAttributeDefinitionRequest {
   @ApiProperty({
     description:
-      'Code snake_case unique par organisation (commence par une ' +
+      'Code snake_case unique par scope produit (commence par une ' +
       'lettre, 1–40 chars). **Immuable** après création.',
     pattern: DEFINITION_CODE_REGEX.source,
     maxLength: DEFINITION_CODE_MAX,
@@ -755,7 +805,7 @@ export class CreateAttributeDefinitionRequest {
 }
 
 /**
- * Corps OpenAPI de `PATCH /v1/marketplace/attribute-definitions/:id` —
+ * Corps OpenAPI de `PATCH /v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions/:id` —
  * miroir de `UpdateAttributeDefinitionSchema`.
  *
  * ⚠️ `code` et `valueType` **exclus** — immuables après création.
@@ -814,7 +864,46 @@ export class UpdateAttributeDefinitionRequest {
 }
 
 /**
- * Filtres OpenAPI de `GET /v1/marketplace/attribute-definitions`.
+ * Configuration optionnelle de l'association type-définition.
+ * Les champs absents héritent des valeurs par défaut de la définition.
+ */
+export const SetProductTypeAttributeLinkSchema = z
+  .object({
+    isRequiredOverride: z.boolean().nullable().optional(),
+    sortOrder: z.number().int().min(0).max(32767).optional(),
+  })
+  .strict();
+
+export type SetProductTypeAttributeLinkDto = z.infer<
+  typeof SetProductTypeAttributeLinkSchema
+>;
+
+/** Corps OpenAPI de PUT association type-définition. */
+export class SetProductTypeAttributeLinkRequest {
+  @ApiPropertyOptional({
+    description:
+      'Override du caractère obligatoire. `null` ou absent hérite de la définition.',
+    nullable: true,
+    type: Boolean,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isRequiredOverride?: boolean | null;
+
+  @ApiPropertyOptional({
+    description: "Ordre d'affichage propre à ce type.",
+    minimum: 0,
+    maximum: 32767,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(32767)
+  sortOrder?: number;
+}
+
+/**
+ * Filtres OpenAPI des définitions par type de produit.
  */
 export class ListAttributeDefinitionsQueryDto {
   @ApiPropertyOptional({

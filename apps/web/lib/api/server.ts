@@ -121,7 +121,7 @@ import { redirect } from 'next/navigation';
 import { routing, type Locale } from '@/i18n/routing';
 import { API, COOKIE } from '@/lib/constants/config';
 
-import { ApiError, type ProblemDetail, toApiError } from './errors';
+import { ApiError, parseRetryAfterMs, type ProblemDetail, toApiError } from './errors';
 import { newIdempotencyKey } from '@/lib/utils/id';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -155,7 +155,7 @@ export interface ServerRequestOptions extends Omit<RequestInit, 'body' | 'method
   query?: Record<string, QueryValue>;
   /** Méthode HTTP (défaut : `GET`). */
   method?: HttpMethod;
-  /** Idempotency-Key (POST uniquement, auto-généré si absent). */
+  /** Idempotency-Key (auto-généré pour toute mutation si absent). */
   idempotencyKey?: string;
   /** Timeout en ms (défaut : 15 000). Ignoré si `signal` fourni. */
   timeoutMs?: number;
@@ -188,7 +188,7 @@ const RETRYABLE_GET_STATUSES = new Set([502, 503, 504]);
 /**
  * Méthodes mutantes — utilisées pour :
  *   - set `cache: 'no-store'` par défaut ;
- *   - générer l'`Idempotency-Key` sur POST.
+ *   - générer l'`Idempotency-Key` sur toute mutation.
  */
 const MUTATION_METHODS: ReadonlySet<HttpMethod> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -289,8 +289,8 @@ async function prepareServerRequest(
     headers.set('Accept', 'application/json');
   }
 
-  // Idempotency-Key sur POST uniquement (aligné backend + client.ts).
-  if (method === 'POST' && !headers.has('Idempotency-Key')) {
+  // Le backend exige une clé sur chaque mutation authentifiée.
+  if (isMutation && !headers.has('Idempotency-Key')) {
     headers.set('Idempotency-Key', options.idempotencyKey ?? newIdempotencyKey());
   }
 
@@ -502,6 +502,7 @@ export async function serverRequest<T>(
             title: response.statusText || `HTTP ${response.status}`,
             status: response.status,
           },
+      parseRetryAfterMs(response.headers.get('Retry-After')),
     );
   }
 
@@ -611,7 +612,7 @@ export const serverHttp = {
   ): Promise<T> => serverRequest<T>(path, { ...options, method: 'POST', body }),
 
   /**
-   * `PUT` — body requis (remplacement complet).
+   * `PUT` — body requis (remplacement complet), `Idempotency-Key` auto.
    */
   put: <T>(
     path: string,
@@ -620,7 +621,7 @@ export const serverHttp = {
   ): Promise<T> => serverRequest<T>(path, { ...options, method: 'PUT', body }),
 
   /**
-   * `PATCH` — body requis (mise à jour partielle).
+   * `PATCH` — body requis (mise à jour partielle), `Idempotency-Key` auto.
    */
   patch: <T>(
     path: string,
@@ -629,7 +630,7 @@ export const serverHttp = {
   ): Promise<T> => serverRequest<T>(path, { ...options, method: 'PATCH', body }),
 
   /**
-   * `DELETE` — body optionnel (rare).
+   * `DELETE` — body optionnel, `Idempotency-Key` auto.
    */
   delete: <T>(path: string, options?: Omit<ServerRequestOptions, 'method'>): Promise<T> =>
     serverRequest<T>(path, { ...options, method: 'DELETE' }),

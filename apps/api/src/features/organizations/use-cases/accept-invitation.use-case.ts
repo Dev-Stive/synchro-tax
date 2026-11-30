@@ -96,7 +96,7 @@
  *   - `../invitations/invitations.repository.ts`
  *     (`findByTokenHash` bypass, `markAccepted` bypass)
  *   - `../organizations/organizations.repository.ts` (`findByIdSystem` bypass)
- *   - `../organization-memberships/organization-memberships.repository.ts`
+ *   - `../memberships/memberships.repository.ts`
  *     (`findByOrgAndUser`, `create`)
  *   - `../access-grants/access-grants.repository.ts` (`create`)
  *   - `../../accounting/business-parties/business-parties.repository.ts`
@@ -136,14 +136,14 @@ import type { RequestContext } from '../../../common/decorators/current-context.
 import type { AppConfiguration } from '../../../config/configuration';
 import type { TenantContext } from '../../../database/tenant-context';
 import { BusinessPartiesRepository } from '../../accounting/business-parties/business-parties.repository';
-import { AccessGrantsRepository } from '../access-grants/access-grants.repository';
+import { AccessGrantsRepository } from '../grants/grants.repository';
 import type {
   AcceptInvitationResponseDto,
   InvitationKind,
 } from '../invitations/invitations.dto';
 import { InvitationsRepository } from '../invitations/invitations.repository';
-import { OrganizationMembershipsRepository } from '../organization-memberships/organization-memberships.repository';
-import { OrganizationsRepository } from '../organizations/organizations.repository';
+import { OrganizationMembershipsRepository } from '../memberships/memberships.repository';
+import { OrganizationsRepository } from '../organizations.repository';
 
 /** Longueur minimale du secret HMAC. Fail-fast si plus court. */
 const MIN_HMAC_SECRET_LENGTH = 32;

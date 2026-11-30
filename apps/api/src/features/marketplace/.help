@@ -88,13 +88,14 @@ COMMENT ON TRIGGER catalog_item_images_sync ON catalog_item_images IS
 
 **Impact migration** : le refresh DB échouera si la DB actuelle a des doublons de SKU case-insensitive. En dev (DB fraîche), safe. En prod (jamais, projet pas encore déployé), safe. Documenter dans le README : "`sku_normalized` remplace `sku` dans l'index d'unicité — un doublon `ABC-1`/`abc-1` fera échouer le prochain refresh".
 
-### 3. `attribute_hints` vs `product_attribute_definitions`
+### 3. Associations de définitions d'attributs
 
-**Bon design.** Séparation claire :
-- `product_types.attribute_hints` (global, plateforme) = **suggestions UI** (quel widget afficher : `"size":"select"`, `"color":"color"`)
-- `product_attribute_definitions` (org-scoped) = **définitions réelles** de l'org (les vraies valeurs, contraintes)
+- `product_attribute_definitions` contient le catalogue partagé par scope produit.
+- `product_type_attribute_definitions` associe explicitement les définitions aux types du même scope et permet les overrides de caractère obligatoire et d'ordre.
+- `product_type_attribute_definitions` est la source de vérité des associations entre types et définitions.
+- `catalog_item_attribute_values` stocke les valeurs saisies sur les articles, avec isolation par organisation.
 
-Le frontend utilise les hints pour **construire le formulaire initial** quand l'utilisateur sélectionne un `product_type`. L'org peut ensuite override / ajouter ses propres définitions. **Confirmé.**
+Le frontend utilise uniquement les définitions actives associées au type sélectionné.
 
 ### 4. Galerie images — trigger
 

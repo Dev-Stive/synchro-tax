@@ -16,11 +16,11 @@
  * UPDATE user_sessions`) : les deux UPDATE sont **atomiques** dans une
  * seule transaction. Un échec rollback l’ensemble, pas de désynchro.
  *
- * ⚠️ **Aucune agrégation cross-table** (`activeSessionsCount`,
- * `isCurrent`) dans les SELECT de ce repository : les policies RLS de
- * `user_sessions` ne sont pas garanties accessibles depuis ce dépôt.
- * L’agrégation est faite côté service par des requêtes séparées
- * (batchées pour `listForUser`).
+ * ⚠️ `activeSessionsCount` et `isCurrent` ne sont pas calculés dans les
+ * SELECT de ce repository : les policies RLS de `user_sessions` ne sont pas
+ * garanties accessibles depuis ce dépôt. En revanche, la liste récupère le
+ * User-Agent le plus récent par appareil via une sous-requête liée au même
+ * utilisateur; les compteurs restent calculés séparément par le service.
  *
  * Dépend de :
  *   - `apps/api/src/database/sql-repository.ts`
@@ -73,6 +73,7 @@ export interface DeviceRow {
   id: string;
   platform: DevicePlatform;
   label: string | null;
+  userAgent?: string | null;
   appVersion: string | null;
   /** ⚠️ Sensible — ne jamais exposer côté API. */
   pushTokenReference: string | null;
@@ -93,6 +94,31 @@ const SELECT_COLUMNS = `
   created_at              AS "createdAt",
   last_seen_at            AS "lastSeenAt",
   revoked_at              AS "revokedAt"
+`;
+
+/**
+ * Colonnes de liste avec le User-Agent de la session la plus récemment
+ * active associée à l'appareil. Cette donnée est déjà conservée sur les
+ * sessions et n'est pas dupliquée dans `devices`.
+ */
+const LIST_SELECT_COLUMNS = `
+  d.id,
+  d.platform::text         AS platform,
+  d.label,
+  d.app_version            AS "appVersion",
+  d.push_token_reference  AS "pushTokenReference",
+  d.created_at             AS "createdAt",
+  d.last_seen_at           AS "lastSeenAt",
+  d.revoked_at             AS "revokedAt",
+  (
+    SELECT s.user_agent
+      FROM user_sessions s
+     WHERE s.user_id = d.user_id
+       AND s.device_id = d.id
+       AND s.user_agent IS NOT NULL
+     ORDER BY s.last_seen_at DESC, s.created_at DESC
+     LIMIT 1
+  ) AS "userAgent"
 `;
 
 /**
@@ -206,23 +232,23 @@ export class DevicesRepository extends SqlRepository {
     userId: string,
     filter: ListDevicesFilter,
   ): Promise<DeviceRow[]> {
-    const where: string[] = ['user_id = $1'];
+    const where: string[] = ['d.user_id = $1'];
     const params: unknown[] = [userId];
 
     if (!filter.includeRevoked) {
-      where.push('revoked_at IS NULL');
+      where.push('d.revoked_at IS NULL');
     }
     if (filter.platform) {
       params.push(filter.platform);
-      where.push(`platform = $${params.length}`);
+      where.push(`d.platform = $${params.length}`);
     }
 
     return this.query<DeviceRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS}
-         FROM devices
+      `SELECT ${LIST_SELECT_COLUMNS}
+         FROM devices d
         WHERE ${where.join(' AND ')}
-        ORDER BY last_seen_at DESC, created_at DESC`,
+        ORDER BY d.last_seen_at DESC, d.created_at DESC`,
       params,
     );
   }

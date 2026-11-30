@@ -55,6 +55,7 @@ function makeRow(
   return {
     id: CATEGORY_ID,
     organizationId: ORG_ID,
+    isSystem: false,
     kind: 'expense',
     code: 'supplies_office',
     label: 'Fournitures bureau',
@@ -67,8 +68,11 @@ function makeRow(
 interface Harness {
   repo: {
     findById: ReturnType<typeof vi.fn>;
+    findByIdForPlatform: ReturnType<typeof vi.fn>;
     list: ReturnType<typeof vi.fn>;
+    listForPlatform: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
+    createForPlatform: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
@@ -78,8 +82,11 @@ interface Harness {
 function createHarness(): Harness {
   const repo = {
     findById: vi.fn(),
+    findByIdForPlatform: vi.fn(),
     list: vi.fn(),
+    listForPlatform: vi.fn(),
     create: vi.fn(),
+    createForPlatform: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   };
@@ -114,6 +121,7 @@ describe('AccountingCategoriesService', () => {
       expect(result).toEqual({
         id: CATEGORY_ID,
         organizationId: ORG_ID,
+        isSystem: false,
         kind: 'expense',
         code: 'supplies_office',
         label: 'Fournitures bureau',
@@ -137,6 +145,30 @@ describe('AccountingCategoriesService', () => {
         response: expect.objectContaining({
           code: 'accounting_categories.not_found',
         }),
+      });
+    });
+
+    describe('findByIdForPlatform', () => {
+      it('inclut le nom lisible de l’organisation dans la réponse plateforme', async () => {
+        h.repo.findByIdForPlatform.mockResolvedValue(
+          makeRow({ organizationName: 'Organisation Démo' }),
+        );
+
+        const result = await h.service.findByIdForPlatform(ctx, CATEGORY_ID);
+
+        expect(h.repo.findByIdForPlatform).toHaveBeenCalledWith(
+          ctx,
+          CATEGORY_ID,
+        );
+        expect(result.organizationName).toBe('Organisation Démo');
+      });
+
+      it('404 si la catégorie est introuvable', async () => {
+        h.repo.findByIdForPlatform.mockResolvedValue(null);
+
+        await expect(
+          h.service.findByIdForPlatform(ctx, CATEGORY_ID),
+        ).rejects.toThrow(NotFoundException);
       });
     });
   });
@@ -182,6 +214,24 @@ describe('AccountingCategoriesService', () => {
         kind: 'income',
         isActive: true,
         q: 'salaire',
+      });
+    });
+  });
+
+  describe('listForPlatform', () => {
+    it('demande au repo les catégories toutes portées et mappe la réponse', async () => {
+      h.repo.listForPlatform.mockResolvedValue({
+        rows: [makeRow({ organizationId: null, isSystem: true })],
+        nextCursor: null,
+      });
+
+      const query = { limit: 50, scopeKind: 'system' as const };
+      const result = await h.service.listForPlatform(ctx, query);
+
+      expect(h.repo.listForPlatform).toHaveBeenCalledWith(ctx, query);
+      expect(result.items[0]).toMatchObject({
+        organizationId: null,
+        isSystem: true,
       });
     });
   });
@@ -242,6 +292,30 @@ describe('AccountingCategoriesService', () => {
     });
   });
 
+  describe('createForPlatform', () => {
+    it('crée une catégorie système sans exiger d’organisation de session', async () => {
+      const row = makeRow({ organizationId: null, isSystem: true });
+      h.repo.createForPlatform.mockResolvedValue(row);
+      const input = {
+        kind: 'income' as const,
+        code: 'system_sales',
+        label: 'Ventes',
+        isActive: true,
+      };
+
+      const result = await h.service.createForPlatform(
+        makeCtx({ organizationId: null, organizationIds: [] }),
+        input,
+      );
+
+      expect(h.repo.createForPlatform).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: null }),
+        input,
+      );
+      expect(result.isSystem).toBe(true);
+    });
+  });
+
   // ──────────────────────────────────────────────────────────────────────
   // update
   // ──────────────────────────────────────────────────────────────────────
@@ -296,6 +370,29 @@ describe('AccountingCategoriesService', () => {
       await expect(h.service.delete(ctx, CATEGORY_ID)).rejects.toThrow(
         ConflictException,
       );
+    });
+  });
+
+  describe('deleteForPlatform', () => {
+    it('refuse explicitement la suppression d’une catégorie système', async () => {
+      h.repo.findById.mockResolvedValue(
+        makeRow({ organizationId: null, isSystem: true }),
+      );
+
+      await expect(
+        h.service.deleteForPlatform(ctx, CATEGORY_ID),
+      ).rejects.toThrow(ConflictException);
+      expect(h.repo.delete).not.toHaveBeenCalled();
+    });
+
+    it('supprime une catégorie organisationnelle', async () => {
+      h.repo.findById.mockResolvedValue(makeRow());
+      h.repo.delete.mockResolvedValue(true);
+
+      await expect(
+        h.service.deleteForPlatform(ctx, CATEGORY_ID),
+      ).resolves.toBeUndefined();
+      expect(h.repo.delete).toHaveBeenCalledWith(ctx, CATEGORY_ID);
     });
   });
 });

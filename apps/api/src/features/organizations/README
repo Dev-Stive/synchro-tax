@@ -17,7 +17,7 @@ qui respecte les dépendances.
       / `members.read` / `members.manage` / `accounting.close_period`
       (voir le fichier corrigé ci-dessus).
 
-- [ ] **Vérifier `apps/api/src/features/organizations/organization-memberships/organization-memberships.repository.ts`**
+- [ ] **Vérifier `apps/api/src/features/organizations/memberships/memberships.repository.ts`**
       contient bien `findByOrgAndUser(ctx, organizationId, userId)` — requise
       par `LoginByOrgUseCase`, `AcceptInvitationUseCase`, `InviteMemberUseCase`.
       Si absente, l'ajouter (1 méthode, voir `README` de la feature auth).
@@ -83,7 +83,7 @@ Ordre alphabétique (aucune dépendance entre eux) :
     `auth.dto.ts` — importer plutôt que dupliquer)
   - Types inférés : `UpdateOrganizationDto`, `UpdateOrganizationBrandingDto`, `ListOrganizationsQuery`
 
-- [ ] `organization-identifiers/organization-identifiers.dto.ts`
+- [ ] `identifiers/identifiers.dto.ts`
   - `CreateIdentifierSchema`, `UpdateIdentifierSchema`,
     `VerifyIdentifierSchema`, `ListIdentifiersQuerySchema`
   - Classes OpenAPI correspondantes
@@ -93,7 +93,7 @@ Ordre alphabétique (aucune dépendance entre eux) :
     `ListVerificationsQuerySchema`
   - Classes OpenAPI correspondantes
 
-- [ ] `organization-memberships/organization-memberships.dto.ts`
+- [ ] `memberships/memberships.dto.ts`
   - `UpdateMembershipStatusSchema`, `ListMembershipsQuerySchema`
   - Classes OpenAPI correspondantes
 
@@ -115,7 +115,7 @@ Ordre alphabétique (aucune dépendance entre eux) :
     `CloseFiscalYearSchema`, `ListFiscalYearsQuerySchema`
   - Classes OpenAPI correspondantes
 
-- [ ] `my-organizations/my-organizations.dto.ts` — **EXISTE**, vérifier
+- [ ] `organizations/organizations.dto.ts` — **EXISTE**, vérifier
       qu'il contient `ListMyOrganizationsResponseDto` + `MyOrganizationItemDto`
       + `MyOrganizationKindSchema`. Sinon aligner sur Vague 3.
 
@@ -147,12 +147,12 @@ Ordre : `organizations` d'abord (les autres peuvent référencer son type
     params, `updateBranding` whitelist, `findByIdSystem` utilise le pool
     system (via mock `runner.runAsSystem`).
 
-- [ ] `organization-identifiers/organization-identifiers.repository.ts`
+- [ ] `identifiers/identifiers.repository.ts`
   - Interface `OrganizationIdentifiersRow`
   - Méthodes : `findByOrganization`, `findByScheme`, `create`, `update`,
     `setVerified`, `deactivate`
 
-- [ ] `organization-identifiers/organization-identifiers.repository.spec.ts`
+- [ ] `identifiers/identifiers.repository.spec.ts`
 
 - [ ] `organization-verifications/organization-verifications.repository.ts`
   - Interface `OrganizationVerificationsRow` (append-only)
@@ -160,12 +160,12 @@ Ordre : `organizations` d'abord (les autres peuvent référencer son type
 
 - [ ] `organization-verifications/organization-verifications.repository.spec.ts`
 
-- [ ] `organization-memberships/organization-memberships.repository.ts`
+- [ ] `memberships/memberships.repository.ts`
   - Interface `OrganizationMembershipsRow`
   - Méthodes : `findByOrgAndUser` (⚠️ vérifier qu'elle existe),
     `listByOrganization`, `create`, `updateStatus`, `revoke`
 
-- [ ] `organization-memberships/organization-memberships.repository.spec.ts`
+- [ ] `memberships/memberships.repository.spec.ts`
 
 - [ ] `access-grants/access-grants.repository.ts`
   - Interface `AccessGrantsRow`
@@ -189,22 +189,22 @@ Ordre : `organizations` d'abord (les autres peuvent référencer son type
 
 - [ ] `fiscal-years/fiscal-years.repository.spec.ts`
 
-- [ ] `my-organizations/my-organizations.repository.ts` — **UPDATE**
+- [ ] `organizations/organizations.repository.ts` — **UPDATE**
   - Ajouter `listUserOrgIds(ctx, userId): Promise<string[]>` (RLS-safe :
     union de `organization_memberships` + `business_parties`, cf. design
     en cours dans le module auth)
   - Le reste (`listForUser`) reste inchangé.
 
-- [ ] `my-organizations/my-organizations.repository.spec.ts` — **NEW**
+- [ ] `organizations/organizations.repository.spec.ts` — **NEW**
   - Couverture : `listUserOrgIds` (union vide, staff only, client only,
     mixte), `listForUser` (JOIN correct).
 
 **Vérification** :
 ```bash
 pnpm --filter api typecheck
-pnpm --filter api test -- organizations organization-identifiers \
-  organization-verifications organization-memberships access-grants \
-  invitations fiscal-years my-organizations
+pnpm --filter api test -- organizations identifiers \
+  organization-verifications memberships access-grants \
+  invitations fiscal-years organizations
 # → tous verts
 ```
 
@@ -226,12 +226,12 @@ leur propre repo).
 
 - [ ] `organizations/organizations.service.spec.ts`
 
-- [ ] `organization-identifiers/organization-identifiers.service.ts`
+- [ ] `identifiers/identifiers.service.ts`
   - `list`, `create`, `update`, `setVerified`, `deactivate`
   - Validation : schéma déjà vérifié par Zod ; le service vérifie les
     conflits (`(org_id, scheme_code)` unique, `is_primary` unique)
 
-- [ ] `organization-identifiers/organization-identifiers.service.spec.ts`
+- [ ] `identifiers/identifiers.service.spec.ts`
 
 - [ ] `organization-verifications/organization-verifications.service.ts`
   - `list`, `create`
@@ -240,12 +240,12 @@ leur propre repo).
 
 - [ ] `organization-verifications/organization-verifications.service.spec.ts`
 
-- [ ] `organization-memberships/organization-memberships.service.ts`
+- [ ] `memberships/memberships.service.ts`
   - `list`, `updateStatus`, `revoke`
   - Vérifie : transitions valides (`active → suspended`, `suspended → active`,
     `* → revoked`), refus de révocation du dernier `org_owner`.
 
-- [ ] `organization-memberships/organization-memberships.service.spec.ts`
+- [ ] `memberships/memberships.service.spec.ts`
 
 - [ ] `access-grants/access-grants.service.ts`
   - `list`, `create`, `revoke`
@@ -269,7 +269,7 @@ leur propre repo).
 
 - [ ] `fiscal-years/fiscal-years.service.spec.ts`
 
-- [ ] `my-organizations/my-organizations.service.ts` — **UPDATE**
+- [ ] `organizations/organizations.service.ts` — **UPDATE**
   - `list(ctx) → ListMyOrganizationsResponseDto`
   - **Fix RLS** : appeler `repo.listUserOrgIds(ctx, ctx.userId)` d'abord,
     puis construire `scopedCtx: TenantContext = { userId, organizationIds: orgIds }`
@@ -277,16 +277,16 @@ leur propre repo).
     `RequestContext` complet** (permissions/orgId/etc. n'ont pas de sens
     ici — le repo consomme `TenantContext`).
 
-- [ ] `my-organizations/my-organizations.service.spec.ts` — **NEW**
+- [ ] `organizations/organizations.service.spec.ts` — **NEW**
   - Couverture : user sans org (`items: []`), user staff + client (2
     items), `displayName` = `tradeName ?? legalName`, `joinedAt` ISO 8601.
 
 **Vérification** :
 ```bash
 pnpm --filter api typecheck
-pnpm --filter api test -- organizations organization-identifiers \
-  organization-verifications organization-memberships access-grants \
-  invitations fiscal-years my-organizations
+pnpm --filter api test -- organizations identifiers \
+  organization-verifications memberships access-grants \
+  invitations fiscal-years organizations
 # → tous verts
 ```
 
@@ -397,21 +397,21 @@ Ordre = même que Vague 2.
 
 - [ ] `organizations/organizations.controller.spec.ts`
 
-- [ ] `organization-identifiers/organization-identifiers.controller.ts`
+- [ ] `identifiers/identifiers.controller.ts`
   - `GET`, `POST`, `PATCH`, `DELETE` (sous
     `v1/organizations/:organizationId/identifiers`)
 
-- [ ] `organization-identifiers/organization-identifiers.controller.spec.ts`
+- [ ] `identifiers/identifiers.controller.spec.ts`
 
 - [ ] `organization-verifications/organization-verifications.controller.ts`
   - `GET`, `POST`
 
 - [ ] `organization-verifications/organization-verifications.controller.spec.ts`
 
-- [ ] `organization-memberships/organization-memberships.controller.ts`
+- [ ] `memberships/memberships.controller.ts`
   - `GET`, `PATCH /:membershipId`, `DELETE /:membershipId`
 
-- [ ] `organization-memberships/organization-memberships.controller.spec.ts`
+- [ ] `memberships/memberships.controller.spec.ts`
 
 - [ ] `access-grants/access-grants.controller.ts`
   - `GET`, `POST`, `DELETE /:grantId`
@@ -433,7 +433,7 @@ Ordre = même que Vague 2.
 
 - [ ] `fiscal-years/fiscal-years.controller.spec.ts`
 
-- [ ] `my-organizations/my-organizations.controller.ts` — **EXISTE**,
+- [ ] `organizations/organizations.controller.ts` — **EXISTE**,
       vérifier qu'il appelle bien `this.svc.list(ctx)` avec `ctx: RequestContext`.
 
 **Vérification** :
@@ -525,8 +525,8 @@ pnpm --filter api dev
 | # | Fichier | Vague |
 |---|---|---|
 | 1 | `use-cases/preview-invitation.use-case.spec.ts` | 4 |
-| 2 | `my-organizations/my-organizations.repository.spec.ts` | 2 |
-| 3 | `my-organizations/my-organizations.service.spec.ts` | 3 |
+| 2 | `organizations/organizations.repository.spec.ts` | 2 |
+| 3 | `organizations/organizations.service.spec.ts` | 3 |
 
 Tous les autres fichiers existent physiquement — ils sont à **réécrire**
 (stub → implémentation).
@@ -538,8 +538,8 @@ Tous les autres fichiers existent physiquement — ils sont à **réécrire**
 | # | Fichier | Raison |
 |---|---|---|
 | 1 | `organizations.permissions.ts` | Codes faux (`organizations.read` → `organization.read`) |
-| 2 | `my-organizations/my-organizations.repository.ts` | Ajouter `listUserOrgIds` |
-| 3 | `my-organizations/my-organizations.service.ts` | Fix RLS scoping + `TenantContext` au lieu de `RequestContext` |
+| 2 | `organizations/organizations.repository.ts` | Ajouter `listUserOrgIds` |
+| 3 | `organizations/organizations.service.ts` | Fix RLS scoping + `TenantContext` au lieu de `RequestContext` |
 | 4 | `organizations.module.ts` | Ajouter les 20 providers + 8 controllers + exports |
 
 ---

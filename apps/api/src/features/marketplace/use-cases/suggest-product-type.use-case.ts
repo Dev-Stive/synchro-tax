@@ -7,7 +7,7 @@
  *   2. Vérifie que l'utilisateur est `active` (defense-in-depth, en
  *      plus du `PermissionsGuard` en amont).
  *   3. Charge les types de produits actifs (`product_types`) pour les
- *      passer au LLM (contexte + hints).
+ *      passer au LLM (contexte + codes d'attributs associés).
  *   4. Construit le prompt système (règles strictes) + user message
  *      (description + images).
  *   5. Appelle `LlmService.completeStructured()` avec schéma JSON
@@ -15,7 +15,7 @@
  *   6. **Valide la réponse LLM côté serveur** — `suggestedTypeCode`
  *      DOIT être dans la liste des codes actifs, sinon → null.
  *      `confidence` clampée 0..1. `suggestedAttributes` clés filtrées
- *      aux hints du type choisi.
+ *      aux définitions associées au type choisi.
  *   7. `SuggestionsRepository.create()` — INSERT la suggestion
  *      (accepted=NULL → pending).
  *   8. Mappe `SuggestionRow → SuggestionResponse`.
@@ -63,7 +63,7 @@
  *   - `../../auth/users/users.repository.ts` (`UsersRepository` —
  *     vérif user actif)
  *   - `../product-types/product-types.repository.ts` (`list` — codes
- *     actifs + hints)
+ *     actifs + définitions liées)
  *   - `../suggestions/suggestions.repository.ts` (`create`)
  *   - `../suggestions/suggestions.dto.ts` (`SuggestionResponse`,
  *     `SuggestProductTypeDto`)
@@ -149,7 +149,7 @@ export class SuggestProductTypeUseCase {
   /**
    * @param suggestions   Repository des suggestions (INSERT + futur list).
    * @param productTypes  Repository des types de produits (référentiel
-   *                      global — utilisé pour les hints et la validation
+   *                      global — utilisé pour charger les attributs associés
    *                      de la sortie LLM).
    * @param llm           Service LLM (dispatch OpenAI / mock).
    * @param users         Repository utilisateurs (vérif `status='active'`).
@@ -268,7 +268,7 @@ export class SuggestProductTypeUseCase {
    * seeds (28 < 100).
    *
    * ⚠️ **Projection minimale** — seuls `code`, `label`, `scope`,
-   *    `attributeHints` sont extraits (le prompt n'a pas besoin de
+   *    `attributeDefinitionCodes` sont extraits (le prompt n'a pas besoin de
    *    `iconName`, `sortOrder`, `createdAt`).
    */
   private async loadActiveTypes(ctx: TenantContext): Promise<
@@ -276,7 +276,7 @@ export class SuggestProductTypeUseCase {
       code: string;
       label: string;
       scope: string;
-      attributeHints: Record<string, unknown>;
+      attributeDefinitionCodes: string[];
     }>
   > {
     const { items } = await this.productTypes.list(ctx, {
@@ -288,7 +288,7 @@ export class SuggestProductTypeUseCase {
       code: t.code,
       label: t.label,
       scope: t.scope,
-      attributeHints: t.attributeHints,
+      attributeDefinitionCodes: t.attributeDefinitionCodes,
     }));
   }
 
@@ -313,7 +313,7 @@ export class SuggestProductTypeUseCase {
       code: string;
       label: string;
       scope: string;
-      attributeHints: Record<string, unknown>;
+      attributeDefinitionCodes: string[];
     }>,
   ): Promise<{
     suggestedTypeCode: string | null;
@@ -392,7 +392,7 @@ export class SuggestProductTypeUseCase {
    *
    * Règles :
    *      - `suggestedTypeCode` ∉ codes actifs → null (WARN loggé).
-   *      - `suggestedAttributes` clés ∉ hints du type → filtrées.
+   *      - `suggestedAttributes` clés non associées au type → filtrées.
    *      - `confidence` ∉ [0, 1] → null (WARN loggé).
    */
   private validateLlmOutput(
@@ -405,7 +405,7 @@ export class SuggestProductTypeUseCase {
       code: string;
       label: string;
       scope: string;
-      attributeHints: Record<string, unknown>;
+      attributeDefinitionCodes: string[];
     }>,
   ): {
     suggestedTypeCode: string | null;
@@ -428,14 +428,14 @@ export class SuggestProductTypeUseCase {
     let attributes = output.suggestedAttributes;
     if (typeCode !== null) {
       const typeDef = types.find((t) => t.code === typeCode)!;
-      const allowedKeys = new Set(Object.keys(typeDef.attributeHints));
+      const allowedKeys = new Set(typeDef.attributeDefinitionCodes);
       const filtered: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(attributes)) {
         if (allowedKeys.has(k)) {
           filtered[k] = v;
         } else {
           this.logger.debug(
-            `Attribut LLM inconnu "${k}" (hors hints de "${typeCode}") — filtré`,
+            `Attribut LLM inconnu "${k}" (non associé à "${typeCode}") — filtré`,
           );
         }
       }
@@ -483,15 +483,13 @@ export function buildSystemPrompt(
     code: string;
     label: string;
     scope: string;
-    attributeHints: Record<string, unknown>;
+    attributeDefinitionCodes: string[];
   }>,
 ): string {
   const typesList = types
     .map((t) => {
-      const hints = Object.entries(t.attributeHints)
-        .map(([k, v]) => `${k}(${String(v)})`)
-        .join(', ');
-      return `- ${t.code} (${t.label}, ${t.scope})${hints ? ` — hints: ${hints}` : ''}`;
+      const attributes = t.attributeDefinitionCodes.join(', ');
+      return `- ${t.code} (${t.label}, ${t.scope})${attributes ? ` — attributs associés: ${attributes}` : ''}`;
     })
     .join('\n');
 
@@ -504,11 +502,11 @@ ${typesList}
 
 RÈGLES STRICTES :
 1. suggestedTypeCode DOIT être l'un des codes ci-dessus, ou null si le produit ne correspond à aucun ou si le texte est trop ambigu.
-2. suggestedAttributes DOIT être un objet JSON. Les clés DOIVENT être parmi les hints du type choisi. Les valeurs doivent être plausibles (ex. color = "#RRGGBB", size = "M", weight = "1.5").
+2. suggestedAttributes DOIT être un objet JSON. Les clés DOIVENT être parmi les attributs associés au type choisi. Les valeurs doivent être plausibles (ex. color = "#RRGGBB", size = "M", weight = "1.5").
 3. confidence est un nombre entre 0 et 1.
 4. Si le produit est ambigu (ex. "article", "truc"), retourne suggestedTypeCode=null, suggestedAttributes={}, confidence < 0.5.
 5. Ne JAMAIS inventer un code de type hors de la liste fournie.
-6. Ne JAMAIS inventer une clé d'attribut hors des hints du type choisi.
+6. Ne JAMAIS inventer une clé d'attribut hors des attributs associés au type choisi.
 7. Le texte peut être en français ou en anglais.
 
 Retourne UNIQUEMENT du JSON valide conforme au schéma.`;

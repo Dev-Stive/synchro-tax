@@ -78,68 +78,15 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { z } from 'zod';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
-
-// ══════════════════════════════════════════════════════════════════════════════
-// DTO — Query (Zod)
-// ══════════════════════════════════════════════════════════════════════════════
-
-/**
- * Query params de détection de doublons.
- *
- * - `periodFrom` / `periodTo` — bornes INCLUSIVES (`YYYY-MM-DD`),
- *   filtrées sur `entry_date`.
- * - `minOccurrences` — nombre minimum d'écritures dans un cluster pour
- *   le retourner (défaut 2 = toute paire potentielle).
- */
-export const DetectDuplicatesQuerySchema = z
-  .object({
-    periodFrom: z.iso.date('Date YYYY-MM-DD attendue'),
-    periodTo: z.iso.date('Date YYYY-MM-DD attendue'),
-    minOccurrences: z.coerce.number().int().min(2).max(10).default(2),
-  })
-  .strict()
-  .refine((dto) => dto.periodFrom <= dto.periodTo, {
-    message: '`periodTo` doit être ≥ `periodFrom`',
-    path: ['periodTo'],
-  });
-
-export type DetectDuplicatesQuery = z.infer<typeof DetectDuplicatesQuerySchema>;
-
-// ══════════════════════════════════════════════════════════════════════════════
-// DTO — Response
-// ══════════════════════════════════════════════════════════════════════════════
-
-/** Référence minimale d'une écriture dans un cluster. */
-export interface DuplicateEntryRef {
-  id: string;
-  entryNumber: string;
-  entryDate: string;
-  status: string;
-  description: string;
-}
-
-/** Cluster d'écritures potentiellement dupliquées. */
-export interface DuplicateGroup {
-  kind: 'income' | 'expense';
-  amount: string;
-  currency: string;
-  partyId: string | null;
-  /** Nombre d'écritures dans le cluster. */
-  count: number;
-  entries: DuplicateEntryRef[];
-}
-
-/** Réponse complète du détecteur. */
-export interface DetectDuplicatesResponse {
-  groups: DuplicateGroup[];
-  totalGroups: number;
-  totalEntries: number;
-}
+import type {
+  DetectDuplicatesQuery,
+  DetectDuplicatesResponseDto,
+  DuplicateGroupResponse,
+} from '../accounting-entries/accounting-entries.dto';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TYPES INTERNES
@@ -184,7 +131,7 @@ export class DetectDuplicatesUseCase {
   async execute(
     ctx: RequestContext,
     query: DetectDuplicatesQuery,
-  ): Promise<DetectDuplicatesResponse> {
+  ): Promise<DetectDuplicatesResponseDto> {
     // ── 1. Guards ────────────────────────────────────────────────────
     if (!ctx.userId) {
       throw new InternalServerErrorException(
@@ -259,7 +206,7 @@ export class DetectDuplicatesUseCase {
     }
 
     // ── 5. Clusterise par proximité temporelle (±1 jour) ─────────────
-    const groups: DuplicateGroup[] = [];
+    const groups: DuplicateGroupResponse[] = [];
     for (const signatureRows of bySignature.values()) {
       if (signatureRows.length < query.minOccurrences) continue;
 

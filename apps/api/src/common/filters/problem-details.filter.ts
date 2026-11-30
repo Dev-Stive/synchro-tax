@@ -42,7 +42,10 @@ import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 
 import type { AppConfiguration } from '../../config/configuration';
-import type { RequestContext } from '../decorators/current-context.decorator';
+import {
+  getOrInitContext,
+  type RequestContext,
+} from '../decorators/current-context.decorator';
 import { I18nService } from '../i18n/i18n.service';
 import { sanitizeDbMessage } from '../../database/tenant-context';
 
@@ -425,19 +428,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   // CONSTRUCTION DU PROBLEMDETAIL
   // ══════════════════════════════════════════════════════════════════════════
 
-  /** Extrait un identifiant de corrélation stable (header ou généré). */
+  /** Réutilise l'identifiant validé et partagé avec les logs et l'audit. */
   private resolveCorrelationId(req: Request): string {
-    const fromHeader = (
-      req.headers['x-correlation-id'] as string | undefined
-    )?.trim();
-    if (fromHeader) return fromHeader;
-    const fromReq = (req as { correlationId?: string }).correlationId;
-    if (fromReq) return fromReq;
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      const v = c === 'x' ? r : (r & 0x3) | 0x8;
-      return v.toString(16);
-    });
+    return getOrInitContext(req).correlationId;
   }
 
   /** Convertit une exception inconnue en ProblemDetail (textes FR par défaut). */

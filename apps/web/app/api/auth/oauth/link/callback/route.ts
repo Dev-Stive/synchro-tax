@@ -8,7 +8,7 @@
  *
  * **Flow complet** :
  *   1. User clique « Lier Google » sur `/me/security/oauth`.
- *   2. `useOAuthLinkPopup` appelle `authApi.oauthAuthorizeJson('google')`
+ *   2. `useOAuthLinkPopup` appelle `oauthApi.authorizeLink('google')`
  *      → `{ authorizationUrl, state }`.
  *   3. `window.open(authorizationUrl, ...)` ouvre une popup.
  *   4. User consent chez Google → Google 302 vers
@@ -85,7 +85,7 @@
  *        `{ code, state }` → close.
  *      - **Erreur provider** (`?error=access_denied…`) → `postMessage`
  *        `{ code: '', state }` → close. Le parent appelle
- *        `authApi.oauthLink(provider, { code: '', state })` → backend
+ *        `oauthApi.link(provider, { code: '', state })` → backend
  *        rejette 400 `oauth.code_invalid` → toast erreur.
  *      - **Params invalides** (ni code ni state) → `postMessage`
  *        `{ code: '', state: '' }` → close. Backend rejette →

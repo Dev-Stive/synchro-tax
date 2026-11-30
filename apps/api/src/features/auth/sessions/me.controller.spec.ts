@@ -24,12 +24,13 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getOrInitContext } from '../../../common/decorators/current-context.decorator';
-import { ResolvePermissionsUseCase } from '../../access-control/use-cases/resolve-permissions.use-case';
+import { ResolvePermissionsUseCase } from '../../access/use-cases/resolve-permissions.use-case';
 import { OAuthAuthorizeUseCase } from '../use-cases/oauth-authorize.use-case';
 import { OAuthListIdentitiesUseCase } from '../use-cases/oauth-list-identities.use-case';
 import { ChangePasswordUseCase } from '../use-cases/change-password.use-case';
 import { RequestContactChangeUseCase } from '../use-cases/request-contact-change.use-case';
 import { VerifyContactChangeUseCase } from '../use-cases/verify-contact-change.use-case';
+import { JoinOrganizationUseCase } from '../use-cases/join-organization.use-case';
 import { UsersService } from '../users/users.service';
 import { MeController } from './me.controller';
 import { SessionsService } from './sessions.service';
@@ -50,7 +51,7 @@ async function createTestApp(): Promise<INestApplication> {
     revokeAllExceptCurrent: vi.fn(),
   };
   const resolvePermissions = {
-    executePlatform: vi
+    executePlatformForCurrentUserRead: vi
       .fn()
       .mockResolvedValue(
         new Set(['platform.handle_support', 'platform.read_audit']),
@@ -67,6 +68,7 @@ async function createTestApp(): Promise<INestApplication> {
       { provide: ResolvePermissionsUseCase, useValue: resolvePermissions },
       { provide: RequestContactChangeUseCase, useValue: {} },
       { provide: VerifyContactChangeUseCase, useValue: {} },
+      { provide: JoinOrganizationUseCase, useValue: { execute: vi.fn() } },
     ],
   }).compile();
 
@@ -113,6 +115,28 @@ describe('MeController', () => {
   // GET /v1/me
   // ══════════════════════════════════════════════════════════════════════════
 
+  it('POST /v1/me/business-parties/join délègue le contexte authentifié', async () => {
+    const joinOrganization = app.get(JoinOrganizationUseCase);
+    (joinOrganization.execute as ReturnType<typeof vi.fn>).mockResolvedValue({
+      organizationId: 'org-uuid',
+      businessPartyId: 'party-uuid',
+      isCustomer: true,
+      alreadyJoined: false,
+    });
+
+    await request(app.getHttpServer())
+      .post('/v1/me/business-parties/join')
+      .expect(200)
+      .expect({
+        organizationId: 'org-uuid',
+        businessPartyId: 'party-uuid',
+        isCustomer: true,
+        alreadyJoined: false,
+      });
+
+    expect(joinOrganization.execute).toHaveBeenCalledOnce();
+  });
+
   it('GET /v1/me retourne le profil', async () => {
     const users = app.get(UsersService);
     (users.findById as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -143,7 +167,9 @@ describe('MeController', () => {
       'platform.handle_support',
       'platform.read_audit',
     ]);
-    expect(resolvePermissions.executePlatform).toHaveBeenCalledWith(
+    expect(
+      resolvePermissions.executePlatformForCurrentUserRead,
+    ).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-uuid' }),
       'user-uuid',
     );

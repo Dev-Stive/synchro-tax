@@ -44,6 +44,8 @@
 
 import type { ReactNode } from 'react';
 
+import { AuthSessionGuard } from '@/components/auth/auth-session-guard';
+
 /**
  * Layout du groupe `(auth)` — shell plein écran.
  *
@@ -55,7 +57,9 @@ import type { ReactNode } from 'react';
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="fixed inset-0 flex h-svh flex-col overflow-clip">
-      <main className="flex min-h-0 flex-1 flex-col overflow-clip">{children}</main>
+      <AuthSessionGuard>
+        <main className="flex min-h-0 flex-1 flex-col overflow-clip">{children}</main>
+      </AuthSessionGuard>
     </div>
   );
 }

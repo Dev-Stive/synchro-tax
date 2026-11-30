@@ -7,7 +7,9 @@
  *    2. **Publication marketplace** (org admin) — publish / unpublish
  *       via `POST /v1/organizations/:id/marketplace/publish|unpublish`.
  *    3. **Modération plateforme** — listing global
- *       (`GET /v1/platform/organizations`), curation
+ *       (`GET /v1/platform/organizations`, ses options de sélection et les listes globales de
+ *       vérifications, identifiants, memberships, invitations et exercices
+ *       fiscaux), curation
  *       (`PATCH /v1/platform/organizations/:id/marketplace/feature`),
  *       force-unpublish
  *       (`POST /v1/platform/organizations/:id/marketplace/unpublish`),
@@ -51,12 +53,12 @@
  *    | `organizations.controller`            | `DELETE /v1/organizations/:id`            | `ORGANIZATION_UPDATE`|
  *    | `organizations.controller`            | `POST   /v1/organizations/:id/marketplace/publish`   | `MARKETPLACE_PUBLISH` |
  *    | `organizations.controller`            | `POST   /v1/organizations/:id/marketplace/unpublish` | `MARKETPLACE_PUBLISH` |
- *    | `organization-identifiers.controller` | `GET`                                     | `ORGANIZATION_READ`  |
- *    | `organization-identifiers.controller` | `POST/PATCH/DELETE`                       | `ORGANIZATION_UPDATE`|
+ *    | `identifiers.controller` | `GET`                                     | `ORGANIZATION_READ`  |
+ *    | `identifiers.controller` | `POST/PATCH/DELETE`                       | `ORGANIZATION_UPDATE`|
  *    | `organization-verifications.controller` | `GET`                                   | `ORGANIZATION_READ`  |
  *    | `organization-verifications.controller` | `POST`                                  | `ORGANIZATION_UPDATE`|
- *    | `organization-memberships.controller` | `GET`                                     | `MEMBERS_READ`       |
- *    | `organization-memberships.controller` | `PATCH/DELETE`                            | `MEMBERS_MANAGE`     |
+ *    | `memberships.controller` | `GET`                                     | `MEMBERS_READ`       |
+ *    | `memberships.controller` | `PATCH/DELETE`                            | `MEMBERS_MANAGE`     |
  *    | `access-grants.controller`            | `GET`                                     | `MEMBERS_READ`       |
  *    | `access-grants.controller`            | `POST/DELETE`                             | `MEMBERS_MANAGE`     |
  *    | `invitations.controller`              | `GET`                                     | `MEMBERS_READ`       |
@@ -64,7 +66,7 @@
  *    | `fiscal-years.controller`             | `GET`                                     | `ORGANIZATION_READ`  |
  *    | `fiscal-years.controller`             | `POST`                                    | `ORGANIZATION_UPDATE`|
  *    | `fiscal-years.controller`             | `POST /:id/close`                         | `FISCAL_YEARS_CLOSE` |
- *    | `my-organizations.controller`         | `GET    /v1/me/organizations`             | ∅ (self-service)     |
+ *    | `organizations.controller`         | `GET    /v1/me/organizations`             | ∅ (self-service)     |
  *
  *    **Controllers `platform`** (modération plateforme) :
  *
@@ -72,6 +74,8 @@
  *    |---|---|---|
  *    | `platform-organizations.controller`     | `GET   /v1/platform/organizations`                               | `PLATFORM_MANAGE_USERS`       |
  *    | `platform-organizations.controller`     | `GET   /v1/platform/organizations`                   | `PLATFORM_MANAGE_MARKETPLACE` |
+ *    | `platform-organizations.controller`     | `GET   /v1/platform/organizations/options`                       | `PLATFORM_MANAGE_USERS`       |
+ *    | `platform-organizations.controller`     | `GET   /v1/platform/organizations/{verifications,identifiers,memberships,invitations,fiscal-years}` | `PLATFORM_MANAGE_USERS` |
  *    | `platform-organizations.controller`     | `PATCH /v1/platform/organizations/:id/marketplace/feature`       | `PLATFORM_MANAGE_MARKETPLACE` |
  *    | `platform-organizations.controller`     | `POST  /v1/platform/organizations/:id/marketplace/unpublish`     | `PLATFORM_MANAGE_MARKETPLACE` |
  *
@@ -93,7 +97,7 @@
  *    Le service `OrganizationsService.list` accepte TOUS les filtres —
  *    chaque controller décide quels filtres exposer via `@ApiQuery`.
  *
- *    ⚠️ **`my-organizations.controller` n'utilise AUCUNE permission** —
+ *    ⚠️ **`organizations.controller` n'utilise AUCUNE permission** —
  *    c'est du self-service (`/v1/me/*`). Voir `PermissionsGuard` :
  *    `membershipId` est null sur ces routes → le guard skip. Ne JAMAIS
  *    mettre `@RequirePermission(...)` sur `/v1/me/*` (bug de contexte
@@ -140,7 +144,7 @@
  *   - Les valeurs sont **littérales** — pas de `concat()`, pas de
  *     variable. Un code dynamique casserait le typage (union
  *     discriminée) et empêcherait l'autocomplétion IDE.
- *   - `my-organizations` n'apparaît PAS dans ce catalogue — self-service.
+ *   - `organizations` n'apparaît PAS dans ce catalogue — self-service.
  *   - `@Public()` endpoints n'apparaissent PAS — pas de permission.
  *   - `findByIdSystem` n'apparaît PAS — usage interne.
  *

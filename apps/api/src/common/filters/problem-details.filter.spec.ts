@@ -42,6 +42,30 @@ function makeHost(request: Record<string, unknown>) {
 }
 
 describe('ProblemDetailsFilter localization', () => {
+  it('uses the validated request correlation ID instead of a malformed header', () => {
+    const filter = makeFilter();
+    const malformedId = '01a1e3d8-0762-7735-952e-198bdcb38cdd4';
+    const { host, response } = makeHost({
+      headers: { 'x-correlation-id': malformedId },
+      method: 'POST',
+      originalUrl: '/v1/me/business-parties/join',
+      url: '/v1/me/business-parties/join',
+    });
+
+    filter.catch(new HttpException('Conflict', 409), host as never);
+
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        correlationId: expect.stringMatching(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+        ),
+      }),
+    );
+    expect(response.json).not.toHaveBeenCalledWith(
+      expect.objectContaining({ correlationId: malformedId }),
+    );
+  });
+
   it('uses the requested page locale and keeps the stable error code', () => {
     const filter = makeFilter();
     const { host, response } = makeHost({

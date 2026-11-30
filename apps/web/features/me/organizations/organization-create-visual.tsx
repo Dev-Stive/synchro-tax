@@ -109,7 +109,7 @@ export function OrganizationCreateVisual({ className }: OrganizationCreateVisual
             alt=""
             fill
             unoptimized
-            priority={activeIndex === 0}
+            preload={activeIndex === 0}
             sizes="(max-width: 1280px) 40vw, 520px"
             className="object-cover"
           />

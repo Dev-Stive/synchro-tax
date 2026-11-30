@@ -1,8 +1,10 @@
 /**
  * Rôle : Tests unitaires du `ExchangeRatesController`.
  *
- * ⚠️ **Périmètre strict** — 3 méthodes exposées :
+ * ⚠️ **Périmètre strict** — méthodes de lecture et conversion exposées :
  *   - `list` → `ExchangeRatesService.list`
+ *   - `listAvailablePairs` → `ExchangeRatesService.listAvailablePairs`
+ *   - `getById` → `ExchangeRatesService.getById`
  *   - `getRate` → `ExchangeRatesService.getRate`
  *   - `convert` → `ConvertAmountUseCase.execute`
  *
@@ -15,6 +17,7 @@
  *
  * Couverture exhaustive :
  *   - **list** : pass-through
+ *   - **getById** : pass-through et propagation NotFoundException
  *   - **getRate** :
  *     - happy path avec date explicite
  *     - happy path avec date omise → `todayIso()` utilisé
@@ -102,6 +105,8 @@ function makeConvertAmountResponse(
 interface Harness {
   svc: {
     list: ReturnType<typeof vi.fn>;
+    listAvailablePairs: ReturnType<typeof vi.fn>;
+    getById: ReturnType<typeof vi.fn>;
     getRate: ReturnType<typeof vi.fn>;
   };
   convertAmount: {
@@ -113,6 +118,8 @@ interface Harness {
 function createHarness(): Harness {
   const svc = {
     list: vi.fn(),
+    listAvailablePairs: vi.fn(),
+    getById: vi.fn(),
     getRate: vi.fn(),
   };
   const convertAmount = {
@@ -154,6 +161,56 @@ describe('ExchangeRatesController', () => {
 
       expect(h.svc.list).toHaveBeenCalledWith(ctx, { limit: 50 });
       expect(result).toBe(expected);
+    });
+  });
+
+  describe('listAvailablePairs', () => {
+    it('passes the requested date to the service', async () => {
+      const expected = [{ base: 'EUR', quote: 'XAF' }];
+      h.svc.listAvailablePairs.mockResolvedValue(expected);
+
+      const result = await h.controller.listAvailablePairs(ctx, {
+        date: '2026-01-15',
+      });
+
+      expect(h.svc.listAvailablePairs).toHaveBeenCalledWith(ctx, '2026-01-15');
+      expect(result).toBe(expected);
+    });
+
+    it('uses today when the date is omitted', async () => {
+      vi.useFakeTimers({
+        now: new Date('2026-06-15T12:00:00Z'),
+        toFake: ['Date'],
+      });
+      h.svc.listAvailablePairs.mockResolvedValue([]);
+
+      await h.controller.listAvailablePairs(ctx, {});
+
+      expect(h.svc.listAvailablePairs).toHaveBeenCalledWith(ctx, '2026-06-15');
+    });
+  });
+
+  describe('getById', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+
+    it('délègue la lecture de la ligne au service', async () => {
+      const expected = makeExchangeRateResponse();
+      h.svc.getById.mockResolvedValue(expected);
+
+      const result = await h.controller.getById(ctx, id);
+
+      expect(h.svc.getById).toHaveBeenCalledWith(ctx, id);
+      expect(result).toBe(expected);
+    });
+
+    it('propage NotFoundException quand le taux est absent', async () => {
+      h.svc.getById.mockRejectedValue(
+        new NotFoundException('Taux de change introuvable'),
+      );
+
+      await expect(h.controller.getById(ctx, id)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 

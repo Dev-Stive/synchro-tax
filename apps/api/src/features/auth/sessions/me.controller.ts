@@ -84,6 +84,7 @@ import {
   VerifyContactChangeRequest,
   VerifyContactChangeResponse,
   VerifyContactChangeSchema,
+  JoinOrganizationResponse,
   ChangePasswordRequest,
   ChangePasswordResponse,
   ChangePasswordSchema,
@@ -110,10 +111,11 @@ import {
 
 import { OAuthAuthorizeUseCase } from '../use-cases/oauth-authorize.use-case';
 import { ChangePasswordUseCase } from '../use-cases/change-password.use-case';
-import { ResolvePermissionsUseCase } from '../../access-control/use-cases/resolve-permissions.use-case';
+import { ResolvePermissionsUseCase } from '../../access/use-cases/resolve-permissions.use-case';
 import { OAuthListIdentitiesUseCase } from '../use-cases/oauth-list-identities.use-case';
 import { RequestContactChangeUseCase } from '../use-cases/request-contact-change.use-case';
 import { VerifyContactChangeUseCase } from '../use-cases/verify-contact-change.use-case';
+import { JoinOrganizationUseCase } from '../use-cases/join-organization.use-case';
 
 import { UsersService } from '../users/users.service';
 import {
@@ -134,7 +136,7 @@ import {
   MyPermissionsQueryDto,
   MyPermissionsQuerySchema,
   MyPermissionsResponseDto,
-} from '../../access-control/permissions/permissions.dto';
+} from '../../access/permissions/permissions.dto';
 
 @ApiTags('me')
 @ApiCookieAuth('sessionCookie')
@@ -149,6 +151,7 @@ export class MeController {
     private readonly resolvePermissions: ResolvePermissionsUseCase,
     private readonly requestContactChange: RequestContactChangeUseCase,
     private readonly verifyContactChange: VerifyContactChangeUseCase,
+    private readonly joinOrganization: JoinOrganizationUseCase,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -192,6 +195,41 @@ export class MeController {
     @Body(new ZodValidationPipe(UpdateUserSchema)) body: UpdateUserDto,
   ): Promise<UserResponse> {
     return this.users.update(ctx, ctx.userId!, body);
+  }
+
+  /**
+   * Rattache explicitement le compte courant comme client du portail
+   * utilisé pour se connecter. L'organisation provient de la session,
+   * jamais d'un identifiant fourni par le navigateur.
+   */
+  @Post('business-parties/join')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Rejoindre le portail client de l’organisation courante',
+    description:
+      'Crée une fiche client pour le compte authentifié dans l’organisation ' +
+      'portée par la session org-scoped. Répéter la demande est sans effet.',
+  })
+  @ApiResponse({ status: 200, type: JoinOrganizationResponse })
+  @ApiResponse({
+    status: 400,
+    description:
+      'La session ne provient pas d’un portail public d’organisation.',
+  })
+  @ApiResponse({ status: 401, description: 'Session absente ou expirée' })
+  @ApiResponse({
+    status: 404,
+    description: 'Organisation introuvable, fermée ou non publiée.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Le compte possède déjà un accès collaborateur à cette organisation.',
+  })
+  async joinOrganizationPortal(
+    @CurrentContext() ctx: RequestContext,
+  ): Promise<JoinOrganizationResponse> {
+    return this.joinOrganization.execute(ctx);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -469,7 +507,7 @@ export class MeController {
       );
     }
 
-    const set = await this.resolvePermissions.execute(ctx, {
+    const set = await this.resolvePermissions.executeForCurrentUserRead(ctx, {
       userId: ctx.userId,
       organizationId: query.organizationId,
       periodFrom: query.periodFrom,
@@ -506,7 +544,10 @@ export class MeController {
       );
     }
 
-    const set = await this.resolvePermissions.executePlatform(ctx, ctx.userId);
+    const set = await this.resolvePermissions.executePlatformForCurrentUserRead(
+      ctx,
+      ctx.userId,
+    );
     return { permissions: [...set].sort() };
   }
 

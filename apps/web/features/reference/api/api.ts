@@ -14,10 +14,12 @@
  *   - `locales` : liste paginée, activées, détail par code, CRUD.
  *   - `taxAuthorities` : liste paginée, filtre par pays, détail par code
  *     ou UUID, CRUD.
- *   - `taxCentres` : liste plafonnée, filtre par administration, détail
- *     par UUID, CRUD.
+ *   - `taxCentres` : liste générale plafonnée, liste scoppée paginée par
+ *     curseur, détail par UUID et CRUD.
  *   - `identifierSchemes` : liste paginée, filtre par pays, détail par
  *     code, CRUD.
+ *   - `platformOrganizations` : options minimales paginées pour les formulaires
+ *     plateforme; seules les organisations actives sont retournées.
  *   - `exchangeRates` : liste paginée, lecture du dernier taux connu et
  *     conversion d’un montant.
  *
@@ -27,6 +29,8 @@
  *   - Les autres lectures nécessitent une session.
  *   - Les créations, mises à jour et suppressions sont réservées à un
  *     rôle plateforme actif.
+ *   - Les catégories comptables relèvent de la feature `accounting`;
+ *     les options d'organisation nécessitent `platform.manage_users`.
  *   - Les requêtes sont envoyées via `http`, qui inclut le cookie de
  *     session lorsque le navigateur en possède un.
  *
@@ -48,9 +52,6 @@
  *
  * Utilisé par :
  *   - `features/reference/hooks/` (hooks TanStack Query)
- *   - `features/reference/{countries,currencies,locales,tax-authorities,
- *     tax-centres,identifier-schemes,exchange-rates}/api.ts` (façades
- *     compatibles par ressource)
  *
  * Migrations d’origine : `0004_reference_data`,
  *   `0011_row_level_security`, `0013_cemac_multicountry`,
@@ -70,6 +71,9 @@ import type {
   CurrencyResponse,
   ExchangeRatesControllerGetRateQuery,
   ExchangeRatesControllerGetRateResponse,
+  ExchangeRateResponse,
+  ExchangeRatesControllerListAvailablePairsQuery,
+  ExchangeRatesControllerListAvailablePairsResponse,
   ExchangeRatesControllerListQuery,
   ExchangeRatesControllerListResponse,
   IdentifierSchemesControllerListQuery,
@@ -88,6 +92,7 @@ import type {
   TaxAuthorityResponse,
   TaxCentresControllerListQuery,
   TaxCentresControllerListResponse,
+  TaxCentresControllerFindByAuthorityQuery,
   TaxCentresControllerFindByAuthorityResponse,
   CreateTaxCentreRequest,
   TaxCentreResponse,
@@ -288,6 +293,8 @@ const REFERENCE_BACKEND = {
      * risquer de viser la route dynamique de liste.
      */
     rate: '/v1/reference/exchange-rates/rate',
+    byId: (id: string) => `/v1/reference/exchange-rates/${encodeURIComponent(id)}`,
+    pairs: '/v1/reference/exchange-rates/pairs',
     /**
      * `POST /convert` — conversion de montant; session requise et
      * réponse HTTP 200. Peut répondre 403 si la capacité d’abonnement
@@ -599,10 +606,11 @@ export const referenceApi = {
     /**
      * `GET /v1/reference/tax-authorities` — liste paginée des administrations.
      *
-     * ⚠️ Session requise. Les filtres OpenAPI permettent notamment de
-     *    sélectionner le pays et le type d’administration.
+     * ⚠️ Session requise. Les filtres OpenAPI permettent de rechercher
+     *    avec `q` sur le nom/code et de sélectionner pays et type.
      *
-     * @param query Filtres et pagination; `{}` retourne la première page.
+     * @param query Recherche textuelle, filtres et pagination;
+     *   `{}` retourne la première page.
      * @returns `TaxAuthoritiesControllerListResponse` (`{ items, nextCursor }`).
      * @throws `ApiError` — 400 si la query est invalide; 401 sans session.
      */
@@ -666,7 +674,8 @@ export const referenceApi = {
     /**
      * `PATCH /v1/reference/tax-authorities/:id` — met à jour une administration.
      *
-     * ⚠️ Le pays et le code technique ne sont pas modifiables par cette route.
+     * ⚠️ Le pays et le code technique sont modifiables; le backend vérifie
+     *    l’existence du pays et l’unicité globale du code.
      *
      * @param id UUID de l’administration.
      * @param body Champs modifiables `UpdateTaxAuthorityRequest`.
@@ -717,15 +726,19 @@ export const referenceApi = {
     /**
      * `GET /v1/reference/tax-centres/authority/:authorityId` — centres d’une administration.
      *
-     * ⚠️ Session requise; liste non paginée, triée côté backend par code.
+     * ⚠️ Session requise; page triée par code et paginée par curseur.
      *
      * @param authorityId UUID de l’administration fiscale parente.
-     * @returns `TaxCentreResponse[]`; tableau vide si aucun centre n’est configuré.
+     * @returns `{ items, nextCursor }`; `nextCursor` est nul à la dernière page.
      * @throws `ApiError` — 401 si la session est absente ou expirée.
      */
-    listByAuthority: (authorityId: string): Promise<TaxCentresControllerFindByAuthorityResponse> =>
+    listByAuthority: (
+      authorityId: string,
+      query: TaxCentresControllerFindByAuthorityQuery = {},
+    ): Promise<TaxCentresControllerFindByAuthorityResponse> =>
       http.get<TaxCentresControllerFindByAuthorityResponse>(
         REFERENCE_BACKEND.taxCentres.byAuthority(authorityId),
+        { query },
       ),
 
     /**
@@ -905,6 +918,16 @@ export const referenceApi = {
       }),
 
     /**
+     * `GET /v1/reference/exchange-rates/:id` — immutable rate detail.
+     *
+     * @param id UUID primary key.
+     * @returns `ExchangeRateResponse` with source and audit information.
+     * @throws `ApiError` for an invalid UUID, missing session, or unknown rate.
+     */
+    getById: (id: string): Promise<ExchangeRateResponse> =>
+      http.get<ExchangeRateResponse>(REFERENCE_BACKEND.exchangeRates.byId(id)),
+
+    /**
      * `GET /v1/reference/exchange-rates/rate` — dernier taux applicable à une paire.
      *
      * Le backend renvoie le taux le plus récent dont la date est
@@ -921,6 +944,20 @@ export const referenceApi = {
       http.get<ExchangeRatesControllerGetRateResponse>(REFERENCE_BACKEND.exchangeRates.rate, {
         query,
       }),
+
+    /**
+     * `GET /v1/reference/exchange-rates/pairs` — paires convertibles à la date.
+     *
+     * Le backend inclut les taux directs et les paires composables via EUR,
+     * selon les mêmes règles et le même pivot que l’endpoint de conversion.
+     */
+    listAvailablePairs: (
+      query: ExchangeRatesControllerListAvailablePairsQuery = {},
+    ): Promise<ExchangeRatesControllerListAvailablePairsResponse> =>
+      http.get<ExchangeRatesControllerListAvailablePairsResponse>(
+        REFERENCE_BACKEND.exchangeRates.pairs,
+        { query },
+      ),
 
     /**
      * `POST /v1/reference/exchange-rates/convert` — convertit un montant.

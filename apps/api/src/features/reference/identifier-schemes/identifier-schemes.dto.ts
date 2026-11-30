@@ -144,6 +144,7 @@ export const ListIdentifierSchemesQuerySchema = z
       .union([z.boolean(), z.enum(['true', 'false'])])
       .transform((v) => v === true || v === 'true')
       .optional(),
+    q: z.string().trim().max(100).optional(),
   })
   .strict();
 
@@ -187,6 +188,7 @@ export const CreateIdentifierSchemeSchema = z
       .optional(),
     kind: z.enum(IDENTIFIER_SCHEME_KINDS),
     label: z.string().trim().min(1).max(200),
+    exampleValue: z.string().trim().min(1).max(200).nullable().optional(),
     formatRegex: z
       .string()
       .trim()
@@ -242,6 +244,7 @@ export const UpdateIdentifierSchemeSchema = z
   .object({
     kind: z.enum(IDENTIFIER_SCHEME_KINDS).optional(),
     label: z.string().trim().min(1).max(200).optional(),
+    exampleValue: z.string().trim().min(1).max(200).nullable().optional(),
     formatRegex: z.string().trim().min(1).max(500).nullable().optional(),
     formatConfirmed: z.boolean().optional(),
     isEnabled: z.boolean().optional(),
@@ -322,6 +325,21 @@ export class IdentifierSchemeResponse {
     example: 'Numéro d’Identifiant Unique (NIU)',
   })
   label!: string;
+
+  /**
+   * Exemple fictif qui illustre le format attendu. Ne doit pas contenir de
+   * donnée personnelle réelle.
+   */
+  @ApiProperty({
+    type: String,
+    description:
+      'Exemple fictif de valeur pour illustrer le format attendu. ' +
+      'Ne pas utiliser de donnée personnelle réelle.',
+    nullable: true,
+    maxLength: 200,
+    example: 'M000000000000X',
+  })
+  exampleValue!: string | null;
 
   /**
    * Regex de validation du format. **Non null uniquement si `formatConfirmed = true`** (CHECK DB
@@ -407,6 +425,20 @@ export class CreateIdentifierSchemeRequest {
   @MaxLength(200)
   label!: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Exemple fictif de valeur pour illustrer le format attendu. ' +
+      'Ne pas utiliser de donnée personnelle réelle.',
+    nullable: true,
+    maxLength: 200,
+    example: 'M000000000000X',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  exampleValue?: string | null;
+
   /**
    * Regex de validation. Nécessite `formatConfirmed = true`.
    */
@@ -463,6 +495,20 @@ export class UpdateIdentifierSchemeRequest {
   @MinLength(1)
   @MaxLength(200)
   label?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Exemple fictif de valeur pour illustrer le format attendu. ' +
+      'Ne pas utiliser de donnée personnelle réelle.',
+    nullable: true,
+    maxLength: 200,
+    example: 'M000000000000X',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  exampleValue?: string | null;
 
   /**
    * Regex de validation. Si fourni (non null), `formatConfirmed` DOIT être `true` dans le même update.
@@ -575,4 +621,15 @@ export class ListIdentifierSchemesQueryDto {
   @IsOptional()
   @IsIn(['true', 'false'])
   isEnabled?: 'true' | 'false';
+
+  @ApiPropertyOptional({
+    description:
+      'Recherche textuelle libre (label + code, insensible à la casse). Max 100 chars.',
+    example: 'niu',
+    maxLength: 100,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

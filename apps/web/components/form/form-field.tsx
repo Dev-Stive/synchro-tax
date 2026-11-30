@@ -76,6 +76,8 @@ export interface FormFieldProps {
   variant?: 'default' | 'underline';
   /** Disposition du libellé et du contrôle — `inline` passe en deux colonnes sur desktop. */
   layout?: 'stacked' | 'inline';
+  /** Classe additionnelle appliquée au libellé. */
+  labelClassName?: string;
 }
 
 /**
@@ -145,6 +147,7 @@ export function FormField({
   className,
   variant = 'default',
   layout = 'stacked',
+  labelClassName,
 }: FormFieldProps) {
   const hasDescription =
     description !== undefined &&
@@ -158,7 +161,7 @@ export function FormField({
       {help ? (
         <div className="flex min-w-0 items-center gap-1">
           {label && (
-            <FieldLabel htmlFor={id} className="text-base font-medium">
+            <FieldLabel htmlFor={id} className={cn('text-base font-medium', labelClassName)}>
               {label}
               {required && (
                 <span className="text-destructive ml-0.5" aria-hidden="true">
@@ -170,7 +173,7 @@ export function FormField({
           {help}
         </div>
       ) : (
-        <FieldLabel htmlFor={id} className="text-base font-medium">
+        <FieldLabel htmlFor={id} className={cn('text-base font-medium', labelClassName)}>
           {label}
           {required && (
             <span className="text-destructive ml-0.5" aria-hidden="true">
@@ -217,4 +220,9 @@ export function FormField({
       )}
     </Field>
   );
+}
+
+/** Reuses the responsive label/control layout from organization setup. */
+export function ResourceFormField(props: FormFieldProps) {
+  return <FormField {...props} layout={props.layout ?? 'inline'} />;
 }

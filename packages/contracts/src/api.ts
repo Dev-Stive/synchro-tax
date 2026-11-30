@@ -468,6 +468,26 @@ export interface paths {
         patch: operations["MeController_updateProfile"];
         trace?: never;
     };
+    "/v1/me/business-parties/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rejoindre le portail client de l’organisation courante
+         * @description Crée une fiche client pour le compte authentifié dans l’organisation portée par la session org-scoped. Répéter la demande est sans effet.
+         */
+        post: operations["MeController_joinOrganizationPortal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/password": {
         parameters: {
             query?: never;
@@ -769,7 +789,7 @@ export interface paths {
         };
         /**
          * Liste des appareils
-         * @description Retourne les appareils de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`, filtrés par `platform` si fourni). Chaque device est enrichi : `isCurrent` (session courante), `activeSessionsCount`, `ageInDays`, `pushEnabled`.
+         * @description Retourne les appareils de l’utilisateur (actifs par défaut, ou tous avec `includeRevoked=true`, filtrés par `platform` si fourni). Chaque device est enrichi : `isCurrent` (session courante), `activeSessionsCount`, `ageInDays`, `pushEnabled` et le User-Agent de sa session la plus récente, fourni à titre indicatif.
          */
         get: operations["DevicesController_list"];
         put?: never;
@@ -920,6 +940,146 @@ export interface paths {
         patch: operations["PlatformUsersController_update"];
         trace?: never;
     };
+    "/v1/platform/users/{id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions effectives d'un utilisateur
+         * @description Retourne les attributions de rôles plateforme et organisation actuellement effectives, les métadonnées de leur attribution et les descriptions des permissions accordées.
+         */
+        get: operations["PlatformUsersController_listUserPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des sessions d'un utilisateur
+         * @description Lecture administrative en lecture seule des sessions du compte indiqué. Les sessions actives sont retournées par défaut.
+         */
+        get: operations["PlatformUsersController_listUserSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d'une session utilisateur
+         * @description Retourne une session uniquement si elle appartient à l'utilisateur du chemin.
+         */
+        get: operations["PlatformUsersController_getUserSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consentements d'un utilisateur
+         * @description Retourne l'état et l'historique append-only des consentements du compte indiqué.
+         */
+        get: operations["PlatformUsersController_listUserConsents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des appareils d'un utilisateur
+         * @description Lecture administrative en lecture seule des appareils du compte indiqué. La réponse inclut le User-Agent de la session associée la plus récente à titre indicatif. `pushTokenReference` n’est jamais exposé (masqué par `pushEnabled`). Les appareils révoqués ne sont retournés que si `includeRevoked=true`.
+         */
+        get: operations["PlatformUsersController_listUserDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/mfa-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des facteurs MFA d'un utilisateur
+         * @description Lecture administrative en lecture seule des facteurs d'authentification renforcée du compte. Aucun secret n'est retourné. Les facteurs révoqués ne sont exposés que si `includeRevoked=true`.
+         */
+        get: operations["PlatformUsersController_listUserMfaFactors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/users/{id}/oauth-identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste des identités OAuth d'un utilisateur
+         * @description Lecture administrative en lecture seule des providers OAuth liés au compte. Aucun token n'est exposé. L'admin ne peut pas lier ou délier un provider (opération self-service exclusive).
+         */
+        get: operations["PlatformUsersController_listUserOAuthIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/users/{id}/status": {
         parameters: {
             query?: never;
@@ -1067,7 +1227,7 @@ export interface paths {
         };
         /**
          * Lookup ultra-léger d’une organisation publiée
-         * @description Retourne le branding minimal (logo, cover, thème, hero login, countryCode) pour les pages de connexion personnalisées. Payload < 1 KB. TTL cache HTTP recommandé : 60 s. Aucune authentification requise.
+         * @description Retourne le branding et le profil public limité de l'organisation (noms, secteur et localisation) pour les pages d’authentification. Le nom légal des personnes physiques est masqué. Aucune authentification requise.
          */
         get: operations["OrganizationsController_findPublicBySlugForLookup"];
         put?: never;
@@ -1197,7 +1357,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Détail d’un identifiant officiel
+         * @description Retourne un identifiant (NIU, RCCM, CNPS, etc.) avec son état de vérification. Réservé à `organization.read`.
+         */
+        get: operations["OrganizationIdentifiersController_findById"];
         put?: never;
         post?: never;
         /**
@@ -1278,6 +1442,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/verifications/{verificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une vérification
+         * @description Retourne une vérification individuelle de l’organisation courante. Réservé à `organization.read`.
+         */
+        get: operations["OrganizationVerificationsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/memberships": {
         parameters: {
             query?: never;
@@ -1305,7 +1489,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Détail d’un membership
+         * @description Retourne un membership avec l’utilisateur et son rôle. Réservé à `members.read`.
+         */
+        get: operations["OrganizationMembershipsController_findById"];
         put?: never;
         post?: never;
         /**
@@ -1322,7 +1510,7 @@ export interface paths {
         patch: operations["OrganizationMembershipsController_updateStatus"];
         trace?: never;
     };
-    "/v1/organizations/{organizationId}/access/grants": {
+    "/v1/organizations/{organizationId}/grants": {
         parameters: {
             query?: never;
             header?: never;
@@ -1342,7 +1530,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/organizations/{organizationId}/memberships/{membershipId}/access/grants": {
+    "/v1/organizations/{organizationId}/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un grant d’accès
+         * @description Retourne un grant avec son membership, son rôle, sa période et son statut. Réservé à `members.read`.
+         */
+        get: operations["AccessGrantsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/memberships/{membershipId}/grants": {
         parameters: {
             query?: never;
             header?: never;
@@ -1362,7 +1570,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/organizations/{organizationId}/access/grants/{grantId}": {
+    "/v1/organizations/{organizationId}/grants/{grantId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1458,6 +1666,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/fiscal-years/{fiscalYearId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un exercice fiscal
+         * @description Retourne un exercice fiscal avec ses bornes [from, to) et son statut. Réservé à `organization.read`.
+         */
+        get: operations["FiscalYearsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/fiscal-years/{fiscalYearId}/close": {
         parameters: {
             query?: never;
@@ -1476,6 +1704,82 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste les rôles personnalisés de l’organisation
+         * @description Liste paginée des rôles personnalisés appartenant à l’organisation du chemin. Lecture autorisée avec `members.manage` dans cette organisation ou `platform.manage_users`.
+         */
+        get: operations["OrganizationRolesController_list"];
+        put?: never;
+        /**
+         * Créer un rôle personnalisé dans l’organisation
+         * @description Crée un rôle personnalisé organisationnel. `organizationId`, `scopeKind` et `isSystem` sont imposés par la route.
+         */
+        post: operations["OrganizationRolesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/roles/{roleId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire les permissions d’un rôle personnalisé
+         * @description Retourne les codes de permission du rôle personnalisé de cette organisation. Lecture autorisée avec `members.manage` dans cette organisation ou `platform.manage_users`.
+         */
+        get: operations["OrganizationRolesController_listPermissions"];
+        /**
+         * Remplacer les permissions d’un rôle personnalisé
+         * @description Remplace atomiquement l’ensemble des permissions du rôle. Requiert `members.manage`.
+         */
+        put: operations["OrganizationRolesController_setPermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire un rôle personnalisé
+         * @description Retourne un rôle personnalisé de cette organisation. Lecture autorisée avec `members.manage` dans cette organisation ou `platform.manage_users`.
+         */
+        get: operations["OrganizationRolesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un rôle personnalisé
+         * @description Supprime normalement le rôle. La suppression est refusée tant que des membres ou invitations le référencent.
+         */
+        delete: operations["OrganizationRolesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier le libellé d’un rôle personnalisé
+         * @description Modifie uniquement le libellé. Requiert `members.manage`.
+         */
+        patch: operations["OrganizationRolesController_update"];
         trace?: never;
     };
     "/v1/invitations/{token}/preview": {
@@ -1558,6 +1862,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/organizations/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les options d’organisations plateforme
+         * @description Retourne les organisations actives sous forme légère pour les sélecteurs administratifs. Réservé à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_listOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les rôles d’une organisation (admin plateforme)
+         * @description Retourne les rôles personnalisés de l’organisation demandée avec pagination keyset. Réservé à `platform.manage_users` et accessible sans adhésion active à cette organisation.
+         */
+        get: operations["PlatformOrganizationsController_listRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/organizations/{id}/marketplace/feature": {
         parameters: {
             query?: never;
@@ -1592,6 +1936,266 @@ export interface paths {
          * @description Retire une organisation de la marketplace publique avec un motif obligatoire tracé dans l'audit. Action RÉVERSIBLE (slug conservé, l'org peut re-publier). Idempotent — no-op 200 sur org déjà dépubliée, audit écrit quand même. Réservé aux rôles plateforme disposant de `platform.manage_marketplace`.
          */
         post: operations["PlatformOrganizationsController_forceUnpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les vérifications d’une organisation
+         * @description Lecture seule de l’historique des vérifications plateforme. Réservée à `platform.manage_users`; les résultats sont paginés par curseur keyset.
+         */
+        get: operations["PlatformOrganizationsController_listVerifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/verifications/{verificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une vérification (admin plateforme)
+         * @description Retourne une vérification individuelle (résultat, source, horodatage, checkedBy). Réservé à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_findVerification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/identifiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les identifiants d’une organisation
+         * @description Lecture seule des identifiants officiels, y compris les entrées inactives pour préserver l’historique. Réservée à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_listIdentifiers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/identifiers/{identifierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un identifiant officiel (admin plateforme)
+         * @description Retourne un identifiant (NIU, RCCM, CNPS, etc.) avec son état de vérification. Réservé à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_findIdentifier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les memberships d’une organisation
+         * @description Lecture seule des appartenances et de leur état. Réservée à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_listMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/memberships/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un membership (admin plateforme)
+         * @description Retourne un membership avec l’utilisateur, son rôle et son statut. Réservé à `platform.manage_users`. Lecture seule — les mutations restent org-scoped.
+         */
+        get: operations["PlatformOrganizationsController_findMembership"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les invitations d’une organisation
+         * @description Lecture seule des invitations de cette organisation. Aucun jeton ni hash de jeton n’est renvoyé. Réservée à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_listInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une invitation (admin plateforme)
+         * @description Retourne une invitation avec son statut calculé (pending, accepted, revoked, expired). Aucun hash de jeton retourné. Réservé à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_findInvitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/fiscal-years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les exercices fiscaux d’une organisation
+         * @description Lecture seule des périodes fiscales de cette organisation. Réservée à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_listFiscalYears"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/fiscal-years/{fiscalYearId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un exercice fiscal (admin plateforme)
+         * @description Retourne un exercice fiscal avec ses bornes [from, to), son statut et ses métadonnées de clôture. Réservé à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_findFiscalYear"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une organisation (admin plateforme)
+         * @description Retourne la fiche complète d’une organisation depuis l’annuaire plateforme. Réservé aux permissions `platform.manage_users` et `platform.manage_marketplace`.
+         */
+        get: operations["PlatformOrganizationsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liste paginée des grants d’accès d’une organisation (admin plateforme)
+         * @description Retourne les grants (`access_grants`) d’une organisation avec filtres optionnels (`membershipId`, `roleId`, `status`, `memberSearch`) et pagination keyset. Réservé aux rôles plateforme disposant de `platform.manage_users`. Utilisé pour l’audit de conformité OHADA et la détection d’escalade de privilèges.
+         */
+        get: operations["PlatformOrganizationsController_listGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/grants/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un grant d’accès (admin plateforme)
+         * @description Retourne un grant d’accès avec son membership, son rôle, sa période et son statut. Réservé à `platform.manage_users`.
+         */
+        get: operations["PlatformOrganizationsController_findGrant"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1699,7 +2303,7 @@ export interface paths {
         };
         /**
          * Liste paginée des devises
-         * @description Retourne les devises avec filtre `isEnabled` et pagination keyset. Tri : `code ASC`.
+         * @description Retourne les devises avec recherche `q` sur le code et le nom, filtre `isEnabled` et pagination keyset. Tri : `code ASC`.
          */
         get: operations["CurrenciesController_list"];
         put?: never;
@@ -1771,7 +2375,7 @@ export interface paths {
         };
         /**
          * Liste paginée des locales (public)
-         * @description Retourne les locales avec filtres `isEnabled` et `isRtl`, et pagination keyset. Endpoint anonyme — utilisé par les pages de login/register.
+         * @description Retourne les locales avec recherche `q` sur le code et le nom, filtres `isEnabled` et `isRtl`, et pagination keyset. Endpoint anonyme — utilisé par les pages de login/register.
          */
         get: operations["LocalesController_list"];
         put?: never;
@@ -1843,13 +2447,13 @@ export interface paths {
         };
         /**
          * Liste paginée des administrations fiscales
-         * @description Retourne les administrations avec filtres `countryCode` et `kind`, et pagination keyset (curseur opaque base64url, tri `createdAt DESC, id DESC`).
+         * @description Retourne les administrations avec filtres `countryCode` et `kind`, recherche insensible à la casse `q` sur le nom et le code, et pagination keyset (curseur opaque base64url, tri `createdAt DESC, id DESC`).
          */
         get: operations["TaxAuthoritiesController_list"];
         put?: never;
         /**
          * Créer une administration fiscale (admin plateforme)
-         * @description Crée une administration. Le `code` (snake_case) est unique global et immuable. Le `countryCode` doit exister dans `countries`. Requiert un rôle plateforme actif.
+         * @description Crée une administration. Le `code` (snake_case) est unique globalement. Le `countryCode` doit exister dans `countries`. Requiert un rôle plateforme actif.
          */
         post: operations["TaxAuthoritiesController_create"];
         delete?: never;
@@ -1921,7 +2525,7 @@ export interface paths {
         head?: never;
         /**
          * Mettre à jour une administration fiscale (admin plateforme)
-         * @description Met à jour partiellement une administration. `code` et `countryCode` sont immuables. Requiert un rôle plateforme actif.
+         * @description Met à jour partiellement une administration. Le `code` doit rester unique et le `countryCode` doit correspondre à un pays existant. Requiert un rôle plateforme actif.
          */
         patch: operations["TaxAuthoritiesController_update"];
         trace?: never;
@@ -1959,7 +2563,7 @@ export interface paths {
         };
         /**
          * Centres d’une administration fiscale
-         * @description Retourne les centres d’une administration (triés par `code ASC`). Utilisé par le formulaire de rattachement fiscal. Pas de pagination (1–20 centres par administration).
+         * @description Retourne une page de centres (triés par `code ASC`) pour une administration. `cursor` est le code du dernier élément reçu. La recherche `q` est insensible à la casse.
          */
         get: operations["TaxCentresController_findByAuthority"];
         put?: never;
@@ -2090,6 +2694,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reference/exchange-rates/pairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paires de devises convertibles à une date donnée
+         * @description Retourne les paires directes et celles convertibles via EUR, en utilisant les taux les plus récents dont la date est ≤ à la date demandée.
+         */
+        get: operations["ExchangeRatesController_listAvailablePairs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference/exchange-rates/rate": {
         parameters: {
             query?: never;
@@ -2102,6 +2726,26 @@ export interface paths {
          * @description Retourne le taux le plus récent ≤ `date` pour la paire `base → quote`. Utilise le fallback « dernier taux connu » — un taux publié il y a 3 jours reste valide tant qu’aucun nouveau n’est publié. 404 si aucun taux n’existe à cette date ou avant.
          */
         get: operations["ExchangeRatesController_getRate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reference/exchange-rates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’un taux de change immuable
+         * @description Retourne une ligne de taux par UUID. Les taux restent append-only; aucun endpoint de modification ou de suppression n’est exposé.
+         */
+        get: operations["ExchangeRatesController_getById"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2125,6 +2769,43 @@ export interface paths {
          */
         post: operations["ExchangeRatesController_convert"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reference/assets/{resource}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Téléverser un logo de référentiel
+         * @description Stocke une image PNG, JPEG ou WebP dans le bucket public dédié au type de ressource. L’URL stable retournée peut être enregistrée dans le champ imageUrl ou logoUrl de l’entité.
+         */
+        post: operations["ReferenceAssetsController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reference/assets/{resource}/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprimer un logo de référentiel temporaire */
+        delete: operations["ReferenceAssetsController_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2242,14 +2923,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Liste paginée des rôles
-         * @description Retourne les rôles (système + custom) avec filtres (`scopeKind`, `organizationId`, `isSystem`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
+         * Liste paginée des rôles système
+         * @description Retourne uniquement les rôles système globaux avec filtres (`scopeKind`, `q`) et pagination keyset. Tri : `createdAt DESC, id DESC`.
          */
         get: operations["RolesController_list"];
         put?: never;
         /**
-         * Créer un rôle (admin plateforme)
-         * @description Crée un rôle système (`isSystem=true`) ou un rôle custom pour n’importe quelle organisation. La convention `platform.*` → `scopeKind=platform` est vérifiée par Zod. Requiert un rôle plateforme actif (`PlatformRoleGuard`).
+         * Créer un rôle système (admin plateforme)
+         * @description Crée un modèle système global (`isSystem=true`, `organizationId=null`) de portée plateforme uniquement. Les rôles organisationnels sont créés exclusivement dans leur périmètre. Requiert `platform.manage_users` et un rôle plateforme actif.
          */
         post: operations["RolesController_create"];
         delete?: never;
@@ -2278,7 +2959,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/access/roles/org/{organizationId}": {
+    "/v1/access/roles/{roleId}/permissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2286,10 +2967,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Rôles custom d’une organisation
-         * @description Retourne les rôles custom (`is_system = FALSE`) créés par une organisation donnée, triés par `code ASC`. Pas de pagination (< 20 rôles par org typique).
+         * Permissions d’un rôle
+         * @description Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. Les modifications de rôles système utilisent PUT /v1/access/roles/:id/permissions; les rôles personnalisés sont gérés sous /v1/organizations/:organizationId/roles.
          */
-        get: operations["RolesController_listCustom"];
+        get: operations["RolesController_listByRole"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2307,21 +2988,21 @@ export interface paths {
         };
         /**
          * Détail d’un rôle
-         * @description Retourne le rôle identifié par son UUID (système ou custom).
+         * @description Retourne un rôle système global par son UUID.
          */
         get: operations["RolesController_findById"];
         put?: never;
         post?: never;
         /**
-         * Supprimer un rôle custom (admin plateforme)
-         * @description Supprime définitivement un rôle custom. Les rôles système sont immuables → 409. Échoue (409) si le rôle est référencé par un member, une invitation ou une assignation plateforme. Requiert un rôle plateforme actif.
+         * Refuser la suppression d’un rôle hors organisation
+         * @description Les rôles système sont immuables et ne peuvent pas être supprimés. Les rôles personnalisés sont supprimés dans organizations/:organizationId/roles/:roleId; aucune suppression forcée n’est disponible.
          */
         delete: operations["RolesController_delete"];
         options?: never;
         head?: never;
         /**
-         * Mettre à jour le libellé d’un rôle custom (admin plateforme)
-         * @description Met à jour le libellé d’un rôle. Les rôles système (`isSystem=true`) sont immuables → 409. Requiert un rôle plateforme actif.
+         * Mettre à jour le libellé d’un rôle (admin plateforme)
+         * @description Met à jour le libellé d’un rôle système uniquement. Les rôles personnalisés sont gérés dans organizations/:organizationId/roles. Le code, la portée, l’organisation et le statut système restent inchangés.
          */
         patch: operations["RolesController_update"];
         trace?: never;
@@ -2335,30 +3016,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Remplacer les permissions d’un rôle custom (admin plateforme)
-         * @description Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Les rôles système sont immuables → 409. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif.
+         * Remplacer les permissions d’un rôle système (admin plateforme)
+         * @description Remplace ATOMIQUEMENT la liste complète des permissions du rôle (DELETE + INSERT transactionnel). Cette route ne gère que les rôles système; les rôles personnalisés passent par /v1/organizations/:organizationId/roles/:roleId/permissions. Les permissions doivent avoir le même scope que le rôle. Tableau vide = dépouiller le rôle. Requiert un rôle plateforme actif et `platform.manage_users`.
          */
         put: operations["RolesController_setPermissions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/access/roles/{roleId}/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Permissions d’un rôle
-         * @description Retourne la liste des codes de permission assignés au rôle identifié par `:roleId`, triés alphabétiquement. Renvoie un tableau vide si le rôle existe sans permission. La modification se fait via PUT /v1/access/roles/:id/permissions (rôle custom uniquement — les rôles système sont immuables).
-         */
-        get: operations["RolePermissionsController_listByRole"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2375,13 +3036,13 @@ export interface paths {
         };
         /**
          * Liste paginée des assignations plateforme
-         * @description Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.
+         * @description Retourne les assignations de rôle plateforme avec filtres (`userId`, `roleId`, `isActive`, `q`) et pagination keyset (curseur opaque base64url). Tri : `grantedAt DESC, id DESC`. `PlatformRoleGuard`-only — pas de lecture publique.
          */
         get: operations["PlatformRoleAssignmentsController_list"];
         put?: never;
         /**
          * Attribuer un rôle plateforme (admin plateforme)
-         * @description Attribue un rôle plateforme à un utilisateur. Si une assignation active existe déjà pour ce couple (userId, roleId), elle est révoquée puis remplacée (append-only : l’ancienne reste en base pour l’audit). Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.
+         * @description Attribue un rôle plateforme uniquement à un utilisateur sans rôle actif plateforme ou organisationnel. Aucune attribution existante n’est révoquée ni remplacée implicitement. Orchestré par `AssignPlatformRoleUseCase`. `PlatformRoleGuard`-only.
          */
         post: operations["PlatformRoleAssignmentsController_create"];
         delete?: never;
@@ -2464,6 +3125,52 @@ export interface paths {
          * @description Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
          */
         patch: operations["AccountingCategoriesController_update"];
+        trace?: never;
+    };
+    "/v1/accounting/platform-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les catégories comptables toutes portées
+         * @description Liste les catégories système et organisationnelles. La portée organisation peut être filtrée par organizationId.
+         */
+        get: operations["PlatformAccountingCategoriesController_list"];
+        put?: never;
+        /**
+         * Créer une catégorie système
+         * @description La catégorie créée est partagée avec toutes les organisations. Les catégories organisationnelles se créent depuis leur espace comptable.
+         */
+        post: operations["PlatformAccountingCategoriesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounting/platform-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d’une catégorie comptable plateforme */
+        get: operations["PlatformAccountingCategoriesController_findById"];
+        put?: never;
+        post?: never;
+        /** Supprimer une catégorie organisationnelle */
+        delete: operations["PlatformAccountingCategoriesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Mettre à jour une catégorie comptable
+         * @description Seuls label et isActive sont modifiables.
+         */
+        patch: operations["PlatformAccountingCategoriesController_update"];
         trace?: never;
     };
     "/v1/accounting/entries": {
@@ -2801,6 +3508,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ledger/account-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les plans comptables de la plateforme */
+        get: operations["AccountPlansController_list"];
+        put?: never;
+        /** Créer un brouillon de plan comptable */
+        post: operations["AccountPlansController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/account-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter un plan comptable */
+        get: operations["AccountPlansController_findById"];
+        put?: never;
+        post?: never;
+        /** Supprimer un brouillon de plan comptable */
+        delete: operations["AccountPlansController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un brouillon de plan comptable
+         * @description Le code et la version sont immuables. Seuls le nom, le pays et la source sont modifiables.
+         */
+        patch: operations["AccountPlansController_update"];
+        trace?: never;
+    };
+    "/v1/ledger/account-plans/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Valider un plan comptable
+         * @description La validation exige une référence de source et un utilisateur différent du créateur.
+         */
+        post: operations["AccountPlansController_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/marketplace/{slug}/catalog-items": {
         parameters: {
             query?: never;
@@ -2893,6 +3660,78 @@ export interface paths {
         patch: operations["CatalogItemsController_update"];
         trace?: never;
     };
+    "/v1/marketplace/global-categories/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Arbre du référentiel global de catégories
+         * @description Retourne les racines et descendants du référentiel global. `includeInactive` vaut `false` par défaut; `maxDepth` est borné de 1 à 10. Réservé au rôle plateforme avec `platform.manage_references`.
+         */
+        get: operations["CategoriesController_findGlobalTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/marketplace/global-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les catégories globales
+         * @description Liste paginée du référentiel complet, indépendant des sélections d’organisation. `parentId`, `isActive`, `search`, `cursor` et `limit` sont optionnels. Sans `isActive`, les catégories inactives sont aussi retournées. Permission requise : `platform.manage_references`.
+         */
+        get: operations["CategoriesController_listGlobal"];
+        put?: never;
+        /**
+         * Créer une catégorie globale
+         * @description Ajoute une définition globale, sans organisation propriétaire. Le rôle plateforme et la permission `platform.manage_references` sont requis. `code` immuable après création. `parentId` optionnel (racine si absent). Une organisation ne peut sélectionner deux catégories de même code.
+         */
+        post: operations["CategoriesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/marketplace/global-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d’une catégorie globale
+         * @description Retourne une définition globale par UUID, y compris si elle est désactivée. Réservé au rôle plateforme avec `platform.manage_references`.
+         */
+        get: operations["CategoriesController_findGlobalById"];
+        put?: never;
+        post?: never;
+        /**
+         * Désactiver une catégorie (soft-disable)
+         * @description Désactive la définition globale (`is_active = false`). Cette route est réservée au rôle plateforme avec la permission `platform.manage_references`. Les articles et sous-catégories référencés restent en base (historique préservé). Pas de cascade. Réversible via `PATCH { isActive: true }`. Retourne la catégorie désactivée (200 OK avec body).
+         */
+        delete: operations["CategoriesController_softDisable"];
+        options?: never;
+        head?: never;
+        /**
+         * Mettre à jour une catégorie
+         * @description Modifie une définition globale. Patch partiel : `name`, `parentId`, `description`, `imageUrl`, `iconName`, `sortOrder`, `isActive`. `code` est IMMUABLE. `parentId` est validé contre les cycles (`wouldCreateCycle`) — cycle → 422 `categories.cycle_detected`. Body vide accepté (idempotent).
+         */
+        patch: operations["CategoriesController_update"];
+        trace?: never;
+    };
     "/v1/marketplace/categories/tree": {
         parameters: {
             query?: never;
@@ -2905,6 +3744,26 @@ export interface paths {
          * @description Retourne la hiérarchie des catégories en une seule requête (`WITH RECURSIVE`). Filtres : `includeInactive` (défaut `false`), `maxDepth` (1–10, défaut 5). Pas de pagination — arbre borné.
          */
         get: operations["CategoriesController_findTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/marketplace/categories/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les catégories globales disponibles à la sélection
+         * @description Retourne les définitions globales non sélectionnées par l’organisation courante. Une sous-catégorie n’est disponible que si son parent est sélectionné. `isActive` absent signifie actives seulement. Requiert `marketplace.read`.
+         */
+        get: operations["CategoriesController_listAvailable"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2927,18 +3786,10 @@ export interface paths {
         get: operations["CategoriesController_findById"];
         put?: never;
         post?: never;
-        /**
-         * Désactiver une catégorie (soft-disable)
-         * @description Désactive la catégorie (`is_active = false`). Les articles et sous-catégories référencés restent en base (historique préservé). Pas de cascade. Réversible via `PATCH { isActive: true }`. Retourne la catégorie désactivée (200 OK avec body).
-         */
-        delete: operations["CategoriesController_softDisable"];
+        delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Mettre à jour une catégorie
-         * @description Patch partiel : `name`, `parentId`, `description`, `imageUrl`, `iconName`, `sortOrder`, `isActive`. `code` est IMMUABLE. `parentId` est validé contre les cycles (`wouldCreateCycle`) — cycle → 422 `categories.cycle_detected`. Body vide accepté (idempotent).
-         */
-        patch: operations["CategoriesController_update"];
+        patch?: never;
         trace?: never;
     };
     "/v1/marketplace/categories": {
@@ -2954,67 +3805,52 @@ export interface paths {
          */
         get: operations["CategoriesController_list"];
         put?: never;
-        /**
-         * Créer une catégorie
-         * @description Ajoute une catégorie. `code` immuable après création (référence stable exports/webhooks). `parentId` optionnel (racine si absent). Unicité `(organization_id, code)` → 409 si doublon.
-         */
-        post: operations["CategoriesController_create"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/marketplace/attribute-definitions": {
+    "/v1/marketplace/categories/{id}/selection": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * Liste paginée des définitions d’attributs
-         * @description Retourne les définitions d’attributs de l’organisation courante avec filtres (`valueType`, `isActive`, `search`) et pagination keyset (sortOrder ASC, name ASC, id ASC). `isActive` absent retourne TOUTES les définitions (actives + désactivées).
+         * Sélectionner une catégorie globale pour l’organisation
+         * @description Ajoute la catégorie globale à la sélection de l’organisation courante. L’opération est idempotente sur l’état : si la catégorie est déjà sélectionnée, la réponse reste `201` avec la catégorie. Une sous-catégorie exige que son parent soit sélectionné. Requiert `marketplace.write`.
          */
+        post: operations["CategoriesController_select"];
+        /**
+         * Retirer une catégorie de la sélection de l’organisation
+         * @description Supprime l’association entre la catégorie globale et l’organisation courante. La réponse est `204` sans corps. L’opération n’est pas idempotente au niveau HTTP : une sélection absente renvoie `404`. Le retrait est refusé si des enfants restent sélectionnés ou si un article référence encore la catégorie. Requiert `marketplace.write`.
+         */
+        delete: operations["CategoriesController_deselect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/marketplace/product-types/{code}/attribute-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les définitions actives d’un type de produit */
         get: operations["AttributesController_listDefinitions"];
         put?: never;
-        /**
-         * Créer une définition d’attribut
-         * @description Ajoute une définition d’attribut. `code` et `valueType` immuables après création. `possibleValues` obligatoire pour select/multiselect, interdit sinon (Zod `.refine()`).
-         */
-        post: operations["AttributesController_createDefinition"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/v1/marketplace/attribute-definitions/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Détail d’une définition d’attribut
-         * @description Retourne la définition identifiée par `:id`. Inclut les définitions désactivées (audit / réactivation).
-         */
-        get: operations["AttributesController_findDefinitionById"];
-        put?: never;
-        post?: never;
-        /**
-         * Désactiver une définition d’attribut (soft-disable)
-         * @description Désactive la définition (`is_active = false`). Les valeurs d’attributs existantes restent en base (factures historiques). Réversible via `PATCH { isActive: true }`.
-         */
-        delete: operations["AttributesController_softDisableDefinition"];
-        options?: never;
-        head?: never;
-        /**
-         * Mettre à jour une définition d’attribut
-         * @description Patch partiel : `name`, `possibleValues`, `isRequired`, `sortOrder`, `isActive`. `code` et `valueType` sont IMMUABLES. `possibleValues` est validé contre le `valueType` (SELECT interne) — mismatch → 422. Body vide accepté (idempotent).
-         */
-        patch: operations["AttributesController_updateDefinition"];
         trace?: never;
     };
     "/v1/marketplace/catalog-items/{itemId}/attributes": {
@@ -3025,8 +3861,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Lister les valeurs d’attributs assignées à un article
-         * @description Retourne les valeurs d’attributs assignées à l’article `catalogItemId` (UUIDs bruts, pas de noms — JOIN client via `GET /attribute-definitions`). Liste vide si aucune valeur assignée, PAS 404.
+         * Lister les valeurs d'attributs d'un article
+         * @description Retourne les valeurs enregistrées pour l'article de l'organisation courante. Les définitions associées sont globales au type de produit.
          */
         get: operations["AttributesController_listValuesForItem"];
         put?: never;
@@ -3046,16 +3882,94 @@ export interface paths {
         };
         get?: never;
         /**
-         * Upsert une valeur d’attribut sur un article
-         * @description Crée ou remplace la valeur d’attribut `definitionId` sur l’article `itemId`. PUT = idempotent (2ᵉ appel identique = 200 sans modification). La forme de `value` est validée contre le `valueType` de la définition (SELECT interne, mismatch → 422).
+         * Enregistrer la valeur d'un attribut d'article
+         * @description Vérifie que la définition appartient au type de produit de l'article et que la valeur respecte son type et ses valeurs possibles.
          */
         put: operations["AttributesController_upsertValue"];
         post?: never;
-        /**
-         * Supprimer une valeur d’attribut d’un article
-         * @description Supprime la valeur d’attribut `definitionId` sur l’article `itemId`. 404 strict si la valeur n’existe pas. 204 sans body en cas de succès.
-         */
+        /** Supprimer la valeur d'un attribut d'article */
         delete: operations["AttributesController_deleteValue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les définitions d’attributs d’un scope produit */
+        get: operations["PlatformProductTypeAttributeDefinitionsController_list"];
+        put?: never;
+        /**
+         * Créer une définition globale pour un scope produit
+         * @description Les définitions sont réutilisées par tous les types du scope.
+         */
+        post: operations["PlatformProductTypeAttributeDefinitionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d’une définition globale */
+        get: operations["PlatformProductTypeAttributeDefinitionsController_findById"];
+        put?: never;
+        post?: never;
+        /** Désactiver une définition globale */
+        delete: operations["PlatformProductTypeAttributeDefinitionsController_disable"];
+        options?: never;
+        head?: never;
+        /** Modifier une définition globale */
+        patch: operations["PlatformProductTypeAttributeDefinitionsController_update"];
+        trace?: never;
+    };
+    "/v1/platform/marketplace/product-types/{code}/attribute-definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les définitions associées à un type de produit */
+        get: operations["PlatformProductTypeAttributeLinksController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Associer ou configurer une définition pour un type produit
+         * @description La définition doit être active et appartenir au même scope produit.
+         */
+        put: operations["PlatformProductTypeAttributeLinksController_set"];
+        post?: never;
+        /**
+         * Détacher une définition d’un type de produit
+         * @description Les valeurs déjà enregistrées sur les articles ne sont pas supprimées.
+         */
+        delete: operations["PlatformProductTypeAttributeLinksController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3162,11 +4076,15 @@ export interface paths {
         };
         /**
          * Lister les types de produits (référentiel global)
-         * @description Retourne les types de produits disponibles (28 rows stables, seed migration 0018). Pagination simple `limit` + `offset`. Tri déterministe `(sort_order ASC, code ASC)`. `isActive` absent → actifs seulement (default applicatif). Aucune authentification requise.
+         * @description Retourne les types de produits disponibles du référentiel global. Pagination simple `limit` + `offset`. Tri déterministe `(sort_order ASC, code ASC)`. `isActive` absent → actifs seulement (default applicatif). Aucune authentification requise.
          */
         get: operations["ProductTypesController_list"];
         put?: never;
-        post?: never;
+        /**
+         * Créer un type de produit global
+         * @description Crée un type dans le référentiel partagé. Réservé aux administrateurs plateforme avec la permission `platform.manage_marketplace`.
+         */
+        post: operations["ProductTypesController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3187,10 +4105,18 @@ export interface paths {
         get: operations["ProductTypesController_findByCode"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Désactiver un type de produit global
+         * @description Désactivation logique pour préserver les références existantes. Un PATCH avec `isActive: true` réactive le type.
+         */
+        delete: operations["ProductTypesController_softDisable"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Modifier un type de produit global
+         * @description Met à jour les champs fournis. Le code est immuable; un changement de scope retire les associations d’attributs de l’ancien scope.
+         */
+        patch: operations["ProductTypesController_update"];
         trace?: never;
     };
     "/v1/marketplace/suggestions/suggest": {
@@ -3361,6 +4287,11 @@ export interface components {
              * @description Adresse e-mail de l’utilisateur. `null` si le compte a été créé uniquement avec un numéro de téléphone.
              */
             email: string | null;
+            /**
+             * Format: uri
+             * @description URL de l’avatar de l’utilisateur. `null` si aucun avatar n’a été défini.
+             */
+            avatarUrl: string | null;
             /**
              * Format: date-time
              * @description Date et heure de vérification de l’adresse e-mail (UTC). `null` si aucune adresse e-mail n’a été vérifiée.
@@ -4183,6 +5114,28 @@ export interface components {
              */
             locale?: string;
         };
+        JoinOrganizationResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation associée à la session courante.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description UUID de la fiche client liée au compte.
+             */
+            businessPartyId: string;
+            /**
+             * @description Indique si le compte est associé comme client.
+             * @example true
+             */
+            isCustomer: boolean;
+            /**
+             * @description Vrai si le compte était déjà associé à cette organisation.
+             * @example false
+             */
+            alreadyJoined: boolean;
+        };
         ChangePasswordRequest: {
             /**
              * @description Mot de passe actuel. **Requis** si le compte a déjà un mot de passe (mode CHANGE). **Omettre** pour définir un mot de passe sur un compte OAuth-only (mode SET).
@@ -4280,7 +5233,7 @@ export interface components {
              * @description UUID de l’organisation à associer à la session courante, ou null pour désassocier toute organisation.
              * @example 11111111-1111-4111-8111-111111111111
              */
-            organizationId: Record<string, never> | null;
+            organizationId: string | null;
         };
         RevokeSessionRequest: {
             /**
@@ -4448,6 +5401,11 @@ export interface components {
              * @example Téléphone perso
              */
             label?: string | null;
+            /**
+             * @description User-Agent de la session la plus récemment active sur cet appareil. Valeur indicative fournie par le navigateur, sans valeur d’authentification.
+             * @example Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36
+             */
+            userAgent: string | null;
             /**
              * @description Version de l’application cliente. `null` si non fournie.
              * @example 1.4.2
@@ -4674,6 +5632,199 @@ export interface components {
              * @example false
              */
             endSession: boolean;
+        };
+        PlatformOrganizationRoleResponse: {
+            /** @description Code métier du rôle attribué. */
+            roleCode: string;
+            /** @description Libellé du rôle dans le catalogue. */
+            roleLabel: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation concernée.
+             */
+            organizationId: string;
+            /** @description Nom d’affichage de l’organisation. */
+            organizationName: string;
+        };
+        PlatformUserListItemResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example Amina Fotso */
+            fullName: string;
+            /**
+             * Format: email
+             * @description Adresse e-mail de l’utilisateur. `null` si le compte a été créé uniquement avec un numéro de téléphone.
+             */
+            email: string | null;
+            /**
+             * Format: uri
+             * @description URL de l’avatar de l’utilisateur. `null` si aucun avatar n’a été défini.
+             */
+            avatarUrl: string | null;
+            /**
+             * Format: date-time
+             * @description Date et heure de vérification de l’adresse e-mail (UTC). `null` si aucune adresse e-mail n’a été vérifiée.
+             */
+            emailVerifiedAt: string | null;
+            /**
+             * @description Numéro de téléphone de l’utilisateur au format E.164. `null` si le compte a été créé uniquement avec une adresse e-mail.
+             * @example +237655000000
+             */
+            phoneE164: string | null;
+            /**
+             * Format: date-time
+             * @description Date et heure de vérification du numéro de téléphone (UTC). `null` si aucun numéro n’a été vérifié.
+             */
+            phoneVerifiedAt: string | null;
+            /** @enum {string} */
+            status: "pending_verification" | "active" | "locked" | "disabled" | "anonymized";
+            /** @example fr */
+            locale: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de la dernière connexion réussie (UTC). `null` si l’utilisateur ne s’est jamais connecté.
+             */
+            lastLoginAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de l’anonymisation RGPD (UTC). `null` tant que le compte n’a pas été anonymisé.
+             */
+            anonymizedAt: string | null;
+            /** @description Codes des rôles globaux actuellement attribués au compte. */
+            platformRoles: ("platform_admin" | "rules_validator" | "support_agent")[];
+            /** @description Rôles actuellement accordés par les grants effectifs des organisations auxquelles le compte appartient. */
+            organizationRoles: components["schemas"]["PlatformOrganizationRoleResponse"][];
+        };
+        PlatformUserDetailResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example Amina Fotso */
+            fullName: string;
+            /**
+             * Format: email
+             * @description Adresse e-mail de l’utilisateur. `null` si le compte a été créé uniquement avec un numéro de téléphone.
+             */
+            email: string | null;
+            /**
+             * Format: uri
+             * @description URL de l’avatar de l’utilisateur. `null` si aucun avatar n’a été défini.
+             */
+            avatarUrl: string | null;
+            /**
+             * Format: date-time
+             * @description Date et heure de vérification de l’adresse e-mail (UTC). `null` si aucune adresse e-mail n’a été vérifiée.
+             */
+            emailVerifiedAt: string | null;
+            /**
+             * @description Numéro de téléphone de l’utilisateur au format E.164. `null` si le compte a été créé uniquement avec une adresse e-mail.
+             * @example +237655000000
+             */
+            phoneE164: string | null;
+            /**
+             * Format: date-time
+             * @description Date et heure de vérification du numéro de téléphone (UTC). `null` si aucun numéro n’a été vérifié.
+             */
+            phoneVerifiedAt: string | null;
+            /** @enum {string} */
+            status: "pending_verification" | "active" | "locked" | "disabled" | "anonymized";
+            /** @example fr */
+            locale: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de la dernière connexion réussie (UTC). `null` si l’utilisateur ne s’est jamais connecté.
+             */
+            lastLoginAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de l’anonymisation RGPD (UTC). `null` tant que le compte n’a pas été anonymisé.
+             */
+            anonymizedAt: string | null;
+            /** @description Codes des rôles globaux actuellement attribués au compte. */
+            platformRoles: ("platform_admin" | "rules_validator" | "support_agent")[];
+            /** @description Rôles actuellement accordés par les grants effectifs des organisations auxquelles le compte appartient. */
+            organizationRoles: components["schemas"]["PlatformOrganizationRoleResponse"][];
+        };
+        UserRolePermissionResponse: {
+            /** @description Code stable de la permission. */
+            code: string;
+            /** @description Description lisible du droit accordé. */
+            description: string;
+        };
+        UserRolePermissionAssignmentResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l’attribution de rôle.
+             */
+            assignmentId: string;
+            /**
+             * @description Origine de l’attribution.
+             * @enum {string}
+             */
+            source: "platform" | "organization";
+            /**
+             * Format: uuid
+             * @description UUID du rôle attribué.
+             */
+            roleId: string;
+            /** @description Code métier du rôle attribué. */
+            roleCode: string;
+            /** @description Libellé du rôle attribué. */
+            roleLabel: string;
+            /**
+             * Format: uuid
+             * @description UUID du membership concerné; `null` pour une attribution plateforme.
+             */
+            membershipId: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation concernée; `null` pour une attribution plateforme.
+             */
+            organizationId: string | null;
+            /** @description Nom de l’organisation concernée; `null` pour une attribution plateforme. */
+            organizationName: string | null;
+            /** @description Motif d’attribution plateforme; `null` pour un grant d’organisation. */
+            reason: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de la personne ayant accordé le rôle.
+             */
+            grantedBy: string;
+            /** @description Nom affiché de la personne ayant accordé le rôle. */
+            grantedByFullName: string;
+            /**
+             * Format: date-time
+             * @description Date et heure d’attribution (UTC).
+             */
+            grantedAt: string;
+            /**
+             * Format: date
+             * @description Début de période du grant, `null` si sans limite.
+             */
+            periodFrom: string | null;
+            /**
+             * Format: date
+             * @description Fin de période du grant, `null` si sans limite.
+             */
+            periodTo: string | null;
+            /**
+             * Format: date-time
+             * @description Expiration du grant, `null` si sans limite.
+             */
+            validUntil: string | null;
+            /** @description Permissions héritées du rôle, avec leurs descriptions. */
+            permissions: components["schemas"]["UserRolePermissionResponse"][];
+        };
+        PlatformUserPermissionsResponse: {
+            /** @description Attributions de rôle effectives et permissions associées. */
+            items: components["schemas"]["UserRolePermissionAssignmentResponse"][];
         };
         ChangeUserStatusRequest: {
             /**
@@ -5375,6 +6526,12 @@ export interface components {
              * @example Acme Distribution
              */
             displayName: string;
+            /** @description Dénomination légale, uniquement pour une personne morale. Toujours `null` pour une personne physique. */
+            legalName?: string | null;
+            /** @description Nom commercial, si renseigné. */
+            tradeName?: string | null;
+            /** @description Secteur d'activité déclaré, si renseigné. */
+            sector?: string | null;
             /**
              * Format: uri
              * @description URL publique Supabase Storage du logo.
@@ -5385,6 +6542,18 @@ export interface components {
              * @description URL publique Supabase Storage de l'image de couverture.
              */
             coverUrl?: string | null;
+            /** @description Ville de l'organisation, si renseignée. */
+            city?: string | null;
+            /**
+             * @description Nom français du pays de rattachement.
+             * @example Cameroun
+             */
+            countryNameFr: string;
+            /**
+             * @description Nom anglais du pays de rattachement.
+             * @example Cameroon
+             */
+            countryNameEn: string;
             /**
              * @description Thème JSONB de personnalisation CSS.
              * @example {}
@@ -6170,6 +7339,102 @@ export interface components {
              */
             note?: string;
         };
+        RoleResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du rôle (clé primaire).
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * @description Code unique au format snake_case (`[a-z_]+`). Immuable après création. Ex. `org_owner`, `org_admin`, `accountant` pour les rôles système, ou `custom_billing_viewer` pour un rôle custom.
+             * @example org_admin
+             */
+            code: string;
+            /**
+             * @description Libellé lisible (affiché dans l’UI). 2–120 caractères.
+             * @example Administrateur de l’organisation
+             */
+            label: string;
+            /**
+             * @description Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.
+             * @example organization
+             * @enum {string}
+             */
+            scopeKind: "organization" | "platform";
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire (rôle custom uniquement). `null` pour un rôle système (modèle GUC disponible à toutes les organisations).
+             * @example 11111111-1111-4111-8111-111111111111
+             */
+            organizationId?: string | null;
+            /**
+             * @description Vrai si le rôle est un modèle système (seedé ou ajouté par un administrateur plateforme). Son identité est immuable et il ne peut pas être supprimé; son libellé et ses permissions restent gérables.
+             * @example false
+             */
+            isSystem: boolean;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            createdAt: string;
+        };
+        ListRolesResponseDto: {
+            /** @description Liste des rôles de la page courante. */
+            items: components["schemas"]["RoleResponse"][];
+            /**
+             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).
+             * @example eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
+             */
+            nextCursor?: string | null;
+        };
+        CreateOrganizationRoleRequest: {
+            /**
+             * @description Code du rôle personnalisé, en snake_case.
+             * @example billing_viewer
+             */
+            code: string;
+            /**
+             * @description Libellé affiché du rôle.
+             * @example Lecteur de facturation
+             */
+            label: string;
+        };
+        RolePermissionsResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID du rôle dont les permissions sont listées.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            roleId: string;
+            /**
+             * @description Codes de permission assignés au rôle, **triés alphabétiquement**. Tableau vide si le rôle ne porte aucune permission (rôle « coquille » — pas d’erreur, juste vide).
+             * @example [
+             *       "accounting.read",
+             *       "members.manage",
+             *       "organization.read"
+             *     ]
+             */
+            permissionCodes: string[];
+        };
+        SetRolePermissionsRequest: {
+            /**
+             * @description Liste COMPLÈTE des codes de permission à assigner au rôle (remplace l’existant). Tableau vide = retire toutes les permissions du rôle. Chaque code DOIT exister dans le catalogue (`permissions.code`).
+             * @example [
+             *       "organization.read",
+             *       "members.manage"
+             *     ]
+             */
+            permissionCodes: string[];
+        };
+        UpdateRoleRequest: {
+            /**
+             * @description Nouveau libellé (2 à 120 caractères). Seul champ modifiable — `code`, `scopeKind`, `organizationId`, `isSystem` sont immuables.
+             * @example Administrateur principal
+             */
+            label?: string;
+        };
         PreviewInvitationResponseDto: {
             /**
              * Format: uuid
@@ -6543,14 +7808,243 @@ export interface components {
             /** @description Activité récente de toutes les organisations accessibles où l'utilisateur possède `audit.read`, sans restriction aux actions effectuées par le compte courant. */
             recentActivity: components["schemas"]["MyOrganizationActivityEventDto"][];
         };
-        ListOrganizationsResponseDto: {
-            /** @description Liste des organisations de la page courante. */
-            items: components["schemas"]["OrganizationResponse"][];
+        PlatformOrganizationResponseDto: {
             /**
-             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page.
-             * @example eyJjcmVhdGVkQXQiOiIyMDI2LTAzLTE1VDEwOjMwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
+             * Format: uuid
+             * @description UUID de l'organisation (clé primaire).
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
              */
-            nextCursor?: string | null;
+            id: string;
+            /**
+             * @description Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
+             * @example legal_entity
+             * @enum {string}
+             */
+            kind: "individual" | "legal_entity";
+            /**
+             * @description Dénomination légale. Pour `kind=individual`, c'est le nom de la personne (donnée personnelle). 2 à 250 caractères.
+             * @example Acme SARL
+             */
+            legalName: string;
+            /**
+             * @description Nom commercial (enseigne). Optionnel — `null` si non renseigné. 1 à 250 caractères.
+             * @example Acme Distribution
+             */
+            tradeName?: string | null;
+            /**
+             * @description Secteurs d'activité sélectionnés.
+             * @example Agroalimentaire
+             */
+            sector?: string | null;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2. **Immuable après création.** Détermine la devise par défaut et les obligations fiscales.
+             * @example CM
+             */
+            countryCode: string;
+            /**
+             * @description Région administrative (texte libre ≤ 120 chars).
+             * @example Centre
+             */
+            region?: string | null;
+            /**
+             * @description Ville (donnée personnelle si `kind=individual`). ≤ 120 chars.
+             * @example Yaoundé
+             */
+            city?: string | null;
+            /**
+             * @description Adresse postale complète. ≤ 500 chars. Donnée personnelle.
+             * @example 12 rue de la Réunification, Bastos
+             */
+            address?: string | null;
+            /**
+             * @description Devise de référence (code ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est autorisée (D-019).
+             * @example XAF
+             */
+            baseCurrency: string;
+            /**
+             * @description Statut de vérification du profil fiscal. Les transitions sont contrôlées par `state_transitions` (trigger DB).
+             * @example verified
+             * @enum {string}
+             */
+            verificationStatus: "to_complete" | "in_verification" | "verified" | "to_correct" | "suspended";
+            /**
+             * Format: date-time
+             * @description Date de la dernière vérification réussie. `null` si jamais vérifié.
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            verifiedAt?: string | null;
+            /**
+             * @description Si `true`, toute déclaration exige l'approbation d'une personne différente du préparateur (principe des quatre yeux).
+             * @example false
+             */
+            requireDeclarationReview: boolean;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur ayant créé l'organisation. Jamais exposé en écriture.
+             */
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de la dernière modification (UTC).
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Date de fermeture logique de l'organisation. `null` si active.
+             */
+            closedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur ayant fermé l’organisation.
+             */
+            closedBy?: string | null;
+            /** @description Motif de la fermeture (3–500 chars). `null` si active. */
+            closedReason?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'administration fiscale compétente (DGI, etc.).
+             */
+            taxAuthorityId?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si `taxAuthorityId` l'est aussi.
+             */
+            taxCentreId?: string | null;
+            /**
+             * @description Mois de début de l'exercice fiscal (1 = janvier, 12 = décembre).
+             * @example 1
+             */
+            fiscalYearStartMonth: number;
+            /**
+             * Format: uuid
+             * @description UUID du plan comptable de l'organisation. `null` tant qu'aucun plan validé n'a été assigné.
+             */
+            accountPlanId?: string | null;
+            /**
+             * @description Version de la ligne, incrémentée à chaque modification (trigger DB). Utilisable côté frontend pour détecter une édition concurrente.
+             * @example 3
+             */
+            rowVersion: number;
+            /**
+             * @description Slug URL-safe unique (marketplace + sous-domaines). Requis si `isMarketplacePublic = true`.
+             * @example acme-cm
+             */
+            slug?: string | null;
+            /**
+             * Format: uri
+             * @description URL publique Supabase Storage du logo. Affiché dans la marketplace et les pages de connexion personnalisées.
+             */
+            logoUrl?: string | null;
+            /**
+             * Format: uri
+             * @description URL publique Supabase Storage de l'image de couverture (bannière marketplace + page de connexion).
+             */
+            coverUrl?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du site officiel de l'organisation.
+             */
+            websiteUrl?: string | null;
+            /**
+             * Format: email
+             * @description Email de contact public de l'organisation (commercial, pas personnel au sens RGPD sauf si `kind=individual`).
+             */
+            contactEmail?: string | null;
+            /**
+             * @description Téléphone de contact public (E.164).
+             * @example +237655000000
+             */
+            contactPhone?: string | null;
+            /**
+             * @description Accroche marketing (max 200 caractères).
+             * @example Leader agroalimentaire au Cameroun depuis 2008.
+             */
+            shortDescription?: string | null;
+            /** @description Description longue (markdown) affichée sur la page marketplace. */
+            longDescription?: string | null;
+            /**
+             * @description Texte d'accroche affiché sur les pages de connexion personnalisées.
+             * @example Bienvenue chez Acme — connectez-vous à votre espace.
+             */
+            loginHeroText?: string | null;
+            /**
+             * Format: uri
+             * @description URL publique Supabase Storage de l'image de fond des pages de connexion/inscription.
+             */
+            loginBackgroundUrl?: string | null;
+            /**
+             * @description Thème JSONB des pages de connexion : couleurs, police, radius. Objet vide `{}` = branding neutre.
+             * @example {
+             *       "primaryColor": "#2563eb",
+             *       "fontFamily": "inter"
+             *     }
+             */
+            theme: components["schemas"]["ThemeRequest"];
+            /**
+             * @description Vrai si l'organisation est visible dans la marketplace publique.
+             * @example false
+             */
+            isMarketplacePublic: boolean;
+            /**
+             * @description Vrai si l'organisation est mise en avant dans la marketplace.
+             * @example false
+             */
+            isFeatured: boolean;
+            /**
+             * @description Ordre d'affichage dans la marketplace (petites valeurs d'abord).
+             * @example 100
+             */
+            sortOrder: number;
+            /**
+             * Format: date-time
+             * @description Date de première publication dans la marketplace. Maintenue automatiquement par le trigger `organizations_marketplace_publish_guard`.
+             */
+            marketplacePublishedAt?: string | null;
+            createdByName: string | null;
+            /** Format: uri */
+            createdByAvatarUrl: string | null;
+            closedByName: string | null;
+            /** Format: uri */
+            closedByAvatarUrl: string | null;
+            taxAuthorityName: string | null;
+            taxAuthorityCode: string | null;
+            /** Format: uri */
+            taxAuthorityLogoUrl: string | null;
+            /** Format: uri */
+            taxAuthorityWebsiteUrl: string | null;
+            taxCentreName: string | null;
+            taxCentreCode: string | null;
+            accountPlanName: string | null;
+            accountPlanCode: string | null;
+            accountPlanVersion: string | null;
+        };
+        PlatformListOrganizationsResponseDto: {
+            items: components["schemas"]["PlatformOrganizationResponseDto"][];
+            nextCursor: string | null;
+        };
+        PlatformOrganizationOptionResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation.
+             */
+            id: string;
+            /** @description Dénomination légale de l’organisation. */
+            legalName: string;
+            /** @description Enseigne de l’organisation, si elle est renseignée. */
+            tradeName?: Record<string, never> | null;
+        };
+        PlatformListOrganizationOptionsResponseDto: {
+            /** @description Organisations actives correspondantes à la recherche. */
+            items: components["schemas"]["PlatformOrganizationOptionResponseDto"][];
+            /** @description Curseur keyset de la page suivante, ou null. */
+            nextCursor: string | null;
         };
         UpdateFeatureRequest: {
             /**
@@ -6570,6 +8064,444 @@ export interface components {
              * @example Contenu illicite signalé — décision de modération
              */
             reason: string;
+        };
+        PlatformVerificationResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de la ligne de vérification.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation concernée.
+             */
+            organizationId: string;
+            /**
+             * @description Type de contrôle effectué.
+             * @example niu
+             * @enum {string}
+             */
+            checkType: "niu" | "identity" | "activity";
+            /**
+             * @description Résultat du contrôle.
+             * @example verified
+             * @enum {string}
+             */
+            result: "pending" | "verified" | "failed" | "unavailable";
+            /**
+             * @description Origine du contrôle. `integration` = appel API, `manual_review` = revue humaine (checkedBy non null dans ce cas).
+             * @example manual_review
+             * @enum {string}
+             */
+            source: "manual_review" | "integration";
+            /** @description Référence externe attribuée par l'administration ou le fournisseur (numéro de dossier, ID d'accusé). */
+            externalReference?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant effectué le contrôle (null pour `integration`). Posé automatiquement par le use-case à partir de `ctx.userId`.
+             */
+            checkedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Date et heure du contrôle (UTC).
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            checkedAt: string;
+            /**
+             * @description Détails structurés (JSONB) — champs utiles au support uniquement (`provider`, `httpStatus`, `errorCode`).
+             * @example {
+             *       "provider": "cm_dgi_atom",
+             *       "httpStatus": 200
+             *     }
+             */
+            details: Record<string, never>;
+            /** @description Nom légal ou commercial de l'organisation propriétaire, selon disponibilité. */
+            organizationName: string;
+        };
+        PlatformListVerificationsResponseDto: {
+            /** @description Vérifications de la page courante, avec contexte organisation. */
+            items: components["schemas"]["PlatformVerificationResponse"][];
+            /** @description Curseur keyset opaque de la page suivante, ou null. */
+            nextCursor: string | null;
+        };
+        PlatformIdentifierResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'identifiant.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * @description Code du schéma d'identifiant (FK vers `identifier_schemes.code`). Exemples : `cm_niu`, `cm_rccm`, `ga_niu`.
+             * @example cm_niu
+             */
+            schemeCode: string;
+            /**
+             * @description Valeur de l'identifiant (MAJUSCULES, 3–40 chars). Format contrôlé par `IDENTIFIER_VALUE_REGEX`.
+             * @example P123456789012A
+             */
+            value: string;
+            /**
+             * @description Résultat de la dernière vérification. `verified` ⟺ `verifiedAt` + `verificationSource` non null.
+             * @example verified
+             * @enum {string}
+             */
+            verificationResult: "pending" | "verified" | "failed" | "unavailable";
+            /**
+             * @description Origine du résultat : revue manuelle ou intégration API.
+             * @example manual_review
+             * @enum {string|null}
+             */
+            verificationSource?: "manual_review" | "integration" | null;
+            /**
+             * Format: date-time
+             * @description Date de la vérification (non null ssi `verificationResult = verified`).
+             * @example 2026-03-15T10:30:00.000Z
+             */
+            verifiedAt?: string | null;
+            /**
+             * @description Vrai si c'est l'identifiant principal pour son schéma. Un seul par (organisation, schéma).
+             * @example false
+             */
+            isPrimary: boolean;
+            /**
+             * @description Vrai tant que l'organisation propriétaire n'est pas clôturée. Positionné par le trigger `organizations_close_identifiers`.
+             * @example true
+             */
+            active: boolean;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            createdAt: string;
+            /** @description Nom légal ou commercial de l'organisation propriétaire. */
+            organizationName: string;
+        };
+        PlatformListIdentifiersResponseDto: {
+            /** @description Identifiants de la page courante, avec contexte organisation. */
+            items: components["schemas"]["PlatformIdentifierResponse"][];
+            /** @description Curseur keyset opaque de la page suivante, ou null. */
+            nextCursor: string | null;
+        };
+        PlatformMembershipRoleResponse: {
+            /** @description Code du rôle attribué. */
+            roleCode: string;
+            /** @description Libellé du rôle attribué. */
+            roleLabel: string;
+        };
+        PlatformMembershipResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du membership.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur membre.
+             */
+            userId: string;
+            /**
+             * @description Statut du membership.
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "suspended" | "revoked";
+            /**
+             * Format: date-time
+             * @description Date d'adhésion (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            joinedAt: string;
+            /**
+             * Format: date-time
+             * @description Date de révocation (non null ssi `status = revoked`).
+             */
+            revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant révoqué (non null ssi `status = revoked`).
+             */
+            revokedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Date et heure de création de la ligne (UTC).
+             */
+            createdAt: string;
+            /** @description Nom légal ou commercial de l'organisation propriétaire. */
+            organizationName: string;
+            /** @description Autre nom connu de l'organisation, lorsqu'il diffère du nom affiché. */
+            organizationSecondaryName?: string | null;
+            /** @description URL du logo de l'organisation. */
+            organizationLogoUrl?: string | null;
+            /** @description Rôles actuellement effectifs pour ce membre dans l'organisation. */
+            organizationRoles: components["schemas"]["PlatformMembershipRoleResponse"][];
+            /** @description Nom complet du membre, résolu côté serveur. */
+            userFullName?: string | null;
+            /** @description Avatar du membre, résolu côté serveur. */
+            userAvatarUrl?: string | null;
+            /** @description Adresse e-mail du membre, résolue côté serveur. */
+            userEmail?: string | null;
+            /** @description Nom complet de l’utilisateur ayant révoqué le membership. */
+            revokerFullName?: string | null;
+            /** @description Avatar de l’utilisateur ayant révoqué le membership. */
+            revokerAvatarUrl?: string | null;
+        };
+        PlatformListMembershipsResponseDto: {
+            /** @description Memberships de la page courante, avec contexte organisation. */
+            items: components["schemas"]["PlatformMembershipResponse"][];
+            /** @description Curseur keyset opaque de la page suivante, ou null. */
+            nextCursor: string | null;
+        };
+        PlatformInvitationResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'invitation.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation émettrice.
+             */
+            organizationId: string;
+            /**
+             * @description Nature de l'invitation. Détermine ce qui est créé à l'acceptation : `staff` → membership + grant, `customer`/`supplier` → business_party.
+             * @example staff
+             * @enum {string}
+             */
+            invitationKind: "staff" | "customer" | "supplier";
+            /**
+             * Format: email
+             * @description Email invité (normalisé minuscules). `null` si invitation par téléphone.
+             * @example amina@example.cm
+             */
+            inviteeEmail?: string | null;
+            /**
+             * @description Téléphone invité (E.164). `null` si invitation par email.
+             * @example +237655000000
+             */
+            inviteePhone?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID du rôle cible (FK `roles.id`). Non null ssi `invitationKind = staff`.
+             */
+            roleId?: string | null;
+            /**
+             * @description Code du rôle (joint depuis `roles.code`). `null` pour customer/supplier.
+             * @example accountant
+             */
+            roleCode?: string | null;
+            /**
+             * Format: date
+             * @description Début de la période comptable accessible (uniquement pour les invitations staff). `null` = pas de limite.
+             * @example 2026-01-01
+             */
+            periodFrom?: string | null;
+            /**
+             * Format: date
+             * @description Fin de la période comptable accessible. `null` = pas de limite.
+             * @example 2026-12-31
+             */
+            periodTo?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur qui a créé l'invitation.
+             */
+            invitedBy: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de création (UTC).
+             * @example 2026-06-01T10:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Date d'expiration du jeton. Après cette date, `status = expired` et le jeton ne peut plus être accepté.
+             * @example 2026-06-08T10:00:00.000Z
+             */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description Date d'acceptation (non null ssi invitation consommée).
+             */
+            acceptedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'utilisateur qui a accepté (non null ssi acceptée).
+             */
+            acceptedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Date de révocation (non null ssi révoquée).
+             */
+            revokedAt?: string | null;
+            /** @description Nom légal ou commercial de l'organisation propriétaire. */
+            organizationName: string;
+            /**
+             * @description Statut calculé à la lecture depuis accepted_at, revoked_at et expires_at.
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "revoked" | "expired";
+        };
+        PlatformListInvitationsResponseDto: {
+            /** @description Invitations de la page courante, sans hash de jeton. */
+            items: components["schemas"]["PlatformInvitationResponse"][];
+            /** @description Curseur keyset opaque de la page suivante, ou null. */
+            nextCursor: string | null;
+        };
+        PlatformFiscalYearResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'exercice fiscal.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * @description Libellé libre (1–40 chars). Exemples : "2026", "Exercice 2026-2027".
+             * @example 2026
+             */
+            label: string;
+            /**
+             * @description Période de l'exercice (`to` **exclusif**). Exemple : `{ from: '2026-01-01', to: '2027-01-01' }` couvre l'année 2026.
+             * @example {
+             *       "from": "2026-01-01",
+             *       "to": "2027-01-01"
+             *     }
+             */
+            period: Record<string, never>;
+            /**
+             * @description Statut de l'exercice (`closed` est terminal).
+             * @example open
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Format: date-time
+             * @description Date de clôture (non null ssi `status = closed`).
+             * @example 2026-12-31T23:59:59.000Z
+             */
+            closedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant clôturé (non null ssi `status = closed`).
+             */
+            closedBy?: string | null;
+            /** @description Nom légal ou commercial de l'organisation propriétaire. */
+            organizationName: string;
+        };
+        PlatformListFiscalYearsResponseDto: {
+            /** @description Exercices fiscaux de la page courante, avec contexte organisation. */
+            items: components["schemas"]["PlatformFiscalYearResponse"][];
+            /** @description Curseur keyset opaque de la page suivante, ou null. */
+            nextCursor: string | null;
+        };
+        PlatformGrantMembershipReference: {
+            /** Format: uuid */
+            userId: string;
+            userFullName: string | null;
+            /** Format: email */
+            userEmail: string | null;
+            /** Format: uri */
+            userAvatarUrl: string | null;
+        };
+        PlatformGrantRoleReference: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            label: string;
+            /** @enum {string} */
+            scopeKind: "organization" | "platform";
+            isSystem: boolean;
+        };
+        PlatformGrantActorReference: {
+            fullName: string | null;
+            /** Format: email */
+            email: string | null;
+            /** Format: uri */
+            avatarUrl: string | null;
+        };
+        PlatformAccessGrantResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du grant.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID du membership auquel le grant est rattaché.
+             */
+            membershipId: string;
+            /**
+             * Format: uuid
+             * @description UUID du rôle attribué.
+             */
+            roleId: string;
+            /**
+             * @description Statut du grant (terminal = `revoked`).
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "revoked";
+            /**
+             * Format: date
+             * @description Début de la période comptable accessible. `null` = pas de limite.
+             * @example 2026-01-01
+             */
+            periodFrom?: string | null;
+            /**
+             * Format: date
+             * @description Fin de la période comptable accessible. `null` = pas de limite.
+             * @example 2026-12-31
+             */
+            periodTo?: string | null;
+            /**
+             * Format: date-time
+             * @description Date d'expiration de l'accès (indépendante de la période de données). `null` = jusqu'à révocation.
+             */
+            validUntil?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant accordé le grant.
+             */
+            grantedBy: string;
+            /**
+             * Format: date-time
+             * @description Date d'octroi (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            grantedAt: string;
+            /**
+             * Format: date-time
+             * @description Date de révocation (non null ssi `status = revoked`).
+             */
+            revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l'admin ayant révoqué (non null ssi `status = revoked`).
+             */
+            revokedBy?: string | null;
+            membership: components["schemas"]["PlatformGrantMembershipReference"];
+            role: components["schemas"]["PlatformGrantRoleReference"];
+            grantedByUser: components["schemas"]["PlatformGrantActorReference"] | null;
+            revokedByUser: components["schemas"]["PlatformGrantActorReference"] | null;
+        };
+        PlatformListAccessGrantsResponseDto: {
+            items: components["schemas"]["PlatformAccessGrantResponse"][];
+            nextCursor: string | null;
         };
         CountryResponse: {
             /**
@@ -6887,6 +8819,16 @@ export interface components {
             websiteUrl?: string | null;
         };
         UpdateTaxAuthorityRequest: {
+            /**
+             * @description Code pays ISO 3166-1 alpha-2. Le code doit correspondre à un pays existant.
+             * @example CM
+             */
+            countryCode?: string;
+            /**
+             * @description Code technique unique global (snake_case).
+             * @example cm_dgi
+             */
+            code?: string;
             /** @example Direction Générale des Impôts (Gabon) */
             name?: string;
             /** @enum {string} */
@@ -6941,6 +8883,11 @@ export interface components {
              */
             count: number;
         };
+        TaxCentresByAuthorityResponseDto: {
+            items: components["schemas"]["TaxCentreResponse"][];
+            /** @description Code du dernier centre de la page courante, à envoyer comme curseur. `null` si dernière page. */
+            nextCursor: string | null;
+        };
         CreateTaxCentreRequest: {
             /**
              * Format: uuid
@@ -6994,6 +8941,11 @@ export interface components {
              */
             label: string;
             /**
+             * @description Exemple fictif de valeur pour illustrer le format attendu. Ne pas utiliser de donnée personnelle réelle.
+             * @example M000000000000X
+             */
+            exampleValue: string | null;
+            /**
              * @description Regex de validation du format. **Non null uniquement si `formatConfirmed = true`** (CHECK DB `identifier_schemes_regex_needs_confirmation`).
              * @example ^[A-Z]\d{12}[A-Z]$
              */
@@ -7035,6 +8987,11 @@ export interface components {
             kind: "tax_id" | "company_registry" | "national_id" | "social_security" | "other";
             /** @example Numéro d’Identifiant Unique (NIU) */
             label: string;
+            /**
+             * @description Exemple fictif de valeur pour illustrer le format attendu. Ne pas utiliser de donnée personnelle réelle.
+             * @example M000000000000X
+             */
+            exampleValue?: string | null;
             /** @description Regex de validation. Nécessite `formatConfirmed = true`. */
             formatRegex?: string | null;
             /**
@@ -7053,6 +9010,11 @@ export interface components {
             kind?: "tax_id" | "company_registry" | "national_id" | "social_security" | "other";
             /** @example Numéro d’Identifiant Unique (NIU) */
             label?: string;
+            /**
+             * @description Exemple fictif de valeur pour illustrer le format attendu. Ne pas utiliser de donnée personnelle réelle.
+             * @example M000000000000X
+             */
+            exampleValue?: string | null;
             /** @description Regex de validation. Si fourni (non null), `formatConfirmed` DOIT être `true` dans le même update. */
             formatRegex?: string | null;
             /** @description Format confirmé. Si passe à `false`, `formatRegex` DOIT être explicitement `null` dans le même update. */
@@ -7107,6 +9069,18 @@ export interface components {
             items: components["schemas"]["ExchangeRateResponse"][];
             /** @description Curseur opaque (base64url) pour la page suivante. `null` si dernière page. */
             nextCursor: string | null;
+        };
+        AvailableExchangeRatePairDto: {
+            /**
+             * @description Code ISO 4217 de la devise source.
+             * @example EUR
+             */
+            base: string;
+            /**
+             * @description Code ISO 4217 de la devise cible.
+             * @example XAF
+             */
+            quote: string;
         };
         ConvertAmountRequest: {
             /**
@@ -7167,6 +9141,7 @@ export interface components {
              */
             isFixed: boolean;
         };
+        ReferenceAssetResponseDto: Record<string, never>;
         PermissionResponse: {
             /**
              * @description Code unique de la permission (format `domaine.verbe`). Immuable après création.
@@ -7219,56 +9194,6 @@ export interface components {
              */
             description?: string;
         };
-        RoleResponse: {
-            /**
-             * Format: uuid
-             * @description UUID du rôle (clé primaire).
-             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
-             */
-            id: string;
-            /**
-             * @description Code unique au format snake_case (`[a-z_]+`). Immuable après création. Ex. `org_owner`, `org_admin`, `accountant` pour les rôles système, ou `custom_billing_viewer` pour un rôle custom.
-             * @example org_admin
-             */
-            code: string;
-            /**
-             * @description Libellé lisible (affiché dans l’UI). 2–120 caractères.
-             * @example Administrateur de l’organisation
-             */
-            label: string;
-            /**
-             * @description Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.
-             * @example organization
-             * @enum {string}
-             */
-            scopeKind: "organization" | "platform";
-            /**
-             * Format: uuid
-             * @description UUID de l’organisation propriétaire (rôle custom uniquement). `null` pour un rôle système (modèle GUC disponible à toutes les organisations).
-             * @example 11111111-1111-4111-8111-111111111111
-             */
-            organizationId?: string | null;
-            /**
-             * @description Vrai si le rôle est fourni par GUC (seedé par migration, immuable, non supprimable). Faux pour un rôle custom créé par un admin d’organisation.
-             * @example false
-             */
-            isSystem: boolean;
-            /**
-             * Format: date-time
-             * @description Date et heure de création (UTC).
-             * @example 2026-01-15T08:00:00.000Z
-             */
-            createdAt: string;
-        };
-        ListRolesResponseDto: {
-            /** @description Liste des rôles de la page courante. */
-            items: components["schemas"]["RoleResponse"][];
-            /**
-             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{createdAt, id}` (clé composite).
-             * @example eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
-             */
-            nextCursor?: string | null;
-        };
         CreateRoleRequest: {
             /**
              * @description Code unique au format snake_case (`[a-z_]+`). Convention : préfixer par le domaine (`billing_viewer`, `report_reader`). Réservé aux rôles système : `org_owner`, `org_admin`, `accountant`, `preparer`, `approver`, `viewer`, `platform_admin`, `rules_validator`, `support_agent`.
@@ -7281,11 +9206,11 @@ export interface components {
              */
             label: string;
             /**
-             * @description Portée du rôle. `organization` pour un rôle org-scoped (custom ou système type org_owner), `platform` pour un rôle plateforme (système uniquement).
-             * @example organization
+             * @description Portée fixe `platform`; les rôles organisationnels ne sont pas créés ici.
+             * @example platform
              * @enum {string}
              */
-            scopeKind: "organization" | "platform";
+            scopeKind: "platform";
             /**
              * Format: uuid
              * @description UUID de l’organisation propriétaire (rôle custom uniquement). DOIT être `null` si `isSystem = true`. `null` interdit si `isSystem = false` (CHECK DB `roles_custom_needs_organization`).
@@ -7298,54 +9223,70 @@ export interface components {
              */
             isSystem: boolean;
         };
-        UpdateRoleRequest: {
-            /**
-             * @description Nouveau libellé (2 à 120 caractères). Seul champ modifiable — `code`, `scopeKind`, `organizationId`, `isSystem` sont immuables.
-             * @example Administrateur principal
-             */
-            label?: string;
-        };
-        SetRolePermissionsRequest: {
-            /**
-             * @description Liste COMPLÈTE des codes de permission à assigner au rôle (remplace l’existant). Tableau vide = retire toutes les permissions du rôle. Chaque code DOIT exister dans le catalogue (`permissions.code`).
-             * @example [
-             *       "organization.read",
-             *       "members.manage"
-             *     ]
-             */
-            permissionCodes: string[];
-        };
-        SetRolePermissionsResponse: {
+        PlatformRoleAssignmentListItemResponse: {
             /**
              * Format: uuid
-             * @description UUID du rôle dont les permissions ont été remplacées.
-             */
-            roleId: string;
-            /**
-             * @description Liste complète des codes de permission actuellement assignés au rôle (après remplacement). Vide si le tableau envoyé était vide.
-             * @example [
-             *       "organization.read",
-             *       "members.manage"
-             *     ]
-             */
-            permissionCodes: string[];
-        };
-        RolePermissionsResponseDto: {
-            /**
-             * Format: uuid
-             * @description UUID du rôle dont les permissions sont listées.
+             * @description UUID de l’assignation (clé primaire).
              * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
              */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur qui porte le rôle (FK `users.id`).
+             */
+            userId: string;
+            /**
+             * Format: uuid
+             * @description UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).
+             */
             roleId: string;
             /**
-             * @description Codes de permission assignés au rôle, **triés alphabétiquement**. Tableau vide si le rôle ne porte aucune permission (rôle « coquille » — pas d’erreur, juste vide).
-             * @example [
-             *       "accounting.read",
-             *       "members.manage",
-             *       "organization.read"
-             *     ]
+             * @description Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).
+             * @example Support technique — astreinte semaine 12
              */
-            permissionCodes: string[];
+            reason: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).
+             */
+            grantedBy: string;
+            /**
+             * Format: date-time
+             * @description Date et heure d’attribution (UTC).
+             * @example 2026-01-15T08:00:00.000Z
+             */
+            grantedAt: string;
+            /**
+             * Format: date-time
+             * @description Date et heure de révocation (UTC). `null` tant que l’assignation est active.
+             */
+            revokedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l’admin plateforme qui a révoqué (déduit de `ctx.userId` à la révocation). `null` tant que l’assignation est active.
+             */
+            revokedBy?: string | null;
+            /** @description Nom affiché de l’utilisateur bénéficiaire. */
+            userFullName: string;
+            /** @description Adresse e-mail de l’utilisateur, si elle est renseignée. */
+            userEmail: string | null;
+            /** @description Code métier du rôle plateforme attribué. */
+            roleCode: string;
+            /** @description Libellé du rôle plateforme attribué. */
+            roleLabel: string;
+            /** @description Nom affiché de l’administrateur ayant accordé le rôle. */
+            grantedByFullName: string;
+            /** @description Nom affiché de l’administrateur ayant révoqué le rôle, le cas échéant. */
+            revokedByFullName: string | null;
+        };
+        ListPlatformRoleAssignmentsResponseDto: {
+            /** @description Liste des assignations de la page courante (actives ET révoquées, sauf si `isActive` est filtré). */
+            items: components["schemas"]["PlatformRoleAssignmentListItemResponse"][];
+            /**
+             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{grantedAt, id}` (clé composite).
+             * @example eyJncmFudGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
+             */
+            nextCursor?: string | null;
         };
         PlatformRoleAssignmentResponse: {
             /**
@@ -7391,15 +9332,6 @@ export interface components {
              */
             revokedBy?: string | null;
         };
-        ListPlatformRoleAssignmentsResponseDto: {
-            /** @description Liste des assignations de la page courante (actives ET révoquées, sauf si `isActive` est filtré). */
-            items: components["schemas"]["PlatformRoleAssignmentResponse"][];
-            /**
-             * @description Curseur opaque base64url pour la page suivante, ou `null` si dernière page. Encodage interne : `{grantedAt, id}` (clé composite).
-             * @example eyJncmFudGVkQXQiOiIyMDI2LTAxLTE1VDA4OjAwOjAwLjAwMFoiLCJpZCI6Ii4uLiJ9
-             */
-            nextCursor?: string | null;
-        };
         CreatePlatformRoleAssignmentRequest: {
             /**
              * Format: uuid
@@ -7433,9 +9365,16 @@ export interface components {
             id: string;
             /**
              * Format: uuid
-             * @description UUID de l’organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.
+             * @description UUID de l’organisation propriétaire; null pour une catégorie système.
              */
-            organizationId: string;
+            organizationId: string | null;
+            /** @description Nom commercial, sinon nom légal, de l’organisation propriétaire. */
+            organizationName?: string | null;
+            /**
+             * @description Vrai pour une catégorie système partagée; faux pour une catégorie propre à une organisation.
+             * @example false
+             */
+            isSystem: boolean;
             /**
              * @description Nature : `income` (recette) ou `expense` (dépense). **Immuable après création.**
              * @example income
@@ -7443,7 +9382,7 @@ export interface components {
              */
             kind: "income" | "expense";
             /**
-             * @description Code technique stable (snake_case). **Immuable après création.** Unique par couple `(organizationId, kind)`.
+             * @description Code technique stable (snake_case). **Immuable après création.** Unique par couple `(kind, code)` dans sa portée.
              * @example sales_food
              */
             code: string;
@@ -7481,7 +9420,7 @@ export interface components {
              */
             kind: "income" | "expense";
             /**
-             * @description Code technique (snake_case, unique par couple `(kind, code)` dans l’organisation).
+             * @description Code technique (snake_case, unique pour cette nature dans sa portée).
              * @example sales_food
              */
             code: string;
@@ -7504,6 +9443,29 @@ export interface components {
             label?: string;
             /** @description Activer/désactiver la catégorie. Utiliser `false` pour « retirer » la catégorie d’usage sans la supprimer (soft-disable). */
             isActive?: boolean;
+        };
+        CreatePlatformAccountingCategoryRequest: {
+            /**
+             * @description Nature : `income` (recette) ou `expense` (dépense).
+             * @example income
+             * @enum {string}
+             */
+            kind: "income" | "expense";
+            /**
+             * @description Code technique (snake_case, unique pour cette nature dans sa portée).
+             * @example sales_food
+             */
+            code: string;
+            /**
+             * @description Libellé affiché (1–120 caractères).
+             * @example Ventes restauration
+             */
+            label: string;
+            /**
+             * @description Catégorie active dès la création (défaut : `true`). Une catégorie inactive n’est pas proposée dans le formulaire d’écriture.
+             * @default true
+             */
+            isActive: boolean;
         };
         AccountingEntryResponse: {
             /**
@@ -7664,6 +9626,80 @@ export interface components {
              * @example eyJkIjoiMjAyNi0wMS0xNSIsImkiOiIuLi4ifQ
              */
             nextCursor?: string | null;
+        };
+        DashboardCashflowItemResponse: {
+            /** @example 2026-01 */
+            month: string;
+            /** @example 125000.00 */
+            income: string;
+            /** @example 45000.00 */
+            expenses: string;
+            /** @example 80000.00 */
+            net: string;
+            /** @example 12 */
+            entries: number;
+        };
+        DashboardTrialBalanceItemResponse: {
+            /** Format: uuid */
+            ledgerAccountId: string;
+            /** @example 411 */
+            number: string;
+            /** @example Clients */
+            label: string;
+            /** @example 100000.00 */
+            totalDebit: string;
+            /** @example 25000.00 */
+            totalCredit: string;
+            /** @example 75000.00 */
+            balance: string;
+        };
+        DashboardTotalsResponse: {
+            /** @example 125000.00 */
+            totalIncome: string;
+            /** @example 45000.00 */
+            totalExpenses: string;
+            /** @example 80000.00 */
+            totalNet: string;
+        };
+        DashboardSummaryResponseDto: {
+            cashflow: components["schemas"]["DashboardCashflowItemResponse"][];
+            trialBalance: components["schemas"]["DashboardTrialBalanceItemResponse"][];
+            totals: components["schemas"]["DashboardTotalsResponse"];
+        };
+        DuplicateEntryRefResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example TRX-2026-0042 */
+            entryNumber: string;
+            /**
+             * Format: date
+             * @example 2026-01-15
+             */
+            entryDate: string;
+            /** @example validated */
+            status: string;
+            /** @example Vente comptant */
+            description: string;
+        };
+        DuplicateGroupResponse: {
+            /** @enum {string} */
+            kind: "income" | "expense";
+            /** @example 25000.00 */
+            amount: string;
+            /** @example XAF */
+            currency: string;
+            /** Format: uuid */
+            partyId: Record<string, never> | null;
+            /** @example 2 */
+            count: number;
+            entries: components["schemas"]["DuplicateEntryRefResponse"][];
+        };
+        DetectDuplicatesResponseDto: {
+            groups: components["schemas"]["DuplicateGroupResponse"][];
+            /** @example 1 */
+            totalGroups: number;
+            /** @example 2 */
+            totalEntries: number;
         };
         CreateAccountingEntryRequest: {
             /**
@@ -8016,6 +10052,57 @@ export interface components {
              * @example 43
              */
             nextValue: string;
+        };
+        AccountPlanResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example ohada */
+            code: string;
+            /** @example 2017 */
+            version: string;
+            /** @example Système comptable OHADA */
+            name: string;
+            /** @example CM */
+            countryCode: string | null;
+            /**
+             * @example draft
+             * @enum {string}
+             */
+            status: "draft" | "validated" | "retired";
+            /** @example Acte uniforme OHADA */
+            sourceReference: string | null;
+            /** Format: uuid */
+            validatedBy: string | null;
+            /** Format: date-time */
+            validatedAt: string | null;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ListAccountPlansResponseDto: {
+            items: components["schemas"]["AccountPlanResponse"][];
+            nextCursor: string | null;
+        };
+        CreateAccountPlanRequest: {
+            /** @example ohada */
+            code: string;
+            /** @example 2017 */
+            version: string;
+            /** @example Système comptable OHADA */
+            name: string;
+            /** @example CM */
+            countryCode?: string | null;
+            /** @example Acte uniforme OHADA relatif au droit comptable */
+            sourceReference?: string | null;
+        };
+        UpdateAccountPlanRequest: {
+            /** @example Système comptable OHADA révisé */
+            name?: string;
+            /** @example CM */
+            countryCode?: string | null;
+            /** @example Acte uniforme OHADA révisé */
+            sourceReference?: string | null;
         };
         ListPublicCatalogItemsResponseDto: {
             /** @description Liste des articles de la page courante. */
@@ -8424,16 +10511,11 @@ export interface components {
             id: string;
             /**
              * Format: uuid
-             * @description UUID de l'organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.
+             * @description UUID de la catégorie parente. `null` = catégorie racine.
              */
-            organizationId: string;
+            parentId: string | null;
             /**
-             * Format: uuid
-             * @description UUID de la catégorie parente. `null` = catégorie racine. Toujours dans la même organisation (FK composite).
-             */
-            parentId?: string | null;
-            /**
-             * @description Code snake_case unique par organisation. **Immuable** après création (référence stable exports/webhooks).
+             * @description Code snake_case stable, unique parmi les catégories sélectionnées par une même organisation. **Immuable** après création.
              * @example vetements
              */
             code: string;
@@ -8446,28 +10528,33 @@ export interface components {
              * @description Description libre (max 2000 chars).
              * @example Tout ce qui se porte sur le corps.
              */
-            description?: string | null;
+            description: string | null;
             /**
              * Format: uri
              * @description URL HTTPS de l'image de couverture (marketplace). Optionnel — le frontend fallback sur l'image du parent ou une bannière par défaut.
              * @example https://cdn.guc.cm/categories/vetements.jpg
              */
-            imageUrl?: string | null;
+            imageUrl: string | null;
             /**
              * @description Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). Pas de validation serveur — le frontend fallback sur une icône par défaut si la clé est inconnue.
              * @example shirt
              */
-            iconName?: string | null;
+            iconName: string | null;
             /**
              * @description Ordre d'affichage au sein de la fratrie (petites valeurs d'abord, plage 0..32767).
              * @example 10
              */
             sortOrder: number;
             /**
-             * @description Catégorie active — sélectionnable dans les nouvelles lignes de facture. Une catégorie désactivée reste lisible (articles historiques) mais exclue de `list` par défaut.
+             * @description Catégorie active et sélectionnable par les organisations. Une catégorie désactivée reste lisible et ses articles historiques conservent leur référence.
              * @example true
              */
             isActive: boolean;
+            /**
+             * @description Nombre d'articles actifs de cette catégorie dans l'organisation courante. Absent des réponses du référentiel global.
+             * @example 12
+             */
+            productCount?: number;
             /**
              * Format: date-time
              * @description Date et heure de création (UTC).
@@ -8499,16 +10586,11 @@ export interface components {
             id: string;
             /**
              * Format: uuid
-             * @description UUID de l'organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.
+             * @description UUID de la catégorie parente. `null` = catégorie racine.
              */
-            organizationId: string;
+            parentId: string | null;
             /**
-             * Format: uuid
-             * @description UUID de la catégorie parente. `null` = catégorie racine. Toujours dans la même organisation (FK composite).
-             */
-            parentId?: string | null;
-            /**
-             * @description Code snake_case unique par organisation. **Immuable** après création (référence stable exports/webhooks).
+             * @description Code snake_case stable, unique parmi les catégories sélectionnées par une même organisation. **Immuable** après création.
              * @example vetements
              */
             code: string;
@@ -8521,28 +10603,33 @@ export interface components {
              * @description Description libre (max 2000 chars).
              * @example Tout ce qui se porte sur le corps.
              */
-            description?: string | null;
+            description: string | null;
             /**
              * Format: uri
              * @description URL HTTPS de l'image de couverture (marketplace). Optionnel — le frontend fallback sur l'image du parent ou une bannière par défaut.
              * @example https://cdn.guc.cm/categories/vetements.jpg
              */
-            imageUrl?: string | null;
+            imageUrl: string | null;
             /**
              * @description Nom d'icône (bibliothèque frontend, ex. `shirt`, `footprints`). Pas de validation serveur — le frontend fallback sur une icône par défaut si la clé est inconnue.
              * @example shirt
              */
-            iconName?: string | null;
+            iconName: string | null;
             /**
              * @description Ordre d'affichage au sein de la fratrie (petites valeurs d'abord, plage 0..32767).
              * @example 10
              */
             sortOrder: number;
             /**
-             * @description Catégorie active — sélectionnable dans les nouvelles lignes de facture. Une catégorie désactivée reste lisible (articles historiques) mais exclue de `list` par défaut.
+             * @description Catégorie active et sélectionnable par les organisations. Une catégorie désactivée reste lisible et ses articles historiques conservent leur référence.
              * @example true
              */
             isActive: boolean;
+            /**
+             * @description Nombre d'articles actifs de cette catégorie dans l'organisation courante. Absent des réponses du référentiel global.
+             * @example 12
+             */
+            productCount?: number;
             /**
              * Format: date-time
              * @description Date et heure de création (UTC).
@@ -8563,11 +10650,11 @@ export interface components {
              * @description Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{so: sortOrder, n: name, i: id}`.
              * @example eyJzbyI6MTAsIm4iOiJWZXRlbWVudHMiLCJpIjoiLi4uIn0
              */
-            nextCursor?: string | null;
+            nextCursor: string | null;
         };
         CreateCategoryRequest: {
             /**
-             * @description Code snake_case unique par organisation. **Immuable** après création (référence stable exports/webhooks).
+             * @description Code snake_case stable. **Immuable** après création (référence stable exports/webhooks).
              * @example vetements
              */
             code: string;
@@ -8578,7 +10665,7 @@ export interface components {
             name: string;
             /**
              * Format: uuid
-             * @description UUID de la catégorie parente (`null` = racine). Doit appartenir à la même organisation (FK composite).
+             * @description UUID de la catégorie parente globale (`null` = racine).
              */
             parentId?: string | null;
             /** @description Description libre (max 2000 chars). */
@@ -8600,11 +10687,11 @@ export interface components {
              */
             sortOrder: number;
             /**
-             * @description Catégorie active dès la création (défaut `true`). Une catégorie inactive n'est pas proposée dans les nouvelles lignes de facture.
+             * @description Catégorie active dès la création (défaut `true`). Une catégorie inactive n'est pas proposée dans les sélections ou les articles.
              * @default true
              * @example true
              */
-            isActive: string;
+            isActive: boolean;
         };
         UpdateCategoryRequest: {
             /** @description Nouveau nom (1–100 chars). */
@@ -8626,7 +10713,7 @@ export interface components {
             /** @description Nouvel ordre d'affichage. */
             sortOrder?: number;
             /** @description `false` = soft-disable (retirer des nouvelles sélections). `true` = réactiver. */
-            isActive?: string;
+            isActive?: boolean;
         };
         AttributeDefinitionResponse: {
             /**
@@ -8636,12 +10723,13 @@ export interface components {
              */
             id: string;
             /**
-             * Format: uuid
-             * @description UUID de l'organisation propriétaire. Déduit de `ctx.organizationId` à la création, immuable.
+             * @description Scope de type produit qui partage cette définition avec les autres types du même domaine.
+             * @example fashion
+             * @enum {string}
              */
-            organizationId: string;
+            productTypeScope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
             /**
-             * @description Code snake_case unique par organisation (commence par une lettre). **Immuable** après création (référence stable dans les webhooks et exports).
+             * @description Code snake_case unique par scope produit (commence par une lettre). **Immuable** après création (référence stable dans les webhooks et exports).
              * @example color
              */
             code: string;
@@ -8704,9 +10792,53 @@ export interface components {
              */
             nextCursor?: string | null;
         };
+        AttributeValueResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de l'article du catalogue concerné.
+             * @example 3c2e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            catalogItemId: string;
+            /**
+             * Format: uuid
+             * @description UUID de la définition d'attribut.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            attributeDefinitionId: string;
+            /**
+             * Format: uuid
+             * @description UUID de l'organisation propriétaire (dénormalisé).
+             */
+            organizationId: string;
+            /**
+             * @description Valeur — forme dépendante du `value_type` de la définition : string pour text/color/select, number pour number, boolean pour boolean, string[] pour multiselect.
+             * @example #000000
+             */
+            value: string | number | boolean | string[];
+        };
+        ListAttributeValuesForItemResponseDto: {
+            /** @description Valeurs d'attributs assignées à l'article. */
+            items: components["schemas"]["AttributeValueResponse"][];
+        };
+        SetAttributeValueRequest: {
+            /**
+             * @description Valeur de l'attribut. La forme doit correspondre au `value_type` de la définition — vérification faite par le service.
+             *
+             *     - `text` : string (max 500 chars)
+             *     - `number` : number (fini, non-NaN)
+             *     - `color` : string matchant `^#[0-9a-fA-F]{6}$`
+             *     - `select` : string ∈ `possible_values`
+             *     - `multiselect` : string[] ⊆ `possible_values` (max 50 éléments)
+             *     - `boolean` : boolean
+             *
+             *     Taille totale ≤ 2048 octets JSON.
+             * @example #000000
+             */
+            value: string | number | boolean | string[];
+        };
         CreateAttributeDefinitionRequest: {
             /**
-             * @description Code snake_case unique par organisation (commence par une lettre, 1–40 chars). **Immuable** après création.
+             * @description Code snake_case unique par scope produit (commence par une lettre, 1–40 chars). **Immuable** après création.
              * @example color
              */
             code: string;
@@ -8763,49 +10895,27 @@ export interface components {
             /** @description `false` = soft-disable (n'est plus proposée pour de nouvelles assignations). `true` = réactiver. */
             isActive?: boolean;
         };
-        AttributeValueResponse: {
-            /**
-             * Format: uuid
-             * @description UUID de l'article du catalogue concerné.
-             * @example 3c2e6679-7425-40de-944b-e07fc1f90ae7
-             */
-            catalogItemId: string;
-            /**
-             * Format: uuid
-             * @description UUID de la définition d'attribut.
-             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
-             */
+        ProductTypeAttributeLinkResponse: {
+            /** @example tshirt */
+            productTypeCode: string;
+            /** Format: uuid */
             attributeDefinitionId: string;
-            /**
-             * Format: uuid
-             * @description UUID de l'organisation propriétaire (dénormalisé).
-             */
-            organizationId: string;
-            /**
-             * @description Valeur — forme dépendante du `value_type` de la définition : string pour text/color/select, number pour number, boolean pour boolean, string[] pour multiselect.
-             * @example #000000
-             */
-            value: string | number | boolean | string[];
+            /** @enum {string} */
+            productTypeScope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+            /** @description Override du caractère obligatoire; `null` hérite de la définition. */
+            isRequiredOverride: boolean | null;
+            sortOrder: number;
+            /** Format: date-time */
+            createdAt: string;
         };
-        ListAttributeValuesForItemResponseDto: {
-            /** @description Valeurs d'attributs assignées à l'article. */
-            items: components["schemas"]["AttributeValueResponse"][];
+        ListProductTypeAttributeLinksResponseDto: {
+            items: components["schemas"]["ProductTypeAttributeLinkResponse"][];
         };
-        SetAttributeValueRequest: {
-            /**
-             * @description Valeur de l'attribut. La forme doit correspondre au `value_type` de la définition — vérification faite par le service.
-             *
-             *     - `text` : string (max 500 chars)
-             *     - `number` : number (fini, non-NaN)
-             *     - `color` : string matchant `^#[0-9a-fA-F]{6}$`
-             *     - `select` : string ∈ `possible_values`
-             *     - `multiselect` : string[] ⊆ `possible_values` (max 50 éléments)
-             *     - `boolean` : boolean
-             *
-             *     Taille totale ≤ 2048 octets JSON.
-             * @example #000000
-             */
-            value: string | number | boolean | string[];
+        SetProductTypeAttributeLinkRequest: {
+            /** @description Override du caractère obligatoire. `null` ou absent hérite de la définition. */
+            isRequiredOverride?: boolean | null;
+            /** @description Ordre d'affichage propre à ce type. */
+            sortOrder?: number;
         };
         ImageResponse: {
             /**
@@ -8956,15 +11066,18 @@ export interface components {
              */
             iconName?: string | null;
             /**
-             * @description Indices d'attributs suggérés pour ce type — map `{ attributeCode: valueType }`. Aide UX : le frontend construit le formulaire initial à partir de ces hints. L'organisation peut ignorer/override via ses propres `product_attribute_definitions`.
-             * @example {
-             *       "size": "select",
-             *       "color": "color"
-             *     }
+             * @description Codes des définitions actives explicitement associées au type.
+             * @example [
+             *       "size",
+             *       "color"
+             *     ]
              */
-            attributeHints: {
-                [key: string]: "text" | "number" | "color" | "select" | "multiselect" | "boolean";
-            };
+            attributeDefinitionCodes: string[];
+            /**
+             * @description Nombre de définitions actives associées à ce type de produit.
+             * @example 4
+             */
+            attributeDefinitionCount: number;
             /**
              * @description Type actif — proposé dans les formulaires de sélection. Un type désactivé n'apparaît plus dans `GET /product-types` par défaut mais reste résolu si un article historique le référence.
              * @example true
@@ -8986,8 +11099,8 @@ export interface components {
             /** @description Liste des types de produits de la page courante. */
             items: components["schemas"]["ProductTypeResponse"][];
             /**
-             * @description Nombre total de types correspondant aux filtres (sans pagination). Utile pour afficher « 28 types » dans l'UI.
-             * @example 28
+             * @description Nombre total de types correspondant aux filtres (sans pagination). Nombre de types correspondant aux filtres avant pagination.
+             * @example 40
              */
             total: number;
             /**
@@ -9000,6 +11113,69 @@ export interface components {
              * @example 0
              */
             offset: number;
+        };
+        CreateProductTypeBodyDto: {
+            /**
+             * @description Code snake_case unique et immuable, référencé par les articles.
+             * @example coffee_beans
+             */
+            code: string;
+            /**
+             * @description Libellé affiché du type de produit (1 à 60 caractères).
+             * @example Grains de café
+             */
+            label: string;
+            /**
+             * @description Scope métier du type; doit correspondre à un enum PostgreSQL.
+             * @example food
+             * @enum {string}
+             */
+            scope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+            /**
+             * @description Nom d’icône Lucide facultatif. `null` utilise l’icône par défaut du scope.
+             * @example coffee
+             */
+            iconName?: string | null;
+            /**
+             * @description Ordre d’affichage, de 0 à 32767; défaut 0.
+             * @default 0
+             * @example 20
+             */
+            sortOrder: number;
+            /**
+             * @description État initial du type. Un type inactif est exclu des listes actives; défaut true.
+             * @default true
+             * @example true
+             */
+            isActive: boolean;
+        };
+        UpdateProductTypeBodyDto: {
+            /**
+             * @description Nouveau libellé affiché (1 à 60 caractères).
+             * @example Café en grains
+             */
+            label?: string;
+            /**
+             * @description Nouveau scope métier. Son changement retire les associations d’attributs de l’ancien scope.
+             * @example food
+             * @enum {string}
+             */
+            scope?: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+            /**
+             * @description Nom d’icône Lucide facultatif; `null` retire l’icône personnalisée.
+             * @example coffee
+             */
+            iconName?: string | null;
+            /**
+             * @description Nouvel ordre d’affichage (0 à 32767).
+             * @example 20
+             */
+            sortOrder?: number;
+            /**
+             * @description Active ou désactive le type sans supprimer les articles associés.
+             * @example false
+             */
+            isActive?: boolean;
         };
         SuggestProductTypeRequest: {
             /**
@@ -10100,6 +12276,53 @@ export interface operations {
             };
         };
     };
+    MeController_joinOrganizationPortal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinOrganizationResponse"];
+                };
+            };
+            /** @description La session ne provient pas d’un portail public d’organisation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable, fermée ou non publiée. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le compte possède déjà un accès collaborateur à cette organisation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MeController_changePasswordEndpoint: {
         parameters: {
             query?: never;
@@ -10990,10 +13213,18 @@ export interface operations {
                 /** @description ISO 8601 */
                 createdAfter?: string;
                 locale?: string;
+                /** @description Filtre les comptes avec un numéro de téléphone par état de vérification; false = présent mais non vérifié. */
+                phoneVerified?: boolean;
+                /** @description Filtre les comptes avec une adresse e-mail par état de vérification; false = présente mais non vérifiée. */
+                emailVerified?: boolean;
                 hasPhone?: boolean;
                 hasEmail?: boolean;
                 /** @description Recherche ILIKE sur nom/email/téléphone */
                 search?: string;
+                /** @description Filtre par scope du rôle effectif; `none` sélectionne les comptes sans attribution active. */
+                roleScopeKind?: "platform" | "organization" | "none";
+                /** @description Filtre par code de rôle actif; combiné à `roleScopeKind`, ne recherche que dans cette portée. `none` sélectionne les comptes sans rôle effectif. */
+                roleCode?: string;
                 status?: "pending_verification" | "active" | "locked" | "disabled" | "anonymized";
             };
             header?: never;
@@ -11009,7 +13240,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items?: components["schemas"]["UserResponse"][];
+                        items?: components["schemas"]["PlatformUserListItemResponse"][];
                         nextCursor?: string | null;
                     };
                 };
@@ -11046,7 +13277,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserResponse"];
+                    "application/json": components["schemas"]["PlatformUserDetailResponse"];
                 };
             };
             /** @description Utilisateur introuvable */
@@ -11090,6 +13321,320 @@ export interface operations {
             };
             /** @description Email ou téléphone déjà utilisé */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_listUserPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du compte utilisateur. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformUserPermissionsResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_listUserSessions: {
+        parameters: {
+            query?: {
+                /** @description Inclure les sessions révoquées et expirées (historique complet). Défaut `false` (seules les sessions actives : `revoked_at IS NULL AND expires_at > now()`). */
+                includeRevoked?: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUID du compte utilisateur. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponseDto"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_getUserSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du compte utilisateur. */
+                id: string;
+                /** @description UUID de la session. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_listUserConsents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du compte utilisateur. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListConsentsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_listUserDevices: {
+        parameters: {
+            query?: {
+                /** @description Inclure les devices révoqués (historique). */
+                includeRevoked?: string;
+                /** @description Filtrer par plateforme. */
+                platform?: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUID du compte utilisateur. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceResponseDto"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_listUserMfaFactors: {
+        parameters: {
+            query?: {
+                /** @description Inclure les facteurs révoqués (historique). Défaut `false` (seuls les actifs). */
+                includeRevoked?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description UUID du compte utilisateur. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaFactorResponseDto"][];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformUsersController_listUserOAuthIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du compte utilisateur. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOAuthIdentitiesResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme requis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Utilisateur introuvable */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11400,7 +13945,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Branding minimal de l’organisation */
+            /** @description Branding et contexte public de l'organisation */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11864,6 +14409,48 @@ export interface operations {
             };
         };
     };
+    OrganizationIdentifiersController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentifierResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organization.read requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     OrganizationIdentifiersController_deactivate: {
         parameters: {
             query?: never;
@@ -12185,6 +14772,48 @@ export interface operations {
             };
         };
     };
+    OrganizationVerificationsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organization.read requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vérification introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     OrganizationMembershipsController_list: {
         parameters: {
             query?: {
@@ -12233,6 +14862,48 @@ export interface operations {
                 content?: never;
             };
             /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationMembershipsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission members.read requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Membership introuvable ou hors organisation */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12366,6 +15037,8 @@ export interface operations {
                 roleId?: string;
                 /** @description Filtrer par statut (actifs ou révoqués). */
                 status?: string;
+                /** @description Rechercher un membre par nom, e-mail ou identifiant. */
+                memberSearch?: string;
             };
             header?: never;
             path: {
@@ -12405,6 +15078,48 @@ export interface operations {
                 content?: never;
             };
             /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccessGrantsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessGrantResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission members.read requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Grant introuvable ou hors organisation */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12922,6 +15637,48 @@ export interface operations {
             };
         };
     };
+    FiscalYearsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fiscalYearId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalYearResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organization.read requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Exercice fiscal introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     FiscalYearsController_close: {
         parameters: {
             query?: never;
@@ -12969,6 +15726,308 @@ export interface operations {
                 content?: never;
             };
             /** @description Exercice introuvable ou déjà clôturé */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationRolesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
+                cursor?: string;
+                /** @description Filtrer par portée. */
+                scopeKind?: string;
+                /** @description Filtrer par organisation propriétaire (rôles custom uniquement). Les rôles système (`organizationId = null`) ne matchent pas. */
+                organizationId?: string;
+                /** @description Filtrer par nature : `true` (rôles système GUC uniquement), `false` (rôles custom uniquement). Absent = tous. */
+                isSystem?: string;
+                /** @description Recherche ILIKE sur `code` et `label`. 1–100 caractères. */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRolesResponseDto"];
+                };
+            };
+            /** @description Permission `members.manage` ou `platform.manage_users` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationRolesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizationRoleRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Corps invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` ou `platform.manage_users` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code de rôle déjà utilisé dans cette organisation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationRolesController_listPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolePermissionsResponseDto"];
+                };
+            };
+            /** @description Permission `members.manage` ou `platform.manage_users` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationRolesController_setPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRolePermissionsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolePermissionsResponseDto"];
+                };
+            };
+            /** @description Codes de permission invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationRolesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Permission `members.manage` ou `platform.manage_users` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationRolesController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rôle supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle encore référencé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationRolesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            /** @description Corps invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `members.manage` absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle introuvable ou hors organisation */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -13133,7 +16192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOrganizationsResponseDto"];
+                    "application/json": components["schemas"]["PlatformListOrganizationsResponseDto"];
                 };
             };
             /** @description Session absente ou expirée */
@@ -13144,6 +16203,89 @@ export interface operations {
                 content?: never;
             };
             /** @description Aucun rôle plateforme actif */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listOptions: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur keyset opaque de la page précédente. */
+                cursor?: string;
+                /** @description Recherche dans les noms et la description de l'organisation. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformListOrganizationOptionsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listRoles: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur keyset opaque de la page précédente. */
+                cursor?: string;
+                /** @description Recherche dans le code ou le libellé du rôle. */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des rôles personnalisés de cette organisation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRolesResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13254,6 +16396,594 @@ export interface operations {
                 content?: never;
             };
             /** @description Organisation introuvable (ou fermée) — code `marketplace.organization_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listVerifications: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur keyset opaque de la page précédente. */
+                cursor?: string;
+                /** @description Filtrer par type de contrôle. */
+                checkType?: string;
+                /** @description Filtrer par résultat du contrôle. */
+                result?: string;
+                /** @description Filtrer par origine du contrôle. */
+                source?: string;
+                /** @description Rechercher dans le type, la source ou la référence externe. */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformListVerificationsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_findVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformVerificationResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vérification introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listIdentifiers: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur keyset opaque de la page précédente. */
+                cursor?: string;
+                /** @description Filtrer par code de schéma. */
+                schemeCode?: string;
+                /** @description Filtrer par résultat de vérification. */
+                result?: string;
+                /** @description Rechercher dans le schéma ou la valeur de l’identifiant. */
+                q?: string;
+                /** @description true = identifiants actifs uniquement; défaut false pour inclure l’historique. */
+                activeOnly?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformListIdentifiersResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_findIdentifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                identifierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformIdentifierResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listMemberships: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur keyset opaque de la page précédente. */
+                cursor?: string;
+                /** @description Filtrer par statut; absent = actifs, suspendus et révoqués. */
+                status?: string;
+                /** @description Rechercher un membre par nom, e-mail ou identifiant. */
+                memberSearch?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformListMembershipsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_findMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMembershipResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Membership introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listInvitations: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur keyset opaque de la page précédente. */
+                cursor?: string;
+                /** @description Filtrer par nature d'invitation. */
+                kind?: string;
+                /** @description Filtrer par statut calculé. */
+                status?: string;
+                /** @description Rechercher dans le contact de l’invité ou le code du rôle. */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformListInvitationsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_findInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformInvitationResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invitation introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listFiscalYears: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur keyset opaque de la page précédente. */
+                cursor?: string;
+                /** @description Filtrer par statut; absent = ouverts et clôturés. */
+                status?: string;
+                /** @description Rechercher dans le libellé de l’exercice fiscal. */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformListFiscalYearsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_findFiscalYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                fiscalYearId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFiscalYearResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Exercice fiscal introuvable ou hors organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Profil complet de l’organisation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOrganizationResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permissions plateforme requises absentes */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_listGrants: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Filtrer par membership. Utile pour afficher tous les rôles d'un membre donné. */
+                membershipId?: string;
+                /** @description Filtrer par rôle. */
+                roleId?: string;
+                /** @description Filtrer par statut (actifs ou révoqués). */
+                status?: string;
+                /** @description Rechercher un membre par nom, e-mail ou identifiant. */
+                memberSearch?: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUID de l’organisation cible */
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformListAccessGrantsResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationsController_findGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAccessGrantResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Grant introuvable ou hors organisation */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -13550,6 +17280,8 @@ export interface operations {
                 limit?: number;
                 /** @description Curseur keyset — code ISO du dernier item de la page précédente. */
                 cursor?: string;
+                /** @description Recherche ILIKE sur `code` et `name` (insensible à la casse). 1-100 caractères. */
+                q?: string;
                 /** @description Filtrer les devises activées. */
                 isEnabled?: string;
             };
@@ -13798,6 +17530,8 @@ export interface operations {
                 limit?: number;
                 /** @description Curseur keyset — code ISO du dernier item de la page précédente. */
                 cursor?: string;
+                /** @description Recherche ILIKE sur `code` et `name` (insensible à la casse). 1-100 caractères. */
+                q?: string;
                 /** @description Filtrer les locales activées. */
                 isEnabled?: string;
                 /** @description Filtrer les locales à écriture droite-à-gauche (arabe). */
@@ -14038,6 +17772,8 @@ export interface operations {
                 countryCode?: string;
                 /** @description Restreindre à un type d’administration. */
                 kind?: string;
+                /** @description Recherche textuelle libre sur le nom et le code, insensible à la casse. Maximum 100 caractères. */
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -14415,7 +18151,14 @@ export interface operations {
     };
     TaxCentresController_findByAuthority: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Nombre max de résultats (1–200). */
+                limit?: number;
+                /** @description Curseur keyset : code du dernier centre de la page précédente. */
+                cursor?: string;
+                /** @description Recherche textuelle insensible à la casse sur le code, le nom, la catégorie et la ville. */
+                q?: string;
+            };
             header?: never;
             path: {
                 authorityId: string;
@@ -14424,13 +18167,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Centres de l’administration */
+            /** @description Page de centres de l’administration */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaxCentreResponse"][];
+                    "application/json": components["schemas"]["TaxCentresByAuthorityResponseDto"];
                 };
             };
             /** @description Session absente ou expirée */
@@ -14591,6 +18334,8 @@ export interface operations {
                 kind?: string;
                 /** @description Filtrer les schémas activés. */
                 isEnabled?: string;
+                /** @description Recherche textuelle libre (label + code, insensible à la casse). Max 100 chars. */
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -14884,6 +18629,42 @@ export interface operations {
             };
         };
     };
+    ExchangeRatesController_listAvailablePairs: {
+        parameters: {
+            query?: {
+                /** @description Date de référence (YYYY-MM-DD). Seuls les taux applicables à cette date sont utilisés. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableExchangeRatePairDto"][];
+                };
+            };
+            /** @description Date invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ExchangeRatesController_getRate: {
         parameters: {
             query: {
@@ -14924,6 +18705,48 @@ export interface operations {
                 content?: never;
             };
             /** @description Aucun taux pour cette paire à cette date ou avant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExchangeRatesController_getById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRateResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Taux introuvable. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14976,6 +18799,90 @@ export interface operations {
             };
             /** @description Devise inconnue OU aucun taux (ni direct, ni pivot) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReferenceAssetsController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource: "countries" | "locales" | "tax-authorities" | "product-categories";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceAssetResponseDto"];
+                };
+            };
+            /** @description Ressource ou image invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Image supérieure à 5 Mo. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReferenceAssetsController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource: "countries" | "locales" | "tax-authorities" | "product-categories";
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ressource ou identifiant invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme absente. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15401,24 +19308,25 @@ export interface operations {
             };
         };
     };
-    RolesController_listCustom: {
+    RolesController_listByRole: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description UUID de l’organisation */
-                organizationId: string;
+                /** @description UUID du rôle système global */
+                roleId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Codes de permission du rôle (triés alphabétiquement) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RoleResponse"][];
+                    "application/json": components["schemas"]["RolePermissionsResponseDto"];
                 };
             };
             /** @description Session absente ou expirée */
@@ -15428,8 +19336,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Organisation hors du périmètre RLS */
-            403: {
+            /** @description Rôle introuvable ou hors du périmètre RLS */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15483,13 +19391,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Rôle supprimé */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Session absente ou expirée */
             401: {
                 headers: {
@@ -15511,7 +19412,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Rôle système immuable OU rôle référencé */
+            /** @description Suppression d’un rôle système interdite */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15557,7 +19458,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Rôle plateforme actif requis */
+            /** @description Rôle plateforme actif requis ou rôle personnalisé géré par son organisation */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15566,13 +19467,6 @@ export interface operations {
             };
             /** @description Rôle introuvable */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle système immuable */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15600,7 +19494,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SetRolePermissionsResponse"];
+                    "application/json": components["schemas"]["RolePermissionsResponseDto"];
                 };
             };
             /** @description Body invalide OU code de permission inexistant */
@@ -15631,50 +19525,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Rôle système immuable */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RolePermissionsController_listByRole: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID du rôle (système ou custom) */
-                roleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Codes de permission du rôle (triés alphabétiquement) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RolePermissionsResponseDto"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Rôle introuvable ou hors du périmètre RLS */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     PlatformRoleAssignmentsController_list: {
@@ -15688,6 +19538,8 @@ export interface operations {
                 userId?: string;
                 /** @description Filtrer sur un rôle plateforme donné (FK `roles.id`). */
                 roleId?: string;
+                /** @description Recherche sur les identifiants, motifs, utilisateurs et rôles. */
+                q?: string;
                 /** @description Filtrer par état : `true` (actives, `revoked_at IS NULL`), `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes. */
                 isActive?: string;
             };
@@ -16134,6 +19986,185 @@ export interface operations {
             };
         };
     };
+    PlatformAccountingCategoriesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximum de résultats par page (1–200). */
+                limit?: number;
+                /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
+                cursor?: string;
+                /** @description Filtrer par nature. */
+                kind?: string;
+                /** @description Filtrer par état d’activation. Absent = toutes (actives + désactivées). */
+                isActive?: string;
+                /** @description Recherche ILIKE sur `label` et `code`. 1–100 caractères. */
+                q?: string;
+                /** @description Portée de la catégorie. */
+                scopeKind?: string;
+                /** @description UUID de l’organisation propriétaire. */
+                organizationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAccountingCategoriesResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_references requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformAccountingCategoriesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlatformAccountingCategoryRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCategoryResponse"];
+                };
+            };
+            /** @description Corps invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code déjà utilisé dans cette portée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformAccountingCategoriesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCategoryResponse"];
+                };
+            };
+            /** @description Catégorie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformAccountingCategoriesController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catégorie supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie système ou référencée par une écriture */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformAccountingCategoriesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountingCategoryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCategoryResponse"];
+                };
+            };
+            /** @description Catégorie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AccountingEntriesController_list: {
         parameters: {
             query?: {
@@ -16272,7 +20303,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DashboardSummaryResponseDto"];
+                };
             };
             /** @description Query invalide */
             400: {
@@ -16316,7 +20349,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DetectDuplicatesResponseDto"];
+                };
             };
             /** @description Query invalide */
             400: {
@@ -17182,6 +21217,197 @@ export interface operations {
             };
         };
     };
+    AccountPlansController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                status?: string;
+                countryCode?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAccountPlansResponseDto"];
+                };
+            };
+        };
+    };
+    AccountPlansController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountPlanRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPlanResponse"];
+                };
+            };
+            /** @description Code et version déjà utilisés */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountPlansController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPlanResponse"];
+                };
+            };
+            /** @description Plan comptable introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountPlansController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Brouillon supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan comptable introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Seuls les brouillons sont supprimables */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountPlansController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountPlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPlanResponse"];
+                };
+            };
+            /** @description Plan comptable introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Seuls les brouillons sont modifiables */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountPlansController_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPlanResponse"];
+                };
+            };
+            /** @description Plan comptable introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Transition invalide ou validation par le créateur */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CatalogItemsController_listPublicBySlug: {
         parameters: {
             query?: {
@@ -17529,6 +21755,327 @@ export interface operations {
             };
         };
     };
+    CategoriesController_findGlobalTree: {
+        parameters: {
+            query?: {
+                /** @description Inclure les catégories désactivées (`is_active = false`). Défaut `false` (arbre actif uniquement). */
+                includeInactive?: string;
+                /** @description Profondeur maximale retournée (racines = niveau 1). Plafonné à 10 pour éviter les payloads pathologiques. */
+                maxDepth?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arbre global des catégories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryTreeResponseDto"];
+                };
+            };
+            /** @description Filtres de query invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission `platform.manage_references` absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_listGlobal: {
+        parameters: {
+            query?: {
+                /** @description UUID de la catégorie parente. Accepter `?parentId=null` ou `?parentId=` (vide) pour les racines. Absent = toutes. */
+                parentId?: string | null;
+                /** @description `true` = actives seulement, `false` = désactivées, absent = toutes (sauf `/available`, où seules les catégories actives sont renvoyées). */
+                isActive?: string;
+                /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
+                search?: string;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Nombre max de résultats par page. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page du référentiel global et curseur suivant éventuel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCategoriesResponseDto"];
+                };
+            };
+            /** @description Filtres de query invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission `platform.manage_references` absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Catégorie créée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Body invalide — code mal formé, name trop long, imageUrl non-HTTPS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission `platform.manage_references` absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le parent indiqué est absent ou invalide */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_findGlobalById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de la définition globale. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Définition globale retournée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description `id` n’est pas un UUID valide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission `platform.manage_references` absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie globale introuvable — `categories.not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_softDisable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de la catégorie */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catégorie désactivée (avec body) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description `id` n’est pas un UUID valide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission `platform.manage_references` absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie introuvable — code `categories.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie déjà désactivée — code `categories.already_disabled` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de la définition globale. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Catégorie mise à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description `id` n’est pas un UUID ou le corps ne respecte pas le schéma. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission `platform.manage_references` absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie introuvable — code `categories.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le parent créerait un cycle (`categories.cycle_detected`) ou est incompatible avec les sélections existantes (SQLSTATE 23514). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CategoriesController_findTree: {
         parameters: {
             query?: {
@@ -17575,6 +22122,58 @@ export interface operations {
             };
         };
     };
+    CategoriesController_listAvailable: {
+        parameters: {
+            query?: {
+                /** @description UUID de la catégorie parente. Accepter `?parentId=null` ou `?parentId=` (vide) pour les racines. Absent = toutes. */
+                parentId?: string | null;
+                /** @description `true` = actives seulement, `false` = désactivées, absent = toutes (sauf `/available`, où seules les catégories actives sont renvoyées). */
+                isActive?: string;
+                /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
+                search?: string;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Nombre max de résultats par page. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de catégories disponibles et curseur suivant éventuel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCategoriesResponseDto"];
+                };
+            };
+            /** @description Filtres de query invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `marketplace.read` absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CategoriesController_findById: {
         parameters: {
             query?: never;
@@ -17595,6 +22194,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CategoryResponse"];
                 };
+            };
+            /** @description `id` n’est pas un UUID valide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Session absente ou expirée */
             401: {
@@ -17619,132 +22225,12 @@ export interface operations {
             };
         };
     };
-    CategoriesController_softDisable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID de la catégorie */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Catégorie désactivée (avec body) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CategoryResponse"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.write` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Catégorie introuvable — code `categories.not_found` */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Catégorie déjà désactivée — code `categories.already_disabled` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    CategoriesController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID de la catégorie */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCategoryRequest"];
-            };
-        };
-        responses: {
-            /** @description Catégorie mise à jour */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CategoryResponse"];
-                };
-            };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.write` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Catégorie introuvable — code `categories.not_found` */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `parentId` invalide cross-org (23503) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Cycle hiérarchique détecté — code `categories.cycle_detected` */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     CategoriesController_list: {
         parameters: {
             query?: {
                 /** @description UUID de la catégorie parente. Accepter `?parentId=null` ou `?parentId=` (vide) pour les racines. Absent = toutes. */
                 parentId?: string | null;
-                /** @description `true` = actives seulement, `false` = désactivées, absent = toutes. */
+                /** @description `true` = actives seulement, `false` = désactivées, absent = toutes (sauf `/available`, où seules les catégories actives sont renvoyées). */
                 isActive?: string;
                 /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
                 search?: string;
@@ -17791,20 +22277,19 @@ export interface operations {
             };
         };
     };
-    CategoriesController_create: {
+    CategoriesController_select: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description UUID de la catégorie globale à sélectionner. */
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCategoryRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Catégorie créée */
+            /** @description Catégorie globale sélectionnée (ou déjà sélectionnée). */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -17813,29 +22298,99 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryResponse"];
                 };
             };
-            /** @description Body invalide — code mal formé, name trop long, imageUrl non-HTTPS */
+            /** @description `id` n’est pas un UUID valide. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Session absente ou expirée */
+            /** @description Session absente ou expirée. */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Permission `marketplace.write` absente */
+            /** @description Permission `marketplace.write` absente. */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `code` déjà utilisé dans l’organisation (23505) ou `parentId` invalide cross-org (23503) */
+            /** @description Catégorie globale introuvable — `categories.not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une catégorie de même code est déjà sélectionnée */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie inactive ou parent non sélectionné (SQLSTATE 23514). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_deselect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de la catégorie globale à retirer. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sélection retirée; aucun corps de réponse. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `id` n’est pas un UUID valide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `marketplace.write` absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie non sélectionnée par l’organisation — `categories.not_found`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le parent a encore des enfants sélectionnés ou un article utilise encore cette catégorie (SQLSTATE 23514 ou 23503). */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17858,12 +22413,14 @@ export interface operations {
                 limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Code du type de produit */
+                code: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Liste paginée des définitions */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17872,243 +22429,6 @@ export interface operations {
                     "application/json": components["schemas"]["ListAttributeDefinitionsResponseDto"];
                 };
             };
-            /** @description Query invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.read` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AttributesController_createDefinition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateAttributeDefinitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Définition créée */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
-                };
-            };
-            /** @description Body invalide — code mal formé, possibleValues incohérents avec valueType, doublon dans possibleValues */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.write` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `code` déjà utilisé dans l’organisation (23505) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AttributesController_findDefinitionById: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID de la définition */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Définition retournée */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.read` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Définition introuvable — code `attributes.definition_not_found` */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AttributesController_softDisableDefinition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID de la définition */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Définition désactivée */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
-                };
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.write` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Définition introuvable — code `attributes.definition_not_found` */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Définition déjà désactivée — code `attributes.already_disabled` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AttributesController_updateDefinition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description UUID de la définition */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAttributeDefinitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Définition mise à jour */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
-                };
-            };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.write` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Définition introuvable — code `attributes.definition_not_found` */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Nouveau `code` déjà utilisé dans l’organisation (23505) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `possibleValues` incohérent avec le `valueType` — codes `attributes.possible_values_required` ou `attributes.possible_values_forbidden` */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     AttributesController_listValuesForItem: {
@@ -18116,14 +22436,12 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description UUID de l’article du catalogue */
                 itemId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Valeurs assignées (vide si aucune) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -18132,20 +22450,6 @@ export interface operations {
                     "application/json": components["schemas"]["ListAttributeValuesForItemResponseDto"];
                 };
             };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.read` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     AttributesController_upsertValue: {
@@ -18153,9 +22457,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description UUID de l’article du catalogue */
                 itemId: string;
-                /** @description UUID de la définition d’attribut */
                 definitionId: string;
             };
             cookie?: never;
@@ -18166,7 +22468,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Valeur upsertée */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -18175,42 +22476,14 @@ export interface operations {
                     "application/json": components["schemas"]["AttributeValueResponse"];
                 };
             };
-            /** @description Body invalide */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Session absente ou expirée */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission `marketplace.write` absente */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Définition introuvable — code `attributes.definition_not_found` */
+            /** @description Article ou définition introuvable */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Article introuvable (FK `catalog_items` invalide — 23503) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Valeur incompatible avec `valueType` — codes `attributes.value_type_mismatch`, `attributes.value_not_in_possible_values` ou `attributes.value_too_long` */
+            /** @description Valeur incompatible */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -18224,9 +22497,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description UUID de l’article du catalogue */
                 itemId: string;
-                /** @description UUID de la définition d’attribut */
                 definitionId: string;
             };
             cookie?: never;
@@ -18240,21 +22511,233 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Session absente ou expirée */
-            401: {
+        };
+    };
+    PlatformProductTypeAttributeDefinitionsController_list: {
+        parameters: {
+            query?: {
+                /** @description Filtrer par type de valeur. */
+                valueType?: string;
+                /** @description `true` = actives seulement, `false` = désactivées seulement, absent = toutes. */
+                isActive?: string;
+                /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
+                search?: string;
+                /** @description Curseur opaque pour la page suivante. */
+                cursor?: string;
+                /** @description Nombre max de résultats par page. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                scope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAttributeDefinitionsResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformProductTypeAttributeDefinitionsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttributeDefinitionRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
+                };
+            };
+            /** @description Valeurs possibles incompatibles avec le type de valeur */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Permission `marketplace.write` absente */
-            403: {
+        };
+    };
+    PlatformProductTypeAttributeDefinitionsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+                definitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
+                };
+            };
+            /** @description Définition introuvable */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Valeur introuvable — code `attributes.value_not_found` */
+        };
+    };
+    PlatformProductTypeAttributeDefinitionsController_disable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+                definitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
+                };
+            };
+        };
+    };
+    PlatformProductTypeAttributeDefinitionsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
+                definitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttributeDefinitionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeDefinitionResponse"];
+                };
+            };
+        };
+    };
+    PlatformProductTypeAttributeLinksController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code du type de produit */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListProductTypeAttributeLinksResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformProductTypeAttributeLinksController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code du type de produit */
+                code: string;
+                definitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProductTypeAttributeLinkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductTypeAttributeLinkResponse"];
+                };
+            };
+            /** @description Type ou définition introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Définition désactivée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformProductTypeAttributeLinksController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code du type de produit */
+                code: string;
+                definitionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Association supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Association introuvable */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -18635,7 +23118,7 @@ export interface operations {
                 search?: string;
                 /** @description Nombre max de résultats par page (1–100). */
                 limit?: number;
-                /** @description Décalage pour la pagination simple (`offset`). Pas de cursor — table stable de 28 rows. */
+                /** @description Décalage pour la pagination simple (`offset`). Pas de curseur. */
                 offset?: number;
             };
             header?: never;
@@ -18655,6 +23138,50 @@ export interface operations {
             };
             /** @description Query invalide */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductTypesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductTypeBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductTypeResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code déjà utilisé */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18684,6 +23211,96 @@ export interface operations {
                 };
             };
             /** @description Code inconnu — code `product_types.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductTypesController_softDisable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code primaire immuable */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductTypeResponse"];
+                };
+            };
+            /** @description Permission plateforme requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code inconnu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type déjà désactivé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductTypesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code primaire immuable */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductTypeBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductTypeResponse"];
+                };
+            };
+            /** @description Body invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code inconnu */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -37,6 +37,11 @@ import type {
   ListFiscalYearsQuery,
   ListFiscalYearsResponseDto,
 } from './fiscal-years.dto';
+import type {
+  PlatformListOrganizationFiscalYearsQuery,
+  PlatformListFiscalYearsResponseDto,
+  PlatformFiscalYearResponse,
+} from '../platform.dto';
 import {
   FiscalYearsRepository,
   type FiscalYearsRow,
@@ -65,6 +70,83 @@ export class FiscalYearsService {
       items: rows.map((r) => this.toResponse(r)),
       nextCursor,
     };
+  }
+
+  /**
+   * Charge un exercice fiscal par ID en contexte org-scoped.
+   *
+   * @throws `InternalServerErrorException` (500) si `organizationId` absent.
+   * @throws `NotFoundException` (404, `fiscal_years.not_found`).
+   */
+  async findById(
+    ctx: RequestContext,
+    fiscalYearId: string,
+  ): Promise<FiscalYearResponse> {
+    const orgId = this.requireOrgId(ctx);
+    const row = await this.repo.findById(ctx, fiscalYearId);
+    if (!row || row.organizationId !== orgId) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/not-found',
+        title: 'Exercice fiscal introuvable',
+        status: 404,
+        detail:
+          'Cet exercice fiscal n’existe pas ou n’appartient pas à cette organisation.',
+        code: 'fiscal_years.not_found',
+      });
+    }
+    return this.toResponse(row);
+  }
+
+  /**
+   * Liste les exercices fiscaux de toutes les organisations pour
+   * l'administration plateforme.
+   *
+   * @param ctx Contexte plateforme validé par les guards et la permission.
+   * @param query Filtres transversaux et pagination.
+   * @returns Une page d'exercices exposés sous forme de DTO.
+   */
+  async listForPlatform(
+    ctx: RequestContext,
+    organizationId: string,
+    query: PlatformListOrganizationFiscalYearsQuery,
+  ): Promise<PlatformListFiscalYearsResponseDto> {
+    const { rows, nextCursor } = await this.repo.listForPlatform(
+      ctx,
+      organizationId,
+      query,
+    );
+    return {
+      items: rows.map(({ organizationName, ...row }) => ({
+        ...this.toResponse(row),
+        organizationName,
+      })),
+      nextCursor,
+    };
+  }
+
+  /**
+   * Charge un exercice fiscal par ID en contexte plateforme.
+   *
+   * @throws `NotFoundException` (404, `fiscal_years.not_found`).
+   */
+  async findByIdForPlatform(
+    ctx: RequestContext,
+    organizationId: string,
+    fiscalYearId: string,
+  ): Promise<PlatformFiscalYearResponse> {
+    const row = await this.repo.findByIdForPlatform(ctx, fiscalYearId);
+    if (!row || row.organizationId !== organizationId) {
+      throw new NotFoundException({
+        type: 'https://guc.cm/errors/not-found',
+        title: 'Exercice fiscal introuvable',
+        status: 404,
+        detail:
+          'Cet exercice fiscal n’existe pas ou n’appartient pas à cette organisation.',
+        code: 'fiscal_years.not_found',
+      });
+    }
+    const { organizationName, ...fiscalYear } = row;
+    return { ...this.toResponse(fiscalYear), organizationName };
   }
 
   /**

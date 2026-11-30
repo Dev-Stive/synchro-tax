@@ -136,7 +136,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -147,6 +147,8 @@ import { Link } from '@/i18n/navigation';
 import { clearChallengeSession, storeChallengeSession } from '@/lib/auth/challenge';
 import { toApiError, type ApiError } from '@/lib/api/errors';
 import { Button } from '@workspace/ui/components/button';
+import { useRouter } from '@/i18n/navigation';
+import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -164,6 +166,9 @@ import { Button } from '@workspace/ui/components/button';
  *    la page standard utilise `AuthSplitLayout`.
  */
 export interface PasswordResetLinkFlowProps {
+  /** Branding du portail à conserver pendant la validation du lien. */
+  organization?: PublicOrganizationLookup;
+
   /**
    * Classe CSS additionnelle sur le wrapper racine. Passée au
    * `<div>` de l'état error ET à celui de l'état pending. Utile
@@ -202,13 +207,21 @@ export interface PasswordResetLinkFlowProps {
  *   // → CTA « Refaire une demande » → /password/forgot
  *   ```
  */
-export function PasswordResetLinkFlow({ className }: PasswordResetLinkFlowProps = {}) {
+export function PasswordResetLinkFlow({
+  organization,
+  className,
+}: PasswordResetLinkFlowProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations('auth.passwordResetLink');
 
   const token = searchParams.get('token') ?? '';
   const email = searchParams.get('email')?.trim();
+  const organizationSlug = organization?.slug ?? searchParams.get('org') ?? undefined;
+  const forgotHref = organizationSlug
+    ? `/password/forgot?org=${encodeURIComponent(organizationSlug)}`
+    : '/password/forgot';
+  const loginHref = organizationSlug ? `/login/${encodeURIComponent(organizationSlug)}` : '/login';
 
   // ── État local ────────────────────────────────────────────────────
   const [error, setError] = useState<FormAlertValue>(null);
@@ -257,7 +270,9 @@ export function PasswordResetLinkFlow({ className }: PasswordResetLinkFlowProps 
       //    pouvoir revenir en arrière vers
       //    `/password/reset/verify?token=…` (le token est consommé,
       //    `back()` échouerait en boucle).
-      router.replace('/password/new?from=link');
+      const nextParams = new URLSearchParams({ from: 'link' });
+      if (organizationSlug) nextParams.set('org', organizationSlug);
+      router.replace(`/password/new?${nextParams.toString()}`);
     },
     onError: (raw) => {
       setError(toApiError(raw) as ApiError);
@@ -329,13 +344,13 @@ export function PasswordResetLinkFlow({ className }: PasswordResetLinkFlowProps 
 
           <div className="flex flex-col items-stretch gap-2">
             <Button
-              render={<Link href="/password/forgot" />}
+              render={<Link href={forgotHref} />}
               className="h-12 rounded-md text-base font-medium shadow-sm"
             >
               {t('backToForgot')}
             </Button>
             <Button
-              render={<Link href="/login" />}
+              render={<Link href={loginHref} />}
               variant="ghost"
               className="h-11 rounded-md text-sm"
             >

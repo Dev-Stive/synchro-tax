@@ -6,12 +6,12 @@
  *      pending). Affichée sur `/me/security` (carte « MFA »).
  *
  *   2. **`useMfaEnroll(options?)`** (mutation) — crée un facteur TOTP
- *      en statut `pending`. Retourne `{ id, secret, otpauthUrl,
- *      qrCodeUrl? }`. **Le facteur n'est PAS actif** jusqu'à `confirm`.
+ *      en statut `pending`. Retourne le secret, l'URI otpauth et les
+ *      codes de secours one-time. **Le facteur n'est PAS actif**
+ *      jusqu'à `confirm`.
  *
  *   3. **`useMfaConfirm(options?)`** (mutation) — valide le premier
- *      code TOTP, active le facteur, **émet les recovery codes
- *      one-time**.
+ *      code TOTP et active le facteur.
  *
  *   4. **`useRevokeMfaFactor(options?)`** (mutation) — révoque un
  *      facteur. Anti-lockout backend (422 `mfa.last_factor`).
@@ -25,15 +25,15 @@
  *
  * **Flow complet — enrôlement** (voir `mfa-enroll-flow.tsx`) :
  *   ```text
- *   1. useMfaEnroll.mutate({}) → { id, secret, otpauthUrl }
+ *   1. useMfaEnroll.mutate({}) → { factorId, secret, otpauthUri, recoveryCodes }
  *   2. <MfaEnrollForm> scanne le QR + saisit code TOTP
- *   3. useMfaConfirm.mutate({ factorId, code }) → { recoveryCodes }
- *   4. Afficher les codes (one-time) → utiliser sauvegarde
+ *   3. useMfaConfirm.mutate({ factorId, code }) → facteur confirmé
+ *   4. Afficher les codes reçus à l'enrôlement → utiliser sauvegarde
  *   5. router.push('/me/security')
  *   ```
  *
- * ⚠️ **`recoveryCodes` — one-time display** — retournés UNIQUEMENT
- *    par `useMfaConfirm.onSuccess` (et `useRegenerateRecoveryCodes.onSuccess`).
+ * ⚠️ **`recoveryCodes` — one-time display** — retournés par
+ *    `useMfaEnroll.onSuccess` et `useRegenerateRecoveryCodes.onSuccess`.
  *    **Ne JAMAIS les stocker en cache TanStack** — le backend ne les
  *    renvoie qu'une fois (hashed en DB après). Le flow `mfa-enroll-flow`
  *    les garde en `useState` local, affichés au step `'done'` avec un
@@ -42,9 +42,9 @@
  *
  * ⚠️ **Invalidations ciblées** — chaque mutation invalide UNIQUEMENT
  *    les clés affectées :
- *      - `useMfaEnroll` → `mfaFactors.all()` (nouveau facteur pending) ;
- *      - `useMfaConfirm` → `mfaFactors.all()` + `recoveryCodes.all()`
- *        (facteur activé + codes émis) ;
+ *      - `useMfaEnroll` → `mfaFactors.all()` + `recoveryCodes.all()`
+ *        (nouveau facteur pending + codes émis) ;
+ *      - `useMfaConfirm` → `mfaFactors.all()` (facteur activé) ;
  *      - `useRevokeMfaFactor` → `mfaFactors.all()` + `recoveryCodes.all()`
  *        (facteur retiré → codes peut-être invalidés) ;
  *      - `useRegenerateRecoveryCodes` → `recoveryCodes.all()`.
@@ -69,16 +69,12 @@
  *    `ConfirmTotpRequest`, `MfaFactorResponseDto`, `RevokeMfaFactorRequest`,
  *    `RecoveryCodesListResponseDto`, `RegenerateRecoveryCodesRequest`,
  *    `RegenerateRecoveryCodesResponseDto` viennent de `@workspace/contracts`.
- *    `ConfirmTotpResponse` et `RevokeMfaFactorResponse` sont dérivés
- *    dans `auth/api/api.ts` (types locaux, pas OpenAPI — le backend
- *    n'a pas encore publié ces shapes au contrat).
  *
  * Dépend de :
  *   - `@tanstack/react-query` (`useQuery`, `useMutation`, `useQueryClient`)
  *   - `@workspace/contracts` (types bodies + responses)
- *   - `@/features/auth/api/api` (`authApi.mfaFactors`, `.mfaEnroll`,
- *     `.mfaConfirm`, `.revokeMfaFactor`, `.listRecoveryCodes`,
- *     `.regenerateRecoveryCodes`, `ConfirmTotpResponse`,
+ *   - `@/features/auth/mfa-factors/api` (`mfaFactorsApi`)
+ *   - `@workspace/contracts` (`ConfirmTotpResponse`,
  *     `RevokeMfaFactorResponse`)
  *   - `@/lib/api/errors` (`toApiError`, `getErrorMessage`)
  *   - `@/lib/state/query-keys` (`authKeys.mfaFactors`, `authKeys.recoveryCodes`)
@@ -118,7 +114,7 @@ import type {
   RevokeMfaFactorRequest,
 } from '@workspace/contracts';
 
-import { authApi } from '@/features/auth/api/api';
+import { mfaFactorsApi } from '@/features/auth/mfa-factors/api';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
 import { authKeys } from '@/lib/state/query-keys';
 
@@ -152,12 +148,7 @@ export interface UseMfaEnrollOptions {
  */
 export interface UseMfaConfirmOptions {
   /**
-   * Appelé sur succès — reçoit `{ ok: true, recoveryCodes: string[] }`.
-   *
-   * ⚠️ **`recoveryCodes` — one-time display** — le caller DOIT les
-   *    afficher immédiatement (step `'done'` du flow). Ne PAS les
-   *    stocker dans un state persistant ou en localStorage (hashed
-   *    en DB après, irrécupérables).
+   * Appelé sur succès — reçoit le facteur MFA confirmé.
    */
   onSuccess?: (data: MfaFactorResponseDto & { recoveryCodes: string[] }) => void;
   /**
@@ -236,9 +227,9 @@ export function useMfaFactors(): UseQueryResult<MfaFactorResponseDto[]> {
     //    Utilisée par les mutations enroll/confirm/revoke pour invalider.
     queryKey: authKeys.mfaFactors.list(),
 
-    // ⚠️ **`authApi.mfaFactors`** — GET `/v1/me/mfa/factors` (session
+    // ⚠️ **`mfaFactorsApi.list`** — GET `/v1/me/mfa/factors` (session
     //    requise, self-service). Retourne `MfaFactorResponseDto[]`.
-    queryFn: () => authApi.mfaFactors(),
+    queryFn: () => mfaFactorsApi.list(),
   });
 }
 
@@ -254,8 +245,9 @@ export function useMfaFactors(): UseQueryResult<MfaFactorResponseDto[]> {
  *
  * ⚠️ **`data.codes` JAMAIS présent** — la réponse est
  *    `{ count: number, lastRegeneratedAt: string | null }`. Les
- *    codes en clair ne sont accessibles QU'à la création
- *    (`useMfaConfirm.onSuccess` / `useRegenerateRecoveryCodes.onSuccess`).
+ *    codes en clair ne sont accessibles QU'à l'enrôlement
+ *    (`useMfaEnroll.onSuccess`) ou à leur régénération
+ *    (`useRegenerateRecoveryCodes.onSuccess`).
  *
  * @returns `UseQueryResult<RecoveryCodesListResponseDto>`.
  *
@@ -268,7 +260,7 @@ export function useMfaFactors(): UseQueryResult<MfaFactorResponseDto[]> {
 export function useRecoveryCodes(): UseQueryResult<RecoveryCodesListResponseDto> {
   return useQuery<RecoveryCodesListResponseDto>({
     queryKey: authKeys.recoveryCodes.list(),
-    queryFn: () => authApi.listRecoveryCodes(),
+    queryFn: () => mfaFactorsApi.listRecoveryCodes(),
   });
 }
 
@@ -282,13 +274,12 @@ export function useRecoveryCodes(): UseQueryResult<RecoveryCodesListResponseDto>
  * ⚠️ **Facteur PENDING** — pas encore actif pour login. Confirmer
  *    via `useMfaConfirm.mutate({ factorId, code })` avec un code TOTP.
  *
- * ⚠️ **Retourne `{ id, secret, otpauthUrl, qrCodeUrl? }`** — le flow
- *    extrait `id` comme `factorId` (voir `mfa-enroll-flow.tsx` :
- *    `data.id ?? data.factorId`).
+ * ⚠️ **Codes de secours one-time** — ils sont émis dès l'enrôlement
+ *    et doivent rester dans l'état local du flow jusqu'à leur affichage.
  *
- * ⚠️ **Invalidation `mfaFactors.all()`** — la liste reflète le
- *    nouveau facteur pending. Pas d'invalidation de `authKeys.me()`
- *    (profil user inchangé).
+ * ⚠️ **Invalidations ciblées** — la liste des facteurs reflète le
+ *    nouveau facteur pending et les métadonnées des codes de secours
+ *    reflètent les codes émis. Pas d'invalidation de `authKeys.me()`.
  *
  * @param options - `{ onSuccess?, onError? }`. Optionnel.
  * @returns `UseMutationResult<EnrollTotpResponseDto, Error, EnrollTotpRequest>`.
@@ -298,11 +289,11 @@ export function useRecoveryCodes(): UseQueryResult<RecoveryCodesListResponseDto>
  *   const enroll = useMfaEnroll({
  *     onSuccess: (data) => {
  *       setEnrollData({
- *         factorId: data.id,
+ *         factorId: data.factorId,
  *         secret: data.secret,
- *         otpauthUrl: data.otpauthUrl,
- *         qrCodeUrl: data.qrCodeUrl,
+ *         otpauthUrl: data.otpauthUri,
  *       });
+ *       setRecoveryCodes(data.recoveryCodes);
  *       setStep('scanning');
  *     },
  *   });
@@ -316,7 +307,7 @@ export function useMfaEnroll(
   const queryClient = useQueryClient();
 
   return useMutation<EnrollTotpResponseDto, Error, EnrollTotpRequest>({
-    mutationFn: (body) => authApi.mfaEnroll(body),
+    mutationFn: (body) => mfaFactorsApi.enroll(body),
 
     onSuccess: (data) => {
       options.onSuccess?.(data);
@@ -325,6 +316,9 @@ export function useMfaEnroll(
       //    affiche déjà `enroll.isPending`).
       void queryClient.invalidateQueries({
         queryKey: authKeys.mfaFactors.all(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: authKeys.recoveryCodes.all(),
       });
     },
 
@@ -337,20 +331,18 @@ export function useMfaEnroll(
 }
 
 /**
- * Valide le premier code TOTP et active le facteur + émet les recovery
- * codes one-time.
+ * Valide le premier code TOTP et active le facteur.
  *
- * ⚠️ le backend renvoie le facteur (`MfaFactorResponseDto`). Les recovery codes sont
-   livrés à l'ENROLL (`useMfaEnroll.onSuccess`). Le flow les garde
-   en state depuis l'enrôlement, pas depuis la confirmation.
+ * ⚠️ Le backend renvoie le facteur (`MfaFactorResponseDto`). Les codes
+ *    de secours ont été livrés à l'enrôlement (`useMfaEnroll.onSuccess`).
  *
  * ⚠️ **Variables `{ factorId, code }`** — le `factorId` vient du
  *    state du flow (retourné par `useMfaEnroll.onSuccess`), le `code`
  *    vient du form OTP (`<MfaEnrollForm>`).
  *
- * ⚠️ **Invalidation `mfaFactors.all()` + `recoveryCodes.all()`** —
- *    le facteur passe de `pending` à `confirmed`, ET les recovery
- *    codes sont émis (la query `useRecoveryCodes` doit re-fetch).
+ * ⚠️ **Invalidation `mfaFactors.all()`** — le facteur passe de
+ *    `pending` à `confirmed`. Les métadonnées des codes ont été
+ *    invalidées lors de l'enrôlement.
  *
  * @param options - `{ onSuccess?, onError? }`. Optionnel.
  * @returns `UseMutationResult<MfaFactorResponseDto, Error, { factorId: string; code: string }>`.
@@ -358,8 +350,7 @@ export function useMfaEnroll(
  * @example Confirmation dans le flow
  *   ```tsx
  *   const confirm = useMfaConfirm({
- *     onSuccess: (data) => {
- *       setRecoveryCodes(data.recoveryCodes);
+ *     onSuccess: () => {
  *       setStep('done');
  *     },
  *   });
@@ -382,17 +373,13 @@ export function useMfaConfirm(
     { factorId: string; code: string }
   >({
     mutationFn: ({ factorId, code }) =>
-      authApi.mfaConfirm(factorId, { code } satisfies ConfirmTotpRequest),
+      mfaFactorsApi.confirm(factorId, { code } satisfies ConfirmTotpRequest),
 
     onSuccess: (data) => {
       options.onSuccess?.(data);
-      // ⚠️ **Invalidations** — facteur activé (mfaFactors) + codes
-      //    émis (recoveryCodes). Les deux queries re-fetchent.
+      // Le statut du facteur passe de pending à confirmé.
       void queryClient.invalidateQueries({
         queryKey: authKeys.mfaFactors.all(),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: authKeys.recoveryCodes.all(),
       });
     },
 
@@ -437,7 +424,7 @@ export function useRevokeMfaFactor(
 
   return useMutation<MfaFactorResponseDto, Error, { factorId: string; reason?: string }>({
     mutationFn: ({ factorId, reason }) =>
-      authApi.revokeMfaFactor(factorId, {
+      mfaFactorsApi.revoke(factorId, {
         ...(reason ? { reason } : {}),
       } satisfies RevokeMfaFactorRequest),
 
@@ -495,7 +482,7 @@ export function useRegenerateRecoveryCodes(
 
   return useMutation<RegenerateRecoveryCodesResponseDto, Error, { reason?: string } | void>({
     mutationFn: (vars) =>
-      authApi.regenerateRecoveryCodes((vars ?? {}) satisfies RegenerateRecoveryCodesRequest),
+      mfaFactorsApi.regenerateRecoveryCodes((vars ?? {}) satisfies RegenerateRecoveryCodesRequest),
 
     onSuccess: (data) => {
       options.onSuccess?.(data);

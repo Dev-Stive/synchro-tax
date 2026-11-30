@@ -22,10 +22,9 @@
  *    `tax_authorities` qui n'a pas de flag. Un centre inactif reste
  *    lisible mais n'est plus proposé aux nouvelles saisies.
  *
- * ⚠️ **Pas de `nextCursor` sur `list`** — cette table n'a pas de
- *    `created_at`, donc pas de pagination keyset. Le service retourne
- *    `{ items, count }` (le contrôleur exposera `count` pour indiquer
- *    si la limite a été atteinte).
+ * ⚠️ La liste globale garde sa réponse `{ items, count }`. La liste
+ *    par administration est paginée sur `code` et retourne
+ *    `{ items, nextCursor }`.
  *
  * Stratégie :
  *   - Instanciation directe : `new TaxCentresService(mockRepo)`.
@@ -291,34 +290,56 @@ describe('TaxCentresService', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('findByAuthority', () => {
-    it('happy path : tableau mappé', async () => {
-      h.repo.findByAuthority.mockResolvedValue([
-        makeTaxCentreRow(),
-        makeTaxCentreRow({
-          id: CENTRE_CGE_DOUANES,
-          code: 'cdi_yaounde',
-          category: 'CDI',
-          city: 'Yaoundé',
-        }),
-      ]);
+    it('retourne les items mappés et le curseur du dépôt', async () => {
+      h.repo.findByAuthority.mockResolvedValue({
+        rows: [
+          makeTaxCentreRow(),
+          makeTaxCentreRow({
+            id: CENTRE_CGE_DOUANES,
+            code: 'cdi_yaounde',
+            category: 'CDI',
+            city: 'Yaoundé',
+          }),
+        ],
+        nextCursor: 'cdi_yaounde',
+      });
 
       const result = await h.service.findByAuthority(ctx, AUTHORITY_CM_DGI);
 
       expect(h.repo.findByAuthority).toHaveBeenCalledWith(
         ctx,
         AUTHORITY_CM_DGI,
+        { limit: 50 },
       );
-      expect(result).toHaveLength(2);
-      expect(result[0].code).toBe('cge_douala');
-      expect(result[1].code).toBe('cdi_yaounde');
+      expect(result.items).toHaveLength(2);
+      expect(result.items[0].code).toBe('cge_douala');
+      expect(result.items[1].code).toBe('cdi_yaounde');
+      expect(result.nextCursor).toBe('cdi_yaounde');
     });
 
-    it('vide → [] (pas de 404)', async () => {
-      h.repo.findByAuthority.mockResolvedValue([]);
+    it('retourne une page vide avec nextCursor null (pas de 404)', async () => {
+      h.repo.findByAuthority.mockResolvedValue({ rows: [], nextCursor: null });
 
       const result = await h.service.findByAuthority(ctx, AUTHORITY_CM_DGI);
 
-      expect(result).toEqual([]);
+      expect(result).toEqual({ items: [], nextCursor: null });
+    });
+
+    it('transmet filtres et pagination au dépôt', async () => {
+      h.repo.findByAuthority.mockResolvedValue({ rows: [], nextCursor: null });
+
+      const query = {
+        q: 'douala',
+        cursor: 'cge_bafoussam',
+        limit: 25,
+      };
+      await h.service.findByAuthority(ctx, AUTHORITY_CM_DGI, query);
+
+      expect(h.repo.findByAuthority).toHaveBeenCalledWith(
+        ctx,
+        AUTHORITY_CM_DGI,
+        query,
+      );
     });
   });
 
