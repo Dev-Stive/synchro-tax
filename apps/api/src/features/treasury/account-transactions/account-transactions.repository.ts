@@ -33,10 +33,17 @@ import type { TenantContext } from '../../../database/tenant-context';
 export interface AccountTransactionsRow {
   id: string;
   organization_id: string;
+  financial_account_id: string;
+  occurred_on: string;
+  amount: string;
+  currency: string;
+  description: string;
+  external_id: string | null;
+  source: 'manual' | 'import' | 'api' | 'provider';
+  match_status: 'unmatched' | 'matched' | 'ignored';
+  accounting_entry_id: string | null;
+  import_batch_id: string | null;
   created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
 }
 
 /**
@@ -63,12 +70,17 @@ export class AccountTransactionsRepository extends SqlRepository {
    */
   async findById(
     ctx: TenantContext,
+    organizationId: string,
     id: string,
   ): Promise<AccountTransactionsRow | null> {
     return this.queryOne<AccountTransactionsRow>(
       ctx,
-      'SELECT * FROM account_transactions WHERE id = $1',
-      [id],
+      `SELECT id, organization_id, financial_account_id, occurred_on, amount,
+              currency, description, external_id, source, match_status,
+              accounting_entry_id, import_batch_id, created_at
+         FROM account_transactions
+        WHERE organization_id = $1 AND id = $2`,
+      [organizationId, id],
     );
   }
 
@@ -80,12 +92,19 @@ export class AccountTransactionsRepository extends SqlRepository {
    */
   async list(
     ctx: TenantContext,
+    organizationId: string,
     limit = 50,
   ): Promise<AccountTransactionsRow[]> {
     return this.query<AccountTransactionsRow>(
       ctx,
-      'SELECT * FROM account_transactions ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `SELECT id, organization_id, financial_account_id, occurred_on, amount,
+              currency, description, external_id, source, match_status,
+              accounting_entry_id, import_batch_id, created_at
+         FROM account_transactions
+        WHERE organization_id = $1
+        ORDER BY occurred_on DESC, id DESC
+        LIMIT $2`,
+      [organizationId, Math.min(Math.max(limit, 1), 200)],
     );
   }
 

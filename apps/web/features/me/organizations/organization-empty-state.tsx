@@ -66,6 +66,16 @@ function WelcomeContent({ activeIndex, setActiveIndex }: WelcomeCarouselControls
           {tOrganizations('createOrganization')}
           <HugeiconsIcon icon={ArrowRight01Icon} className="size-4" aria-hidden />
         </Link>
+        <Link
+          href={dashboardPaths.newLegalEntityOrganization}
+          className={cn(
+            buttonVariants({ variant: 'outline', size: 'lg' }),
+            'mt-2 h-11 gap-2 rounded-xl px-6 text-sm lg:hidden',
+          )}
+        >
+          {tOrganizations('createBusinessOrganization')}
+          <HugeiconsIcon icon={ArrowRight01Icon} className="size-4" aria-hidden />
+        </Link>
       </header>
 
       <div className="mt-8 grid gap-9 lg:grid-cols-2 lg:items-start lg:gap-8">
@@ -214,7 +224,7 @@ function WelcomeContent({ activeIndex, setActiveIndex }: WelcomeCarouselControls
               </ul>
             </div>
 
-            <div className="hidden w-full flex-col items-start justify-start gap-3 lg:flex">
+            <div className="hidden w-full flex-wrap items-center justify-start gap-3 lg:flex">
               <Link
                 href={dashboardPaths.newOrganization}
                 className={cn(
@@ -226,7 +236,19 @@ function WelcomeContent({ activeIndex, setActiveIndex }: WelcomeCarouselControls
                 {tOrganizations('createOrganization')}
                 <HugeiconsIcon icon={ArrowRight01Icon} className="size-4" aria-hidden />
               </Link>
-              <p className="text-xs text-neutral-700 dark:text-white/80">{t('setupHint')}</p>
+              <Link
+                href={dashboardPaths.newLegalEntityOrganization}
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'lg' }),
+                  'h-11 gap-2 rounded-full px-5 text-sm sm:h-12 sm:px-6 sm:text-base',
+                )}
+              >
+                {tOrganizations('createBusinessOrganization')}
+                <HugeiconsIcon icon={ArrowRight01Icon} className="size-4" aria-hidden />
+              </Link>
+              <p className="basis-full text-xs text-neutral-700 dark:text-white/80">
+                {t('setupHint')}
+              </p>
             </div>
           </div>
         </motion.aside>

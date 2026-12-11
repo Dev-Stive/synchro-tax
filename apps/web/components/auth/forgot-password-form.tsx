@@ -18,7 +18,9 @@
  *      `bg-muted` avec indicateur coulissant framer-motion.
  *   4. **Champ email OU téléphone** — transition `opacity + translateY`.
  *   5. **Actions** — CTA `Envoyer le code` `h-12 rounded-md` + lien
- *      « Retour à la connexion ».
+ *      « Retour à la connexion » et lien d'inscription toujours visible.
+ *      Après cinq demandes en dix minutes, le formulaire affiche un
+ *      compte à rebours et reste désactivé jusqu'à la fin du blocage.
  *
  * ⚠️ **Animation de la bannière d'erreur — même pattern que `login-form`** —
  *    la bannière `<FormAlert>` est wrappée dans un `<motion.div>`
@@ -90,7 +92,7 @@
 
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { Mail01Icon, SentIcon, SmartPhone01Icon } from '@hugeicons/core-free-icons';
@@ -149,6 +151,9 @@ export interface ForgotPasswordFormProps {
    * spinner.
    */
   isPending?: boolean;
+
+  /** Horodatage Unix en millisecondes après lequel le blocage expire. */
+  rateLimitedUntil?: number | null;
 
   /**
    * Message d'erreur backend (clé i18n `auth.errors.*` OU message
@@ -246,6 +251,7 @@ export function ForgotPasswordForm({
   organization,
   onSubmit,
   isPending = false,
+  rateLimitedUntil = null,
   error,
   onDismiss,
   initialEmail,
@@ -279,6 +285,28 @@ export function ForgotPasswordForm({
   const [email, setEmail] = useState(() => initialEmail?.trim() ?? '');
   const [phone, setPhone] = useState(() => initialPhoneE164?.trim() ?? '');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; phone?: string }>({});
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (rateLimitedUntil === null) return;
+
+    const updateTime = () => setNow(Date.now());
+    updateTime();
+    const interval = window.setInterval(() => {
+      updateTime();
+      if (Date.now() >= rateLimitedUntil) window.clearInterval(interval);
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [rateLimitedUntil]);
+
+  const secondsRemaining =
+    rateLimitedUntil === null ? 0 : Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000));
+  const isRateLimited = secondsRemaining > 0;
+  const countdownLabel = t('rateLimitedCountdown', {
+    minutes: Math.floor(secondsRemaining / 60),
+    seconds: String(secondsRemaining % 60).padStart(2, '0'),
+  });
 
   // ── Handler changement de canal — clear erreur ───────────────────
   //
@@ -309,7 +337,7 @@ export function ForgotPasswordForm({
   // ── Handlers ─────────────────────────────────────────────────────
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (isPending) return;
+    if (isPending || isRateLimited) return;
     const form = e.currentTarget;
     const errors: typeof fieldErrors = {};
     if (channel === 'email') {
@@ -407,7 +435,11 @@ export function ForgotPasswordForm({
       {/* ════════════════════════════════════════════════════════════════
        *  SWITCH CANAL — pill rounded-md animé (framer-motion)
        * ════════════════════════════════════════════════════════════════ */}
-      <ChannelSwitch value={channel} onChange={handleChannelChange} disabled={isPending} />
+      <ChannelSwitch
+        value={channel}
+        onChange={handleChannelChange}
+        disabled={isPending || isRateLimited}
+      />
 
       {/* ════════════════════════════════════════════════════════════════
        *  CHAMP EMAIL OU PHONE — transition opacity + translateY
@@ -437,7 +469,7 @@ export function ForgotPasswordForm({
                 }}
                 placeholder={t('email.placeholder')}
                 autoComplete="email"
-                disabled={isPending}
+                disabled={isPending || isRateLimited}
                 required
                 error={fieldErrors.email}
               />
@@ -458,7 +490,7 @@ export function ForgotPasswordForm({
                   setFieldErrors((current) => ({ ...current, phone: undefined }));
                 }}
                 placeholder={t('phone.placeholder')}
-                disabled={isPending}
+                disabled={isPending || isRateLimited}
                 required
                 error={fieldErrors.phone}
               />
@@ -471,10 +503,10 @@ export function ForgotPasswordForm({
        *  ACTIONS — CTA rounded-md + lien retour
        * ════════════════════════════════════════════════════════════════ */}
       <FormActions
-        submitLabel={t('submit')}
+        submitLabel={isRateLimited ? countdownLabel : t('submit')}
         pendingLabel={t('submitting')}
         isPending={isPending}
-        disabled={isPending}
+        disabled={isPending || isRateLimited}
         fullWidth
         submitIcon={SentIcon}
         submitClassName="h-12 rounded-md text-base font-medium shadow-sm transition-shadow hover:shadow-md"
@@ -486,6 +518,15 @@ export function ForgotPasswordForm({
             className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
           >
             {t('backToLogin')}
+          </Link>
+        </p>
+        <p className="text-muted-foreground text-center text-sm">
+          {t('registerPrompt')}{' '}
+          <Link
+            href={organization ? authPaths.registerByOrg(organization.slug) : authPaths.register}
+            className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
+          >
+            {t('registerLink')}
           </Link>
         </p>
       </FormActions>

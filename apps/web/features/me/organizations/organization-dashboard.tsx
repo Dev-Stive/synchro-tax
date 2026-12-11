@@ -10,8 +10,6 @@
  *      côte à côte sur grand écran, empilées sur mobile.
  *   4. **Vitrine Marketplace** — accès guidé aux paramètres d'une
  *      organisation non publiée.
- *   5. **Découverte** — bandeau défilant d'organisations illustratives
- *      fictives, clairement séparées des données réelles du compte.
  *
  * **Empty state** — si `organizations.length === 0`, délègue
  * INTÉGRALEMENT à `<OrganizationEmptyState>` (hero plein écran, pas
@@ -52,7 +50,7 @@
  *      `viewTable`, `refreshLabel`,
  *    - `openOrganization`, `searchEmptyTitle`,
  *      `searchEmptyDescription`, `searchClear`,
- *    - `discover.{title,description,sectors.*}` (marquee illustratif),
+ *    - `carousel.*` (parcours de bienvenue),
  *    - `card.*` (labels détaillés des cards),
  *    - `activity.{eyebrow,title,description,actorTypes.*}` (audit timeline).
  *
@@ -86,7 +84,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { MyOrganizationsControllerListResponse } from '@workspace/contracts';
@@ -104,9 +101,9 @@ import { EmptyState } from '@/components/common/empty-state';
 import { Spinner } from '@/components/common/loading';
 import { FormAlert } from '@/components/form/form-alert';
 import { OrganizationActivityTimeline } from '@/features/me/organizations/organization-activity-timeline';
+import { ApprovedAppsSection } from '@/features/app-platform/public-marketplace/approved-apps-section';
 import { OrganizationEmptyState } from '@/features/me/organizations/organization-empty-state';
 import { OrganizationSelectionList } from '@/features/me/organizations/organization-selection-list';
-import { WELCOME_SLIDES } from '@/features/me/organizations/organization-welcome-carousel';
 import type { MyOrganization } from '@/features/auth/api/api';
 import { useMyOrganizations } from '@/features/auth/hooks/me';
 import { userSessionsApi } from '@/features/auth/sessions/api';
@@ -155,12 +152,9 @@ const LONG_LOAD_NOTICE_DELAY_MS = 8_000;
  */
 export function OrganizationDashboardLoader({
   portalAccessError = false,
-  mockMode = false,
 }: {
   /** Indique que le portail demandé n'est pas disponible pour ce slug. */
   portalAccessError?: boolean;
-  /** Évite les requêtes API pendant le développement avec une session mock. */
-  mockMode?: boolean;
 }) {
   const t = useTranslations('organizations.dashboard');
   const { organizations: sessionOrganizations, session, setSession } = useAuth();
@@ -324,6 +318,9 @@ export function OrganizationDashboard({
       <div className="flex w-full flex-col gap-5 px-5 pt-6 sm:px-8 lg:px-10">
         {portalErrorAlert}
         <OrganizationEmptyState />
+        <div className="mx-auto w-full max-w-7xl pt-4">
+          <ApprovedAppsSection limit={3} compact showViewAll />
+        </div>
       </div>
     );
   }
@@ -351,16 +348,27 @@ export function OrganizationDashboard({
               {t('subtitle', { count: organizations.length })}
             </p>
           </div>
-          <Link
-            href={dashboardPaths.newOrganization}
-            className={cn(
-              buttonVariants({ variant: 'default', size: 'lg' }),
-              'hidden h-11 shrink-0 rounded-xl px-5 shadow-sm sm:inline-flex',
-            )}
-          >
-            <HugeiconsIcon icon={Add01Icon} className="mr-1.5 size-4" aria-hidden />
-            {tRoot('createOrganization')}
-          </Link>
+          <div className="hidden shrink-0 flex-wrap gap-2 sm:flex">
+            <Link
+              href={dashboardPaths.newOrganization}
+              className={cn(
+                buttonVariants({ variant: 'default', size: 'lg' }),
+                'h-11 rounded-xl px-5 shadow-sm',
+              )}
+            >
+              <HugeiconsIcon icon={Add01Icon} className="mr-1.5 size-4" aria-hidden />
+              {tRoot('createOrganization')}
+            </Link>
+            <Link
+              href={dashboardPaths.newLegalEntityOrganization}
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'lg' }),
+                'h-11 rounded-xl px-5',
+              )}
+            >
+              {tRoot('createBusinessOrganization')}
+            </Link>
+          </div>
         </header>
 
         {/* ═══ Barre de recherche et contrôles ════════════════════ */}
@@ -457,6 +465,15 @@ export function OrganizationDashboard({
             <HugeiconsIcon icon={Add01Icon} className="mr-1.5 size-4" aria-hidden />
             {tRoot('createOrganization')}
           </Link>
+          <Link
+            href={dashboardPaths.newLegalEntityOrganization}
+            className={cn(
+              buttonVariants({ variant: 'outline', size: 'lg' }),
+              'col-span-3 h-10 w-full shrink-0 justify-center rounded-lg px-4 sm:hidden',
+            )}
+          >
+            {tRoot('createBusinessOrganization')}
+          </Link>
         </div>
 
         {/* ═══ Liste + activité récente ═══════════════════════════ */}
@@ -487,76 +504,12 @@ export function OrganizationDashboard({
             <OrganizationActivityTimeline events={recentActivity} />
           </aside>
         </div>
-
-        <OrganizationDiscoverMarquee />
+        <div className="px-5 pb-10 sm:px-8 lg:px-10">
+          <ApprovedAppsSection limit={3} compact showViewAll />
+        </div>
       </div>
     </div>
   );
 }
 
 OrganizationDashboard.displayName = 'OrganizationDashboard';
-
-/**
- * Vitrine animée de cartes fictives, distincte des organisations réelles
- * affichées dans la liste.
- */
-function OrganizationDiscoverMarquee() {
-  const t = useTranslations('organizations.dashboard.discover');
-  const cards = [
-    { name: 'Mboa Market', sector: 'commerce', imageIndex: 2 },
-    { name: 'Noka Agro', sector: 'agriculture', imageIndex: 0 },
-    { name: 'Atelier Ndele', sector: 'services', imageIndex: 1 },
-    { name: 'Kivu Logistics', sector: 'logistics', imageIndex: 2 },
-    { name: 'Bantu Finance', sector: 'finance', imageIndex: 0 },
-  ] as const;
-
-  const renderedCards = [...cards, ...cards];
-
-  return (
-    <section
-      aria-labelledby="organization-discover-title"
-      className="border-border/50 mt-4 overflow-hidden border-t py-7"
-    >
-      <div className="mx-5 mb-4 sm:mx-8 lg:mx-10">
-        <p className="text-primary text-[10px] font-semibold uppercase tracking-[0.16em]">
-          {t('eyebrow')}
-        </p>
-        <h2 id="organization-discover-title" className="mt-1 text-lg font-semibold tracking-tight">
-          {t('title')}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-xs">{t('description')}</p>
-      </div>
-
-      <div className="relative">
-        <div className="from-background bg-linear-to-r pointer-events-none absolute inset-y-0 start-0 z-10 w-8 to-transparent sm:w-16" />
-        <div className="from-background bg-linear-to-l pointer-events-none absolute inset-y-0 end-0 z-10 w-8 to-transparent sm:w-16" />
-        <ul className="marquee-track-orgs flex w-max gap-3 px-3" aria-label={t('title')}>
-          {renderedCards.map((card, index) => {
-            const slide = WELCOME_SLIDES[card.imageIndex]!;
-            return (
-              <li
-                key={`${card.name}-${index}`}
-                aria-hidden={index >= cards.length}
-                className="border-border/60 bg-card relative h-36 w-60 shrink-0 overflow-hidden rounded-xl border shadow-sm"
-              >
-                <Image
-                  src={slide.image}
-                  alt=""
-                  fill
-                  unoptimized
-                  sizes="240px"
-                  className="object-cover"
-                />
-                <div className="bg-linear-to-t absolute inset-0 from-slate-950/85 via-slate-950/15 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-                  <p className="truncate text-sm font-semibold">{card.name}</p>
-                  <p className="mt-0.5 text-xs text-white/75">{t(`sectors.${card.sector}`)}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
-  );
-}

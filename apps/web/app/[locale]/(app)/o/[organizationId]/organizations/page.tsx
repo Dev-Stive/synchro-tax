@@ -1,8 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 
 import { ModuleIndex } from '@/components/layout/module-index';
-import { DemoTeamAccessPage } from '@/components/organizations/demo-team-access';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
 
 export default async function OrganizationsPage({
   params,
@@ -10,23 +8,19 @@ export default async function OrganizationsPage({
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    return <DemoTeamAccessPage organizationId={organizationId} />;
-  }
-
-  const organizationsPath = `/o/${organizationId}/organizations`;
+  const settingsPath = `/o/${organizationId}/settings`;
   const t = await getTranslations('navigation.sidebar');
 
   return (
     <ModuleIndex
       title={t('organizations')}
       links={[
-        { label: t('members'), href: `${organizationsPath}/organization-memberships` },
-        { label: t('members'), href: `${organizationsPath}/invitations` },
-        { label: t('roles'), href: `${organizationsPath}/access-grants` },
-        { label: t('identifiers'), href: `${organizationsPath}/organization-identifiers` },
-        { label: t('overview'), href: `${organizationsPath}/fiscal-years` },
-        { label: t('overview'), href: `${organizationsPath}/organization-verifications` },
+        { label: t('members'), href: `${settingsPath}/memberships` },
+        { label: t('members'), href: `${settingsPath}/invitations` },
+        { label: t('roles'), href: `${settingsPath}/access-grants` },
+        { label: t('identifiers'), href: `${settingsPath}/identifiers` },
+        { label: t('overview'), href: `${settingsPath}/fiscal-years` },
+        { label: t('overview'), href: `${settingsPath}/verifications` },
       ]}
     />
   );

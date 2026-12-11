@@ -40,15 +40,19 @@ export class ImportRowsService {
   /**
    * Retourne une ligne par ID, ou lance NotFoundException.
    */
-  async findById(ctx: TenantContext, id: string): Promise<ImportRowsRow> {
-    const row = await this.repo.findById(ctx, id);
+  async findById(
+    ctx: TenantContext,
+    organizationId: string,
+    id: string,
+  ): Promise<ImportRowsRow> {
+    const row = await this.repo.findById(ctx, organizationId, id);
     if (!row) throw new NotFoundException();
     return row;
   }
 
   /** Liste paginée. */
-  list(ctx: TenantContext, limit?: number) {
-    return this.repo.list(ctx, limit);
+  list(ctx: TenantContext, organizationId: string, limit?: number) {
+    return this.repo.list(ctx, organizationId, limit);
   }
 
   // TODO: create/update/delete si exposés

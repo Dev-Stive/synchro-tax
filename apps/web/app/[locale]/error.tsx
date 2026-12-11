@@ -304,6 +304,22 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
       }
     };
     const classifyError = async () => {
+      // La requête métier peut expirer alors que /health/live répond encore
+      // (par exemple si la base de données est lente ou inaccessible). Il
+      // faut classer l'erreur d'origine avant de sonder uniquement le process
+      // API, sinon un timeout de session est journalisé comme erreur UI et
+      // déclenche l'overlay de développement Next.js.
+      if (isBackendUnavailableError(error)) {
+        if (isCancelled) return;
+        notifyBackendUnavailable(getErrorCorrelationId(error) ?? null, homeHref, retry);
+        setProbeResult({ error, unavailable: true });
+        console.warn(
+          '[guc:ui] backend unavailable; recovery actions are available.',
+          error.digest ?? 'no-error-digest',
+        );
+        return;
+      }
+
       try {
         await checkBackendLiveness(2_500);
         if (isCancelled) return;

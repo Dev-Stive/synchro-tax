@@ -1,19 +1,5 @@
-import { DemoMarketplaceCategoriesPage } from '@/components/marketplace/demo-categories';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { OrganizationCategories } from '@/features/marketplace/categories/organization-categories';
 
-export default async function Page({ params }: { params: Promise<{ organizationId: string }> }) {
-  const { organizationId } = await params;
-
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    return <DemoMarketplaceCategoriesPage organizationId={organizationId} />;
-  }
-
-  return (
-    <main className="p-6">
-      <h1 className="text-2xl font-semibold">Catégories</h1>
-      <p className="text-muted-foreground mt-2">
-        Les catégories réelles seront disponibles après connexion au service de données.
-      </p>
-    </main>
-  );
+export default function Page() {
+  return <OrganizationCategories />;
 }

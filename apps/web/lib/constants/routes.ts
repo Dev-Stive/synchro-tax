@@ -116,6 +116,8 @@ export const dashboardPaths = {
   home: '/dashboard',
   /** Création d'une nouvelle organisation. */
   newOrganization: '/dashboard/new',
+  /** Démarrage du parcours partenaire depuis le formulaire partagé. */
+  newLegalEntityOrganization: '/dashboard/new?kind=legal_entity',
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -178,6 +180,14 @@ export const mePaths = {
   oauthIdentities: '/me/oauth-identities',
 } as const;
 
+/** Espace éditeur SaaS, distinct des routes de gestion fiscale `/o/:id`. */
+export const partnerPaths = {
+  home: '/partner',
+  apps: '/partner/apps',
+  integrations: '/partner/integrations',
+  publicationRequests: '/partner/publication-requests',
+} as const;
+
 // ════════════════════════════════════════════════════════════════════════════
 // ORGANISATION — pages org-scoped (`[locale]/(app)/o/[organizationId]/*`)
 // ════════════════════════════════════════════════════════════════════════════
@@ -206,15 +216,16 @@ export function orgPaths(organizationId: string) {
     // ── Dashboard ──────────────────────────────────────────────────────
     dashboard: `${base}/dashboard`,
     settings: `${base}/settings`,
+    integrations: `${base}/integrations`,
     roles: `${base}/settings/roles`,
     rolePermissionsForRole: (roleId: string) =>
       `${base}/settings/roles/${encodeURIComponent(roleId)}/permissions`,
 
     // ── Comptabilité ───────────────────────────────────────────────────
     accounting: `${base}/accounting`,
-    accountingCategories: `${base}/accounting/accounting-categories`,
-    accountingEntries: `${base}/accounting/accounting-entries`,
-    accountingPeriods: `${base}/accounting/accounting-periods`,
+    accountingCategories: `${base}/accounting/categories`,
+    accountingEntries: `${base}/accounting/entries`,
+    accountingPeriods: `${base}/accounting/periods`,
     businessParties: `${base}/accounting/business-parties`,
 
     // ── Facturation ────────────────────────────────────────────────────
@@ -364,6 +375,27 @@ export const adminPaths = {
     `/admin/organizations/${encodeURIComponent(organizationId)}/roles/${encodeURIComponent(roleId)}/permissions`,
   /** Utilisateurs (liste et overlays de consultation, statut, anonymisation). */
   users: '/admin/users',
+  /** Profils des éditeurs SaaS et activation de leur accès partenaire. */
+  appPartners: '/admin/partners',
+  appPartnerDetail: (id: string) => `/admin/partners/${encodeURIComponent(id)}`,
+  userSessions: '/admin/users',
+  userConsents: '/admin/users',
+  accessControl: '/admin/access/roles',
+  reference: '/admin/reference/countries',
+  tax: '/admin/tax/regimes',
+  appPlatform: '/admin/app-platform/app-listings',
+  appPlatformDetail: (id: string) => `/admin/app-platform/app-listings/${encodeURIComponent(id)}`,
+  appPlatformVersions: '/admin/app-platform/app-versions',
+  appPlatformVersionDetail: (id: string) =>
+    `/admin/app-platform/app-versions/${encodeURIComponent(id)}`,
+  appPlatformCredentials: '/admin/app-platform/app-credentials',
+  appPlatformCredentialDetail: (id: string) =>
+    `/admin/app-platform/app-credentials/${encodeURIComponent(id)}`,
+  support: '/admin/support/tickets',
+  compliance: '/admin/compliance/audit-events',
+  payments: '/admin/payments/providers',
+  ledger: '/admin/accounting',
+  notifications: '/admin/notifications/message-templates',
   /** Racine des vues d'administration scoppées à un compte. */
   userScope: (id: string) => `/admin/users/${id}`,
   userScopeRoot: '/admin/user',

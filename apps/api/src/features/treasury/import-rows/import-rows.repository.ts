@@ -33,10 +33,15 @@ import type { TenantContext } from '../../../database/tenant-context';
 export interface ImportRowsRow {
   id: string;
   organization_id: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
+  batch_id: string;
+  row_number: number;
+  status: 'accepted' | 'rejected' | 'duplicate';
+  fingerprint: string | null;
+  raw: Record<string, unknown>;
+  error_code: string | null;
+  error_detail: string | null;
+  target_type: string | null;
+  target_id: string | null;
 }
 
 /**
@@ -63,12 +68,16 @@ export class ImportRowsRepository extends SqlRepository {
    */
   async findById(
     ctx: TenantContext,
+    organizationId: string,
     id: string,
   ): Promise<ImportRowsRow | null> {
     return this.queryOne<ImportRowsRow>(
       ctx,
-      'SELECT * FROM import_rows WHERE id = $1',
-      [id],
+      `SELECT id, organization_id, batch_id, row_number, status, fingerprint,
+              raw, error_code, error_detail, target_type, target_id
+         FROM import_rows
+        WHERE organization_id = $1 AND id = $2`,
+      [organizationId, id],
     );
   }
 
@@ -78,11 +87,20 @@ export class ImportRowsRepository extends SqlRepository {
    * @param ctx Contexte tenant
    * @param limit Nombre max (défaut 50, max 200)
    */
-  async list(ctx: TenantContext, limit = 50): Promise<ImportRowsRow[]> {
+  async list(
+    ctx: TenantContext,
+    organizationId: string,
+    limit = 50,
+  ): Promise<ImportRowsRow[]> {
     return this.query<ImportRowsRow>(
       ctx,
-      'SELECT * FROM import_rows ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `SELECT id, organization_id, batch_id, row_number, status, fingerprint,
+              raw, error_code, error_detail, target_type, target_id
+         FROM import_rows
+        WHERE organization_id = $1
+        ORDER BY batch_id DESC, row_number ASC
+        LIMIT $2`,
+      [organizationId, Math.min(Math.max(limit, 1), 200)],
     );
   }
 

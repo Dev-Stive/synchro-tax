@@ -1,27 +1,29 @@
-/**
- * Rôle : Appels API pour `import_batches` : liste, détail, création, modification.
- *
- * Dépend de :
- *   - apps/web/lib/api/client.ts
- *
- * Ressources DB touchées : import_batches
- *
- * À implémenter :
- *   - export async function listImportBatches()
- *   - export async function getImportBatches(id: string)
- *   - export async function createImportBatches(dto)
- *   - export async function updateImportBatches(id, dto)
- *
- * À respecter :
- *   - Utiliser fetch typé depuis lib/api/client.ts.
- *   - Jamais de logique métier ici — seulement appels HTTP.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-// api — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import { http } from '@/lib/api/client';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: api');
-}
+export type ImportBatch = {
+  id: string;
+  organization_id: string;
+  kind: 'bank_statement' | 'accounting_entries' | 'parties' | 'invoices';
+  source_document_id: string | null;
+  financial_account_id: string | null;
+  status: 'uploaded' | 'validated' | 'applied' | 'failed' | 'cancelled';
+  total_rows: number;
+  accepted_rows: number;
+  rejected_rows: number;
+  duplicate_rows: number;
+  error_summary: string | null;
+  created_by: string;
+  created_at: string;
+  applied_at: string | null;
+  applied_by: string | null;
+};
+
+const base = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/treasury/import-batches`;
+
+export const importBatchesApi = {
+  list: (organizationId: string, limit = 100) =>
+    http.get<ImportBatch[]>(base(organizationId), { query: { limit } }),
+  get: (organizationId: string, id: string) =>
+    http.get<ImportBatch>(`${base(organizationId)}/${id}`),
+};

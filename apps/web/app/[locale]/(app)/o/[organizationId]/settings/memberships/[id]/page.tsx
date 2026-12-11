@@ -1,35 +1,73 @@
-/**
- * Rôle : Page détail de `organization_memberships`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
- *
- * Dépend de :
- *   - apps/web/features/organizations/memberships/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : organization_memberships
- *
- * À implémenter :
- *   - export default async function OrganizationMembershipsDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0003_organizations_access
- */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
-export default async function DetailPage({
+import type { OrganizationMembershipsControllerFindByIdResponse } from '@workspace/contracts';
+import { notFound } from 'next/navigation';
+
+import { Link } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
+import { serverHttp } from '@/lib/api/server';
+
+export default async function OrganizationMembershipDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; organizationId: string; id: string }>;
 }) {
-  const { id } = await params;
+  const { locale, organizationId, id } = await params;
+  let membership: OrganizationMembershipsControllerFindByIdResponse;
+
+  try {
+    membership = await serverHttp.get<OrganizationMembershipsControllerFindByIdResponse>(
+      `/v1/organizations/${organizationId}/memberships/${id}`,
+      { locale: locale as Locale },
+    );
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error && error.status === 404) {
+      notFound();
+    }
+    throw error;
+  }
+
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
+    <main className="mx-auto w-full max-w-3xl space-y-6 p-5 sm:p-8">
+      <header>
+        <Link
+          className="text-primary text-sm underline-offset-4 hover:underline"
+          href={`/o/${organizationId}/settings/memberships`}
+        >
+          Adhésions
+        </Link>
+        <h1 className="mt-3 text-2xl font-semibold">Détail de l’adhésion</h1>
+      </header>
+      <section className="bg-card rounded-xl border p-5">
+        <dl className="grid gap-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">Membre</dt>
+            <dd className="break-all">{membership.userId}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Statut</dt>
+            <dd>{membership.status}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Depuis</dt>
+            <dd>{new Date(membership.joinedAt).toLocaleDateString(locale)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Créée le</dt>
+            <dd>{new Date(membership.createdAt).toLocaleDateString(locale)}</dd>
+          </div>
+          {membership.revokedAt && (
+            <div>
+              <dt className="text-muted-foreground">Révoquée le</dt>
+              <dd>{new Date(membership.revokedAt).toLocaleDateString(locale)}</dd>
+            </div>
+          )}
+          {membership.revokedBy && (
+            <div>
+              <dt className="text-muted-foreground">Révoquée par</dt>
+              <dd className="break-all">{membership.revokedBy}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
     </main>
   );
 }

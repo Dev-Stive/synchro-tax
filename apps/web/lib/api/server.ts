@@ -115,7 +115,7 @@
 
 import 'server-only';
 
-import { cookies } from 'next/headers';
+import { cookies, headers as requestHeaders } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { routing, type Locale } from '@/i18n/routing';
@@ -123,6 +123,9 @@ import { API, COOKIE } from '@/lib/constants/config';
 
 import { ApiError, parseRetryAfterMs, type ProblemDetail, toApiError } from './errors';
 import { newIdempotencyKey } from '@/lib/utils/id';
+import { buildApiUrl, type QueryValue } from './query';
+
+export type { ApiPage, CursorPage } from './pagination';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -132,7 +135,7 @@ import { newIdempotencyKey } from '@/lib/utils/id';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Valeur scalaire acceptée dans `query`. */
-export type QueryValue = string | number | boolean | undefined | null;
+export type { QueryValue } from './query';
 
 /**
  * Options de `serverRequest()` / `serverFetchRaw()`.
@@ -204,25 +207,7 @@ const MUTATION_METHODS: ReadonlySet<HttpMethod> = new Set(['POST', 'PUT', 'PATCH
  * ⚠️ **Skip `undefined` / `null`** — évite `?cursor=undefined`.
  */
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
-  let base: string;
-  if (path.startsWith('http')) {
-    base = path; // (1) URL absolue
-  } else if (path.startsWith('/api/')) {
-    base = path; // (2) BFF — relatif, résolu à l'origin courant
-  } else {
-    base = `${API.url}${path}`; // (3) backend
-  }
-
-  if (!query) return base;
-
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === null) continue;
-    search.append(key, String(value));
-  }
-  const qs = search.toString();
-  if (!qs) return base;
-  return base.includes('?') ? `${base}&${qs}` : `${base}?${qs}`;
+  return buildApiUrl(path, API.internalUrl, query);
 }
 
 /**
@@ -265,6 +250,7 @@ async function prepareServerRequest(
 
   // ── Cookie : lire guc_session via next/headers ────────────────────────
   const cookieStore = await cookies();
+  const incomingHeaders = await requestHeaders();
   const sessionToken = cookieStore.get(COOKIE.sessionName)?.value;
 
   // ── Headers ────────────────────────────────────────────────────────────
@@ -274,8 +260,9 @@ async function prepareServerRequest(
     headers.set('Cookie', `${COOKIE.sessionName}=${sessionToken}`);
   }
 
-  if (options.locale && !headers.has('Accept-Language')) {
-    headers.set('Accept-Language', options.locale);
+  if (!headers.has('Accept-Language')) {
+    const locale = options.locale ?? incomingHeaders.get('accept-language');
+    if (locale) headers.set('Accept-Language', locale);
   }
 
   // Content-Type : seulement pour body objet non-raw (JSON).

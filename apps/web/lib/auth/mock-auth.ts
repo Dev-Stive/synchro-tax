@@ -12,6 +12,7 @@ const mockOrganization: Session['organizations'][number] = {
   slug: 'entreprise-demo',
   displayName: 'Entreprise de démonstration',
   countryCode: 'CM',
+  organizationKind: 'legal_entity',
   kind: 'staff',
   status: 'active',
   joinedAt: '2026-01-01T00:00:00.000Z',
@@ -33,6 +34,7 @@ const mockUser: User = {
   id: '00000000-0000-4000-8000-000000000001',
   fullName: 'Amina Fotso',
   email: 'amina@example.cm',
+  avatarUrl: null,
   emailVerifiedAt: '2026-02-10T09:30:00.000Z',
   phoneE164: '+237690000001',
   phoneVerifiedAt: null,
@@ -78,6 +80,7 @@ export function createMockSession(): Session {
   return {
     user: mockUser,
     organizations: [mockOrganization],
+    recentActivity: [],
     organizationPermissions: { [MOCK_ORGANIZATION_ID]: mockOrganizationPermissions },
     platformPermissions: new Set(),
     currentOrganizationId: MOCK_ORGANIZATION_ID,

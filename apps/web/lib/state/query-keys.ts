@@ -269,8 +269,8 @@ export const accountingKeys = {
   /** Écritures comptables — org-scoped. */
   entries: {
     ...resource('accounting', 'entries'),
-    dashboard: (params: QueryParams = {}) =>
-      ['accounting', 'entries', 'dashboard', params] as const,
+    dashboard: (organizationId: string, params: QueryParams = {}) =>
+      ['accounting', 'entries', 'dashboard', organizationId, params] as const,
     duplicates: (params: QueryParams = {}) =>
       ['accounting', 'entries', 'duplicates', params] as const,
   },

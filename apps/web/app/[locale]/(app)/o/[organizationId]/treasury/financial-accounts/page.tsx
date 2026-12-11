@@ -1,44 +1,34 @@
-/**
- * Rôle : Page liste de `financial_accounts`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/treasury/financial-accounts/columns.tsx
- *   - apps/web/features/treasury/financial-accounts/api.ts
- *
- * Ressources DB touchées : financial_accounts
- *
- * À implémenter :
- *   - export default async function FinancialAccountsListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-import { DemoFinancialAccountsPage } from '@/components/treasury/demo-treasury';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import type { FinancialAccount } from '@/features/treasury/financial-accounts/api';
+import { TreasuryRecordList, formatTreasuryAmount } from '@/features/treasury/read-views';
+import { serverHttp } from '@/lib/api/server';
+import type { Locale } from '@/i18n/routing';
+import { notFound } from 'next/navigation';
+import { requireSession } from '@/lib/auth/session';
 
-export default async function ListPage({
+export default async function FinancialAccountsPage({
   params,
-  searchParams,
 }: {
-  params: Promise<{ organizationId: string }>;
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
+  params: Promise<{ locale: string; organizationId: string }>;
 }) {
-  await searchParams;
-  const { organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    return <DemoFinancialAccountsPage organizationId={organizationId} />;
-  }
+  const { locale, organizationId } = await params;
+  const session = await requireSession(locale);
+  if (session.currentOrganizationId !== organizationId) notFound();
+  const accounts = await serverHttp.get<FinancialAccount[]>(
+    `/v1/organizations/${organizationId}/treasury/financial-accounts`,
+    { locale: locale as Locale, query: { limit: 100 } },
+  );
 
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">Comptes financiers</h1>
-      <p className="text-muted-foreground text-sm">
-        Les comptes réels seront chargés depuis le service de trésorerie.
-      </p>
-    </main>
+    <TreasuryRecordList
+      title="Comptes financiers"
+      description="Comptes de trésorerie enregistrés pour cette organisation."
+      records={accounts.map((account) => ({
+        id: account.id,
+        title: account.name,
+        description: `${account.kind} · ${account.currency} · Solde d’ouverture : ${formatTreasuryAmount(account.opening_balance, account.currency, locale)}${account.provider_label ? ` · ${account.provider_label}` : ''}`,
+        status: account.closed_at ? 'Clôturé' : 'Ouvert',
+        href: `/o/${organizationId}/treasury/financial-accounts/${account.id}`,
+      }))}
+    />
   );
 }

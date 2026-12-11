@@ -1,35 +1,56 @@
-/**
- * Rôle : Page détail de `organization_regime_assignments`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
- *
- * Dépend de :
- *   - apps/web/features/tax/organization-regime-assignments/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : organization_regime_assignments
- *
- * À implémenter :
- *   - export default async function OrganizationRegimeAssignmentsDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0005_tax_reference
- */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
-export default async function DetailPage({
+import { notFound } from 'next/navigation';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { serverHttp } from '@/lib/api/server';
+import { isNotFound } from '@/lib/api/errors';
+import type { Locale } from '@/i18n/routing';
+
+type Assignment = {
+  id: string;
+  regime_id: string;
+  valid_during: string;
+  source: string;
+  assigned_by: string | null;
+  created_at: string;
+};
+
+export default async function RegimeAssignmentDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; organizationId: string; id: string }>;
 }) {
-  const { id } = await params;
+  const { locale, organizationId, id } = await params;
+  let assignment: Assignment;
+  try {
+    assignment = await serverHttp.get<Assignment>(
+      `/v1/organizations/${organizationId}/tax/organization-regime-assignments/${id}`,
+      { locale: locale as Locale },
+    );
+  } catch (error) {
+    if (isNotFound(error)) notFound();
+    throw error;
+  }
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
-    </main>
+    <PageContainer size="default">
+      <PageHeader
+        eyebrow="Fiscalité · Régimes"
+        title="Affectation de régime"
+        description={`Enregistrement ${assignment.id}`}
+      />
+      <dl className="grid gap-4 rounded-xl border p-5 sm:grid-cols-2">
+        {[
+          ['Identifiant du régime', assignment.regime_id],
+          ['Période de validité', assignment.valid_during],
+          ['Source', assignment.source],
+          ['Attribué par', assignment.assigned_by ?? 'Non renseigné'],
+          ['Créé le', new Date(assignment.created_at).toLocaleString(locale)],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-muted-foreground text-sm">{label}</dt>
+            <dd className="mt-1 break-all font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </PageContainer>
   );
 }

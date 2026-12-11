@@ -36,7 +36,10 @@ export interface OrganizationRegimeAssignmentsRow {
   created_at: string;
   updated_at: string;
   row_version: number;
-  // TODO: colonnes métier
+  regime_id: string;
+  valid_during: string;
+  source: string;
+  assigned_by: string | null;
 }
 
 /**
@@ -86,6 +89,39 @@ export class OrganizationRegimeAssignmentsRepository extends SqlRepository {
       ctx,
       'SELECT * FROM organization_regime_assignments ORDER BY created_at DESC, id DESC LIMIT $1',
       [Math.min(Math.max(limit, 1), 200)],
+    );
+  }
+
+  async assign(
+    ctx: TenantContext,
+    organizationId: string,
+    input: {
+      regimeId: string;
+      validFrom: string;
+      validThrough: string | null;
+      source:
+        'declared_by_user' | 'determined_by_rules' | 'official_confirmation';
+    },
+  ): Promise<OrganizationRegimeAssignmentsRow | null> {
+    return this.queryOne<OrganizationRegimeAssignmentsRow>(
+      ctx,
+      `INSERT INTO organization_regime_assignments
+         (organization_id, regime_id, valid_during, source, assigned_by)
+       VALUES (
+         $1, $2,
+         daterange($3::date, CASE WHEN $4::date IS NULL THEN NULL ELSE $4::date + 1 END, '[)'),
+         $5, $6
+       )
+       RETURNING id, organization_id, regime_id, valid_during::text AS valid_during,
+                 source, assigned_by, created_at`,
+      [
+        organizationId,
+        input.regimeId,
+        input.validFrom,
+        input.validThrough,
+        input.source,
+        ctx.userId,
+      ],
     );
   }
 

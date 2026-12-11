@@ -11,7 +11,7 @@ export default function ReportsLayout({
   params: Promise<{ locale: string; organizationId: string }>;
 }) {
   return (
-    <OrganizationPermissionLayout permission={PERMISSION.AUDIT_READ} params={params}>
+    <OrganizationPermissionLayout permission={PERMISSION.ACCOUNTING_READ} params={params}>
       {children}
     </OrganizationPermissionLayout>
   );

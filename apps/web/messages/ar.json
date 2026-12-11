@@ -120,7 +120,7 @@
     },
     "backendUnavailable": {
       "title": "الخدمة غير متاحة مؤقتًا",
-      "description": "الخدمة لا تستجيب. يمكنك إعادة المحاولة أو متابعة تصفح هذه الصفحة أو التواصل مع الدعم.",
+      "description": "انقطع الاتصال بالخدمة. تحقق من اتصالك بالإنترنت. إذا كان الاتصال يعمل، فقد تكون الخدمة أو قاعدة بياناتها غير متاحة مؤقتًا. بعد تنفيذ عملية كتابة، حدّث الصفحة قبل إعادة المحاولة لأن النتيجة قد تكون غير مؤكدة.",
       "portalVerificationTitle": "تعذر التحقق من البوابة مؤقتًا",
       "portalVerificationDescription": "لا يمكننا حاليًا تأكيد المؤسسة المرتبطة بهذا الرابط. حفاظًا على أمانك، تم إخفاء نموذجي تسجيل الدخول وإنشاء الحساب. يرجى المحاولة مرة أخرى بعد قليل.",
       "portalRetry": "إعادة المحاولة",
@@ -537,7 +537,12 @@
     "searchSwitcher": "ابحث عن مساحة…",
     "allOrganizations": "كل المؤسسات",
     "createOrganization": "إنشاء مؤسسة",
+    "createBusinessOrganization": "Create a taxpayer business",
     "title": "المؤسسات",
+    "organizationKinds": {
+      "individual": "فرد",
+      "legal_entity": "كيان قانوني"
+    },
     "loadingOrganization": "جارٍ تحميل مساحة {organization}…",
     "switch": "تغيير المؤسسة",
     "create": "إنشاء مؤسسة",
@@ -625,9 +630,7 @@
         "redirecting": "سيتم الانتقال إلى مساحة العمل خلال {seconds} ث…",
         "openWorkspace": "فتح مساحة العمل",
         "backToOrganizations": "عرض مؤسساتي",
-        "selectionWarning": "تم إنشاء المؤسسة، لكن تعذر حفظ مساحة العمل النشطة في جلستك. يمكنك فتحها أدناه.",
-        "publicationWarning": "تم إنشاء المؤسسة، لكن تعذر تأكيد نشر واجهتها. يمكنك إعادة المحاولة من إعدادات Marketplace.",
-        "publicationSettings": "فتح إعدادات Marketplace"
+        "selectionWarning": "تم إنشاء المؤسسة، لكن تعذر حفظ مساحة العمل النشطة في جلستك. يمكنك فتحها أدناه."
       },
       "marketplaceIntro": {
         "title": "واجهة لعملائك",
@@ -905,10 +908,19 @@
   },
   "apiErrors": {
     "requestNotProcessed": "تعذّر معالجة الطلب. تحقق من المعلومات وحاول مرة أخرى.",
+    "forbidden": "تم رفض الوصول",
+    "platformForbiddenDescription": "لا يسمح دورك على المنصة بفتح صفحة الإدارة هذه. تواصل مع مسؤول منصة GUC إذا كنت بحاجة إلى هذا الإذن.",
+    "platformRoleRequiredDescription": "لا يملك هذا الحساب دورًا نشطًا على منصة GUC، لذلك لا يمكنه فتح الإدارة. ارجع إلى مساحة مؤسستك.",
+    "backToAdmin": "العودة إلى الصفحة الرئيسية للإدارة",
+    "backToWorkspace": "العودة إلى مساحة عملي",
+    "forbiddenDescription": "لا يسمح دورك الحالي بالوصول إلى هذه الصفحة. اطلب من مسؤول مؤسستك منحك الإذن المطلوب.",
+    "backToOrganization": "العودة إلى لوحة المؤسسة",
     "notFound": "المورد المطلوب غير موجود.",
     "conflict": "لا يمكن إكمال هذا الإجراء في الحالة الحالية.",
     "rateLimited": "طلبات كثيرة جدًا. يُرجى الانتظار قبل إعادة المحاولة.",
     "serviceUnavailable": "الخدمة غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا.",
+    "databaseUnavailable": "الاتصال بقاعدة البيانات غير متاح",
+    "databaseUnavailableDescription": "تعذر على واجهة API الاتصال بـ Supabase. ربما لم يتم حفظ طلبك. تحقق من اتصال الإنترنت وحدّث الصفحة قبل إعادة المحاولة.",
     "unexpectedError": "حدث خطأ. يُرجى المحاولة مرة أخرى بعد قليل.",
     "technicalDetails": "تفاصيل تقنية للدعم",
     "correlationHint": "شارك هذا المرجع مع الدعم للعثور على الخطأ في سجلات الخادم.",
@@ -1667,8 +1679,12 @@
       },
       "submit": "إرسال الرمز",
       "submitting": "جارٍ الإرسال…",
+      "rateLimitedNotice": "طلبات الرموز كثيرة جدًا. سيتم حظر النموذج لمدة 10 دقائق.",
+      "rateLimitedCountdown": "أعد المحاولة خلال {minutes} د {seconds} ث",
       "backToLoginPrompt": "هل تذكرت كلمة المرور؟",
       "backToLogin": "العودة إلى تسجيل الدخول",
+      "registerPrompt": "ليس لديك حساب بعد؟",
+      "registerLink": "إنشاء حساب",
       "securityNotice": "إذا كان هناك حساب مطابق، فستتلقى رمزًا. لا نؤكد مطلقًا وجود الحساب.",
       "sent": {
         "eyebrow": "تم استلام الطلب",
@@ -2243,6 +2259,9 @@
     "signOut": "تسجيل الخروج",
     "register": "إنشاء حساب",
     "sidebar": {
+      "partnerWorkspace": "Partner workspace",
+      "publicationRequests": "Publication requests",
+      "publicationSettings": "Marketplace publication",
       "dashboard": "لوحة التحكم",
       "backToDashboardDescription": "العودة إلى لوحة إدارة المنصة.",
       "backToOrganizationDashboardDescription": "العودة إلى لوحة المؤسسة.",

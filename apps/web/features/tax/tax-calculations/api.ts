@@ -16,10 +16,31 @@
  *
  * Migrations d'origine : 0007_tax_declarations
  */
-// api — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import { http } from '@/lib/api/client';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: api');
-}
+export type TaxCalculationRecord = {
+  id: string;
+  organization_id: string;
+  obligation_id: string;
+  rule_id: string;
+  period_start: string;
+  period_end: string;
+  inputs: Record<string, unknown>;
+  result_amount: string;
+  currency: string;
+  explanation: Record<string, unknown> | unknown[];
+  is_official: boolean;
+  is_demonstration: boolean;
+  calculated_at: string;
+};
+
+export const taxCalculationsApi = {
+  list: (organizationId: string, limit = 50) =>
+    http.get<TaxCalculationRecord[]>(`/v1/organizations/${organizationId}/tax/tax-calculations`, {
+      query: { limit },
+    }),
+  get: (organizationId: string, id: string) =>
+    http.get<TaxCalculationRecord>(
+      `/v1/organizations/${organizationId}/tax/tax-calculations/${id}`,
+    ),
+};

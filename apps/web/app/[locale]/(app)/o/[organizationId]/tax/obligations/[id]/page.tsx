@@ -1,45 +1,85 @@
-/**
- * Rôle : Page détail de `organization_obligations`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
- *
- * Dépend de :
- *   - apps/web/features/tax/organization-obligations/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : organization_obligations
- *
- * À implémenter :
- *   - export default async function OrganizationObligationsDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0007_tax_declarations
- */
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { requireSession } from '@/lib/auth/session';
+import { serverHttp } from '@/lib/api/server';
+import type { Locale } from '@/i18n/routing';
 
-import { DemoObligationDetail } from '@/components/tax/demo-obligations';
-import { demoObligations } from '@/features/tax/organization-obligations/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+type Obligation = {
+  id: string;
+  obligation_type_id: string;
+  rule_id: string;
+  period_start: string;
+  period_end: string;
+  due_date: string;
+  status: string;
+  generated_at: string;
+  completed_at: string | null;
+  waived_reason: string | null;
+};
 
-export default async function DetailPage({
+export default async function ObligationDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; organizationId: string; id: string }>;
 }) {
-  const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    const obligation = demoObligations.find((item) => item.id === id);
-    if (!obligation) notFound();
-    return <DemoObligationDetail obligation={obligation} organizationId={organizationId} />;
+  const { locale, organizationId, id } = await params;
+  await requireSession(locale);
+  let item: Obligation;
+  try {
+    item = await serverHttp.get<Obligation>(
+      `/v1/organizations/${organizationId}/tax/organization-obligations/${id}`,
+      { locale: locale as Locale },
+    );
+  } catch {
+    notFound();
   }
-
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail de l’obligation fiscale</h1>
-      <p className="text-muted-foreground text-sm">
-        La fiche réelle sera chargée depuis le service fiscal.
-      </p>
-    </main>
+    <PageContainer size="default">
+      <Link
+        className="text-primary text-sm hover:underline"
+        href={`/${locale}/o/${organizationId}/tax/obligations`}
+      >
+        ← Obligations fiscales
+      </Link>
+      <PageHeader
+        eyebrow="Obligation fiscale"
+        title={item.obligation_type_id}
+        description={`Période ${item.period_start} – ${item.period_end}`}
+      />
+      <dl className="bg-card grid gap-4 rounded-xl border p-5 sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground text-sm">Échéance</dt>
+          <dd className="mt-1 font-medium">{item.due_date}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-sm">Statut</dt>
+          <dd className="mt-1 font-medium">{item.status}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-sm">Règle applicable</dt>
+          <dd className="mt-1 break-all font-medium">{item.rule_id}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-sm">Générée le</dt>
+          <dd className="mt-1 font-medium">{new Date(item.generated_at).toLocaleString(locale)}</dd>
+        </div>
+        {item.completed_at && (
+          <div>
+            <dt className="text-muted-foreground text-sm">Terminée le</dt>
+            <dd className="mt-1 font-medium">
+              {new Date(item.completed_at).toLocaleString(locale)}
+            </dd>
+          </div>
+        )}
+        {item.waived_reason && (
+          <div className="sm:col-span-2">
+            <dt className="text-muted-foreground text-sm">Motif de dispense</dt>
+            <dd className="mt-1 font-medium">{item.waived_reason}</dd>
+          </div>
+        )}
+      </dl>
+    </PageContainer>
   );
 }

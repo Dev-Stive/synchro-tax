@@ -10,7 +10,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Spinner } from '@/components/common/loading';
 import type { MyOrganization } from '@/features/auth/api/api';
 import { Link } from '@/i18n/navigation';
-import { dashboardPaths, orgPaths } from '@/lib/constants/routes';
+import { dashboardPaths } from '@/lib/constants/routes';
 import { organizationPath } from '@/lib/utils/organization-path';
 import { Button } from '@workspace/ui/components/button';
 
@@ -101,8 +101,6 @@ interface OrganizationCreationSuccessProps {
   receipt: string;
   /** Indique si la sélection de l'organisation courante a échoué. */
   selectionFailed: boolean;
-  /** Indique si l'activation initiale de la marketplace a échoué. */
-  publicationFailed: boolean;
   /** Écran de secours rendu si le reçu est absent ou invalide. */
   fallback: ReactNode;
 }
@@ -118,12 +116,10 @@ export function OrganizationCreationSuccess({
   userId,
   receipt,
   selectionFailed,
-  publicationFailed,
   fallback,
 }: OrganizationCreationSuccessProps) {
   const t = useTranslations('organizations.onboarding.success');
   const router = useRouter();
-  const organizationRoutes = orgPaths(organization.id);
   const receiptStore = useMemo(
     () => createReceiptVerificationStore(organization.id, userId, receipt),
     [organization.id, receipt, userId],
@@ -145,18 +141,18 @@ export function OrganizationCreationSuccess({
   }, [verification]);
 
   useEffect(() => {
-    if (verification !== 'valid' || publicationFailed) return;
+    if (verification !== 'valid') return;
 
     const timer = window.setInterval(() => {
       setSecondsRemaining((seconds) => Math.max(0, seconds - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [publicationFailed, verification]);
+  }, [verification]);
 
   useEffect(() => {
-    if (verification !== 'valid' || publicationFailed || secondsRemaining > 0) return;
+    if (verification !== 'valid' || secondsRemaining > 0) return;
     router.replace(organizationPath(organization));
-  }, [organization, publicationFailed, router, secondsRemaining, verification]);
+  }, [organization, router, secondsRemaining, verification]);
 
   if (verification === 'invalid') {
     return fallback;
@@ -219,24 +215,9 @@ export function OrganizationCreationSuccess({
             </p>
           )}
 
-          {publicationFailed && (
-            <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-4 text-sm text-amber-900 dark:text-amber-100">
-              <p>{t('publicationWarning')}</p>
-              <Button
-                render={<Link href={organizationRoutes.marketplace.publicationSettings} />}
-                variant="outline"
-                className="h-10 rounded-lg"
-              >
-                {t('publicationSettings')}
-              </Button>
-            </div>
-          )}
-
-          {!publicationFailed ? (
-            <p className="text-muted-foreground text-center text-sm" aria-live="polite">
-              {t('redirecting', { seconds: secondsRemaining })}
-            </p>
-          ) : null}
+          <p className="text-muted-foreground text-center text-sm" aria-live="polite">
+            {t('redirecting', { seconds: secondsRemaining })}
+          </p>
           <div className="flex flex-col justify-center gap-3 sm:flex-row">
             <Button
               type="button"

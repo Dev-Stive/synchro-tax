@@ -1,24 +1,55 @@
-"""
-Rôle : Modèles Pydantic entrée/sortie.
+from decimal import Decimal
+from typing import Any
 
-Ressources DB touchées : tax_rules, tax_rule_test_cases
-
-À implémenter :
-  - class <Name>In(BaseModel)
-  - class <Name>Out(BaseModel)
-
-À respecter :
-  - Contrats alignés sur OpenAPI partagé avec NestJS.
-
-Migrations d'origine : 0005_tax_reference
-"""
-
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class Input(BaseModel):
-    pass
+class Rule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    formula: dict[str, Any]
 
 
-class Output(BaseModel):
-    pass
+class CalculateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: Rule
+    inputs: dict[str, Decimal | str]
+    rule_version: int = Field(ge=1)
+
+
+class ExplanationStep(BaseModel):
+    step: str
+    value: str
+
+
+class CalculateResponse(BaseModel):
+    result_amount: str
+    explanation: list[ExplanationStep]
+    rule_version: int
+
+
+class RuleTestCase(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    inputs: dict[str, Decimal | str]
+    expected: dict[str, Any]
+
+
+class RunTestCasesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rule: Rule
+    rule_version: int = Field(ge=1)
+    test_cases: list[RuleTestCase] = Field(min_length=1, max_length=500)
+
+
+class RuleTestCaseResult(BaseModel):
+    name: str
+    passed: bool
+    expected_amount: str | None = None
+    actual_amount: str | None = None
+
+
+class RunTestCasesResponse(BaseModel):
+    rule_version: int
+    passed: bool
+    total: int
+    passed_count: int
+    results: list[RuleTestCaseResult]

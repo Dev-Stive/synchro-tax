@@ -78,7 +78,21 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Calculator, LayoutDashboard, Receipt, ShieldCheck, UserRound } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Building2,
+  Blocks,
+  Calculator,
+  FileCheck2,
+  FileText,
+  Landmark,
+  LayoutDashboard,
+  Receipt,
+  ShieldCheck,
+  Send,
+  Settings,
+  UserRound,
+} from 'lucide-react';
 
 import { SidebarInset, SidebarProvider } from '@workspace/ui/components/sidebar';
 import { cn } from '@workspace/ui/lib/utils';
@@ -90,10 +104,18 @@ import { AppSidebar } from '@/components/layout/app-sidebar';
 import { CommandMenu } from '@/components/layout/command-menu';
 import { MarketplaceActivationDialog } from '@/components/layout/marketplace-activation-dialog';
 import { Link, usePathname } from '@/i18n/navigation';
-import { demoNotifications } from '@/features/notifications/demo-data';
-import { adminPaths, orgPaths, dashboardPaths, mePaths } from '@/lib/constants/routes';
+import {
+  adminPaths,
+  orgPaths,
+  dashboardPaths,
+  mePaths,
+  partnerPaths,
+} from '@/lib/constants/routes';
+import { PERMISSION, type PermissionCode } from '@/lib/constants/permissions';
 import { useAuth } from '@/providers/auth-provider';
 import { useTranslations } from 'next-intl';
+import { notificationsApi } from '@/features/notifications/notifications/api';
+import { appPartnersApi } from '@/features/app-partners/api';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -186,49 +208,41 @@ export function AppShell({
     pathname === dashboardPaths.home || pathname === dashboardPaths.newOrganization;
   const isNewOrganizationPage = pathname === dashboardPaths.newOrganization;
   const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
+  const isPartnerRoute =
+    pathname === partnerPaths.home || pathname.startsWith(`${partnerPaths.home}/`);
   const isOrganizationRoute = /^\/o\/[^/]+/.test(pathname);
-  const headerNotifications: NotificationItem[] =
-    session?.user.id === demoNotifications[0]?.userId
-      ? demoNotifications.slice(0, 4).map((notification) => {
-          const paths = orgPaths(notification.organizationId);
-          const href =
-            notification.relatedObjectType === 'organization_obligation'
-              ? `${paths.taxObligations}/${notification.relatedObjectId}`
-              : notification.relatedObjectType === 'declaration_case'
-                ? `${paths.declarationCases}/${notification.relatedObjectId}`
-                : notification.relatedObjectType === 'invoice'
-                  ? paths.invoiceDetail(notification.relatedObjectId)
-                  : notification.relatedObjectType === 'accounting_entry'
-                    ? `${paths.accountingEntries}/${notification.relatedObjectId}`
-                    : notification.relatedObjectType === 'document'
-                      ? `${paths.documents}/documents/${notification.relatedObjectId}`
-                      : paths.settings;
-          const titles: Record<string, string> = {
-            'tax.obligation_due': 'Echeance fiscale proche',
-            'declaration.correction_requested': 'Correction demandee',
-            'invoice.payment_received': 'Reglement de facture recu',
-            'accounting.receipt_missing': 'Justificatif manquant',
-            'organization.verification_action_required': 'Verification a completer',
-            'documents.scan_completed': 'Document analyse',
-          };
-          const descriptions: Record<string, string> = {
-            'tax.obligation_due': `${notification.params.name} - echeance le ${notification.params.dueDate}`,
-            'declaration.correction_requested': `${notification.params.reference} - ${notification.params.reason}`,
-            'invoice.payment_received': `${notification.params.amount} regles pour ${notification.params.reference}`,
-            'accounting.receipt_missing': `${notification.params.reference} - ${notification.params.description}`,
-            'organization.verification_action_required': `${notification.params.name} - ${notification.params.detail}`,
-            'documents.scan_completed': `Analyse terminee pour ${notification.params.name}`,
-          };
-          return {
-            id: notification.id,
-            title: titles[notification.type] ?? 'Nouvelle notification',
-            description: descriptions[notification.type],
-            href,
-            read: notification.readAt !== null,
-            createdAt: notification.createdAt,
-          };
-        })
-      : [];
+  const notificationQuery = useQuery({
+    queryKey: ['me', 'notifications', 'header'],
+    queryFn: () => notificationsApi.list(4),
+    enabled: Boolean(session),
+  });
+  const headerNotifications: NotificationItem[] = (notificationQuery.data ?? []).map((item) => {
+    const paths = item.organization_id ? orgPaths(item.organization_id) : null;
+    const href =
+      paths && item.related_object_id
+        ? item.related_object_type === 'organization_obligation'
+          ? `${paths.taxObligations}/${item.related_object_id}`
+          : item.related_object_type === 'declaration_case'
+            ? `${paths.declarationCases}/${item.related_object_id}`
+            : item.related_object_type === 'invoice'
+              ? paths.invoiceDetail(item.related_object_id)
+              : item.related_object_type === 'accounting_entry'
+                ? `${paths.accountingEntries}/${item.related_object_id}`
+                : item.related_object_type === 'document'
+                  ? `${paths.documents}/documents/${item.related_object_id}`
+                  : paths.settings
+        : mePaths.notifications;
+    return {
+      id: item.id,
+      title: item.type.replaceAll('.', ' · '),
+      description: Object.entries(item.params)
+        .map(([key, value]) => `${key}: ${String(value ?? '')}`)
+        .join(' · '),
+      href,
+      read: item.read_at !== null,
+      createdAt: item.created_at,
+    };
+  });
 
   // ── Le contenu du shell (sidebar + inset) ─────────────────────────
   const shell = (
@@ -237,8 +251,8 @@ export function AppShell({
         <AppSidebar
           variant="sidebar"
           collapsible="icon"
-          showSiteLogo={false}
-          showOrgSwitcher={!isMeRoute}
+          showSiteLogo={isPartnerRoute}
+          showOrgSwitcher={!isMeRoute && !isPartnerRoute}
           showContentHeader={showHeader}
         />
       )}
@@ -287,6 +301,15 @@ function AppMobileNav() {
   const tSidebar = useTranslations('navigation.sidebar');
   const { session } = useAuth();
   const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
+  const isPartnerRoute =
+    pathname === partnerPaths.home || pathname.startsWith(`${partnerPaths.home}/`);
+  const partnerProfile = useQuery({
+    queryKey: ['me', 'app-partner'],
+    queryFn: appPartnersApi.getMyProfile,
+    enabled: Boolean(session),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
   const organizationId =
     pathname.match(/^\/o\/([^/]+)/)?.[1] ??
     session?.organizations.find(
@@ -296,43 +319,148 @@ function AppMobileNav() {
     session?.organizations.find((organization) => organization.kind === 'staff')?.id ??
     null;
   const org = organizationId ? orgPaths(organizationId) : null;
+  const organizationPermissions = organizationId
+    ? (session?.organizationPermissions[organizationId] ?? [])
+    : [];
+  const hasOrganizationPermission = (permission: PermissionCode) =>
+    organizationPermissions.includes(permission);
   const isAdminRoute = pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`);
-  const links = isMeRoute
+  const platformPermissions = session?.platformPermissions;
+  const hasPlatformPermission = (permission: PermissionCode) =>
+    platformPermissions?.has(permission) ?? false;
+  const links = isPartnerRoute
     ? [
-        { href: mePaths.home, label: tSidebar('personalSpace'), icon: LayoutDashboard },
-        { href: mePaths.profile, label: tSidebar('profile'), icon: UserRound },
-        { href: mePaths.sessions, label: tSidebar('sessions'), icon: ShieldCheck },
+        { href: partnerPaths.home, label: tSidebar('dashboard'), icon: LayoutDashboard },
+        { href: partnerPaths.apps, label: tSidebar('applications'), icon: Blocks },
+        {
+          href: partnerPaths.publicationRequests,
+          label: tSidebar('publicationRequests'),
+          icon: Send,
+        },
+        { href: partnerPaths.integrations, label: tSidebar('integrations'), icon: Settings },
+        ...(session?.organizations.some((organization) => organization.kind === 'staff')
+          ? [{ href: dashboardPaths.home, label: t('organizations'), icon: Building2 }]
+          : []),
+        ...(session?.platformPermissions.size
+          ? [
+              {
+                href: adminPaths.home,
+                label: tSidebar('sections.administration'),
+                icon: ShieldCheck,
+              },
+            ]
+          : []),
+        { href: mePaths.home, label: tSidebar('personalSpace'), icon: UserRound },
       ]
-    : isAdminRoute
+    : isMeRoute
       ? [
-          { href: adminPaths.home, label: t('dashboard'), icon: LayoutDashboard },
-          { href: adminPaths.users, label: t('users'), icon: Receipt },
-          { href: adminPaths.organizations, label: t('organizations'), icon: Calculator },
+          { href: mePaths.home, label: tSidebar('personalSpace'), icon: LayoutDashboard },
+          { href: mePaths.profile, label: tSidebar('profile'), icon: UserRound },
+          { href: mePaths.sessions, label: tSidebar('sessions'), icon: ShieldCheck },
+          ...(partnerProfile.data
+            ? [{ href: partnerPaths.home, label: tSidebar('partnerWorkspace'), icon: Building2 }]
+            : []),
+          ...(session?.organizations.some((organization) => organization.kind === 'staff')
+            ? [{ href: dashboardPaths.home, label: t('organizations'), icon: Building2 }]
+            : []),
+          ...(session?.platformPermissions.size
+            ? [
+                {
+                  href: adminPaths.home,
+                  label: tSidebar('sections.administration'),
+                  icon: ShieldCheck,
+                },
+              ]
+            : []),
         ]
-      : org
+      : isAdminRoute
         ? [
-            { href: org.dashboard, label: t('dashboard'), icon: LayoutDashboard },
-            { href: org.accounting, label: t('accounting'), icon: Calculator },
-            { href: org.invoices, label: t('invoicing'), icon: Receipt },
+            { href: adminPaths.home, label: t('dashboard'), icon: LayoutDashboard },
+            ...(hasPlatformPermission(PERMISSION.PLATFORM_MANAGE_USERS)
+              ? [{ href: adminPaths.users, label: t('users'), icon: Receipt }]
+              : []),
+            ...(hasPlatformPermission(PERMISSION.PLATFORM_MANAGE_USERS)
+              ? [{ href: adminPaths.appPartners, label: 'Partenaires', icon: Building2 }]
+              : []),
+            ...(hasPlatformPermission(PERMISSION.PLATFORM_MANAGE_USERS) &&
+            hasPlatformPermission(PERMISSION.PLATFORM_MANAGE_MARKETPLACE)
+              ? [{ href: adminPaths.organizations, label: t('organizations'), icon: Calculator }]
+              : []),
+            ...(partnerProfile.data
+              ? [{ href: partnerPaths.home, label: tSidebar('partnerWorkspace'), icon: Building2 }]
+              : []),
+            ...(session?.organizations.some((organization) => organization.kind === 'staff')
+              ? [{ href: dashboardPaths.home, label: t('organizations'), icon: Building2 }]
+              : []),
+            { href: mePaths.home, label: tSidebar('personalSpace'), icon: UserRound },
           ]
-        : [
-            {
-              href: dashboardPaths.home,
-              label: t('organizations'),
-              icon: LayoutDashboard,
-            },
-          ];
+        : org
+          ? [
+              ...(hasOrganizationPermission(PERMISSION.ORGANIZATION_READ)
+                ? [{ href: org.dashboard, label: t('dashboard'), icon: LayoutDashboard }]
+                : []),
+              ...(hasOrganizationPermission(PERMISSION.ACCOUNTING_READ)
+                ? [{ href: org.accountingEntries, label: tSidebar('accounting'), icon: Calculator }]
+                : []),
+              ...(hasOrganizationPermission(PERMISSION.DECLARATIONS_READ)
+                ? [
+                    {
+                      href: org.declarationCases,
+                      label: tSidebar('declarations'),
+                      icon: FileCheck2,
+                    },
+                  ]
+                : []),
+              ...(hasOrganizationPermission(PERMISSION.TAX_READ)
+                ? [{ href: org.taxObligations, label: tSidebar('tax'), icon: Landmark }]
+                : []),
+              ...(hasOrganizationPermission(PERMISSION.DOCUMENTS_READ)
+                ? [{ href: org.documents, label: tSidebar('documents'), icon: FileText }]
+                : []),
+              ...(hasOrganizationPermission(PERMISSION.INVOICES_READ)
+                ? [{ href: org.invoices, label: t('invoicing'), icon: Receipt }]
+                : []),
+              ...(hasOrganizationPermission(PERMISSION.ORGANIZATION_READ)
+                ? [{ href: org.settings, label: tSidebar('overview'), icon: Building2 }]
+                : []),
+              { href: mePaths.home, label: tSidebar('personalSpace'), icon: UserRound },
+              ...(partnerProfile.data
+                ? [
+                    {
+                      href: partnerPaths.home,
+                      label: tSidebar('partnerWorkspace'),
+                      icon: Building2,
+                    },
+                  ]
+                : []),
+              ...(session?.platformPermissions.size
+                ? [
+                    {
+                      href: adminPaths.home,
+                      label: tSidebar('sections.administration'),
+                      icon: ShieldCheck,
+                    },
+                  ]
+                : []),
+            ]
+          : [
+              {
+                href: dashboardPaths.home,
+                label: t('organizations'),
+                icon: LayoutDashboard,
+              },
+            ];
 
   return (
     <nav
       aria-label={t('mobileMenu')}
       className="bg-background/95 border-border fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="mx-auto flex h-16 max-w-lg items-stretch justify-around px-2">
+      <ul className="mx-auto flex h-16 max-w-lg items-stretch justify-start overflow-x-auto px-2">
         {links.map(({ href, label, icon: Icon }) => {
           const isActive = pathname === href || pathname.startsWith(`${href}/`);
           return (
-            <li key={href} className="flex flex-1">
+            <li key={href} className="min-w-[4.25rem] flex-1">
               <Link
                 href={href}
                 aria-current={isActive ? 'page' : undefined}

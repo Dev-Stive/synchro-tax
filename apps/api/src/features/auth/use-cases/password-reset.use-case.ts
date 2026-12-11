@@ -17,10 +17,10 @@
  * `user_sessions`.
  *
  * À respecter :
- *   - **Anti-énumération** : `executeRequest` retourne 200 pour les
- *     contacts inconnus et les états non éligibles. Un compte e-mail
- *     vérifié sans mot de passe reçoit explicitement 401
- *     `auth.password_login_unavailable`.
+ *   - **Anti-énumération** : `executeRequest` retourne une réponse
+ *     uniforme pour les contacts inconnus et les états non éligibles.
+ *     Exception d'UX : un compte actif, vérifié et OAuth-only reçoit
+ *     `auth.password_login_unavailable` au lieu d'un code de reset.
  *   - L'étape suivante indique volontairement si un contact existant
  *     doit d'abord être vérifié.
  *   - **Canal générique** : une demande de code peut être traitée si le
@@ -131,10 +131,12 @@ export class PasswordResetUseCase {
       };
     }
 
-    const userCtx: TenantContext = { ...ctx, userId: user.id };
-    const channel = input.email ? 'email' : 'phone';
-    const target = input.email ?? input.phoneE164 ?? '';
-    if (!user.passwordHash && input.email && user.emailVerifiedAt) {
+    if (
+      user.status === 'active' &&
+      input.email &&
+      user.emailVerifiedAt &&
+      !user.passwordHash
+    ) {
       throw new UnauthorizedException({
         type: 'https://guc.cm/errors/auth-password-login-unavailable',
         title: 'Unauthorized',
@@ -144,6 +146,9 @@ export class PasswordResetUseCase {
       });
     }
 
+    const userCtx: TenantContext = { ...ctx, userId: user.id };
+    const channel = input.email ? 'email' : 'phone';
+    const target = input.email ?? input.phoneE164 ?? '';
     if (!user.passwordHash && !input.email) {
       this.logger.debug(
         `Reset request ignored for passwordless account (user=${user.id})`,
@@ -163,7 +168,7 @@ export class PasswordResetUseCase {
     const purpose =
       user.status === 'pending_verification'
         ? 'signup'
-        : user.status === 'active' && contactVerified && user.passwordHash
+        : user.status === 'active' && contactVerified
           ? 'password_reset'
           : user.status === 'active' && !contactVerified
             ? 'signup'
@@ -226,6 +231,22 @@ export class PasswordResetUseCase {
       linkWatchId,
       ...this.challengeDates(created.createdAt, created.expiresAt),
     };
+  }
+
+  async getVerificationDeliveryStatus(
+    ctx: TenantContext,
+    userId: string,
+    purpose: 'signup' | 'password_reset',
+  ): Promise<'queued' | 'sent' | 'failed' | 'unavailable'> {
+    const challenge = await this.challenges.findActiveByPurpose(
+      { ...ctx, userId },
+      userId,
+      purpose,
+    );
+    if (!challenge) return 'unavailable';
+    if (challenge.deliveryFailed) return 'failed';
+    if (challenge.deliveryPending) return 'queued';
+    return 'sent';
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -559,19 +580,12 @@ export class PasswordResetUseCase {
 
     // Passwordless accounts can receive a signup verification code while
     // their contact is unverified, but cannot reset a password.
-    if (user.status === 'active' && !user.passwordHash && contactVerified) {
-      this.logger.debug(
-        `Resend reset ignored for passwordless account (user=${user.id})`,
-      );
-      return { ok: true, ...fallbackDates };
-    }
-
     const purpose =
       user.status === 'pending_verification'
         ? 'signup'
         : user.status === 'active' && !contactVerified
           ? 'signup'
-          : user.status === 'active' && contactVerified && user.passwordHash
+          : user.status === 'active' && contactVerified
             ? 'password_reset'
             : null;
     if (!purpose) return { ok: true, ...fallbackDates };

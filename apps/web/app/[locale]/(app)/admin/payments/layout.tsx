@@ -11,7 +11,7 @@ export default function PaymentsLayout({
   params: Promise<{ locale: string }>;
 }) {
   return (
-    <PlatformPermissionLayout permission={PERMISSION.PLATFORM_MANAGE_INTEGRATIONS} params={params}>
+    <PlatformPermissionLayout permission={PERMISSION.PLATFORM_MANAGE_REFERENCES} params={params}>
       {children}
     </PlatformPermissionLayout>
   );

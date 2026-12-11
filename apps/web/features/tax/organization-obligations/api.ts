@@ -16,10 +16,30 @@
  *
  * Migrations d'origine : 0007_tax_declarations
  */
-// api — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import { http } from '@/lib/api/client';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: api');
-}
+export type OrganizationObligation = {
+  id: string;
+  organization_id: string;
+  obligation_type_id: string;
+  rule_id: string;
+  period_start: string;
+  period_end: string;
+  due_date: string;
+  status: string;
+  generated_at: string;
+  completed_at: string | null;
+  waived_reason: string | null;
+};
+
+export const organizationObligationsApi = {
+  list: (organizationId: string, limit = 50) =>
+    http.get<OrganizationObligation[]>(
+      `/v1/organizations/${organizationId}/tax/organization-obligations`,
+      { query: { limit } },
+    ),
+  get: (organizationId: string, id: string) =>
+    http.get<OrganizationObligation>(
+      `/v1/organizations/${organizationId}/tax/organization-obligations/${id}`,
+    ),
+};

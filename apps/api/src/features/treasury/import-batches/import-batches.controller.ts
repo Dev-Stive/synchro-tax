@@ -36,34 +36,50 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiParam } from '@nestjs/swagger';
 
 import { ImportBatchesService } from './import-batches.service';
+import { CurrentContext } from '../../../common/decorators/current-context.decorator';
+import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { SessionGuard } from '../../../common/guards/session.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { OrganizationGuard } from '../../../common/guards/organization.guard';
+import { ACCOUNTING_PERMISSIONS } from '../../accounting/accounting.permissions';
 
 /**
  * Contrôleur HTTP de `import_batches`.
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('treasury/import-batches')
-@Controller('treasury/import-batches')
+@Controller('organizations/:organizationId/treasury/import-batches')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class ImportBatchesController {
   constructor(private readonly svc: ImportBatchesService) {}
 
   /** Liste paginée. */
   @Get()
+  @RequirePermission(ACCOUNTING_PERMISSIONS.ACCOUNTING_READ)
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @ApiOperation({ summary: 'Liste' })
-  async list(@Query('limit') limit?: string) {
-    return this.svc.list({} as never, Number(limit) || 50);
+  async list(
+    @CurrentContext() ctx: RequestContext,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.svc.list(ctx, organizationId, Number(limit) || 50);
   }
 
   /** Détail par ID. */
   @Get(':id')
+  @RequirePermission(ACCOUNTING_PERMISSIONS.ACCOUNTING_READ)
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @ApiOperation({ summary: 'Détail' })
-  async get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.findById({} as never, id);
+  async get(
+    @CurrentContext() ctx: RequestContext,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.svc.findById(ctx, organizationId, id);
   }
 }

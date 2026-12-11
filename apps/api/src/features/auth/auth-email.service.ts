@@ -287,8 +287,7 @@ export interface SendAuthEmailInput {
 export class AuthEmailService {
   private readonly logger = new Logger(AuthEmailService.name);
   private readonly appUrl: string;
-  private readonly logoUrl =
-    'https://cdn.droptocdn.com/files/a3a696d0-1b92-439e-a5e4-07c253dbc330/Logo_GUC_du_Cameroun_en_bleu_et_or.png';
+  private readonly logoUrl: string;
 
   constructor(
     private readonly emailGateway: EmailGatewayService,
@@ -296,8 +295,9 @@ export class AuthEmailService {
     config: ConfigService<AppConfiguration, true>,
   ) {
     this.appUrl = config
-      .get('http.publicUrl', { infer: true })
+      .get('web.publicUrl', { infer: true })
       .replace(/\/+$/, '');
+    this.logoUrl = `${this.appUrl}/icons/logo-dark.png`;
   }
 
   async send(input: SendAuthEmailInput): Promise<boolean> {
@@ -372,6 +372,227 @@ export class AuthEmailService {
     return result.status === 'sent';
   }
 
+  async sendAppPartnerStatus(input: {
+    to: string;
+    locale: string;
+    contactName: string;
+    companyName: string;
+    event: 'activated' | 'app_approved' | 'app_returned' | 'app_suspended';
+    applicationName?: string;
+  }): Promise<{ status: 'sent' | 'failed'; correlationId: string }> {
+    const locale =
+      this.i18n.getSupportedLocales().find((item) => item === input.locale) ??
+      this.i18n.getDefaultLocale();
+    const firstName = escapeEmailHtml(
+      input.contactName.trim().split(/\s+/)[0] || input.contactName,
+    );
+    const companyName = escapeEmailHtml(input.companyName);
+    const applicationName = escapeEmailHtml(input.applicationName ?? '');
+    const copy: Record<
+      string,
+      Record<
+        typeof input.event,
+        { subject: string; badge: string; title: string; body: string }
+      >
+    > = {
+      fr: {
+        activated: {
+          subject: 'Votre accès partenaire GUC est activé',
+          badge: 'Accès activé',
+          title: 'Bienvenue dans l’espace partenaire',
+          body: `Le profil éditeur ${companyName} est actif. Vous pouvez accéder à vos applications et à leurs informations d’intégration.`,
+        },
+        app_approved: {
+          subject: 'Votre application est publiée sur GUC',
+          badge: 'Publication approuvée',
+          title: 'Application publiée',
+          body: `L’application ${applicationName} a été approuvée et publiée dans le catalogue GUC.`,
+        },
+        app_returned: {
+          subject: 'Votre application nécessite des ajustements',
+          badge: 'Revue terminée',
+          title: 'Application renvoyée en brouillon',
+          body: `L’application ${applicationName} a été renvoyée en brouillon. Vous pouvez la mettre à jour puis la soumettre à nouveau.`,
+        },
+        app_suspended: {
+          subject: 'Votre application GUC a été suspendue',
+          badge: 'Application suspendue',
+          title: 'Publication suspendue',
+          body: `La publication de l’application ${applicationName} a été suspendue. Contactez le support GUC pour obtenir des précisions.`,
+        },
+      },
+      en: {
+        activated: {
+          subject: 'Your GUC partner access is active',
+          badge: 'Access activated',
+          title: 'Welcome to the partner workspace',
+          body: `The ${companyName} publisher profile is active. You can access your applications and integration details.`,
+        },
+        app_approved: {
+          subject: 'Your application is published on GUC',
+          badge: 'Publication approved',
+          title: 'Application published',
+          body: `The application ${applicationName} has been approved and published in the GUC catalog.`,
+        },
+        app_returned: {
+          subject: 'Your application needs changes',
+          badge: 'Review completed',
+          title: 'Application returned to draft',
+          body: `The application ${applicationName} was returned to draft. Update it and submit it for review again.`,
+        },
+        app_suspended: {
+          subject: 'Your GUC application was suspended',
+          badge: 'Application suspended',
+          title: 'Publication suspended',
+          body: `Publication of the application ${applicationName} was suspended. Contact GUC support for more information.`,
+        },
+      },
+      es: {
+        activated: {
+          subject: 'Tu acceso de socio de GUC está activo',
+          badge: 'Acceso activado',
+          title: 'Bienvenido al espacio de socios',
+          body: `El perfil de editor ${companyName} está activo. Ya puedes acceder a tus aplicaciones y a sus datos de integración.`,
+        },
+        app_approved: {
+          subject: 'Tu aplicación está publicada en GUC',
+          badge: 'Publicación aprobada',
+          title: 'Aplicación publicada',
+          body: `La aplicación ${applicationName} fue aprobada y publicada en el catálogo de GUC.`,
+        },
+        app_returned: {
+          subject: 'Tu aplicación necesita cambios',
+          badge: 'Revisión completada',
+          title: 'Aplicación devuelta a borrador',
+          body: `La aplicación ${applicationName} volvió a borrador. Actualízala y envíala de nuevo a revisión.`,
+        },
+        app_suspended: {
+          subject: 'Tu aplicación de GUC fue suspendida',
+          badge: 'Aplicación suspendida',
+          title: 'Publicación suspendida',
+          body: `Se suspendió la publicación de la aplicación ${applicationName}. Contacta con el soporte de GUC para obtener más información.`,
+        },
+      },
+      pt: {
+        activated: {
+          subject: 'Seu acesso de parceiro GUC está ativo',
+          badge: 'Acesso ativado',
+          title: 'Bem-vindo ao espaço do parceiro',
+          body: `O perfil de editor ${companyName} está ativo. Você já pode acessar seus aplicativos e dados de integração.`,
+        },
+        app_approved: {
+          subject: 'Seu aplicativo foi publicado na GUC',
+          badge: 'Publicação aprovada',
+          title: 'Aplicativo publicado',
+          body: `O aplicativo ${applicationName} foi aprovado e publicado no catálogo GUC.`,
+        },
+        app_returned: {
+          subject: 'Seu aplicativo precisa de ajustes',
+          badge: 'Revisão concluída',
+          title: 'Aplicativo devolvido para rascunho',
+          body: `O aplicativo ${applicationName} voltou para rascunho. Atualize-o e envie novamente para revisão.`,
+        },
+        app_suspended: {
+          subject: 'Seu aplicativo GUC foi suspenso',
+          badge: 'Aplicativo suspenso',
+          title: 'Publicação suspensa',
+          body: `A publicação do aplicativo ${applicationName} foi suspensa. Entre em contato com o suporte GUC para obter mais informações.`,
+        },
+      },
+      ar: {
+        activated: {
+          subject: 'تم تفعيل وصول الشريك إلى GUC',
+          badge: 'تم تفعيل الوصول',
+          title: 'مرحبًا بك في مساحة الشريك',
+          body: `تم تفعيل ملف الناشر ${companyName}. يمكنك الآن الوصول إلى تطبيقاتك ومعلومات التكامل.`,
+        },
+        app_approved: {
+          subject: 'تم نشر تطبيقك على GUC',
+          badge: 'تمت الموافقة على النشر',
+          title: 'تم نشر التطبيق',
+          body: `تمت الموافقة على التطبيق ${applicationName} ونشره في كتالوج GUC.`,
+        },
+        app_returned: {
+          subject: 'يحتاج تطبيقك إلى تعديلات',
+          badge: 'اكتملت المراجعة',
+          title: 'أُعيد التطبيق إلى المسودة',
+          body: `أُعيد التطبيق ${applicationName} إلى المسودة. حدّثه ثم أرسله للمراجعة مرة أخرى.`,
+        },
+        app_suspended: {
+          subject: 'تم تعليق تطبيقك على GUC',
+          badge: 'تم تعليق التطبيق',
+          title: 'تم تعليق النشر',
+          body: `تم تعليق نشر التطبيق ${applicationName}. تواصل مع دعم GUC للحصول على مزيد من التفاصيل.`,
+        },
+      },
+    };
+    const labels: Record<
+      string,
+      { greeting: string; cta: string; footer: string }
+    > = {
+      fr: {
+        greeting: `Bonjour ${firstName},`,
+        cta: 'Accéder à GUC',
+        footer:
+          'Si vous avez besoin d’aide, contactez notre équipe de support.',
+      },
+      en: {
+        greeting: `Hello ${firstName},`,
+        cta: 'Open GUC',
+        footer: 'Contact our support team if you need help.',
+      },
+      es: {
+        greeting: `Hola ${firstName},`,
+        cta: 'Acceder a GUC',
+        footer: 'Si necesitas ayuda, contacta con nuestro equipo de soporte.',
+      },
+      pt: {
+        greeting: `Olá ${firstName},`,
+        cta: 'Acessar GUC',
+        footer: 'Se precisar de ajuda, entre em contato com o suporte.',
+      },
+      ar: {
+        greeting: `مرحبًا ${firstName}،`,
+        cta: 'الدخول إلى GUC',
+        footer: 'إذا كنت بحاجة إلى مساعدة، فتواصل مع فريق الدعم.',
+      },
+    };
+    const message = copy[locale]?.[input.event] ?? copy.fr[input.event];
+    const text = labels[locale] ?? labels.fr;
+    const result = await this.emailGateway.send({
+      to: input.to,
+      subject: message.subject,
+      templateCode: 'platform/app-partner-status',
+      organizationId: null,
+      vars: {
+        appName: 'GUC',
+        appFullName: 'Guichet Unique du Contribuable',
+        appUrl: this.appUrl,
+        logoUrl: this.logoUrl,
+        locale,
+        direction: locale === 'ar' ? 'rtl' : 'ltr',
+        year: new Date().getFullYear().toString(),
+        subject: message.subject,
+        badge: message.badge,
+        title: message.title,
+        greeting: text.greeting,
+        body: message.body,
+        ctaLabel: text.cta,
+        ctaUrl: this.localizedUrl('/login', locale),
+        footer: text.footer,
+      },
+    });
+    if (result.status !== 'sent') {
+      this.logger.warn(
+        `Partner status email failed (event=${input.event}, to=${maskEmail(input.to)}, status=${result.status}, code=${result.error?.code}, correlation=${result.correlationId})`,
+      );
+    }
+    return {
+      status: result.status === 'sent' ? 'sent' : 'failed',
+      correlationId: result.correlationId,
+    };
+  }
+
   async sendNewDeviceNotification(input: {
     to: string;
     locale: string;
@@ -427,4 +648,18 @@ function maskEmail(email: string): string {
   const atIndex = email.indexOf('@');
   if (atIndex <= 1) return '***';
   return `${email.slice(0, 2)}***${email.slice(atIndex)}`;
+}
+
+function escapeEmailHtml(value: string): string {
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  };
+  return value.replace(
+    /[&<>"']/g,
+    (character) => entities[character] ?? character,
+  );
 }

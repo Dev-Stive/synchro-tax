@@ -57,5 +57,11 @@ export class TaxCalculationEntriesService {
     return this.repo.list(ctx, limit);
   }
 
+  async listForCalculation(ctx: TenantContext, calculationId: string) {
+    const rows = await this.repo.listForCalculation(ctx, calculationId);
+    if (rows.length === 0) throw new NotFoundException();
+    return rows;
+  }
+
   // TODO: create/update/delete si exposés
 }

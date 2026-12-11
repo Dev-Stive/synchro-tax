@@ -1,24 +1,103 @@
-import { DemoPayrollPage } from '@/components/payroll/demo-payroll-page';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import Link from 'next/link';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { requireSession } from '@/lib/auth/session';
+import { serverHttp } from '@/lib/api/server';
+import type { Locale } from '@/i18n/routing';
+
+type PayrollRun = {
+  id: string;
+  period_start: string;
+  period_end: string;
+  status: string;
+  currency: string;
+  employee_count: number;
+  gross_total: string;
+  deductions_total: string;
+  created_at: string;
+  finalized_at: string | null;
+};
 
 export default async function PayrollPage({
   params,
 }: {
-  params: Promise<{ organizationId: string }>;
+  params: Promise<{ locale: string; organizationId: string }>;
 }) {
-  const { organizationId } = await params;
-
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    return <DemoPayrollPage organizationId={organizationId} />;
-  }
-
+  const { locale, organizationId } = await params;
+  await requireSession(locale);
+  const runs = await serverHttp.get<PayrollRun[]>(
+    `/v1/organizations/${organizationId}/payroll/payroll-runs`,
+    { locale: locale as Locale, query: { limit: 100 } },
+  );
   return (
-    <main className="mx-auto max-w-3xl space-y-3 p-6 md:p-8">
-      <p className="text-primary text-sm font-medium">GESTION DU PERSONNEL</p>
-      <h1 className="text-2xl font-semibold">Paie</h1>
-      <p className="text-muted-foreground text-sm">
-        Les lots de paie réels seront chargés depuis le service de données.
-      </p>
-    </main>
+    <PageContainer size="default">
+      <PageHeader
+        eyebrow="Gestion du personnel"
+        title="Paie"
+        description="Lots de paie enregistrés pour l’organisation."
+      />
+      {runs.length === 0 ? (
+        <p className="text-muted-foreground rounded-xl border border-dashed p-8 text-center">
+          Aucun lot de paie enregistré.
+        </p>
+      ) : (
+        <div className="overflow-hidden rounded-xl border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="p-3">Période</th>
+                <th className="p-3">Salariés</th>
+                <th className="p-3">Brut</th>
+                <th className="p-3">Retenues</th>
+                <th className="p-3">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((run) => (
+                <tr key={run.id} className="border-t">
+                  <td className="p-3">
+                    <Link
+                      className="text-primary hover:underline"
+                      href={`/${locale}/o/${organizationId}/payroll/payroll-runs/${run.id}`}
+                    >
+                      {run.period_start} – {run.period_end}
+                    </Link>
+                  </td>
+                  <td className="p-3">{run.employee_count}</td>
+                  <td className="p-3">
+                    {new Intl.NumberFormat(locale).format(Number(run.gross_total))} {run.currency}
+                  </td>
+                  <td className="p-3">
+                    {new Intl.NumberFormat(locale).format(Number(run.deductions_total))}{' '}
+                    {run.currency}
+                  </td>
+                  <td className="p-3">{run.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <Link
+          className="hover:bg-muted rounded-md border px-4 py-2 text-sm"
+          href={`/${locale}/o/${organizationId}/payroll/employees`}
+        >
+          Registre des salariés
+        </Link>
+        <Link
+          className="hover:bg-muted rounded-md border px-4 py-2 text-sm"
+          href={`/${locale}/o/${organizationId}/payroll/payroll-runs`}
+        >
+          Tous les lots
+        </Link>
+        <Link
+          className="hover:bg-muted rounded-md border px-4 py-2 text-sm"
+          href={`/${locale}/o/${organizationId}/payroll/payroll-lines`}
+        >
+          Lignes de paie
+        </Link>
+      </div>
+    </PageContainer>
   );
 }

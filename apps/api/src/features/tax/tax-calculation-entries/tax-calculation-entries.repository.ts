@@ -31,12 +31,10 @@ import type { TenantContext } from '../../../database/tenant-context';
 
 /** Row typé de la table tax_calculation_entries. */
 export interface TaxCalculationEntriesRow {
-  id: string;
+  calculation_id: string;
+  accounting_entry_id: string;
   organization_id: string;
-  created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
+  amount_used: string;
 }
 
 /**
@@ -67,7 +65,7 @@ export class TaxCalculationEntriesRepository extends SqlRepository {
   ): Promise<TaxCalculationEntriesRow | null> {
     return this.queryOne<TaxCalculationEntriesRow>(
       ctx,
-      'SELECT * FROM tax_calculation_entries WHERE id = $1',
+      'SELECT * FROM tax_calculation_entries WHERE calculation_id = $1 ORDER BY accounting_entry_id LIMIT 1',
       [id],
     );
   }
@@ -84,8 +82,20 @@ export class TaxCalculationEntriesRepository extends SqlRepository {
   ): Promise<TaxCalculationEntriesRow[]> {
     return this.query<TaxCalculationEntriesRow>(
       ctx,
-      'SELECT * FROM tax_calculation_entries ORDER BY created_at DESC, id DESC LIMIT $1',
+      'SELECT * FROM tax_calculation_entries ORDER BY calculation_id DESC, accounting_entry_id DESC LIMIT $1',
       [Math.min(Math.max(limit, 1), 200)],
+    );
+  }
+
+  async listForCalculation(
+    ctx: TenantContext,
+    calculationId: string,
+  ): Promise<TaxCalculationEntriesRow[]> {
+    return this.query<TaxCalculationEntriesRow>(
+      ctx,
+      `SELECT * FROM tax_calculation_entries
+       WHERE calculation_id = $1 ORDER BY accounting_entry_id`,
+      [calculationId],
     );
   }
 

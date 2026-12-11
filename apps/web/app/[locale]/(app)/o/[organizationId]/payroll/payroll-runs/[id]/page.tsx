@@ -1,116 +1,96 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { requireOrganization } from '@/lib/auth/session';
+import { PERMISSION } from '@/lib/constants/permissions';
+import { serverHttp } from '@/lib/api/server';
+import type { Locale } from '@/i18n/routing';
+import { FinalizePayrollRunButton } from '@/features/payroll/payroll-runs/finalize-payroll-run-button';
 
-import { Link } from '@/i18n/navigation';
-import { demoCnpsEmployer, demoDeclarations } from '@/features/declarations/demo-data';
-import { demoCnpsPayrollRuns } from '@/features/payroll/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
-import { orgPaths } from '@/lib/constants/routes';
+type PayrollRun = {
+  id: string;
+  period_start: string;
+  period_end: string;
+  status: string;
+  currency: string;
+  employee_count: number;
+  gross_total: string;
+  deductions_total: string;
+  created_at: string;
+  finalized_at: string | null;
+};
 
-/**
- * Rôle : Page détail de `payroll_runs`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
- *
- * Dépend de :
- *   - apps/web/features/payroll/payroll-runs/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : payroll_runs
- *
- * À implémenter :
- *   - export default async function PayrollRunsDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0018_commerce_payroll
- */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
-export default async function DetailPage({
+export default async function PayrollRunDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; organizationId: string; id: string }>;
 }) {
-  const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    const payrollRun = demoCnpsPayrollRuns.find((item) => item.id === id);
-    if (!payrollRun) notFound();
-    const declaration = demoDeclarations.find(
-      (item) => item.cnpsDemo?.payrollRunId === payrollRun.id,
+  const { locale, organizationId, id } = await params;
+  const { session } = await requireOrganization(organizationId, locale);
+  let run: PayrollRun;
+  try {
+    run = await serverHttp.get<PayrollRun>(
+      `/v1/organizations/${organizationId}/payroll/payroll-runs/${id}`,
+      { locale: locale as Locale },
     );
-    const paths = orgPaths(organizationId);
-    const amount = (value: number) =>
-      `${new Intl.NumberFormat('fr-FR').format(value)} ${payrollRun.currency}`;
-
-    return (
-      <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 md:px-6 lg:py-8">
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Link href={paths.payrollRuns} className="hover:text-foreground">
-            Paie
-          </Link>
-          <span>/</span>
-          <span>{payrollRun.reference}</span>
-        </div>
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-primary text-sm font-medium">LOT DE PAIE · DÉMONSTRATION</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {payrollRun.reference}
-            </h1>
-            <p className="text-muted-foreground mt-2 text-sm">
-              {payrollRun.period} · {demoCnpsEmployer.name}
-            </p>
-          </div>
-          <span className="rounded-full bg-emerald-500/10 px-3 py-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            Clôturé (fictif)
-          </span>
-        </header>
-        <section className="grid gap-4 sm:grid-cols-2">
-          <Metric label="Période" value={payrollRun.period} />
-          <Metric label="Effectif" value={`${payrollRun.employeeCount} employés`} />
-          <Metric label="Salaires bruts" value={amount(payrollRun.grossTotal)} />
-          <Metric label="Retenues de paie" value={amount(payrollRun.deductionsTotal)} />
-          <Metric label="Salaires nets" value={amount(payrollRun.netTotal)} />
-        </section>
-        <section className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-5">
-          <h2 className="font-semibold">Données fictives</h2>
-          <p className="text-muted-foreground mt-2 text-sm">
-            {payrollRun.dataLabel}. Les retenues de paie ne correspondent pas à un calcul de
-            cotisations CNPS.
-          </p>
-        </section>
-        {declaration && (
-          <section className="border-border bg-card text-card-foreground rounded-xl border p-5 shadow-sm">
-            <h2 className="font-semibold">Déclaration CNPS associée</h2>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Dossier de démonstration lié à cette période de paie.
-            </p>
-            <Link
-              href={paths.declarationCaseDetail(declaration.id)}
-              className="border-border hover:bg-accent mt-4 inline-flex items-center rounded-lg border px-3 py-2 text-sm font-medium"
-            >
-              Ouvrir {declaration.reference}
-            </Link>
-          </section>
-        )}
-      </main>
-    );
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'status' in error && error.status === 404)
+      notFound();
+    throw error;
   }
-
+  const money = (value: string) =>
+    `${new Intl.NumberFormat(locale).format(Number(value))} ${run.currency}`;
+  const canFinalize =
+    session.organizationPermissions[organizationId]?.includes(PERMISSION.PAYROLL_WRITE) ?? false;
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
-    </main>
-  );
-}
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <article className="border-border bg-card text-card-foreground rounded-xl border p-5 shadow-sm">
-      <p className="text-muted-foreground text-sm">{label}</p>
-      <p className="mt-2 font-semibold tabular-nums">{value}</p>
-    </article>
+    <PageContainer size="default">
+      <Link
+        className="text-primary text-sm hover:underline"
+        href={`/${locale}/o/${organizationId}/payroll/payroll-runs`}
+      >
+        ← Lots de paie
+      </Link>
+      <PageHeader
+        eyebrow="Lot de paie"
+        title={`${run.period_start} – ${run.period_end}`}
+        description={`État : ${run.status}`}
+      />
+      <dl className="bg-card grid gap-4 rounded-xl border p-5 sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground text-sm">Salariés</dt>
+          <dd className="mt-1 font-medium">{run.employee_count}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-sm">Salaires bruts</dt>
+          <dd className="mt-1 font-medium">{money(run.gross_total)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-sm">Retenues</dt>
+          <dd className="mt-1 font-medium">{money(run.deductions_total)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-sm">Créé le</dt>
+          <dd className="mt-1 font-medium">{new Date(run.created_at).toLocaleString(locale)}</dd>
+        </div>
+        {run.finalized_at && (
+          <div>
+            <dt className="text-muted-foreground text-sm">Finalisé le</dt>
+            <dd className="mt-1 font-medium">
+              {new Date(run.finalized_at).toLocaleString(locale)}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <Link
+        className="hover:bg-muted mb-5 inline-flex rounded-md border px-4 py-2 text-sm"
+        href={`/${locale}/o/${organizationId}/payroll/payroll-lines?runId=${run.id}`}
+      >
+        Consulter les lignes de paie
+      </Link>
+      {canFinalize && run.status === 'draft' && run.employee_count > 0 && (
+        <FinalizePayrollRunButton organizationId={organizationId} runId={run.id} />
+      )}
+    </PageContainer>
   );
 }

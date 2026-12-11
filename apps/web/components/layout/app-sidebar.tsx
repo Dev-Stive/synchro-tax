@@ -137,6 +137,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft01Icon,
@@ -163,9 +164,16 @@ import { SiteLogo } from '@/components/layout/site-logo';
 import { UserMenu } from '@/components/layout/user-menu';
 import { Link, usePathname } from '@/i18n/navigation';
 import { hasAnyPermission, hasPermission } from '@/lib/auth/permissions';
-import { adminPaths, dashboardPaths, mePaths, orgPaths } from '@/lib/constants/routes';
+import {
+  adminPaths,
+  dashboardPaths,
+  mePaths,
+  orgPaths,
+  partnerPaths,
+} from '@/lib/constants/routes';
 import { PERMISSION, type PermissionCode } from '@/lib/constants/permissions';
 import { useAuth } from '@/providers/auth-provider';
+import { appPartnersApi } from '@/features/app-partners/api';
 import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import {
   Sidebar,
@@ -300,6 +308,7 @@ type SidebarTranslationKey =
   | 'permissions'
   | 'rolePermissions'
   | 'platformRoleAssignments'
+  | 'platformRoleAssignments'
   | 'taxRules'
   | 'taxRegimes'
   | 'taxRuleSets'
@@ -329,6 +338,10 @@ type SidebarTranslationKey =
   | 'payments'
   | 'sections.marketplace'
   | 'marketplaceHome'
+  | 'marketplace'
+  | 'partnerWorkspace'
+  | 'publicationRequests'
+  | 'publicationSettings'
   | 'catalog'
   | 'products'
   | 'sections.organization'
@@ -472,14 +485,14 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
         title: 'Comptabilité',
         translationKey: 'accounting',
         icon: BookOpen01Icon,
-        url: '/o/:orgId/accounting/accounting-entries',
+        url: '/o/:orgId/accounting/entries',
         items: [
           {
             type: 'leaf',
             title: 'Écritures',
             translationKey: 'entries',
             icon: File02Icon,
-            url: '/o/:orgId/accounting/accounting-entries',
+            url: '/o/:orgId/accounting/entries',
             permission: PERMISSION.ACCOUNTING_READ,
           },
           {
@@ -487,7 +500,7 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
             title: 'Catégories',
             translationKey: 'categories',
             icon: File02Icon,
-            url: '/o/:orgId/accounting/accounting-categories',
+            url: '/o/:orgId/accounting/categories',
             permission: PERMISSION.ACCOUNTING_READ,
           },
           {
@@ -503,7 +516,7 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
             title: 'Périodes',
             translationKey: 'periods',
             icon: File02Icon,
-            url: '/o/:orgId/accounting/accounting-periods',
+            url: '/o/:orgId/accounting/periods',
             permission: PERMISSION.ACCOUNTING_READ,
           },
         ],
@@ -697,13 +710,114 @@ const DEFAULT_NAV_SECTIONS: NavSection[] = [
         url: '/o/:orgId/integrations',
         permission: PERMISSION.INTEGRATIONS_MANAGE,
       },
+    ],
+  },
+];
+
+const TAXPAYER_NAV_SECTIONS = DEFAULT_NAV_SECTIONS.filter(
+  (section) => section.labelTranslationKey !== 'sections.marketplace',
+);
+
+/** Liens de bascule entre les espaces réellement disponibles au compte. */
+function getWorkspaceNavigation({
+  isAdminRoute,
+  isMeRoute,
+  isPartnerRoute,
+  hasPartnerProfile,
+  hasPlatformAccess,
+  hasOrganizations,
+  isOrganizationRoute,
+}: {
+  isAdminRoute: boolean;
+  isMeRoute: boolean;
+  isPartnerRoute: boolean;
+  hasPartnerProfile: boolean;
+  hasPlatformAccess: boolean;
+  hasOrganizations: boolean;
+  isOrganizationRoute: boolean;
+}): NavSection | null {
+  const items: NavItem[] = [];
+
+  if (!isMeRoute) {
+    items.push({
+      type: 'leaf',
+      title: 'Espace personnel',
+      translationKey: 'personalSpace',
+      icon: UserMultiple02Icon,
+      url: mePaths.home,
+    });
+  }
+  if (hasPartnerProfile && !isPartnerRoute) {
+    items.push({
+      type: 'leaf',
+      title: 'Espace partenaire',
+      translationKey: 'partnerWorkspace',
+      icon: Store01Icon,
+      url: partnerPaths.home,
+    });
+  }
+  if (hasPlatformAccess && !isAdminRoute) {
+    items.push({
+      type: 'leaf',
+      title: 'Administration',
+      translationKey: 'sections.administration',
+      icon: Shield01Icon,
+      url: adminPaths.home,
+    });
+  }
+  if (hasOrganizations && !isOrganizationRoute) {
+    items.push({
+      type: 'leaf',
+      title: 'Mes organisations',
+      translationKey: 'organizations',
+      icon: Building03Icon,
+      url: dashboardPaths.home,
+    });
+  }
+
+  return items.length > 0 ? { label: 'Espaces', items } : null;
+}
+
+const PARTNER_NAV_SECTIONS: NavSection[] = [
+  {
+    labelTranslationKey: 'partnerWorkspace',
+    items: [
       {
         type: 'leaf',
+        title: 'Tableau de bord',
+        translationKey: 'dashboard',
+        icon: Home01Icon,
+        url: partnerPaths.home,
+      },
+      {
+        type: 'group',
         title: 'Applications',
         translationKey: 'applications',
         icon: Store01Icon,
-        url: '/o/:orgId/app-platform',
-        permission: PERMISSION.INTEGRATIONS_MANAGE,
+        url: partnerPaths.apps,
+        items: [
+          {
+            type: 'leaf',
+            title: 'Applications',
+            translationKey: 'applications',
+            icon: Store01Icon,
+            url: partnerPaths.apps,
+          },
+          {
+            type: 'leaf',
+            title: 'Demandes de publication',
+            translationKey: 'publicationRequests',
+            icon: CheckmarkCircle02Icon,
+            url: partnerPaths.publicationRequests,
+          },
+        ],
+      },
+      {
+        type: 'leaf',
+        title: 'Intégrations',
+        translationKey: 'integrations',
+        icon: Settings01Icon,
+        url: partnerPaths.integrations,
       },
     ],
   },
@@ -749,6 +863,13 @@ const ADMIN_NAV_SECTIONS: NavSection[] = [
             translationKey: 'consents',
             icon: CheckmarkCircle02Icon,
             url: adminPaths.userConsents,
+            permission: PERMISSION.PLATFORM_MANAGE_USERS,
+          },
+          {
+            type: 'leaf',
+            title: 'Partenaires éditeurs',
+            icon: Store01Icon,
+            url: adminPaths.appPartners,
             permission: PERMISSION.PLATFORM_MANAGE_USERS,
           },
         ],
@@ -823,7 +944,7 @@ const ADMIN_NAV_SECTIONS: NavSection[] = [
         translationKey: 'payments',
         icon: Wallet02Icon,
         url: adminPaths.payments,
-        permission: PERMISSION.PLATFORM_MANAGE_INTEGRATIONS,
+        permission: PERMISSION.PLATFORM_MANAGE_REFERENCES,
       },
       {
         type: 'leaf',
@@ -1097,7 +1218,7 @@ function NavLeaf({ item, orgId }: { item: NavLeafItem; orgId: string }) {
         onClick={() => {
           if (isMobile) setOpenMobile(false);
         }}
-        className="data-active:bg-background data-active:text-foreground h-9 gap-2.5 px-2.5 text-sm font-medium"
+        className="data-active:bg-background data-active:text-foreground h-9 cursor-pointer gap-2.5 px-2.5 text-sm font-medium"
       >
         <HugeiconsIcon icon={item.icon} className="size-4 shrink-0" aria-hidden />
         <span className="truncate">{title}</span>
@@ -1213,7 +1334,7 @@ function NavGroupButton({
         isActive={hasActiveChild || isOpen}
         tooltip={title}
         onClick={onClick}
-        className="data-active:bg-background data-active:text-foreground h-9 gap-2.5 px-2.5 text-sm font-medium"
+        className="data-active:bg-background data-active:text-foreground h-9 cursor-pointer gap-2.5 px-2.5 text-sm font-medium"
       >
         <HugeiconsIcon icon={item.icon} className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -1367,16 +1488,27 @@ export function AppSidebar({
   const isRtl = locale === 'ar';
   const isAdminRoute = pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`);
   const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
+  const isPartnerRoute =
+    pathname === partnerPaths.home || pathname.startsWith(`${partnerPaths.home}/`);
+  const partnerProfile = useQuery({
+    queryKey: ['me', 'app-partner'],
+    queryFn: appPartnersApi.getMyProfile,
+    enabled: Boolean(session),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
   const isOrganizationDirectory =
     pathname === dashboardPaths.home || pathname === dashboardPaths.newOrganization;
+  const isOrganizationRoute = /^\/o\/[^/]+/.test(pathname);
   const showSidebarHeader =
     showSiteLogo ||
     isOrganizationDirectory ||
     isMeRoute ||
+    isPartnerRoute ||
     (showOrgSwitcher && !isAdminRoute && !isMeRoute);
 
   const staffOrganization = useMemo(() => {
-    if (!session || session.platformPermissions.size > 0) return undefined;
+    if (!session) return undefined;
 
     return (
       session.organizations.find(
@@ -1403,18 +1535,42 @@ export function AppSidebar({
 
   // ── Pre-filter des sections et items ────────────────────────────
   const sections = useMemo(() => {
-    const visibleNavigation =
-      navSections ??
-      (isAdminRoute
-        ? ADMIN_NAV_SECTIONS
-        : isMeRoute
-          ? ME_NAV_SECTIONS
-          : isOrganizationDirectory
-            ? []
-            : DEFAULT_NAV_SECTIONS);
+    let visibleNavigation = navSections;
+    if (!visibleNavigation) {
+      if (isAdminRoute) visibleNavigation = ADMIN_NAV_SECTIONS;
+      else if (isPartnerRoute) visibleNavigation = PARTNER_NAV_SECTIONS;
+      else if (isMeRoute) visibleNavigation = ME_NAV_SECTIONS;
+      else if (isOrganizationDirectory) visibleNavigation = [];
+      else visibleNavigation = TAXPAYER_NAV_SECTIONS;
+    }
 
-    return filterNavSections(visibleNavigation, perms);
-  }, [isAdminRoute, isMeRoute, isOrganizationDirectory, navSections, perms]);
+    const filteredNavigation = filterNavSections(visibleNavigation, perms);
+    const workspaceNavigation = navSections
+      ? null
+      : getWorkspaceNavigation({
+          isAdminRoute,
+          isMeRoute,
+          isPartnerRoute,
+          hasPartnerProfile: Boolean(partnerProfile.data),
+          hasPlatformAccess: Boolean(session?.platformPermissions.size),
+          hasOrganizations: Boolean(
+            session?.organizations.some((organization) => organization.kind === 'staff'),
+          ),
+          isOrganizationRoute,
+        });
+    return workspaceNavigation ? [...filteredNavigation, workspaceNavigation] : filteredNavigation;
+  }, [
+    isAdminRoute,
+    isMeRoute,
+    isPartnerRoute,
+    isOrganizationDirectory,
+    isOrganizationRoute,
+    navSections,
+    partnerProfile.data,
+    perms,
+    session?.platformPermissions.size,
+    session?.organizations,
+  ]);
   const secondary = useMemo(
     () => filterNavItems(secondaryItems ?? DEFAULT_SECONDARY_ITEMS, perms),
     [secondaryItems, perms],

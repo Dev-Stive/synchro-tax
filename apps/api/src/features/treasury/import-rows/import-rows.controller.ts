@@ -30,40 +30,58 @@ ParseUUIDPipe, jamais du body.
  */
 import {
   Controller,
+  BadRequestException,
   Get,
   Param,
   ParseUUIDPipe,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiParam } from '@nestjs/swagger';
 
 import { ImportRowsService } from './import-rows.service';
+import { CurrentContext } from '../../../common/decorators/current-context.decorator';
+import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { SessionGuard } from '../../../common/guards/session.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { OrganizationGuard } from '../../../common/guards/organization.guard';
+import { ACCOUNTING_PERMISSIONS } from '../../accounting/accounting.permissions';
 
 /**
  * Contrôleur HTTP de `import_rows`.
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('treasury/import-rows')
-@Controller('treasury/import-rows')
+@Controller('organizations/:organizationId/treasury/import-rows')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class ImportRowsController {
   constructor(private readonly svc: ImportRowsService) {}
 
   /** Liste paginée. */
   @Get()
+  @RequirePermission(ACCOUNTING_PERMISSIONS.ACCOUNTING_READ)
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @ApiOperation({ summary: 'Liste' })
-  async list(@Query('limit') limit?: string) {
-    return this.svc.list({} as never, Number(limit) || 50);
+  async list(
+    @CurrentContext() ctx: RequestContext,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.svc.list(ctx, organizationId, Number(limit) || 50);
   }
 
   /** Détail par ID. */
   @Get(':id')
+  @RequirePermission(ACCOUNTING_PERMISSIONS.ACCOUNTING_READ)
+  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @ApiOperation({ summary: 'Détail' })
-  async get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.findById({} as never, id);
+  async get(
+    @CurrentContext() ctx: RequestContext,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('id') id: string,
+  ) {
+    if (!/^[1-9]\d*$/.test(id)) throw new BadRequestException();
+    return this.svc.findById(ctx, organizationId, id);
   }
 }

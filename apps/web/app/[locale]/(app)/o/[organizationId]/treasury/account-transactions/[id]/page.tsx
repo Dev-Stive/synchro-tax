@@ -1,47 +1,63 @@
-/**
- * Rôle : Page détail de `account_transactions`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
- *
- * Dépend de :
- *   - apps/web/features/treasury/account-transactions/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : account_transactions
- *
- * À implémenter :
- *   - export default async function AccountTransactionsDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
+import type { AccountTransaction } from '@/features/treasury/account-transactions/api';
+import {
+  TreasuryRecordDetails,
+  formatTreasuryAmount,
+  formatTreasuryDate,
+} from '@/features/treasury/read-views';
+import { isNotFound } from '@/lib/api/errors';
+import { serverHttp } from '@/lib/api/server';
+import { requireSession } from '@/lib/auth/session';
+import type { Locale } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
 
-import { DemoAccountTransactionDetail } from '@/components/treasury/demo-treasury';
-import { demoAccountTransactions } from '@/features/treasury/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
-
-export default async function DetailPage({
+export default async function AccountTransactionDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; organizationId: string; id: string }>;
 }) {
-  const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    const transaction = demoAccountTransactions.find((item) => item.id === id);
-    if (!transaction) notFound();
-    return (
-      <DemoAccountTransactionDetail transaction={transaction} organizationId={organizationId} />
+  const { locale, organizationId, id } = await params;
+  const session = await requireSession(locale);
+  if (session.currentOrganizationId !== organizationId) notFound();
+  let transaction: AccountTransaction;
+  try {
+    transaction = await serverHttp.get<AccountTransaction>(
+      `/v1/organizations/${organizationId}/treasury/account-transactions/${id}`,
+      { locale: locale as Locale },
     );
+  } catch (error) {
+    if (isNotFound(error)) notFound();
+    throw error;
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail du mouvement</h1>
-      <p className="text-muted-foreground text-sm">
-        Le mouvement réel sera chargé depuis le service de trésorerie.
-      </p>
-    </main>
+    <TreasuryRecordDetails
+      title={transaction.description}
+      description={`${transaction.occurred_on} · ${transaction.match_status}`}
+      backHref={`/o/${organizationId}/treasury/account-transactions`}
+      notice="Le rapprochement n’est pas exécutable depuis cette fiche : le cas d’usage backend match-transactions n’est pas implémenté."
+      fields={[
+        {
+          label: 'Montant',
+          value: formatTreasuryAmount(transaction.amount, transaction.currency, locale),
+        },
+        {
+          label: 'Compte financier',
+          value: transaction.financial_account_id,
+          href: `/o/${organizationId}/treasury/financial-accounts/${transaction.financial_account_id}`,
+        },
+        { label: 'Source', value: transaction.source },
+        { label: 'Statut de rapprochement', value: transaction.match_status },
+        { label: 'Identifiant externe', value: transaction.external_id ?? '—' },
+        { label: 'Écriture comptable', value: transaction.accounting_entry_id ?? '—' },
+        {
+          label: 'Lot d’import',
+          value: transaction.import_batch_id ?? '—',
+          href: transaction.import_batch_id
+            ? `/o/${organizationId}/treasury/import-batches/${transaction.import_batch_id}`
+            : undefined,
+        },
+        { label: 'Créé le', value: formatTreasuryDate(transaction.created_at, locale) },
+      ]}
+    />
   );
 }

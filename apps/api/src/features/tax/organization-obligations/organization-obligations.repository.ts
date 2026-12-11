@@ -84,7 +84,7 @@ export class OrganizationObligationsRepository extends SqlRepository {
   ): Promise<OrganizationObligationsRow[]> {
     return this.query<OrganizationObligationsRow>(
       ctx,
-      'SELECT * FROM organization_obligations ORDER BY created_at DESC, id DESC LIMIT $1',
+      'SELECT * FROM organization_obligations ORDER BY due_date ASC, id ASC LIMIT $1',
       [Math.min(Math.max(limit, 1), 200)],
     );
   }

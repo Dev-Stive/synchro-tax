@@ -46,6 +46,7 @@ import {
 
 import type { TenantContext } from '../../../database/tenant-context';
 import { AuthVerificationLinkTokenService } from '../../../auth/auth-verification-link-token.service';
+import { PasswordResetTokenService } from '../../../auth/password-reset-token.service';
 import { AuthLinkWatchService } from '../auth-link-watch.service';
 import { UsersRepository } from '../users/users.repository';
 import { VerificationChallengesService } from '../verification-challenges/verification-challenges.service';
@@ -68,6 +69,8 @@ export interface VerifyResult {
   alreadyActive: boolean;
   /** Canal effectivement vérifié. */
   channel: 'email' | 'phone';
+  /** Jeton court pour définir le premier mot de passe après un lien d'invitation. */
+  passwordSetup?: { resetToken: string; expiresAt: string; email: string };
 }
 
 @Injectable()
@@ -79,6 +82,7 @@ export class VerifyUseCase {
     private readonly challenges: VerificationChallengesService,
     private readonly welcomeEmails: AuthWelcomeEmailDeliveriesRepository,
     private readonly verificationLinks: AuthVerificationLinkTokenService,
+    private readonly resetToken: PasswordResetTokenService,
     private readonly linkWatch: AuthLinkWatchService,
   ) {}
 
@@ -192,11 +196,30 @@ export class VerifyUseCase {
       }
     }
 
+    const setupToken =
+      challenge.nextAction === 'password-reset' &&
+      challenge.channel === 'email' &&
+      user.email &&
+      user.email.toLowerCase() === challenge.target.toLowerCase() &&
+      !user.passwordHash &&
+      (user.status === 'pending_verification' || user.status === 'active')
+        ? this.resetToken.generate(user.id, challenge.id)
+        : undefined;
+    const passwordSetup =
+      setupToken && user.email
+        ? {
+            resetToken: setupToken.token,
+            expiresAt: setupToken.expiresAt,
+            email: user.email,
+          }
+        : undefined;
+
     return {
       verified: true,
       userId: user.id,
       alreadyActive,
       channel: challenge.channel,
+      ...(passwordSetup ? { passwordSetup } : {}),
     };
   }
 

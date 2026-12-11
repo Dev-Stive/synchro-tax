@@ -120,7 +120,7 @@
     },
     "backendUnavailable": {
       "title": "Le service est temporairement indisponible",
-      "description": "Le service ne répond pas. Vous pouvez réessayer, continuer à consulter cette page ou contacter le support.",
+      "description": "La connexion au service est interrompue. Vérifiez votre accès Internet. Si votre connexion fonctionne, le service ou sa base de données est peut-être momentanément inaccessible. Après une action d’écriture, actualisez la page avant de réessayer : son résultat peut être incertain.",
       "portalVerificationTitle": "Portail momentanément impossible à vérifier",
       "portalVerificationDescription": "Le service ne permet pas de confirmer l’organisation associée à ce lien. Par sécurité, les formulaires de connexion et d’inscription restent masqués. Réessayez dans quelques instants.",
       "portalRetry": "Réessayer",
@@ -297,10 +297,19 @@
   },
   "apiErrors": {
     "requestNotProcessed": "La demande n’a pas pu être traitée. Vérifiez les informations puis réessayez.",
+    "forbidden": "Accès refusé",
+    "platformForbiddenDescription": "Votre rôle plateforme ne donne pas accès à cette page d’administration. Contactez un administrateur GUC si vous avez besoin de cette permission.",
+    "platformRoleRequiredDescription": "Ce compte n’a pas de rôle GUC actif : l’espace d’administration n’est donc pas accessible. Retournez à votre espace organisation.",
+    "backToAdmin": "Retour à l’accueil admin",
+    "backToWorkspace": "Retour à mon espace",
+    "forbiddenDescription": "Votre rôle actuel ne vous donne pas accès à cette page. Demandez à l’administrateur de votre organisation de vous attribuer le droit nécessaire.",
+    "backToOrganization": "Retour au tableau de bord",
     "notFound": "La ressource demandée est introuvable.",
     "conflict": "Cette action ne peut pas être effectuée dans l’état actuel.",
     "rateLimited": "Trop de demandes. Patientez avant de réessayer.",
     "serviceUnavailable": "Le service est momentanément indisponible. Réessayez plus tard.",
+    "databaseUnavailable": "Base de données inaccessible",
+    "databaseUnavailableDescription": "L’API ne parvient pas à joindre Supabase. Votre demande n’a peut-être pas été enregistrée. Vérifiez votre connexion Internet, puis actualisez la page avant de réessayer.",
     "unexpectedError": "Une erreur est survenue. Réessayez dans quelques instants.",
     "technicalDetails": "Détails techniques pour le support",
     "correlationHint": "Communiquez cette référence au support pour retrouver l’erreur dans les journaux serveur.",
@@ -344,6 +353,9 @@
     "signOut": "Se déconnecter",
     "register": "Créer un compte",
     "sidebar": {
+      "partnerWorkspace": "Espace partenaire",
+      "publicationRequests": "Demandes de publication",
+      "publicationSettings": "Publication marketplace",
       "dashboard": "Tableau de bord",
       "backToDashboardDescription": "Retour au tableau de bord de l’administration.",
       "backToOrganizationDashboardDescription": "Retour au tableau de bord de l’organisation.",
@@ -384,6 +396,15 @@
       "taxAuthorities": "Administrations fiscales",
       "taxCentres": "Centres fiscaux",
       "permissions": "Permissions",
+      "rolePermissions": "Permissions des rôles",
+      "platformRoleAssignments": "Attributions de rôles plateforme",
+      "accessControl": "Contrôle d’accès",
+      "reference": "Référentiels",
+      "tax": "Fiscalité",
+      "appPlatform": "Applications et API",
+      "support": "Support",
+      "compliance": "Conformité et audit",
+      "notifications": "Notifications",
       "grants": "Attributions de rôles",
       "taxRules": "Règles fiscales",
       "taxRuleSets": "Jeux de règles fiscales",
@@ -1253,6 +1274,10 @@
         "loadError": "Impossible de charger les attributions d’accès de cette organisation.",
         "emptyTitle": "Aucune attribution d’accès",
         "emptyDescription": "Aucune attribution ne correspond à la recherche ou aux filtres.",
+        "revokeTitle": "Révoquer cette attribution ?",
+        "revokeDescription": "Le membre perdra immédiatement les permissions accordées par ce rôle.",
+        "revoke": "Révoquer l’attribution",
+        "cancel": "Annuler",
         "columns": {
           "membership": "Membre",
           "role": "Rôle",
@@ -3640,6 +3665,11 @@
       "alreadyAccount": "Vous avez déjà un compte ?",
       "signIn": "Se connecter",
       "securityNotice": "Vos données sont chiffrées et ne seront jamais partagées sans consentement.",
+      "uncertain": {
+        "title": "Vérification en attente",
+        "description": "La demande a expiré avant la confirmation du serveur. Votre compte a peut-être été créé, mais il reste bloqué jusqu’à la vérification de votre e-mail ou de votre téléphone. Ne recommencez pas l’inscription : poursuivez avec le code ou demandez son renvoi.",
+        "action": "Continuer la vérification"
+      },
       "portalConfirmation": {
         "title": "Créer votre accès au portail de {organization} ?",
         "description": "Votre compte GUC sera créé et associé au portail client de cette organisation.",
@@ -3801,8 +3831,12 @@
       },
       "submit": "Envoyer le code",
       "submitting": "Envoi en cours…",
+      "rateLimitedNotice": "Trop de demandes de code. Le formulaire est bloqué pendant 10 minutes.",
+      "rateLimitedCountdown": "Réessayer dans {minutes} min {seconds} s",
       "backToLoginPrompt": "Vous vous souvenez ?",
       "backToLogin": "Retour à la connexion",
+      "registerPrompt": "Pas encore de compte ?",
+      "registerLink": "Créer un compte",
       "securityNotice": "Si un compte correspond, vous recevrez un code. Nous ne confirmons jamais si un compte existe.",
       "sent": {
         "eyebrow": "Demande reçue",
@@ -4423,6 +4457,10 @@
       }
     },
     "title": "Organisations",
+    "organizationKinds": {
+      "individual": "Personne physique",
+      "legal_entity": "Personne morale"
+    },
     "loadingOrganization": "Chargement de l’espace de {organization}…",
     "switch": "Changer d’organisation",
     "create": "Créer une organisation",
@@ -4431,6 +4469,7 @@
     "searchSwitcher": "Rechercher un espace…",
     "allOrganizations": "Toutes les organisations",
     "createOrganization": "Créer une organisation",
+    "createBusinessOrganization": "Créer une entreprise contribuable",
     "members": "Membres",
     "invitations": "Invitations",
     "settings": "Paramètres de l’organisation",
@@ -4515,9 +4554,7 @@
         "redirecting": "Redirection vers l’espace de travail dans {seconds} s…",
         "openWorkspace": "Ouvrir mon espace",
         "backToOrganizations": "Voir mes organisations",
-        "selectionWarning": "L’organisation est créée, mais la session n’a pas pu mémoriser l’espace actif. Vous pouvez l’ouvrir ci-dessous.",
-        "publicationWarning": "Votre organisation est créée, mais la publication de sa vitrine n’a pas pu être confirmée. Vous pouvez réessayer depuis les paramètres Marketplace.",
-        "publicationSettings": "Ouvrir les paramètres Marketplace"
+        "selectionWarning": "L’organisation est créée, mais la session n’a pas pu mémoriser l’espace actif. Vous pouvez l’ouvrir ci-dessous."
       },
       "marketplaceIntro": {
         "title": "Une vitrine pour vos clients",
