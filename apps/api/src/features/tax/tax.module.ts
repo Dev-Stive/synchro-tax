@@ -20,12 +20,72 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
 import { CommonModule } from '../../common/common.module';
+import { OrganizationObligationsController } from './organization-obligations/organization-obligations.controller';
+import { OrganizationObligationsRepository } from './organization-obligations/organization-obligations.repository';
+import { OrganizationObligationsService } from './organization-obligations/organization-obligations.service';
+import { OrganizationRegimeAssignmentsController } from './organization-regime-assignments/organization-regime-assignments.controller';
+import { OrganizationRegimeAssignmentsRepository } from './organization-regime-assignments/organization-regime-assignments.repository';
+import { OrganizationRegimeAssignmentsService } from './organization-regime-assignments/organization-regime-assignments.service';
+import { TaxCalculationsController } from './tax-calculations/tax-calculations.controller';
+import { TaxCalculationsRepository } from './tax-calculations/tax-calculations.repository';
+import { TaxCalculationsService } from './tax-calculations/tax-calculations.service';
+import { TaxCalculationEntriesController } from './tax-calculation-entries/tax-calculation-entries.controller';
+import { TaxCalculationEntriesRepository } from './tax-calculation-entries/tax-calculation-entries.repository';
+import { TaxCalculationEntriesService } from './tax-calculation-entries/tax-calculation-entries.service';
+import { TaxRegimesController } from './tax-regimes/tax-regimes.controller';
+import { TaxRegimesRepository } from './tax-regimes/tax-regimes.repository';
+import { TaxRegimesService } from './tax-regimes/tax-regimes.service';
+import { TaxObligationTypesController } from './tax-obligation-types/tax-obligation-types.controller';
+import { TaxObligationTypesRepository } from './tax-obligation-types/tax-obligation-types.repository';
+import { TaxObligationTypesService } from './tax-obligation-types/tax-obligation-types.service';
+import { TaxRuleSetsController } from './tax-rule-sets/tax-rule-sets.controller';
+import { TaxRuleSetsRepository } from './tax-rule-sets/tax-rule-sets.repository';
+import { TaxRuleSetsService } from './tax-rule-sets/tax-rule-sets.service';
+import { TaxRulesController } from './tax-rules/tax-rules.controller';
+import { TaxRulesRepository } from './tax-rules/tax-rules.repository';
+import { TaxRulesService } from './tax-rules/tax-rules.service';
+import { TaxRuleTestCasesController } from './tax-rule-test-cases/tax-rule-test-cases.controller';
+import { TaxRuleTestCasesRepository } from './tax-rule-test-cases/tax-rule-test-cases.repository';
+import { TaxRuleTestCasesService } from './tax-rule-test-cases/tax-rule-test-cases.service';
+import { ListObligationsUseCase } from './use-cases/list-obligations.use-case';
+import { AssignRegimeUseCase } from './use-cases/assign-regime.use-case';
 
 /** Module Tax — providers/controllers à déclarer. */
 @Module({
   imports: [DatabaseModule, CommonModule],
-  providers: [],
-  controllers: [],
+  providers: [
+    OrganizationObligationsRepository,
+    OrganizationObligationsService,
+    OrganizationRegimeAssignmentsRepository,
+    OrganizationRegimeAssignmentsService,
+    TaxCalculationsRepository,
+    TaxCalculationsService,
+    TaxCalculationEntriesRepository,
+    TaxCalculationEntriesService,
+    TaxRegimesRepository,
+    TaxRegimesService,
+    TaxObligationTypesRepository,
+    TaxObligationTypesService,
+    TaxRuleSetsRepository,
+    TaxRuleSetsService,
+    TaxRulesRepository,
+    TaxRulesService,
+    TaxRuleTestCasesRepository,
+    TaxRuleTestCasesService,
+    ListObligationsUseCase,
+    AssignRegimeUseCase,
+  ],
+  controllers: [
+    OrganizationObligationsController,
+    OrganizationRegimeAssignmentsController,
+    TaxCalculationsController,
+    TaxCalculationEntriesController,
+    TaxRegimesController,
+    TaxObligationTypesController,
+    TaxRuleSetsController,
+    TaxRulesController,
+    TaxRuleTestCasesController,
+  ],
   exports: [],
 })
 export class TaxModule {}

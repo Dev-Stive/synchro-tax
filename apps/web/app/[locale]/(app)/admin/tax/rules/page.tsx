@@ -1,33 +1,21 @@
-/**
- * Rôle : Page liste de `tax_rules`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/tax/tax-rules/columns.tsx
- *   - apps/web/features/tax/tax-rules/api.ts
- *
- * Ressources DB touchées : tax_rules
- *
- * À implémenter :
- *   - export default async function TaxRulesListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0005_tax_reference
- */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
-export default async function ListPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
-}) {
-  await searchParams;
+import type { Locale } from '@/i18n/routing';
+import { requireSession } from '@/lib/auth/session';
+import { serverHttp } from '@/lib/api/server';
+import { ReadOnlyRecordList, type ReadOnlyRecord } from '@/features/admin/read-only-records';
+
+export default async function TaxRulesPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  await requireSession(locale);
+  const rows = await serverHttp.get<ReadOnlyRecord[]>('/v1/platform/tax/tax-rules', {
+    locale: locale as Locale,
+    query: { limit: 100 },
+  });
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">tax-rules</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
-    </main>
+    <ReadOnlyRecordList
+      title="Règles fiscales"
+      description="Règles actuellement publiées ou en préparation."
+      rows={rows}
+      detailBasePath={`/${locale}/admin/tax/rules`}
+    />
   );
 }

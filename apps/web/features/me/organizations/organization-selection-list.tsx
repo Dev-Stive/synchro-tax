@@ -174,6 +174,7 @@ interface OrganizationCardLabels {
   unverifiedOrganization: string;
   marketplacePublic: string;
   marketplacePrivate: string;
+  organizationKinds: Record<'individual' | 'legal_entity', string>;
 }
 
 type VerificationField = 'sector' | 'location' | 'address' | 'contact' | 'logo';
@@ -285,6 +286,10 @@ export function OrganizationSelectionList({
     unverifiedOrganization: tStatuses('unverified'),
     marketplacePublic: tCard('marketplacePublic'),
     marketplacePrivate: tCard('marketplacePrivate'),
+    organizationKinds: {
+      individual: t('organizationKinds.individual'),
+      legal_entity: t('organizationKinds.legal_entity'),
+    },
   };
 
   return (
@@ -470,6 +475,9 @@ function OrganizationCard({
           <h3 className="text-md mt-3 min-w-0 truncate font-semibold">
             {organization.displayName}
           </h3>
+          <span className="text-muted-foreground bg-muted mt-1 w-fit rounded-full px-2 py-0.5 text-[10px]">
+            {labels.organizationKinds[organization.organizationKind]}
+          </span>
           <p className="text-muted-foreground mt-2 flex min-w-0 items-center gap-1.5 text-xs">
             <HugeiconsIcon icon={Location01Icon} className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">{location}</span>
@@ -537,6 +545,9 @@ function OrganizationCard({
         <span className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-sm font-medium">
             {organization.displayName}
+          </span>
+          <span className="text-muted-foreground bg-muted shrink-0 rounded-full px-2 py-0.5 text-[10px]">
+            {labels.organizationKinds[organization.organizationKind]}
           </span>
         </span>
         <span className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">

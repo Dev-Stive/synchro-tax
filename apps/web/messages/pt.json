@@ -120,7 +120,7 @@
     },
     "backendUnavailable": {
       "title": "O serviço está temporariamente indisponível",
-      "description": "O serviço não está respondendo. Você pode tentar novamente, continuar nesta página ou entrar em contato com o suporte.",
+      "description": "A ligação ao serviço foi interrompida. Verifique o acesso à Internet. Se estiver a funcionar, o serviço ou a base de dados pode estar temporariamente inacessível. Depois de uma operação de escrita, atualize a página antes de tentar novamente, pois o resultado pode ser incerto.",
       "portalVerificationTitle": "Portal temporariamente indisponível para verificação",
       "portalVerificationDescription": "Não foi possível confirmar a organização associada a este link. Por segurança, os formulários de login e cadastro estão ocultos. Tente novamente em instantes.",
       "portalRetry": "Tentar novamente",
@@ -539,7 +539,12 @@
     "searchSwitcher": "Pesquisar um espaço…",
     "allOrganizations": "Todas as organizações",
     "createOrganization": "Criar uma organização",
+    "createBusinessOrganization": "Criar uma empresa contribuinte",
     "title": "Organizações",
+    "organizationKinds": {
+      "individual": "Pessoa física",
+      "legal_entity": "Pessoa jurídica"
+    },
     "loadingOrganization": "Carregando o espaço de {organization}…",
     "switch": "Trocar de organização",
     "create": "Criar uma organização",
@@ -627,9 +632,7 @@
         "redirecting": "A redirecionar para o espaço de trabalho em {seconds}s…",
         "openWorkspace": "Abrir o meu espaço",
         "backToOrganizations": "Ver as minhas organizações",
-        "selectionWarning": "A organização foi criada, mas não foi possível guardar o espaço ativo na sessão. Pode abri-lo abaixo.",
-        "publicationWarning": "A organização foi criada, mas não foi possível confirmar a publicação da vitrine. Você pode tentar novamente nas configurações do Marketplace.",
-        "publicationSettings": "Abrir configurações do Marketplace"
+        "selectionWarning": "A organização foi criada, mas não foi possível guardar o espaço ativo na sessão. Pode abri-lo abaixo."
       },
       "marketplaceIntro": {
         "title": "Uma vitrine para os seus clientes",
@@ -907,10 +910,19 @@
   },
   "apiErrors": {
     "requestNotProcessed": "Não foi possível processar a solicitação. Confira os dados e tente novamente.",
+    "forbidden": "Acesso negado",
+    "platformForbiddenDescription": "A sua função na plataforma não permite aceder a esta página de administração. Contacte um administrador da GUC se precisar desta permissão.",
+    "platformRoleRequiredDescription": "Esta conta não tem uma função GUC ativa e não pode aceder à administração. Volte ao espaço da sua organização.",
+    "backToAdmin": "Voltar ao início da administração",
+    "backToWorkspace": "Voltar ao meu espaço",
+    "forbiddenDescription": "A sua função atual não permite aceder a esta página. Peça ao administrador da organização para conceder a permissão necessária.",
+    "backToOrganization": "Voltar ao painel da organização",
     "notFound": "O recurso solicitado não foi encontrado.",
     "conflict": "Esta ação não pode ser concluída no estado atual.",
     "rateLimited": "Solicitações em excesso. Aguarde antes de tentar novamente.",
     "serviceUnavailable": "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
+    "databaseUnavailable": "Base de dados inacessível",
+    "databaseUnavailableDescription": "A API não consegue ligar-se ao Supabase. O pedido pode não ter sido guardado. Verifique a ligação à Internet e atualize a página antes de tentar novamente.",
     "unexpectedError": "Ocorreu um erro. Tente novamente em alguns instantes.",
     "technicalDetails": "Detalhes técnicos para o suporte",
     "correlationHint": "Compartilhe esta referência com o suporte para localizar o erro nos registros do servidor.",
@@ -1669,8 +1681,12 @@
       },
       "submit": "Enviar código",
       "submitting": "Enviando…",
+      "rateLimitedNotice": "Muitas solicitações de código. O formulário ficará bloqueado por 10 minutos.",
+      "rateLimitedCountdown": "Tente novamente em {minutes} min {seconds} s",
       "backToLoginPrompt": "Lembrou a senha?",
       "backToLogin": "Voltar para o login",
+      "registerPrompt": "Ainda não tem uma conta?",
+      "registerLink": "Criar uma conta",
       "securityNotice": "Se houver uma conta correspondente, você receberá um código. Nunca confirmamos se uma conta existe.",
       "sent": {
         "eyebrow": "Solicitação recebida",
@@ -2245,6 +2261,9 @@
     "signOut": "Sair",
     "register": "Criar conta",
     "sidebar": {
+      "partnerWorkspace": "Espaco do parceiro",
+      "publicationRequests": "Solicitações de publicação",
+      "publicationSettings": "Publicacao no Marketplace",
       "dashboard": "Painel",
       "backToDashboardDescription": "Voltar ao painel de administração.",
       "backToOrganizationDashboardDescription": "Voltar ao painel da organização.",

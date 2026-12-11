@@ -40,10 +40,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import {
-  forward as forwardNgrok,
-  type Listener as NgrokListener,
-} from '@ngrok/ngrok';
+import type { Listener as NgrokListener } from '@ngrok/ngrok';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { join } from 'node:path';
@@ -298,6 +295,8 @@ async function bootstrap(): Promise<void> {
   if (nodeEnv === 'development' && ngrokAuthtoken) {
     try {
       if (isShuttingDown) return;
+
+      const { forward: forwardNgrok } = await import('@ngrok/ngrok');
 
       // Ferme tout tunnel déjà détenu par ce processus avant d'exposer
       // de nouveau l'API. `app.listen()` a déjà confirmé que l'origine répond.

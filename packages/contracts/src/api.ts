@@ -7721,6 +7721,11 @@ export interface components {
         };
         MyOrganizationItemDto: {
             /**
+             * @description Nature juridique de l'organisation, indépendante du type d'adhésion `kind` et des rôles d'accès. `individual` désigne une personne physique; `legal_entity` une personne morale.
+             * @enum {string}
+             */
+            organizationKind: "individual" | "legal_entity";
+            /**
              * Format: uuid
              * @description UUID de l'organisation. **Non unique dans la liste** — un même user peut avoir deux entrées (staff + client) pour la même org.
              * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7

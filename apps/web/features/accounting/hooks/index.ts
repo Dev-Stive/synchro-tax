@@ -522,19 +522,22 @@ export function useAccountingEntry(
  *    temporelles. Pour les lignes individuelles, utiliser
  *    `useAccountingEntries`.
  *
- * @param query   `{ periodFrom?, periodTo?, currency? }`.
+ * @param organizationId Organisation dont les données sont agrégées.
+ * @param query   Période obligatoire et éventuels filtres par catégorie.
  * @param options Options TanStack.
  * @returns `UseQueryResult<AccountingEntriesControllerDashboardResponse>`.
  * @throws `ApiError` — 400 ; 401 ; 403.
  */
 export function useAccountingEntriesDashboard(
+  organizationId: string,
   query: AccountingEntriesControllerDashboardQuery,
   options: AccountingQueryOptions<AccountingEntriesControllerDashboardResponse> = {},
 ): UseQueryResult<AccountingEntriesControllerDashboardResponse> {
   return useQuery({
     ...options,
-    queryKey: accountingKeys.entries.dashboard({ ...query }),
-    queryFn: () => accountingApi.entries.dashboard(query),
+    queryKey: accountingKeys.entries.dashboard(organizationId, { ...query }),
+    queryFn: () => accountingApi.entries.dashboard(organizationId, query),
+    enabled: Boolean(organizationId) && (options.enabled ?? true),
   });
 }
 

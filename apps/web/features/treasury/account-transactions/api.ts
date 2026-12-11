@@ -1,27 +1,27 @@
-/**
- * Rôle : Appels API pour `account_transactions` : liste, détail, création, modification.
- *
- * Dépend de :
- *   - apps/web/lib/api/client.ts
- *
- * Ressources DB touchées : account_transactions
- *
- * À implémenter :
- *   - export async function listAccountTransactions()
- *   - export async function getAccountTransactions(id: string)
- *   - export async function createAccountTransactions(dto)
- *   - export async function updateAccountTransactions(id, dto)
- *
- * À respecter :
- *   - Utiliser fetch typé depuis lib/api/client.ts.
- *   - Jamais de logique métier ici — seulement appels HTTP.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-// api — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import { http } from '@/lib/api/client';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: api');
-}
+export type AccountTransaction = {
+  id: string;
+  organization_id: string;
+  financial_account_id: string;
+  occurred_on: string;
+  amount: string;
+  currency: string;
+  description: string;
+  external_id: string | null;
+  source: 'manual' | 'import' | 'api' | 'provider';
+  match_status: 'unmatched' | 'matched' | 'ignored';
+  accounting_entry_id: string | null;
+  import_batch_id: string | null;
+  created_at: string;
+};
+
+const base = (organizationId: string) =>
+  `/v1/organizations/${organizationId}/treasury/account-transactions`;
+
+export const accountTransactionsApi = {
+  list: (organizationId: string, limit = 100) =>
+    http.get<AccountTransaction[]>(base(organizationId), { query: { limit } }),
+  get: (organizationId: string, id: string) =>
+    http.get<AccountTransaction>(`${base(organizationId)}/${id}`),
+};

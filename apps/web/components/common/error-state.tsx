@@ -358,7 +358,15 @@ export function ErrorState({
       : error;
   const httpErrorKey = getHttpErrorMessageKey(messageError);
   const finalTitle = titleOverride ?? (httpErrorKey ? apiErrorsT(httpErrorKey) : info.title);
-  const finalDescription = descriptionOverride ?? (httpErrorKey ? undefined : info.description);
+  const finalDescription =
+    descriptionOverride ??
+    (httpErrorKey === 'databaseUnavailable'
+      ? apiErrorsT('databaseUnavailableDescription')
+      : httpErrorKey === 'forbidden'
+        ? apiErrorsT('forbiddenDescription')
+        : httpErrorKey
+          ? undefined
+          : info.description);
   const finalCorrelationId = info.correlationId;
   const supportHref = finalCorrelationId
     ? `/support?reference=${encodeURIComponent(finalCorrelationId)}#contact`
@@ -433,7 +441,7 @@ export function ErrorState({
           variant === 'inline' && 'shrink-0 flex-row gap-1',
         )}
       >
-        {retryable && onRetry && (
+        {retryable && httpErrorKey !== 'forbidden' && onRetry && (
           <Button
             onClick={onRetry}
             disabled={isPending}

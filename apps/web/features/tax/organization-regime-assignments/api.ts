@@ -16,10 +16,26 @@
  *
  * Migrations d'origine : 0005_tax_reference
  */
-// api — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import { http } from '@/lib/api/client';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: api');
-}
+export type OrganizationRegimeAssignmentRecord = {
+  id: string;
+  organization_id: string;
+  regime_id: string;
+  valid_during: string;
+  source: string;
+  assigned_by: string | null;
+  created_at: string;
+};
+
+export const organizationRegimeAssignmentsApi = {
+  list: (organizationId: string, limit = 50) =>
+    http.get<OrganizationRegimeAssignmentRecord[]>(
+      `/v1/organizations/${organizationId}/tax/organization-regime-assignments`,
+      { query: { limit } },
+    ),
+  get: (organizationId: string, id: string) =>
+    http.get<OrganizationRegimeAssignmentRecord>(
+      `/v1/organizations/${organizationId}/tax/organization-regime-assignments/${id}`,
+    ),
+};

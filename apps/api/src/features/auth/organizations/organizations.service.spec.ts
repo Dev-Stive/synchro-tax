@@ -108,6 +108,7 @@ function makeRow(
 ): MyOrganizationRow {
   return {
     id: 'org-uuid',
+    organizationKind: 'legal_entity',
     slug: 'acme-cm',
     displayName: 'Acme SARL',
     logoUrl: null,

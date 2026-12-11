@@ -16,19 +16,32 @@
  *
  * Migrations d'origine : 0005_tax_reference, 0007_tax_declarations
  */
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { OrganizationRegimeAssignmentsRepository } from '../organization-regime-assignments/organization-regime-assignments.repository';
+import type { TenantContext } from '../../../database/tenant-context';
 
 export interface AssignRegimeInput {
-  // TODO: champs d'entrée
+  organizationId: string;
+  regimeId: string;
+  validFrom: string;
+  validThrough: string | null;
+  source: 'declared_by_user' | 'determined_by_rules' | 'official_confirmation';
 }
 
-export interface AssignRegimeResult {
-  // TODO: champs de sortie
-}
+export type AssignRegimeResult = NonNullable<
+  Awaited<ReturnType<OrganizationRegimeAssignmentsRepository['assign']>>
+>;
 
 /** Cas d'usage `assign-regime` — transaction unique, audit. */
 @Injectable()
 export class AssignRegimeUseCase {
+  constructor(
+    private readonly assignments: OrganizationRegimeAssignmentsRepository,
+  ) {}
   /**
    * Exécute le cas d'usage.
    *
@@ -36,9 +49,26 @@ export class AssignRegimeUseCase {
    * @param _input Données d'entrée validées
    */
   async execute(
-    _ctx: unknown,
-    _input: AssignRegimeInput,
+    ctx: TenantContext,
+    input: AssignRegimeInput,
   ): Promise<AssignRegimeResult> {
-    throw new Error('Not implemented: assign-regime');
+    const validDate = (value: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00Z`);
+      return (
+        !Number.isNaN(parsed.valueOf()) &&
+        parsed.toISOString().slice(0, 10) === value
+      );
+    };
+    if (
+      !validDate(input.validFrom) ||
+      (input.validThrough !== null && !validDate(input.validThrough)) ||
+      (input.validThrough !== null && input.validThrough < input.validFrom)
+    ) {
+      throw new BadRequestException();
+    }
+    const row = await this.assignments.assign(ctx, input.organizationId, input);
+    if (!row) throw new NotFoundException();
+    return row;
   }
 }

@@ -59,6 +59,12 @@
       "title": "Service temporarily unavailable",
       "detail": "The service is momentarily unavailable (maintenance or overload). Please retry in a moment."
     },
+    "db": {
+      "unavailable": {
+        "title": "Database connection unavailable",
+        "detail": "The API cannot reach Supabase. Your request may not have been saved. Check the internet connection and refresh the page before retrying. Share the error reference with support if the problem continues."
+      }
+    },
     "unknown-error": {
       "title": "Unexpected error",
       "detail": "An unidentified error occurred. The incident has been logged. Retry, and if the problem persists, contact support with the time of the error."

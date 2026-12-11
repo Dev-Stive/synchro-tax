@@ -33,10 +33,16 @@ import type { TenantContext } from '../../../database/tenant-context';
 export interface FinancialAccountsRow {
   id: string;
   organization_id: string;
+  kind: 'bank' | 'cash' | 'mobile_money' | 'other';
+  name: string;
+  currency: string;
+  provider_label: string | null;
+  masked_reference: string | null;
+  opening_balance: string;
+  opening_date: string;
+  ledger_account_id: string | null;
   created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
+  closed_at: string | null;
 }
 
 /**
@@ -63,12 +69,17 @@ export class FinancialAccountsRepository extends SqlRepository {
    */
   async findById(
     ctx: TenantContext,
+    organizationId: string,
     id: string,
   ): Promise<FinancialAccountsRow | null> {
     return this.queryOne<FinancialAccountsRow>(
       ctx,
-      'SELECT * FROM financial_accounts WHERE id = $1',
-      [id],
+      `SELECT id, organization_id, kind, name, currency, provider_label,
+              masked_reference, opening_balance, opening_date,
+              ledger_account_id, created_at, closed_at
+         FROM financial_accounts
+        WHERE organization_id = $1 AND id = $2`,
+      [organizationId, id],
     );
   }
 
@@ -78,11 +89,21 @@ export class FinancialAccountsRepository extends SqlRepository {
    * @param ctx Contexte tenant
    * @param limit Nombre max (défaut 50, max 200)
    */
-  async list(ctx: TenantContext, limit = 50): Promise<FinancialAccountsRow[]> {
+  async list(
+    ctx: TenantContext,
+    organizationId: string,
+    limit = 50,
+  ): Promise<FinancialAccountsRow[]> {
     return this.query<FinancialAccountsRow>(
       ctx,
-      'SELECT * FROM financial_accounts ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `SELECT id, organization_id, kind, name, currency, provider_label,
+              masked_reference, opening_balance, opening_date,
+              ledger_account_id, created_at, closed_at
+         FROM financial_accounts
+        WHERE organization_id = $1
+        ORDER BY created_at DESC, id DESC
+        LIMIT $2`,
+      [organizationId, Math.min(Math.max(limit, 1), 200)],
     );
   }
 

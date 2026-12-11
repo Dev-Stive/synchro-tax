@@ -1,17 +1,46 @@
-import { DemoNotificationPreferencesPage } from '@/components/notifications/demo-notifications';
-import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
+import { getTranslations } from 'next-intl/server';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { requireSession } from '@/lib/auth/session';
+import type { NotificationPreferenceRecord } from '@/features/notifications/notification-preferences/api';
+import { serverHttp } from '@/lib/api/server';
+import type { Locale } from '@/i18n/routing';
+import { PreferencesList } from '@/features/notifications/notification-preferences/preferences-list';
+import type { NotificationRecord } from '@/features/notifications/notifications/api';
 
-export default function NotificationPreferencesPage() {
-  if (isMockAuthEnabled()) {
-    return <DemoNotificationPreferencesPage />;
-  }
+export default async function NotificationPreferencesPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  await requireSession(locale);
+  const [t, preferences, notifications] = await Promise.all([
+    getTranslations('navigation.sidebar'),
+    serverHttp.get<NotificationPreferenceRecord[]>('/v1/me/notification-preferences', {
+      locale: locale as Locale,
+      query: { limit: 200 },
+    }),
+    serverHttp.get<NotificationRecord[]>('/v1/me/notifications', {
+      locale: locale as Locale,
+      query: { limit: 200 },
+    }),
+  ]);
+  const eventTypes = [
+    ...new Set([
+      ...preferences.map((item) => item.event_type),
+      ...notifications.map((item) => item.type),
+    ]),
+  ].sort();
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
-      <h1 className="text-2xl font-semibold">Preferences de reception</h1>
-      <p className="text-muted-foreground mt-2 text-sm">
-        Les preferences seront chargees depuis votre compte.
-      </p>
-    </main>
+    <PageContainer size="default">
+      <PageHeader
+        eyebrow={t('account')}
+        title={t('notificationPreferences')}
+        description="Choisissez comment recevoir les notifications de votre compte."
+      />
+      <PreferencesList initialItems={preferences} eventTypes={eventTypes} />
+    </PageContainer>
   );
 }

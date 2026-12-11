@@ -1,27 +1,23 @@
-/**
- * Rôle : Appels API pour `import_rows` : liste, détail, création, modification.
- *
- * Dépend de :
- *   - apps/web/lib/api/client.ts
- *
- * Ressources DB touchées : import_rows
- *
- * À implémenter :
- *   - export async function listImportRows()
- *   - export async function getImportRows(id: string)
- *   - export async function createImportRows(dto)
- *   - export async function updateImportRows(id, dto)
- *
- * À respecter :
- *   - Utiliser fetch typé depuis lib/api/client.ts.
- *   - Jamais de logique métier ici — seulement appels HTTP.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-// api — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import { http } from '@/lib/api/client';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: api');
-}
+export type ImportRow = {
+  id: string;
+  organization_id: string;
+  batch_id: string;
+  row_number: number;
+  status: 'accepted' | 'rejected' | 'duplicate';
+  fingerprint: string | null;
+  raw: Record<string, unknown>;
+  error_code: string | null;
+  error_detail: string | null;
+  target_type: string | null;
+  target_id: string | null;
+};
+
+const base = (organizationId: string) => `/v1/organizations/${organizationId}/treasury/import-rows`;
+
+export const importRowsApi = {
+  list: (organizationId: string, limit = 100) =>
+    http.get<ImportRow[]>(base(organizationId), { query: { limit } }),
+  get: (organizationId: string, id: string) => http.get<ImportRow>(`${base(organizationId)}/${id}`),
+};

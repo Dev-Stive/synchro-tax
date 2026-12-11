@@ -1,58 +1,18 @@
-/**
- * Rôle : Page liste de `invoices`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/invoicing/invoices/columns.tsx
- *   - apps/web/features/invoicing/invoices/api.ts
- *
- * Ressources DB touchées : invoices
- *
- * À implémenter :
- *   - export default async function InvoicesListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0006_invoicing
- */
-import { DemoInvoicesPage } from '@/components/invoicing/demo-invoices';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { AdminRouteUnavailable } from '@/features/admin/read-only-records';
 
-export default async function ListPage({
+export default async function InvoicesPage({
   params,
-  searchParams,
 }: {
-  params: Promise<{ organizationId: string }>;
-  searchParams: Promise<{
-    search?: string | string[];
-    status?: string | string[];
-    type?: string | string[];
-  }>;
+  params: Promise<{ locale: string; organizationId: string }>;
 }) {
-  const [{ organizationId }, query] = await Promise.all([params, searchParams]);
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    return (
-      <DemoInvoicesPage
-        organizationId={organizationId}
-        search={firstValue(query.search)}
-        status={firstValue(query.status) || 'all'}
-        type={firstValue(query.type) || 'all'}
-      />
-    );
-  }
+  const { locale, organizationId } = await params;
 
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">Factures</h1>
-      <p className="text-muted-foreground text-sm">
-        Les documents réels seront chargés depuis le service de facturation.
-      </p>
-    </main>
+    <AdminRouteUnavailable
+      eyebrow="Facturation"
+      title="Factures"
+      backPath={`/${locale}/o/${organizationId}/dashboard`}
+      message="Aucune donnee de demonstration n'est affichee. La route API de lecture ne recoit pas l'organisation ni son contexte de permission."
+    />
   );
-}
-
-function firstValue(value?: string | string[]): string {
-  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }

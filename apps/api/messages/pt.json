@@ -59,6 +59,12 @@
       "title": "Serviço temporariamente indisponível",
       "detail": "O serviço está momentaneamente indisponível (manutenção ou sobrecarga). Tente novamente dentro de instantes."
     },
+    "db": {
+      "unavailable": {
+        "title": "Base de dados inacessível",
+        "detail": "A API não consegue ligar-se ao Supabase. O pedido pode não ter sido guardado. Verifique a ligação à Internet e atualize a página antes de tentar novamente."
+      }
+    },
     "unknown-error": {
       "title": "Erro inesperado",
       "detail": "Ocorreu um erro não identificado. O incidente foi registado. Tente novamente e, se o problema persistir, contacte o suporte indicando a hora do erro."

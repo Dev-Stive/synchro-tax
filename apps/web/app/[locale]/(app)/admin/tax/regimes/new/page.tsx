@@ -1,19 +1,15 @@
-/**
- * Rôle : Page de création de `tax_regimes`.
- *
- * Ressources DB touchées : tax_regimes
- *
- * À respecter :
- *   - Le serveur reste l'autorité finale.
- *
- * Migrations d'origine : 0005_tax_reference
- */
-/** Page création — squelette à compléter avec le formulaire réel. */
-export default function NewPage() {
+import { ReadOnlyWriteUnavailable } from '@/features/admin/read-only-records';
+
+export default async function NewTaxRegimePage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-semibold">Nouveau — new</h1>
-      <p className="text-muted-foreground text-sm">Formulaire à implémenter.</p>
-    </main>
+    <ReadOnlyWriteUnavailable
+      title="Créer un régime fiscal"
+      listPath={`/${locale}/admin/tax/regimes`}
+    />
   );
 }

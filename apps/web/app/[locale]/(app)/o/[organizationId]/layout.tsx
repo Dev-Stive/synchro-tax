@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { RouteLoadingState } from '@/components/layout/route-loading-state';
 import { redirect } from '@/i18n/navigation';
 import { requireSession } from '@/lib/auth/session';
-import { adminPaths, dashboardPaths } from '@/lib/constants/routes';
+import { dashboardPaths } from '@/lib/constants/routes';
 import { routing } from '@/i18n/routing';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -36,9 +36,6 @@ async function OrganizationLayoutContent({
   if (!hasLocale(routing.locales, locale)) notFound();
 
   const session = await requireSession(locale);
-  if (session.platformPermissions.size > 0) {
-    redirect({ href: adminPaths.home, locale });
-  }
 
   const normalizedOrganizationId = organizationId.toLowerCase();
   const organization = UUID_PATTERN.test(organizationId)

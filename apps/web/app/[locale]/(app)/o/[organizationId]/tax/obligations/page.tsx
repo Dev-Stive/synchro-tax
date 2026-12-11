@@ -1,58 +1,68 @@
-/**
- * Rôle : Page liste de `organization_obligations`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/tax/organization-obligations/columns.tsx
- *   - apps/web/features/tax/organization-obligations/api.ts
- *
- * Ressources DB touchées : organization_obligations
- *
- * À implémenter :
- *   - export default async function OrganizationObligationsListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0007_tax_declarations
- */
-import { DemoObligationsPage } from '@/components/tax/demo-obligations';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { requireSession } from '@/lib/auth/session';
+import { serverHttp } from '@/lib/api/server';
+import type { Locale } from '@/i18n/routing';
 
-export default async function ListPage({
+type Obligation = {
+  id: string;
+  obligation_type_id: string;
+  period_start: string;
+  period_end: string;
+  due_date: string;
+  status: string;
+  generated_at: string;
+  completed_at: string | null;
+};
+
+export default async function ObligationsPage({
   params,
-  searchParams,
 }: {
-  params: Promise<{ organizationId: string }>;
-  searchParams: Promise<{
-    search?: string | string[];
-    status?: string | string[];
-    type?: string | string[];
-  }>;
+  params: Promise<{ locale: string; organizationId: string }>;
 }) {
-  const [{ organizationId }, query] = await Promise.all([params, searchParams]);
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    return (
-      <DemoObligationsPage
-        organizationId={organizationId}
-        search={firstValue(query.search)}
-        status={firstValue(query.status)}
-        type={firstValue(query.type)}
-      />
-    );
-  }
-
-  return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">Obligations fiscales</h1>
-      <p className="text-muted-foreground text-sm">
-        La liste réelle sera chargée depuis le service fiscal.
-      </p>
-    </main>
+  const { locale, organizationId } = await params;
+  await requireSession(locale);
+  const items = await serverHttp.get<Obligation[]>(
+    `/v1/organizations/${organizationId}/tax/organization-obligations`,
+    { locale: locale as Locale, query: { limit: 200 } },
   );
-}
-
-function firstValue(value?: string | string[]): string {
-  return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
+  return (
+    <PageContainer size="default">
+      <PageHeader
+        eyebrow="Fiscalité"
+        title="Obligations fiscales"
+        description="Obligations enregistrées pour cette organisation."
+      />
+      {items.length === 0 ? (
+        <p className="text-muted-foreground rounded-xl border border-dashed p-8 text-center">
+          Aucune obligation fiscale enregistrée.
+        </p>
+      ) : (
+        <div className="overflow-hidden rounded-xl border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="p-3">Type</th>
+                <th className="p-3">Période</th>
+                <th className="p-3">Échéance</th>
+                <th className="p-3">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr className="border-t" key={item.id}>
+                  <td className="p-3">{item.obligation_type_id}</td>
+                  <td className="p-3">
+                    {item.period_start} – {item.period_end}
+                  </td>
+                  <td className="p-3">{item.due_date}</td>
+                  <td className="p-3">{item.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PageContainer>
+  );
 }

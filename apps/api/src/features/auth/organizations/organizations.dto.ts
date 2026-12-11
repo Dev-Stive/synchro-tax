@@ -631,6 +631,16 @@ export class MyOrganizationItemDto {
   })
   id!: string;
 
+  @ApiProperty({
+    description:
+      "Nature juridique de l'organisation, indépendante du type d'adhésion " +
+      "`kind` et des rôles d'accès. `individual` désigne une personne physique; " +
+      '`legal_entity` une personne morale.',
+    enum: ORGANIZATION_KINDS,
+    example: 'legal_entity',
+  })
+  organizationKind!: OrganizationKind;
+
   /**
    * Slug URL-safe de l'organisation. `null` si l'org n'a jamais été publiée sur la marketplace
    * (obligatoire pour construire un lien `/portal/<slug>` côté customer/supplier).

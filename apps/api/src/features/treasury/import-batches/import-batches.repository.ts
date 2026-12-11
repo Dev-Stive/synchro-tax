@@ -33,10 +33,19 @@ import type { TenantContext } from '../../../database/tenant-context';
 export interface ImportBatchesRow {
   id: string;
   organization_id: string;
+  kind: 'bank_statement' | 'accounting_entries' | 'parties' | 'invoices';
+  source_document_id: string | null;
+  financial_account_id: string | null;
+  status: 'uploaded' | 'validated' | 'applied' | 'failed' | 'cancelled';
+  total_rows: number;
+  accepted_rows: number;
+  rejected_rows: number;
+  duplicate_rows: number;
+  error_summary: string | null;
+  created_by: string;
   created_at: string;
-  updated_at: string;
-  row_version: number;
-  // TODO: colonnes métier
+  applied_at: string | null;
+  applied_by: string | null;
 }
 
 /**
@@ -63,12 +72,18 @@ export class ImportBatchesRepository extends SqlRepository {
    */
   async findById(
     ctx: TenantContext,
+    organizationId: string,
     id: string,
   ): Promise<ImportBatchesRow | null> {
     return this.queryOne<ImportBatchesRow>(
       ctx,
-      'SELECT * FROM import_batches WHERE id = $1',
-      [id],
+      `SELECT id, organization_id, kind, source_document_id,
+              financial_account_id, status, total_rows, accepted_rows,
+              rejected_rows, duplicate_rows, error_summary, created_by,
+              created_at, applied_at, applied_by
+         FROM import_batches
+        WHERE organization_id = $1 AND id = $2`,
+      [organizationId, id],
     );
   }
 
@@ -78,11 +93,22 @@ export class ImportBatchesRepository extends SqlRepository {
    * @param ctx Contexte tenant
    * @param limit Nombre max (défaut 50, max 200)
    */
-  async list(ctx: TenantContext, limit = 50): Promise<ImportBatchesRow[]> {
+  async list(
+    ctx: TenantContext,
+    organizationId: string,
+    limit = 50,
+  ): Promise<ImportBatchesRow[]> {
     return this.query<ImportBatchesRow>(
       ctx,
-      'SELECT * FROM import_batches ORDER BY created_at DESC, id DESC LIMIT $1',
-      [Math.min(Math.max(limit, 1), 200)],
+      `SELECT id, organization_id, kind, source_document_id,
+              financial_account_id, status, total_rows, accepted_rows,
+              rejected_rows, duplicate_rows, error_summary, created_by,
+              created_at, applied_at, applied_by
+         FROM import_batches
+        WHERE organization_id = $1
+        ORDER BY created_at DESC, id DESC
+        LIMIT $2`,
+      [organizationId, Math.min(Math.max(limit, 1), 200)],
     );
   }
 

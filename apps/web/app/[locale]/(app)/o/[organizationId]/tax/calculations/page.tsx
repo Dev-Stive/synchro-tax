@@ -1,33 +1,95 @@
-/**
- * Rôle : Page liste de `tax_calculations`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/tax/tax-calculations/columns.tsx
- *   - apps/web/features/tax/tax-calculations/api.ts
- *
- * Ressources DB touchées : tax_calculations
- *
- * À implémenter :
- *   - export default async function TaxCalculationsListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0007_tax_declarations
- */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
-export default async function ListPage({
-  searchParams,
+import Link from 'next/link';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { requireSession } from '@/lib/auth/session';
+import { serverHttp } from '@/lib/api/server';
+import type { Locale } from '@/i18n/routing';
+
+type TaxCalculation = {
+  id: string;
+  obligation_id: string;
+  rule_id: string;
+  period_start: string;
+  period_end: string;
+  result_amount: string;
+  currency: string;
+  is_official: boolean;
+  is_demonstration: boolean;
+  calculated_at: string;
+};
+
+export default async function TaxCalculationsPage({
+  params,
 }: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
+  params: Promise<{ locale: string; organizationId: string }>;
 }) {
-  await searchParams;
+  const { locale, organizationId } = await params;
+  await requireSession(locale);
+  const calculations = await serverHttp.get<TaxCalculation[]>(
+    `/v1/organizations/${organizationId}/tax/tax-calculations`,
+    { locale: locale as Locale, query: { limit: 200 } },
+  );
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">tax-calculations</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
-    </main>
+    <PageContainer size="default">
+      <PageHeader
+        eyebrow="Fiscalité"
+        title="Calculs enregistrés"
+        description="Résultats de calcul déjà enregistrés pour les obligations de l’organisation."
+      />
+      <p className="text-muted-foreground mb-5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+        Cette page consulte les résultats existants. L’API ne fournit pas de route pour lancer un
+        calcul fiscal depuis l’espace utilisateur ; aucun montant n’est simulé ici.
+      </p>
+      {calculations.length === 0 ? (
+        <p className="text-muted-foreground rounded-xl border border-dashed p-8 text-center">
+          Aucun calcul enregistré.
+        </p>
+      ) : (
+        <div className="overflow-hidden rounded-xl border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="p-3">Obligation</th>
+                <th className="p-3">Période</th>
+                <th className="p-3">Montant calculé</th>
+                <th className="p-3">Statut</th>
+                <th className="p-3">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {calculations.map((calculation) => (
+                <tr key={calculation.id} className="border-t">
+                  <td className="p-3">
+                    <Link
+                      className="text-primary hover:underline"
+                      href={`/${locale}/o/${organizationId}/tax/calculations/${calculation.id}`}
+                    >
+                      {calculation.obligation_id}
+                    </Link>
+                  </td>
+                  <td className="p-3">
+                    {calculation.period_start} – {calculation.period_end}
+                  </td>
+                  <td className="p-3">
+                    {new Intl.NumberFormat(locale).format(Number(calculation.result_amount))}{' '}
+                    {calculation.currency}
+                  </td>
+                  <td className="p-3">
+                    {calculation.is_demonstration
+                      ? 'Démonstration'
+                      : calculation.is_official
+                        ? 'Officiel'
+                        : 'Indicatif'}
+                  </td>
+                  <td className="p-3">
+                    {new Date(calculation.calculated_at).toLocaleString(locale)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PageContainer>
   );
 }

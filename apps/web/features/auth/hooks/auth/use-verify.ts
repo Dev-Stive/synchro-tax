@@ -119,8 +119,9 @@ import type {
   AuthVerificationLinkRequest,
 } from '@workspace/contracts';
 
-import { authApi } from '@/features/auth/api/api';
+import { authApi, type VerifyLinkResponse } from '@/features/auth/api/api';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
+import { clearChallengeSession, storeChallengeSession } from '@/lib/auth/challenge';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -161,13 +162,14 @@ export interface UseVerifyOptions {
  */
 export interface UseVerifyLinkOptions {
   /**
-   * Appelé sur succès — `{ verified: true, userId, alreadyActive, channel }`.
+   * Appelé sur succès avec le résultat de vérification, éventuellement
+   * accompagné de `passwordSetup` pour définir le premier mot de passe.
    *
    * ⚠️ **`alreadyActive: true`** si le compte était déjà actif
    *    (re-clic sur le lien après un premier succès — impossible
    *    en pratique car le challenge est consommé, mais défensif).
    */
-  onSuccess?: (data: VerifyResponse) => void;
+  onSuccess?: (data: VerifyLinkResponse) => void;
 
   /**
    * Appelé sur erreur — 400 `auth.challenge_invalid` (token
@@ -461,7 +463,7 @@ export function useVerify(options: UseVerifyOptions = {}) {
  *    session posée).
  *
  * @param options - `{ onSuccess?, onError? }`. Optionnel.
- * @returns `useMutation<VerifyResponse, Error, AuthVerificationLinkRequest>`.
+ * @returns `useMutation<VerifyLinkResponse, Error, AuthVerificationLinkRequest>`.
  *
  * @example
  *   ```tsx
@@ -491,7 +493,7 @@ export function useVerify(options: UseVerifyOptions = {}) {
 export function useVerifyLink(options: UseVerifyLinkOptions = {}) {
   const router = useRouter();
 
-  return useMutation<VerifyResponse, Error, AuthVerificationLinkRequest>({
+  return useMutation<VerifyLinkResponse, Error, AuthVerificationLinkRequest>({
     mutationFn: (body) => authApi.VerifyLink(body),
 
     // ⚠️ `retry: 0` — le token est single-use, un retry échouerait.
@@ -513,6 +515,20 @@ export function useVerifyLink(options: UseVerifyLinkOptions = {}) {
       //    PAS pouvoir revenir en arrière sur `/verify?token=…` (le
       //    token est consommé, `back()` échouerait en boucle avec
       //    `challenge_invalid`).
+      if (data.passwordSetup) {
+        clearChallengeSession('password-reset-code');
+        storeChallengeSession({
+          kind: 'password-reset-token',
+          resetToken: data.passwordSetup.resetToken,
+          contact: { kind: 'email', value: data.passwordSetup.email },
+          expiresAt: data.passwordSetup.expiresAt,
+        });
+        const params = new URLSearchParams({ from: 'link' });
+        if (options.organizationSlug) params.set('org', options.organizationSlug);
+        router.replace(`/password/new?${params.toString()}`);
+        return;
+      }
+
       if (options.returnToPasswordReset && options.contact) {
         const params = new URLSearchParams({ verified: '1', resume: '1' });
         if (options.contact.email) params.set('email', options.contact.email);

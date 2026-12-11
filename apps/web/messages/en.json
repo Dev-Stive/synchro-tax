@@ -120,7 +120,7 @@
     },
     "backendUnavailable": {
       "title": "The service is temporarily unavailable",
-      "description": "The service is not responding. You can retry, continue browsing this page, or contact support.",
+      "description": "The connection to the service was interrupted. Check your internet access. If it is working, the service or its database may be temporarily unreachable. After a write action, refresh the page before retrying because its result may be uncertain.",
       "portalVerificationTitle": "Portal temporarily unavailable",
       "portalVerificationDescription": "We cannot verify the organization associated with this link right now. For your security, sign-in and registration forms are hidden. Please try again shortly.",
       "portalRetry": "Try again",
@@ -296,10 +296,19 @@
   },
   "apiErrors": {
     "requestNotProcessed": "The request could not be processed. Check the information and try again.",
+    "forbidden": "Access denied",
+    "platformForbiddenDescription": "Your platform role does not grant access to this administration page. Contact a GUC platform administrator if you need this permission.",
+    "platformRoleRequiredDescription": "This account has no active GUC platform role, so the administration area is unavailable. Use your organization workspace instead.",
+    "backToAdmin": "Back to administration home",
+    "backToWorkspace": "Back to my workspace",
+    "forbiddenDescription": "Your current role does not have access to this page. Ask your organization administrator to grant the required permission.",
+    "backToOrganization": "Back to organization dashboard",
     "notFound": "The requested resource could not be found.",
     "conflict": "This action cannot be completed in the current state.",
     "rateLimited": "Too many requests. Please wait before trying again.",
     "serviceUnavailable": "The service is temporarily unavailable. Please try again later.",
+    "databaseUnavailable": "Database connection unavailable",
+    "databaseUnavailableDescription": "The API cannot reach Supabase. Your request may not have been saved. Check your internet connection, then refresh the page before retrying.",
     "unexpectedError": "An error occurred. Please try again in a few moments.",
     "technicalDetails": "Technical details for support",
     "correlationHint": "Share this reference with support so they can find the server logs.",
@@ -343,6 +352,9 @@
     "signOut": "Sign out",
     "register": "Create an account",
     "sidebar": {
+      "partnerWorkspace": "Partner workspace",
+      "publicationRequests": "Publication requests",
+      "publicationSettings": "Marketplace publication",
       "dashboard": "Dashboard",
       "backToDashboardDescription": "Return to the administration dashboard.",
       "backToOrganizationDashboardDescription": "Return to the organization dashboard.",
@@ -383,6 +395,15 @@
       "taxAuthorities": "Tax authorities",
       "taxCentres": "Tax centres",
       "permissions": "Permissions",
+      "rolePermissions": "Role permissions",
+      "platformRoleAssignments": "Platform role assignments",
+      "accessControl": "Access control",
+      "reference": "Reference data",
+      "tax": "Tax",
+      "appPlatform": "Apps and API",
+      "support": "Support",
+      "compliance": "Compliance and audit",
+      "notifications": "Notifications",
       "grants": "Role assignments",
       "taxRules": "Tax rules",
       "taxRuleSets": "Tax rule sets",
@@ -1252,6 +1273,10 @@
         "loadError": "Unable to load this organization’s access grants.",
         "emptyTitle": "No access grants",
         "emptyDescription": "No grants match the current search or filters.",
+        "revokeTitle": "Revoke this grant?",
+        "revokeDescription": "The member will immediately lose the permissions provided by this role.",
+        "revoke": "Revoke grant",
+        "cancel": "Cancel",
         "columns": {
           "membership": "Member",
           "role": "Role",
@@ -3627,6 +3652,11 @@
       "alreadyAccount": "Already have an account?",
       "signIn": "Sign in",
       "securityNotice": "Your data is encrypted and will never be shared without consent.",
+      "uncertain": {
+        "title": "Verification pending",
+        "description": "The request timed out before the server confirmed it. Your account may have been created, but it stays locked until you verify your email or phone. Do not submit the sign-up again; continue with the code or request a new one.",
+        "action": "Continue verification"
+      },
       "portalConfirmation": {
         "title": "Create your access to {organization}'s portal?",
         "description": "Your GUC account will be created and linked to this organization's customer portal.",
@@ -3788,8 +3818,12 @@
       },
       "submit": "Send the code",
       "submitting": "Sending…",
+      "rateLimitedNotice": "Too many code requests. The form is blocked for 10 minutes.",
+      "rateLimitedCountdown": "Try again in {minutes} min {seconds} sec",
       "backToLoginPrompt": "Remembered it?",
       "backToLogin": "Back to sign-in",
+      "registerPrompt": "Don't have an account yet?",
+      "registerLink": "Create an account",
       "securityNotice": "If an account matches, you'll receive a code. We never confirm whether an account exists.",
       "sent": {
         "eyebrow": "Request received",
@@ -4423,6 +4457,10 @@
       }
     },
     "title": "Organizations",
+    "organizationKinds": {
+      "individual": "Individual",
+      "legal_entity": "Legal entity"
+    },
     "loadingOrganization": "Loading {organization}’s workspace…",
     "switch": "Switch organization",
     "create": "Create an organization",
@@ -4431,6 +4469,7 @@
     "searchSwitcher": "Search a workspace…",
     "allOrganizations": "All organizations",
     "createOrganization": "Create an organization",
+    "createBusinessOrganization": "Create a taxpayer business",
     "members": "Members",
     "invitations": "Invitations",
     "settings": "Organization settings",
@@ -4515,9 +4554,7 @@
         "redirecting": "Taking you to your workspace in {seconds}s…",
         "openWorkspace": "Open my workspace",
         "backToOrganizations": "View my organizations",
-        "selectionWarning": "The organization was created, but the active workspace could not be saved to your session. You can open it below.",
-        "publicationWarning": "Your organization was created, but we couldn't confirm that its storefront was published. You can retry from Marketplace settings.",
-        "publicationSettings": "Open Marketplace settings"
+        "selectionWarning": "The organization was created, but the active workspace could not be saved to your session. You can open it below."
       },
       "marketplaceIntro": {
         "title": "A storefront for your customers",

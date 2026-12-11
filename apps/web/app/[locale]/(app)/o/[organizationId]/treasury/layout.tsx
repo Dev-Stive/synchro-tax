@@ -11,7 +11,7 @@ export default function TreasuryLayout({
   params: Promise<{ locale: string; organizationId: string }>;
 }) {
   return (
-    <OrganizationPermissionLayout permission={PERMISSION.PAYMENTS_READ} params={params}>
+    <OrganizationPermissionLayout permission={PERMISSION.ACCOUNTING_READ} params={params}>
       {children}
     </OrganizationPermissionLayout>
   );

@@ -94,6 +94,7 @@ import { UsersRepository } from '../auth/users/users.repository';
 import { AccountingCategoriesController } from './accounting-categories/accounting-categories.controller';
 import { PlatformAccountingCategoriesController } from './accounting-categories/platform-accounting-categories.controller';
 import { AccountingEntriesController } from './accounting-entries/accounting-entries.controller';
+import { OrganizationAccountingDashboardController } from './accounting-entries/organization-accounting-dashboard.controller';
 import { AccountingPeriodsController } from './accounting-periods/accounting-periods.controller';
 import { BusinessPartiesController } from './business-parties/business-parties.controller';
 import { DocumentSequencesController } from './document-sequences/document-sequences.controller';
@@ -155,6 +156,7 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     AccountingCategoriesController,
     PlatformAccountingCategoriesController,
     AccountingEntriesController,
+    OrganizationAccountingDashboardController,
     AccountingPeriodsController,
 
     // ── Tiers (org-scoped) ────────────────────────────────

@@ -59,6 +59,7 @@ import {
   createBadgeColumn,
   createBadgeListColumn,
   createEditableColumn,
+  createStatusColumn,
   getLocalePresentation,
 } from '@/components/tables/factory/column-factory';
 import type { Locale } from '@/i18n/routing';
@@ -105,7 +106,6 @@ export function usePlatformUserColumns(
   options: PlatformUserColumnsOptions = { variant: 'simple' },
 ): ColumnDef<PlatformUser>[] {
   const t = useTranslations('auth.platformUsers.table');
-  const statusT = useTranslations('statuses');
   const locale = useLocale() as Locale;
   const roleLabels = {
     platform_admin: t('roles.platform_admin'),
@@ -269,24 +269,11 @@ export function usePlatformUserColumns(
 
   if (columnConfig.showStatus !== false) {
     columns.push(
-      createBadgeColumn<PlatformUser, PlatformUser['status']>({
+      createStatusColumn<PlatformUser, PlatformUser['status']>({
         accessorKey: 'status',
         title: t('columns.status'),
         icon: Shield01Icon,
-        getColor: (status) => {
-          switch (status) {
-            case 'active':
-              return 'default';
-            case 'pending_verification':
-              return 'outline';
-            case 'locked':
-            case 'disabled':
-              return 'destructive';
-            case 'anonymized':
-              return 'secondary';
-          }
-        },
-        getLabel: (status) => statusT(status),
+        getStatus: (status) => status,
         enableSorting: true,
         size: 190,
       }),

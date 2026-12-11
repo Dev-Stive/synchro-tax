@@ -23,7 +23,7 @@
  *
  *   4. **`contact`** — site web, e-mail et téléphone publics.
  *
- *   5. **`branding`** — présentation Marketplace et slug de la vitrine.
+ *   5. **`branding`** — présentation de l'organisation.
  *
  *   6. **`images`** — logo, image de couverture et fond de connexion.
  *
@@ -55,18 +55,9 @@
  *    par construction. Si le pays n'est pas dans `CEMAC_COUNTRIES`,
  *    `setError(t('unsupportedCountry'))`.
  *
- * ⚠️ **`slug` généré et éditable** — le flow dérive le slug de
- *    `tradeName` (fallback `legalName`) via `toSlug()` à chaque
- *    modification de ces champs. `SlugGeneratorField` permet aussi une
- *    saisie manuelle et propose des suffixes numériques à la régénération.
- *    Seul le serveur peut confirmer l'unicité globale du slug.
- *
- * ⚠️ **Marketplace activée par défaut** — l'utilisateur peut désactiver
- *    la vitrine dans l'étape Branding. Ce choix est restauré avec le
- *    brouillon ; les anciens brouillons sans ce champ restent activés.
- *    La publication est faite après la création de l'organisation. Si
- *    elle échoue, l'organisation reste créée et l'écran de succès donne
- *    accès aux paramètres pour réessayer.
+ * ⚠️ **Marketplace séparée** — ce flux crée uniquement l'organisation
+ *    contribuable. La publication Marketplace se fait depuis son espace,
+ *    après création, via une action distincte.
  *
  * ⚠️ **Disposition du parcours** — sur grand écran, le carrousel occupe
  *    la première colonne et le formulaire la seconde, légèrement plus
@@ -79,8 +70,7 @@
  *
  * ⚠️ **Progression de création** — remplace le formulaire par une
  *    timeline des étapes observables (préparation, création serveur,
- *    actualisation de session, activation Marketplace facultative et
- *    ouverture de l’espace). Les opérations
+ *    actualisation de session et ouverture de l’espace). Les opérations
  *    internes du serveur sont présentées ensemble puisqu'elles sont
  *    exécutées dans une seule requête HTTP.
  *
@@ -90,12 +80,11 @@
  *    en profondeur lorsqu'ils sont rendus.
  *
  * ⚠️ **Validation côté client — NON-STRICTE** — le flow valide les
- *    format regex (email, phone, URL, slug) pour bloquer les 400
+ *    formats email, téléphone et URL pour bloquer les 400
  *    évitables. La validation backend reste la **seule source de
  *    vérité** — un `CreateOrganizationSchema` strict rejette les
  *    valeurs hors format. Le flow affiche `err.problem.detail` dans
- *    `<FormAlert>` si le backend refuse (par exemple,
- *    `marketplace.slug_taken`).
+ *    `<FormAlert>` si le backend refuse.
  *
  * ⚠️ **Images Supabase** — les trois ImageInput utilisent le transport
  *    multipart partagé. Un remplacement crée une nouvelle URL HTTPS,
@@ -172,9 +161,7 @@
  *   - `@/lib/constants/config` (`CEMAC_COUNTRIES`, `DEFAULT_COUNTRY`,
  *     `DEFAULT_CURRENCY`)
  *   - `@/lib/constants/routes` (`dashboardPaths`)
- *   - `@/lib/utils/slug` (`isValidSlug`, `toSlug`)
  *   - `@/lib/utils/country` (`countryCodeToFlagEmoji`)
- *   - `@/components/form/slug-generator-field` (`SlugGeneratorField`)
  *   - `@workspace/contracts` (`CreateOrganizationRequest`)
  *   - `@workspace/ui/components/input` (`Input`)
  *   - `@workspace/ui/components/button` (`Button`)
@@ -219,18 +206,12 @@ import { ColorSelector } from '@/components/form/color-selector';
 import { ImageInput } from '@/components/form/image-input';
 import { PhoneInput } from '@/components/form/phone-input';
 import { SelectField, type SelectOption } from '@/components/form/select-field';
-import { SlugGeneratorField } from '@/components/form/slug-generator-field';
 import { TextareaField } from '@/components/form/textarea-field';
 import { UrlInput } from '@/components/form/url-input';
 import { uploadAsset } from '@/features/organizations/api';
-import {
-  useCreateOrganization,
-  useDeleteOrganizationAsset,
-  usePublishOrganizationMarketplace,
-} from '@/features/organizations/hooks';
+import { useCreateOrganization, useDeleteOrganizationAsset } from '@/features/organizations/hooks';
 import { userSessionsApi } from '@/features/auth/sessions/api';
 import { OrganizationCreateVisual } from '@/features/me/organizations/organization-create-visual';
-import { OrganizationMarketplaceIntro } from '@/features/organizations/components/organization-marketplace-intro';
 import { ORGANIZATION_CREATION_SUCCESS_KEY } from './organization-creation-success';
 import { Link } from '@/i18n/navigation';
 import { toApiError } from '@/lib/api/errors';
@@ -239,7 +220,6 @@ import { dashboardPaths } from '@/lib/constants/routes';
 import { countryCodeToFlagEmoji } from '@/lib/utils/country';
 import { organizationFontFamilyStack } from '@/lib/utils/organization-theme';
 import { newIdempotencyKey, newUuid } from '@/lib/utils/id';
-import { isValidSlug, toSlug } from '@/lib/utils/slug';
 import { useTaxAuthoritiesByCountry, useTaxCentres } from '@/features/reference/hooks';
 import { useAuth } from '@/providers/auth-provider';
 import { BooleanSetting } from '@/components/form/boolean-setting';
@@ -480,12 +460,6 @@ function isOptionalOrganizationImageUrl(value: string): boolean {
   }
 }
 
-function toValidOrganizationSlug(source: string): string {
-  const slug = toSlug(source);
-  if (!slug || slug.length >= 3) return slug;
-  return slug.length === 1 ? `${slug}-2` : `${slug}2`;
-}
-
 /**
  * Normalise un téléphone E.164 — retire espaces, `(`, `)`, `-`.
  *
@@ -571,7 +545,6 @@ interface OrganizationOnboardingDraft {
   countryCode: CountryCode;
   taxAuthorityId?: string;
   taxCentreId?: string;
-  slug: string;
   region: string;
   city: string;
   address: string;
@@ -591,7 +564,6 @@ interface OrganizationOnboardingDraft {
   borderRadius: ThemeRequest['borderRadius'] | '';
   fiscalYearStartMonth: number;
   requireDeclarationReview: boolean;
-  marketplaceEnabled?: boolean;
 }
 
 interface LocationSuggestionsResult {
@@ -654,7 +626,6 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
   const stringFields = [
     'legalName',
     'tradeName',
-    'slug',
     'region',
     'city',
     'address',
@@ -695,8 +666,7 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
     (draft.taxAuthorityId === undefined || typeof draft.taxAuthorityId === 'string') &&
     (draft.taxCentreId === undefined || typeof draft.taxCentreId === 'string') &&
     typeof draft.fiscalYearStartMonth === 'number' &&
-    typeof draft.requireDeclarationReview === 'boolean' &&
-    (draft.marketplaceEnabled === undefined || typeof draft.marketplaceEnabled === 'boolean')
+    typeof draft.requireDeclarationReview === 'boolean'
   );
 }
 
@@ -715,8 +685,9 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
  *   }
  *   ```
  */
-export function CreateOrganizationFlow() {
+export function CreateOrganizationFlow({ kind = 'individual' }: { kind?: OrganizationKind }) {
   const t = useTranslations('organizations.onboarding');
+  const onboardingDraftKey = `${ONBOARDING_DRAFT_KEY}:${kind}`;
   const borderRadiusOptions = [
     { value: 'none', label: t('borderRadiusNone') },
     { value: 'sm', label: t('borderRadiusSmall') },
@@ -742,13 +713,10 @@ export function CreateOrganizationFlow() {
     showValidationErrors && condition ? message : undefined;
 
   // ── Étape 1 — Identité ────────────────────────────────────────────
-  const [kind, setKind] = useState<OrganizationKind>('legal_entity');
   const [legalName, setLegalName] = useState('');
   const [tradeName, setTradeName] = useState('');
   const [sector, setSector] = useState<string[]>([]);
   const [countryCode, setCountryCode] = useState<CountryCode>(DEFAULT_COUNTRY);
-  const [slug, setSlug] = useState('');
-  const [marketplaceEnabled, setMarketplaceEnabled] = useState(true);
   const [taxAuthorityId, setTaxAuthorityId] = useState('');
   const [taxCentreId, setTaxCentreId] = useState('');
   const [taxCentreSelectOpen, setTaxCentreSelectOpen] = useState(false);
@@ -845,7 +813,6 @@ export function CreateOrganizationFlow() {
   const [draftReady, setDraftReady] = useState(false);
   const draftRef = useRef<OrganizationOnboardingDraft | null>(null);
   const submissionPreparingRef = useRef(false);
-  const submittedMarketplaceRef = useRef({ enabled: true, slug: '' });
   const [isPreparingSubmission, setIsPreparingSubmission] = useState(false);
   const [submissionProgress, setSubmissionProgress] = useState<OrganizationCreationStage | null>(
     null,
@@ -858,14 +825,11 @@ export function CreateOrganizationFlow() {
     retry: t('retryUpload'),
     cancel: t('cancelUpload'),
   };
-  const publishMarketplace = usePublishOrganizationMarketplace();
   const deleteOrganizationAsset = useDeleteOrganizationAsset();
   const createOrganization = useCreateOrganization({
     onSuccess: async ({ organization }) => {
-      let marketplacePublicationFailed = false;
-
       try {
-        window.sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+        window.sessionStorage.removeItem(onboardingDraftKey);
       } catch (cause) {
         console.error('Unable to clear the submitted organization onboarding draft.', cause);
       }
@@ -926,33 +890,13 @@ export function CreateOrganizationFlow() {
         selectionFailed = true;
       }
 
-      if (submittedMarketplaceRef.current.enabled) {
-        if (selectionFailed) {
-          marketplacePublicationFailed = true;
-        } else {
-          setSubmissionProgress('marketplace');
-          try {
-            await publishMarketplace.mutateAsync({
-              id: organization.id,
-              body: { slug: submittedMarketplaceRef.current.slug },
-            });
-          } catch (cause) {
-            console.error(
-              'Organization creation succeeded, but Marketplace publication could not be confirmed.',
-              cause,
-            );
-            marketplacePublicationFailed = true;
-          }
-        }
-      }
-
       const successParams = new URLSearchParams({
         success: '1',
         organizationId: organization.id,
         receipt,
+        kind,
       });
       if (selectionFailed) successParams.set('selectionFailed', '1');
-      if (marketplacePublicationFailed) successParams.set('publicationFailed', '1');
       await closeProgressBeforeNavigation();
       router.replace(`${dashboardPaths.newOrganization}?${successParams.toString()}`);
       router.refresh();
@@ -983,7 +927,7 @@ export function CreateOrganizationFlow() {
       savedAt: Date.now(),
       [field]: file,
     };
-    window.sessionStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(nextDraft));
+    window.sessionStorage.setItem(onboardingDraftKey, JSON.stringify(nextDraft));
     draftRef.current = nextDraft;
 
     if (field === 'logoImage') setLogoImage(file);
@@ -994,7 +938,9 @@ export function CreateOrganizationFlow() {
   /* eslint-disable react-hooks/set-state-in-effect -- Restore browser storage after mount to avoid a hydration mismatch. */
   useEffect(() => {
     try {
-      const rawDraft = window.sessionStorage.getItem(ONBOARDING_DRAFT_KEY);
+      const savedDraft = window.sessionStorage.getItem(onboardingDraftKey);
+      const legacyDraft = savedDraft ? null : window.sessionStorage.getItem(ONBOARDING_DRAFT_KEY);
+      const rawDraft = savedDraft ?? legacyDraft;
       if (!rawDraft) return;
 
       const draftValue: unknown = JSON.parse(rawDraft);
@@ -1002,15 +948,23 @@ export function CreateOrganizationFlow() {
         !isOrganizationOnboardingDraft(draftValue) ||
         Date.now() - draftValue.savedAt > ONBOARDING_DRAFT_TTL_MS
       ) {
-        window.sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
+        window.sessionStorage.removeItem(savedDraft ? onboardingDraftKey : ONBOARDING_DRAFT_KEY);
         return;
+      }
+
+      if (draftValue.kind !== kind) {
+        return;
+      }
+
+      if (legacyDraft) {
+        window.sessionStorage.setItem(onboardingDraftKey, legacyDraft);
+        window.sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
       }
 
       setCurrentStepId(draftValue.currentStepId);
       setCompletedStepIds(new Set(draftValue.completedStepIds));
       setValidatedStepIds(new Set(draftValue.validatedStepIds ?? []));
       draftRef.current = draftValue;
-      setKind(draftValue.kind);
       setLegalName(draftValue.legalName);
       setTradeName(draftValue.tradeName);
       setSector(
@@ -1021,8 +975,6 @@ export function CreateOrganizationFlow() {
       setCountryCode(draftValue.countryCode);
       setTaxAuthorityId(draftValue.taxAuthorityId ?? '');
       setTaxCentreId(draftValue.taxCentreId ?? '');
-      setSlug(draftValue.slug);
-      setMarketplaceEnabled(draftValue.marketplaceEnabled ?? true);
       setRegion(draftValue.region);
       setCity(draftValue.city);
       setAddress(draftValue.address);
@@ -1048,7 +1000,7 @@ export function CreateOrganizationFlow() {
     } finally {
       setDraftReady(true);
     }
-  }, [sectorOptions, t, user?.email, user?.phoneE164]);
+  }, [kind, onboardingDraftKey, sectorOptions, t, user?.email, user?.phoneE164]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -1067,7 +1019,6 @@ export function CreateOrganizationFlow() {
       countryCode,
       taxAuthorityId,
       taxCentreId,
-      slug,
       region,
       city,
       address,
@@ -1087,12 +1038,11 @@ export function CreateOrganizationFlow() {
       borderRadius,
       fiscalYearStartMonth,
       requireDeclarationReview,
-      marketplaceEnabled,
     };
     draftRef.current = draft;
 
     try {
-      window.sessionStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draft));
+      window.sessionStorage.setItem(onboardingDraftKey, JSON.stringify(draft));
     } catch (cause) {
       console.error('Unable to save the organization onboarding draft.', cause);
       // This storage effect must expose persistence failures in the form.
@@ -1113,7 +1063,6 @@ export function CreateOrganizationFlow() {
     countryCode,
     taxAuthorityId,
     taxCentreId,
-    slug,
     region,
     city,
     address,
@@ -1133,7 +1082,7 @@ export function CreateOrganizationFlow() {
     borderRadius,
     fiscalYearStartMonth,
     requireDeclarationReview,
-    marketplaceEnabled,
+    onboardingDraftKey,
     t,
   ]);
 
@@ -1201,10 +1150,7 @@ export function CreateOrganizationFlow() {
     (!contactPhone.trim() || PHONE_PATTERN.test(normalizePhone(contactPhone))) &&
     isOptionalHttpsUrl(websiteUrl);
 
-  const publicProfileIsValid =
-    (!marketplaceEnabled || isValidSlug(slug)) &&
-    shortDescription.length <= 200 &&
-    longDescription.length <= 20_000;
+  const publicProfileIsValid = shortDescription.length <= 200 && longDescription.length <= 20_000;
 
   const imagesAreValid =
     isOptionalOrganizationImageUrl(logoUrl) &&
@@ -1233,14 +1179,6 @@ export function CreateOrganizationFlow() {
   // ══════════════════════════════════════════════════════════════════════════
   // HANDLERS
   // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * Génère `slug` à partir du nom commercial, ou du nom légal si
-   * aucun nom commercial n'est renseigné.
-   */
-  const deriveSlug = (nextLegal: string, nextTrade: string) => {
-    setSlug(toValidOrganizationSlug(nextTrade.trim() || nextLegal.trim()));
-  };
 
   /**
    * Change d'étape — marque l'étape courante comme complétée si on
@@ -1302,7 +1240,6 @@ export function CreateOrganizationFlow() {
       requireDeclarationReview,
       ...(taxAuthorityId ? { taxAuthorityId } : {}),
       ...(taxCentreId ? { taxCentreId } : {}),
-      ...(marketplaceEnabled ? { slug } : {}),
       ...(tradeName.trim() ? { tradeName: tradeName.trim() } : {}),
       ...(sector.length
         ? {
@@ -1349,10 +1286,6 @@ export function CreateOrganizationFlow() {
     void getCreateOrganizationIdempotencyKey(input)
       .then((idempotencyKey) => {
         setSubmissionProgress('creating');
-        submittedMarketplaceRef.current = {
-          enabled: marketplaceEnabled,
-          slug,
-        };
         createOrganization.mutate({
           body: input,
           idempotencyKey,
@@ -1412,24 +1345,29 @@ export function CreateOrganizationFlow() {
             )}
             required
           >
-            <Select
-              value={kind}
-              onValueChange={(value) => {
-                if (value === 'legal_entity' || value === 'individual') setKind(value);
-              }}
-              disabled={createOrganization.isPending}
-              required
+            <div
+              id="organization-kind"
+              role="radiogroup"
+              aria-label={t('kindLabel')}
+              className="grid gap-2 sm:grid-cols-2"
             >
-              <SelectTrigger id="organization-kind" className="h-12 w-full text-base">
-                <SelectValue>
-                  {kind === 'individual' ? t('individual') : t('legalEntity')}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="legal_entity">{t('legalEntity')}</SelectItem>
-                <SelectItem value="individual">{t('individual')}</SelectItem>
-              </SelectContent>
-            </Select>
+              <Link
+                href={`${dashboardPaths.newOrganization}?kind=individual`}
+                role="radio"
+                aria-checked={kind === 'individual'}
+                className={`flex min-h-12 items-center rounded-md border px-3 text-base transition-colors ${kind === 'individual' ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'}`}
+              >
+                {t('individual')}
+              </Link>
+              <Link
+                href={`${dashboardPaths.newOrganization}?kind=legal_entity`}
+                role="radio"
+                aria-checked={kind === 'legal_entity'}
+                className={`flex min-h-12 items-center rounded-md border px-3 text-base transition-colors ${kind === 'legal_entity' ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'}`}
+              >
+                {t('legalEntity')}
+              </Link>
+            </div>
           </FormField>
 
           {/* Legal name */}
@@ -1452,9 +1390,7 @@ export function CreateOrganizationFlow() {
               className="h-12"
               value={legalName}
               onChange={(event) => {
-                const next = event.target.value;
-                setLegalName(next);
-                deriveSlug(next, tradeName);
+                setLegalName(event.target.value);
               }}
               placeholder={t('legalNamePlaceholder')}
               autoComplete="organization"
@@ -1484,9 +1420,7 @@ export function CreateOrganizationFlow() {
               className="h-12"
               value={tradeName}
               onChange={(event) => {
-                const next = event.target.value;
-                setTradeName(next);
-                deriveSlug(legalName, next);
+                setTradeName(event.target.value);
               }}
               placeholder={t('tradeNamePlaceholder')}
               maxLength={250}
@@ -1993,47 +1927,6 @@ export function CreateOrganizationFlow() {
       isValid: publicProfileIsValid,
       content: (
         <div className="space-y-5">
-          <OrganizationMarketplaceIntro />
-
-          <BooleanSetting
-            id="organization-marketplace-enabled"
-            label={t('marketplaceEnabledOption')}
-            description={t('marketplaceEnabledDescription')}
-            checked={marketplaceEnabled}
-            onCheckedChange={setMarketplaceEnabled}
-            disabled={createOrganization.isPending}
-          />
-
-          {/* Marketplace slug */}
-          <FormField
-            id="organization-slug"
-            label={t('slugLabel')}
-            required={marketplaceEnabled}
-            description={t('slugHint')}
-            help={organizationFieldHelp(
-              t('slugLabel'),
-              t('slugHelp'),
-              t('slugExample'),
-              t('fieldHelpButtonLabel'),
-              t('fieldHelpExampleLabel'),
-            )}
-            error={validationError(
-              marketplaceEnabled && !isValidSlug(slug),
-              t('slugValidationHint'),
-            )}
-          >
-            <SlugGeneratorField
-              id="organization-slug"
-              source={tradeName.trim() || legalName}
-              value={slug}
-              onRegenerate={setSlug}
-              onChange={setSlug}
-              inputLabel={t('slugLabel')}
-              regenerateLabel={t('slugRegenerate')}
-              disabled={createOrganization.isPending || !marketplaceEnabled}
-            />
-          </FormField>
-
           {/* Short description */}
           <FormField
             id="organization-short-description"
@@ -2665,7 +2558,7 @@ export function CreateOrganizationFlow() {
                       key="creation-progress"
                       stage={submissionProgress}
                       isExiting={isProgressExiting}
-                      marketplaceEnabled={marketplaceEnabled}
+                      marketplaceEnabled={false}
                     />
                   ) : (
                     <motion.div

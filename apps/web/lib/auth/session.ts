@@ -130,12 +130,12 @@ import type {
 
 import { listMyOrganizations } from '@/features/auth/api/server-api';
 import { routing, type Locale } from '@/i18n/routing';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isNotFound } from '@/lib/api/errors';
 import { serverRequest } from '@/lib/api/server';
 import { COOKIE } from '@/lib/constants/config';
 import { createMockSession, isMockAuthEnabled, MOCK_SESSION_TOKEN } from '@/lib/auth/mock-auth';
 import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
-import { adminPaths, authPaths, dashboardPaths } from '@/lib/constants/routes';
+import { adminPaths, authPaths, dashboardPaths, partnerPaths } from '@/lib/constants/routes';
 import { currentOrganizationPath } from '@/lib/utils/organization-path';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -524,6 +524,19 @@ export async function getAuthenticatedHomePath(locale?: string): Promise<string 
 
   const platformPermissions = await _loadPlatformPermissions(l);
   if (platformPermissions.size > 0) return adminPaths.home;
+
+  // An active SaaS publisher has a dedicated workspace. Resolve it before
+  // the taxpayer organization selector so partner accounts land on their
+  // applications and activity dashboard after login.
+  try {
+    await serverRequest<unknown>('/v1/me/app-partner', {
+      locale: l,
+      redirectOn401: false,
+    });
+    return partnerPaths.home;
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+  }
 
   const [organizationData, sessions] = await Promise.all([
     listMyOrganizations(l),

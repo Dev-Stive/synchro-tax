@@ -888,13 +888,17 @@ function MetadataCard({ label, children }: { label: string; children: React.Reac
 function mapApiError(
   error: ReturnType<typeof toApiError>,
   t: (key: 'errors.fxRequired' | 'errors.noRate' | 'errors.invalidAmount') => string,
-  apiErrorsT: (key: 'serviceUnavailable' | 'unexpectedError') => string,
+  apiErrorsT: (key: 'databaseUnavailable' | 'serviceUnavailable' | 'unexpectedError') => string,
 ): string {
   if (error.status === 403) return t('errors.fxRequired');
   if (error.status === 404) return t('errors.noRate');
   if (error.status === 400) return t('errors.invalidAmount');
   const httpErrorKey = getHttpErrorMessageKey(error);
-  if (httpErrorKey === 'serviceUnavailable' || httpErrorKey === 'unexpectedError') {
+  if (
+    httpErrorKey === 'databaseUnavailable' ||
+    httpErrorKey === 'serviceUnavailable' ||
+    httpErrorKey === 'unexpectedError'
+  ) {
     return apiErrorsT(httpErrorKey);
   }
   return getErrorMessage(error);

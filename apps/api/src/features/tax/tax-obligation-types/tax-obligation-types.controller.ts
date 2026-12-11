@@ -36,33 +36,45 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import {
+  CurrentContext,
+  type RequestContext,
+} from '../../../common/decorators/current-context.decorator';
+import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
+import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 
 import { TaxObligationTypesService } from './tax-obligation-types.service';
-import { SessionGuard } from '../../../common/guards/session.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
-import { OrganizationGuard } from '../../../common/guards/organization.guard';
 
 /**
  * Contrôleur HTTP de `tax_obligation_types`.
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('tax/tax-obligation-types')
-@Controller('tax/tax-obligation-types')
-@UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
+@Controller('platform/tax/tax-obligation-types')
+@UseGuards(PlatformRoleGuard, PermissionsGuard)
 export class TaxObligationTypesController {
   constructor(private readonly svc: TaxObligationTypesService) {}
 
   /** Liste paginée. */
   @Get()
+  @RequirePermission('platform.validate_rules')
   @ApiOperation({ summary: 'Liste' })
-  async list(@Query('limit') limit?: string) {
-    return this.svc.list({} as never, Number(limit) || 50);
+  async list(
+    @CurrentContext() ctx: RequestContext,
+    @Query('limit') limit?: string,
+  ) {
+    return this.svc.list(ctx, Number(limit) || 50);
   }
 
   /** Détail par ID. */
   @Get(':id')
+  @RequirePermission('platform.validate_rules')
   @ApiOperation({ summary: 'Détail' })
-  async get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.findById({} as never, id);
+  async get(
+    @CurrentContext() ctx: RequestContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.svc.findById(ctx, id);
   }
 }

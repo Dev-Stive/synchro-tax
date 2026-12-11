@@ -1,45 +1,56 @@
-/**
- * Rôle : Page détail de `financial_accounts`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
- *
- * Dépend de :
- *   - apps/web/features/treasury/financial-accounts/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : financial_accounts
- *
- * À implémenter :
- *   - export default async function FinancialAccountsDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
+import type { FinancialAccount } from '@/features/treasury/financial-accounts/api';
+import {
+  TreasuryRecordDetails,
+  formatTreasuryAmount,
+  formatTreasuryDate,
+} from '@/features/treasury/read-views';
+import { isNotFound } from '@/lib/api/errors';
+import { serverHttp } from '@/lib/api/server';
+import { requireSession } from '@/lib/auth/session';
+import type { Locale } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
 
-import { DemoFinancialAccountDetail } from '@/components/treasury/demo-treasury';
-import { demoFinancialAccounts } from '@/features/treasury/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
-
-export default async function DetailPage({
+export default async function FinancialAccountDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; organizationId: string; id: string }>;
 }) {
-  const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    const account = demoFinancialAccounts.find((item) => item.id === id);
-    if (!account) notFound();
-    return <DemoFinancialAccountDetail account={account} organizationId={organizationId} />;
+  const { locale, organizationId, id } = await params;
+  const session = await requireSession(locale);
+  if (session.currentOrganizationId !== organizationId) notFound();
+  let account: FinancialAccount;
+  try {
+    account = await serverHttp.get<FinancialAccount>(
+      `/v1/organizations/${organizationId}/treasury/financial-accounts/${id}`,
+      { locale: locale as Locale },
+    );
+  } catch (error) {
+    if (isNotFound(error)) notFound();
+    throw error;
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail du compte financier</h1>
-      <p className="text-muted-foreground text-sm">
-        Le compte réel sera chargé depuis le service de trésorerie.
-      </p>
-    </main>
+    <TreasuryRecordDetails
+      title={account.name}
+      description={`${account.kind} · ${account.currency}`}
+      backHref={`/o/${organizationId}/treasury/financial-accounts`}
+      fields={[
+        { label: 'Fournisseur', value: account.provider_label ?? '—' },
+        { label: 'Référence masquée', value: account.masked_reference ?? '—' },
+        {
+          label: 'Solde d’ouverture',
+          value: formatTreasuryAmount(account.opening_balance, account.currency, locale),
+        },
+        { label: 'Date d’ouverture', value: account.opening_date },
+        { label: 'Compte comptable', value: account.ledger_account_id ?? '—' },
+        { label: 'Créé le', value: formatTreasuryDate(account.created_at, locale) },
+        {
+          label: 'Statut',
+          value: account.closed_at
+            ? `Clôturé le ${formatTreasuryDate(account.closed_at, locale)}`
+            : 'Ouvert',
+        },
+      ]}
+    />
   );
 }

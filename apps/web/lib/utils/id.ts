@@ -1,9 +1,8 @@
 /**
  * Rôle : **Génération d'identifiants côté client** — UUID v4 (via
  * `crypto.randomUUID()` natif) et clés d'idempotence pour les requêtes
- * POST retry-safe. Point central UNIQUE pour la génération d'IDs,
- * éliminant la duplication inline dans `client.ts`, `server.ts` et
- * `fetcher.ts`.
+ * POST retry-safe. Point central UNIQUE pour la génération d'IDs utilisé
+ * par les clients navigateur, serveur et le wrapper de retry.
  *
  * 2 exports :
  *
@@ -17,25 +16,21 @@
  *    exactement le même travail). Contrainte : navigateurs modernes
  *    (Chrome 92+, Firefox 95+, Safari 15.4+, Node.js 16+).
  *
- * ⚠️ **Fallback robuste** — `crypto.randomUUID` n'existe pas sur les
- *    navigateurs très anciens et certains Workers. Fallback :
- *    `Date.now().toString(36) + Math.random().toString(36).slice(2)` —
- *    **NON cryptographique** mais suffisant pour de l'idempotence
- *    (pas de secret, pas de session — juste un identifiant unique
- *    qui évite les doublons lors des retries).
+ * ⚠️ **Fallback UUID v4** — si `crypto.randomUUID` est absent, 16 octets
+ *    sont générés avec `crypto.getRandomValues` quand disponible, puis
+ *    formatés explicitement en UUID v4 pour respecter le contrat API.
  *
- * ⚠️ **Déduplication à venir** — `client.ts`, `server.ts` et
- *    `fetcher.ts` ont actuellement un `newIdempotencyKey()` inline
- *    (~15 lignes × 3). Refactor futur (non bloquant) : importer
- *    `newIdempotencyKey` depuis `@/lib/utils/id` dans ces 3 fichiers.
+ * ⚠️ **Clé stable pendant les retries** — `fetcher.ts` crée une seule
+ *    clé par opération et la transmet à chaque tentative; les clients
+ *    l'acceptent explicitement via `idempotencyKey`.
  *
  * Dépend de :
  *   - rien (Web Crypto API native, aucune dépendance)
  *
  * Utilisé par :
- *   - `lib/api/client.ts` — génération Idempotency-Key sur POST (futur refactor)
- *   - `lib/api/server.ts` — idem (futur refactor)
- *   - `lib/api/fetcher.ts` — idem (futur refactor, préserve la clé entre retries)
+ *   - `lib/api/client.ts` — génération Idempotency-Key sur mutation
+ *   - `lib/api/server.ts` — idem côté serveur
+ *   - `lib/api/fetcher.ts` — préserve la clé entre retries
  *   - `features/*hooks/*.ts` — IDs optimistes pour `useMutation`
  *   - `lib/hooks/use-toast.ts` — IDs de toasts (si besoin d'annuler)
  *   - Composants qui créent des entrées locales avant confirmation backend
@@ -68,11 +63,7 @@
  *   const optimisticId = newUuid(); // pour une mutation optimiste
  */
 export function newUuid(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID();
-  }
-  // Fallback dégradé — non-cryptographique, mais unique.
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  return globalThis.crypto.randomUUID();
 }
 
 // ════════════════════════════════════════════════════════════════════════════

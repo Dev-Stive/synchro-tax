@@ -1,4 +1,3 @@
-import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRight,
   BadgeCheck,
@@ -26,6 +25,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 import { Link, redirect } from '@/i18n/navigation';
 import { PublicSiteHeader } from '@/components/layout/public-site-header';
@@ -33,6 +33,7 @@ import { AppFooter } from '@/components/layout/app-footer';
 import { getAuthenticatedHomePath } from '@/lib/auth/session';
 import { hasLocale } from 'next-intl';
 import { routing } from '@/i18n/routing';
+import { ApprovedAppsSection } from '@/features/app-platform/public-marketplace/approved-apps-section';
 
 const FEATURES: { icon: LucideIcon; title: string; description: string; action: string }[] = [
   {
@@ -113,36 +114,6 @@ const STEPS: {
     title: 'Étendez votre espace',
     description: 'Activez des logiciels SaaS compatibles pour connecter vos outils de gestion.',
     detail: 'Interopérabilité simplifiée',
-  },
-];
-
-const PRODUCTS = [
-  {
-    icon: Landmark,
-    badge: 'Certifié DGI Gold',
-    name: 'NovaBooks ERP v4.2',
-    category: 'Comptabilité générale, DSF XML et facturation SIF',
-    description:
-      'Le standard comptable OHADA pour les entreprises camerounaises. Générez votre DSF et transmettez vos écritures au GUC.',
-    price: '25 000 FCFA',
-  },
-  {
-    icon: Boxes,
-    badge: 'Certifié Logistique',
-    name: 'StockPilot Pro v3.8',
-    category: 'Gestion des stocks multi-dépôts et douanes',
-    description:
-      'Supervisez vos marchandises, anticipez les ruptures et valorisez vos inventaires selon le SYSCOHADA.',
-    price: '20 000 FCFA',
-  },
-  {
-    icon: UserRound,
-    badge: 'Certifié CNPS',
-    name: 'PayRoll Cameroun',
-    category: 'Paie conforme au Code du travail et DIPE',
-    description:
-      'Automatisez vos bulletins, cotisations CNPS et fichiers DIPE mensuels prêts pour téléversement.',
-    price: '18 000 FCFA',
   },
 ];
 
@@ -563,62 +534,7 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
           className="bg-muted/30 border-border border-b px-4 py-16 md:px-6 md:py-20"
         >
           <div className="mx-auto max-w-[1440px]">
-            <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-              <div className="max-w-3xl">
-                <p className="text-primary text-xs font-semibold uppercase tracking-[0.12em]">
-                  Écosystème certifié
-                </p>
-                <h2 className="text-foreground mt-2 text-3xl font-bold md:text-4xl">
-                  Étendez vos capacités avec les logiciels certifiés GUC
-                </h2>
-                <p className="text-muted-foreground mt-4 leading-7">
-                  Connectez vos outils de gestion au Guichet Unique pour automatiser vos opérations
-                  comptables et fiscales.
-                </p>
-              </div>
-              <Link
-                className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm transition-all"
-                href="/marketplace"
-              >
-                Voir la marketplace <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </div>
-            <div className="grid gap-6 md:grid-cols-3">
-              {PRODUCTS.map(({ icon: Icon, badge, name, category, description, price }) => (
-                <article
-                  className="border-border bg-card shadow-2xs flex min-h-72 flex-col overflow-hidden rounded-2xl border transition-all hover:shadow-md"
-                  key={name}
-                >
-                  <div className="flex flex-1 flex-col p-6">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <span className="bg-secondary text-secondary-foreground shadow-2xs flex size-12 items-center justify-center rounded-xl">
-                        <Icon className="size-6" aria-hidden="true" />
-                      </span>
-                      <span className="bg-secondary text-secondary-foreground rounded-md px-2.5 py-1 text-xs font-semibold">
-                        {badge}
-                      </span>
-                    </div>
-                    <h3 className="text-foreground font-bold">{name}</h3>
-                    <p className="text-muted-foreground mt-1 text-xs">{category}</p>
-                    <p className="text-muted-foreground mt-3 text-sm leading-6">{description}</p>
-                  </div>
-                  <div className="border-border bg-muted/40 p-4.5 flex items-center justify-between gap-3 border-t">
-                    <p className="text-foreground text-xs">
-                      À partir de
-                      <br />
-                      <strong className="text-sm font-bold">{price}</strong>
-                      <span className="text-muted-foreground"> /mois</span>
-                    </p>
-                    <Link
-                      className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-2xs rounded-lg px-3.5 py-2 text-xs font-semibold"
-                      href="/marketplace"
-                    >
-                      Découvrir
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <ApprovedAppsSection limit={3} showViewAll />
           </div>
         </section>
 

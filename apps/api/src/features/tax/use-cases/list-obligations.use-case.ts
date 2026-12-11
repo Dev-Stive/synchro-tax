@@ -17,18 +17,23 @@
  * Migrations d'origine : 0005_tax_reference, 0007_tax_declarations
  */
 import { Injectable } from '@nestjs/common';
+import { OrganizationObligationsRepository } from '../organization-obligations/organization-obligations.repository';
+import type { TenantContext } from '../../../database/tenant-context';
 
 export interface ListObligationsInput {
-  // TODO: champs d'entrée
+  limit?: number;
 }
 
-export interface ListObligationsResult {
-  // TODO: champs de sortie
-}
+export type ListObligationsResult = Awaited<
+  ReturnType<OrganizationObligationsRepository['list']>
+>;
 
 /** Cas d'usage `list-obligations` — transaction unique, audit. */
 @Injectable()
 export class ListObligationsUseCase {
+  constructor(
+    private readonly obligations: OrganizationObligationsRepository,
+  ) {}
   /**
    * Exécute le cas d'usage.
    *
@@ -36,9 +41,9 @@ export class ListObligationsUseCase {
    * @param _input Données d'entrée validées
    */
   async execute(
-    _ctx: unknown,
-    _input: ListObligationsInput,
+    ctx: TenantContext,
+    input: ListObligationsInput,
   ): Promise<ListObligationsResult> {
-    throw new Error('Not implemented: list-obligations');
+    return this.obligations.list(ctx, input.limit ?? 50);
   }
 }

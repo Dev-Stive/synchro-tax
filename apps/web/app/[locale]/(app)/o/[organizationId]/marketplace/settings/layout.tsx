@@ -11,7 +11,14 @@ export default function MarketplaceSettingsLayout({
   params: Promise<{ locale: string; organizationId: string }>;
 }) {
   return (
-    <OrganizationPermissionLayout permission={PERMISSION.MARKETPLACE_WRITE} params={params}>
+    <OrganizationPermissionLayout
+      permission={[
+        PERMISSION.ORGANIZATION_READ,
+        PERMISSION.MARKETPLACE_READ,
+        PERMISSION.MARKETPLACE_PUBLISH,
+      ]}
+      params={params}
+    >
       {children}
     </OrganizationPermissionLayout>
   );

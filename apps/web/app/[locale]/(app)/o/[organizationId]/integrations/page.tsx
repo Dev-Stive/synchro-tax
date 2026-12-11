@@ -1,25 +1,19 @@
-import { DemoAppMarketplace } from '@/components/integrations/demo-app-marketplace';
-import { MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
-
-/** Catalogue d'applications en mode démonstration, sans appel au backend. */
-export default async function IntegrationsPage({
-  params,
-}: {
-  params: Promise<{ organizationId: string }>;
-}) {
-  const { organizationId } = await params;
-
-  if (organizationId === MOCK_ORGANIZATION_ID) {
-    return <DemoAppMarketplace organizationId={organizationId} />;
-  }
-
+export default function IntegrationsPage() {
   return (
-    <main className="mx-auto max-w-3xl space-y-3 p-6 md:p-8">
-      <p className="text-primary text-sm font-medium">APPLICATIONS ET PARTENAIRES</p>
-      <h1 className="text-2xl font-semibold">Boutique d’applications</h1>
-      <p className="text-muted-foreground text-sm">
-        Le catalogue réel sera disponible lorsque le service d’applications sera connecté.
+    <main className="mx-auto max-w-3xl space-y-4 p-6 md:p-8">
+      <p className="text-primary text-sm font-medium">INTÉGRATIONS</p>
+      <h1 className="text-2xl font-semibold">Connexions de l’organisation</h1>
+      <p className="text-muted-foreground">
+        L’API ne fournit pas encore de route active pour lister les connexions ni leur état. Aucun
+        fournisseur n’est affiché comme connecté tant que cette information ne vient pas du serveur.
       </p>
+      <div role="status" className="rounded-md border p-4 text-sm">
+        <p className="font-medium">État des connexions indisponible</p>
+        <p className="text-muted-foreground mt-1">
+          La configuration et le suivi des connexions seront accessibles après l’activation des
+          routes backend d’intégration.
+        </p>
+      </div>
     </main>
   );
 }

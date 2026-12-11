@@ -1,44 +1,53 @@
-/**
- * Rôle : Page détail de `import_batches`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
- *
- * Dépend de :
- *   - apps/web/features/treasury/import-batches/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : import_batches
- *
- * À implémenter :
- *   - export default async function ImportBatchesDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
+import type { ImportBatch } from '@/features/treasury/import-batches/api';
+import { TreasuryRecordDetails, formatTreasuryDate } from '@/features/treasury/read-views';
+import { isNotFound } from '@/lib/api/errors';
+import { serverHttp } from '@/lib/api/server';
+import { requireSession } from '@/lib/auth/session';
+import type { Locale } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
 
-import { DemoImportBatchDetail } from '@/components/treasury/demo-treasury';
-import { demoImportBatches } from '@/features/treasury/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
-
-export default async function DetailPage({
+export default async function ImportBatchDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; organizationId: string; id: string }>;
 }) {
-  const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    if (!demoImportBatches.some((batch) => batch.id === id)) notFound();
-    return <DemoImportBatchDetail batchId={id} organizationId={organizationId} />;
+  const { locale, organizationId, id } = await params;
+  const session = await requireSession(locale);
+  if (session.currentOrganizationId !== organizationId) notFound();
+  let batch: ImportBatch;
+  try {
+    batch = await serverHttp.get<ImportBatch>(
+      `/v1/organizations/${organizationId}/treasury/import-batches/${id}`,
+      { locale: locale as Locale },
+    );
+  } catch (error) {
+    if (isNotFound(error)) notFound();
+    throw error;
   }
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail du lot d’import</h1>
-      <p className="text-muted-foreground text-sm">
-        Le lot réel sera chargé depuis le service de trésorerie.
-      </p>
-    </main>
+    <TreasuryRecordDetails
+      title={`Lot ${batch.id}`}
+      description={`${batch.kind} · ${batch.status}`}
+      backHref={`/o/${organizationId}/treasury/import-batches`}
+      notice="Ce lot est consultable, mais l’import de relevé et son application ne sont pas exécutables : les cas d’usage backend import-statement et apply-import ne sont pas implémentés."
+      fields={[
+        { label: 'Total de lignes', value: String(batch.total_rows) },
+        { label: 'Acceptées', value: String(batch.accepted_rows) },
+        { label: 'Rejetées', value: String(batch.rejected_rows) },
+        { label: 'Doublons', value: String(batch.duplicate_rows) },
+        {
+          label: 'Compte financier',
+          value: batch.financial_account_id ?? '—',
+          href: batch.financial_account_id
+            ? `/o/${organizationId}/treasury/financial-accounts/${batch.financial_account_id}`
+            : undefined,
+        },
+        { label: 'Document source', value: batch.source_document_id ?? '—' },
+        { label: 'Résumé des erreurs', value: batch.error_summary ?? '—' },
+        { label: 'Créé le', value: formatTreasuryDate(batch.created_at, locale) },
+        { label: 'Appliqué le', value: formatTreasuryDate(batch.applied_at, locale) },
+      ]}
+    />
   );
 }

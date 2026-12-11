@@ -161,7 +161,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { useLogout } from '@/features/auth/hooks/auth/use-logout';
 import { hasPermission } from '@/lib/auth/permissions';
-import type { PermissionCode } from '@/lib/constants/permissions';
+import { PERMISSION, type PermissionCode } from '@/lib/constants/permissions';
 import { adminPaths, dashboardPaths, mePaths, orgPaths, publicPaths } from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
 import { Button } from '@workspace/ui/components/button';
@@ -331,6 +331,7 @@ function buildCommandGroups({
         href: org.dashboard,
         shortcut: '⌘D',
         keywords: ['dashboard', 'accueil', 'home'],
+        permission: PERMISSION.ORGANIZATION_READ,
       },
       {
         id: 'nav-invoices',
@@ -348,6 +349,7 @@ function buildCommandGroups({
         icon: BookOpen01Icon,
         href: org.accountingEntries,
         keywords: ['accounting', 'comptabilité', 'écritures'],
+        permission: PERMISSION.ACCOUNTING_READ,
       },
       {
         id: 'nav-declarations',
@@ -356,6 +358,25 @@ function buildCommandGroups({
         icon: CheckmarkCircle02Icon,
         href: org.declarationCases,
         keywords: ['declarations', 'fiscal', 'tva'],
+        permission: PERMISSION.DECLARATIONS_READ,
+      },
+      {
+        id: 'nav-tax',
+        label: 'Fiscalité',
+        description: 'Obligations et situation fiscale',
+        icon: CheckmarkCircle02Icon,
+        href: org.tax,
+        keywords: ['tax', 'fiscalité', 'impôts'],
+        permission: PERMISSION.TAX_READ,
+      },
+      {
+        id: 'nav-organization-settings',
+        label: 'Paramètres du dossier',
+        description: 'Informations et réglages de l’organisation',
+        icon: Settings01Icon,
+        href: org.settings,
+        keywords: ['organization', 'organisation', 'settings', 'réglages'],
+        permission: PERMISSION.ORGANIZATION_READ,
       },
       {
         id: 'nav-payments',
@@ -364,14 +385,7 @@ function buildCommandGroups({
         icon: Wallet02Icon,
         href: org.payments,
         keywords: ['payments', 'paiements', 'règlements'],
-      },
-      {
-        id: 'nav-marketplace',
-        label: 'Marketplace',
-        description: 'Catalogue de l’organisation',
-        icon: Store01Icon,
-        href: org.marketplace.root,
-        keywords: ['marketplace', 'catalogue', 'catalog'],
+        permission: PERMISSION.PAYMENTS_READ,
       },
     ];
     groups.push({

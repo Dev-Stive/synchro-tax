@@ -1,44 +1,35 @@
-/**
- * Rôle : Page liste de `import_batches`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/treasury/import-batches/columns.tsx
- *   - apps/web/features/treasury/import-batches/api.ts
- *
- * Ressources DB touchées : import_batches
- *
- * À implémenter :
- *   - export default async function ImportBatchesListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-import { DemoImportBatchesPage } from '@/components/treasury/demo-treasury';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import type { ImportBatch } from '@/features/treasury/import-batches/api';
+import { TreasuryRecordList, formatTreasuryDate } from '@/features/treasury/read-views';
+import { serverHttp } from '@/lib/api/server';
+import { requireSession } from '@/lib/auth/session';
+import type { Locale } from '@/i18n/routing';
+import { notFound } from 'next/navigation';
 
-export default async function ListPage({
+export default async function ImportBatchesPage({
   params,
-  searchParams,
 }: {
-  params: Promise<{ organizationId: string }>;
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
+  params: Promise<{ locale: string; organizationId: string }>;
 }) {
-  await searchParams;
-  const { organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
-    return <DemoImportBatchesPage organizationId={organizationId} />;
-  }
+  const { locale, organizationId } = await params;
+  const session = await requireSession(locale);
+  if (session.currentOrganizationId !== organizationId) notFound();
+  const batches = await serverHttp.get<ImportBatch[]>(
+    `/v1/organizations/${organizationId}/treasury/import-batches`,
+    { locale: locale as Locale, query: { limit: 100 } },
+  );
 
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">Lots d’import</h1>
-      <p className="text-muted-foreground text-sm">
-        Les imports réels seront chargés depuis le service de trésorerie.
-      </p>
-    </main>
+    <TreasuryRecordList
+      title="Lots d’import"
+      description="État des imports de données de l’organisation."
+      notice="L’import de relevé et l’application des lignes ne sont pas utilisables : les cas d’usage import-statement et apply-import ne sont pas implémentés. Cette page affiche uniquement les lots déjà enregistrés."
+      records={batches.map((batch) => ({
+        id: batch.id,
+        title: `${batch.kind} · ${formatTreasuryDate(batch.created_at, locale)}`,
+        description: `${batch.total_rows} lignes · ${batch.accepted_rows} acceptées · ${batch.rejected_rows} rejetées · ${batch.duplicate_rows} doublons`,
+        status: batch.status,
+        href: `/o/${organizationId}/treasury/import-batches/${batch.id}`,
+      }))}
+    />
   );
 }
