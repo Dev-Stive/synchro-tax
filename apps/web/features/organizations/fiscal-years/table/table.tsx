@@ -49,8 +49,6 @@ export function FiscalYearsTable(props: FiscalYearsTableProps): React.JSX.Elemen
     columnConfig,
     hiddenColumns,
     onRowClick,
-    onCreateClick,
-    createButtonText,
     className,
     emptyTitle,
     emptyDescription,
@@ -215,8 +213,6 @@ export function FiscalYearsTable(props: FiscalYearsTableProps): React.JSX.Elemen
       onSearchChange={setSearchValue}
       showSearch={searchable}
       disableLocalSearch={searchable}
-      onAddClick={onCreateClick}
-      addButtonText={createButtonText ?? tablesT('create')}
       externalFilters={externalFilters}
       onFiltersChange={handleFiltersChange}
       onResetFilters={() => {

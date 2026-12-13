@@ -15,7 +15,7 @@
  *
  * Dépend de :
  *   - `next-intl` et les hooks de centres et d’administrations fiscales;
- *   - `RouteLoadingState`, `ErrorState` et `ConfirmDialog`;
+ *   - `LoadingState`, `ErrorState` et `ConfirmDialog`;
  *   - le contrat de props des détails d’overlay.
  *
  * Utilisé par : `features/reference/overlay/registry.tsx`.
@@ -26,7 +26,6 @@ import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
-import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import { Button } from '@workspace/ui/components/button';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
@@ -36,7 +35,8 @@ import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { ImageLightbox } from '@/components/common/image-lightbox';
 import { Can } from '@/components/common/permission-gate';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
+import { TaxAuthorityLogo } from '@/components/common/tax-authority-logo';
 import { getTextInitials, ReferenceLink } from '@/components/tables/factory';
 import { StatusBadge } from '@/components/common/status-badge';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
@@ -67,7 +67,7 @@ export function TaxCentresDetails({ id, onClose, onEdit }: ResourceDetailsProps)
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}
@@ -104,18 +104,20 @@ export function TaxCentresDetails({ id, onClose, onEdit }: ResourceDetailsProps)
         <ImageLightbox
           src={authorityQuery.data?.logoUrl}
           alt={authorityQuery.data?.name ?? centre.name}
-          className="size-14 shrink-0 rounded-full"
+          className="h-14 max-w-48 shrink-0"
+          whiteBackground
         >
-          <Avatar className="size-14 shrink-0 rounded-full">
-            <AvatarImage
-              src={authorityQuery.data?.logoUrl ?? undefined}
-              alt={authorityQuery.data?.name ?? ''}
-              className="rounded-full object-cover"
-            />
-            <AvatarFallback className="rounded-full text-sm font-semibold">
-              {getTextInitials(authorityQuery.data?.name ?? '', '—')}
-            </AvatarFallback>
-          </Avatar>
+          <TaxAuthorityLogo
+            src={authorityQuery.data?.logoUrl}
+            alt={authorityQuery.data?.name ?? centre.name}
+            className="h-14 max-w-48"
+            layout="intrinsic"
+            fallback={
+              <span className="text-sm font-semibold">
+                {getTextInitials(authorityQuery.data?.name ?? '', '—')}
+              </span>
+            }
+          />
         </ImageLightbox>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold">{centre.name}</h2>

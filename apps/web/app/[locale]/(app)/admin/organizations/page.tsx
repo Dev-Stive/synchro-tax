@@ -93,13 +93,13 @@ import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
 import { usePlatformOrganizations } from '@/features/organizations/hooks/use-platform';
-import { organizationScopedResourceHref } from '@/features/organizations/organizations/scoped-resource-catalog';
-import { PlatformOrganizationsTable } from '@/features/organizations/organizations/table/table';
+import { organizationScopedResourceHref } from '@/features/organizations/components/scoped-resource-catalog';
+import { PlatformOrganizationsTable } from '@/features/organizations/components/table/table';
 import type {
   OrganizationRow,
   OrganizationScopedResource,
   OrganizationsTableQuery,
-} from '@/features/organizations/organizations/table/types';
+} from '@/features/organizations/components/table/types';
 import { useRouter } from '@/i18n/navigation';
 import { setOverlayTarget } from '@/lib/constants/routes';
 
@@ -355,7 +355,7 @@ function OrganizationsManagementView({ initialQuery }: OrganizationsManagementVi
           <Button
             type="button"
             variant="outline"
-            className="h-10 w-full rounded-lg sm:w-auto"
+            className="h-10 w-fit shrink-0 gap-2 rounded-lg px-4"
             onClick={handleRefresh}
             disabled={list.isFetching}
           >

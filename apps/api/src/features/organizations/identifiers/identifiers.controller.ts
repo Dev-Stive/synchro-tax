@@ -208,7 +208,7 @@ export class OrganizationIdentifiersController {
    * `organization_identifiers_value_check`.
    *
    * ⚠️ **Conflits DB** (mappés 409 par le filtre global) :
-   *    - `(organization_id, scheme_code)` déjà existant
+   *    - `(organization_authority_id, scheme_code)` déjà existant
    *    - `is_primary=true` alors qu'un autre identifiant est déjà primaire
    *
    * @throws BadRequestException (400) si le body est invalide

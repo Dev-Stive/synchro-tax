@@ -10,9 +10,9 @@
  *     relancer le rendu ou revenir à l'accueil si le segment a échoué.
  *   - Les erreurs inattendues conservent le diagnostic détaillé ci-dessous.
  *
- *   1. **Icône XL rouge** — `size-20` (80px) dans un cercle
- *      `bg-destructive/10` + bordure `destructive/20`. Signal
- *      visuel immédiat du ton « erreur ».
+ *   1. **Illustration d’erreur** — `/illustrations/error.png` rendue
+ *      avec `next/image`, dimensions intrinsèques préservées et taille
+ *      responsive. Le titre reste le signal accessible principal.
  *   2. **Titre + description** — message générique en prod,
  *      message + hint en dev.
  *   3. **Panneau détails** :
@@ -25,7 +25,7 @@
  *   5. **Footer compact** avec navigation traduite.
  *
  * **Animations framer-motion** :
- *   - Icône : `scale-in` spring rouge.
+ *   - Illustration : `scale-in` spring.
  *   - Texte + panneau + CTAs : stagger 80 ms.
  *   - Respecte `prefers-reduced-motion` (`useReducedMotion`).
  *
@@ -55,7 +55,7 @@
  *    Next.js pour relancer le rendu du segment sans recharger tout le document.
  *
  * ⚠️ **Locale** — chaque libellé est choisi depuis le premier segment de
- *    l'URL, à l'instar de `RouteLoadingState`; les liens `Link` conservent
+ *    l'URL, à l'instar de `LoadingState`; les liens `Link` conservent
  *    également la locale courante.
  *
  * ⚠️ **Footer** — le footer partagé utilise le provider racine. Le boundary
@@ -64,12 +64,12 @@
  *
  * Dépend de :
  *   - `framer-motion` (`motion`, `useReducedMotion`)
+ *   - `next/image` (`Image`)
  *   - `next` (`process.env.NODE_ENV`)
  *   - `next/navigation` (`usePathname`)
- *   - `react` (`useEffect`)
+ *   - `react` (`useEffect`, `useCallback`, `useTransition`)
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
- *     (`Alert02Icon`, `RefreshIcon`, `Home01Icon`, `LifeBuoyIcon`,
- *     `ArrowDown01Icon`)
+ *     (`RefreshIcon`, `Home01Icon`, `ArrowDown01Icon`)
  *   - `@/components/common/copy-button` (`CopyButton`)
  *   - `@/components/layout/app-footer` (`AppFooter`)
  *   - `@/i18n/navigation` (`Link`)
@@ -82,11 +82,12 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Alert02Icon, ArrowDown01Icon, Home01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { ArrowDown01Icon, Home01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { usePathname } from 'next/navigation';
+import Image from 'next/image';
 
 import { CopyButton } from '@/components/common/copy-button';
 import { Spinner } from '@/components/common/loading';
@@ -120,7 +121,7 @@ const itemVariants = {
   },
 };
 
-const iconVariants = {
+const illustrationVariants = {
   hidden: { scale: 0.85, opacity: 0 },
   visible: {
     scale: 1,
@@ -131,7 +132,7 @@ const iconVariants = {
 
 /**
  * Texte de l'error boundary par locale, résolu depuis le segment d'URL
- * comme dans `RouteLoadingState` (l'erreur peut survenir avant les hooks
+ * comme dans `LoadingState` (l'erreur peut survenir avant les hooks
  * de traduction du contenu de page).
  */
 const ERROR_COPY: Record<
@@ -265,12 +266,13 @@ export interface LocaleErrorProps {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Error boundary locale — icône XL rouge, détails de diagnostic en dev,
+ * Error boundary locale — illustration, détails de diagnostic en dev,
  * actions de reprise localisées et footer compact.
  */
 export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErrorProps) {
   const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
+  const [isRetrying, startRetry] = useTransition();
   const initial = shouldReduceMotion ? false : 'hidden';
   const isDev = process.env.NODE_ENV !== 'production';
   const [probeResult, setProbeResult] = useState<{
@@ -281,6 +283,9 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
   const isBackendUnavailable = hasProbeResult && probeResult.unavailable;
   const isCheckingBackendAvailability = !isBackendUnavailable && !hasProbeResult;
   const copy = ERROR_COPY[getPathLocale(pathname)];
+  const handleRetry = useCallback(() => {
+    startRetry(() => retry());
+  }, [retry, startRetry]);
 
   // ── Logging — PII-safe en prod ────────────────────────────────────
   //
@@ -312,7 +317,11 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
       } catch (probeError) {
         if (isCancelled) return;
         if (isBackendUnavailableError(probeError)) {
-          notifyBackendUnavailable(getErrorCorrelationId(probeError) ?? null, homeHref, retry);
+          notifyBackendUnavailable(
+            getErrorCorrelationId(probeError) ?? null,
+            homeHref,
+            handleRetry,
+          );
           setProbeResult({ error, unavailable: true });
           console.warn(
             '[guc:ui] backend unavailable; recovery actions are available.',
@@ -330,7 +339,7 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
     return () => {
       isCancelled = true;
     };
-  }, [error, hasProbeResult, homeHref, isDev, retry]);
+  }, [error, handleRetry, hasProbeResult, homeHref, isDev]);
 
   if (isCheckingBackendAvailability || isBackendUnavailable) {
     return (
@@ -363,7 +372,7 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
     : (error.digest ?? 'unknown-error');
 
   return (
-    <div className="bg-background flex min-h-full flex-col items-center justify-center">
+    <div className="bg-background flex min-h-svh flex-col items-center justify-center">
       {/* ══════════════════════════════════════════════════════════════
        *  MAIN — contenu d'erreur animé
        * ══════════════════════════════════════════════════════════════ */}
@@ -377,16 +386,17 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
           variants={containerVariants}
           className="w-full max-w-lg space-y-8 text-center"
         >
-          {/* ── Icône XL rouge ───────────────────────────────────── */}
-          <motion.div variants={iconVariants} className="flex justify-center">
-            <div className="bg-destructive/10 border-destructive/20 flex size-20 items-center justify-center rounded-full border shadow-sm">
-              <HugeiconsIcon
-                icon={Alert02Icon}
-                className="text-destructive size-10"
-                strokeWidth={1.8}
-                aria-hidden="true"
-              />
-            </div>
+          {/* ── Illustration d’erreur ───────────────────────────── */}
+          <motion.div variants={illustrationVariants} className="flex justify-center">
+            <Image
+              src="/illustrations/error.png"
+              alt=""
+              width={1388}
+              height={980}
+              fetchPriority="high"
+              draggable={false}
+              className="h-auto max-h-48 w-full max-w-[16rem] select-none object-contain sm:max-h-56 sm:max-w-[18rem]"
+            />
           </motion.div>
 
           {/* ── Titre + description ──────────────────────────────── */}
@@ -401,13 +411,17 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
             <p className="text-muted-foreground text-sm leading-relaxed">
               {isDev ? copy.development : copy.production}
             </p>
+
+            <pre className="text-destructive overflow-x-auto whitespace-pre-wrap font-mono text-xs">
+              {error.message}
+            </pre>
           </motion.div>
 
           {/* ── Panneau détails — dev (full) ou prod (digest) ────── */}
           <motion.div variants={itemVariants} className="w-full">
             {isDev ? (
               // DEV : details collapsible avec message + stack + copy
-              <details className="border-border bg-muted/30 group w-full rounded-md border text-left">
+              <details className="group w-full rounded-md text-left">
                 <summary className="text-muted-foreground hover:text-foreground flex cursor-pointer items-center justify-between gap-2 px-4 py-3 text-sm font-medium transition-colors">
                   <span className="flex items-center gap-2">
                     <HugeiconsIcon
@@ -473,12 +487,13 @@ export default function LocaleError({ error, retry, homeHref = '/' }: LocaleErro
           >
             <button
               type="button"
-              onClick={retry}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring/20 focus-visible:border-ring inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium shadow-sm transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2"
+              onClick={handleRetry}
+              disabled={isRetrying}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring/20 focus-visible:border-ring inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium shadow-sm transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-60"
             >
               <HugeiconsIcon
                 icon={RefreshIcon}
-                className="size-4"
+                className={isRetrying ? 'size-4 motion-safe:animate-spin' : 'size-4'}
                 strokeWidth={2}
                 aria-hidden="true"
               />

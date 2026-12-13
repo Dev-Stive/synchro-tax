@@ -27,9 +27,11 @@ import {
   Image01Icon,
   Menu01Icon,
   RefreshIcon,
+  Search01Icon,
   Tag01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { keepPreviousData } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { RowSelectionState } from '@tanstack/react-table';
 
@@ -48,9 +50,11 @@ import { Input } from '@workspace/ui/components/input';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { Skeleton } from '@/components/common/skeleton';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
+import { useDebounce } from '@/hooks/use-debounce';
 import { CategoryCard } from '@/features/marketplace/categories/card';
 import {
   useAvailableCategories,
@@ -62,6 +66,7 @@ import {
   useUnselectGlobalCategory,
 } from '@/features/marketplace/hooks';
 import type {
+  CategoryParentFilterOption,
   CategoryRow,
   CategoriesListQuery,
   CategoryRowActions,
@@ -163,6 +168,7 @@ function hasSelectedCategoryAncestors(
  */
 export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
   const t = useTranslations('marketplace.categories');
+  const tablesT = useTranslations('tables');
   const router = useRouter();
   const { session } = useAuth();
   const isGlobal = scope === 'global';
@@ -176,6 +182,8 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
     );
   const [query, setQuery] = useState<CategoriesListQuery>({ limit: 50 });
   const [view, setView] = useState<CategoryView>('cards');
+  const [cardsSearch, setCardsSearch] = useState('');
+  const debouncedCardsSearch = useDebounce(cardsSearch, 350);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -184,8 +192,25 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
   const [isRemovingSelected, setIsRemovingSelected] = useState(false);
   const unselectCategory = useUnselectGlobalCategory();
 
-  const globalList = useGlobalCategories(query, { enabled: isGlobal });
-  const organizationList = useCategories(query, { enabled: isOrganization });
+  const listQuery = useMemo<CategoriesListQuery>(
+    () =>
+      view === 'cards'
+        ? ({
+            ...query,
+            search: debouncedCardsSearch || undefined,
+            cursor: undefined,
+          } as CategoriesListQuery)
+        : query,
+    [debouncedCardsSearch, query, view],
+  );
+  const globalList = useGlobalCategories(listQuery, {
+    enabled: isGlobal,
+    placeholderData: view === 'cards' ? keepPreviousData : undefined,
+  });
+  const organizationList = useCategories(listQuery, {
+    enabled: isOrganization,
+    placeholderData: view === 'cards' ? keepPreviousData : undefined,
+  });
   const globalTree = useGlobalCategoryTree(
     { includeInactive: 'true', maxDepth: 10 },
     { enabled: isGlobal },
@@ -197,17 +222,34 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
   const list = isGlobal ? globalList : organizationList;
   const tree = isGlobal ? globalTree : organizationTree;
   const data = list.data?.items ?? [];
-  const hasFilters = Boolean(query.search?.trim()) || query.isActive !== undefined;
+  const hasFilters =
+    Boolean(listQuery.search?.trim()) ||
+    query.isActive !== undefined ||
+    query.parentId !== undefined;
   const headerBadges = [
     {
       label: t(isGlobal ? 'page.globalBadge' : 'page.organizationBadge'),
       icon: isGlobal ? Tag01Icon : Image01Icon,
     },
-    ...(list.data
+    ...(view === 'table' && list.data
       ? [{ label: t('page.currentPageCount', { count: data.length }), icon: Tag01Icon }]
       : []),
   ];
   const treeIndex = useMemo(() => indexCategoryTree(tree.data?.items ?? []), [tree.data]);
+  const parentOptions = useMemo<CategoryParentFilterOption[]>(
+    () =>
+      [...treeIndex.categories.values()]
+        .filter((category) => (treeIndex.childrenCounts.get(category.id) ?? 0) > 0)
+        .map((category) => {
+          const ancestors = treeIndex.ancestors.get(category.id)?.slice(0, -1) ?? [];
+          return {
+            id: category.id,
+            label: [...ancestors, category.name].join(' / '),
+          };
+        })
+        .sort((left, right) => left.label.localeCompare(right.label)),
+    [treeIndex],
+  );
   const selectedIds = useMemo(
     () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
     [rowSelection],
@@ -322,60 +364,6 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
     }
   };
 
-  if (list.isPending || tree.isPending) {
-    return (
-      <PageContainer size="wide">
-        <RouteLoadingState
-          variant="centered"
-          label={t('page.loading')}
-          description={t('page.loadingDescription')}
-        />
-      </PageContainer>
-    );
-  }
-
-  if (list.isError) {
-    return (
-      <PageContainer size="wide">
-        <PageHeader
-          eyebrow={t('page.eyebrow')}
-          eyebrowIcon={Tag01Icon}
-          title={t('page.title')}
-          description={t(isGlobal ? 'page.globalDescription' : 'page.organizationDescription')}
-          badges={headerBadges}
-          actions={refreshButton}
-        />
-        <ErrorState
-          error={list.error}
-          onRetry={() => void list.refetch()}
-          isPending={list.isFetching}
-          retryLabel={t('actions.retry')}
-        />
-      </PageContainer>
-    );
-  }
-
-  if (tree.isError) {
-    return (
-      <PageContainer size="wide">
-        <PageHeader
-          eyebrow={t('page.eyebrow')}
-          eyebrowIcon={Tag01Icon}
-          title={t('page.title')}
-          description={t(isGlobal ? 'page.globalDescription' : 'page.organizationDescription')}
-          badges={headerBadges}
-          actions={refreshButton}
-        />
-        <ErrorState
-          error={tree.error}
-          onRetry={() => void tree.refetch()}
-          isPending={tree.isFetching}
-          retryLabel={t('actions.retry')}
-        />
-      </PageContainer>
-    );
-  }
-
   return (
     <PageContainer size="wide">
       <PageHeader
@@ -453,7 +441,10 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
                 className="h-9 min-w-10 px-2"
                 aria-pressed={view === 'cards'}
                 aria-label={t('actions.cardsView')}
-                onClick={() => setView('cards')}
+                onClick={() => {
+                  setCardsSearch(query.search ?? '');
+                  setView('cards');
+                }}
               >
                 <HugeiconsIcon icon={Image01Icon} className="size-4" aria-hidden />
               </Button>
@@ -463,7 +454,17 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
                 className="h-9 min-w-10 px-2"
                 aria-pressed={view === 'table'}
                 aria-label={t('actions.tableView')}
-                onClick={() => setView('table')}
+                onClick={() => {
+                  setQuery(
+                    (current) =>
+                      ({
+                        ...current,
+                        search: cardsSearch || undefined,
+                        cursor: undefined,
+                      }) as CategoriesListQuery,
+                  );
+                  setView('table');
+                }}
               >
                 <HugeiconsIcon icon={Menu01Icon} className="size-4" aria-hidden />
               </Button>
@@ -472,7 +473,86 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
         }
       />
 
-      {data.length === 0 ? (
+      {view === 'cards' && (
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full min-w-0 flex-1 sm:max-w-lg">
+            <HugeiconsIcon
+              icon={Search01Icon}
+              className="text-muted-foreground absolute left-1 top-1/2 size-4 -translate-y-1/2"
+              aria-hidden
+            />
+            <Input
+              value={cardsSearch}
+              onChange={(event) => setCardsSearch(event.target.value)}
+              placeholder={t('table.searchPlaceholder')}
+              aria-label={t('table.searchPlaceholder')}
+              className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pl-8 pr-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            />
+            {cardsSearch && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={tablesT('clearSearch')}
+                className="absolute right-0 top-1 h-8 w-8 rounded-full"
+                onClick={() => setCardsSearch('')}
+              >
+                <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden />
+              </Button>
+            )}
+          </div>
+          {!list.isPending && !list.isPlaceholderData && !list.isError && (
+            <p className="text-muted-foreground text-sm">
+              {t('page.currentPageCount', { count: data.length })}
+            </p>
+          )}
+        </div>
+      )}
+
+      {list.isError && (
+        <ErrorState
+          error={list.error}
+          onRetry={() => void list.refetch()}
+          isPending={list.isFetching}
+          retryLabel={t('actions.retry')}
+          variant="inline"
+        />
+      )}
+      {!list.isError && tree.isError && (
+        <ErrorState
+          error={tree.error}
+          onRetry={() => void tree.refetch()}
+          isPending={tree.isFetching}
+          retryLabel={t('actions.retry')}
+          variant="inline"
+        />
+      )}
+
+      {view === 'table' ? (
+        <CategoriesTable
+          data={data}
+          query={query}
+          nextCursor={list.data?.nextCursor}
+          isLoading={
+            !list.isError &&
+            (list.isPending || list.isFetching || (!tree.isError && tree.isPending))
+          }
+          onQueryChange={(nextQuery) => setQuery(nextQuery)}
+          actions={actions}
+          onRowClick={openCategory}
+          enableRowSelection={!isGlobal && selectionMode && !isRemovingSelected}
+          rowSelection={rowSelection}
+          onRowSelectionChange={handleRowSelectionChange}
+          columnConfig={{ showProductCount: !isGlobal }}
+          parentLookup={(id) => treeIndex.categories.get(id) ?? null}
+          parentOptions={parentOptions}
+          detailHref={detailHref}
+          emptyTitle={t('empty.title')}
+          emptyDescription={t('empty.filteredDescription')}
+        />
+      ) : list.isError ? null : isRefreshing ? (
+        <CategoryCardsSkeleton label={t('page.loading')} />
+      ) : data.length === 0 ? (
         <EmptyState
           icon={Tag01Icon}
           title={t('empty.title')}
@@ -496,8 +576,8 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
                 : () => setPickerOpen(true)
           }
         />
-      ) : view === 'cards' ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {data.map((category) => (
             <CategoryCard
               key={category.id}
@@ -518,23 +598,6 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
             />
           ))}
         </div>
-      ) : (
-        <CategoriesTable
-          data={data}
-          query={query}
-          nextCursor={list.data?.nextCursor}
-          isLoading={list.isFetching}
-          onQueryChange={(nextQuery) => setQuery(nextQuery)}
-          actions={actions}
-          enableRowSelection={!isGlobal && selectionMode && !isRemovingSelected}
-          rowSelection={rowSelection}
-          onRowSelectionChange={handleRowSelectionChange}
-          columnConfig={{ showProductCount: !isGlobal }}
-          parentLookup={(id) => treeIndex.categories.get(id) ?? null}
-          detailHref={detailHref}
-          emptyTitle={t('empty.title')}
-          emptyDescription={t('empty.filteredDescription')}
-        />
       )}
 
       {isOrganization && organizationId && canWriteOrganization && (
@@ -566,6 +629,51 @@ export function CategoriesList({ scope, organizationId }: CategoriesListProps) {
         </ConfirmDialog>
       )}
     </PageContainer>
+  );
+}
+
+/**
+ * Squelette de grille qui reprend la couverture et les rangées d'une carte
+ * de catégorie, au lieu de basculer vers des lignes de tableau pendant le
+ * rafraîchissement.
+ *
+ * @param label Annonce accessible du chargement en arrière-plan.
+ * @returns Une grille de cartes placeholder.
+ */
+function CategoryCardsSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      {Array.from({ length: 8 }, (_, index) => (
+        <article
+          key={index}
+          aria-hidden="true"
+          className="bg-card/20 border-border/70 overflow-hidden rounded-sm border shadow-sm"
+        >
+          <Skeleton className="aspect-video w-full rounded-none" />
+          <div className="space-y-2.5 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <Skeleton className="h-6 w-28 rounded-md" />
+              <Skeleton className="h-6 w-20 rounded-full" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-4/5" />
+            </div>
+            <div className="border-border/70 flex items-center justify-between gap-2 border-t pt-2.5">
+              <Skeleton className="size-8 rounded-sm" />
+              <div className="flex gap-2">
+                <Skeleton className="h-6 w-16 rounded-full" />
+              </div>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
   );
 }
 
@@ -835,7 +943,7 @@ function AvailableCategoryPicker({
               <ErrorState error={mutationError} retryable={false} variant="inline" />
             )}
             {available.isPending ? (
-              <RouteLoadingState
+              <LoadingState
                 variant="centered"
                 label={t('picker.loading')}
                 description={t('picker.loadingDescription')}

@@ -72,7 +72,6 @@ export function RolesTable({
   isOrganizationContext = false,
   showSystemFilter = true,
   onQueryChange,
-  onCreateClick,
   onUpdateRole,
   onViewDetails,
   onEdit,
@@ -237,8 +236,6 @@ export function RolesTable({
         columns={columns}
         data={data}
         className={className}
-        addButtonText={onCreateClick ? t('actions.create') : undefined}
-        onAddClick={onCreateClick}
         initialColumnVisibility={{ id: false }}
         emptyTitle={t('emptyTitle')}
         emptyDescription={t('emptyDescription')}

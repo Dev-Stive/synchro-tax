@@ -13,11 +13,11 @@
  *        remplacement **bulk et atomique** (voir JSDoc ci-dessous).
  *      - Les lectures sont des `listBy*` (bulk read).
  *
- * ⚠️ **`setPermissions` = DELETE + INSERT atomiques** — implémenté
- *    via une seule requête SQL à **CTE** (`WITH deleted AS (DELETE …)
- *    INSERT … RETURNING`). PostgreSQL exécute l'ensemble comme **une
- *    seule transaction** : si l'INSERT échoue (FK invalide sur un
- *    `permission_code`), le DELETE est **automatiquement annulé**.
+ * ⚠️ **`setPermissions` = remplacement atomique et sérialisé** —
+ *    exécuté dans une transaction qui verrouille le rôle, supprime les
+ *    permissions retirées, ajoute seulement les permissions manquantes,
+ *    puis relit l'ensemble obtenu. `ON CONFLICT DO NOTHING` protège
+ *    également contre une association préexistante/concurrente.
  *    Conséquences côté contrat :
  *      - **Idempotent** — renvoyer la même liste 2 fois produit le
  *        même état (les permissions sont un **set**, pas une liste
@@ -26,8 +26,8 @@
  *        intermédiaire « anciennes permissions supprimées, nouvelles
  *        pas encore insérées ».
  *      - **Concurrent-safe** — deux `setPermissions` simultanés sur
- *        le même rôle seront sérialisés par PostgreSQL (locks de
- *        ligne sur `roles` via FK). Le dernier à commiter gagne.
+ *        le même rôle sont sérialisés par un verrou explicite `FOR
+ *        UPDATE` sur la ligne du rôle. Le dernier à commiter gagne.
  *      - **Tableau vide accepté** — `setPermissions(roleId, [])`
  *        dépouille le rôle de toutes ses permissions (retour à
  *        « rôle coquille »).
@@ -58,7 +58,8 @@
  *    alphabétique sans re-trier).
  *
  * Dépend de :
- *   - `apps/api/src/database/sql-repository.ts` (`query`, `queryOne`, `execute`)
+ *   - `apps/api/src/database/sql-repository.ts` (`query`, `queryOne`,
+ *     `withTenant`)
  *   - `apps/api/src/database/tenant-context.ts` (`TenantContext`, `TenantContextRunner`)
  *
  * Ressources DB touchées : `role_permissions`.
@@ -68,7 +69,7 @@
  *   - `0011_row_level_security`
  */
 
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 
 import { SqlRepository } from '../../../database/sql-repository';
 import type { TenantContext } from '../../../database/tenant-context';
@@ -267,37 +268,39 @@ export class RolePermissionsRepository extends SqlRepository {
    * Remplace **atomiquement** la liste complète des permissions d'un
    * rôle.
    *
-   * **Contrat transactionnel** — implémenté via une seule requête
-   * SQL avec **CTE** :
+   * **Contrat transactionnel** — verrouille la ligne du rôle, puis
+   * réconcilie le jeu de permissions dans une même transaction :
    *
    * ```sql
-   * WITH deleted AS (
-   *   DELETE FROM role_permissions WHERE role_id = $1
-   * )
+   * SELECT id FROM roles WHERE id = $1 FOR UPDATE;
+   * DELETE FROM role_permissions
+   *  WHERE role_id = $1 AND permission_code <> ALL($2::text[]);
    * INSERT INTO role_permissions (role_id, permission_code)
-   * SELECT $1, unnest($2::text[])
-   * RETURNING permission_code
+   * SELECT $1, requested.permission_code
+   * FROM (SELECT DISTINCT unnest($2::text[]) AS permission_code) requested
+   * WHERE NOT EXISTS (...)
+   * ON CONFLICT (role_id, permission_code) DO NOTHING;
+   * SELECT permission_code FROM role_permissions WHERE role_id = $1;
    * ```
    *
-   * PostgreSQL exécute l'ensemble comme **une seule transaction** :
-   *   1. Le `DELETE` vide la table pour ce rôle (peu importe le
-   *      résultat — le CTE `deleted` est « jeté »).
-   *   2. Le `INSERT` réinsère les nouveaux codes en un seul
-   *      `unnest(...)`.
-   *   3. Si l'INSERT échoue (FK `permissions.code` invalide,
-   *      SQLSTATE 23503), **le DELETE est rollbacké** — l'état
-   *      d'origine est préservé intact.
-   *   4. Si l'INSERT réussit, les anciennes permissions sont
-   *      définitivement remplacées.
+   * Toutes les étapes partagent une transaction :
+   *   1. Le verrou du rôle sérialise les remplacements concurrents.
+   *   2. Le `DELETE` retire uniquement les permissions désélectionnées.
+   *   3. L'`INSERT` ajoute les codes distincts absents, sans réinsérer
+   *      les associations conservées.
+   *   4. `ON CONFLICT` rend l'ajout idempotent face à une association
+   *      déjà présente.
+   *   5. La lecture finale retourne l'état enregistré, pas seulement
+   *      les lignes qui viennent d'être insérées.
    *
    * **Côté consommateur** :
    *   - **Idempotent** — renvoyer la même liste 2 fois produit le
    *     même état (les permissions sont un **set**).
-   *   - **Atomique** — pas d'état intermédiaire visible.
+   *   - **Atomique** — pas d'état intermédiaire visible; une FK invalide
+   *     annule toutes les modifications de la transaction.
    *   - **Tableau vide accepté** — `setPermissions(roleId, [])`
    *     dépouille le rôle de toutes ses permissions (retour à
-   *     « rôle coquille »). Fonctionne via le même code path (le
-   *     CTE DELETE s'exécute, le CTE INSERT insère 0 lignes).
+   *     « rôle coquille »); les permissions retirées sont toutes supprimées.
    *   - **Retour = état après mutation** — la liste renvoyée est
    *     **triée alphabétiquement** (contrat stable pour le
    *     frontend, qui peut afficher sans re-trier).
@@ -312,9 +315,8 @@ export class RolePermissionsRepository extends SqlRepository {
    *     23503 → **400/409** via le filtre. Idem : Zod valide le
    *     format, la DB valide l'existence.
    *   - Conflit concurrent (2 `setPermissions` simultanés sur le
-   *     même rôle) → PostgreSQL sérialise via les locks de ligne
-   *     sur `roles` (FK implicite). Le dernier commit gagne,
-   *     l'autre est un no-op.
+   *     même rôle) → le verrou explicite sur `roles` les sérialise.
+   *     Chaque remplacement réconcilie l'état après obtention du verrou.
    *
    * **Anti-régression** : le repo **n'expose PAS** de méthode
    *   `create` / `update` / `delete` unitaire sur `role_permissions`.
@@ -329,35 +331,65 @@ export class RolePermissionsRepository extends SqlRepository {
    * @param roleId          UUID du rôle à modifier
    * @param permissionCodes Liste **complète** des codes à assigner
    *                        (remplace l'existant). Tableau vide =
-   *                        dépouiller le rôle. Aucun doublon attendu
-   *                        — le caller (service) déduplique avant
-   *                        (les doublons ne casseraient pas le SQL
-   *                        mais produiraient un `ON CONFLICT` non
-   *                        nécessaire — non géré ici).
-   * @returns Liste des codes **effectivement insérés**, triée
+   *                        dépouiller le rôle. Les doublons sont
+   *                        éliminés en SQL avant l'insertion.
+   * @returns Liste des codes **effectivement enregistrés**, triée
    *          alphabétiquement. Vide si `permissionCodes` était vide.
    *
    * @throws SQLSTATE 23503 (FK) si `roleId` ou un `permissionCode`
    *         est inconnu → filtre global → 400/409
+   * @throws ConflictException si l’état relu ne correspond pas à
+   *         l’ensemble demandé (RLS ou association non supprimée).
    */
   async setPermissions(
     ctx: TenantContext,
     roleId: string,
     permissionCodes: readonly string[],
   ): Promise<string[]> {
-    const rows = await this.query<{ permissionCode: string }>(
-      ctx,
-      `WITH deleted AS (
-         DELETE FROM role_permissions WHERE role_id = $1
-       )
-       INSERT INTO role_permissions (role_id, permission_code)
-       SELECT $1, unnest($2::text[])
-       RETURNING permission_code AS "permissionCode"`,
-      [roleId, permissionCodes],
-    );
-    // Tri côté application — `INSERT ... RETURNING` ne garantit pas
-    // l'ordre d'itération (ordre d'insertion non déterministe côté PG
-    // pour un INSERT ... SELECT unnest(...)).
-    return rows.map((r) => r.permissionCode).sort();
+    const rows = await this.withTenant(ctx, async (query) => {
+      await query.query('SELECT id FROM roles WHERE id = $1 FOR UPDATE', [
+        roleId,
+      ]);
+      await query.query(
+        `DELETE FROM role_permissions
+          WHERE role_id = $1
+            AND permission_code <> ALL($2::text[])`,
+        [roleId, permissionCodes],
+      );
+      await query.query(
+        `INSERT INTO role_permissions (role_id, permission_code)
+         SELECT $1, requested.permission_code
+           FROM (
+             SELECT DISTINCT unnest($2::text[]) AS permission_code
+           ) requested
+          WHERE NOT EXISTS (
+            SELECT 1
+              FROM role_permissions existing
+             WHERE existing.role_id = $1
+               AND existing.permission_code = requested.permission_code
+          )
+         ON CONFLICT (role_id, permission_code) DO NOTHING`,
+        [roleId, permissionCodes],
+      );
+      const { rows: current } = await query.query<{ permissionCode: string }>(
+        `SELECT permission_code AS "permissionCode"
+           FROM role_permissions
+          WHERE role_id = $1
+          ORDER BY permission_code ASC`,
+        [roleId],
+      );
+      return current;
+    });
+    const actualCodes = rows.map((row) => row.permissionCode);
+    const requestedCodes = [...new Set(permissionCodes)].sort();
+    if (
+      actualCodes.length !== requestedCodes.length ||
+      actualCodes.some((code, index) => code !== requestedCodes[index])
+    ) {
+      throw new ConflictException(
+        'The role permissions could not be synchronized with the requested set.',
+      );
+    }
+    return actualCodes;
   }
 }

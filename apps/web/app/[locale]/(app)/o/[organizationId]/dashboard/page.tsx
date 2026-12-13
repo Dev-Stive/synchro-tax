@@ -48,7 +48,7 @@ import {
 } from '@/components/dashboard/skeleton';
 import { requireOrganization } from '@/lib/auth/session';
 import { PERMISSION } from '@/lib/constants/permissions';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DashboardPage({
   params,
@@ -56,7 +56,7 @@ export default async function DashboardPage({
   params: Promise<{ locale: string; organizationId: string }>;
 }) {
   const { locale, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoDashboard organizationId={organizationId} />;
   }
 

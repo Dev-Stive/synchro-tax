@@ -21,8 +21,8 @@
  *
  *   3. **`scheduleRefresh(expiresAt)`** — programme un refresh
  *      proactif à ~80 % du TTL (`expiresAt - 20 %`), avant
- *      expiration. Appelé par le layout `(app)/layout.tsx` dans un
- *      `useEffect` qui watch `session.expiresAt`.
+ *      expiration. Après une rotation, l'échéance du prochain timer
+ *      vient directement de la réponse du backend.
  *
  * ⚠️ **Pourquoi un refresh proactif** — le TTL serveur reste limité
  *    (`SESSION_TTL_SECONDS`, 24h par défaut). Le cookie est conservé
@@ -70,17 +70,18 @@
  *
  * ⚠️ **`Promise<void>` retourné par `performRefresh()`** — pas besoin
  *    d'attendre le résultat côté appelant (fire-and-forget intentionnel).
- *    Le timer gère le prochain cycle via `scheduleRefresh()`.
+ *    Le succès programme le prochain cycle depuis le nouvel `expiresAt`
+ *    reçu; les erreurs transitoires programment une nouvelle tentative.
  *
  * ⚠️ **Pas de retry sur `transient-error`** — le prochain `setTimeout`
  *    (via `scheduleRefresh`) réessaiera au cycle suivant. Ajouter un
  *    retry immédiat créerait une boucle si le backend est down
  *    pendant plusieurs minutes. Log warn + laisser le schedule gérer.
  *
- * ⚠️ **`ErrorCode.AUTH_SESSION_REQUIRED`** — code retourné par le
- *    backend pour 401 sur `/v1/auth/refresh` quand le cookie est
- *    absent/expiré/révoqué. À ajouter dans `@/lib/api/errors` si
- *    absent.
+ * ⚠️ **401 sur `/api/auth/refresh`** — toute réponse 401 est terminale
+ *    pour ce refresh. `SessionGuard` peut renvoyer un 401 générique sans
+ *    `ErrorCode.AUTH_SESSION_REQUIRED`; le statut HTTP reste l'indicateur
+ *    fiable que la session doit être abandonnée.
  *
  * Dépend de :
  *   - `@tanstack/react-query` (`useQueryClient`)
@@ -160,7 +161,7 @@ const REFRESH_RATIO = 0.8;
  *    pas de travail à faire ici.
  */
 type RefreshOutcome =
-  | { kind: 'success' }
+  | { kind: 'success'; expiresAt: string }
   | { kind: 'skipped'; reason: 'another-tab-refreshing' }
   | { kind: 'session-dead' }
   | { kind: 'transient-error'; error: unknown };
@@ -229,19 +230,27 @@ function broadcast(message: BroadcastMessage): void {
   }
 }
 
+export function broadcastSessionRefreshed(): void {
+  broadcast({ type: 'refreshed', at: Date.now() });
+}
+
+export function broadcastSessionDead(): void {
+  broadcast({ type: 'session-dead', at: Date.now() });
+}
+
 /**
  * Exécute `authApi.refresh()` et normalise le résultat.
  */
 async function runRefresh(): Promise<RefreshOutcome> {
   try {
-    await authApi.refresh();
-    return { kind: 'success' };
+    const response = await authApi.refresh();
+    return { kind: 'success', expiresAt: response.session.expiresAt };
   } catch (raw) {
     const err = toApiError(raw);
     const code = getErrorCode(err);
 
-    // 401 — session morte (expirée, révoquée, ou token invalide).
-    if (code === ErrorCode.AUTH_SESSION_REQUIRED) {
+    // 401 — session morte, même si le filtre backend n'ajoute pas de code.
+    if (err.status === 401 || code === ErrorCode.AUTH_SESSION_REQUIRED) {
       return { kind: 'session-dead' };
     }
 
@@ -372,6 +381,13 @@ export function useRefresh(): UseRefreshResult {
     switch (outcome.kind) {
       // ── 1. Succès — cache invalide + broadcast ─────────────────────
       case 'success': {
+        expiresAtRef.current = outcome.expiresAt;
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(
+          () => void performRefreshRef.current(),
+          computeRefreshDelay(outcome.expiresAt),
+        );
+
         // ⚠️ **Invalidation défensive** — le profil ne devrait pas
         //    changer après refresh, mais safe si le backend met à
         //    jour `lastSeenAt` / `lastLoginAt`.
@@ -382,7 +398,7 @@ export function useRefresh(): UseRefreshResult {
         router.refresh();
 
         // Notifie les autres onglets (no-op pour eux — cookie partagé).
-        broadcast({ type: 'refreshed', at: Date.now() });
+        broadcastSessionRefreshed();
         break;
       }
 
@@ -395,7 +411,7 @@ export function useRefresh(): UseRefreshResult {
         if (timerRef.current) clearTimeout(timerRef.current);
         router.push('/login');
         router.refresh();
-        broadcast({ type: 'session-dead', at: Date.now() });
+        broadcastSessionDead();
         break;
       }
 

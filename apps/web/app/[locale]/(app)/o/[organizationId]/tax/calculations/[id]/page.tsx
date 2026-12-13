@@ -2,7 +2,7 @@
  * Rôle : Page détail de `tax_calculations`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
  *
  * Dépend de :
- *   - apps/web/features/tax/tax-calculations/api.ts
+ *   - apps/web/features/tax/api/index.ts
  *   - apps/web/components/common/audit-timeline.tsx
  *
  * Ressources DB touchées : tax_calculations

@@ -22,7 +22,7 @@
  *    | `WebhookDeliveryCron` | `IntegrationsModule` | ✅ actif |
  *    | `PaymentReconcilerCron` | `PaymentsModule` ❌ | ⏸️ commenté |
  *    | `NotificationDispatcherCron` | `NotificationsModule` ❌ | ⏸️ commenté |
- *    | `ObligationGeneratorCron` | `ComplianceModule` ❌ | ⏸️ commenté |
+ *    | `ObligationGeneratorCron` | `TaxModule` | ✅ actif |
  *
  *    Les crons `⏸️` sont enregistrés **mais commentés** — les décommenter
  *    au fur et à mesure que leurs modules de dépendance sont activés
@@ -62,16 +62,15 @@ import { ScheduleModule } from '@nestjs/schedule';
 
 import { IntegrationsModule } from '../features/integrations/integrations.module.js';
 import { ReferenceModule } from '../features/reference/reference.module.js';
+import { TaxModule } from '../features/tax/tax.module.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // IMPORTS DES CRONS (tous les fichiers existent)
 // ════════════════════════════════════════════════════════════════════════════
 import { AuditChainVerifierCron } from './audit-chain-verifier.cron.js';
 import { ExpiryPurgerCron } from './expiry-purger.cron.js';
-import { NotificationDispatcherCron } from './notification-dispatcher.cron.js';
 import { ObligationGeneratorCron } from './obligation-generator.cron.js';
 import { OutboxPublisherCron } from './outbox-publisher.cron.js';
-import { PaymentReconcilerCron } from './payment-reconciler.cron.js';
 import { SyncExchangeRatesCron } from './sync-exchange-rates.cron.js';
 import { WebhookDeliveryCron } from './webhook-delivery.cron.js';
 
@@ -82,7 +81,6 @@ import { WebhookDeliveryCron } from './webhook-delivery.cron.js';
 //
 // import { PaymentsModule } from '../features/payments/payments.module.js';
 // import { NotificationsModule } from '../features/notifications/notifications.module.js';
-// import { ComplianceModule } from '../features/compliance/compliance.module.js';
 
 /**
  * Module agrégateur des crons.
@@ -101,11 +99,11 @@ import { WebhookDeliveryCron } from './webhook-delivery.cron.js';
     // ══════════════════════════════════════════════════════════════════════
     ReferenceModule, // ← SyncExchangeRatesUseCase
     IntegrationsModule, // ← RouteExecutor + webhooks outbox
+    TaxModule, // ← GenerateObligationsUseCase
 
     // ⏸️ À activer avec les crons correspondants :
     // PaymentsModule,
     // NotificationsModule,
-    // ComplianceModule,
   ],
 
   providers: [
@@ -166,14 +164,10 @@ import { WebhookDeliveryCron } from './webhook-delivery.cron.js';
     // NotificationDispatcherCron,
 
     /**
-     * Génération des obligations fiscales / réglementaires (déclarations
-     * périodiques). Dépend de `ComplianceModule` / `TaxModule`.
-     *
-     * ⏸️ **Activation** : décommenter `ComplianceModule` dans `imports`,
-     *    PUIS ce provider.
-     *    Nécessite `GenerateObligationsUseCase`.
+     * Génération quotidienne des obligations fiscales périodiques. Le
+     * provider est actif car `TaxModule` exporte le workflow dédié.
      */
-    // ObligationGeneratorCron,
+    ObligationGeneratorCron,
   ],
 })
 export class CronModule {}

@@ -32,7 +32,7 @@
  * `admin.accessControl.rolePermissions`.
  *
  * **Dépend de** : React, `next-intl`, Hugeicons, `Badge`, `Button`,
- * `ConfirmDialog`, `DateDisplay`, `ErrorState`, `RouteLoadingState`,
+ * `ConfirmDialog`, `DateDisplay`, `ErrorState`, `LoadingState`,
  * `ResourceDetailsProps`, la navigation localisée, `adminPaths` et les
  * hooks Roles/Permissions.
  *
@@ -62,7 +62,7 @@ import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { Can } from '@/components/common/permission-gate';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ReferenceLink } from '@/components/tables/factory';
 import { Link, usePathname } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
@@ -193,11 +193,7 @@ export function RolesDetails({ id, onClose, onEdit }: ResourceDetailsProps) {
     !permissionCatalog.data
   ) {
     return (
-      <RouteLoadingState
-        variant="centered"
-        label={t('loading')}
-        description={t('loadingDescription')}
-      />
+      <LoadingState variant="centered" label={t('loading')} description={t('loadingDescription')} />
     );
   }
 

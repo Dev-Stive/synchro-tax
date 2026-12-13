@@ -205,6 +205,8 @@ export const meKeys = {
   organizations: () => ['me', 'organizations'] as const,
   /** Permissions globales de plateforme (`/v1/me/platform-permissions`). */
   platformPermissions: () => ['me', 'platform-permissions'] as const,
+  /** Périmètre fiscal actif de la session (`/v1/me/tax-scope`). */
+  taxScope: () => ['me', 'tax-scope'] as const,
 
   /**
    * Permissions effectives pour une org (`/v1/me/permissions?organizationId=X`).
@@ -243,12 +245,16 @@ export const accessControlKeys = {
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
-// ACCOUNTING — trésorerie, plans et partie double
+// ACCOUNTING — trésorerie, plans comptables et partie double Ledger
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Clés TanStack Query de la feature **accounting** — toutes les
- * ressources comptables org-scoped + catégories plateforme.
+ * Clés TanStack Query des ressources **accounting et Ledger**.
+ *
+ * Les référentiels plateforme et les données de l'organisation sont
+ * distingués dès que leurs routes ou leur cycle de vie diffèrent. Les clés
+ * spécialisées restent sous la racine de leur ressource afin qu'une
+ * invalidation `all()` englobe aussi les caches dérivés.
  */
 export const accountingKeys = {
   all: ['accounting'] as const,
@@ -281,16 +287,74 @@ export const accountingKeys = {
   /** Catégories système + org — **plateforme** (admin plateforme). */
   platformCategories: resource('accounting', 'platform-categories'),
 
-  /** Plans comptables système gérés par l’administration plateforme. */
+  /** Plans comptables versionnés gérés par l’administration plateforme. */
   accountPlans: resource('accounting', 'account-plans'),
 
-  /** Journaux et comptes du grand livre. */
+  /**
+   * Catalogue de plans validés, consulté avant qu'une organisation existe.
+   *
+   * Le pays fait partie de la clé : deux parcours d'onboarding qui ont choisi
+   * des pays différents ne doivent jamais partager leur catalogue.
+   */
+  selectableAccountPlans: {
+    all: () => ['accounting', 'selectable-account-plans'] as const,
+    country: (countryCode: string) =>
+      ['accounting', 'selectable-account-plans', countryCode] as const,
+  },
+
+  /**
+   * Plans validés disponibles dans l'organisation active (`GET .../plans`).
+   */
+  organizationAccountPlans: resource('accounting', 'organization-account-plans'),
+
+  /**
+   * Plan actuellement affecté à l'organisation active (`GET .../plans/current`).
+   * `current()` est le cache singleton; `all()` reste son préfixe d'invalidation.
+   */
+  organizationAccountPlan: {
+    ...resource('accounting', 'organization-account-plan'),
+    current: () => ['accounting', 'organization-account-plan', 'current'] as const,
+  },
+
+  /** Journaux organisationnels et caches de leurs détails. */
   journals: resource('accounting', 'journals'),
-  journalEntries: resource('accounting', 'journal-entries'),
-  journalLines: resource('accounting', 'journal-lines'),
+
+  /**
+   * Écritures de journal et balance générale.
+   *
+   * Le cache de balance est rangé sous la racine des écritures : un posting
+   * ou une extourne invalide donc en une fois listes, détails et agrégats.
+   */
+  journalEntries: {
+    ...resource('accounting', 'journal-entries'),
+    trialBalance: (params: QueryParams = {}) =>
+      ['accounting', 'journal-entries', 'trial-balance', params] as const,
+  },
+
+  /**
+   * Lignes immuables du grand livre.
+   *
+   * `forEntry` inclut l'UUID du parent dans la clé, même si les filtres de
+   * pagination sont identiques, pour isoler les pages imbriquées.
+   */
+  journalLines: {
+    ...resource('accounting', 'journal-lines'),
+    forEntry: (entryId: string, params: QueryParams = {}) =>
+      ['accounting', 'journal-lines', 'entry', entryId, params] as const,
+  },
+
+  /** Comptes globaux de plans — administration plateforme uniquement. */
+  platformLedgerAccounts: resource('accounting', 'platform-ledger-accounts'),
+
+  /** Comptes visibles/modifiables dans le plan de l'organisation courante. */
   ledgerAccounts: resource('accounting', 'ledger-accounts'),
 
-  /** Liens de catégories comptables vers les comptes du grand livre. */
+  /**
+   * Correspondances organisationnelles catégories → comptes du grand livre.
+   *
+   * Ce n'est pas une ressource plateforme : chaque organisation possède ses
+   * propres liens pour les mêmes catégories système.
+   */
   categoryAccounts: resource('accounting', 'category-accounts'),
 } as const;
 
@@ -319,6 +383,14 @@ export const platformOrganizationsKeys = {
   roles: resource('platform', 'organizations', 'roles'),
   invitations: resource('platform', 'organizations', 'invitations'),
   fiscalYears: resource('platform', 'organizations', 'fiscal-years'),
+  authorities: {
+    all: (organizationId: string) =>
+      ['platform', 'organizations', 'authorities', organizationId] as const,
+    list: (organizationId: string) =>
+      ['platform', 'organizations', 'authorities', organizationId, 'list'] as const,
+    detail: (organizationId: string, authorityId: string) =>
+      ['platform', 'organizations', 'authorities', organizationId, 'detail', authorityId] as const,
+  },
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -507,8 +579,17 @@ export const notificationsKeys = {
 /** Clés pour **organizations** (CRUD org, membres, invitations). */
 export const organizationsKeys = {
   all: ['organizations'] as const,
+  organizationDetail: (organizationId: string) =>
+    ['organizations', 'detail', organizationId] as const,
   organizations: resource('organizations', 'organizations'),
   identifiers: resource('organizations', 'identifiers'),
+  authorities: {
+    all: (organizationId: string) => ['organizations', 'authorities', organizationId] as const,
+    list: (organizationId: string) =>
+      ['organizations', 'authorities', organizationId, 'list'] as const,
+    detail: (organizationId: string, organizationAuthorityId: string) =>
+      ['organizations', 'authorities', organizationId, 'detail', organizationAuthorityId] as const,
+  },
   memberships: resource('organizations', 'memberships'),
   invitations: resource('organizations', 'invitations'),
   verifications: resource('organizations', 'verifications'),
@@ -627,17 +708,138 @@ export const taxKeys = {
   all: ['tax'] as const,
   taxRates: resource('tax', 'tax-rates'),
   taxReturns: resource('tax', 'tax-returns'),
+  obligationTypes: {
+    all: () => ['tax', 'obligation-types'] as const,
+    list: (query: QueryParams = {}) => ['tax', 'obligation-types', 'list', query] as const,
+    detail: (id: string) => ['tax', 'obligation-types', 'detail', id] as const,
+    organizationList: (organizationId: string, query: QueryParams = {}) =>
+      ['tax', 'obligation-types', 'organization', organizationId, 'list', query] as const,
+    organizationDetail: (organizationId: string, id: string) =>
+      ['tax', 'obligation-types', 'organization', organizationId, 'detail', id] as const,
+  },
+  regimes: {
+    all: () => ['tax', 'regimes'] as const,
+    list: (query: QueryParams = {}) => ['tax', 'regimes', 'platform', 'list', query] as const,
+    detail: (id: string) => ['tax', 'regimes', 'platform', 'detail', id] as const,
+    organizationList: (organizationId: string, query: QueryParams = {}) =>
+      ['tax', 'regimes', 'organization', organizationId, 'list', query] as const,
+    organizationDetail: (organizationId: string, id: string) =>
+      ['tax', 'regimes', 'organization', organizationId, 'detail', id] as const,
+    options: (query: QueryParams = {}) => ['tax', 'regimes', 'options', query] as const,
+  },
+  regimeAssignments: {
+    all: () => ['tax', 'regime-assignments'] as const,
+    list: (organizationId: string, query: QueryParams = {}) =>
+      ['tax', 'regime-assignments', organizationId, 'list', query] as const,
+    detail: (organizationId: string, id: string) =>
+      ['tax', 'regime-assignments', organizationId, 'detail', id] as const,
+  },
+  ruleSets: resource('tax', 'rule-sets'),
+  rules: resource('tax', 'rules'),
+  ruleTestCases: {
+    ...resource('tax', 'rule-test-cases'),
+    preview: (ruleId: string, inputs: QueryParams) =>
+      ['tax', 'rule-test-cases', 'preview', ruleId, inputs] as const,
+  },
+  obligations: {
+    all: () => ['tax', 'obligations'] as const,
+    organizationList: (organizationId: string, query: QueryParams = {}) =>
+      ['tax', 'obligations', 'organization', organizationId, 'list', query] as const,
+    organizationDetail: (organizationId: string, id: string) =>
+      ['tax', 'obligations', 'organization', organizationId, 'detail', id] as const,
+    platformList: (query: QueryParams = {}) =>
+      ['tax', 'obligations', 'platform', 'list', query] as const,
+    platformDetail: (id: string, query: QueryParams = {}) =>
+      ['tax', 'obligations', 'platform', 'detail', id, query] as const,
+  },
+  calculations: {
+    all: () => ['tax', 'calculations'] as const,
+    list: (organizationId: string, query: QueryParams = {}) =>
+      ['tax', 'calculations', organizationId, 'list', query] as const,
+    detail: (organizationId: string, id: string) =>
+      ['tax', 'calculations', organizationId, 'detail', id] as const,
+  },
+  calculationEntries: {
+    all: () => ['tax', 'calculation-entries'] as const,
+    list: (organizationId: string, calculationId: string, query: QueryParams = {}) =>
+      ['tax', 'calculation-entries', organizationId, calculationId, 'list', query] as const,
+    detail: (organizationId: string, calculationId: string, accountingEntryId: string) =>
+      [
+        'tax',
+        'calculation-entries',
+        organizationId,
+        calculationId,
+        'detail',
+        accountingEntryId,
+      ] as const,
+  },
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
-// TREASURY — comptes bancaires, transactions
+// TREASURY — comptes financiers, mouvements et imports
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Clés pour **treasury** (comptes bancaires, transactions). */
+/**
+ * Clés TanStack Query des ressources **Treasury** de l'organisation active.
+ *
+ * Les détails, listes paginées, soldes et ressources d'import ont des
+ * préfixes distincts. Les sous-clés restent sous leur ressource afin qu'une
+ * invalidation `all()` englobe ses listes, détails et agrégats dérivés.
+ *
+ * Les paramètres complets de chaque liste sont inclus dans la clé. Pour une
+ * query paginée classique, un changement de curseur sélectionne donc une
+ * entrée de cache distincte; les mutations invalidant la racine rafraîchissent
+ * toutes les pages déjà consultées.
+ */
+const treasuryAccountResourceKeys = {
+  ...resource('treasury', 'accounts'),
+  /** Page de soldes filtrée, distincte de la liste de comptes standard. */
+  balances: (params: QueryParams = {}) => ['treasury', 'accounts', 'balances', params] as const,
+} as const;
+
+const treasuryTransactionResourceKeys = resource('treasury', 'transactions');
+
 export const treasuryKeys = {
+  /** Racine Treasury — invalide tous les caches de la feature. */
   all: ['treasury'] as const,
-  accounts: resource('treasury', 'accounts'),
-  transactions: resource('treasury', 'transactions'),
+
+  /**
+   * Comptes financiers, détails et soldes affichés sur leurs projections.
+   *
+   * `balances(params)` partage le préfixe `accounts`, car toute mutation de
+   * compte ou de mouvement peut modifier les montants présentés.
+   */
+  accounts: treasuryAccountResourceKeys,
+
+  /** Alias métier explicite de `accounts`, conservant le préfixe historique. */
+  financialAccounts: treasuryAccountResourceKeys,
+
+  /**
+   * Mouvements et caches de leur détail.
+   *
+   * Une mutation de rapprochement invalide cette ressource ainsi que les
+   * comptes, car les soldes et compteurs non rapprochés peuvent changer.
+   */
+  transactions: treasuryTransactionResourceKeys,
+
+  /** Alias métier explicite de `transactions`, sans rupture du préfixe existant. */
+  accountTransactions: treasuryTransactionResourceKeys,
+
+  /** Lots d'import, filtres d'état et détails de traitement. */
+  importBatches: resource('treasury', 'import-batches'),
+
+  /**
+   * Lignes d'import immuables consultables par lot ou par identifiant bigint.
+   *
+   * Le parent fait partie de la clé de liste; deux lots ne partagent jamais
+   * une page même lorsque les filtres et curseurs sont identiques.
+   */
+  importRows: {
+    ...resource('treasury', 'import-rows'),
+    /** Liste d'un lot déterminé, avec ses filtres et son curseur. */
+    forBatch: (batchId: string, params: QueryParams = {}) =>
+      ['treasury', 'import-rows', 'batch', batchId, params] as const,
+  },
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════

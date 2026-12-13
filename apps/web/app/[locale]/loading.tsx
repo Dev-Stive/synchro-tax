@@ -25,7 +25,7 @@
  * Migrations d'origine : aucune (composant UI pur).
  */
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 /**
  * Loading global — affiché pendant le chargement du segment `[locale]`.
@@ -40,7 +40,7 @@ import { RouteLoadingState } from '@/components/layout/route-loading-state';
 export default function LocaleLoading() {
   return (
     <div className="bg-background flex min-h-svh flex-col">
-      <RouteLoadingState variant="full-page" className="flex-1" />
+      <LoadingState variant="full-page" className="flex-1" />
     </div>
   );
 }

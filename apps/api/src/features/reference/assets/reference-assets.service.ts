@@ -38,9 +38,11 @@ import { Readable } from 'node:stream';
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import {
   GUC_COUNTRY_ASSETS_BUCKET,
+  GUC_IDENTIFIER_SCHEME_ASSETS_BUCKET,
   GUC_LOCALE_ASSETS_BUCKET,
   GUC_PRODUCT_CATEGORY_ASSETS_BUCKET,
   GUC_TAX_AUTHORITY_ASSETS_BUCKET,
+  GUC_TAX_OBLIGATION_TYPE_ASSETS_BUCKET,
   StorageService,
   type PublicAssetBucket,
 } from '../../../supabase/storage.service';
@@ -50,6 +52,8 @@ export const REFERENCE_ASSET_RESOURCES = [
   'countries',
   'locales',
   'tax-authorities',
+  'identifier-schemes',
+  'tax-obligation-types',
   'product-categories',
 ] as const;
 
@@ -119,6 +123,8 @@ const BUCKET_BY_RESOURCE: Record<ReferenceAssetResource, PublicAssetBucket> = {
   countries: GUC_COUNTRY_ASSETS_BUCKET,
   locales: GUC_LOCALE_ASSETS_BUCKET,
   'tax-authorities': GUC_TAX_AUTHORITY_ASSETS_BUCKET,
+  'identifier-schemes': GUC_IDENTIFIER_SCHEME_ASSETS_BUCKET,
+  'tax-obligation-types': GUC_TAX_OBLIGATION_TYPE_ASSETS_BUCKET,
   'product-categories': GUC_PRODUCT_CATEGORY_ASSETS_BUCKET,
 };
 
@@ -130,6 +136,8 @@ export function parseReferenceAssetResource(
     case 'countries':
     case 'locales':
     case 'tax-authorities':
+    case 'identifier-schemes':
+    case 'tax-obligation-types':
     case 'product-categories':
       return value;
     default:

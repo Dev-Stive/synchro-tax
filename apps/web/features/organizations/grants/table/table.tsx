@@ -70,7 +70,6 @@ function isOrganizationGrantStatus(value: string | undefined): value is Organiza
  */
 export function OrganizationGrantsTable(props: OrganizationGrantsTableProps): React.JSX.Element {
   const {
-    organizationId,
     data,
     query,
     nextCursor,
@@ -254,10 +253,6 @@ export function OrganizationGrantsTable(props: OrganizationGrantsTableProps): Re
       onFiltersChange={handleFiltersChange}
       onResetFilters={handleResetFilters}
       disableLocalFilters
-      onAddClick={props.scope === 'organization' ? props.onCreateClick : undefined}
-      addButtonText={
-        props.scope === 'organization' && props.onCreateClick ? t('form.create') : undefined
-      }
     />
   );
 }

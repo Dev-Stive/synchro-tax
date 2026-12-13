@@ -148,10 +148,11 @@ export interface UrlInputProps {
   value: string;
 
   /**
-   * Callback de changement — reçoit la valeur BRUTE (non normalisée).
+   * Callback de changement — reçoit la saisie convertie en minuscules,
+   * sans ajout automatique du préfixe `https://`.
    *
    * ⚠️ **Le parent normalise** — la valeur passée à `onChange` n'est
-   *    pas préfixée automatiquement par `https://`. C'est le rôle du
+   *    n'est pas préfixée automatiquement par `https://`. C'est le rôle du
    *    Zod schema parent de faire `value.startsWith('http') ? value :
    *    'https://' + value` avant persistance.
    *
@@ -418,7 +419,7 @@ export function UrlInput({
         //    blocage HTML natif sur `guc.cm` (sans scheme).
         type="text"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value.toLowerCase())}
         placeholder={placeholder}
         autoComplete={autoComplete}
         // Empêche la correction orthographique (mobile + desktop) de

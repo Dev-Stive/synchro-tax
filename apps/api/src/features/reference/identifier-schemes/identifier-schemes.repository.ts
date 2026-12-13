@@ -84,6 +84,15 @@ export interface IdentifierSchemesRow {
   code: string;
   /** Code pays ISO 3166-1 alpha-2 (`null` = schéma global). */
   countryCode: string | null;
+  authorityId: string | null;
+  logoUrl: string | null;
+  authority: {
+    id: string;
+    code: string;
+    name: string;
+    countryCode: string;
+    logoUrl: string | null;
+  } | null;
   kind: IdentifierSchemeKind;
   label: string;
   /** Exemple fictif de valeur (null si aucun exemple n'est renseigné). */
@@ -102,14 +111,28 @@ export interface IdentifierSchemesRow {
  * accident.
  */
 const SELECT_COLUMNS = `
-  code,
-  country_code     AS "countryCode",
-  kind,
-  label,
-  example_value    AS "exampleValue",
-  format_regex     AS "formatRegex",
-  format_confirmed AS "formatConfirmed",
-  is_enabled       AS "isEnabled"
+  s.code,
+  s.country_code     AS "countryCode",
+  s.authority_id     AS "authorityId",
+  s.logo_url         AS "logoUrl",
+  CASE WHEN a.id IS NULL THEN NULL ELSE json_build_object(
+    'id', a.id,
+    'code', a.code,
+    'name', a.name,
+    'countryCode', a.country_code,
+    'logoUrl', a.logo_url
+  ) END AS authority,
+  s.kind,
+  s.label,
+  s.example_value    AS "exampleValue",
+  s.format_regex     AS "formatRegex",
+  s.format_confirmed AS "formatConfirmed",
+  s.is_enabled       AS "isEnabled"
+`;
+
+const AUTHORITY_JOIN = `
+  FROM identifier_schemes s
+  LEFT JOIN tax_authorities a ON a.id = s.authority_id
 `;
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -149,7 +172,7 @@ export class IdentifierSchemesRepository extends SqlRepository {
   ): Promise<IdentifierSchemesRow | null> {
     return this.queryOne<IdentifierSchemesRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS} FROM identifier_schemes WHERE code = $1`,
+      `SELECT ${SELECT_COLUMNS} ${AUTHORITY_JOIN} WHERE s.code = $1`,
       [code],
     );
   }
@@ -186,24 +209,24 @@ export class IdentifierSchemesRepository extends SqlRepository {
     };
 
     if (query.countryCode) {
-      where.push(`country_code = ${addParam(query.countryCode)}`);
+      where.push(`s.country_code = ${addParam(query.countryCode)}`);
     }
     if (query.kind) {
-      where.push(`kind = ${addParam(query.kind)}`);
+      where.push(`s.kind = ${addParam(query.kind)}`);
     }
     if (query.isEnabled !== undefined) {
-      where.push(`is_enabled = ${addParam(query.isEnabled)}`);
+      where.push(`s.is_enabled = ${addParam(query.isEnabled)}`);
     }
 
     if (query.q) {
       const term = `%${query.q}%`;
       const qParam = addParam(term);
-      where.push(`(label ILIKE ${qParam} OR code ILIKE ${qParam})`);
+      where.push(`(s.label ILIKE ${qParam} OR s.code ILIKE ${qParam})`);
     }
 
     // Curseur keyset : WHERE code > $cursor
     if (query.cursor) {
-      where.push(`code > ${addParam(query.cursor)}`);
+      where.push(`s.code > ${addParam(query.cursor)}`);
     }
 
     const limitParam = addParam(query.limit + 1); // +1 pour détecter next
@@ -212,9 +235,9 @@ export class IdentifierSchemesRepository extends SqlRepository {
     const rows = await this.query<IdentifierSchemesRow>(
       ctx,
       `SELECT ${SELECT_COLUMNS}
-         FROM identifier_schemes
+         ${AUTHORITY_JOIN}
          ${whereSql}
-         ORDER BY code ASC
+         ORDER BY s.code ASC
          LIMIT ${limitParam}`,
       params,
     );
@@ -249,9 +272,9 @@ export class IdentifierSchemesRepository extends SqlRepository {
     return this.query<IdentifierSchemesRow>(
       ctx,
       `SELECT ${SELECT_COLUMNS}
-         FROM identifier_schemes
-        WHERE country_code = $1
-        ORDER BY code ASC`,
+         ${AUTHORITY_JOIN}
+        WHERE s.country_code = $1
+        ORDER BY s.code ASC`,
       [countryCode],
     );
   }
@@ -292,11 +315,16 @@ export class IdentifierSchemesRepository extends SqlRepository {
   ): Promise<IdentifierSchemesRow> {
     const row = await this.queryOne<IdentifierSchemesRow>(
       ctx,
-      `INSERT INTO identifier_schemes (
+      `WITH inserted AS (
+       INSERT INTO identifier_schemes (
          code, country_code, kind, label, example_value, format_regex,
-         format_confirmed, is_enabled
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING ${SELECT_COLUMNS}`,
+         format_confirmed, is_enabled, authority_id, logo_url
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING code
+       )
+       SELECT ${SELECT_COLUMNS}
+         ${AUTHORITY_JOIN}
+         JOIN inserted i ON i.code = s.code`,
       [
         input.code,
         input.countryCode ?? null,
@@ -306,6 +334,8 @@ export class IdentifierSchemesRepository extends SqlRepository {
         input.formatRegex ?? null,
         input.formatConfirmed,
         input.isEnabled,
+        input.authorityId ?? null,
+        input.logoUrl ?? null,
       ],
     );
     if (!row) throw new Error('identifier_schemes: INSERT sans RETURNING');
@@ -356,6 +386,11 @@ export class IdentifierSchemesRepository extends SqlRepository {
     };
 
     if (dto.kind !== undefined) sets.push(`kind = ${addParam(dto.kind)}`);
+    if (dto.authorityId !== undefined) {
+      sets.push(`authority_id = ${addParam(dto.authorityId)}`);
+    }
+    if (dto.logoUrl !== undefined)
+      sets.push(`logo_url = ${addParam(dto.logoUrl)}`);
     if (dto.label !== undefined) {
       sets.push(`label = ${addParam(dto.label)}`);
     }
@@ -381,10 +416,15 @@ export class IdentifierSchemesRepository extends SqlRepository {
 
     return this.queryOne<IdentifierSchemesRow>(
       ctx,
-      `UPDATE identifier_schemes
+      `WITH updated AS (
+       UPDATE identifier_schemes
           SET ${sets.join(', ')}
         WHERE code = ${codeParam}
-        RETURNING ${SELECT_COLUMNS}`,
+        RETURNING code
+       )
+       SELECT ${SELECT_COLUMNS}
+         ${AUTHORITY_JOIN}
+         JOIN updated u ON u.code = s.code`,
       params,
     );
   }

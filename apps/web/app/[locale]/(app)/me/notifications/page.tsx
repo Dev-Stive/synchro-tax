@@ -1,5 +1,5 @@
 import { DemoNotificationsPage } from '@/components/notifications/demo-notifications';
-import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled } from '@/lib/demo/demo-mode';
 
 export default async function NotificationsPage({
   searchParams,
@@ -7,7 +7,7 @@ export default async function NotificationsPage({
   searchParams: Promise<{ filter?: string | string[] }>;
 }) {
   const { filter } = await searchParams;
-  if (isMockAuthEnabled()) {
+  if (isDemoDataEnabled()) {
     return (
       <DemoNotificationsPage filter={Array.isArray(filter) ? (filter[0] ?? '') : (filter ?? '')} />
     );

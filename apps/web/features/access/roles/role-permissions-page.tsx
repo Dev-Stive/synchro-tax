@@ -12,7 +12,7 @@
  *     `useSetRolePermissions` et `useDeleteRole` pour l’état de la ressource;
  *   - `RolePermissionsTable` pour la recherche, la sélection et la pagination
  *     locale des associations;
- *   - `PageHeader`, `PageContainer`, `RouteLoadingState` et `ErrorState`
+ *   - `PageHeader`, `PageContainer`, `LoadingState` et `ErrorState`
  *     pour la structure et les états de page.
  *
  * Présentation partagée entre les routes plateforme et organisation.
@@ -41,7 +41,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { Can } from '@/components/common/permission-gate';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader, PageHeaderValue } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import {
   useDeleteRole,
@@ -374,7 +374,7 @@ export function RolePermissionsPage({
           )}
         </div>
       ) : isInitialLoading || !isReady ? (
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tAccess('loading')}
           description={tAccess('loadingDescription')}

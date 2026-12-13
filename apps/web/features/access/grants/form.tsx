@@ -37,7 +37,7 @@
  *
  * **Dépend de** : React, `next-intl`, Zod, `Button`, `Input`, `Select`,
  * `Textarea`, `ErrorState`, `FormField`, `FormAlert`,
- * `RouteLoadingState`, `ResourceFormProps`, `useUsers`,
+ * `LoadingState`, `ResourceFormProps`, `useUsers`,
  * `usePlatformUser`, les hooks Grants/Roles et `toApiError`.
  *
  * **Utilisé par** : `features/access/overlay/registry.tsx` en modes
@@ -47,7 +47,7 @@
 import * as React from 'react';
 import { Cancel01Icon, Key01Icon, UserRemove01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { z } from 'zod';
 
 import { Button } from '@workspace/ui/components/button';
@@ -65,11 +65,15 @@ import { ErrorState } from '@/components/common/error-state';
 import { FormAlert } from '@/components/form/form-alert';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { FormHelpDialogText } from '@/components/form/form-help';
+import { Spinner } from '@/components/common/loading';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import { usePlatformUser, useUsers } from '@/features/auth/hooks/platform/use-users';
 import { useCreateGrant, useGrant, useRevokeGrant, useSystemRoles } from '@/features/access/hooks';
+import { useEnabledCountries } from '@/features/reference/hooks';
 import { toApiError } from '@/lib/api/errors';
+import { getLocalizedCountryName } from '@/lib/utils/country';
 
 /**
  * Choisit le parcours de création ou de révocation selon le mode de
@@ -100,11 +104,7 @@ export function GrantsForm({
 
   if (isRevoke && grant.isPending) {
     return (
-      <RouteLoadingState
-        variant="centered"
-        label={t('loading')}
-        description={t('revokeDescription')}
-      />
+      <LoadingState variant="centered" label={t('loading')} description={t('revokeDescription')} />
     );
   }
 
@@ -160,9 +160,11 @@ interface GrantFormBodyProps {
 function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX.Element {
   const t = useTranslations('admin.accessControl.resources.grants.form');
   const tRoles = useTranslations('admin.accessControl.tables.roles');
+  const locale = useLocale();
   const [userSearch, setUserSearch] = React.useState('');
   const [userId, setUserId] = React.useState('');
   const [roleId, setRoleId] = React.useState('');
+  const [taxScopeCountryCode, setTaxScopeCountryCode] = React.useState('__global__');
   const [reason, setReason] = React.useState('');
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const hasAttemptedSubmit = React.useRef(false);
@@ -176,8 +178,17 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
   const systemRoles = useSystemRoles();
   const createGrant = useCreateGrant();
   const platformRoles = (systemRoles.data ?? []).filter((role) => role.scopeKind === 'platform');
+  const selectedRole = platformRoles.find((role) => role.id === roleId);
+  const isRulesValidator = selectedRole?.code === 'rules_validator';
+  const taxCountries = useEnabledCountries({ enabled: isRulesValidator });
+  const taxCountryOptions = taxCountries.data ?? [];
 
-  const getFieldErrors = (values: { userId: string; roleId: string; reason: string }) => {
+  const getFieldErrors = (values: {
+    userId: string;
+    roleId: string;
+    taxScopeCountryCode: string;
+    reason: string;
+  }) => {
     if (
       selectedUser.data?.id === values.userId &&
       (selectedUser.data.platformRoles.length > 0 || selectedUser.data.organizationRoles.length > 0)
@@ -186,8 +197,8 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
     }
 
     const schema = z.object({
-      userId: z.string().uuid(t('validation.userRequired')),
-      roleId: z.string().uuid(t('validation.roleRequired')),
+      userId: z.uuid(t('validation.userRequired')),
+      roleId: z.uuid(t('validation.roleRequired')),
       reason: z
         .string()
         .trim()
@@ -195,21 +206,34 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
         .max(500, t('validation.reasonMax')),
     });
     const result = schema.safeParse(values);
-    if (result.success) return {};
-
     const errors: Record<string, string> = {};
-    for (const issue of result.error.issues) {
-      const key = String(issue.path[0] ?? '');
-      if (key && !errors[key]) errors[key] = issue.message;
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const key = String(issue.path[0] ?? '');
+        if (key && !errors[key]) errors[key] = issue.message;
+      }
+    }
+
+    if (
+      platformRoles.find((role) => role.id === values.roleId)?.code === 'rules_validator' &&
+      values.taxScopeCountryCode !== '__global__' &&
+      !taxCountryOptions.some((country) => country.code === values.taxScopeCountryCode)
+    ) {
+      errors.taxScopeCountryCode = t('validation.taxScopeCountry');
     }
     return errors;
   };
 
   const updateFormValues = (
-    changes: Partial<{ userId: string; roleId: string; reason: string }>,
+    changes: Partial<{
+      userId: string;
+      roleId: string;
+      taxScopeCountryCode: string;
+      reason: string;
+    }>,
   ) => {
     if (!hasAttemptedSubmit.current) return;
-    setFieldErrors(getFieldErrors({ userId, roleId, reason, ...changes }));
+    setFieldErrors({ userId, roleId, taxScopeCountryCode, reason, ...changes });
   };
 
   /**
@@ -223,14 +247,27 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
     event.preventDefault();
     createGrant.reset();
 
-    const nextErrors = getFieldErrors({ userId, roleId, reason });
+    const nextErrors = getFieldErrors({ userId, roleId, taxScopeCountryCode, reason });
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       hasAttemptedSubmit.current = true;
       return;
     }
 
-    createGrant.mutate({ userId, roleId, reason: reason.trim() }, { onSuccess });
+    createGrant.mutate(
+      {
+        userId,
+        roleId,
+        reason: reason.trim(),
+        ...(isRulesValidator
+          ? {
+              taxScopeCountryCode:
+                taxScopeCountryCode === '__global__' ? null : taxScopeCountryCode,
+            }
+          : {}),
+      },
+      { onSuccess },
+    );
   };
 
   return (
@@ -324,8 +361,16 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
           </Select>
           {users.isPending && <p className="text-muted-foreground text-xs">{t('loadingUsers')}</p>}
           {users.isError && (
-            <Button type="button" size="sm" variant="outline" onClick={() => void users.refetch()}>
-              {t('retry')}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void users.refetch()}
+              disabled={users.isFetching}
+              aria-busy={users.isFetching || undefined}
+            >
+              {users.isFetching && <Spinner size="sm" />}
+              {users.isFetching ? t('loadingUsers') : t('retry')}
             </Button>
           )}
           {users.data?.items?.length === 0 && (
@@ -364,7 +409,8 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
             onValueChange={(value) => {
               const nextRoleId = value ?? '';
               setRoleId(nextRoleId);
-              updateFormValues({ roleId: nextRoleId });
+              setTaxScopeCountryCode('__global__');
+              updateFormValues({ roleId: nextRoleId, taxScopeCountryCode: '__global__' });
             }}
             disabled={createGrant.isPending || systemRoles.isPending || systemRoles.isError}
           >
@@ -404,6 +450,75 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
           )}
           {roleId && <p className="text-muted-foreground text-xs">{tRoles('values.platform')}</p>}
         </FormField>
+        {isRulesValidator && (
+          <>
+            <FormField
+              id="grant-tax-scope"
+              label={t('fields.taxScope')}
+              description={t('help.taxScope')}
+              help={
+                <FormHelpDialogText title={t('fields.taxScope')} triggerLabel={t('help.open')}>
+                  {t('help.taxScope')}
+                </FormHelpDialogText>
+              }
+              error={fieldErrors.taxScopeCountryCode}
+              variant="underline"
+            >
+              <Select
+                value={taxScopeCountryCode}
+                onValueChange={(value) => {
+                  const nextCountry = value ?? '__global__';
+                  setTaxScopeCountryCode(nextCountry);
+                  updateFormValues({ taxScopeCountryCode: nextCountry });
+                }}
+                disabled={createGrant.isPending || taxCountries.isPending || taxCountries.isError}
+              >
+                <SelectTrigger
+                  id="grant-tax-scope"
+                  className="h-10 w-full"
+                  aria-invalid={Boolean(fieldErrors.taxScopeCountryCode)}
+                >
+                  <SelectValue placeholder={t('fields.taxScopeGlobal')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__global__">{t('fields.taxScopeGlobal')}</SelectItem>
+                  {taxCountryOptions.map((country) => (
+                    <SelectItem key={country.code} value={country.code}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <CountryLogo
+                          countryCode={country.code}
+                          logoUrl={country.logoUrl}
+                          className="size-5"
+                        />
+                        <span className="truncate">
+                          {getLocalizedCountryName(
+                            country.code,
+                            locale,
+                            locale.startsWith('fr') ? country.nameFr : country.nameEn,
+                          )}
+                        </span>
+                        <code className="text-muted-foreground shrink-0 text-xs">
+                          {country.code}
+                        </code>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {taxCountries.isPending && (
+                <p className="text-muted-foreground text-xs">{t('loadingTaxCountries')}</p>
+              )}
+              {taxCountries.isError && (
+                <ErrorState
+                  error={taxCountries.error}
+                  variant="compact"
+                  onRetry={() => void taxCountries.refetch()}
+                  isPending={taxCountries.isFetching}
+                />
+              )}
+            </FormField>
+          </>
+        )}
       </section>
 
       <section className="space-y-4">
@@ -453,6 +568,7 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
         <Button
           type="submit"
           className="h-10 gap-2"
+          aria-busy={createGrant.isPending || undefined}
           disabled={
             createGrant.isPending ||
             users.isError ||
@@ -461,10 +577,15 @@ function CreateGrantForm({ onSuccess, onCancel }: GrantFormBodyProps): React.JSX
             (Boolean(userId) && selectedUser.isPending) ||
             (Boolean(userId) && selectedUser.isError) ||
             systemRoles.isPending ||
+            (isRulesValidator && (taxCountries.isPending || taxCountries.isError)) ||
             platformRoles.length === 0
           }
         >
-          <HugeiconsIcon icon={Key01Icon} className="size-4" aria-hidden />
+          {createGrant.isPending ? (
+            <Spinner size="sm" ariaLabel={t('actions.saving')} />
+          ) : (
+            <HugeiconsIcon icon={Key01Icon} className="size-4" aria-hidden />
+          )}
           {createGrant.isPending ? t('actions.saving') : t('actions.create')}
         </Button>
       </footer>
@@ -583,9 +704,14 @@ function RevokeGrantForm({
           type="submit"
           variant="destructive"
           disabled={revokeGrant.isPending}
+          aria-busy={revokeGrant.isPending || undefined}
           className="h-10 gap-2"
         >
-          <HugeiconsIcon icon={UserRemove01Icon} className="size-4" aria-hidden />
+          {revokeGrant.isPending ? (
+            <Spinner size="sm" ariaLabel={t('actions.saving')} />
+          ) : (
+            <HugeiconsIcon icon={UserRemove01Icon} className="size-4" aria-hidden />
+          )}
           {revokeGrant.isPending ? t('actions.saving') : t('actions.revoke')}
         </Button>
       </footer>

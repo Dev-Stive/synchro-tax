@@ -75,6 +75,8 @@ export function useTaxCentreColumns(options: TaxCentreColumnsOptions): ColumnDef
           }),
         getSecondaryText: () => `${options.authority.countryCode} · ${options.authority.kind}`,
         avatarSize: 'sm',
+        avatarShape: 'wide',
+        avatarBackgroundClassName: 'bg-white',
         enableSorting: false,
         size: 260,
       }),

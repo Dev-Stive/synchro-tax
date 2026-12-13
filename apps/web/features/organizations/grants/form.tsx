@@ -20,7 +20,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { FormAlert } from '@/components/form/form-alert';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { useSystemRoles } from '@/features/access/hooks';
 import {
   useCreateOrganizationGrant,
@@ -70,7 +70,7 @@ export function OrganizationGrantForm({
     return <ErrorState error={t('organizationUnavailable')} retryable={false} />;
   }
   if (memberships.isPending || organizationRoles.isPending || systemRoles.isPending) {
-    return <RouteLoadingState variant="centered" label={t('loading')} />;
+    return <LoadingState variant="centered" label={t('loading')} />;
   }
   if (memberships.isError || organizationRoles.isError || systemRoles.isError) {
     return (
@@ -115,8 +115,8 @@ export function OrganizationGrantForm({
 
     const schema = z
       .object({
-        membershipId: z.string().uuid(t('validation.membershipRequired')),
-        roleId: z.string().uuid(t('validation.roleRequired')),
+        membershipId: z.uuid(t('validation.membershipRequired')),
+        roleId: z.uuid(t('validation.roleRequired')),
         periodFrom: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/, t('validation.dateInvalid'))
@@ -317,13 +317,13 @@ export function OrganizationGrantForm({
         </FormField>
       </section>
 
-      <footer className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+      <footer className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         <Button
           type="button"
           variant="outline"
           onClick={onCancel}
           disabled={isPending}
-          className="h-10 gap-2"
+          className="h-10 min-w-28 gap-2"
         >
           <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden />
           {t('cancel')}
@@ -331,7 +331,7 @@ export function OrganizationGrantForm({
         <Button
           type="submit"
           disabled={isPending || roleOptions.length === 0}
-          className="h-10 gap-2"
+          className="h-10 min-w-28 gap-2"
         >
           <HugeiconsIcon icon={Key01Icon} className="size-4" aria-hidden />
           {isPending ? t('creating') : t('create')}

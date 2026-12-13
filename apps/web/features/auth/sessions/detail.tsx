@@ -22,7 +22,7 @@
  *   - `@/components/common/date-display` (`DateDisplay`)
  *   - `@/components/common/detail-fieldset` (`DetailFieldSet`)
  *   - `@/components/common/error-state` (`ErrorState`)
- *   - `@/components/layout/route-loading-state` (`RouteLoadingState`)
+ *   - `@/components/layout/route-loading-state` (`LoadingState`)
  *   - `@/components/layout/resource-overlay` (`ResourceDetailsProps`)
  *   - `@/features/auth/hooks/platform/use-users` (`useUserSession`, `useUserDevices`)
  *   - `@/features/auth/sessions/table/columns`
@@ -49,7 +49,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { StatusBadge } from '@/components/common/status-badge';
 import { UnavailableValue } from '@/components/common/unavailable-value';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { useUserDevices, useUserSession } from '@/features/auth/hooks/platform/use-users';
 import { BrowserDeviceMark } from '@/features/auth/sessions/browser-device-visual';
 import { getAdminUserSessionStatus } from '@/features/auth/sessions/table/columns';
@@ -88,11 +88,7 @@ export function UserSessionDetails({ id, parentId }: ResourceDetailsProps) {
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
-        variant="centered"
-        label={t('loading')}
-        description={t('loadingDescription')}
-      />
+      <LoadingState variant="centered" label={t('loading')} description={t('loadingDescription')} />
     );
   }
 

@@ -5,7 +5,8 @@
  *
  * Le composant présente les objets sous forme de tableau clé/valeur et les
  * tableaux sous forme de listes imbriquées. En lecture seule ou en édition,
- * il préserve les types JSON et permet de copier la représentation complète.
+ * il préserve les types JSON et peut proposer la copie de la représentation
+ * complète lorsque l’action n’est pas masquée.
  *
  * Accessibilité :
  *   - le conteneur porte un nom accessible issu du libellé fourni ;
@@ -21,7 +22,7 @@
  *   - les fiches et formulaires de ressources contenant des métadonnées JSON.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Badge } from '@workspace/ui/components/badge';
@@ -36,6 +37,42 @@ import { CopyButton } from '@/components/common/copy-button';
 export type JsonPreviewValue =
   null | boolean | number | string | JsonPreviewValue[] | { [key: string]: JsonPreviewValue };
 
+/** Résout le libellé visible d’une clé sans modifier le JSON copié. */
+export type JsonValuePreviewKeyResolver = (key: string, path: readonly string[]) => string;
+
+/** Présente une valeur scalaire; `null` conserve le rendu JSON générique. */
+export type JsonValuePreviewScalarRenderer = (
+  value: JsonPreviewValue,
+  key: string | null,
+  path: readonly string[],
+) => ReactNode | null;
+
+/**
+ * Valide récursivement et convertit une valeur inconnue vers le type JSON
+ * utilisé par les aperçus et les éditeurs.
+ *
+ * @param value Valeur à valider.
+ * @returns Valeur JSON représentable sans conversion implicite.
+ * @throws TypeError lorsque la valeur contient un type non JSON.
+ */
+export function toJsonPreviewValue(value: unknown): JsonPreviewValue {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(toJsonPreviewValue);
+  if (typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [key, toJsonPreviewValue(child)]),
+    );
+  }
+  throw new TypeError('JSON value contains a non-serializable value.');
+}
+
 interface JsonValuePreviewBaseProps {
   /** Valeur JSON complète à afficher et à copier. */
   value: JsonPreviewValue;
@@ -43,6 +80,12 @@ interface JsonValuePreviewBaseProps {
   label: string;
   /** Classes additionnelles appliquées au conteneur. */
   className?: string;
+  /** Affiche ou masque l’action copier pour les aperçus purement décoratifs. */
+  showCopyButton?: boolean;
+  /** Libellés de clés localisés pour l’affichage en lecture seule. */
+  resolveKeyLabel?: JsonValuePreviewKeyResolver;
+  /** Rendu métier optionnel des valeurs scalaires en lecture seule. */
+  renderScalarValue?: JsonValuePreviewScalarRenderer;
 }
 
 /** Mode lecture ou édition contrôlée de l'arbre JSON. */
@@ -62,7 +105,7 @@ export type JsonValuePreviewProps =
  * tableaux tout en conservant leurs types JSON.
  *
  * @param props Valeur JSON, libellé et mode de présentation.
- * @returns Tableau hiérarchique lisible ou modifiable, avec action de copie.
+ * @returns Tableau hiérarchique lisible ou modifiable, avec copie optionnelle.
  * @throws TypeError si la valeur ne peut pas être sérialisée en JSON.
  *
  * @example
@@ -74,7 +117,7 @@ export type JsonValuePreviewProps =
  * ```
  */
 export function JsonValuePreview(props: JsonValuePreviewProps) {
-  const { value, label, className } = props;
+  const { value, label, className, showCopyButton = true } = props;
   const t = useTranslations('common.jsonValuePreview');
   const serializedValue = JSON.stringify(value, null, 2);
 
@@ -100,16 +143,20 @@ export function JsonValuePreview(props: JsonValuePreviewProps) {
             {t(`types.${valueType}`)}
           </Badge>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {editable && <Badge variant="secondary">{t('editing')}</Badge>}
-          <CopyButton
-            value={serializedValue}
-            label={t('copy')}
-            size="sm"
-            variant="outline"
-            className="h-8"
-          />
-        </div>
+        {(editable || showCopyButton) && (
+          <div className="flex shrink-0 items-center gap-2">
+            {editable && <Badge variant="secondary">{t('editing')}</Badge>}
+            {showCopyButton && (
+              <CopyButton
+                value={serializedValue}
+                label={t('copy')}
+                size="sm"
+                variant="outline"
+                className="h-8"
+              />
+            )}
+          </div>
+        )}
       </header>
       <div className="max-h-96 overflow-auto">
         <JsonValueNode
@@ -117,6 +164,9 @@ export function JsonValuePreview(props: JsonValuePreviewProps) {
           label={label}
           editable={editable}
           onChange={editable ? props.onChange : undefined}
+          path={[]}
+          resolveKeyLabel={props.resolveKeyLabel}
+          renderScalarValue={props.renderScalarValue}
         />
       </div>
     </section>
@@ -147,13 +197,24 @@ function JsonValueNode({
   label,
   editable,
   onChange,
+  path,
+  resolveKeyLabel,
+  renderScalarValue,
 }: {
   value: JsonPreviewValue;
   label: string;
   editable: boolean;
   onChange?: (value: JsonPreviewValue) => void;
+  path: readonly string[];
+  resolveKeyLabel?: JsonValuePreviewKeyResolver;
+  renderScalarValue?: JsonValuePreviewScalarRenderer;
 }) {
   const t = useTranslations('common.jsonValuePreview');
+
+  if (!editable && renderScalarValue) {
+    const renderedValue = renderScalarValue(value, path.at(-1) ?? null, path);
+    if (renderedValue !== null) return <>{renderedValue}</>;
+  }
 
   if (value === null) {
     return <span className="text-muted-foreground text-sm">{t('values.null')}</span>;
@@ -207,7 +268,17 @@ function JsonValueNode({
   }
 
   if (Array.isArray(value)) {
-    return <JsonArrayNode value={value} label={label} editable={editable} onChange={onChange} />;
+    return (
+      <JsonArrayNode
+        value={value}
+        label={label}
+        editable={editable}
+        onChange={onChange}
+        path={path}
+        resolveKeyLabel={resolveKeyLabel}
+        renderScalarValue={renderScalarValue}
+      />
+    );
   }
 
   const entries = Object.entries(value);
@@ -219,26 +290,38 @@ function JsonValueNode({
     <div className="overflow-hidden">
       <table className="w-full border-collapse text-sm">
         <tbody>
-          {entries.map(([key, childValue]) => (
-            <tr key={key} className="border-b last:border-b-0">
-              <th
-                scope="row"
-                className="bg-muted/40 w-1/3 min-w-28 border-e px-3 py-2 text-start align-top font-medium"
-              >
-                <span className="break-all font-mono text-xs">{key}</span>
-              </th>
-              <td className="min-w-0 px-3 py-2 align-top">
-                <JsonValueNode
-                  value={childValue}
-                  label={`${label}.${key}`}
-                  editable={editable}
-                  onChange={
-                    onChange ? (nextValue) => onChange({ ...value, [key]: nextValue }) : undefined
-                  }
-                />
-              </td>
-            </tr>
-          ))}
+          {entries.map(([key, childValue]) => {
+            const keyPath = [...path, key];
+            const displayedKey = editable ? key : (resolveKeyLabel?.(key, keyPath) ?? key);
+            return (
+              <tr key={key} className="border-b last:border-b-0">
+                <th
+                  scope="row"
+                  className="bg-muted/40 w-1/3 min-w-28 border-e px-3 py-2 text-start align-top font-medium"
+                >
+                  <span className="wrap-break-word block text-xs">{displayedKey}</span>
+                  {displayedKey !== key && (
+                    <code className="text-muted-foreground mt-1 block break-all font-mono text-[10px]">
+                      {key}
+                    </code>
+                  )}
+                </th>
+                <td className="min-w-0 px-3 py-2 align-top">
+                  <JsonValueNode
+                    value={childValue}
+                    label={`${label}.${key}`}
+                    editable={editable}
+                    path={keyPath}
+                    resolveKeyLabel={resolveKeyLabel}
+                    renderScalarValue={renderScalarValue}
+                    onChange={
+                      onChange ? (nextValue) => onChange({ ...value, [key]: nextValue }) : undefined
+                    }
+                  />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -250,11 +333,17 @@ function JsonArrayNode({
   label,
   editable,
   onChange,
+  path,
+  resolveKeyLabel,
+  renderScalarValue,
 }: {
   value: JsonPreviewValue[];
   label: string;
   editable: boolean;
   onChange?: (value: JsonPreviewValue) => void;
+  path: readonly string[];
+  resolveKeyLabel?: JsonValuePreviewKeyResolver;
+  renderScalarValue?: JsonValuePreviewScalarRenderer;
 }) {
   const t = useTranslations('common.jsonValuePreview');
   const [newValue, setNewValue] = useState('');
@@ -277,6 +366,9 @@ function JsonArrayNode({
                   value={item}
                   label={`${label}[${index}]`}
                   editable={editable}
+                  path={[...path, String(index)]}
+                  resolveKeyLabel={resolveKeyLabel}
+                  renderScalarValue={renderScalarValue}
                   onChange={
                     onChange
                       ? (nextValue) =>

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { RefreshIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Building03Icon, File02Icon } from '@hugeicons/core-free-icons';
 import { keepPreviousData } from '@tanstack/react-query';
@@ -14,7 +14,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { Spinner } from '@/components/common/loading';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { PageLoading } from '@/components/layout/page-loading';
+import { LoadingState } from '@/components/layout/loading-state';
 import {
   useDeleteTaxCentre,
   useTaxAuthority,
@@ -27,7 +27,7 @@ import type {
   TaxCentresTableQuery,
 } from '@/features/reference/tax-centres/table/types';
 import type { UpdateTaxCentreRequest } from '@workspace/contracts';
-import { adminPaths, setOverlayTarget } from '@/lib/constants/routes';
+import { setOverlayTarget } from '@/lib/constants/routes';
 
 export default function TaxCentresAuthorityPage({
   params,
@@ -103,12 +103,12 @@ export default function TaxCentresAuthorityPage({
   }
 
   if (!authority.data) {
-    return <PageLoading label={t('page.loading')} />;
+    return <LoadingState variant="centered" label={t('page.loading')} />;
   }
 
   const isCentresLoading = centres.isFetching && !centres.isError;
   if (isCentresLoading && !centres.data) {
-    return <PageLoading label={t('page.loading')} />;
+    return <LoadingState variant="centered" label={t('page.loading')} />;
   }
 
   return (
@@ -126,20 +126,35 @@ export default function TaxCentresAuthorityPage({
           },
         ]}
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full rounded-lg sm:w-auto"
-            onClick={handleRetry}
-            disabled={isRefreshing}
-          >
-            {isRefreshing ? (
-              <Spinner size="sm" ariaLabel={t('actions.refreshing')} />
-            ) : (
-              <HugeiconsIcon icon={RefreshIcon} className="size-4" aria-hidden="true" />
-            )}
-            {isRefreshing ? t('actions.refreshing') : t('actions.refresh')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              className="h-10 gap-2"
+              onClick={() =>
+                setOverlayTarget({
+                  mode: 'create',
+                  parentId: authority.data.id,
+                })
+              }
+            >
+              <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+              {t('actions.add')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 w-full rounded-lg sm:w-auto"
+              onClick={handleRetry}
+              disabled={isRefreshing}
+            >
+              {isRefreshing ? (
+                <Spinner size="sm" ariaLabel={t('actions.refreshing')} />
+              ) : (
+                <HugeiconsIcon icon={RefreshIcon} className="size-4" aria-hidden="true" />
+              )}
+              {isRefreshing ? t('actions.refreshing') : t('actions.refresh')}
+            </Button>
+          </div>
         }
       />
       {updateTaxCentre.isError && !centres.isError && (
@@ -167,11 +182,6 @@ export default function TaxCentresAuthorityPage({
           onQueryChange={setQuery}
           authority={authority.data}
           onUpdateTaxCentre={handleUpdateTaxCentre}
-          onCreateClick={() =>
-            setOverlayTarget({
-              mode: 'create',
-            })
-          }
           actions={{
             onViewDetails: handleViewDetails,
             onEdit: handleEdit,

@@ -9,11 +9,12 @@ import { PERMISSION } from '@/lib/constants/permissions';
 /**
  * Layout du module admin — Marketplace.
  *
- * ⚠️ Gère UNIQUEMENT les référentiels GLOBAUX du catalogue :
+ * ⚠️ Gère les référentiels GLOBAUX et la curation des marketplaces publiés :
  *    - catégories de produits (product_categories)
  *    - types de produits (product_types)
  *    - définitions d'attributs (product_attribute_definitions) ← déjà présent
  *    - suggestions de types (product_type_suggestions)
+ *    - organisations ayant publié leur marketplace (curation plateforme)
  *
  * Les éléments propres à une organisation (catalog_items,
  * catalog_item_images, catalog_item_attribute_values, settings)

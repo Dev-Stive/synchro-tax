@@ -54,6 +54,7 @@ export interface SessionRow {
   revocationReason: string | null;
   deviceId: string | null;
   organizationId: string | null;
+  taxCountryCode: string | null;
 }
 
 /**
@@ -69,7 +70,8 @@ const SELECT_COLUMNS = `
   revoked_at               AS "revokedAt",
   revocation_reason        AS "revocationReason",
   device_id                AS "deviceId",
-  organization_id          AS "organizationId"
+  organization_id          AS "organizationId",
+  tax_country_code         AS "taxCountryCode"
 `;
 
 /**
@@ -196,6 +198,33 @@ export class SessionsRepository extends SqlRepository {
     userId: string,
     deviceId: string,
   ): Promise<string | null> {
+    return this.findLatestOrganizationForDeviceReference(
+      ctx,
+      userId,
+      'deviceId',
+      deviceId,
+    );
+  }
+
+  async findLatestOrganizationForClientDevice(
+    ctx: TenantContext,
+    userId: string,
+    clientDeviceId: string,
+  ): Promise<string | null> {
+    return this.findLatestOrganizationForDeviceReference(
+      ctx,
+      userId,
+      'clientDeviceId',
+      clientDeviceId,
+    );
+  }
+
+  private async findLatestOrganizationForDeviceReference(
+    ctx: TenantContext,
+    userId: string,
+    deviceReference: 'deviceId' | 'clientDeviceId',
+    deviceReferenceValue: string,
+  ): Promise<string | null> {
     // Les trois opérations restent dans une transaction afin de ne pas
     // reprendre une connexion du pool pour chaque étape :
     //   1. découverte RLS-safe des memberships de l'utilisateur ;
@@ -225,18 +254,28 @@ export class SessionsRepository extends SqlRepository {
         organizationIds.join(','),
       ]);
 
+      const deviceJoin =
+        deviceReference === 'clientDeviceId'
+          ? `JOIN devices device
+               ON device.id = session.device_id
+              AND device.user_id = session.user_id
+              AND device.client_device_id = $2`
+          : '';
+      const deviceFilter =
+        deviceReference === 'deviceId' ? 'session.device_id = $2' : 'TRUE';
       const { rows } = await q.query<{ organizationId: string }>(
         `SELECT session.organization_id AS "organizationId"
            FROM user_sessions session
            JOIN organizations organization
              ON organization.id = session.organization_id
             AND organization.closed_at IS NULL
+          ${deviceJoin}
           WHERE session.user_id = $1
-            AND session.device_id = $2
+            AND ${deviceFilter}
             AND session.organization_id = ANY($3::uuid[])
           ORDER BY session.last_seen_at DESC, session.created_at DESC
           LIMIT 1`,
-        [userId, deviceId, organizationIds],
+        [userId, deviceReferenceValue, organizationIds],
       );
       return rows[0]?.organizationId ?? null;
     });
@@ -355,7 +394,8 @@ export class SessionsRepository extends SqlRepository {
         revoked_at           AS "revokedAt",
         revocation_reason    AS "revocationReason",
         device_id            AS "deviceId",
-        organization_id      AS "organizationId"
+        organization_id      AS "organizationId",
+        tax_country_code     AS "taxCountryCode"
       `,
       [newTokenHash, ttlSeconds, sessionId],
     );
@@ -458,6 +498,7 @@ export class SessionsRepository extends SqlRepository {
       revocationReason: row.revocationReason,
       deviceId: row.deviceId,
       organizationId: row.organizationId,
+      taxCountryCode: row.taxCountryCode,
       isCurrent: true,
     };
   }

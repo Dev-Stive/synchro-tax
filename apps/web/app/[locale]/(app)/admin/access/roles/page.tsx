@@ -20,7 +20,7 @@
 
 import * as React from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
-import { RefreshIcon, Shield01Icon } from '@hugeicons/core-free-icons';
+import { Add01Icon, RefreshIcon, Shield01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -138,7 +138,6 @@ export default function RolesListPage(): React.JSX.Element {
       canManage={canManage}
       showSystemFilter={false}
       onQueryChange={(nextQuery) => setQuery({ ...nextQuery, isSystem: 'true' })}
-      onCreateClick={canManage ? handleCreate : undefined}
       onUpdateRole={handleUpdateRole}
       onViewDetails={handleViewDetails}
       onEdit={handleEdit}
@@ -157,6 +156,12 @@ export default function RolesListPage(): React.JSX.Element {
         badges={headerBadges}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Can session={permissionSession} permission={PERMISSION.PLATFORM_MANAGE_USERS}>
+              <Button type="button" onClick={handleCreate} className="h-10 gap-2 rounded-lg">
+                <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+                {t('actions.create')}
+              </Button>
+            </Can>
             <Button
               type="button"
               variant="outline"

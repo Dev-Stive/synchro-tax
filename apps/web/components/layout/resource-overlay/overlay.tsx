@@ -40,7 +40,7 @@
  *    desktop avant le Drawer mobile.
  *
  * ⚠️ **Loading N'EST PAS géré ici** — Chaque `Details` / `Form`
- *    gère son propre `isPending` via `<RouteLoadingState>`. L'overlay
+ *    gère son propre `isPending` via `<LoadingState>`. L'overlay
  *    est UI pur.
  *
  * ⚠️ **Fermeture de l'overlay** — le Sheet expose son bouton de fermeture
@@ -107,6 +107,8 @@ import {
   SheetTitle,
 } from '@workspace/ui/components/sheet';
 
+import { CopyButton } from '@/components/common/copy-button';
+import { IdBadge } from '@/components/common/id-badge';
 import { usePathname } from '@/i18n/navigation';
 import { setOverlayTarget } from '@/lib/constants/routes';
 
@@ -169,6 +171,8 @@ function extractResource(
     .split('/')
     .filter(Boolean);
 
+  if (isPlanLedgerAccountsRoute(segments, registry)) return 'accounts';
+
   if (strictResourceMatch) {
     return segments.length === 1 &&
       segments[0] &&
@@ -187,6 +191,22 @@ function extractResource(
     return segments[1];
   }
   return segments[0] ?? null;
+}
+
+/**
+ * Reconnaît la liste de comptes du grand livre imbriquée sous un plan.
+ *
+ * Cette route utilise la ressource `accounts` du registre Accounting même si
+ * son URL commence par `plans` : `/plans/:planId/accounts`.
+ */
+function isPlanLedgerAccountsRoute(segments: string[], registry: ResourceRegistry): boolean {
+  return (
+    segments.length === 3 &&
+    segments[0] === 'plans' &&
+    Boolean(segments[1]) &&
+    segments[2] === 'accounts' &&
+    Object.prototype.hasOwnProperty.call(registry, 'accounts')
+  );
 }
 
 /**
@@ -250,6 +270,7 @@ function parseParams(
         mode: 'create',
         resource: resolvedResource,
         parentId: searchParams.get('overlayParent') ?? undefined,
+        formView: searchParams.get('form') ?? undefined,
         foreignResource: resolvedResource,
       };
     }
@@ -263,15 +284,18 @@ function parseParams(
     .split('/')
     .filter(Boolean);
   const isTaxCentreRoute = segments[0] === 'tax-authorities' && segments[2] === 'tax-centres';
+  const isPlanLedgerAccounts = isPlanLedgerAccountsRoute(segments, registry);
   const isNestedRegisteredResource =
     Boolean(segments[0] && segments[1]) &&
     !Object.prototype.hasOwnProperty.call(registry, segments[0] ?? '') &&
     Object.prototype.hasOwnProperty.call(registry, segments[1] ?? '');
   const nestedParentId = isTaxCentreRoute
     ? segments[1]
-    : isNestedRegisteredResource
-      ? segments[0]
-      : parentIdAtBasePath;
+    : isPlanLedgerAccounts
+      ? segments[1]
+      : isNestedRegisteredResource
+        ? segments[0]
+        : parentIdAtBasePath;
   const parentId = searchParams.get('parentId') ?? nestedParentId;
 
   const viewId = searchParams.get('view');
@@ -288,7 +312,14 @@ function parseParams(
     };
   }
   if (viewId) return { mode: 'view', resource: resolvedResource, id: viewId, parentId };
-  if (hasCreate) return { mode: 'create', resource: resolvedResource, parentId };
+  if (hasCreate) {
+    return {
+      mode: 'create',
+      resource: resolvedResource,
+      parentId,
+      formView: searchParams.get('form') ?? undefined,
+    };
+  }
 
   return null;
 }
@@ -301,13 +332,13 @@ function parseParams(
  * Résout le titre et la description de l'overlay depuis le registry.
  *
  * Ordre de priorité (titre) :
- *   1. `config.titles[mode]` (override)
- *   2. Composite `t('overlay.{mode}Title', { resource: label })`
+ *   1. Titre du sous-formulaire `validate`, s'il est demandé.
+ *   2. `config.titles[mode]` (override)
+ *   3. Composite `t('overlay.{mode}Title', { resource: label })`
  *
  * Ordre de priorité (description) :
  *   1. `config.descriptions[mode]` (override)
- *   2. `t('overlay.viewDescription', { id })` en mode `view` uniquement
- *   3. `undefined` (pas de description)
+ *   2. `undefined` (l'identifiant est affiché séparément dans l'en-tête)
  */
 function useOverlayTitle(params: ResourceOverlayParams, registry: ResourceRegistry) {
   const tOverlay = useTranslations('admin.reference.overlay');
@@ -318,8 +349,14 @@ function useOverlayTitle(params: ResourceOverlayParams, registry: ResourceRegist
 
   // Titre
   const titleOverride = config?.titles?.[params.mode];
+  const testTitle =
+    params.mode === 'edit' && params.formView === 'test'
+      ? tOverlay('testTitle', { resource: label })
+      : undefined;
   const title =
-    titleOverride ??
+    (params.mode === 'edit' && params.formView === 'validate'
+      ? tOverlay('validateTitle', { resource: label })
+      : (testTitle ?? titleOverride)) ??
     (params.mode === 'view'
       ? tOverlay('viewTitle', { resource: label })
       : params.mode === 'edit'
@@ -328,13 +365,8 @@ function useOverlayTitle(params: ResourceOverlayParams, registry: ResourceRegist
 
   // Description
   const descriptionOverride = config?.descriptions?.[params.mode];
-  const description =
-    descriptionOverride ??
-    (params.mode === 'view' && params.id
-      ? tOverlay('viewDescription', { id: params.id })
-      : undefined);
 
-  return { title, description };
+  return { title, description: descriptionOverride };
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -542,7 +574,30 @@ function OverlayContent({
 
   const Form = config.Form;
   if (!Form) return null;
-  return <Form mode="create" parentId={params.parentId} onSuccess={onSaved} onCancel={onClose} />;
+  return (
+    <Form
+      mode="create"
+      parentId={params.parentId}
+      formView={params.formView}
+      onSuccess={onSaved}
+      onCancel={onClose}
+    />
+  );
+}
+
+/**
+ * Affiche l'identifiant complet dans l'en-tête avec son action de copie.
+ *
+ * @param id Identifiant fourni par les paramètres de l'overlay.
+ * @returns Identifiant compact et bouton commun de copie.
+ */
+function OverlayResourceIdentity({ id }: { id: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <IdBadge value={id} variant="pill" showCopy={false} className="max-w-full" />
+      <CopyButton value={id} variant="ghost" size="icon-xs" />
+    </div>
+  );
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -574,13 +629,14 @@ function OverlaySheet({
       >
         <SheetHeader className="border-border border-b px-6 py-4">
           <SheetTitle className="truncate text-base font-semibold">{title}</SheetTitle>
+          {params.id && <OverlayResourceIdentity id={params.id} />}
           {description && (
             <SheetDescription className="text-muted-foreground text-xs">
               {description}
             </SheetDescription>
           )}
         </SheetHeader>
-        <div className="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 md:px-3 md:py-3">
+        <div className="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-0 pt-3">
           <OverlayContent
             params={params}
             registry={registry}
@@ -628,13 +684,14 @@ function OverlayDrawer({
       <DrawerContent className="m-0! h-dvh! max-h-dvh! w-full! flex flex-col overflow-hidden rounded-t-xl border-x-0 border-b-0 border-t [--drawer-inset:0px]">
         <DrawerHeader className="border-border/40 bg-background/95 sticky top-0 z-10 border-b px-2 pb-3 pt-4 backdrop-blur-sm">
           <DrawerTitle className="truncate text-base font-semibold">{title}</DrawerTitle>
+          {params.id && <OverlayResourceIdentity id={params.id} />}
           {description && (
             <DrawerDescription className="text-muted-foreground text-xs">
               {description}
             </DrawerDescription>
           )}
         </DrawerHeader>
-        <div className="no-scrollbar min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
+        <div className="no-scrollbar min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain px-5 pb-0 pt-4">
           <OverlayContent
             params={params}
             registry={registry}

@@ -409,7 +409,7 @@ function UsersManagementView({ initialQuery }: UsersManagementViewProps) {
           <Button
             type="button"
             variant="outline"
-            className="h-10 w-full rounded-lg sm:w-auto"
+            className="h-10 w-fit shrink-0 gap-2 rounded-lg px-4"
             onClick={handleRefresh}
             disabled={usersQuery.isFetching}
           >

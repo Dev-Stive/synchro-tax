@@ -8,13 +8,15 @@
  *   - **Curation marketplace** — `updateFeature` (isFeatured +
  *     sortOrder), `forceUnpublish` (retrait avec motif).
  *   - **Audits par organisation** — vérifications, identifiants,
- *     adhésions, rôles personnalisés, invitations et exercices fiscaux.
+ *     adhésions, rôles personnalisés, invitations, exercices fiscaux et
+ *     administrations liées avec leurs identifiants/régimes.
  *
  * ⚠️ **Guard plateforme** — toutes les routes exigent
  *    `PlatformRoleGuard` avec les permissions suivantes :
  *      - annuaire (`list`, `get`, `listOptions`, `findById`,
  *        `listVerifications`, `listIdentifiers`, `listMemberships`,
- *        `listRoles`, `listInvitations`, `listFiscalYears`) —
+ *        `listRoles`, `listInvitations`, `listFiscalYears`,
+ *        `listAuthorities`, `findAuthority`) —
  *        `platform.manage_users` ;
  *      - curation et attributs d'organisation (`updateFeature`,
  *        `forceUnpublish`, `listAttributeDefinitions`,
@@ -85,6 +87,8 @@ import type {
   PlatformOrganizationsControllerFindGrantResponse,
   PlatformOrganizationsControllerListRolesQuery,
   PlatformOrganizationsControllerListRolesResponse,
+  PlatformOrganizationsControllerListAuthoritiesResponse,
+  PlatformOrganizationsControllerFindAuthorityResponse,
 } from '@workspace/contracts';
 
 import { http } from '@/lib/api/client';
@@ -149,6 +153,12 @@ const PLATFORM_ORGS_BACKEND = {
   /** Détail d'un exercice fiscal. */
   fiscalYearById: (organizationId: string, fiscalYearId: string) =>
     `/v1/platform/organizations/${encodeURIComponent(organizationId)}/fiscal-years/${encodeURIComponent(fiscalYearId)}`,
+  /** Rattachements administratifs d'une organisation. */
+  authorities: (organizationId: string) =>
+    `/v1/platform/organizations/${encodeURIComponent(organizationId)}/authorities`,
+  /** Détail d'un rattachement administratif. */
+  authorityById: (organizationId: string, authorityId: string) =>
+    `/v1/platform/organizations/${encodeURIComponent(organizationId)}/authorities/${encodeURIComponent(authorityId)}`,
 
   /** Collection des grants d'accès d'une organisation. */
   grants: (organizationId: string) =>
@@ -420,11 +430,13 @@ export const platformOrganizationsApi = {
   listRoles: (
     organizationId: string,
     query: PlatformOrganizationsControllerListRolesQuery = {},
-  ): Promise<PlatformOrganizationsControllerListRolesResponse> =>
-    http.get<PlatformOrganizationsControllerListRolesResponse>(
+  ): Promise<PlatformOrganizationsControllerListRolesResponse> => {
+    const { limit, cursor, q } = query;
+    return http.get<PlatformOrganizationsControllerListRolesResponse>(
       PLATFORM_ORGS_BACKEND.roles(organizationId),
-      { query },
-    ),
+      { query: { limit, cursor, q } },
+    );
+  },
 
   /**
    * `GET /v1/platform/organizations/:organizationId/memberships/:membershipId` —
@@ -547,6 +559,49 @@ export const platformOrganizationsApi = {
   ): Promise<PlatformOrganizationsControllerFindFiscalYearResponse> =>
     http.get<PlatformOrganizationsControllerFindFiscalYearResponse>(
       PLATFORM_ORGS_BACKEND.fiscalYearById(organizationId, fiscalYearId),
+    ),
+
+  /**
+   * `GET /v1/platform/organizations/:organizationId/authorities` —
+   * rattachements administratifs et données associées.
+   *
+   * @param organizationId UUID de l'organisation cible.
+   * @returns Administrations actives et historiques avec centres,
+   * identifiants officiels et affectations de régime.
+   * @throws `ApiError` si la session ou la permission plateforme manque.
+   */
+  listAuthorities: (
+    organizationId: string,
+    query: {
+      limit?: number;
+      cursor?: string;
+      status?: 'active' | 'suspended' | 'deregistered';
+      kind?: 'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+      isPrimary?: 'true' | 'false';
+      q?: string;
+    } = {},
+  ): Promise<PlatformOrganizationsControllerListAuthoritiesResponse> =>
+    http.get<PlatformOrganizationsControllerListAuthoritiesResponse>(
+      PLATFORM_ORGS_BACKEND.authorities(organizationId),
+      { query },
+    ),
+
+  /**
+   * `GET /v1/platform/organizations/:organizationId/authorities/:id` —
+   * fiche complète d'un rattachement administratif.
+   *
+   * @param organizationId UUID de l'organisation cible.
+   * @param authorityId UUID relationnel du rattachement.
+   * @returns Fiche avec son centre, ses identifiants et son historique fiscal.
+   * @throws `ApiError` si la session ou la permission plateforme manque,
+   * ou si le rattachement n'appartient pas à l'organisation.
+   */
+  findAuthority: (
+    organizationId: string,
+    authorityId: string,
+  ): Promise<PlatformOrganizationsControllerFindAuthorityResponse> =>
+    http.get<PlatformOrganizationsControllerFindAuthorityResponse>(
+      PLATFORM_ORGS_BACKEND.authorityById(organizationId, authorityId),
     ),
 
   // ══════════════════════════════════════════════════════════════════════════

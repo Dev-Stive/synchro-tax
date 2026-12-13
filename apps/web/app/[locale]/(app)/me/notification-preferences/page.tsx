@@ -1,8 +1,8 @@
 import { DemoNotificationPreferencesPage } from '@/components/notifications/demo-notifications';
-import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled } from '@/lib/demo/demo-mode';
 
 export default function NotificationPreferencesPage() {
-  if (isMockAuthEnabled()) {
+  if (isDemoDataEnabled()) {
     return <DemoNotificationPreferencesPage />;
   }
 

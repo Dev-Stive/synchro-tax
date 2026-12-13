@@ -37,7 +37,7 @@
  * `admin.accessControl.tables.permissions.values`.
  *
  * **Dépend de** : React, `next-intl`, Zod, `Badge`, `Button`, `Input`,
- * `Select`, `Textarea`, `FormField`, `FormAlert`, `RouteLoadingState`,
+ * `Select`, `Textarea`, `FormField`, `FormAlert`, `LoadingState`,
  * `ErrorState`, `ResourceFormProps`, les hooks Permissions et `toApiError`.
  *
  * **Utilisé par** : `features/access/overlay/registry.tsx` en modes
@@ -66,10 +66,11 @@ import { ErrorState } from '@/components/common/error-state';
 import { FormAlert } from '@/components/form/form-alert';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { FormHelpDialogText } from '@/components/form/form-help';
 import type { getPermission } from '@/features/access/permissions/api';
 import { useCreatePermission, usePermission, useUpdatePermission } from '@/features/access/hooks';
+import { Spinner } from '@/components/common/loading';
 import { toApiError } from '@/lib/api/errors';
 
 /**
@@ -154,11 +155,7 @@ export function PermissionsForm({
 
   if (isEdit && query.isPending) {
     return (
-      <RouteLoadingState
-        variant="centered"
-        label={t('loading')}
-        description={t('editDescription')}
-      />
+      <LoadingState variant="centered" label={t('loading')} description={t('editDescription')} />
     );
   }
 
@@ -634,8 +631,17 @@ function PermissionsFormBody({
           <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           {t('actions.cancel')}
         </Button>
-        <Button type="submit" disabled={isPending} className="gap-2">
-          <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden="true" />
+        <Button
+          type="submit"
+          disabled={isPending}
+          aria-busy={isPending || undefined}
+          className="gap-2"
+        >
+          {isPending ? (
+            <Spinner size="sm" ariaLabel={t('actions.saving')} />
+          ) : (
+            <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden="true" />
+          )}
           {isPending ? t('actions.saving') : t(isEdit ? 'actions.save' : 'actions.create')}
         </Button>
       </footer>

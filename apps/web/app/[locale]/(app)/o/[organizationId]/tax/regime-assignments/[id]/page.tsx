@@ -1,35 +1,16 @@
 /**
- * Rôle : Page détail de `organization_regime_assignments`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
+ * Fiche en lecture seule d’une affectation de régime.
  *
- * Dépend de :
- *   - apps/web/features/tax/organization-regime-assignments/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : organization_regime_assignments
- *
- * À implémenter :
- *   - export default async function OrganizationRegimeAssignmentsDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0005_tax_reference
+ * @param props Paramètres asynchrones fournis par le segment organisationnel.
+ * @returns Détail tenant-scoped chargé depuis la session active.
  */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
-export default async function DetailPage({
+import { TaxRegimeAssignmentDetails } from '@/features/tax/regime-assignments/details';
+
+export default async function OrganizationRegimeAssignmentDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ organizationId: string; id: string }>;
 }) {
-  const { id } = await params;
-  return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
-    </main>
-  );
+  const { organizationId, id } = await params;
+  return <TaxRegimeAssignmentDetails organizationId={organizationId} id={id} />;
 }

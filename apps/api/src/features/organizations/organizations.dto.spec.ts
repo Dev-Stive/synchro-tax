@@ -86,6 +86,61 @@ describe('organization image URL validation', () => {
         }).success,
       ).toBe(false);
     });
+
+    it('accepts multiple administrative links with exactly one primary', () => {
+      expect(
+        CreateOrganizationSchema.safeParse({
+          ...baseInput,
+          authorities: [
+            {
+              authorityId: taxAuthorityId,
+              isPrimary: true,
+              identifiers: [
+                {
+                  schemeCode: 'cm_niu',
+                  value: 'M123456789012A',
+                  isPrimary: true,
+                },
+              ],
+            },
+            {
+              authorityId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+              isPrimary: false,
+              identifiers: [
+                {
+                  schemeCode: 'cm_cnps',
+                  value: '1234567890123',
+                  isPrimary: true,
+                },
+              ],
+            },
+          ],
+        }).success,
+      ).toBe(true);
+    });
+
+    it('rejects multiple primary administrative links and mixed legacy fields', () => {
+      expect(
+        CreateOrganizationSchema.safeParse({
+          ...baseInput,
+          authorities: [
+            { authorityId: taxAuthorityId, isPrimary: true },
+            {
+              authorityId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+              isPrimary: true,
+            },
+          ],
+        }).success,
+      ).toBe(false);
+
+      expect(
+        CreateOrganizationSchema.safeParse({
+          ...baseInput,
+          taxAuthorityId,
+          authorities: [{ authorityId: taxAuthorityId, isPrimary: true }],
+        }).success,
+      ).toBe(false);
+    });
   });
 
   it('rejects loopback URLs outside the public Supabase Storage bucket', () => {

@@ -58,7 +58,6 @@ export interface RolesTableProps {
   /** Transmet à la page une nouvelle query complète. */
   onQueryChange: (query: RolesTableQuery) => void;
   /** Ouvre le formulaire de création dans l’overlay de la table. */
-  onCreateClick?: () => void;
   /** Enregistre le libellé modifié d’un rôle système ou personnalisé. */
   onUpdateRole: (row: RoleTableRow, body: Parameters<typeof updateRole>[1]) => Promise<void>;
   /** Ouvre le détail du rôle dans l’overlay partagé. */

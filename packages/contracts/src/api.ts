@@ -1326,6 +1326,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/authorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les administrations d’une organisation
+         * @description Retourne les rattachements actifs et historiques, leurs centres, identifiants officiels et affectations de régime.
+         */
+        get: operations["OrganizationAuthoritiesController_list"];
+        put?: never;
+        /**
+         * Rattacher une administration
+         * @description Crée un rattachement administratif et, si fournis, ses identifiants et périodes de régime atomiquement. Une seule administration peut être principale pour l’organisation.
+         */
+        post: operations["OrganizationAuthoritiesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/authorities/{organizationAuthorityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une administration rattachée
+         * @description Retourne le rattachement appartenant à l’organisation, avec son administration de référence, son centre, ses identifiants et son historique de régimes.
+         */
+        get: operations["OrganizationAuthoritiesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Radier un rattachement administratif
+         * @description Désactive logiquement le rattachement et retire son statut principal. Aucune ligne liée d’identifiant ou de régime n’est supprimée.
+         */
+        delete: operations["OrganizationAuthoritiesController_deregister"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un rattachement administratif
+         * @description Met à jour le centre, le statut, la date d’affiliation ou la priorité. Les identifiants et affectations déjà enregistrés restent conservés.
+         */
+        patch: operations["OrganizationAuthoritiesController_update"];
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/identifiers": {
         parameters: {
             query?: never;
@@ -2194,6 +2246,46 @@ export interface paths {
          * @description Retourne un grant d’accès avec son membership, son rôle, sa période et son statut. Réservé à `platform.manage_users`.
          */
         get: operations["PlatformOrganizationsController_findGrant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/authorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les administrations rattachées d’une organisation
+         * @description Lecture plateforme des rattachements administratifs et de leurs centres, identifiants officiels et affectations de régime.
+         */
+        get: operations["PlatformOrganizationAuthoritiesController_listAuthorities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/authorities/{organizationAuthorityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une administration rattachée
+         * @description Lecture plateforme de la fiche du rattachement, de son centre, de ses identifiants et de son historique de régimes.
+         */
+        get: operations["PlatformOrganizationAuthoritiesController_findAuthority"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3122,12 +3214,12 @@ export interface paths {
         head?: never;
         /**
          * Mettre à jour une catégorie comptable
-         * @description Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
+         * @description Patch partiel du libellé, de l’activation et des paramètres comptables. Le kind, le code et la portée restent immuables. Body vide accepté (idempotent).
          */
         patch: operations["AccountingCategoriesController_update"];
         trace?: never;
     };
-    "/v1/accounting/platform-categories": {
+    "/v1/platform/accounting/categories": {
         parameters: {
             query?: never;
             header?: never;
@@ -3151,7 +3243,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/accounting/platform-categories/{id}": {
+    "/v1/platform/accounting/categories/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3168,7 +3260,7 @@ export interface paths {
         head?: never;
         /**
          * Mettre à jour une catégorie comptable
-         * @description Seuls label et isActive sont modifiables.
+         * @description Le libellé, l’activation et les paramètres comptables sont modifiables. Le code, la nature et la portée restent immuables.
          */
         patch: operations["PlatformAccountingCategoriesController_update"];
         trace?: never;
@@ -3453,102 +3545,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/organizations/{organizationId}/documents": {
+    "/v1/platform/ledger/accounts/plans": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Lister les documents de l’organisation */
-        get: operations["DocumentsController_list"];
+        /**
+         * Lister les plans comptables de la plateforme
+         * @description Recherche paginée des plans globaux. Les filtres status, countryCode et q sont facultatifs; limit et cursor contrôlent la pagination keyset.
+         */
+        get: operations["PlatformAccountPlansController_list"];
         put?: never;
         /**
-         * Importer un document dans une organisation
-         * @description Accepte PDF, images JPEG/PNG/WebP, texte/CSV et formats bureautiques courants (10 Mo maximum). Le fichier demeure privé et en attente d’analyse antivirus.
+         * Créer un brouillon de plan comptable
+         * @description Crée un plan global au statut draft. Le couple code/version doit être unique; sourceReference et sourceUrl pourront être complétés avant validation.
          */
-        post: operations["DocumentsController_upload"];
+        post: operations["PlatformAccountPlansController_create"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/organizations/{organizationId}/documents/{id}/download": {
+    "/v1/platform/ledger/accounts/plans/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Télécharger un document analysé */
-        get: operations["DocumentsController_download"];
+        /**
+         * Consulter un plan comptable
+         * @description Retourne les métadonnées du plan, son statut et les informations de validation, si elles existent.
+         */
+        get: operations["PlatformAccountPlansController_findById"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/organizations/{organizationId}/documents/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lire les métadonnées d’un document */
-        get: operations["DocumentsController_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ledger/account-plans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Lister les plans comptables de la plateforme */
-        get: operations["AccountPlansController_list"];
-        put?: never;
-        /** Créer un brouillon de plan comptable */
-        post: operations["AccountPlansController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ledger/account-plans/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Consulter un plan comptable */
-        get: operations["AccountPlansController_findById"];
-        put?: never;
-        post?: never;
-        /** Supprimer un brouillon de plan comptable */
-        delete: operations["AccountPlansController_delete"];
+        /**
+         * Supprimer un brouillon de plan comptable
+         * @description Supprime uniquement un plan au statut draft. La base refuse la suppression si le plan est déjà référencé.
+         */
+        delete: operations["PlatformAccountPlansController_delete"];
         options?: never;
         head?: never;
         /**
          * Modifier un brouillon de plan comptable
-         * @description Le code et la version sont immuables. Seuls le nom, le pays et la source sont modifiables.
+         * @description Le code et la version sont immuables. Au moins un des champs nom, pays ou source doit être fourni; les champs pays et source peuvent être explicitement effacés avec null. Seuls les brouillons sont modifiables.
          */
-        patch: operations["AccountPlansController_update"];
+        patch: operations["PlatformAccountPlansController_update"];
         trace?: never;
     };
-    "/v1/ledger/account-plans/{id}/validate": {
+    "/v1/platform/ledger/accounts/plans/{id}/validate": {
         parameters: {
             query?: never;
             header?: never;
@@ -3559,9 +3608,1633 @@ export interface paths {
         put?: never;
         /**
          * Valider un plan comptable
-         * @description La validation exige une référence de source et un utilisateur différent du créateur.
+         * @description Valide un brouillon si la source est documentée par une référence non vide et une URL HTTPS. Le validateur doit être différent du créateur; une validation réussie rend le plan immuable.
          */
-        post: operations["AccountPlansController_validate"];
+        post: operations["PlatformAccountPlansController_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/accounts/plans/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les plans validés avant la création d’une organisation
+         * @description Lecture authentifiée du catalogue de plans : le pays fourni doit correspondre au pays du plan ou le plan doit être supranational. Les brouillons et plans retirés ne sont jamais retournés. Cette route ne sélectionne aucun plan et ne requiert pas de permission comptable d’organisation.
+         */
+        get: operations["AccountPlansController_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/accounts/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les plans comptables validés et compatibles
+         * @description Retourne une page de plans validés supranationaux ou compatibles avec le pays de l’organisation. Le filtre q cherche dans le code et le nom; limit et cursor pilotent la pagination keyset.
+         */
+        get: operations["AccountPlansController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/accounts/plans/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter le plan actuellement sélectionné
+         * @description Retourne le plan associé à l’organisation courante. Avant la sélection initiale, accountPlan vaut null.
+         */
+        get: operations["AccountPlansController_current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/accounts/plans/{planId}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sélectionner un plan comptable validé
+         * @description Affecte initialement un plan validé compatible avec le pays de l’organisation. La transaction initialise aussi les journaux standards et les correspondances suggérées des catégories. La sélection du même plan est idempotente; un plan différent ne remplace jamais l’affectation existante.
+         */
+        post: operations["AccountPlansController_select"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/ledger/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les comptes globaux de tous les plans
+         * @description Retourne tous les comptes globaux avec leur plan parent; le filtre planId est facultatif.
+         */
+        get: operations["PlatformLedgerAccountsController_list"];
+        put?: never;
+        /**
+         * Créer un compte global dans un plan en brouillon
+         * @description Le numéro doit être un sous-compte du compte parent du même plan. Le plan validé est immuable.
+         */
+        post: operations["PlatformLedgerAccountsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/ledger/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter un compte global et son plan parent */
+        get: operations["PlatformLedgerAccountsController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un compte global de son plan en brouillon
+         * @description La suppression est refusée par les clés étrangères si le compte est déjà référencé.
+         */
+        delete: operations["PlatformLedgerAccountsController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un compte global de son plan en brouillon
+         * @description Le numéro, la classe et le parent sont validés ensemble. Les comptes d’un plan validé sont immuables.
+         */
+        patch: operations["PlatformLedgerAccountsController_update"];
+        trace?: never;
+    };
+    "/v1/ledger/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les comptes du plan et les sous-comptes de l’organisation
+         * @description Fusionne les comptes globaux du plan validé et les comptes auxiliaires de cette organisation.
+         */
+        get: operations["LedgerAccountsController_list"];
+        put?: never;
+        /** Créer un compte auxiliaire organisationnel */
+        post: operations["LedgerAccountsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter un compte du plan organisationnel */
+        get: operations["LedgerAccountsController_findById"];
+        put?: never;
+        post?: never;
+        /** Désactiver un compte auxiliaire organisationnel */
+        delete: operations["LedgerAccountsController_disable"];
+        options?: never;
+        head?: never;
+        /** Modifier un compte auxiliaire organisationnel */
+        patch: operations["LedgerAccountsController_update"];
+        trace?: never;
+    };
+    "/v1/ledger/accounting-category-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les comptes associés aux catégories comptables
+         * @description Liste les catégories système et locales visibles pour l’organisation courante, avec le mapping éventuellement enregistré et les suggestions de référence. Une suggestion ne remplace pas un mapping requis lors de la validation d’une écriture.
+         */
+        get: operations["AccountingCategoryAccountsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/accounting-category-accounts/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter la correspondance comptable d’une catégorie
+         * @description Retourne les métadonnées d’une catégorie système ou locale visible par l’organisation courante, le numéro de compte recommandé et le mapping effectivement enregistré pour cette organisation. Si aucune personnalisation n’existe, les champs ledgerAccount* sont null; une catégorie locale d’une autre organisation est masquée comme introuvable.
+         */
+        get: operations["AccountingCategoryAccountsController_findByCategoryId"];
+        /**
+         * Associer un compte du plan à une catégorie
+         * @description Crée ou remplace la correspondance de cette organisation. Le compte doit être actif, imputable et appartenir au plan affecté.
+         */
+        put: operations["AccountingCategoryAccountsController_set"];
+        post?: never;
+        /**
+         * Retirer la correspondance d’une catégorie
+         * @description Supprime uniquement la personnalisation de cette organisation; les suggestions de la catégorie système restent disponibles.
+         */
+        delete: operations["AccountingCategoryAccountsController_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les écritures de journal
+         * @description Retourne les écritures de l’organisation courante, chacune accompagnée de ses lignes. Les filtres facultatifs couvrent le statut, le journal et les dates; la pagination utilise limit et un curseur opaque.
+         */
+        get: operations["JournalEntriesController_list"];
+        put?: never;
+        /**
+         * Créer un brouillon d’écriture manuelle
+         * @description Crée l’écriture et ses lignes atomiquement au statut brouillon. Chaque ligne doit contenir un débit ou un crédit non nul, jamais les deux. Le posting ultérieur vérifie l’équilibre, la période ouverte et la disponibilité des comptes.
+         */
+        post: operations["JournalEntriesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une écriture et ses lignes
+         * @description Retourne les métadonnées de l’écriture de journal et ses lignes classées par numéro. Une écriture appartenant à une autre organisation est présentée comme introuvable.
+         */
+        get: operations["JournalEntriesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un brouillon manuel
+         * @description Supprime uniquement un brouillon saisi manuellement; les écritures postées ou reliées à une source métier restent protégées.
+         */
+        delete: operations["JournalEntriesController_deleteDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals/entries/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comptabiliser un brouillon
+         * @description Poste atomiquement les écritures équilibrées dans une période ouverte; l’écriture devient immuable.
+         */
+        post: operations["JournalEntriesController_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals/entries/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extourner une écriture postée
+         * @description Crée et poste la contrepassation, puis marque l’écriture originale comme extournée. Les écritures sources métier utilisent leur flux de correction.
+         */
+        post: operations["JournalEntriesController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter la balance générale du plan comptable courant
+         * @description Agrège les écritures postées et extournées du plan sélectionné, en devise de base. Les dates sont inclusives.
+         */
+        get: operations["JournalEntriesController_getTrialBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les lignes de journal de l’organisation
+         * @description Retourne les lignes comptables de l’organisation courante. Un filtre facultatif journalEntryId limite la liste à une écriture; la pagination est basée sur un curseur keyset.
+         */
+        get: operations["JournalLinesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals/entries/{journalEntryId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les lignes d’une écriture de journal
+         * @description Vérifie que l’écriture existe dans l’organisation courante puis retourne ses lignes par numéro. L’UUID de l’écriture est fourni dans le chemin.
+         */
+        get: operations["JournalLinesController_listForEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les journaux comptables
+         * @description Liste les journaux de l’organisation courante, triés par code, avec filtres facultatifs par type et état actif ainsi qu’une pagination keyset.
+         */
+        get: operations["JournalsController_list"];
+        put?: never;
+        /**
+         * Créer un journal comptable
+         * @description Crée un journal propre à l’organisation après vérification d’un plan comptable validé. Le code doit être unique dans cette organisation.
+         */
+        post: operations["JournalsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/journals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un journal
+         * @description Retourne le journal uniquement s’il appartient à l’organisation courante; un identifiant externe est traité comme introuvable.
+         */
+        get: operations["JournalsController_findById"];
+        put?: never;
+        post?: never;
+        /** Supprimer un journal vide */
+        delete: operations["JournalsController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un journal comptable
+         * @description Met à jour les champs fournis. Le type fonctionnel ne peut pas changer après la première écriture; l’activation peut toutefois être modifiée.
+         */
+        patch: operations["JournalsController_update"];
+        trace?: never;
+    };
+    "/v1/documents/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les documents d’une ressource métier
+         * @description Le targetType et, sauf pour organization_profile, le targetId sont requis.
+         */
+        get: operations["DocumentLinksController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les documents de l’organisation active
+         * @description Pagination keyset stable; les documents supprimés logiquement sont exclus.
+         */
+        get: operations["DocumentsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importer une pièce justificative
+         * @description Accepte les formats supportés jusqu’à 10 Mio. Les métadonnées, la clé opaque et le SHA-256 sont établis côté serveur; le fichier reste privé en attente du scan.
+         */
+        post: operations["DocumentsController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter les métadonnées d’un document */
+        get: operations["DocumentsController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer logiquement un document
+         * @description Ne supprime ni la ligne ni l’objet : la rétention et l’audit sont préservés.
+         */
+        delete: operations["DocumentsController_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Générer une URL temporaire de téléchargement
+         * @description Refuse les documents infectés et bloque tant que le scan antivirus n’est pas terminé.
+         */
+        get: operations["DocumentsController_downloadUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extraire les champs d’un reçu ou d’une facture
+         * @description Les valeurs OCR sont des suggestions et ne créent aucune écriture comptable.
+         */
+        post: operations["DocumentsController_extract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rattacher un document à une ressource métier */
+        post: operations["DocumentItemLinksController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Détacher un document d’une ressource métier */
+        delete: operations["DocumentItemLinksController_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/timestamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les preuves d’horodatage d’un document */
+        get: operations["DocumentTimestampsController_list"];
+        put?: never;
+        /**
+         * Demander un nouvel horodatage qualifié
+         * @description Le document doit être actif et marqué clean. Le fichier ne quitte pas le stockage; seul son SHA-256 est envoyé au service TSA.
+         */
+        post: operations["DocumentTimestampsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/timestamps/{timestampId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier cryptographiquement une preuve TSA
+         * @description Enregistre `verified_at` uniquement lors de la première vérification réussie.
+         */
+        post: operations["DocumentTimestampsController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{documentId}/scan-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recevoir un résultat de scan antivirus signé
+         * @description Route interservice. Le corps brut est vérifié par HMAC-SHA256 avant d’appliquer le résultat.
+         */
+        post: operations["InternalDocumentsController_receiveScanResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/obligation-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les types d’obligations fiscales du catalogue
+         * @description Recherche paginée de toutes les entrées globales, y compris les entrées inactives. Les filtres facultatifs portent sur le pays, la fréquence, l’état actif et le texte; la pagination utilise un curseur.
+         */
+        get: operations["PlatformObligationTypesController_list"];
+        put?: never;
+        /**
+         * Créer un type d’obligation fiscale
+         * @description Crée une entrée globale du catalogue. Le code est stable après création; la référence documentaire ne vaut ni validation juridique ni publication d’un jeu de règles.
+         */
+        post: operations["PlatformObligationTypesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/obligation-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un type d’obligation fiscale du catalogue
+         * @description Retourne une entrée par UUID. Cette route d’administration permet également de consulter une entrée inactive.
+         */
+        get: operations["PlatformObligationTypesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un type d’obligation non référencé
+         * @description Supprime uniquement une entrée sans référence historique. Une entrée utilisée doit être désactivée avec PATCH pour conserver son historique.
+         */
+        delete: operations["PlatformObligationTypesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier les métadonnées d’un type d’obligation
+         * @description Met à jour les champs modifiables sans changer le code stable. Une désactivation conserve les références historiques et masque l’entrée des lectures organisationnelles.
+         */
+        patch: operations["PlatformObligationTypesController_update"];
+        trace?: never;
+    };
+    "/v1/tax/obligation-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les types d’obligations disponibles pour l’organisation
+         * @description Retourne les types actifs globaux et ceux applicables au pays de l’organisation. Le pays est dérivé côté serveur et ne peut pas être fourni comme filtre par le client.
+         */
+        get: operations["ObligationTypesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/obligation-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un type d’obligation applicable à l’organisation
+         * @description Retourne un type actif global ou défini pour le pays de l’organisation. Un type absent, inactif ou non applicable produit la même réponse 404.
+         */
+        get: operations["ObligationTypesController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/regimes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les régimes fiscaux du catalogue
+         * @description Recherche paginée du référentiel global, y compris les régimes inactifs. Les filtres `countryCode`, `isGlobal`, `isActive` et `q` sont optionnels. La pagination utilise un curseur keyset.
+         */
+        get: operations["PlatformRegimesController_list"];
+        put?: never;
+        /**
+         * Créer un régime fiscal dans le référentiel
+         * @description Crée une référence descriptive globale ou liée à un pays. Le code doit être unique; aucun taux ou règle fiscale n’est déduit. La création est auditée et requiert une clé d’idempotence.
+         */
+        post: operations["PlatformRegimesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/regimes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un régime fiscal
+         * @description Retourne une entrée par UUID, qu’elle soit active ou inactive. Cette route consulte la référence; elle ne valide pas ses règles.
+         */
+        get: operations["PlatformRegimesController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Modifier ou désactiver un régime fiscal
+         * @description Modifie le libellé, la description ou l’activation. Les identifiants code et pays restent immuables. La désactivation conserve les affectations historiques.
+         */
+        patch: operations["PlatformRegimesController_update"];
+        trace?: never;
+    };
+    "/v1/tax/regimes/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les régimes compatibles avec une administration
+         * @description Route authentifiée sans tenant requis, conçue pour la création d’organisation. Retourne les régimes actifs globaux ou du pays demandé, filtrés par type d’administration.
+         */
+        get: operations["RegimesController_listOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/regimes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les régimes fiscaux applicables à l’organisation
+         * @description Retourne les régimes actifs globaux ou associés au pays enregistré de l’organisation. Le client ne choisit pas le pays; une recherche textuelle et la pagination keyset sont disponibles.
+         */
+        get: operations["RegimesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/regimes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un régime fiscal applicable
+         * @description Retourne les métadonnées du régime uniquement s’il est actif et global ou associé au pays de cette organisation. Une entrée non applicable est traitée comme introuvable.
+         */
+        get: operations["RegimesController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/regime-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister l’historique des régimes de l’organisation
+         * @description Retourne les affectations historiques du tenant, triées par date de création décroissante. `effectiveOn` filtre sur la période de validité `[from, to)`; `q` recherche le code et le libellé du régime.
+         */
+        get: operations["RegimeAssignmentsController_list"];
+        put?: never;
+        /**
+         * Déclarer un régime fiscal pour une période
+         * @description Enregistre une déclaration utilisateur. La période suit la sémantique `[from, to)`; une date de fin nulle signifie sans borne supérieure. Les périodes ne peuvent se chevaucher pour une même organisation. La source est imposée à `declared_by_user`; les déclarations de confirmation officielle ou de détermination par règle ne sont pas créables par ce endpoint.
+         */
+        post: operations["RegimeAssignmentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/regime-assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une affectation de régime
+         * @description Retourne une affectation de l’organisation, y compris les bornes de validité, sa source de déclaration et le résumé du régime.
+         */
+        get: operations["RegimeAssignmentsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les jeux de règles fiscales
+         * @description Recherche paginée de toutes les versions, filtrable par pays, code, statut et caractère de démonstration.
+         */
+        get: operations["PlatformRuleSetsController_list"];
+        put?: never;
+        /**
+         * Créer un brouillon de règles fiscales
+         * @description Un brouillon identifie un couple code/version et un pays. Son statut initial et son créateur sont imposés côté serveur.
+         */
+        post: operations["PlatformRuleSetsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter une version de règles fiscales */
+        get: operations["PlatformRuleSetsController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un brouillon vide
+         * @description La suppression physique est limitée aux brouillons sans règles ni références historiques. Un jeu soumis ou publié est conservé.
+         */
+        delete: operations["PlatformRuleSetsController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier les métadonnées d’un brouillon
+         * @description Le code, la version, le pays, le statut et les identités de contrôle ne sont jamais modifiables par ce PATCH.
+         */
+        patch: operations["PlatformRuleSetsController_update"];
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-sets/{id}/submit-for-validation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Soumettre un jeu à validation
+         * @description Transition contrôlée `draft → in_validation`. Les règles et scénarios restent modifiables uniquement après un retour explicite en brouillon.
+         */
+        post: operations["PlatformRuleSetsController_submitForValidation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-sets/{id}/return-to-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renvoyer un jeu en brouillon
+         * @description Transition contrôlée `in_validation → draft`.
+         */
+        post: operations["PlatformRuleSetsController_returnToDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-sets/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tester et publier une version de règles
+         * @description Exécute chaque scénario persistant via le moteur tax-engine. Toute erreur, échec de test ou modification concurrente empêche la transition `in_validation → validated`. Le créateur ne peut pas valider son propre jeu.
+         */
+        post: operations["PlatformRuleSetsController_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-sets/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retirer une version publiée
+         * @description Transition terminale `validated → retired`; la version et les règles demeurent consultables par les obligations et calculs historiques.
+         */
+        post: operations["PlatformRuleSetsController_retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les règles fiscales
+         * @description Recherche paginée des règles de toutes les versions. Les filtres `ruleSetId`, `obligationTypeId` et `q` sont facultatifs.
+         */
+        get: operations["PlatformRulesController_list"];
+        put?: never;
+        /**
+         * Créer une règle fiscale
+         * @description Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
+         */
+        post: operations["PlatformRulesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter une règle fiscale */
+        get: operations["PlatformRulesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer une règle de brouillon
+         * @description La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
+         */
+        delete: operations["PlatformRulesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier une règle en brouillon
+         * @description Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+         */
+        patch: operations["PlatformRulesController_update"];
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-test-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les scénarios des règles fiscales
+         * @description Recherche paginée des cas de test avec filtres facultatifs `ruleId`, `ruleSetId` et `q`.
+         */
+        get: operations["PlatformRuleTestCasesController_list"];
+        put?: never;
+        /**
+         * Ajouter un scénario de test
+         * @description Le nom est unique parmi les scénarios de sa règle. Un jeu doit posséder au moins un scénario par règle avant publication.
+         */
+        post: operations["PlatformRuleTestCasesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-test-cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter un scénario de test */
+        get: operations["PlatformRuleTestCasesController_findById"];
+        put?: never;
+        post?: never;
+        /** Supprimer un scénario de brouillon */
+        delete: operations["PlatformRuleTestCasesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un scénario de test
+         * @description Le jeu parent doit être en brouillon. Le patch ne peut pas déplacer le scénario vers une autre règle.
+         */
+        patch: operations["PlatformRuleTestCasesController_update"];
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-test-cases/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prévisualiser les résultats attendus d’un scénario
+         * @description Le corps fournit uniquement une règle et ses entrées. Le serveur relit la formule et la version canoniques puis retourne les montants et métriques calculés par tax-engine. Aucune donnée n’est persistée.
+         */
+        post: operations["PlatformRuleTestCasesController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-test-cases/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tester un scénario de règle fiscale
+         * @description Charge le scénario, la formule courante et la version du jeu, puis exécute uniquement ce scénario dans tax-engine. Le test ne modifie ni le scénario ni le statut du jeu. `passed` indique une égalité des montants après arrondi monétaire; le détail du calcul est retourné.
+         */
+        post: operations["PlatformRuleTestCasesController_runTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/organization-obligations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les obligations fiscales de l’organisation
+         * @description Retourne les obligations du tenant actif, y compris les informations de déclaration et les indicateurs calculés d’échéance. Le tenant est dérivé de la session et aucun organizationId n’est accepté.
+         */
+        get: operations["ObligationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/organization-obligations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une obligation fiscale
+         * @description Retourne le détail d’une obligation appartenant à l’organisation active. Un identifiant d’un autre tenant n’est pas divulgué.
+         */
+        get: operations["ObligationsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/organization-obligations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les obligations fiscales des organisations
+         * @description Recherche globale réservée aux validateurs plateforme. `organizationId` est un filtre facultatif de query-string; absent, la vue couvre toutes les organisations.
+         */
+        get: operations["PlatformOrganizationObligationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/organization-obligations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une obligation fiscale depuis la plateforme
+         * @description Le filtre organisationnel est un paramètre query, jamais un segment de route. Sans ce filtre, la recherche porte sur la vue plateforme.
+         */
+        get: operations["PlatformOrganizationObligationsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tax-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire le périmètre fiscal de la session
+         * @description Retourne le pays fiscal actif de la session et la portée fixe de l’affectation de rôle plateforme.
+         */
+        get: operations["PlatformTaxScopeController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changer le périmètre fiscal de la session
+         * @description Les validateurs supranationaux peuvent choisir un pays ou le périmètre global. Une affectation limitée à un pays ne peut pas être élargie.
+         */
+        patch: operations["PlatformTaxScopeController_set"];
+        trace?: never;
+    };
+    "/v1/tax/calculations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les calculs fiscaux de l’organisation active
+         * @description Le tenant est dérivé de la session. Le curseur est opaque; le filtre obligationId, s’il est fourni, ne peut sélectionner qu’une obligation visible dans cette organisation.
+         */
+        get: operations["TaxCalculationsController_list"];
+        put?: never;
+        /**
+         * Calculer une obligation fiscale
+         * @description Le serveur résout l’obligation, la période, la formule versionnée et la devise. Il vérifie les écritures comptables, appelle tax-engine, puis enregistre le calcul et ses pièces dans une transaction. Les calculs existants ne sont jamais modifiés; utiliser supersedesId pour lier une nouvelle photographie à celle qu’elle remplace.
+         */
+        post: operations["TaxCalculationsController_calculate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/calculations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un calcul fiscal
+         * @description Un identifiant absent ou appartenant à une autre organisation produit la même réponse 404.
+         */
+        get: operations["TaxCalculationsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/calculations/{calculationId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les pièces justificatives d’un calcul fiscal
+         * @description Le calcul parent doit exister dans l’organisation active. La liste est ordonnée par UUID d’écriture et paginée par curseur.
+         */
+        get: operations["TaxCalculationEntriesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tax/calculations/{calculationId}/entries/{accountingEntryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une pièce justificative de calcul
+         * @description La pièce n’est visible que si le calcul et la source appartiennent au tenant courant. Les deux identifiants forment la clé de lecture.
+         */
+        get: operations["TaxCalculationEntriesController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/financial-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les comptes de trésorerie et leurs soldes */
+        get: operations["FinancialAccountsController_list"];
+        put?: never;
+        /** Crée un compte de trésorerie */
+        post: operations["FinancialAccountsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/financial-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail et solde d’un compte de trésorerie */
+        get: operations["FinancialAccountsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie les métadonnées d’un compte ouvert */
+        patch: operations["FinancialAccountsController_update"];
+        trace?: never;
+    };
+    "/v1/treasury/financial-accounts/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clôture un compte sans mouvements non rapprochés */
+        post: operations["FinancialAccountsController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/account-transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les mouvements de trésorerie */
+        get: operations["AccountTransactionsController_list"];
+        put?: never;
+        /** Saisit un mouvement non rapproché */
+        post: operations["AccountTransactionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/account-transactions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d’un mouvement de trésorerie */
+        get: operations["AccountTransactionsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/account-transactions/{id}/match-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose les écritures comptables à rapprocher */
+        post: operations["AccountTransactionsController_suggestMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/account-transactions/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirme le rapprochement avec une écriture validée */
+        post: operations["AccountTransactionsController_match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/account-transactions/{id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exclut un mouvement du rapprochement */
+        post: operations["AccountTransactionsController_ignore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/account-transactions/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remet un mouvement rapproché ou ignoré en attente */
+        post: operations["AccountTransactionsController_reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/import-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les lots d’import */
+        get: operations["ImportBatchesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/import-batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d’un lot d’import */
+        get: operations["ImportBatchesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/import-batches/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Applique les lignes acceptées d’un relevé */
+        post: operations["ImportBatchesController_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/import-batches/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annule un lot qui n’a pas encore été appliqué */
+        post: operations["ImportBatchesController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/import-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les propositions et erreurs d’un lot */
+        get: operations["ImportRowsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/import-rows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d’une ligne de lot */
+        get: operations["ImportRowsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/imports/bank-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyse un relevé bancaire et crée des propositions à vérifier
+         * @description Transmet le fichier au parseur, puis crée un lot de propositions à examiner. Aucun mouvement n’est comptabilisé avant l’application explicite du lot.
+         */
+        post: operations["StatementImportController_execute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/treasury/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Résumé des soldes et mouvements non rapprochés
+         * @description Retourne une page de comptes financiers avec leurs soldes et compteurs de mouvements non rapprochés pour l’organisation sélectionnée dans la session. Les filtres et le curseur sont validés par Zod; la réponse publique utilise items et nextCursor. Aucun identifiant d’organisation n’est fourni par le client.
+         */
+        get: operations["TreasuryBalanceController_getBalances"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3894,19 +5567,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions": {
+    "/v1/marketplace/product-type-scopes/{scope}/attribute-definitions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Lister les définitions d’attributs d’un scope produit */
+        /**
+         * Lister les définitions d’attributs d’un scope produit
+         * @description Liste les définitions globales du scope demandé, avec pagination par curseur. Les résultats ne sont pas filtrés par organisation. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
+         */
         get: operations["PlatformProductTypeAttributeDefinitionsController_list"];
         put?: never;
         /**
          * Créer une définition globale pour un scope produit
-         * @description Les définitions sont réutilisées par tous les types du scope.
+         * @description Crée une définition partagée par tous les types du scope. Les associations entre cette définition et chaque type sont configurées séparément. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
          */
         post: operations["PlatformProductTypeAttributeDefinitionsController_create"];
         delete?: never;
@@ -3915,33 +5591,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}": {
+    "/v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Détail d’une définition globale */
+        /**
+         * Détail d’une définition globale
+         * @description Charge une définition appartenant au scope indiqué. Une définition d’un autre scope est considérée introuvable. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
+         */
         get: operations["PlatformProductTypeAttributeDefinitionsController_findById"];
         put?: never;
         post?: never;
-        /** Désactiver une définition globale */
+        /**
+         * Désactiver une définition globale
+         * @description Désactive la définition sans supprimer les valeurs historiques des articles. Une seconde désactivation renvoie 409. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
+         */
         delete: operations["PlatformProductTypeAttributeDefinitionsController_disable"];
         options?: never;
         head?: never;
-        /** Modifier une définition globale */
+        /**
+         * Modifier une définition globale
+         * @description Modifie les propriétés configurables sans changer le code ni le type de valeur. Les valeurs possibles doivent rester compatibles avec le type de valeur. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
+         */
         patch: operations["PlatformProductTypeAttributeDefinitionsController_update"];
         trace?: never;
     };
-    "/v1/platform/marketplace/product-types/{code}/attribute-definitions": {
+    "/v1/marketplace/product-types/{code}/attribute-links": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Lister les définitions associées à un type de produit */
+        /**
+         * Lister les définitions associées à un type de produit
+         * @description Liste uniquement les définitions explicitement associées au type et leurs règles propres à ce type; ce n’est pas le catalogue complet du scope. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
+         */
         get: operations["PlatformProductTypeAttributeLinksController_list"];
         put?: never;
         post?: never;
@@ -3951,7 +5639,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}": {
+    "/v1/marketplace/product-types/{code}/attribute-links/{definitionId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3961,13 +5649,13 @@ export interface paths {
         get?: never;
         /**
          * Associer ou configurer une définition pour un type produit
-         * @description La définition doit être active et appartenir au même scope produit.
+         * @description Crée ou met à jour l’association. La définition doit être active et appartenir au même scope produit que le type. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
          */
         put: operations["PlatformProductTypeAttributeLinksController_set"];
         post?: never;
         /**
          * Détacher une définition d’un type de produit
-         * @description Les valeurs déjà enregistrées sur les articles ne sont pas supprimées.
+         * @description Supprime uniquement l’association. Les valeurs déjà enregistrées sur les articles sont conservées. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
          */
         delete: operations["PlatformProductTypeAttributeLinksController_remove"];
         options?: never;
@@ -4381,6 +6069,11 @@ export interface components {
              * @description UUID de l’organisation d’où provient la session (login via `<slug>.guc.cm`). Purement informatif — n’accorde aucun droit (les permissions viennent de `v_user_effective_permissions`).
              */
             organizationId?: string | null;
+            /**
+             * @description Pays fiscal actif pour cette session. `null` signifie le périmètre supranational; une affectation limitée à un pays est imposée côté base.
+             * @example CM
+             */
+            taxCountryCode?: string | null;
             /**
              * @description Vrai pour la session qui a émis la requête (calculé côté service en comparant `session.id` avec `ctx.sessionId`). `false` pour toutes les autres. Le frontend l’utilise pour distinguer « cette session » et désactiver le bouton de révocation.
              * @example true
@@ -5875,6 +7568,70 @@ export interface components {
              */
             borderRadius?: "none" | "sm" | "md" | "lg" | "full";
         };
+        CreateIdentifierRequest: {
+            /**
+             * @description Code du schéma (FK vers `identifier_schemes.code`). Exemples : `cm_niu`, `cm_rccm`.
+             * @example cm_niu
+             */
+            schemeCode: string;
+            /**
+             * @description Valeur de l'identifiant (3–40 chars, MAJUSCULES + chiffres + `./-`). Normalisée en MAJUSCULES côté serveur.
+             * @example P123456789012A
+             */
+            value: string;
+            /**
+             * @description Marquer comme identifiant principal pour son schéma. Un seul par (organisation, schéma).
+             * @default false
+             * @example false
+             */
+            isPrimary: boolean;
+        };
+        CreateOrganizationRegimeAssignmentRequest: {
+            /**
+             * Format: uuid
+             * @description Identifiant d’un régime actif global ou applicable au pays de l’organisation.
+             */
+            regimeId: string;
+            /**
+             * @description Période de rattachement `[from, to)`. `to` est exclusive; null ouvre la période sans borne supérieure.
+             * @example {
+             *       "from": "2026-01-01",
+             *       "to": null
+             *     }
+             */
+            validDuring: {
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string | null;
+            };
+        };
+        CreateOrganizationAuthorityRequest: {
+            /**
+             * Format: uuid
+             * @description UUID actif de l’administration dans le référentiel.
+             */
+            authorityId: string;
+            /**
+             * Format: uuid
+             * @description UUID du centre appartenant à cette administration.
+             */
+            centreId?: string | null;
+            /**
+             * @description Désigne l’administration principale de l’organisation. Une seule peut l’être.
+             * @default false
+             */
+            isPrimary: boolean;
+            /**
+             * Format: date
+             * @description Date d’affiliation administrative.
+             */
+            registeredAt?: string | null;
+            /** @description Identifiants à créer atomiquement sous ce rattachement, par schéma. */
+            identifiers?: components["schemas"]["CreateIdentifierRequest"][];
+            /** @description Régimes et périodes à déclarer atomiquement sous ce rattachement. */
+            regimes?: components["schemas"]["CreateOrganizationRegimeAssignmentRequest"][];
+        };
         CreateOrganizationRequest: {
             /**
              * @description Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
@@ -5997,6 +7754,8 @@ export interface components {
              * @description UUID du centre fiscal actif rattaché à `taxAuthorityId`. Ne peut être renseigné que si une administration est sélectionnée.
              */
             taxCentreId?: string | null;
+            /** @description Administrations, centres facultatifs, identifiants par schéma et régimes déclarés à créer avec l’organisation. Une seule administration doit être principale. Les anciennes propriétés taxAuthorityId et taxCentreId restent acceptées pour compatibilité. */
+            authorities?: components["schemas"]["CreateOrganizationAuthorityRequest"][];
             /**
              * @description Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).
              * @example XAF
@@ -6008,6 +7767,80 @@ export interface components {
              * @example true
              */
             createDefaultFiscalYear: boolean;
+        };
+        OrganizationAuthorityReference: {
+            /**
+             * Format: uuid
+             * @description UUID de l’administration.
+             */
+            id: string;
+            /** @description Code de référence de l’administration. */
+            code: string;
+            /** @description Nom officiel de l’administration. */
+            name: string;
+            /**
+             * @description Pays ISO 3166-1 alpha-2 de l’administration.
+             * @example CM
+             */
+            countryCode: string;
+            /**
+             * @description Nature de l’administration dans le référentiel.
+             * @enum {string}
+             */
+            kind: "tax" | "customs" | "social_security" | "treasury" | "other";
+            /** @description URL du logo de l’administration. */
+            logoUrl?: string | null;
+        };
+        OrganizationAuthorityCentre: {
+            /**
+             * Format: uuid
+             * @description UUID du centre.
+             */
+            id: string;
+            /** @description Code de référence du centre. */
+            code: string;
+            /** @description Nom officiel du centre. */
+            name: string;
+            /** @description Ville du centre, si elle est renseignée. */
+            city?: string | null;
+        };
+        OrganizationAuthoritySummary: {
+            /**
+             * Format: uuid
+             * @description UUID du rattachement.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire.
+             */
+            organizationId: string;
+            /** @description Administration de référence. */
+            authority: components["schemas"]["OrganizationAuthorityReference"];
+            /** @description Centre local rattaché, ou null si aucun centre. */
+            centre: components["schemas"]["OrganizationAuthorityCentre"] | null;
+            /** @description Administration principale utilisée par défaut. */
+            isPrimary: boolean;
+            /**
+             * @description État du rattachement administratif.
+             * @enum {string}
+             */
+            status: "active" | "suspended" | "deregistered";
+            /**
+             * Format: date
+             * @description Date d’affiliation, ou null si elle est inconnue.
+             */
+            registeredAt: string | null;
+            /**
+             * Format: date-time
+             * @description Création du rattachement.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Dernière mise à jour.
+             */
+            updatedAt: string;
         };
         OrganizationResponse: {
             /**
@@ -6118,6 +7951,8 @@ export interface components {
              * @description UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si `taxAuthorityId` l'est aussi.
              */
             taxCentreId?: string | null;
+            /** @description Rattachements administratifs de l’organisation. Une liste non vide doit contenir exactement une administration principale. */
+            authorities: components["schemas"]["OrganizationAuthoritySummary"][];
             /**
              * @description Mois de début de l'exercice fiscal (1 = janvier, 12 = décembre).
              * @example 1
@@ -6729,6 +8564,158 @@ export interface components {
              */
             reason?: string;
         };
+        /**
+         * @description Résultat du dernier contrôle de l’identifiant.
+         * @enum {string}
+         */
+        IdentifierVerificationResult: "pending" | "verified" | "failed" | "unavailable";
+        OrganizationAuthorityIdentifierSummary: {
+            /**
+             * Format: uuid
+             * @description UUID de l’identifiant.
+             */
+            id: string;
+            /** @description Code du schéma d’identifiant. */
+            schemeCode: string;
+            /** @description Valeur normalisée de l’identifiant. */
+            value: string;
+            /** @description Résultat du dernier contrôle de l’identifiant. */
+            verificationResult: components["schemas"]["IdentifierVerificationResult"];
+            /** @description Source de vérification, si une vérification a eu lieu. */
+            verificationSource: string | null;
+            /**
+             * Format: date-time
+             * @description Date de la dernière vérification.
+             */
+            verifiedAt: string | null;
+            /** @description Identifiant principal de cette administration. */
+            isPrimary: boolean;
+            /** @description Identifiant encore actif. */
+            active: boolean;
+            /**
+             * Format: date-time
+             * @description Date de création.
+             */
+            createdAt: string;
+        };
+        AssignedTaxRegimeSummary: {
+            /**
+             * Format: uuid
+             * @description UUID du régime fiscal.
+             */
+            id: string;
+            /**
+             * @description Code métier stable du régime.
+             * @example regime_reel_normal
+             */
+            code: string;
+            /**
+             * @description Libellé actuel du régime dans le catalogue.
+             * @example Régime réel normal
+             */
+            label: string;
+            /**
+             * @description Pays associé au régime, ou null pour une référence globale.
+             * @example CM
+             */
+            countryCode: string | null;
+        };
+        OrganizationAuthorityRegimeAssignmentSummary: {
+            /**
+             * Format: uuid
+             * @description UUID de l’affectation.
+             */
+            id: string;
+            /** @description Régime affecté à cette administration. */
+            regime: components["schemas"]["AssignedTaxRegimeSummary"];
+            /** @description Période de validité semi-ouverte `[from, to)`. */
+            validDuring: {
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string | null;
+            };
+            /**
+             * @description Origine de l’affectation.
+             * @enum {string}
+             */
+            source: "declared_by_user" | "determined_by_rules" | "official_confirmation";
+            /**
+             * Format: uuid
+             * @description Utilisateur déclarant, ou null pour une importation.
+             */
+            assignedBy: string | null;
+            /**
+             * Format: date-time
+             * @description Date de création.
+             */
+            createdAt: string;
+        };
+        OrganizationAuthorityResponse: {
+            /**
+             * Format: uuid
+             * @description UUID du rattachement.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire.
+             */
+            organizationId: string;
+            /** @description Administration de référence. */
+            authority: components["schemas"]["OrganizationAuthorityReference"];
+            /** @description Centre local rattaché, ou null si aucun centre. */
+            centre: components["schemas"]["OrganizationAuthorityCentre"] | null;
+            /** @description Administration principale utilisée par défaut. */
+            isPrimary: boolean;
+            /**
+             * @description État du rattachement administratif.
+             * @enum {string}
+             */
+            status: "active" | "suspended" | "deregistered";
+            /**
+             * Format: date
+             * @description Date d’affiliation, ou null si elle est inconnue.
+             */
+            registeredAt: string | null;
+            /**
+             * Format: date-time
+             * @description Création du rattachement.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Dernière mise à jour.
+             */
+            updatedAt: string;
+            /** @description Identifiants officiels rattachés à cette administration. */
+            identifiers: components["schemas"]["OrganizationAuthorityIdentifierSummary"][];
+            /** @description Historique des régimes affectés à cette administration. */
+            regimeAssignments: components["schemas"]["OrganizationAuthorityRegimeAssignmentSummary"][];
+        };
+        ListOrganizationAuthoritiesResponse: {
+            /** @description Rattachements actifs et historiques de l’organisation. */
+            items: components["schemas"]["OrganizationAuthorityResponse"][];
+        };
+        UpdateOrganizationAuthorityRequest: {
+            /**
+             * Format: uuid
+             * @description Nouveau centre local, ou null pour retirer le centre.
+             */
+            centreId?: string | null;
+            /** @description Nouvelle valeur de l’indicateur principal. */
+            isPrimary?: boolean;
+            /**
+             * @description État du rattachement. `deregistered` conserve les identifiants et régimes historiques.
+             * @enum {string}
+             */
+            status?: "active" | "suspended" | "deregistered";
+            /**
+             * Format: date
+             * @description Date d’affiliation, ou null si elle est inconnue.
+             */
+            registeredAt?: string | null;
+        };
         IdentifierResponse: {
             /**
              * Format: uuid
@@ -6793,24 +8780,6 @@ export interface components {
              * @description Curseur opaque pour la page suivante, ou `null`.
              */
             nextCursor?: string | null;
-        };
-        CreateIdentifierRequest: {
-            /**
-             * @description Code du schéma (FK vers `identifier_schemes.code`). Exemples : `cm_niu`, `cm_rccm`.
-             * @example cm_niu
-             */
-            schemeCode: string;
-            /**
-             * @description Valeur de l'identifiant (3–40 chars, MAJUSCULES + chiffres + `./-`). Normalisée en MAJUSCULES côté serveur.
-             * @example P123456789012A
-             */
-            value: string;
-            /**
-             * @description Marquer comme identifiant principal pour son schéma. Un seul par (organisation, schéma).
-             * @default false
-             * @example false
-             */
-            isPrimary: boolean;
         };
         UpdateIdentifierRequest: {
             /**
@@ -7917,6 +9886,8 @@ export interface components {
              * @description UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si `taxAuthorityId` l'est aussi.
              */
             taxCentreId?: string | null;
+            /** @description Rattachements administratifs de l’organisation. Une liste non vide doit contenir exactement une administration principale. */
+            authorities: components["schemas"]["OrganizationAuthoritySummary"][];
             /**
              * @description Mois de début de l'exercice fiscal (1 = janvier, 12 = décembre).
              * @example 1
@@ -8921,6 +10892,15 @@ export interface components {
             /** @description Centre actif. Utiliser `false` pour « retirer » un centre d’usage sans le supprimer (soft-disable). */
             isActive?: boolean;
         };
+        IdentifierSchemeAuthorityResponse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            countryCode: string;
+            /** Format: uri */
+            logoUrl?: string | null;
+        };
         IdentifierSchemeResponse: {
             /**
              * @description Code technique (unique global, snake_case).
@@ -8928,7 +10908,19 @@ export interface components {
              */
             code: string;
             /** @description Code pays ISO 3166-1 alpha-2. `null` pour un schéma global (applicable à tous les pays, ex. `iban`). */
-            countryCode?: string | null;
+            countryCode: string | null;
+            /**
+             * Format: uuid
+             * @description Administration fiscale associée au schéma, si applicable.
+             */
+            authorityId: string | null;
+            /**
+             * Format: uri
+             * @description Logo propre au schéma, affiché avant celui de son administration.
+             */
+            logoUrl: string | null;
+            /** @description Administration fiscale résolue avec son logo de repli. */
+            authority: components["schemas"]["IdentifierSchemeAuthorityResponse"] | null;
             /**
              * @description Type d’identifiant. `tax_id` = identifiant fiscal (NIU), `company_registry` = registre du commerce (RCCM), `national_id` = pièce d’identité nationale (CNI), `social_security` = sécurité sociale, `other` = autre.
              * @example tax_id
@@ -8981,6 +10973,16 @@ export interface components {
              */
             countryCode?: string | null;
             /**
+             * Format: uuid
+             * @description Administration fiscale associée au schéma, si applicable.
+             */
+            authorityId?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo propre au schéma.
+             */
+            logoUrl?: string | null;
+            /**
              * @example tax_id
              * @enum {string}
              */
@@ -9008,6 +11010,10 @@ export interface components {
         UpdateIdentifierSchemeRequest: {
             /** @enum {string} */
             kind?: "tax_id" | "company_registry" | "national_id" | "social_security" | "other";
+            /** Format: uuid */
+            authorityId?: string | null;
+            /** Format: uri */
+            logoUrl?: string | null;
             /** @example Numéro d’Identifiant Unique (NIU) */
             label?: string;
             /**
@@ -9241,6 +11247,11 @@ export interface components {
              */
             roleId: string;
             /**
+             * @description Pays fiscal fixe de l’affectation; `null` signifie supranational.
+             * @example CM
+             */
+            taxScopeCountryCode?: string | null;
+            /**
              * @description Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).
              * @example Support technique — astreinte semaine 12
              */
@@ -9306,6 +11317,11 @@ export interface components {
              */
             roleId: string;
             /**
+             * @description Pays fiscal fixe de l’affectation; `null` signifie supranational.
+             * @example CM
+             */
+            taxScopeCountryCode?: string | null;
+            /**
              * @description Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).
              * @example Support technique — astreinte semaine 12
              */
@@ -9343,6 +11359,11 @@ export interface components {
              * @description UUID du rôle plateforme à attribuer. DOIT être un rôle avec `scope_kind = platform` (vérifié côté service). Un rôle org-scoped est refusé (400).
              */
             roleId: string;
+            /**
+             * @description Pays ISO alpha-2 fixe du validateur fiscal. `null` signifie tous les pays; un code limite l’affectation à ce pays.
+             * @example CM
+             */
+            taxScopeCountryCode?: string | null;
             /**
              * @description Motif de l’attribution (5 à 500 caractères, journalisé). Sera persisté dans la ligne ET copié dans `audit_events`.
              * @example Support technique — astreinte semaine 12
@@ -9392,6 +11413,32 @@ export interface components {
              */
             label: string;
             /**
+             * @description Numéro du compte d’imputation par défaut. Null si non configuré.
+             * @example 4110
+             */
+            defaultAccountNumber: string | null;
+            /**
+             * @description Classe comptable du compte par défaut, de 1 à 8. Null si non configurée.
+             * @example 4
+             */
+            accountClass: number | null;
+            /**
+             * @description Description métier de la catégorie, ou null.
+             * @example Produits issus des ventes de marchandises.
+             */
+            description: string | null;
+            /**
+             * @description Numéro du compte de contrepartie, ou null.
+             * @example 7010
+             */
+            counterpartyAccountNumber: string | null;
+            /**
+             * @description Type de compte du grand livre associé, ou null.
+             * @example income
+             * @enum {string|null}
+             */
+            ledgerKind: "asset" | "liability" | "equity" | "income" | "expense" | "other" | null;
+            /**
              * @description Catégorie active — sélectionnable dans le formulaire d’écriture. Une catégorie désactivée reste lisible (écritures historiques).
              * @example true
              */
@@ -9430,6 +11477,32 @@ export interface components {
              */
             label: string;
             /**
+             * @description Numéro du compte d’imputation par défaut. Doit être fourni avec accountClass et commencer par sa classe. Null pour le retirer.
+             * @example 4110
+             */
+            defaultAccountNumber?: string | null;
+            /**
+             * @description Classe comptable du compte par défaut (1–8); elle doit correspondre au premier chiffre du numéro fourni. Null pour la retirer avec le numéro.
+             * @example 4
+             */
+            accountClass?: number | null;
+            /**
+             * @description Description métier de la catégorie. Null pour la retirer.
+             * @example Produits issus des ventes de marchandises.
+             */
+            description?: string | null;
+            /**
+             * @description Numéro du compte de contrepartie. Null pour le retirer.
+             * @example 7010
+             */
+            counterpartyAccountNumber?: string | null;
+            /**
+             * @description Type de compte du grand livre associé. Null pour le retirer.
+             * @example income
+             * @enum {string|null}
+             */
+            ledgerKind?: "asset" | "liability" | "equity" | "income" | "expense" | "other" | null;
+            /**
              * @description Catégorie active dès la création (défaut : `true`). Une catégorie inactive n’est pas proposée dans le formulaire d’écriture.
              * @default true
              */
@@ -9441,6 +11514,32 @@ export interface components {
              * @example Ventes restauration (2026)
              */
             label?: string;
+            /**
+             * @description Numéro du compte d’imputation par défaut. Doit être fourni avec accountClass et commencer par sa classe. Null pour le retirer avec la classe.
+             * @example 4110
+             */
+            defaultAccountNumber?: string | null;
+            /**
+             * @description Classe comptable du compte par défaut (1–8); elle doit correspondre au premier chiffre du numéro fourni. Null pour la retirer avec le numéro.
+             * @example 4
+             */
+            accountClass?: number | null;
+            /**
+             * @description Description métier de la catégorie. Null pour la retirer.
+             * @example Produits issus des ventes de marchandises.
+             */
+            description?: string | null;
+            /**
+             * @description Numéro du compte de contrepartie. Null pour le retirer.
+             * @example 7010
+             */
+            counterpartyAccountNumber?: string | null;
+            /**
+             * @description Type de compte du grand livre associé. Null pour le retirer.
+             * @example income
+             * @enum {string|null}
+             */
+            ledgerKind?: "asset" | "liability" | "equity" | "income" | "expense" | "other" | null;
             /** @description Activer/désactiver la catégorie. Utiliser `false` pour « retirer » la catégorie d’usage sans la supprimer (soft-disable). */
             isActive?: boolean;
         };
@@ -9461,6 +11560,32 @@ export interface components {
              * @example Ventes restauration
              */
             label: string;
+            /**
+             * @description Numéro du compte d’imputation par défaut. Doit être fourni avec accountClass et commencer par sa classe. Null pour le retirer.
+             * @example 4110
+             */
+            defaultAccountNumber?: string | null;
+            /**
+             * @description Classe comptable du compte par défaut (1–8); elle doit correspondre au premier chiffre du numéro fourni. Null pour la retirer avec le numéro.
+             * @example 4
+             */
+            accountClass?: number | null;
+            /**
+             * @description Description métier de la catégorie. Null pour la retirer.
+             * @example Produits issus des ventes de marchandises.
+             */
+            description?: string | null;
+            /**
+             * @description Numéro du compte de contrepartie. Null pour le retirer.
+             * @example 7010
+             */
+            counterpartyAccountNumber?: string | null;
+            /**
+             * @description Type de compte du grand livre associé. Null pour le retirer.
+             * @example income
+             * @enum {string|null}
+             */
+            ledgerKind?: "asset" | "liability" | "equity" | "income" | "expense" | "other" | null;
             /**
              * @description Catégorie active dès la création (défaut : `true`). Une catégorie inactive n’est pas proposée dans le formulaire d’écriture.
              * @default true
@@ -10054,55 +12179,1891 @@ export interface components {
             nextValue: string;
         };
         AccountPlanResponse: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description UUID primaire du plan.
+             */
             id: string;
-            /** @example ohada */
+            /**
+             * @description Code stable du plan, unique avec sa version.
+             * @example ohada
+             */
             code: string;
-            /** @example 2017 */
+            /**
+             * @description Version immuable enregistrée lors de la création.
+             * @example 2017
+             */
             version: string;
-            /** @example Système comptable OHADA */
+            /**
+             * @description Nom d’affichage du référentiel comptable.
+             * @example Système comptable OHADA
+             */
             name: string;
-            /** @example CM */
+            /**
+             * @description Pays ISO alpha-2, ou null pour un plan supranational.
+             * @example CM
+             */
             countryCode: string | null;
             /**
+             * @description Statut de cycle de vie du plan comptable.
              * @example draft
              * @enum {string}
              */
             status: "draft" | "validated" | "retired";
-            /** @example Acte uniforme OHADA */
+            /**
+             * @description Référence de source officielle, ou null si non renseignée.
+             * @example Acte uniforme OHADA
+             */
             sourceReference: string | null;
-            /** Format: uuid */
+            /**
+             * Format: uri
+             * @description URL HTTPS officielle, ou null si non renseignée.
+             */
+            sourceUrl: string | null;
+            /**
+             * Format: uuid
+             * @description Utilisateur validateur; null avant validation.
+             */
             validatedBy: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Date ISO-8601 de validation; null avant validation.
+             */
             validatedAt: string | null;
+            /**
+             * Format: uuid
+             * @description Utilisateur qui a créé le plan.
+             */
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description Date ISO-8601 de création du plan.
+             */
+            createdAt: string;
+        };
+        ListAccountPlansResponseDto: {
+            /** @description Plans présents dans cette page de résultats. */
+            items: components["schemas"]["AccountPlanResponse"][];
+            /** @description Curseur à transmettre pour obtenir la page suivante, sinon null. */
+            nextCursor: string | null;
+        };
+        CreateAccountPlanRequest: {
+            /**
+             * @description Code stable du plan; unique avec la version.
+             * @example ohada
+             */
+            code: string;
+            /**
+             * @description Version stable du référentiel, de 1 à 20 caractères.
+             * @example 2017
+             */
+            version: string;
+            /**
+             * @description Nom lisible du plan comptable.
+             * @example Système comptable OHADA
+             */
+            name: string;
+            /**
+             * @description Code pays ISO-3166 alpha-2; null ou absence indique un plan supranational.
+             * @example CM
+             */
+            countryCode?: string | null;
+            /**
+             * @description Référence textuelle de la source officielle; obligatoire avant validation.
+             * @example Acte uniforme OHADA relatif au droit comptable
+             */
+            sourceReference?: string | null;
+            /**
+             * Format: uri
+             * @description Lien HTTPS officiel; facultatif en brouillon et obligatoire avant validation.
+             * @example https://www.ohada.org/acte-uniforme/
+             */
+            sourceUrl?: string | null;
+        };
+        UpdateAccountPlanRequest: {
+            /**
+             * @description Nom lisible; seules les valeurs non vides sont acceptées.
+             * @example Système comptable OHADA révisé
+             */
+            name?: string;
+            /**
+             * @description Pays ISO-3166 alpha-2, ou null pour effacer le pays.
+             * @example CM
+             */
+            countryCode?: string | null;
+            /**
+             * @description Référence de source, ou null pour effacer la valeur.
+             * @example Acte uniforme OHADA révisé
+             */
+            sourceReference?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS officielle, ou null pour effacer la valeur.
+             * @example https://www.ohada.org/acte-uniforme/
+             */
+            sourceUrl?: string | null;
+        };
+        OrganizationAccountPlanResponse: {
+            /** @description Plan actuellement lié, ou null avant la sélection initiale. */
+            accountPlan: components["schemas"]["AccountPlanResponse"] | null;
+        };
+        PlatformLedgerAccountResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            planId: string;
+            /** Format: uuid */
+            organizationId: string | null;
+            /** @example 411001 */
+            number: string;
+            /** @example Client Société Exemple */
+            label: string;
+            class: number;
+            /** @enum {string} */
+            kind: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+            /** Format: uuid */
+            parentId: string | null;
+            /** @example 411 */
+            parentNumber: string | null;
+            /** @example Clients */
+            parentLabel: string | null;
+            isPostable: boolean;
+            isActive: boolean;
+            /** @enum {string} */
+            origin: "system" | "custom";
+            /** @example syscohada_revise */
+            planCode: string;
+            /** @example SYSCOHADA Révisé */
+            planName: string;
+            /** @example CM */
+            planCountryCode: string | null;
+            /** @enum {string} */
+            planStatus: "draft" | "validated" | "retired";
+        };
+        ListPlatformLedgerAccountsResponseDto: {
+            items: components["schemas"]["PlatformLedgerAccountResponse"][];
+            nextCursor: string | null;
+        };
+        CreatePlatformLedgerAccountRequest: {
+            /** @example 411001 */
+            number: string;
+            /** @example Client Société Exemple */
+            label: string;
+            /** @enum {string} */
+            kind: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+            /** Format: uuid */
+            parentId?: string | null;
+            /** @default true */
+            isPostable: boolean;
+            /** Format: uuid */
+            planId: string;
+        };
+        UpdatePlatformLedgerAccountRequest: {
+            /** @example 411 */
+            number?: string;
+            /** @example Clients */
+            label?: string;
+            /** @enum {string} */
+            kind?: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+            /** Format: uuid */
+            parentId?: string | null;
+            isPostable?: boolean;
+            isActive?: boolean;
+        };
+        LedgerAccountResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            planId: string;
+            /** Format: uuid */
+            organizationId: string | null;
+            /** @example 411001 */
+            number: string;
+            /** @example Client Société Exemple */
+            label: string;
+            class: number;
+            /** @enum {string} */
+            kind: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+            /** Format: uuid */
+            parentId: string | null;
+            /** @example 411 */
+            parentNumber: string | null;
+            /** @example Clients */
+            parentLabel: string | null;
+            isPostable: boolean;
+            isActive: boolean;
+            /** @enum {string} */
+            origin: "system" | "custom";
+        };
+        OrganizationLedgerAccountsResponseDto: {
+            items: components["schemas"]["LedgerAccountResponse"][];
+            nextCursor: string | null;
+            /** Format: uuid */
+            planId: string;
+            /** @example SYSCOHADA Révisé */
+            planName: string;
+        };
+        CreateOrganizationLedgerAccountRequest: {
+            /** @example 411001 */
+            number: string;
+            /** @example Client Société Exemple */
+            label: string;
+            /** @enum {string} */
+            kind: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+            /** Format: uuid */
+            parentId: string;
+            /** @default true */
+            isPostable: boolean;
+        };
+        UpdateLedgerAccountRequest: {
+            /** @example Client Société Exemple */
+            label?: string;
+            isPostable?: boolean;
+            isActive?: boolean;
+        };
+        AccountingCategoryAccountResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant de la catégorie comptable.
+             */
+            categoryId: string;
+            /**
+             * @description Code de référence de la catégorie.
+             * @example office_rent
+             */
+            categoryCode: string;
+            /**
+             * @description Libellé de la catégorie comptable.
+             * @example Loyer de bureau
+             */
+            categoryLabel: string;
+            /**
+             * @description Nature de l’écriture de trésorerie associée.
+             * @enum {string}
+             */
+            kind: "income" | "expense";
+            /** @description Vrai pour une catégorie système partagée; faux pour une catégorie locale. */
+            isSystem: boolean;
+            /** @description Indique si la catégorie peut être utilisée actuellement. */
+            isActive: boolean;
+            /** @description Description facultative de la catégorie, sinon null. */
+            description: string | null;
+            /**
+             * @description Numéro recommandé par le référentiel; ne garantit pas qu’un mapping existe.
+             * @example 622
+             */
+            defaultAccountNumber: string | null;
+            /**
+             * @description Numéro de contrepartie recommandé par le référentiel, à titre informatif.
+             * @example 401
+             */
+            counterpartyAccountNumber: string | null;
+            /** @description Classe comptable de référence, ou null si non définie. */
+            accountClass: number | null;
+            /** @description Nature/type de compte recommandé, ou null si non défini. */
+            ledgerKind: string | null;
+            /**
+             * Format: uuid
+             * @description Compte actuellement associé pour cette organisation; null si non configuré.
+             */
+            ledgerAccountId: string | null;
+            /**
+             * @description Numéro du compte lié; null si aucune correspondance.
+             * @example 622100
+             */
+            ledgerAccountNumber: string | null;
+            /** @description Libellé du compte lié; null si aucune correspondance. */
+            ledgerAccountLabel: string | null;
+            /** @description Type du compte lié; null si aucune correspondance. */
+            ledgerAccountKind: string | null;
+            /**
+             * Format: uuid
+             * @description Organisation propriétaire du compte, ou null pour un compte global.
+             */
+            ledgerAccountOrganizationId: string | null;
+            /** @description Activité du compte lié; null en l’absence de correspondance. */
+            ledgerAccountIsActive: boolean | null;
+        };
+        ListAccountingCategoryAccountsResponseDto: {
+            /** @description Catégories système ou locales visibles et leur mapping éventuel. */
+            items: components["schemas"]["AccountingCategoryAccountResponse"][];
+            /** @description Curseur opaque de continuation, ou null lorsque la dernière page est atteinte. */
+            nextCursor: string | null;
+        };
+        SetAccountingCategoryAccountRequest: {
+            /**
+             * Format: uuid
+             * @description Compte du grand livre à associer; doit appartenir au plan de l’organisation et être actif et imputable.
+             * @example c3333333-3333-4333-8333-333333333333
+             */
+            ledgerAccountId: string;
+        };
+        JournalLineResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            journalEntryId: string;
+            lineNo: number;
+            /** Format: uuid */
+            ledgerAccountId: string;
+            accountNumber: string;
+            accountLabel: string;
+            debit: string;
+            credit: string;
+            description: Record<string, never> | null;
+            /** Format: uuid */
+            partyId: Record<string, never> | null;
+            originalCurrency: Record<string, never> | null;
+            originalAmount: Record<string, never> | null;
+            exchangeRate: Record<string, never> | null;
+        };
+        JournalEntryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            /** Format: uuid */
+            journalId: string;
+            /** Format: date */
+            entryDate: string;
+            reference: Record<string, never> | null;
+            description: string;
+            /** @enum {string} */
+            status: "draft" | "posted" | "reversed";
+            /** @enum {string} */
+            journalKind: "sales" | "purchases" | "bank" | "cash" | "mobile_money" | "general" | "opening" | "closing";
+            currency: string;
             /** Format: uuid */
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            postedAt: Record<string, never> | null;
+            /** Format: uuid */
+            postedBy: Record<string, never> | null;
+            /** Format: uuid */
+            reversalEntryId: Record<string, never> | null;
+            /**
+             * @description Flux métier ayant créé l’écriture, si applicable.
+             * @enum {string|null}
+             */
+            sourceType: "accounting_entry" | "invoice" | "invoice_payment" | "payroll_run" | "manual" | null;
+            /**
+             * Format: uuid
+             * @description Identifiant de l’opération source.
+             */
+            sourceId: string | null;
+            lines: components["schemas"]["JournalLineResponse"][];
         };
-        ListAccountPlansResponseDto: {
-            items: components["schemas"]["AccountPlanResponse"][];
+        ListJournalEntriesResponse: {
+            items: components["schemas"]["JournalEntryResponse"][];
             nextCursor: string | null;
         };
-        CreateAccountPlanRequest: {
-            /** @example ohada */
-            code: string;
-            /** @example 2017 */
-            version: string;
-            /** @example Système comptable OHADA */
-            name: string;
-            /** @example CM */
-            countryCode?: string | null;
-            /** @example Acte uniforme OHADA relatif au droit comptable */
-            sourceReference?: string | null;
+        JournalLineInputRequest: {
+            /**
+             * Format: uuid
+             * @description UUID du compte de grand livre à imputer.
+             */
+            ledgerAccountId: string;
+            /**
+             * @description Montant débité; omis équivaut à 0.
+             * @default 0
+             * @example 10000.00
+             */
+            debit: string;
+            /**
+             * @description Montant crédité; omis équivaut à 0.
+             * @default 0
+             * @example 0.00
+             */
+            credit: string;
+            /** @description Libellé de la ligne, ou null. */
+            description?: Record<string, never> | null;
+            /**
+             * Format: uuid
+             * @description UUID du tiers associé, ou null.
+             */
+            partyId?: Record<string, never> | null;
         };
-        UpdateAccountPlanRequest: {
-            /** @example Système comptable OHADA révisé */
-            name?: string;
-            /** @example CM */
+        CreateJournalEntryRequest: {
+            /**
+             * Format: uuid
+             * @description UUID du journal destinataire de l’écriture.
+             */
+            journalId: string;
+            /**
+             * Format: date
+             * @description Date comptable de l’écriture au format ISO YYYY-MM-DD.
+             * @example 2026-01-15
+             */
+            entryDate: string;
+            /** @description Référence facultative de l’écriture, ou null. */
+            reference?: Record<string, never> | null;
+            /** @description Libellé obligatoire de l’écriture. */
+            description: string;
+            /** @description Lignes de débit/crédit à créer atomiquement avec l’écriture. */
+            lines: components["schemas"]["JournalLineInputRequest"][];
+        };
+        ReverseJournalEntryRequest: {
+            /**
+             * Format: date
+             * @description Date ISO de l’extourne; doit être couverte par une période ouverte.
+             * @example 2026-02-01
+             */
+            reversalDate: string;
+            /** @example Correction d’une erreur de saisie */
+            reason: string;
+        };
+        TrialBalanceAccountResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant du compte.
+             */
+            accountId: string;
+            /**
+             * @description Numéro du compte comptable.
+             * @example 411
+             */
+            number: string;
+            /**
+             * @description Libellé du compte.
+             * @example Clients
+             */
+            label: string;
+            /**
+             * @description Somme des débits, en devise de base.
+             * @example 125000.00
+             */
+            debit: string;
+            /**
+             * @description Somme des crédits, en devise de base.
+             * @example 50000.00
+             */
+            credit: string;
+            /**
+             * @description Solde net : débit moins crédit.
+             * @example 75000.00
+             */
+            balance: string;
+        };
+        TrialBalanceTotalsResponse: {
+            /**
+             * @description Total des débits.
+             * @example 125000.00
+             */
+            debit: string;
+            /**
+             * @description Total des crédits.
+             * @example 125000.00
+             */
+            credit: string;
+            /**
+             * @description Écart débit moins crédit; normalement égal à 0.00.
+             * @example 0.00
+             */
+            balance: string;
+        };
+        TrialBalanceResponseDto: {
+            /**
+             * Format: uuid
+             * @description Organisation calculée.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Plan comptable appliqué.
+             */
+            planId: string;
+            /**
+             * @description Devise de base.
+             * @example XAF
+             */
+            currency: string;
+            /**
+             * Format: date
+             * @description Début inclusif appliqué, ou null.
+             */
+            from: Record<string, never> | null;
+            /**
+             * Format: date
+             * @description Fin inclusive appliquée, ou null.
+             */
+            to: Record<string, never> | null;
+            /** @description Soldes et mouvements par compte du plan. */
+            accounts: components["schemas"]["TrialBalanceAccountResponse"][];
+            totals: components["schemas"]["TrialBalanceTotalsResponse"];
+        };
+        ListJournalLinesResponse: {
+            items: components["schemas"]["JournalLineResponse"][];
+            nextCursor: string | null;
+        };
+        JournalResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            organizationId: string;
+            code: string;
+            label: string;
+            /** @enum {string} */
+            kind: "sales" | "purchases" | "bank" | "cash" | "mobile_money" | "general" | "opening" | "closing";
+            isActive: boolean;
+        };
+        ListJournalsResponse: {
+            items: components["schemas"]["JournalResponse"][];
+            nextCursor: string | null;
+        };
+        CreateJournalRequest: {
+            /**
+             * @description Code de journal en majuscules, chiffres et soulignements.
+             * @example OD
+             */
+            code: string;
+            /**
+             * @description Libellé lisible du journal.
+             * @example Opérations diverses
+             */
+            label: string;
+            /**
+             * @description Type fonctionnel du journal.
+             * @enum {string}
+             */
+            kind: "sales" | "purchases" | "bank" | "cash" | "mobile_money" | "general" | "opening" | "closing";
+        };
+        UpdateJournalRequest: {
+            code?: string;
+            label?: string;
+            /** @enum {string} */
+            kind?: "sales" | "purchases" | "bank" | "cash" | "mobile_money" | "general" | "opening" | "closing";
+            isActive?: boolean;
+        };
+        TaxObligationTypeAuthorityDto: {
+            /**
+             * Format: uuid
+             * @description Identifiant de l’administration fiscale.
+             */
+            id: string;
+            /**
+             * @description Code technique stable de l’administration.
+             * @example cm_dgi
+             */
+            code: string;
+            /**
+             * @description Nom public de l’administration.
+             * @example Direction Générale des Impôts
+             */
+            name: string;
+            /**
+             * @description Nature administrative normalisée.
+             * @enum {string}
+             */
+            kind: "tax" | "customs" | "social_security" | "treasury" | "other";
+            /**
+             * @description Pays associé à l’administration.
+             * @example CM
+             */
+            countryCode: string;
+            /**
+             * Format: uri
+             * @description URL du logo, si elle est renseignée.
+             */
+            logoUrl: string | null;
+            /**
+             * Format: uri
+             * @description Site officiel de l’administration, si disponible.
+             */
+            websiteUrl: string | null;
+        };
+        TaxObligationTypeResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant immuable du type.
+             */
+            id: string;
+            /**
+             * @description Code métier stable, unique et non modifiable.
+             * @example vat_return
+             */
+            code: string;
+            /**
+             * @description Libellé destiné aux utilisateurs.
+             * @example Déclaration de TVA
+             */
+            label: string;
+            /** @description Description fonctionnelle, absente si non documentée. */
+            description: string | null;
+            /**
+             * @description Périodicité déclarative du type.
+             * @enum {string}
+             */
+            frequency: "monthly" | "quarterly" | "annual" | "one_off";
+            /**
+             * @description Code pays ISO 3166-1 alpha-2; null signifie supranational.
+             * @example CM
+             */
+            countryCode: string | null;
+            /** @description Administration compétente du même pays, si associée. */
+            authority: components["schemas"]["TaxObligationTypeAuthorityDto"] | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo propre au type, si elle est renseignée.
+             */
+            logoUrl: string | null;
+            /** @description Référence légale ou administrative documentée, si elle a été fournie; sa présence ne vaut pas validation juridique. */
+            sourceReference: string | null;
+            /**
+             * Format: uri
+             * @description Lien HTTPS vers la source officielle, si disponible.
+             */
+            sourceUrl: string | null;
+            /** @description Si false, le type n’est plus proposé aux organisations. */
+            isActive: boolean;
+            /**
+             * Format: date-time
+             * @description Date de création au format ISO 8601.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Date de dernière modification au format ISO 8601.
+             */
+            updatedAt: string;
+        };
+        ListTaxObligationTypesResponseDto: {
+            /** @description Types correspondant aux filtres, dans l’ordre du plus récent. */
+            items: components["schemas"]["TaxObligationTypeResponse"][];
+            /** @description Curseur opaque de la page suivante. */
+            nextCursor: string | null;
+        };
+        CreateTaxObligationTypeRequest: {
+            /**
+             * @description Code technique unique et stable. Une fois créé, il ne peut plus être modifié.
+             * @example vat_return
+             */
+            code: string;
+            /**
+             * @description Libellé affiché aux organisations.
+             * @example Déclaration de TVA
+             */
+            label: string;
+            /** @description Description fonctionnelle facultative. */
+            description?: string | null;
+            /**
+             * @description Périodicité déclarative du type.
+             * @enum {string}
+             */
+            frequency: "monthly" | "quarterly" | "annual" | "one_off";
+            /**
+             * @description Pays ISO alpha-2; null définit un type supranational. Une administration impose un pays.
+             * @example CM
+             */
             countryCode?: string | null;
-            /** @example Acte uniforme OHADA révisé */
+            /**
+             * Format: uuid
+             * @description Administration compétente, nécessairement dans le pays choisi.
+             */
+            authorityId?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo propre au type d’obligation.
+             */
+            logoUrl?: string | null;
+            /** @description Citation légale ou administrative documentaire; sa présence ne vaut pas validation juridique. */
             sourceReference?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS vers la source officielle.
+             */
+            sourceUrl?: string | null;
+            /**
+             * @description Active le type pour les lectures organisationnelles.
+             * @default true
+             */
+            isActive: boolean;
+        };
+        UpdateTaxObligationTypeRequest: {
+            /** @description Nouveau libellé affiché aux organisations. */
+            label?: string;
+            /** @description Nouvelle description; null efface la description actuelle. */
+            description?: string | null;
+            /**
+             * @description Nouvelle périodicité déclarative.
+             * @enum {string}
+             */
+            frequency?: "monthly" | "quarterly" | "annual" | "one_off";
+            /** @description Nouveau pays ISO alpha-2; null signifie supranational et nécessite de retirer l’administration associée. */
+            countryCode?: string | null;
+            /**
+             * Format: uuid
+             * @description Nouvelle administration; null retire l’association actuelle.
+             */
+            authorityId?: string | null;
+            /**
+             * Format: uri
+             * @description Nouvelle URL HTTPS du logo; null retire le logo propre au type.
+             */
+            logoUrl?: string | null;
+            /** @description Nouvelle citation légale ou administrative documentaire; sa présence ne vaut pas validation juridique. */
+            sourceReference?: string | null;
+            /**
+             * Format: uri
+             * @description Nouvelle URL HTTPS; null efface la référence web.
+             */
+            sourceUrl?: string | null;
+            /** @description Désactive ou réactive le type sans supprimer son historique. */
+            isActive?: boolean;
+        };
+        TaxRegimeResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant immuable du régime fiscal.
+             */
+            id: string;
+            /**
+             * @description Code métier unique et immuable du régime.
+             * @example regime_reel_normal
+             */
+            code: string;
+            /**
+             * @description Libellé administratif du régime.
+             * @example Régime réel normal
+             */
+            label: string;
+            /** @description Description non normative; les conditions fiscales vérifiées restent dans les jeux de règles. */
+            description: string | null;
+            /**
+             * @description Pays ISO associé; null signifie que le référentiel est global ou supranational.
+             * @example CM
+             */
+            countryCode: string | null;
+            /**
+             * @description Type d’administration auquel ce régime est applicable.
+             * @enum {string}
+             */
+            authorityKind: "tax" | "customs" | "social_security" | "treasury" | "other";
+            /** @description Indique si le régime est proposé pour les nouvelles affectations. */
+            isActive: boolean;
+            /**
+             * Format: date-time
+             * @description Horodatage de création au format ISO 8601.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Horodatage de la dernière modification au format ISO 8601.
+             */
+            updatedAt: string;
+        };
+        ListTaxRegimesResponseDto: {
+            /** @description Régimes correspondant aux filtres, triés du plus récent. */
+            items: components["schemas"]["TaxRegimeResponse"][];
+            /** @description Curseur opaque à fournir pour obtenir la page suivante, ou null en fin de liste. */
+            nextCursor: string | null;
+        };
+        CreateTaxRegimeRequest: {
+            /**
+             * @description Code technique unique, en minuscules; il est immuable après création.
+             * @example regime_reel_normal
+             */
+            code: string;
+            /**
+             * @description Libellé descriptif du régime, sans valeur normative implicite.
+             * @example Régime réel normal
+             */
+            label: string;
+            /** @description Description facultative. Les règles juridiques restent documentées dans leurs jeux de règles. */
+            description?: string | null;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2; null ou absent pour un régime global.
+             * @example CM
+             */
+            countryCode?: string | null;
+            /**
+             * @description Type d’administration auquel le régime s’applique.
+             * @default tax
+             * @enum {string}
+             */
+            authorityKind: "tax" | "customs" | "social_security" | "treasury" | "other";
+            /**
+             * @description Activation initiale. Un régime inactif reste consultable par la plateforme mais ne peut pas être affecté.
+             * @default true
+             */
+            isActive: boolean;
+        };
+        UpdateTaxRegimeRequest: {
+            /** @description Nouveau libellé; le code stable ne peut pas être modifié. */
+            label?: string;
+            /** @description Nouvelle description; null efface la description existante. */
+            description?: string | null;
+            /** @description Désactive ou réactive la proposition du régime sans supprimer les affectations historiques. */
+            isActive?: boolean;
+        };
+        OrganizationRegimeAssignmentResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant immuable de l’affectation.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Organisation propriétaire, déterminée par le contexte de session.
+             */
+            organizationId: string;
+            /** @description Référence du régime choisi pour la période. */
+            regime: components["schemas"]["AssignedTaxRegimeSummary"];
+            /**
+             * @description Période `[from, to)`; `from` est inclusif et `to` exclusif. `to: null` signifie sans borne supérieure.
+             * @example {
+             *       "from": "2026-01-01",
+             *       "to": null
+             *     }
+             */
+            validDuring: {
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string | null;
+            };
+            /**
+             * @description Origine enregistrée. Les clients organisationnels ne peuvent créer que `declared_by_user`.
+             * @enum {string}
+             */
+            source: "declared_by_user" | "determined_by_rules" | "official_confirmation";
+            /**
+             * Format: uuid
+             * @description Utilisateur ayant soumis la déclaration; null pour les données importées sans acteur.
+             */
+            assignedBy: string | null;
+            /**
+             * Format: date-time
+             * @description Date et heure de création de l’affectation.
+             */
+            createdAt: string;
+        };
+        ListOrganizationRegimeAssignmentsResponse: {
+            /** @description Affectations classées de la plus récente à la plus ancienne. */
+            items: components["schemas"]["OrganizationRegimeAssignmentResponse"][];
+            /** @description Curseur opaque de la page suivante, ou null en fin de liste. */
+            nextCursor: string | null;
+        };
+        RuleSetResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @description Code stable du catalogue versionné. */
+            code: string;
+            version: number;
+            name: string;
+            /** @enum {string} */
+            status: "draft" | "in_validation" | "validated" | "retired";
+            /** @description Code pays ISO 3166-1 alpha-2 du jeu. */
+            countryCode: string;
+            /** @description Vrai pour un jeu de démonstration non publiable. */
+            isDemonstration: boolean;
+            /** Format: uuid */
+            authorityId?: string | null;
+            sourceReference?: string | null;
+            /** Format: uri */
+            sourceUrl?: string | null;
+            /** Format: date */
+            publishedOn?: string | null;
+            /** @description Période de validité semi-ouverte [from, to). */
+            validDuring?: {
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string | null;
+            } | null;
+            /**
+             * Format: uuid
+             * @description Utilisateur ayant créé le brouillon.
+             */
+            createdBy: string;
+            /** @description Nom d’affichage du créateur, sans données de profil supplémentaires. */
+            createdByName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            validatedBy?: string | null;
+            /** Format: date-time */
+            validatedAt?: string | null;
+            /** Format: date-time */
+            retiredAt?: string | null;
+        };
+        ListRuleSetsResponseDto: {
+            items: components["schemas"]["RuleSetResponse"][];
+            /** @description Curseur opaque de la page suivante, ou null en fin de liste. */
+            nextCursor?: string | null;
+        };
+        CreateRuleSetRequest: {
+            /** @description Code minuscule stable (lettres, chiffres, _, ., -). */
+            code: string;
+            version: number;
+            name: string;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2 du jeu.
+             * @default CM
+             */
+            countryCode: string;
+            /**
+             * @description Vrai pour un jeu de démonstration non publiable.
+             * @default false
+             */
+            isDemonstration: boolean;
+            /** Format: uuid */
+            authorityId?: string | null;
+            sourceReference?: string | null;
+            /** Format: uri */
+            sourceUrl?: string | null;
+            /** Format: date */
+            publishedOn?: string | null;
+            /** @description Période de validité semi-ouverte [from, to). */
+            validDuring?: {
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string | null;
+            } | null;
+        };
+        UpdateRuleSetRequest: {
+            name?: string;
+            /** Format: uuid */
+            authorityId?: string | null;
+            sourceReference?: string | null;
+            /** Format: uri */
+            sourceUrl?: string | null;
+            /** Format: date */
+            publishedOn?: string | null;
+            /** @description Période de validité semi-ouverte [from, to). */
+            validDuring?: {
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string | null;
+            } | null;
+        };
+        RuleSetTestResultDto: {
+            /** Format: uuid */
+            ruleId: string;
+            /** Format: uuid */
+            testCaseId: string;
+            name: string;
+            passed: boolean;
+            expectedAmount: string;
+            actualAmount: string;
+        };
+        RuleSetValidationSummaryDto: {
+            total: number;
+            passed: number;
+            failed: number;
+            results: components["schemas"]["RuleSetTestResultDto"][];
+        };
+        PublishRuleSetResultDto: {
+            ruleSet: components["schemas"]["RuleSetResponse"];
+            validation: components["schemas"]["RuleSetValidationSummaryDto"];
+        };
+        RuleResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant unique de la règle.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Jeu de règles contenant cette règle.
+             */
+            ruleSetId: string;
+            /**
+             * Format: uuid
+             * @description Type d’obligation ciblé.
+             */
+            obligationTypeId: string;
+            /** @description Code stable du type d’obligation. */
+            obligationCode: string;
+            /** @description Libellé du type d’obligation. */
+            obligationLabel: string;
+            /** @description Critères déclaratifs reconnus. Une réponse peut aussi conserver des champs historiques présents en base. */
+            applicability: {
+                /** @description Code ISO 3166-1 alpha-2 du pays ciblé. */
+                country_code?: string;
+                /** @description Codes de régimes autorisés; absent pour tous les régimes. */
+                regimeCodes?: string[];
+                /** @description Nature fiscale ciblée, par exemple `patente`. */
+                tax_type?: string;
+                /** @description Nature de l’opération ciblée, par exemple `sale`, `income` ou `annual_result`. */
+                transaction_type?: string;
+            } & {
+                [key: string]: unknown;
+            };
+            /** @description Expression de calcul interprétée par tax-engine; aucun code arbitraire. */
+            formula: {
+                [key: string]: unknown;
+            };
+            /** @description Expression structurée déterminant la date d’échéance. */
+            dueDateRule: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description Date de création UTC.
+             */
+            createdAt: string;
+        };
+        ListRulesResponseDto: {
+            items: components["schemas"]["RuleResponse"][];
+            /** @description Curseur opaque de la page suivante, ou null en fin de liste. */
+            nextCursor?: string | null;
+        };
+        CreateRuleRequest: {
+            /**
+             * Format: uuid
+             * @description Jeu de règles contenant cette règle.
+             */
+            ruleSetId: string;
+            /**
+             * Format: uuid
+             * @description Type d’obligation ciblé.
+             */
+            obligationTypeId: string;
+            /**
+             * @description Critères d’applicabilité explicitement pris en charge par le générateur.
+             * @default {}
+             */
+            applicability: {
+                /** @description Code ISO 3166-1 alpha-2 du pays ciblé. */
+                country_code?: string;
+                /** @description Codes de régimes autorisés; absent pour tous les régimes. */
+                regimeCodes?: string[];
+                /** @description Nature fiscale ciblée, par exemple `patente`. */
+                tax_type?: string;
+                /** @description Nature de l’opération ciblée, par exemple `sale`, `income` ou `annual_result`. */
+                transaction_type?: string;
+            };
+            /** @description Formule déclarative sans code exécutable. */
+            formula: {
+                [key: string]: unknown;
+            };
+            /** @description Règle déclarative de calcul de l’échéance. */
+            dueDateRule: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateRuleRequest: {
+            /** @description Critères d’applicabilité explicitement pris en charge par le générateur. */
+            applicability?: {
+                /** @description Code ISO 3166-1 alpha-2 du pays ciblé. */
+                country_code?: string;
+                /** @description Codes de régimes autorisés; absent pour tous les régimes. */
+                regimeCodes?: string[];
+                /** @description Nature fiscale ciblée, par exemple `patente`. */
+                tax_type?: string;
+                /** @description Nature de l’opération ciblée, par exemple `sale`, `income` ou `annual_result`. */
+                transaction_type?: string;
+            };
+            /** @description Expression de calcul interprétée par tax-engine; aucun code arbitraire. */
+            formula?: {
+                [key: string]: unknown;
+            };
+            /** @description Expression structurée déterminant la date d’échéance. */
+            dueDateRule?: {
+                [key: string]: unknown;
+            };
+        };
+        RuleTestCaseResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant unique du scénario.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Règle testée.
+             */
+            ruleId: string;
+            /**
+             * Format: uuid
+             * @description Jeu de règles propriétaire.
+             */
+            ruleSetId: string;
+            /** @description Nom unique parmi les scénarios de la règle. */
+            name: string;
+            /** @description Entrées métier fournies au moteur de test. */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** @description Résultats et invariants attendus du moteur. */
+            expected: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description Date de création UTC.
+             */
+            createdAt: string;
+        };
+        ListRuleTestCasesResponseDto: {
+            items: components["schemas"]["RuleTestCaseResponse"][];
+            /** @description Curseur opaque de la page suivante, ou null en fin de liste. */
+            nextCursor?: string | null;
+        };
+        PreviewRuleTestCaseRequest: {
+            /**
+             * Format: uuid
+             * @description Identifiant de la règle brouillon.
+             */
+            ruleId: string;
+            /** @description Entrées décimales de formule; country_code accepte un code ISO alpha-2. */
+            inputs: {
+                [key: string]: string | number;
+            };
+        };
+        PreviewRuleTestCaseResponse: {
+            /**
+             * Format: uuid
+             * @description Règle canonique évaluée.
+             */
+            ruleId: string;
+            /** @description Version du jeu de règles en brouillon. */
+            ruleVersion: number;
+            /** @description Montants et métriques attendus calculés par tax-engine. Clés prises en charge : tax_amount, total_amount, amount, total_ttc, employee_amount, employer_amount, acompte, rate, effective_rate. */
+            expected: {
+                [key: string]: string;
+            };
+            /** @description Étapes explicatives émises par le moteur de calcul. */
+            explanation: {
+                [key: string]: string;
+            }[];
+        };
+        RunRuleTestCaseResponse: {
+            /**
+             * Format: uuid
+             * @description Scénario exécuté.
+             */
+            testCaseId: string;
+            /**
+             * Format: uuid
+             * @description Règle évaluée.
+             */
+            ruleId: string;
+            /**
+             * Format: uuid
+             * @description Jeu contenant la règle.
+             */
+            ruleSetId: string;
+            /** @description Version de formule envoyée au moteur. */
+            ruleVersion: number;
+            /** @description Nom du scénario exécuté. */
+            name: string;
+            /** @description Vrai si les montants calculé et attendu sont égaux après arrondi monétaire. */
+            passed: boolean;
+            /** @description Montant attendu, normalisé à deux décimales par le moteur. */
+            expectedAmount: string;
+            /** @description Montant calculé, normalisé à deux décimales par le moteur. */
+            actualAmount: string;
+            /** @description Toutes les sorties déterministes du moteur, dans l’ordre défini par le type de formule. */
+            actualOutputs: {
+                [key: string]: string;
+            };
+            /** @description Étapes explicatives émises par le moteur de calcul. */
+            explanation: {
+                [key: string]: string;
+            }[];
+        };
+        CreateRuleTestCaseRequest: {
+            /**
+             * Format: uuid
+             * @description Règle testée.
+             */
+            ruleId: string;
+            /** @description Nom unique parmi les scénarios de la règle. */
+            name: string;
+            /** @description Entrées métier fournies au moteur de test. */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** @description Résultats et invariants attendus du moteur. */
+            expected: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateRuleTestCaseRequest: {
+            /** @description Nom unique parmi les scénarios de la règle. */
+            name?: string;
+            /** @description Entrées métier fournies au moteur de test. */
+            inputs?: {
+                [key: string]: unknown;
+            };
+            /** @description Résultats et invariants attendus du moteur. */
+            expected?: {
+                [key: string]: unknown;
+            };
+        };
+        OrganizationObligationResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant immuable de l’obligation.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Organisation propriétaire; exposée dans la vue plateforme.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Type d’obligation référencé.
+             */
+            obligationTypeId: string;
+            /** @description Code stable du type d’obligation. */
+            obligationCode: string;
+            /** @description Libellé du type d’obligation. */
+            obligationLabel: string;
+            /** @enum {string} */
+            frequency: "monthly" | "quarterly" | "annual" | "one_off";
+            /**
+             * Format: date
+             * @description Premier jour inclus de la période.
+             */
+            periodStart: string;
+            /**
+             * Format: date
+             * @description Dernier jour inclus de la période.
+             */
+            periodEnd: string;
+            /**
+             * Format: date
+             * @description Échéance déterminée par la règle publiée.
+             */
+            dueDate: string;
+            /** @enum {string} */
+            status: "open" | "completed" | "waived";
+            /**
+             * Format: date-time
+             * @description Instant de génération UTC.
+             */
+            generatedAt: string;
+            /** Format: date-time */
+            completedAt?: Record<string, never> | null;
+            /** @description Motif de dispense, uniquement si le statut est waived. */
+            waivedReason?: Record<string, never> | null;
+            /** Format: uuid */
+            declarationCaseId?: Record<string, never> | null;
+            declarationReference?: Record<string, never> | null;
+            declarationStatus?: Record<string, never> | null;
+            /** @description Nombre de jours entre aujourd’hui et l’échéance; peut être négatif. */
+            daysUntilDue: number;
+            /** @description Vrai si l’obligation ouverte est échue et non déclarée. */
+            isOverdue: boolean;
+        };
+        ListOrganizationObligationsResponseDto: {
+            items: components["schemas"]["OrganizationObligationResponse"][];
+            /** @description Curseur opaque pour lire la page suivante. */
+            nextCursor?: Record<string, never> | null;
+        };
+        PlatformOrganizationObligationResponse: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Organisation propriétaire de l’obligation.
+             */
+            organizationId: string;
+            obligationCode: string;
+            obligationLabel: string;
+            /** @enum {string} */
+            frequency: "monthly" | "quarterly" | "annual" | "one_off";
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            /** Format: date */
+            dueDate: string;
+            /** @enum {string} */
+            status: "open" | "completed" | "waived";
+            /** Format: uuid */
+            declarationCaseId?: Record<string, never> | null;
+            declarationReference?: Record<string, never> | null;
+            declarationStatus?: Record<string, never> | null;
+            daysUntilDue: number;
+            isOverdue: boolean;
+        };
+        ListPlatformObligationsResponseDto: {
+            items: components["schemas"]["PlatformOrganizationObligationResponse"][];
+            /** @description Curseur opaque pour lire la page suivante. */
+            nextCursor?: Record<string, never> | null;
+        };
+        PlatformTaxScopeResponseDto: {
+            /**
+             * @description Pays actif de la session; null désigne tous les pays.
+             * @example CM
+             */
+            countryCode: string | null;
+            /**
+             * @description Pays fixe de l’affectation du validateur; null signifie supranational.
+             * @example CM
+             */
+            assignedCountryCode: string | null;
+            /**
+             * @description Code du rôle plateforme actif associé à cette portée fiscale.
+             * @example rules_validator
+             */
+            roleCode: string;
+            /**
+             * @description Indique si l’utilisateur peut modifier le périmètre de cette session.
+             * @example true
+             */
+            canSelectCountry: boolean;
+        };
+        SetPlatformTaxScopeRequest: {
+            /**
+             * @description Code pays ISO 3166-1 alpha-2, ou null pour rétablir le périmètre global.
+             * @example CM
+             */
+            countryCode: string | null;
+        };
+        TaxCalculationResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant immuable du calcul.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Organisation propriétaire, déterminée par les gardes tenant.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Obligation fiscale dont ce calcul constitue un instantané.
+             */
+            obligationId: string;
+            /**
+             * Format: uuid
+             * @description Règle fiscale exacte référencée par l’obligation calculée.
+             */
+            ruleId: string;
+            /**
+             * Format: date
+             * @description Premier jour inclus de la période de l’obligation.
+             */
+            periodStart: string;
+            /**
+             * Format: date
+             * @description Dernier jour inclus de la période de l’obligation.
+             */
+            periodEnd: string;
+            /** @description Entrées numériques fournies pour l’évaluation et conservées sans modification. Les clés correspondent aux variables de la formule publiée. */
+            inputs: {
+                [key: string]: string | number;
+            };
+            /** @description Montant proposé par tax-engine, arrondi à deux décimales et conservé dans la devise de base de l’organisation. */
+            resultAmount: string;
+            /**
+             * @description Devise de base de l’organisation.
+             * @example XAF
+             */
+            currency: string;
+            /** @description Étapes explicatives déterministes retournées par tax-engine; chaque objet expose les libellés et valeurs de calcul correspondants. */
+            explanation: {
+                [key: string]: string;
+            }[];
+            /** @description Valeur calculée par la base; vrai uniquement si la règle était publiée, non démonstrative et valide à la fin de période. */
+            isOfficial: boolean;
+            /** @description Valeur calculée par la base à partir du jeu de règles; un calcul démonstratif ne devient jamais officiel. */
+            isDemonstration: boolean;
+            /**
+             * Format: uuid
+             * @description Utilisateur authentifié qui a déclenché ce calcul.
+             */
+            calculatedBy: string;
+            /**
+             * Format: date-time
+             * @description Date et heure UTC auxquelles le résultat a été enregistré.
+             */
+            calculatedAt: string;
+            /**
+             * Format: uuid
+             * @description Calcul antérieur de la même obligation remplacé par cet instantané, le cas échéant.
+             */
+            supersedesId?: Record<string, never> | null;
+        };
+        ListTaxCalculationsResponseDto: {
+            items: components["schemas"]["TaxCalculationResponse"][];
+            nextCursor?: Record<string, never> | null;
+        };
+        CalculateTaxRequest: {
+            /**
+             * Format: uuid
+             * @description Obligation appartenant à l’organisation active; sa période, sa règle et sa devise sont résolues par le serveur.
+             */
+            obligationId: string;
+            /** @description Valeurs numériques nommées requises par la formule publiée. Les montants transmis sous forme de chaîne conservent leur précision décimale. */
+            inputs: {
+                [key: string]: string | number;
+            };
+            /** @description UUID d’écritures validées, de la même organisation et période, conservées comme pièces justificatives. */
+            accountingEntryIds?: string[];
+            /**
+             * Format: uuid
+             * @description Calcul antérieur remplacé; il doit appartenir à la même organisation et à la même obligation.
+             */
+            supersedesId?: Record<string, never> | null;
+        };
+        TaxCalculationEntryResponse: {
+            /**
+             * Format: uuid
+             * @description Calcul fiscal propriétaire de cette preuve comptable.
+             */
+            calculationId: string;
+            /**
+             * Format: uuid
+             * @description Écriture comptable validée qui a été utilisée comme justificatif.
+             */
+            accountingEntryId: string;
+            /**
+             * Format: uuid
+             * @description Organisation propriétaire, identique à celle du calcul et de l’écriture.
+             */
+            organizationId: string;
+            /** @description Montant de référence de l’écriture comptable conservé pour ce calcul, en devise de base et avec sa précision décimale. */
+            amountUsed: string;
+        };
+        ListTaxCalculationEntriesResponseDto: {
+            /** @description Écritures justificatives de la page courante. */
+            items: components["schemas"]["TaxCalculationEntryResponse"][];
+            /** @description UUID de la dernière source de cette page, utilisable comme cursor; null si la page est terminale. */
+            nextCursor?: Record<string, never> | null;
+        };
+        FinancialAccountResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID primaire du compte.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * @description Nature du compte financier.
+             * @enum {string}
+             */
+            kind: "cash" | "bank" | "mobile_money" | "other";
+            /**
+             * @description Nom affiché du compte.
+             * @example Compte principal
+             */
+            name: string;
+            /**
+             * @description Code devise ISO 4217.
+             * @example XAF
+             */
+            currency: string;
+            /** @description Banque ou fournisseur, ou null si absent. */
+            providerLabel: string | null;
+            /** @description Référence masquée, ou null si non configurée. */
+            maskedReference: string | null;
+            /**
+             * @description Solde d’ouverture exact en chaîne décimale.
+             * @example 12500.00
+             */
+            openingBalance: string;
+            /**
+             * Format: date
+             * @description Date d’ouverture au format ISO-8601.
+             */
+            openingDate: string;
+            /**
+             * Format: uuid
+             * @description Compte du grand livre associé, ou null.
+             */
+            ledgerAccountId: string | null;
+            /**
+             * Format: date-time
+             * @description Horodatage ISO de création.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Horodatage ISO de clôture, ou null si le compte est ouvert.
+             */
+            closedAt: string | null;
+            /**
+             * @description Solde courant exact, incluant les mouvements persistés.
+             * @example 15750.00
+             */
+            balance: string;
+            /**
+             * @description Nombre de mouvements non rapprochés.
+             * @example 2
+             */
+            unmatchedTransactions: string;
+        };
+        FinancialAccountsPageResponseDto: {
+            /** @description Comptes inclus dans la page courante. */
+            items: components["schemas"]["FinancialAccountResponseDto"][];
+            /** @description Curseur de continuation, ou null si la page est terminale. */
+            nextCursor: string | null;
+        };
+        CreateFinancialAccountBodyDto: {
+            /**
+             * @description Nature du compte de trésorerie.
+             * @example bank
+             * @enum {string}
+             */
+            kind: "cash" | "bank" | "mobile_money" | "other";
+            /**
+             * @description Nom non vide affiché aux utilisateurs.
+             * @example Compte principal
+             */
+            name: string;
+            /**
+             * @description Code de devise ISO 4217 en majuscules.
+             * @example XAF
+             */
+            currency: string;
+            /**
+             * @description Nom facultatif de la banque ou du fournisseur.
+             * @example Banque Exemple
+             */
+            providerLabel?: string | null;
+            /**
+             * @description Référence déjà masquée; ne jamais envoyer un numéro complet.
+             * @example ••••1234
+             */
+            maskedReference?: string | null;
+            /**
+             * @description Montant NUMERIC(18,2) exact; vaut zéro par défaut.
+             * @default 0
+             * @example 12500.00
+             */
+            openingBalance: string;
+            /**
+             * Format: date
+             * @description Date ISO d’ouverture; la date courante est utilisée par défaut.
+             * @example 2026-01-01
+             */
+            openingDate?: string;
+            /**
+             * Format: uuid
+             * @description Compte du grand livre associé, ou null si non configuré.
+             */
+            ledgerAccountId?: string | null;
+        };
+        UpdateFinancialAccountBodyDto: {
+            /** @description Nouveau nom non vide du compte. */
+            name?: string;
+            /** @description Nouveau fournisseur, ou null pour effacer la valeur. */
+            providerLabel?: string | null;
+            /** @description Nouvelle référence masquée, ou null pour effacer la valeur. */
+            maskedReference?: string | null;
+            /**
+             * Format: uuid
+             * @description Compte du grand livre, ou null pour retirer l’association.
+             */
+            ledgerAccountId?: string | null;
+        };
+        AccountTransactionResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID primaire du mouvement.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description UUID du compte financier associé.
+             */
+            financialAccountId: string;
+            /**
+             * Format: date
+             * @description Date effective au format ISO-8601.
+             */
+            occurredOn: string;
+            /**
+             * @description Montant signé exact; recette positive, dépense négative.
+             * @example -1250.00
+             */
+            amount: string;
+            /**
+             * @description Code devise ISO 4217 du mouvement.
+             * @example XAF
+             */
+            currency: string;
+            /**
+             * @description Libellé métier du mouvement.
+             * @example Paiement fournisseur
+             */
+            description: string;
+            /** @description Référence externe, ou null si absente. */
+            externalId: string | null;
+            /**
+             * @description Origine persistée du mouvement.
+             * @enum {string}
+             */
+            source: "manual" | "import" | "api" | "provider";
+            /**
+             * @description État courant du rapprochement.
+             * @enum {string}
+             */
+            matchStatus: "unmatched" | "matched" | "ignored";
+            /**
+             * Format: uuid
+             * @description UUID de l’écriture liée, null hors statut matched.
+             */
+            accountingEntryId: string | null;
+            /**
+             * Format: uuid
+             * @description UUID du lot source, null hors import.
+             */
+            importBatchId: string | null;
+            /**
+             * Format: date-time
+             * @description Horodatage ISO de création.
+             */
+            createdAt: string;
+        };
+        AccountTransactionsPageResponseDto: {
+            /** @description Mouvements inclus dans la page courante. */
+            items: components["schemas"]["AccountTransactionResponseDto"][];
+            /** @description Curseur de continuation, ou null si la page est terminale. */
+            nextCursor: string | null;
+        };
+        CreateAccountTransactionBodyDto: {
+            /**
+             * Format: uuid
+             * @description Compte de trésorerie ouvert auquel rattacher le mouvement.
+             */
+            financialAccountId: string;
+            /**
+             * Format: date
+             * @description Date effective du mouvement au format ISO-8601.
+             * @example 2026-12-03
+             */
+            occurredOn: string;
+            /**
+             * @description Montant NUMERIC(18,2) exact et non nul; positif = recette, négatif = dépense.
+             * @example -1250.00
+             */
+            amount: string;
+            /**
+             * @description Code devise ISO 4217 identique à celui du compte.
+             * @example XAF
+             */
+            currency: string;
+            /** @description Libellé métier non vide, nettoyé des espaces périphériques. */
+            description: string;
+            /** @description Identifiant externe stable, ou null si non applicable. */
+            externalId?: string | null;
+        };
+        ReconciliationScoreBreakdownDto: {
+            amount: number;
+            date: number;
+            label: number;
+            direction: number;
+        };
+        ReconciliationCandidateResponseDto: {
+            /** Format: uuid */
+            id: string;
+            entryNumber: string;
+            /** Format: date */
+            entryDate: string;
+            amount: string;
+            currency: string;
+            /** @enum {string} */
+            kind: "income" | "expense";
+            score: number;
+            threshold: number;
+            eligible: boolean;
+            scoreBreakdown: components["schemas"]["ReconciliationScoreBreakdownDto"];
+            reasons: string[];
+        };
+        ReconciliationMatchResponseDto: {
+            /** Format: uuid */
+            transactionId: string;
+            threshold: number;
+            candidates: components["schemas"]["ReconciliationCandidateResponseDto"][];
+        };
+        MatchAccountTransactionBodyDto: {
+            /**
+             * Format: uuid
+             * @description UUID de l’écriture comptable validée à lier au mouvement.
+             */
+            accountingEntryId: string;
+        };
+        ImportBatchResponseDto: {
+            /**
+             * Format: uuid
+             * @description UUID primaire du lot.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * @description Nature du traitement ayant créé le lot.
+             * @enum {string}
+             */
+            kind: "bank_statement" | "accounting_entries" | "parties" | "invoices";
+            /**
+             * Format: uuid
+             * @description UUID du document source, ou null s’il n’est pas conservé.
+             */
+            sourceDocumentId: string | null;
+            /**
+             * Format: uuid
+             * @description UUID du compte source, ou null hors relevé bancaire.
+             */
+            financialAccountId: string | null;
+            /**
+             * @description État courant du cycle d’import.
+             * @enum {string}
+             */
+            status: "uploaded" | "validated" | "applied" | "failed" | "cancelled";
+            /** @description Nombre total de propositions dans le lot. */
+            totalRows: number;
+            /** @description Nombre de propositions actuellement acceptées. */
+            acceptedRows: number;
+            /** @description Nombre de propositions rejetées. */
+            rejectedRows: number;
+            /** @description Nombre de propositions reconnues comme doublons. */
+            duplicateRows: number;
+            /** @description Résumé des avertissements d’import, ou null. */
+            errorSummary: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur créateur.
+             */
+            createdBy: string;
+            /**
+             * Format: date-time
+             * @description Horodatage ISO de création.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Horodatage ISO d’application, ou null avant application.
+             */
+            appliedAt: string | null;
+            /**
+             * Format: uuid
+             * @description UUID de l’utilisateur ayant appliqué le lot, ou null.
+             */
+            appliedBy: string | null;
+        };
+        ImportBatchesPageResponseDto: {
+            /** @description Lots inclus dans la page courante. */
+            items: components["schemas"]["ImportBatchResponseDto"][];
+            /** @description Curseur de continuation, ou null si la page est terminale. */
+            nextCursor: string | null;
+        };
+        ApplyImportBodyDto: {
+            /**
+             * @description IDs bigint des propositions à appliquer. Les doublons sont refusés.
+             * @example [
+             *       "101",
+             *       "102"
+             *     ]
+             */
+            acceptedRowIds: unknown[];
+        };
+        AppliedImportResponseDto: {
+            /** @description Lot après transition vers son état appliqué. */
+            batch: components["schemas"]["ImportBatchResponseDto"];
+            /** @description Nombre de mouvements créés dans la transaction. */
+            createdTransactions: number;
+        };
+        ImportRowResponseDto: {
+            /**
+             * @description Identifiant bigint décimal sérialisé sans perte de précision.
+             * @example 101
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID de l’organisation propriétaire.
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description UUID du lot parent.
+             */
+            batchId: string;
+            /** @description Position de la ligne dans le relevé, à partir de 1. */
+            rowNumber: number;
+            /**
+             * @description État de validation ou déduplication de la proposition.
+             * @enum {string}
+             */
+            status: "accepted" | "rejected" | "duplicate";
+            /** @description Empreinte de déduplication, ou null si indisponible. */
+            fingerprint: string | null;
+            /** @description Valeurs normalisées de la ligne source, dépendantes du format. */
+            raw: {
+                [key: string]: unknown;
+            };
+            /** @description Code d’erreur stable, ou null si la ligne est valide. */
+            errorCode: string | null;
+            /** @description Détail lisible de l’erreur, ou null. */
+            errorDetail: string | null;
+            /** @description Type d’entité créée après application, ou null. */
+            targetType: string | null;
+            /** @description Identifiant de l’entité cible, ou null avant application. */
+            targetId: string | null;
+        };
+        ImportRowsPageResponseDto: {
+            /** @description Lignes incluses dans la page courante. */
+            items: components["schemas"]["ImportRowResponseDto"][];
+            /** @description Curseur de continuation, ou null si la page est terminale. */
+            nextCursor: string | null;
+        };
+        ParseStatementImportBodyDto: {
+            /**
+             * Format: uuid
+             * @description Compte financier de destination, ouvert et appartenant au tenant.
+             */
+            financialAccountId: string;
+            /**
+             * @description Nom du fichier sans chemin local.
+             * @example releve.csv
+             */
+            filename: string;
+            /**
+             * @description Type MIME exact correspondant au contenu téléversé.
+             * @example text/csv
+             * @enum {string}
+             */
+            mimeType: "text/csv" | "application/csv" | "application/pdf" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            /**
+             * Format: byte
+             * @description Fichier complet encodé en base64, limité à 14 000 000 caractères.
+             */
+            contentBase64: string;
+            /**
+             * @description Ordre de date à utiliser si le relevé reste ambigu.
+             * @enum {string}
+             */
+            dateFormat?: "DMY" | "MDY" | "YMD";
+        };
+        ParseStatementImportResponseDto: {
+            /** @description Lot créé à l’état uploaded, sans mouvement appliqué. */
+            batch: components["schemas"]["ImportBatchResponseDto"];
+            /**
+             * @description Format reconnu par le parseur.
+             * @enum {string}
+             */
+            detectedFormat: "csv" | "xlsx" | "pdf";
+            /** @description Nombre de lignes proposées pour revue. */
+            proposalCount: number;
+            /** @description Avertissements de parsing associés au lot. */
+            warnings: string[];
         };
         ListPublicCatalogItemsResponseDto: {
             /** @description Liste des articles de la page courante. */
@@ -11953,7 +15914,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Locale frontend à conserver lors de la redirection d’erreur OAuth. */
-                locale?: string;
+                locale?: "fr" | "en" | "es" | "pt" | "ar" | "sg";
                 /** @description Slug d’organisation (optionnel). Présent si le login est initié depuis `<slug>.guc.cm/login` ou `/fr/login/<slug>`. Embarqué dans le `state` HMAC-signé, résolu au callback (fallback silencieux si org introuvable / dépubliée). Format : `[a-z0-9-]{1,63}`. */
                 org?: string;
             };
@@ -12516,7 +16477,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Inclure les sessions révoquées et expirées (historique complet). Défaut `false` (seules les sessions actives : `revoked_at IS NULL AND expires_at > now()`). */
-                includeRevoked?: string;
+                includeRevoked?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -12648,7 +16609,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Inclure les liens révoqués (historique). **Placeholder V2** — en V1, `user_identity_providers` n'a pas de colonne `revoked_at` (un unlink supprime la ligne). `true` produit le même résultat que `false` en V1. */
-                includeRevoked?: string;
+                includeRevoked?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -12908,7 +16869,7 @@ export interface operations {
                 /** @description Inclure les devices révoqués (historique). */
                 includeRevoked?: string;
                 /** @description Filtrer par plateforme. */
-                platform?: string;
+                platform?: "web" | "android" | "ios" | "desktop";
             };
             header?: never;
             path?: never;
@@ -13375,7 +17336,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Inclure les sessions révoquées et expirées (historique complet). Défaut `false` (seules les sessions actives : `revoked_at IS NULL AND expires_at > now()`). */
-                includeRevoked?: string;
+                includeRevoked?: "true" | "false";
             };
             header?: never;
             path: {
@@ -13511,7 +17472,7 @@ export interface operations {
                 /** @description Inclure les devices révoqués (historique). */
                 includeRevoked?: string;
                 /** @description Filtrer par plateforme. */
-                platform?: string;
+                platform?: "web" | "android" | "ios" | "desktop";
             };
             header?: never;
             path: {
@@ -13873,7 +17834,7 @@ export interface operations {
                 /** @description Filtrer par code pays ISO 3166-1 alpha-2. */
                 countryCode?: string;
                 /** @description `true` = seulement les orgs mises en avant, `false` = toutes. */
-                featured?: string;
+                featured?: "true" | "false";
                 /** @description Recherche ILIKE sur le nom affiché (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque pour la page suivante. */
@@ -13902,7 +17863,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Inclure les articles actifs du catalogue (défaut `true`). `false` pour alléger la réponse (breadcrumb, aperçu, footer). */
-                includeCatalogItems?: string;
+                includeCatalogItems?: "true" | "false";
                 /** @description Nombre maximum d'articles retournés (1–50). */
                 catalogItemLimit?: number;
             };
@@ -14296,6 +18257,257 @@ export interface operations {
             };
         };
     };
+    OrganizationAuthoritiesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOrganizationAuthoritiesResponse"];
+                };
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.read` absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation introuvable ou hors périmètre. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationAuthoritiesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizationAuthorityRequest"];
+            };
+        };
+        responses: {
+            /** @description Rattachement créé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAuthorityResponse"];
+                };
+            };
+            /** @description Corps ou références incompatibles. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation hors périmètre. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Administration déjà liée, identifiant en conflit ou période de régime chevauchante. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationAuthoritiesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du rattachement, pas celui de l’administration de référence. */
+                organizationAuthorityId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAuthorityResponse"];
+                };
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.read` absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rattachement absent ou hors organisation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationAuthoritiesController_deregister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationAuthorityId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAuthorityResponse"];
+                };
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rattachement absent ou hors tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationAuthoritiesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationAuthorityId: string;
+                organizationId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrganizationAuthorityRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAuthorityResponse"];
+                };
+            };
+            /** @description Corps ou centre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission `organization.update` absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rattachement absent ou hors tenant. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une autre administration ou un autre identifiant est déjà principal. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     OrganizationIdentifiersController_list: {
         parameters: {
             query?: {
@@ -14306,9 +18518,9 @@ export interface operations {
                 /** @description Filtrer par code de schéma. */
                 schemeCode?: string;
                 /** @description Filtrer par résultat de vérification. */
-                result?: string;
+                result?: "pending" | "verified" | "failed" | "unavailable";
                 /** @description `true` = identifiants actifs uniquement (défaut). `false` = inclure les identifiants désactivés par la clôture de l'organisation. */
-                activeOnly?: string;
+                activeOnly?: "true" | "false";
             };
             header?: never;
             path: {
@@ -14669,9 +18881,9 @@ export interface operations {
                 /** @description Curseur opaque pour la page suivante. */
                 cursor?: string;
                 /** @description Filtrer par type de contrôle. */
-                checkType?: string;
+                checkType?: "niu" | "identity" | "activity";
                 /** @description Filtrer par résultat. */
-                result?: string;
+                result?: "pending" | "verified" | "failed" | "unavailable";
             };
             header?: never;
             path: {
@@ -14822,7 +19034,7 @@ export interface operations {
                 /** @description Curseur opaque pour la page suivante. */
                 cursor?: string;
                 /** @description Filtrer par statut. Absent = tous les memberships (y compris révoqués). */
-                status?: string;
+                status?: "active" | "suspended" | "revoked";
             };
             header?: never;
             path: {
@@ -15036,7 +19248,7 @@ export interface operations {
                 /** @description Filtrer par rôle. */
                 roleId?: string;
                 /** @description Filtrer par statut (actifs ou révoqués). */
-                status?: string;
+                status?: "active" | "revoked";
                 /** @description Rechercher un membre par nom, e-mail ou identifiant. */
                 memberSearch?: string;
             };
@@ -15261,9 +19473,9 @@ export interface operations {
                 /** @description Curseur opaque pour la page suivante. */
                 cursor?: string;
                 /** @description Filtrer par nature d'invitation. */
-                kind?: string;
+                kind?: "staff" | "customer" | "supplier";
                 /** @description Filtrer par statut calculé. `pending` = encore utilisable, `accepted`/`revoked`/`expired` = terminée. */
-                status?: string;
+                status?: "pending" | "accepted" | "revoked" | "expired";
             };
             header?: never;
             path: {
@@ -15528,7 +19740,7 @@ export interface operations {
                 /** @description Curseur opaque pour la page suivante. */
                 cursor?: string;
                 /** @description Filtrer par statut. Absent = tous les exercices (ouverts + clôturés). */
-                status?: string;
+                status?: "open" | "closed";
             };
             header?: never;
             path: {
@@ -15742,11 +19954,11 @@ export interface operations {
                 /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par portée. */
-                scopeKind?: string;
+                scopeKind?: "organization" | "platform";
                 /** @description Filtrer par organisation propriétaire (rôles custom uniquement). Les rôles système (`organizationId = null`) ne matchent pas. */
                 organizationId?: string;
                 /** @description Filtrer par nature : `true` (rôles système GUC uniquement), `false` (rôles custom uniquement). Absent = tous. */
-                isSystem?: string;
+                isSystem?: "true" | "false";
                 /** @description Recherche ILIKE sur `code` et `label`. 1–100 caractères. */
                 q?: string;
             };
@@ -16166,19 +20378,19 @@ export interface operations {
                 /** @description Curseur opaque base64url (`nextCursor` d'une réponse antérieure). Absent pour la première page. PAS un UUID. */
                 cursor?: string;
                 /** @description Filtrer par nature juridique (fiscal). */
-                kind?: string;
+                kind?: "individual" | "legal_entity";
                 /** @description Filtrer par statut de vérification du profil (fiscal). */
-                verificationStatus?: string;
+                verificationStatus?: "to_complete" | "in_verification" | "verified" | "to_correct" | "suspended";
                 /** @description Filtrer par code pays ISO 3166-1 alpha-2. */
                 countryCode?: string;
                 /** @description Recherche ILIKE. Colonnes matchées selon le contexte : admin (`legalName`, `tradeName`, `sector`) ou modération (`displayName`, `legalName`, `tradeName`, `slug`). 1–100 chars. */
                 q?: string;
                 /** @description Inclure les organisations fermées (`closed_at IS NOT NULL`). Défaut : `false` (organisations actives uniquement). */
-                includeClosed?: string;
+                includeClosed?: "true" | "false";
                 /** @description Filtrer par état de publication. Absent = toutes (publiées + non publiées). Utilisé principalement par la modération. */
-                isPublished?: string;
+                isPublished?: "true" | "false";
                 /** @description Filtrer par mise en avant. Absent = toutes. Utilisé principalement par la modération éditoriale. */
-                isFeatured?: string;
+                isFeatured?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -16412,11 +20624,11 @@ export interface operations {
                 /** @description Curseur keyset opaque de la page précédente. */
                 cursor?: string;
                 /** @description Filtrer par type de contrôle. */
-                checkType?: string;
+                checkType?: "niu" | "identity" | "activity";
                 /** @description Filtrer par résultat du contrôle. */
-                result?: string;
+                result?: "pending" | "verified" | "failed" | "unavailable";
                 /** @description Filtrer par origine du contrôle. */
-                source?: string;
+                source?: "manual_review" | "integration";
                 /** @description Rechercher dans le type, la source ou la référence externe. */
                 q?: string;
             };
@@ -16505,11 +20717,11 @@ export interface operations {
                 /** @description Filtrer par code de schéma. */
                 schemeCode?: string;
                 /** @description Filtrer par résultat de vérification. */
-                result?: string;
+                result?: "pending" | "verified" | "failed" | "unavailable";
                 /** @description Rechercher dans le schéma ou la valeur de l’identifiant. */
                 q?: string;
                 /** @description true = identifiants actifs uniquement; défaut false pour inclure l’historique. */
-                activeOnly?: string;
+                activeOnly?: "true" | "false";
             };
             header?: never;
             path: {
@@ -16594,7 +20806,7 @@ export interface operations {
                 /** @description Curseur keyset opaque de la page précédente. */
                 cursor?: string;
                 /** @description Filtrer par statut; absent = actifs, suspendus et révoqués. */
-                status?: string;
+                status?: "active" | "suspended" | "revoked";
                 /** @description Rechercher un membre par nom, e-mail ou identifiant. */
                 memberSearch?: string;
             };
@@ -16681,9 +20893,9 @@ export interface operations {
                 /** @description Curseur keyset opaque de la page précédente. */
                 cursor?: string;
                 /** @description Filtrer par nature d'invitation. */
-                kind?: string;
+                kind?: "staff" | "customer" | "supplier";
                 /** @description Filtrer par statut calculé. */
-                status?: string;
+                status?: "pending" | "accepted" | "revoked" | "expired";
                 /** @description Rechercher dans le contact de l’invité ou le code du rôle. */
                 q?: string;
             };
@@ -16770,7 +20982,7 @@ export interface operations {
                 /** @description Curseur keyset opaque de la page précédente. */
                 cursor?: string;
                 /** @description Filtrer par statut; absent = ouverts et clôturés. */
-                status?: string;
+                status?: "open" | "closed";
                 /** @description Rechercher dans le libellé de l’exercice fiscal. */
                 q?: string;
             };
@@ -16905,7 +21117,7 @@ export interface operations {
                 /** @description Filtrer par rôle. */
                 roleId?: string;
                 /** @description Filtrer par statut (actifs ou révoqués). */
-                status?: string;
+                status?: "active" | "revoked";
                 /** @description Rechercher un membre par nom, e-mail ou identifiant. */
                 memberSearch?: string;
             };
@@ -16992,6 +21204,85 @@ export interface operations {
             };
         };
     };
+    PlatformOrganizationAuthoritiesController_listAuthorities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOrganizationAuthoritiesResponse"];
+                };
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationAuthoritiesController_findAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                /** @description UUID du rattachement administratif. */
+                organizationAuthorityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAuthorityResponse"];
+                };
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission platform.manage_users requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rattachement absent ou hors organisation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CountriesController_list: {
         parameters: {
             query?: {
@@ -17000,11 +21291,11 @@ export interface operations {
                 /** @description Curseur keyset — code ISO du dernier pays de la page précédente. `null` si première page. */
                 cursor?: string;
                 /** @description Filtrer les pays membres de la CEMAC. */
-                isCemac?: string;
+                isCemac?: "true" | "false";
                 /** @description Filtrer les pays membres de l’OHADA. */
-                isOhada?: string;
+                isOhada?: "true" | "false";
                 /** @description Filtrer les pays activés. */
-                isEnabled?: string;
+                isEnabled?: "true" | "false";
                 /** @description Recherche ILIKE sur `name_fr` et `name_en`. */
                 q?: string;
             };
@@ -17283,7 +21574,7 @@ export interface operations {
                 /** @description Recherche ILIKE sur `code` et `name` (insensible à la casse). 1-100 caractères. */
                 q?: string;
                 /** @description Filtrer les devises activées. */
-                isEnabled?: string;
+                isEnabled?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -17533,9 +21824,9 @@ export interface operations {
                 /** @description Recherche ILIKE sur `code` et `name` (insensible à la casse). 1-100 caractères. */
                 q?: string;
                 /** @description Filtrer les locales activées. */
-                isEnabled?: string;
+                isEnabled?: "true" | "false";
                 /** @description Filtrer les locales à écriture droite-à-gauche (arabe). */
-                isRtl?: string;
+                isRtl?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -17771,7 +22062,7 @@ export interface operations {
                 /** @description Restreindre à un pays (ISO 3166-1 alpha-2). */
                 countryCode?: string;
                 /** @description Restreindre à un type d’administration. */
-                kind?: string;
+                kind?: "tax" | "customs" | "social_security" | "treasury" | "other";
                 /** @description Recherche textuelle libre sur le nom et le code, insensible à la casse. Maximum 100 caractères. */
                 q?: string;
             };
@@ -18066,7 +22357,7 @@ export interface operations {
                 /** @description Restreindre à une administration fiscale. */
                 authorityId?: string;
                 /** @description Filtrer les centres actifs. */
-                isActive?: string;
+                isActive?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -18331,9 +22622,9 @@ export interface operations {
                 /** @description Restreindre aux schémas nationaux d’un pays (les schémas globaux `country_code = NULL` ne sont pas inclus). */
                 countryCode?: string;
                 /** @description Restreindre à un type d’identifiant. */
-                kind?: string;
+                kind?: "tax_id" | "company_registry" | "national_id" | "social_security" | "other";
                 /** @description Filtrer les schémas activés. */
-                isEnabled?: string;
+                isEnabled?: "true" | "false";
                 /** @description Recherche textuelle libre (label + code, insensible à la casse). Max 100 chars. */
                 q?: string;
             };
@@ -18597,7 +22888,7 @@ export interface operations {
                 rateDateFrom?: string;
                 /** @description Borne haute de rateDate (incluse, YYYY-MM-DD). */
                 rateDateTo?: string;
-                source?: string;
+                source?: "fixed_parity" | "central_bank" | "provider" | "manual";
             };
             header?: never;
             path?: never;
@@ -18811,7 +23102,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                resource: "countries" | "locales" | "tax-authorities" | "product-categories";
+                resource: "countries" | "locales" | "tax-authorities" | "tax-obligation-types" | "product-categories";
             };
             cookie?: never;
         };
@@ -18860,7 +23151,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                resource: "countries" | "locales" | "tax-authorities" | "product-categories";
+                resource: "countries" | "locales" | "tax-authorities" | "tax-obligation-types" | "product-categories";
                 assetId: string;
             };
             cookie?: never;
@@ -18936,7 +23227,7 @@ export interface operations {
                 /** @description Curseur opaque de la page précédente (dernier `code` retourné). Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par portée. */
-                scopeKind?: string;
+                scopeKind?: "organization" | "platform";
                 /** @description Recherche ILIKE sur `code` et `description`. 1–100 caractères. */
                 q?: string;
             };
@@ -19193,11 +23484,11 @@ export interface operations {
                 /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par portée. */
-                scopeKind?: string;
+                scopeKind?: "organization" | "platform";
                 /** @description Filtrer par organisation propriétaire (rôles custom uniquement). Les rôles système (`organizationId = null`) ne matchent pas. */
                 organizationId?: string;
                 /** @description Filtrer par nature : `true` (rôles système GUC uniquement), `false` (rôles custom uniquement). Absent = tous. */
-                isSystem?: string;
+                isSystem?: "true" | "false";
                 /** @description Recherche ILIKE sur `code` et `label`. 1–100 caractères. */
                 q?: string;
             };
@@ -19541,7 +23832,7 @@ export interface operations {
                 /** @description Recherche sur les identifiants, motifs, utilisateurs et rôles. */
                 q?: string;
                 /** @description Filtrer par état : `true` (actives, `revoked_at IS NULL`), `false` (révoquées, `revoked_at IS NOT NULL`). Absent = toutes. */
-                isActive?: string;
+                isActive?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -19749,10 +24040,16 @@ export interface operations {
                 /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par nature. */
-                kind?: string;
+                kind?: "income" | "expense";
                 /** @description Filtrer par état d’activation. Absent = toutes (actives + désactivées). */
-                isActive?: string;
-                /** @description Recherche ILIKE sur `label` et `code`. 1–100 caractères. */
+                isActive?: "true" | "false";
+                /** @description Filtrer par portée effective de la catégorie. */
+                scopeKind?: "system" | "organization";
+                /** @description Filtrer par classe comptable de 1 à 8. */
+                accountClass?: number;
+                /** @description Filtrer par type de compte du grand livre. */
+                ledgerKind?: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+                /** @description Recherche ILIKE sur le libellé, le code, la description, le compte par défaut et le compte de contrepartie. 1–100 caractères. */
                 q?: string;
             };
             header?: never;
@@ -19994,13 +24291,17 @@ export interface operations {
                 /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par nature. */
-                kind?: string;
+                kind?: "income" | "expense";
                 /** @description Filtrer par état d’activation. Absent = toutes (actives + désactivées). */
-                isActive?: string;
-                /** @description Recherche ILIKE sur `label` et `code`. 1–100 caractères. */
+                isActive?: "true" | "false";
+                /** @description Filtrer par portée effective de la catégorie. */
+                scopeKind?: "system" | "organization";
+                /** @description Filtrer par classe comptable de 1 à 8. */
+                accountClass?: number;
+                /** @description Filtrer par type de compte du grand livre. */
+                ledgerKind?: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+                /** @description Recherche ILIKE sur le libellé, le code, la description, le compte par défaut et le compte de contrepartie. 1–100 caractères. */
                 q?: string;
-                /** @description Portée de la catégorie. */
-                scopeKind?: string;
                 /** @description UUID de l’organisation propriétaire. */
                 organizationId?: string;
             };
@@ -20173,9 +24474,9 @@ export interface operations {
                 /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par nature. */
-                kind?: string;
+                kind?: "income" | "expense";
                 /** @description Filtrer par statut. */
-                status?: string;
+                status?: "draft" | "validated" | "corrected" | "cancelled";
                 /** @description Filtrer par catégorie comptable. */
                 categoryId?: string;
                 /** @description Filtrer par tiers. */
@@ -20595,7 +24896,7 @@ export interface operations {
                 /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par statut. */
-                status?: string;
+                status?: "open" | "closed";
             };
             header?: never;
             path?: never;
@@ -20784,13 +25085,13 @@ export interface operations {
                 /** @description Curseur opaque base64url de la page précédente. Absent pour la première page. */
                 cursor?: string;
                 /** @description Filtrer par rôle client. */
-                isCustomer?: string;
+                isCustomer?: "true" | "false";
                 /** @description Filtrer par rôle fournisseur. */
-                isSupplier?: string;
+                isSupplier?: "true" | "false";
                 /** @description Inclure les tiers archivés. Défaut `false` (seuls les tiers actifs sont listés). */
-                includeArchived?: string;
+                includeArchived?: "true" | "false";
                 /** @description Filtrer par présence d’un compte lié. `true` = uniquement les tiers avec `userId`, `false` = uniquement les tiers sans compte. */
-                hasUser?: string;
+                hasUser?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` (index trigram activé). 1–100 car. */
                 q?: string;
                 /** @description Code pays ISO 3166-1 alpha-2. */
@@ -21093,137 +25394,18 @@ export interface operations {
             };
         };
     };
-    DocumentsController_list: {
-        parameters: {
-            query: {
-                limit: string;
-            };
-            header?: never;
-            path: {
-                organizationId: unknown;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Liste des documents actifs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    DocumentsController_upload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    /**
-                     * @default other
-                     * @enum {string}
-                     */
-                    kind?: "receipt" | "invoice_pdf" | "supporting_document" | "identity_document" | "payment_receipt" | "declaration_proof" | "other";
-                };
-            };
-        };
-        responses: {
-            /** @description Document importé. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Fichier ou catégorie invalide. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Permission documents.write absente. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Fichier supérieur à 10 Mo. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    DocumentsController_download: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                organizationId: unknown;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Flux privé du document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Analyse antivirus en attente. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    DocumentsController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                organizationId: unknown;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Métadonnées du document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AccountPlansController_list: {
+    PlatformAccountPlansController_list: {
         parameters: {
             query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
                 limit?: number;
+                /** @description Curseur opaque de pagination keyset. */
                 cursor?: string;
-                status?: string;
+                /** @description Filtre facultatif sur le statut du plan. */
+                status?: "draft" | "validated" | "retired";
+                /** @description Pays ISO-3166 alpha-2 du plan. */
                 countryCode?: string;
+                /** @description Recherche partielle dans le code et le nom. */
                 q?: string;
             };
             header?: never;
@@ -21240,15 +25422,40 @@ export interface operations {
                     "application/json": components["schemas"]["ListAccountPlansResponseDto"];
                 };
             };
+            /** @description Filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission de gestion absent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
-    AccountPlansController_create: {
+    PlatformAccountPlansController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Clé de 8 à 120 caractères utilisée par l’intercepteur global pour dédupliquer la création. */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
+        /** @description Identité stable du plan et métadonnées initiales. Le plan est créé au statut draft. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateAccountPlanRequest"];
@@ -21263,7 +25470,28 @@ export interface operations {
                     "application/json": components["schemas"]["AccountPlanResponse"];
                 };
             };
-            /** @description Code et version déjà utilisés */
+            /** @description Corps ou clé idempotente invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission de gestion absent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un plan utilise déjà ce couple code/version */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -21272,11 +25500,12 @@ export interface operations {
             };
         };
     };
-    AccountPlansController_findById: {
+    PlatformAccountPlansController_findById: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description UUID du plan. */
                 id: string;
             };
             cookie?: never;
@@ -21291,6 +25520,27 @@ export interface operations {
                     "application/json": components["schemas"]["AccountPlanResponse"];
                 };
             };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission de gestion absent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Plan comptable introuvable */
             404: {
                 headers: {
@@ -21300,11 +25550,15 @@ export interface operations {
             };
         };
     };
-    AccountPlansController_delete: {
+    PlatformAccountPlansController_delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Clé de 8 à 120 caractères utilisée par l’intercepteur global pour dédupliquer la suppression. */
+                "Idempotency-Key": string;
+            };
             path: {
+                /** @description UUID du plan. */
                 id: string;
             };
             cookie?: never;
@@ -21313,6 +25567,27 @@ export interface operations {
         responses: {
             /** @description Brouillon supprimé */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission de gestion absent */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21334,15 +25609,20 @@ export interface operations {
             };
         };
     };
-    AccountPlansController_update: {
+    PlatformAccountPlansController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Clé de 8 à 120 caractères utilisée par l’intercepteur global pour dédupliquer la modification. */
+                "Idempotency-Key": string;
+            };
             path: {
+                /** @description UUID du plan. */
                 id: string;
             };
             cookie?: never;
         };
+        /** @description Au moins un champ modifiable du brouillon; code et version ne peuvent pas être changés. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateAccountPlanRequest"];
@@ -21356,6 +25636,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountPlanResponse"];
                 };
+            };
+            /** @description UUID ou corps invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission de gestion absent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Plan comptable introuvable */
             404: {
@@ -21373,11 +25674,15 @@ export interface operations {
             };
         };
     };
-    AccountPlansController_validate: {
+    PlatformAccountPlansController_validate: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Clé de 8 à 120 caractères utilisée par l’intercepteur global pour dédupliquer la validation. */
+                "Idempotency-Key": string;
+            };
             path: {
+                /** @description UUID du plan. */
                 id: string;
             };
             cookie?: never;
@@ -21391,6 +25696,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountPlanResponse"];
                 };
+            };
+            /** @description Source officielle incomplète */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission de gestion absent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Plan comptable introuvable */
             404: {
@@ -21408,6 +25734,5385 @@ export interface operations {
             };
         };
     };
+    AccountPlansController_catalog: {
+        parameters: {
+            query: {
+                /** @description Pays ISO-3166 alpha-2 de la nouvelle organisation; détermine les plans compatibles. */
+                countryCode: string;
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque retourné par la page précédente. */
+                cursor?: string;
+                /** @description Recherche partielle dans le code et le nom du plan. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAccountPlansResponseDto"];
+                };
+            };
+            /** @description Pays, filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountPlansController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque retourné par la page précédente. */
+                cursor?: string;
+                /** @description Recherche partielle dans le code et le nom du plan. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAccountPlansResponseDto"];
+                };
+            };
+            /** @description Filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountPlansController_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAccountPlanResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountPlansController_select: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé unique de 8 à 120 caractères pour dédupliquer cette mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du plan comptable validé à sélectionner. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationAccountPlanResponse"];
+                };
+            };
+            /** @description UUID ou clé idempotente invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan comptable introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan non validé, pays incompatible ou organisation déjà liée à un autre plan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformLedgerAccountsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur keyset opaque */
+                cursor?: string;
+                planId?: string;
+                isActive?: "true" | "false";
+                q?: string;
+                parentId?: string;
+                class?: number;
+                kind?: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPlatformLedgerAccountsResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformLedgerAccountsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlatformLedgerAccountRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLedgerAccountResponse"];
+                };
+            };
+            /** @description Plan immuable ou numéro utilisé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformLedgerAccountsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLedgerAccountResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformLedgerAccountsController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compte supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan validé ou compte référencé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformLedgerAccountsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformLedgerAccountRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLedgerAccountResponse"];
+                };
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan immuable ou parent invalide */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LedgerAccountsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur keyset opaque */
+                cursor?: string;
+                isActive?: "true" | "false";
+                q?: string;
+                parentId?: string;
+                class?: number;
+                kind?: "asset" | "liability" | "equity" | "income" | "expense" | "other";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationLedgerAccountsResponseDto"];
+                };
+            };
+        };
+    };
+    LedgerAccountsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizationLedgerAccountRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccountResponse"];
+                };
+            };
+            /** @description Plan ou parent invalide */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LedgerAccountsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccountResponse"];
+                };
+            };
+            /** @description Compte absent ou hors périmètre */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LedgerAccountsController_disable: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccountResponse"];
+                };
+            };
+            /** @description Compte système ou compte utilisé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LedgerAccountsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLedgerAccountRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccountResponse"];
+                };
+            };
+            /** @description Compte système ou compte utilisé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingCategoryAccountsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque de la page précédente; absent pour la première page. */
+                cursor?: string;
+                /** @description Filtre facultatif sur les recettes ou les dépenses. */
+                kind?: "income" | "expense";
+                /** @description Filtre textuel sur l’activité de la catégorie; seules les actives par défaut. */
+                isActive?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAccountingCategoryAccountsResponseDto"];
+                };
+            };
+            /** @description Filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingCategoryAccountsController_findByCategoryId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCategoryAccountResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie hors périmètre ou absente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingCategoryAccountsController_set: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAccountingCategoryAccountRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCategoryAccountResponse"];
+                };
+            };
+            /** @description Compte incompatible, hors plan, inactif ou non imputable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie hors périmètre ou absente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une catégorie inactive ne peut pas être configurée */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountingCategoryAccountsController_clear: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Correspondance retirée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catégorie hors périmètre ou absente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalEntriesController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur keyset opaque de continuation. */
+                cursor?: string;
+                status?: "draft" | "posted" | "reversed";
+                journalId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListJournalEntriesResponse"];
+                };
+            };
+            /** @description Filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalEntriesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise pour dédupliquer la création du brouillon. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateJournalEntryRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryResponse"];
+                };
+            };
+            /** @description Corps ou ligne de journal invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan requis, journal indisponible ou compte non imputable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalEntriesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’écriture. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryResponse"];
+                };
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalEntriesController_deleteDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise pour dédupliquer la suppression. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du brouillon. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Brouillon supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture déjà postée ou métier */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalEntriesController_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé de déduplication requise pour la transition de posting. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du brouillon. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryResponse"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission de validation absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description État, période, comptes ou équilibre invalide */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalEntriesController_reverse: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise pour dédupliquer la création de l’extourne. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID de l’écriture manuelle à extourner. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseJournalEntryRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryResponse"];
+                };
+            };
+            /** @description UUID ou corps d’extourne invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission de validation absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture non extournable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalEntriesController_getTrialBalance: {
+        parameters: {
+            query?: {
+                /** @description Date de début incluse (YYYY-MM-DD). */
+                from?: string;
+                /** @description Date de fin incluse (YYYY-MM-DD), supérieure ou égale à from. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialBalanceResponseDto"];
+                };
+            };
+            /** @description Période ou dates invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan comptable non sélectionné */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalLinesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur keyset opaque de continuation. */
+                cursor?: string;
+                /** @description Filtre facultatif par écriture de journal. */
+                journalEntryId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListJournalLinesResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalLinesController_listForEntry: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur keyset opaque de continuation. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description UUID de l’écriture parente. */
+                journalEntryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListJournalLinesResponse"];
+                };
+            };
+            /** @description UUID ou curseur invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur keyset opaque */
+                cursor?: string;
+                kind?: "sales" | "purchases" | "bank" | "cash" | "mobile_money" | "general" | "opening" | "closing";
+                isActive?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListJournalsResponse"];
+                };
+            };
+            /** @description Filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateJournalRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalResponse"];
+                };
+            };
+            /** @description Corps de création invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan requis ou code déjà utilisé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du journal. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalResponse"];
+                };
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Journal absent de l’organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalsController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du journal. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Journal supprimé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Journal absent de l’organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Journal déjà référencé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JournalsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du journal. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateJournalRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalResponse"];
+                };
+            };
+            /** @description UUID ou corps invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission comptable absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Journal absent de l’organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type immuable après première écriture */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentLinksController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des rattachements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cible ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de documents actifs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Curseur ou filtre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_upload: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /**
+                     * @default other
+                     * @enum {string}
+                     */
+                    kind?: "receipt" | "invoice_pdf" | "supporting_document" | "identity_document" | "payment_receipt" | "declaration_proof" | "other";
+                    /** @default false */
+                    allowDuplicate?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Document importé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fichier ou formulaire invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Doublon actif détecté. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fichier supérieur à 10 Mio. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Métadonnées du document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document marqué supprimé. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_downloadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description URL signée valable 300 secondes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document infecté. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Scan antivirus incomplet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_extract: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Propositions OCR structurées. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document non analysé ou infecté. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service OCR indisponible/invalide. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentItemLinksController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    targetType: "accounting_entry";
+                    /** Format: uuid */
+                    targetId: string;
+                } | {
+                    /** @enum {string} */
+                    targetType: "invoice";
+                    /** Format: uuid */
+                    targetId: string;
+                } | {
+                    /** @enum {string} */
+                    targetType: "declaration_case";
+                    /** Format: uuid */
+                    targetId: string;
+                } | {
+                    /** @enum {string} */
+                    targetType: "payment_attempt";
+                    /** Format: uuid */
+                    targetId: string;
+                } | {
+                    /** @enum {string} */
+                    targetType: "organization_profile";
+                };
+            };
+        };
+        responses: {
+            /** @description Rattachement créé ou existant. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contrainte métier ou cible invalide. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document non propre/non rattachable. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentItemLinksController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                documentId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rattachement supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rattachement introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentTimestampsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de preuves TSA. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentTimestampsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preuve TSA créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document non analysé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service TSA indisponible. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentTimestampsController_verify: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                documentId: string;
+                timestampId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jeton vérifié. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document ou preuve introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton invalide auprès de l’autorité. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InternalDocumentsController_receiveScanResult: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Correlation-Id"?: string;
+                "X-Signature": string;
+                "X-Service-Timestamp": string;
+            };
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Résultat antivirus appliqué. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Signature interne invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document absent ou supprimé. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Résultat contradictoire. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformObligationTypesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de lignes retournées. */
+                limit?: number;
+                /** @description Curseur opaque émis par la page précédente. */
+                cursor?: string;
+                /** @description Filtre exact par pays; omis pour inclure tous les pays. */
+                countryCode?: string;
+                /** @description Filtre exact par périodicité. */
+                frequency?: "monthly" | "quarterly" | "annual" | "one_off";
+                /** @description Filtre exact sur l’activation du type. */
+                isActive?: "true" | "false";
+                /** @description Recherche dans le code et le libellé. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page du catalogue correspondant aux filtres. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxObligationTypesResponseDto"];
+                };
+            };
+            /** @description Un filtre, une limite ou le curseur de pagination est invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur interne inattendue, traitée par le filtre commun. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformObligationTypesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par le mécanisme global d’idempotence des mutations. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Le pays doit correspondre à l’administration sélectionnée, le cas échéant. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaxObligationTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Type ajouté au catalogue. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxObligationTypeResponse"];
+                };
+            };
+            /** @description Corps de création invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le code du type existe déjà. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le pays ou l’administration de référence est invalide. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur interne inattendue, traitée par le filtre commun. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformObligationTypesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant immuable du type d’obligation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entrée trouvée dans le catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxObligationTypeResponse"];
+                };
+            };
+            /** @description Le paramètre id n’est pas un UUID valide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type d’obligation introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur interne inattendue, traitée par le filtre commun. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformObligationTypesController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par le mécanisme global d’idempotence des mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant immuable du type d’obligation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Type supprimé sans contenu. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le paramètre id n’est pas un UUID valide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type d’obligation introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le type est encore référencé; le désactiver au lieu de le supprimer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur interne inattendue, traitée par le filtre commun. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformObligationTypesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par le mécanisme global d’idempotence des mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant immuable du type d’obligation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Au moins un champ modifiable est requis. Le code ne peut pas être changé; null efface les métadonnées facultatives concernées. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTaxObligationTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Type modifié. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxObligationTypeResponse"];
+                };
+            };
+            /** @description UUID invalide ou corps absent, vide ou invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absent. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type d’obligation introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description L’administration et le pays associés sont incompatibles. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur interne inattendue, traitée par le filtre commun. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ObligationTypesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de lignes retournées. */
+                limit?: number;
+                /** @description Curseur opaque émis par la page précédente. */
+                cursor?: string;
+                /** @description Filtre exact par périodicité. */
+                frequency?: "monthly" | "quarterly" | "annual" | "one_off";
+                /** @description Recherche dans le code et le libellé. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des types actifs applicables à l’organisation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxObligationTypesResponseDto"];
+                };
+            };
+            /** @description Filtres de liste invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur interne inattendue, traitée par le filtre commun. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ObligationTypesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant du type d’obligation à consulter. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Type actif applicable à l’organisation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxObligationTypeResponse"];
+                };
+            };
+            /** @description Un identifiant UUID est invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation inaccessible ou type absent, inactif ou non applicable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erreur interne inattendue, traitée par le filtre commun. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRegimesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’entrées demandé; maximum 200. */
+                limit?: number;
+                /** @description Curseur opaque renvoyé par la page précédente. */
+                cursor?: string;
+                /** @description Filtre sur un pays précis. */
+                countryCode?: string;
+                /** @description Filtre le type d’administration auquel le régime s’applique. */
+                authorityKind?: "tax" | "customs" | "social_security" | "treasury" | "other";
+                /** @description true pour les régimes globaux; false pour les régimes associés à un pays. */
+                isGlobal?: "true" | "false";
+                /** @description Filtre sur l’activation du régime. */
+                isActive?: "true" | "false";
+                /** @description Recherche textuelle dans le code, le libellé et la description. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page du catalogue correspondant aux filtres. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxRegimesResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absents. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRegimesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaxRegimeRequest"];
+            };
+        };
+        responses: {
+            /** @description Référence créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRegimeResponse"];
+                };
+            };
+            /** @description Corps ou pays invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absents. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code de régime déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRegimesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du régime. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRegimeResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absents. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Régime introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRegimesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du régime. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTaxRegimeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRegimeResponse"];
+                };
+            };
+            /** @description UUID ou corps invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absents. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Régime introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegimesController_listOptions: {
+        parameters: {
+            query: {
+                /** @description Pays de la nouvelle organisation. */
+                countryCode: string;
+                /** @description Type d’administration sélectionnée. */
+                authorityKind: "tax" | "customs" | "social_security" | "treasury" | "other";
+                limit?: number;
+                /** @description Curseur opaque de la page précédente. */
+                cursor?: string;
+                /** @description Recherche textuelle. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxRegimesResponseDto"];
+                };
+            };
+            /** @description Pays, type ou filtre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegimesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’entrées demandé; maximum 200. */
+                limit?: number;
+                /** @description Curseur opaque renvoyé par la page précédente. */
+                cursor?: string;
+                /** @description Filtre le type d’administration auquel le régime s’applique. */
+                authorityKind?: "tax" | "customs" | "social_security" | "treasury" | "other";
+                /** @description Recherche dans le code et le libellé des régimes. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des régimes applicables à l’organisation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxRegimesResponseDto"];
+                };
+            };
+            /** @description Filtres ou curseur invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation inconnue ou hors du périmètre de l’utilisateur. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contexte organisationnel absent malgré les gardes. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegimesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du régime. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRegimeResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation inaccessible ou régime absent, inactif ou non applicable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contexte organisationnel absent malgré les gardes. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegimeAssignmentsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’entrées demandé; maximum 200. */
+                limit?: number;
+                /** @description Curseur opaque renvoyé par la page précédente. */
+                cursor?: string;
+                /** @description Filtre pour ne retourner que l’affectation valable à cette date. */
+                effectiveOn?: string;
+                /** @description Recherche dans le code ou le libellé du régime affecté. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOrganizationRegimeAssignmentsResponse"];
+                };
+            };
+            /** @description Filtres ou curseur invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation active inconnue ou hors du périmètre utilisateur. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contexte organisationnel absent malgré les gardes. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegimeAssignmentsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizationRegimeAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Déclaration enregistrée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationRegimeAssignmentResponse"];
+                };
+            };
+            /** @description UUID, régime ou période invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organization.update absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Régime non disponible pour le pays de l’organisation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une affectation existante chevauche la période demandée ou le régime vient d’être désactivé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contexte utilisateur ou organisationnel absent malgré les gardes. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegimeAssignmentsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de l’affectation à consulter. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationRegimeAssignmentResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Affectation absente ou hors de cette organisation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contexte organisationnel absent malgré les gardes. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur opaque de la page précédente. */
+                cursor?: string;
+                code?: string;
+                countryCode?: string;
+                status?: "draft" | "in_validation" | "validated" | "retired";
+                isDemonstration?: boolean;
+                /** @description Recherche dans le code ou le nom. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRuleSetsResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRuleSetRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetResponse"];
+                };
+            };
+            /** @description Métadonnée ou référence invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code/version déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetResponse"];
+                };
+            };
+            /** @description Jeu de règles introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Brouillon supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeu de règles introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeu verrouillé ou référencé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRuleSetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetResponse"];
+                };
+            };
+            /** @description Jeu de règles introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le jeu a quitté le brouillon. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_submitForValidation: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetResponse"];
+                };
+            };
+            /** @description Jeu de règles introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Transition non autorisée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_returnToDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetResponse"];
+                };
+            };
+            /** @description Jeu de règles introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Transition non autorisée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_publish: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishRuleSetResultDto"];
+                };
+            };
+            /** @description Jeu de règles introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Séparation des pouvoirs, état ou contenu concurrent. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Scénarios échoués ou jeu incomplet. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Moteur de règles indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleSetsController_retire: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetResponse"];
+                };
+            };
+            /** @description Jeu de règles introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeu non publié ou démonstration. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRulesController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur opaque renvoyé par la page précédente. */
+                cursor?: string;
+                ruleSetId?: string;
+                obligationTypeId?: string;
+                /** @description Recherche dans le code ou le libellé de l’obligation. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRulesResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRulesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de l’opération de création. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRuleRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleResponse"];
+                };
+            };
+            /** @description Référence ou définition invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeu verrouillé ou règle déjà définie. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRulesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Règle introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRulesController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Règle supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Règle introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Règle verrouillée ou référencée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRulesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRuleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleResponse"];
+                };
+            };
+            /** @description Définition invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Règle introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le jeu parent n’est plus un brouillon. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur opaque de la page précédente. */
+                cursor?: string;
+                ruleId?: string;
+                ruleSetId?: string;
+                /** @description Recherche dans le nom du scénario. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRuleTestCasesResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRuleTestCaseRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTestCaseResponse"];
+                };
+            };
+            /** @description Règle parente introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeu verrouillé ou nom déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTestCaseResponse"];
+                };
+            };
+            /** @description Scénario introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scénario supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Scénario introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le jeu parent est verrouillé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRuleTestCaseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTestCaseResponse"];
+                };
+            };
+            /** @description Scénario introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeu verrouillé ou nom déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRuleTestCaseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewRuleTestCaseResponse"];
+                };
+            };
+            /** @description Règle ou jeu introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le jeu n’est plus en brouillon. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entrées ou formule non évaluables. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Moteur fiscal temporairement indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_runTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du scénario à tester. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRuleTestCaseResponse"];
+                };
+            };
+            /** @description Scénario, règle ou jeu introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entrées, formule ou attendu non évaluable. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Réponse de tax-engine incompatible. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Moteur fiscal temporairement indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ObligationsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur opaque émis par la page précédente. */
+                cursor?: string;
+                status?: "open" | "completed" | "waived";
+                dueFrom?: string;
+                dueTo?: string;
+                overdue?: "true" | "false";
+                periodYear?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des obligations de l’organisation active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOrganizationObligationsResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ObligationsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant de l’obligation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Obligation trouvée dans le tenant actif. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationObligationResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Obligation absente ou inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationObligationsController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Curseur opaque émis par la page précédente. */
+                cursor?: string;
+                status?: "open" | "completed" | "waived";
+                dueFrom?: string;
+                dueTo?: string;
+                overdue?: "true" | "false";
+                periodYear?: number;
+                /** @description Limite les résultats à une organisation; absent = toutes les organisations. */
+                organizationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page globale des obligations correspondant aux filtres. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPlatformObligationsResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformOrganizationObligationsController_findById: {
+        parameters: {
+            query?: {
+                /** @description Limite le détail à cette organisation. */
+                organizationId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Obligation trouvée dans la vue plateforme. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOrganizationObligationResponse"];
+                };
+            };
+            /** @description UUID ou filtre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme actif ou permission platform.validate_rules absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Obligation introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformTaxScopeController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTaxScopeResponseDto"];
+                };
+            };
+            /** @description Permission fiscale absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformTaxScopeController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPlatformTaxScopeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTaxScopeResponseDto"];
+                };
+            };
+            /** @description Pays absent ou désactivé. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pays hors périmètre attribué. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TaxCalculationsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de calculs retournés dans cette page. */
+                limit?: number;
+                /** @description Curseur opaque obtenu dans nextCursor; il reprend après le dernier calcul de la page précédente. */
+                cursor?: string;
+                /** @description Limite la liste à une obligation de l’organisation active. */
+                obligationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des calculs fiscaux. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxCalculationsResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TaxCalculationsController_calculate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la commande de calcul. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalculateTaxRequest"];
+            };
+        };
+        responses: {
+            /** @description Calcul et justificatifs persistés atomiquement. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCalculationResponse"];
+                };
+            };
+            /** @description Corps ou clé invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.calculate absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Obligation, calcul antérieur ou écriture source introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entrées dépassant la taille admise par tax-engine. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Écriture non validée, hors période ou calcul non évaluable. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Moteur de calcul temporairement indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TaxCalculationsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du calcul. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instantané immuable du calcul. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCalculationResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Calcul absent ou inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TaxCalculationEntriesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de pièces à retourner dans cette page. */
+                limit?: number;
+                /** @description UUID de la dernière écriture de la page précédente; pagination croissante par identifiant. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Calcul propriétaire des pièces justificatives. */
+                calculationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des sources attachées au calcul. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxCalculationEntriesResponseDto"];
+                };
+            };
+            /** @description UUID, limite ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Calcul parent absent ou inaccessible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TaxCalculationEntriesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Calcul propriétaire. */
+                calculationId: string;
+                /** @description Écriture comptable source. */
+                accountingEntryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pièce justificative du calcul. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCalculationEntryResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission tax.read absente. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Calcul ou pièce absent de l’organisation active. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FinancialAccountsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments demandé (1–200, défaut 50). */
+                limit?: number;
+                /** @description Curseur keyset opaque. */
+                cursor?: string;
+                /** @description Filtre par nature de compte. */
+                kind?: "cash" | "bank" | "mobile_money" | "other";
+                /** @description Filtre par devise ISO 4217. */
+                currency?: string;
+                /** @description Inclut les comptes clôturés si la valeur vaut true. */
+                includeClosed?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAccountsPageResponseDto"];
+                };
+            };
+            /** @description Filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FinancialAccountsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la mutation. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFinancialAccountBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAccountResponseDto"];
+                };
+            };
+            /** @description Corps ou compte comptable invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FinancialAccountsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du compte financier. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAccountResponseDto"];
+                };
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FinancialAccountsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du compte financier à modifier. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFinancialAccountBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAccountResponseDto"];
+                };
+            };
+            /** @description Corps, UUID ou compte comptable invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte clôturé et non modifiable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FinancialAccountsController_close: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du compte financier à clôturer. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAccountResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte déjà clôturé ou mouvements en attente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountTransactionsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments demandé (1–200, défaut 50). */
+                limit?: number;
+                /** @description Curseur keyset opaque. */
+                cursor?: string;
+                /** @description Filtre par compte financier. */
+                financialAccountId?: string;
+                /** @description Filtre par état du rapprochement. */
+                matchStatus?: "unmatched" | "matched" | "ignored";
+                /** @description Borne minimale inclusive de date effective. */
+                occurredFrom?: string;
+                /** @description Borne maximale inclusive de date effective; doit être ≥ occurredFrom. */
+                occurredTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTransactionsPageResponseDto"];
+                };
+            };
+            /** @description Filtres, dates ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountTransactionsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la mutation. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountTransactionBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTransactionResponseDto"];
+                };
+            };
+            /** @description Corps invalide ou compte/devise/date incohérent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte de trésorerie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte de trésorerie clôturé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountTransactionsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du mouvement de trésorerie. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTransactionResponseDto"];
+                };
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountTransactionsController_suggestMatches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable transmise au service externe de rapprochement. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du mouvement à rapprocher. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationMatchResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement déjà traité */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service de rapprochement indisponible */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service de rapprochement temporairement indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountTransactionsController_match: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du mouvement à rapprocher. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchAccountTransactionBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTransactionResponseDto"];
+                };
+            };
+            /** @description UUID ou critères de rapprochement invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement ou écriture introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement déjà traité */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountTransactionsController_ignore: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du mouvement à ignorer. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTransactionResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement déjà traité */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountTransactionsController_reopen: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de la mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du mouvement à rouvrir. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTransactionResponseDto"];
+                };
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mouvement introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le mouvement est déjà unmatched ou ne peut pas être rouvert */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ImportBatchesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments demandé (1–200, défaut 50). */
+                limit?: number;
+                /** @description Curseur keyset opaque. */
+                cursor?: string;
+                /** @description Filtre par nature d’import. */
+                kind?: "bank_statement" | "accounting_entries" | "parties" | "invoices";
+                /** @description Filtre par état du lot. */
+                status?: "uploaded" | "validated" | "applied" | "failed" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchesPageResponseDto"];
+                };
+            };
+            /** @description Filtres ou curseur invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ImportBatchesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID du lot à consulter. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchResponseDto"];
+                };
+            };
+            /** @description UUID invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Lot introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ImportBatchesController_apply: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de l’application du lot. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du lot à appliquer. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyImportBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppliedImportResponseDto"];
+                };
+            };
+            /** @description Sélection de lignes invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Lot ou compte introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Lot déjà traité ou compte clôturé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ImportBatchesController_cancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication de l’annulation du lot. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description UUID du lot à annuler. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportBatchResponseDto"];
+                };
+            };
+            /** @description Lot introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Lot déjà appliqué ou annulé */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ImportRowsController_list: {
+        parameters: {
+            query: {
+                /** @description UUID du lot parent. */
+                batchId: string;
+                /** @description Nombre d’éléments demandé (1–200, défaut 50). */
+                limit?: number;
+                /** @description Curseur keyset bigint opaque de continuation. */
+                cursor?: string;
+                /** @description Filtre par état de proposition. */
+                status?: "accepted" | "rejected" | "duplicate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowsPageResponseDto"];
+                };
+            };
+            /** @description Filtres, identifiant ou curseur invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Lot introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ImportRowsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant bigint positif signé sur 64 bits, transmis sans perte de précision. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowResponseDto"];
+                };
+            };
+            /** @description Identifiant bigint invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ligne introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StatementImportController_execute: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable de déduplication du parsing et de la création du lot. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseStatementImportBodyDto"];
+            };
+        };
+        responses: {
+            /** @description Lot uploadé et propositions prêtes à être vérifiées. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParseStatementImportResponseDto"];
+                };
+            };
+            /** @description Corps ou clé Idempotency-Key invalide, ou devise incompatible avec le compte */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte de trésorerie introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Compte clôturé ou clé Idempotency-Key réutilisée avec un contenu différent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le parseur refuse la demande ou retourne une réponse incompatible avec son contrat */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service document-intelligence indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TreasuryBalanceController_getBalances: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments demandé (1–200, défaut 50). */
+                limit?: number;
+                /** @description Curseur keyset opaque. */
+                cursor?: string;
+                /** @description Filtre par nature de compte. */
+                kind?: "cash" | "bank" | "mobile_money" | "other";
+                /** @description Filtre par devise ISO 4217. */
+                currency?: string;
+                /** @description Inclut les comptes clôturés si la valeur vaut true. */
+                includeClosed?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des comptes financiers et soldes courants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAccountsPageResponseDto"];
+                };
+            };
+            /** @description Filtres ou curseur de pagination invalides */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organisation ou permission absente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CatalogItemsController_listPublicBySlug: {
         parameters: {
             query?: {
@@ -21418,7 +31123,7 @@ export interface operations {
                 /** @description Filtrer par tag (exact match sur un élément de `tags[]`). */
                 tag?: string;
                 /** @description Restreindre aux articles mis en avant. */
-                featured?: string;
+                featured?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque pour la page suivante. */
@@ -21496,13 +31201,13 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filtrer par nature. */
-                kind?: string;
+                kind?: "product" | "service";
                 /** @description Filtrer par UUID de catégorie. */
                 categoryId?: string;
                 /** @description Filtrer par code de type de produit. */
                 productTypeCode?: string;
                 /** @description `true` = actifs seulement, `false` = désactivés seulement, absent = tous. */
-                isActive?: string;
+                isActive?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque base64url pour la page suivante. */
@@ -21759,7 +31464,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Inclure les catégories désactivées (`is_active = false`). Défaut `false` (arbre actif uniquement). */
-                includeInactive?: string;
+                includeInactive?: "true" | "false";
                 /** @description Profondeur maximale retournée (racines = niveau 1). Plafonné à 10 pour éviter les payloads pathologiques. */
                 maxDepth?: number;
             };
@@ -21807,7 +31512,7 @@ export interface operations {
                 /** @description UUID de la catégorie parente. Accepter `?parentId=null` ou `?parentId=` (vide) pour les racines. Absent = toutes. */
                 parentId?: string | null;
                 /** @description `true` = actives seulement, `false` = désactivées, absent = toutes (sauf `/available`, où seules les catégories actives sont renvoyées). */
-                isActive?: string;
+                isActive?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque pour la page suivante. */
@@ -22080,7 +31785,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Inclure les catégories désactivées (`is_active = false`). Défaut `false` (arbre actif uniquement). */
-                includeInactive?: string;
+                includeInactive?: "true" | "false";
                 /** @description Profondeur maximale retournée (racines = niveau 1). Plafonné à 10 pour éviter les payloads pathologiques. */
                 maxDepth?: number;
             };
@@ -22128,7 +31833,7 @@ export interface operations {
                 /** @description UUID de la catégorie parente. Accepter `?parentId=null` ou `?parentId=` (vide) pour les racines. Absent = toutes. */
                 parentId?: string | null;
                 /** @description `true` = actives seulement, `false` = désactivées, absent = toutes (sauf `/available`, où seules les catégories actives sont renvoyées). */
-                isActive?: string;
+                isActive?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque pour la page suivante. */
@@ -22231,7 +31936,7 @@ export interface operations {
                 /** @description UUID de la catégorie parente. Accepter `?parentId=null` ou `?parentId=` (vide) pour les racines. Absent = toutes. */
                 parentId?: string | null;
                 /** @description `true` = actives seulement, `false` = désactivées, absent = toutes (sauf `/available`, où seules les catégories actives sont renvoyées). */
-                isActive?: string;
+                isActive?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque pour la page suivante. */
@@ -22402,9 +32107,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filtrer par type de valeur. */
-                valueType?: string;
+                valueType?: "text" | "number" | "color" | "select" | "multiselect" | "boolean";
                 /** @description `true` = actives seulement, `false` = désactivées seulement, absent = toutes. */
-                isActive?: string;
+                isActive?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque pour la page suivante. */
@@ -22517,9 +32222,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filtrer par type de valeur. */
-                valueType?: string;
+                valueType?: "text" | "number" | "color" | "select" | "multiselect" | "boolean";
                 /** @description `true` = actives seulement, `false` = désactivées seulement, absent = toutes. */
-                isActive?: string;
+                isActive?: "true" | "false";
                 /** @description Recherche ILIKE sur `name` et `code` (1–100 chars). */
                 search?: string;
                 /** @description Curseur opaque pour la page suivante. */
@@ -23111,9 +32816,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filtrer par scope métier. */
-                scope?: string;
+                scope?: "fashion" | "footwear" | "electronics" | "food" | "home" | "beauty" | "service" | "digital" | "other";
                 /** @description `true` = actifs seulement, `false` = désactivés seulement, absent = tous (le service applique `true` par défaut). */
-                isActive?: string;
+                isActive?: "true" | "false";
                 /** @description Recherche ILIKE sur `label` et `code` (1–100 chars). */
                 search?: string;
                 /** @description Nombre max de résultats par page (1–100). */
@@ -23489,9 +33194,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filtrer par décision. `pending` = suggestions sans décision (à arbitrer). Absent = toutes. */
-                accepted?: string;
+                accepted?: "true" | "false" | "pending";
                 /** @description Filtrer par présence de `suggested_type_code`. `true` = l'IA a proposé un type, `false` = rien proposé (stub/erreur). Absent = tous. */
-                hasSuggestion?: string;
+                hasSuggestion?: "true" | "false";
                 /** @description Filtrer par code de type de produit suggéré (ex. `tshirt`). Utile pour analyser ce que l'IA propose le plus souvent. */
                 suggestedTypeCode?: string;
                 /** @description Recherche ILIKE sur `input_text` (1–100 chars). */

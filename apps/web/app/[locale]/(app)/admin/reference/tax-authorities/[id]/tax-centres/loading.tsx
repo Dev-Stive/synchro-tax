@@ -6,12 +6,12 @@
  */
 import { useTranslations } from 'next-intl';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 export default function TaxCentresLoading() {
   const t = useTranslations('admin.reference.taxCentres');
   return (
-    <RouteLoadingState
+    <LoadingState
       variant="centered"
       label={t('detail.loading')}
       description={t('detail.loadingDescription')}

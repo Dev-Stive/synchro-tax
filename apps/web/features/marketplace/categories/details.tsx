@@ -42,7 +42,8 @@ import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { ImageLightbox } from '@/components/common/image-lightbox';
 import { Icon } from '@/components/common/icon';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { Spinner } from '@/components/common/loading';
+import { LoadingState } from '@/components/layout/loading-state';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
 import { ReferenceLink } from '@/components/tables/factory';
 import {
@@ -101,7 +102,7 @@ export function CategoryDetails({
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}
@@ -205,14 +206,14 @@ export function CategoryDetails({
                 sizes="(max-width: 640px) 100vw, 42rem"
                 className="object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+              <div className="bg-linear-to-t absolute inset-0 from-black/50 via-transparent to-transparent" />
               <p className="absolute bottom-4 left-4 right-4 text-lg font-semibold text-white">
                 {category.name}
               </p>
             </div>
           </ImageLightbox>
         ) : (
-          <div className="from-primary/15 via-muted to-accent/20 ring-border flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br ring-1">
+          <div className="from-primary/15 via-muted to-accent/20 ring-border bg-linear-to-br flex aspect-video w-full items-center justify-center rounded-xl ring-1">
             <Icon name={category.iconName ?? 'tag'} size={48} className="text-primary/50" />
           </div>
         )}
@@ -388,10 +389,15 @@ export function CategoryDetails({
               type="button"
               variant="outline"
               disabled={isPending}
+              aria-busy={updateCategory.isPending || undefined}
               onClick={() => void reactivate()}
               className="h-10 gap-2 px-4"
             >
-              <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-4" aria-hidden />
+              {updateCategory.isPending ? (
+                <Spinner size="sm" />
+              ) : (
+                <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-4" aria-hidden />
+              )}
               {t('actions.enable')}
             </Button>
           )}

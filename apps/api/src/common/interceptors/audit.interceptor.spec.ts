@@ -20,4 +20,13 @@ describe('deriveAuditAction', () => {
       }),
     ).toBe('invoices.update');
   });
+
+  it('uses a stable platform resource action instead of an organization UUID', () => {
+    expect(
+      deriveAuditAction({
+        method: 'PATCH',
+        path: '/v1/platform/organizations/25587356-0183-4ff7-871c-016a55bb3518/marketplace/feature',
+      }),
+    ).toBe('platform.organizations.update');
+  });
 });

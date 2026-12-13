@@ -12,7 +12,7 @@ export function DetailActionBar({ children, className }: DetailActionBarProps) {
   return (
     <footer
       className={cn(
-        'border-border/70 bg-background/95 sticky -bottom-5 z-10 mt-auto flex flex-wrap items-center justify-end gap-2 border-t px-1 pb-5 pt-4 backdrop-blur-md',
+        'border-border bg-background sticky bottom-0 isolate z-20 mt-auto flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-1 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4',
         className,
       )}
     >

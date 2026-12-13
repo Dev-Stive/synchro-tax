@@ -1,13 +1,12 @@
 /**
  * Rôle : Saisie téléphone au format E.164 avec **sélecteur de pays
- * (Popover + recherche + drapeaux emoji)** alimenté par les pays
+ * (Popover + recherche + images de pays)** alimenté par les pays
  * activés du référentiel backend (`GET /v1/reference/countries/enabled`).
  * L'indicatif sélectionné est préfixé au numéro local.
  *
  * ⚠️ **Source des pays** — `useEnabledCountries()` charge les pays
- *    activés enregistrés en base via l’API GUC. Le drapeau emoji est
- *    dérivé du code ISO alpha-2; noms et indicatifs viennent du DTO
- *    backend. La recherche reste locale au Popover.
+ *    activés enregistrés en base via l’API GUC. Les images, noms et
+ *    indicatifs viennent du DTO backend. La recherche reste locale au Popover.
  *    Si `allowedCountryCode` est fourni, seul ce pays est proposé. Cela
  *    permet aux formulaires d’organisation de synchroniser l’indicatif
  *    avec le pays de l’organisation sans modifier les autres usages; si
@@ -24,8 +23,8 @@
  *    `phoneE164` du body. Le préfixe pays est TOUJOURS inclus.
  *
  * ⚠️ **Layout à 3 zones** :
- *      `[🇨🇲 +237 ▾]  [numéro local]  [📱]`
- *    - **Début** — sélecteur pays (drapeau + indicatif + chevron).
+ *      `[image +237 ▾]  [numéro local]  [📱]`
+ *    - **Début** — sélecteur pays (image + indicatif + chevron).
  *      Ouvre le Popover de recherche.
  *    - **Milieu** — input tel (`inputMode="numeric"`).
  *    - **Fin** — icône téléphone **décorative** (repère visuel
@@ -34,7 +33,7 @@
  *
  * ⚠️ **`defaultCountry` (défaut `CM`)** — détermine l'indicatif
  *    initial (`+237`). Si `value` est vide, le trigger affiche le
- *    drapeau + indicatif du pays actif (qui est `defaultCountry` au
+ *    image + indicatif du pays actif (qui est `defaultCountry` au
  *    premier render, puis le dernier pays choisi par l'utilisateur).
  *
  * ⚠️ **Sélection pays sans chiffre — ÉTAT INTERNE** — quand
@@ -42,7 +41,7 @@
  *    `onChange('')` ne suffit pas : le parent garde `value=''` et
  *    `activeCountry` retomberait sur `defaultCountry`. On maintient
  *    donc `selectedIso2` en **state local** comme source de vérité
- *    pour le drapeau quand `value` est vide. Une fois que
+ *    pour le pays actif quand `value` est vide. Une fois que
  *    l'utilisateur tape, `handleLocalChange` utilise
  *    `activeCountry.dialCode` (= `selectedIso2`) pour préfixer.
  *
@@ -62,7 +61,7 @@
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
  *     (`ChevronDownIcon`, `SmartPhone01Icon`)
  *   - `features/reference/hooks` (`useEnabledCountries`)
- *   - `lib/utils/country.ts` (`countryCodeToFlagEmoji`)
+ *   - `components/tables/factory/country-display.tsx` (`CountryLogo`)
  *
  * Utilisé par :
  *   - `components/auth/login-form.tsx` (login par téléphone)
@@ -100,8 +99,8 @@ import { cn } from '@workspace/ui/lib/utils';
 import type { CountryResponse } from '@workspace/contracts';
 
 import { Spinner } from '@/components/common/loading';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import { useEnabledCountries } from '@/features/reference/hooks';
-import { countryCodeToFlagEmoji } from '@/lib/utils/country';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -131,8 +130,8 @@ interface PhoneCountry {
   iso2: string;
   /** Nom du pays dans la langue active de l’application. */
   name: string;
-  /** Emoji dérivé du code ISO, sans donnée de drapeau externe. */
-  flag: string;
+  /** URL de l’image publiée dans le référentiel pays, si disponible. */
+  logoUrl: string | null;
   /** Indicatif téléphonique stocké dans le référentiel backend. */
   dialCode: string;
 }
@@ -147,13 +146,13 @@ interface PhoneCountry {
  * @param country Pays issu de `GET /v1/reference/countries/enabled`.
  * @param locale Langue courante; le français utilise `nameFr`, les autres
  *   locales utilisent `nameEn`.
- * @returns Option avec code ISO partagé, nom, indicatif et drapeau dérivé.
+ * @returns Option avec code ISO partagé, nom, indicatif et image éventuelle.
  */
 function toPhoneCountry(country: CountryResponse, locale: string): PhoneCountry {
   return {
     iso2: country.code,
     name: locale === 'fr' ? country.nameFr : country.nameEn,
-    flag: countryCodeToFlagEmoji(country.code),
+    logoUrl: country.logoUrl,
     dialCode: country.phonePrefix,
   };
 }
@@ -268,7 +267,7 @@ export function PhoneInput({
     onChange(localDigits ? `${targetCountry.dialCode}${localDigits}` : '');
   }, [allowedCountryCode, allCountries, countries, onChange, value]);
 
-  // ── Pays actif (drapeau affiché + préfixe utilisé) ──────────────────
+  // ── Pays actif (image affichée + préfixe utilisé) ───────────────────
   //
   // Priorités :
   //   1. `allowedCountryCode`, quand le parent impose le pays actif ;
@@ -359,9 +358,7 @@ export function PhoneInput({
           >
             {activeCountry ? (
               <>
-                <span className="text-base leading-none" aria-hidden>
-                  {activeCountry.flag}
-                </span>
+                <CountryLogo logoUrl={activeCountry.logoUrl} className="size-5" />
                 <span className="font-mono text-xs">{activeCountry.dialCode}</span>
                 {countriesQuery.isFetching && (
                   <Spinner
@@ -400,8 +397,10 @@ export function PhoneInput({
                         className="text-primary underline underline-offset-4"
                         onClick={() => void countriesQuery.refetch()}
                         disabled={countriesQuery.isFetching}
+                        aria-busy={countriesQuery.isFetching || undefined}
                       >
-                        Réessayer
+                        {countriesQuery.isFetching && <Spinner size="sm" />}
+                        {countriesQuery.isFetching ? 'Chargement…' : 'Réessayer'}
                       </button>
                     </span>
                   ) : countriesQuery.isPending ? (
@@ -421,9 +420,7 @@ export function PhoneInput({
                         onSelect={() => handleCountrySelect(c)}
                         aria-selected={c.iso2 === activeCountry?.iso2}
                       >
-                        <span className="text-base leading-none" aria-hidden>
-                          {c.flag}
-                        </span>
+                        <CountryLogo logoUrl={c.logoUrl} className="size-5" />
                         <span className="flex-1 truncate text-sm">{c.name}</span>
                         <span className="text-muted-foreground font-mono text-xs">
                           {c.dialCode}

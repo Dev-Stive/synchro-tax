@@ -76,13 +76,12 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Camera01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 
-import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import { Badge } from '@workspace/ui/components/badge';
-import { Skeleton } from '@workspace/ui/components/skeleton';
 import { cn } from '@workspace/ui/lib/utils';
 import type { LocaleResponse } from '@workspace/contracts';
 
 import { StatusBadge } from '@/components/common/status-badge';
+import { ResolvedLogo } from '@/components/common/resolved-logo';
 import { LOCALES } from '@/lib/constants/config';
 import { DataTableColumnHeader } from '../data-table-column-header';
 import { EditableCell } from './editable-cell';
@@ -652,10 +651,12 @@ export function createAvatarColumn<TData>(config: AvatarColumnConfig<TData>): Co
         : (row.getValue(accessorKey as string) as string | undefined);
       const initials = getInitials(row.original);
       return (
-        <Avatar className="h-8 w-8">
-          <AvatarImage src={avatarUrl} />
-          <AvatarFallback>{initials}</AvatarFallback>
-        </Avatar>
+        <ResolvedLogo
+          src={avatarUrl}
+          alt=""
+          className="size-8"
+          fallback={<span className="text-xs font-semibold">{initials}</span>}
+        />
       );
     },
     enableSorting,
@@ -694,6 +695,9 @@ export function createAvatarWithTextColumn<TData>(
     getSecondaryContent,
     getBadge,
     avatarSize = 'md',
+    avatarShape = 'circle',
+    avatarFit = 'contain',
+    avatarBackgroundClassName,
     wrapText = false,
     enableSorting = true,
     enableHiding = true,
@@ -701,7 +705,8 @@ export function createAvatarWithTextColumn<TData>(
     cellClassName,
   } = config;
 
-  const avatarClass = avatarSize === 'sm' ? 'h-7 w-7' : 'h-9 w-9';
+  const avatarClass =
+    avatarShape === 'wide' ? 'h-8 max-w-24' : avatarSize === 'sm' ? 'h-7 w-7' : 'h-9 w-9';
   const fallbackClass = avatarSize === 'sm' ? 'text-[10px]' : 'text-xs';
   const primaryTextClassName = wrapText
     ? 'whitespace-normal wrap-break-word text-sm font-medium leading-tight'
@@ -719,41 +724,28 @@ export function createAvatarWithTextColumn<TData>(
       const initials = row.original ? getInitials(row.original) : null;
       const primaryHref = getPrimaryHref?.(row.original);
 
-      const [loadingStatus, setLoadingStatus] = React.useState<
-        'idle' | 'loading' | 'loaded' | 'error'
-      >(avatarUrl ? 'loading' : 'error');
-
-      React.useEffect(() => {
-        setLoadingStatus(avatarUrl ? 'loading' : 'error');
-      }, [avatarUrl]);
-
-      const renderFallbackContent = (): React.ReactNode => {
-        if (loadingStatus === 'loading') {
-          return <Skeleton className="size-full rounded-full" />;
-        }
-        if (initials && initials.trim().length > 0) {
-          return initials.trim().toUpperCase();
-        }
-        return 'U';
-      };
-
       return (
         <div className={cn('flex min-w-0 items-center gap-2.5', cellClassName)}>
-          <Avatar className={cn(avatarClass, 'shrink-0')}>
-            <AvatarImage
-              src={avatarUrl}
-              alt={primaryText}
-              onLoadingStatusChange={(status) => setLoadingStatus(status)}
-            />
-            <AvatarFallback
-              className={cn(
-                'bg-primary/10 text-primary font-semibold transition-all duration-200',
-                fallbackClass,
-              )}
-            >
-              {renderFallbackContent()}
-            </AvatarFallback>
-          </Avatar>
+          <ResolvedLogo
+            src={avatarUrl}
+            alt={primaryText}
+            className={cn(avatarClass, 'shrink-0', avatarBackgroundClassName)}
+            layout={avatarShape === 'wide' ? 'intrinsic' : 'box'}
+            fit={avatarFit}
+            imageClassName={avatarShape === 'circle' ? 'rounded-full' : 'rounded-sm'}
+            fallbackClassName={
+              avatarShape === 'circle'
+                ? 'rounded-full bg-primary/10 text-primary'
+                : avatarShape === 'wide'
+                  ? 'rounded-sm bg-primary/10 text-primary'
+                  : 'rounded-none bg-transparent text-muted-foreground'
+            }
+            fallback={
+              <span className={cn('font-semibold', fallbackClass)}>
+                {initials && initials.trim().length > 0 ? initials.trim().toUpperCase() : 'U'}
+              </span>
+            }
+          />
 
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex min-w-0 items-center gap-1.5">

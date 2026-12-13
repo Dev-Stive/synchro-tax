@@ -103,6 +103,8 @@ interface OrganizationCreationSuccessProps {
   selectionFailed: boolean;
   /** Indique si l'activation initiale de la marketplace a échoué. */
   publicationFailed: boolean;
+  /** Indique si le choix initial du plan comptable n'a pas abouti. */
+  ledgerSetupFailed: boolean;
   /** Écran de secours rendu si le reçu est absent ou invalide. */
   fallback: ReactNode;
 }
@@ -119,6 +121,7 @@ export function OrganizationCreationSuccess({
   receipt,
   selectionFailed,
   publicationFailed,
+  ledgerSetupFailed,
   fallback,
 }: OrganizationCreationSuccessProps) {
   const t = useTranslations('organizations.onboarding.success');
@@ -145,18 +148,36 @@ export function OrganizationCreationSuccess({
   }, [verification]);
 
   useEffect(() => {
-    if (verification !== 'valid' || publicationFailed) return;
+    if (verification !== 'valid' || selectionFailed || publicationFailed || ledgerSetupFailed) {
+      return;
+    }
 
     const timer = window.setInterval(() => {
       setSecondsRemaining((seconds) => Math.max(0, seconds - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [publicationFailed, verification]);
+  }, [ledgerSetupFailed, publicationFailed, selectionFailed, verification]);
 
   useEffect(() => {
-    if (verification !== 'valid' || publicationFailed || secondsRemaining > 0) return;
+    if (
+      verification !== 'valid' ||
+      selectionFailed ||
+      publicationFailed ||
+      ledgerSetupFailed ||
+      secondsRemaining > 0
+    ) {
+      return;
+    }
     router.replace(organizationPath(organization));
-  }, [organization, publicationFailed, router, secondsRemaining, verification]);
+  }, [
+    ledgerSetupFailed,
+    organization,
+    publicationFailed,
+    router,
+    selectionFailed,
+    secondsRemaining,
+    verification,
+  ]);
 
   if (verification === 'invalid') {
     return fallback;
@@ -232,7 +253,20 @@ export function OrganizationCreationSuccess({
             </div>
           )}
 
-          {!publicationFailed ? (
+          {ledgerSetupFailed && (
+            <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-4 text-sm text-amber-900 dark:text-amber-100">
+              <p>{t('ledgerSetupWarning')}</p>
+              <Button
+                render={<Link href={organizationRoutes.ledger} />}
+                variant="outline"
+                className="h-10 rounded-lg"
+              >
+                {t('ledgerSettings')}
+              </Button>
+            </div>
+          )}
+
+          {!selectionFailed && !publicationFailed && !ledgerSetupFailed ? (
             <p className="text-muted-foreground text-center text-sm" aria-live="polite">
               {t('redirecting', { seconds: secondsRemaining })}
             </p>

@@ -1,16 +1,18 @@
 /**
- * Rôle : **BFF de refresh** — proxy `POST /api/auth/refresh` vers
- * `POST /v1/auth/refresh` (backend NestJS).
+ * Rôle : **BFF de refresh** — gère `POST /api/auth/refresh`, proxy vers
+ * `POST /v1/auth/refresh` uniquement si le cookie de session existe.
  *
- * Traite 2 cas terminaux :
- *   1. **Succès (200)** (`RefreshSessionResponse`) — le backend a roté
+ * Traite 3 cas terminaux :
+ *   1. **Cookie absent** — retourne un 401 local et n'appelle pas le
+ *      backend avec une requête qui ne peut pas être authentifiée.
+ *   2. **Succès (200)** (`RefreshSessionResponse`) — le backend a roté
  *      le token + prolongé le TTL. Le BFF extrait le nouveau
  *      `Set-Cookie` et le re-pose sur le domaine frontend (rotation
  *      transparente pour le navigateur).
- *   2. **Erreur (401)** — session expirée/révoquée. Le BFF relaie
+ *   3. **Erreur backend (401)** — session expirée/révoquée. Le BFF relaie
  *      401 `auth.session_required` ET **efface** le cookie côté client
- *      (`clearSessionCookie`). Le hook `use-refresh` détecte et
- *      redirige vers `/login`.
+ *      (`clearSessionCookie`). Le hook `use-refresh` détecte et redirige
+ *      vers `/login`.
  *
  * ⚠️ **Rotation du token = anti-fixation de session** — l'ancien
  *    `guc_session` devient invalide immédiatement
@@ -30,10 +32,10 @@
  *    `serverFetchRaw('/v1/auth/refresh', { method: 'POST' })` produit
  *    un POST avec `Content-Length: 0` et pas de `Content-Type`.
  *
- * ⚠️ **Cookie auto-forwardé** — `serverFetchRaw` lit `guc_session` via
- *    `cookies()` et le pose dans le header `Cookie:` de la requête
- *    backend. Sans ça, `SessionGuard` rejette en 401
- *    `auth.session_required` AVANT le handler backend.
+ * ⚠️ **Cookie auto-forwardé** — si le cookie `guc_session` existe,
+ *    `serverFetchRaw` le pose dans le header `Cookie:` backend.
+ *    Sans cookie, le BFF retourne localement un 401 et n'envoie pas de
+ *    requête au backend.
  *
  * ⚠️ **`clearSessionCookie` sur 401** — DÉCISION VOLONTAIRE. Le token
  *    est mort (expiré ou révoqué) côté backend. Effacer le cookie
@@ -76,7 +78,7 @@
  * Migration d'origine : `0002_identity`.
  */
 
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 import type { RefreshSessionResponse } from '@workspace/contracts';
 
@@ -111,9 +113,9 @@ const SESSION_FALLBACK_MAX_AGE_S = 60 * 60 * 24 * 30;
  * @returns `NextResponse` :
  *   - **200 + `RefreshSessionResponse` + `Set-Cookie`** si succès
  *     (nouveau token, TTL prolongé).
- *   - **401 + problem-details + `Set-Cookie` (maxAge=0)** si session
- *     absente/expirée/révoquée (cookie effacé, redirect /login attendu
- *     côté hook).
+ *   - **401 local + problem-details + `Set-Cookie` (maxAge=0)** si
+ *     cookie absent; **401 backend** si session expirée/révoquée. Dans
+ *     les deux cas, le cookie est effacé.
  *   - **4xx / 5xx + problem-details** si autre erreur backend
  *     (relayé AS-IS, cookie NON effacé — voir JSDoc d'en-tête).
  *   - **502 `bff.backend_unreachable`** si backend injoignable.
@@ -122,7 +124,19 @@ const SESSION_FALLBACK_MAX_AGE_S = 60 * 60 * 24 * 30;
  *   - **502 `bff.missing_session_cookie`** si backend 200 sans
  *     `Set-Cookie` (bug backend — ne devrait jamais arriver).
  */
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (!request.cookies.has(COOKIE.sessionName)) {
+    const response = problemResponse({
+      type: 'https://guc.cm/errors/unauthorized',
+      title: 'Non autorisé',
+      status: 401,
+      detail: 'Aucune session active à rafraîchir.',
+      code: 'auth.session_required',
+    });
+    clearSessionCookie(response, COOKIE.sessionName, APP.isProduction);
+    return response;
+  }
+
   // ── 1. Forward au backend via serverFetchRaw ─────────────────────────
   //
   // ⚠️ **Cookie httpOnly auto-forwardé** — `serverFetchRaw` lit

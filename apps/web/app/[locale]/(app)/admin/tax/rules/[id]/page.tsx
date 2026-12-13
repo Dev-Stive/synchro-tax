@@ -1,35 +1,19 @@
 /**
- * Rôle : Page détail de `tax_rules`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
+ * Redirige une ancienne URL de détail vers l’overlay canonique Tax.
  *
- * Dépend de :
- *   - apps/web/features/tax/tax-rules/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : tax_rules
- *
- * À implémenter :
- *   - export default async function TaxRulesDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0005_tax_reference
+ * @param props Paramètres asynchrones du segment, dont le locale et l’UUID.
+ * @returns La fonction `redirect` termine le rendu vers la fiche partagée.
  */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
-export default async function DetailPage({
+import { redirect } from 'next/navigation';
+
+import { adminPaths, overlayPath } from '@/lib/constants/routes';
+
+/** Conserve les liens directs historiques tout en centralisant la fiche. */
+export default async function TaxRuleDetailRoute({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: string; id: string }>;
 }) {
-  const { id } = await params;
-  return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
-    </main>
-  );
+  const { locale, id } = await params;
+  redirect(`/${locale}${overlayPath(adminPaths.taxRules, { mode: 'view', id })}`);
 }

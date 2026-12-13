@@ -1,33 +1,12 @@
 /**
- * Rôle : Page liste de `tax_rules`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
+ * Route de consultation des règles fiscales de la plateforme.
  *
- * Dépend de :
- *   - apps/web/features/tax/tax-rules/columns.tsx
- *   - apps/web/features/tax/tax-rules/api.ts
- *
- * Ressources DB touchées : tax_rules
- *
- * À implémenter :
- *   - export default async function TaxRulesListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0005_tax_reference
+ * L’accès est protégé par le layout Tax; la liste client utilise les hooks
+ * OpenAPI et conserve les interactions d’overlay dans l’URL.
  */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
-export default async function ListPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
-}) {
-  await searchParams;
-  return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">tax-rules</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
-    </main>
-  );
+import { TaxRulesList } from '@/features/tax/rules/list';
+
+/** Rend le catalogue des règles, ses filtres et ses deux présentations. */
+export default function TaxRulesPage() {
+  return <TaxRulesList />;
 }

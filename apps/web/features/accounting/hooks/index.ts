@@ -1,10 +1,14 @@
 /**
  * Rôle : **Hooks TanStack Query de la feature accounting** — wrappers
- * typés autour de `accountingApi` (`/v1/accounting/*` + `/v1/platform/accounting/*`).
+ * typés autour de `accountingApi` (`/v1/accounting/*`,
+ * `/v1/platform/accounting/*` et les routes de plans comptables versionnés).
  *
- * **Couverture complète — 26 hooks** :
+ * **Couverture par ressource** :
  *
  *   **Org-scoped** (context posé par `OrganizationGuard`) :
+ *     - **Plans comptables** : `useAvailableAccountPlans`,
+ *       `useOrganizationAccountPlan`, `useOrganizationAccountPlanById`,
+ *       `useSelectableAccountPlans`, `useSelectOrganizationAccountPlan`.
  *     - **Business parties** (5 hooks) : `useBusinessParties`,
  *       `useBusinessParty`, `useCreateBusinessParty`,
  *       `useUpdateBusinessParty`, `useDeleteBusinessParty`.
@@ -20,6 +24,9 @@
  *       `useCreateAccountingPeriod`, `useCloseAccountingPeriod`.
  *
  *   **Plateforme** (permission `platform.manage_references`) :
+ *     - **Plans comptables** : `useAccountPlans`, `useAccountPlan`,
+ *       `useCreateAccountPlan`, `useUpdateAccountPlan`,
+ *       `useValidateAccountPlan`, `useDeleteAccountPlan`.
  *     - **Platform categories** (5) : `usePlatformAccountingCategories`,
  *       `usePlatformAccountingCategory`,
  *       `useCreatePlatformAccountingCategory`,
@@ -38,6 +45,9 @@
  *        (liste + détail + dashboard + duplicates) ;
  *      - `close` (période) → `periods.all()` ET `entries.all()`
  *        (les écritures sont impactées par la clôture).
+ *      - mutations de plans → caches catalogue et plans disponibles;
+ *        l'affectation invalide aussi les journaux, comptes et correspondances
+ *        initialisés atomiquement par l'API.
  *
  * ⚠️ **`peek` — query, PAS mutation** — `useDocumentSequencePeek`
  *    est un `useQuery`, pas un `useMutation`. Il ne modifie rien
@@ -73,6 +83,7 @@
  *
  * Migrations d'origine :
  *   - `0005_accounting`
+ *   - `0005_ledger` (plans comptables versionnés)
  *   - `0011_row_level_security` + `0021_rls_supabase_hardening`
  *   - `0035_platform_accounting_categories`
  */
@@ -80,9 +91,12 @@
 'use client';
 
 import {
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
   type UseMutationResult,
   type UseQueryOptions,
   type UseQueryResult,
@@ -129,6 +143,12 @@ import type {
   PlatformAccountingCategoriesControllerListQuery,
   PlatformAccountingCategoriesControllerListResponse,
   CreatePlatformAccountingCategoryRequest,
+  AccountPlanResponse,
+  AccountPlansControllerListQuery,
+  CreateAccountPlanRequest,
+  ListAccountPlansResponseDto,
+  PlatformAccountPlansControllerListQuery,
+  UpdateAccountPlanRequest,
 } from '@workspace/contracts';
 
 import { accountingApi } from '@/features/accounting/api';
@@ -184,6 +204,262 @@ function useAccountingMutation<TData, TVariables>(
     },
     onError: (error) => callbacks.onError?.(error),
   });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Plans comptables
+// ════════════════════════════════════════════════════════════════════════════
+
+type AccountPlanListOptions = AccountingQueryOptions<ListAccountPlansResponseDto>;
+type AccountPlanDetailOptions = AccountingQueryOptions<AccountPlanResponse>;
+
+/**
+ * Liste les plans système gérés par l'administration plateforme.
+ *
+ * @param query Filtres et pagination OpenAPI.
+ * @param options Options TanStack Query hors clé et fonction de lecture.
+ * @returns Résultat de query et page de plans plateforme.
+ */
+export function useAccountPlans(
+  query: PlatformAccountPlansControllerListQuery = {},
+  options: AccountPlanListOptions = {},
+): UseQueryResult<ListAccountPlansResponseDto, Error> {
+  return useQuery({
+    ...options,
+    queryKey: accountingKeys.accountPlans.list({ ...query }),
+    queryFn: () => accountingApi.accountPlans.platform.list(query),
+  });
+}
+
+/**
+ * Charge par pages le catalogue validé utilisable avant la création d'une
+ * organisation. Le pays est intégré à la clé de cache afin d'isoler les
+ * résultats de plusieurs parcours d'onboarding.
+ *
+ * @param countryCode Code pays ISO-3166 alpha-2 de la future organisation.
+ * @param enabled Permet de suspendre la query avant l'ouverture de l'étape.
+ * @returns Pages déjà chargées, curseur et fonctions de pagination.
+ */
+export function useSelectableAccountPlans(
+  countryCode: string,
+  enabled = true,
+): UseInfiniteQueryResult<InfiniteData<ListAccountPlansResponseDto>, Error> {
+  return useInfiniteQuery({
+    queryKey: accountingKeys.selectableAccountPlans.country(countryCode),
+    queryFn: ({ pageParam }) =>
+      accountingApi.accountPlans.organization.listSelectable({
+        countryCode,
+        limit: 50,
+        cursor: pageParam,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(countryCode) && enabled,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/**
+ * Liste les plans validés accessibles à l'organisation déjà active.
+ *
+ * À distinguer de `useSelectableAccountPlans`, utilisé avant la création du
+ * tenant et filtré par le pays choisi dans l'onboarding.
+ *
+ * @param query Filtres et pagination organisationnels.
+ * @param options Options TanStack Query hors clé et fonction.
+ * @returns Page des plans disponibles au tenant courant.
+ */
+export function useAvailableAccountPlans(
+  query: AccountPlansControllerListQuery = {},
+  options: AccountPlanListOptions = {},
+): UseQueryResult<ListAccountPlansResponseDto, Error> {
+  return useQuery({
+    ...options,
+    queryKey: accountingKeys.organizationAccountPlans.list({ ...query }),
+    queryFn: () => accountingApi.accountPlans.organization.list(query),
+  });
+}
+
+/**
+ * Résout un plan accessible par UUID dans le contexte de l'organisation.
+ *
+ * L'API organisationnelle expose une liste paginée, pas de route de détail.
+ * La query réutilise donc d'abord les lignes déjà chargées par la liste,
+ * puis parcourt le catalogue pour les ouvertures directes d'URL.
+ *
+ * @param id UUID du plan.
+ * @param options Options TanStack Query hors clé et fonction.
+ * @returns Le plan accessible, `null` s'il n'est pas dans le catalogue,
+ *   ou l'état d'erreur de la lecture réseau.
+ */
+export function useOrganizationAccountPlanById(
+  id: string,
+  options: AccountingQueryOptions<AccountPlanResponse | null> = {},
+): UseQueryResult<AccountPlanResponse | null, Error> {
+  const queryClient = useQueryClient();
+
+  return useQuery({
+    ...options,
+    enabled: Boolean(id) && options.enabled !== false,
+    queryKey: accountingKeys.organizationAccountPlans.detail(id),
+    queryFn: async () => {
+      const cachedPlan = queryClient
+        .getQueriesData<ListAccountPlansResponseDto>({
+          queryKey: accountingKeys.organizationAccountPlans.list(),
+        })
+        .flatMap(([, page]) => page?.items ?? [])
+        .find((plan) => plan.id === id);
+
+      if (cachedPlan) return cachedPlan;
+
+      let cursor: string | undefined;
+      do {
+        const page = await accountingApi.accountPlans.organization.list({
+          limit: 200,
+          cursor,
+        });
+        const plan = page.items.find((item) => item.id === id);
+        if (plan) return plan;
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+
+      return null;
+    },
+  });
+}
+
+/**
+ * Lit le plan actuellement affecté à l'organisation active.
+ *
+ * Une réponse sans plan est un état valide du parcours; l'API encode cet état
+ * dans son DTO plutôt que de retourner une erreur 404.
+ *
+ * @param options Options TanStack Query hors clé et fonction.
+ * @returns Plan courant ou état non sélectionné selon le contrat API.
+ */
+export function useOrganizationAccountPlan(
+  options: AccountingQueryOptions<
+    Awaited<ReturnType<typeof accountingApi.accountPlans.organization.current>>
+  > = {},
+): UseQueryResult<
+  Awaited<ReturnType<typeof accountingApi.accountPlans.organization.current>>,
+  Error
+> {
+  return useQuery({
+    ...options,
+    queryKey: accountingKeys.organizationAccountPlan.current(),
+    queryFn: () => accountingApi.accountPlans.organization.current(),
+  });
+}
+
+/**
+ * Lit un plan système par UUID.
+ *
+ * @param id UUID du plan.
+ * @param options Options TanStack Query; `enabled: false` peut différer le fetch.
+ * @returns Détail du plan ou état de chargement/erreur.
+ */
+export function useAccountPlan(
+  id: string,
+  options: AccountPlanDetailOptions = {},
+): UseQueryResult<AccountPlanResponse, Error> {
+  return useQuery({
+    ...options,
+    enabled: Boolean(id) && options.enabled !== false,
+    queryKey: accountingKeys.accountPlans.detail(id),
+    queryFn: () => accountingApi.accountPlans.platform.getById(id),
+  });
+}
+
+/**
+ * Crée un plan comptable système en brouillon.
+ *
+ * @returns Mutation recevant le DTO de création; invalide les listes de plans.
+ */
+export function useCreateAccountPlan(): UseMutationResult<
+  AccountPlanResponse,
+  Error,
+  CreateAccountPlanRequest
+> {
+  return useAccountingMutation(
+    (body) => accountingApi.accountPlans.platform.create(body),
+    [accountingKeys.accountPlans.all()],
+  );
+}
+
+/**
+ * Met à jour les métadonnées d'un plan comptable système.
+ *
+ * @returns Mutation recevant l'UUID du plan et le DTO partiel.
+ */
+export function useUpdateAccountPlan(): UseMutationResult<
+  AccountPlanResponse,
+  Error,
+  { id: string; body: UpdateAccountPlanRequest }
+> {
+  return useAccountingMutation(
+    ({ id, body }) => accountingApi.accountPlans.platform.update(id, body),
+    [accountingKeys.accountPlans.all()],
+  );
+}
+
+/**
+ * Valide et publie un plan système préparé.
+ *
+ * La publication peut faire apparaître ce plan dans le catalogue pré-création
+ * et dans les listes d'organisations éligibles.
+ *
+ * @returns Mutation recevant l'UUID du plan à valider.
+ */
+export function useValidateAccountPlan(): UseMutationResult<AccountPlanResponse, Error, string> {
+  return useAccountingMutation(
+    (planId) => accountingApi.accountPlans.platform.validate(planId),
+    [
+      accountingKeys.accountPlans.all(),
+      accountingKeys.selectableAccountPlans.all(),
+      accountingKeys.organizationAccountPlans.all(),
+    ],
+  );
+}
+
+/**
+ * Supprime un plan encore à l'état brouillon.
+ *
+ * @returns Mutation recevant l'UUID du plan à supprimer.
+ */
+export function useDeleteAccountPlan(): UseMutationResult<void, Error, string> {
+  return useAccountingMutation(
+    (planId) => accountingApi.accountPlans.platform.deleteDraft(planId),
+    [accountingKeys.accountPlans.all()],
+  );
+}
+
+/**
+ * Affecte un plan à l'organisation courante après sa création.
+ *
+ * Le serveur réalise en une transaction l'affectation, la création des
+ * journaux standards et les correspondances recommandées. Après succès, les
+ * caches de chacune de ces ressources sont invalidés; aucune initialisation
+ * miroir n'est exécutée dans le client.
+ *
+ * @returns Mutation recevant l'UUID du plan et une clé d'idempotence stable.
+ */
+export function useSelectOrganizationAccountPlan(): UseMutationResult<
+  Awaited<ReturnType<typeof accountingApi.accountPlans.organization.select>>,
+  Error,
+  { planId: string; idempotencyKey: string }
+> {
+  return useAccountingMutation(
+    ({ planId, idempotencyKey }) =>
+      accountingApi.accountPlans.organization.select(planId, idempotencyKey),
+    [
+      accountingKeys.organizationAccountPlans.all(),
+      accountingKeys.organizationAccountPlan.all(),
+      accountingKeys.ledgerAccounts.all(),
+      accountingKeys.journals.all(),
+      accountingKeys.categoryAccounts.all(),
+    ],
+  );
 }
 
 // ════════════════════════════════════════════════════════════════════════════

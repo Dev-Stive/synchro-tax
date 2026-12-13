@@ -27,12 +27,10 @@
 import { useMemo, useState } from 'react';
 import {
   Add01Icon,
-  ArrowRight01Icon,
   Cancel01Icon,
   CheckmarkCircle02Icon,
   Image01Icon,
   Menu01Icon,
-  PencilEdit01Icon,
   RefreshIcon,
   Search01Icon,
   Tag01Icon,
@@ -41,19 +39,19 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
 import type { ProductTypesControllerListQuery } from '@workspace/contracts';
-import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
-import { Icon } from '@/components/common/icon';
+import { Skeleton } from '@/components/common/skeleton';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { useDebounce } from '@/hooks/use-debounce';
 import { Link } from '@/i18n/navigation';
 import { adminPaths, overlayPath, setOverlayTarget } from '@/lib/constants/routes';
 import { useProductTypes } from '@/features/marketplace/hooks';
+import { ProductTypeCard } from '@/features/marketplace/product-types/card';
 import { ProductTypesTable } from '@/features/marketplace/product-types/table/table';
 
 type ProductTypeView = 'cards' | 'table';
@@ -69,7 +67,8 @@ export function ProductTypesList() {
   const tablesT = useTranslations('tables');
   const [search, setSearch] = useState('');
   const [view, setView] = useState<ProductTypeView>('cards');
-  const cardsSearch = view === 'cards' ? search.trim() : '';
+  const debouncedSearch = useDebounce(search, 300);
+  const cardsSearch = view === 'cards' ? debouncedSearch.trim() : '';
   const baseQuery = useMemo<ProductTypesControllerListQuery>(
     () => ({ limit: 100, ...(cardsSearch ? { search: cardsSearch } : {}) }),
     [cardsSearch],
@@ -117,14 +116,17 @@ export function ProductTypesList() {
                 void Promise.all([activeTypes.refetch(), inactiveTypes.refetch()]);
               }}
               disabled={isRefreshing}
-              className="h-10 gap-2 px-4"
+              aria-label={t(isRefreshing ? 'actions.refreshing' : 'actions.refresh')}
+              className="h-10 w-10 justify-center p-0 sm:w-auto sm:gap-2 sm:px-4"
             >
               <HugeiconsIcon
                 icon={RefreshIcon}
                 className={isRefreshing ? 'size-4 animate-spin' : 'size-4'}
                 aria-hidden="true"
               />
-              {t(isRefreshing ? 'actions.refreshing' : 'actions.refresh')}
+              <span className="hidden sm:inline">
+                {t(isRefreshing ? 'actions.refreshing' : 'actions.refresh')}
+              </span>
             </Button>
             <div
               className="border-border flex items-center rounded-lg border"
@@ -205,12 +207,32 @@ export function ProductTypesList() {
         </div>
       )}
 
-      {isPending ? (
-        <RouteLoadingState
-          variant="centered"
-          label={t('page.loading')}
-          description={t('page.loadingDescription')}
-        />
+      {view === 'table' ? (
+        <>
+          {error && (
+            <ErrorState
+              error={error}
+              onRetry={() => {
+                void activeTypes.refetch();
+                void inactiveTypes.refetch();
+              }}
+              isPending={isRefreshing}
+              retryLabel={t('actions.retry')}
+              variant="inline"
+            />
+          )}
+          <ProductTypesTable
+            data={items}
+            isLoading={!error && (isPending || isRefreshing)}
+            actions={{
+              onViewDetails: (code) => setOverlayTarget({ mode: 'view', id: code }),
+              onEdit: (code) => setOverlayTarget({ mode: 'edit', id: code }),
+              onManageAttributes: (code) =>
+                setOverlayTarget({ mode: 'edit', id: code, formView: 'attributes' }),
+            }}
+            onRowClick={(productType) => setOverlayTarget({ mode: 'view', id: productType.code })}
+          />
+        </>
       ) : error ? (
         <ErrorState
           error={error}
@@ -218,85 +240,75 @@ export function ProductTypesList() {
             void activeTypes.refetch();
             void inactiveTypes.refetch();
           }}
-          isPending={activeTypes.isFetching || inactiveTypes.isFetching}
+          isPending={isRefreshing}
           retryLabel={t('actions.retry')}
         />
+      ) : isPending || isRefreshing ? (
+        <ProductTypeCardsSkeleton label={t('page.loading')} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={Tag01Icon}
           title={t(cardsSearch ? 'empty.searchTitle' : 'empty.title')}
           description={t(cardsSearch ? 'empty.searchDescription' : 'empty.description')}
         />
-      ) : view === 'table' ? (
-        <ProductTypesTable
-          data={items}
-          isLoading={isRefreshing}
-          actions={{
-            onViewDetails: (code) => setOverlayTarget({ mode: 'view', id: code }),
-            onEdit: (code) => setOverlayTarget({ mode: 'edit', id: code }),
-          }}
-          onRowClick={(productType) => setOverlayTarget({ mode: 'view', id: productType.code })}
-        />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((productType) => {
-            return (
-              <article key={productType.code} className="group relative">
-                <Link
-                  href={overlayPath(adminPaths.marketplaceProductTypes, {
-                    mode: 'view',
-                    id: productType.code,
-                  })}
-                  className="border-border/70 bg-card/60 hover:border-primary/40 hover:bg-card focus-visible:ring-ring group flex min-h-44 flex-col rounded-xl border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2"
-                >
-                  <div className="flex items-start justify-between gap-3 pr-10">
-                    <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
-                      <Icon name={productType.iconName ?? 'tag'} size={20} />
-                    </div>
-                    <Badge variant={productType.isActive ? 'default' : 'secondary'}>
-                      {t(productType.isActive ? 'status.active' : 'status.inactive')}
-                    </Badge>
-                  </div>
-                  <div className="mt-4 flex-1">
-                    <h2 className="text-foreground font-semibold">{productType.label}</h2>
-                    <p className="text-muted-foreground mt-1 font-mono text-xs">
-                      {productType.code}
-                    </p>
-                  </div>
-                  <div className="text-muted-foreground mt-4 flex items-center justify-between gap-3 text-sm">
-                    <Badge variant="outline" className="gap-1.5 rounded-full">
-                      <HugeiconsIcon icon={Tag01Icon} className="size-3.5" aria-hidden />
-                      {t(`scopes.${productType.scope}`)}
-                    </Badge>
-                    <span className="inline-flex items-center gap-1">
-                      <HugeiconsIcon icon={Tag01Icon} className="size-4" aria-hidden />
-                      {t('page.attributeCount', {
-                        count: productType.attributeDefinitionCount,
-                      })}
-                      <HugeiconsIcon
-                        icon={ArrowRight01Icon}
-                        className="size-4 transition-transform group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </div>
-                </Link>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  aria-label={t('actions.edit')}
-                  title={t('actions.edit')}
-                  className="absolute right-3 top-3 z-10 size-8 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
-                  onClick={() => setOverlayTarget({ mode: 'edit', id: productType.code })}
-                >
-                  <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden />
-                </Button>
-              </article>
-            );
-          })}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {items.map((productType) => (
+            <ProductTypeCard
+              key={productType.code}
+              productType={productType}
+              href={overlayPath(adminPaths.marketplaceProductTypes, {
+                mode: 'view',
+                id: productType.code,
+              })}
+              manageAttributesHref={overlayPath(adminPaths.marketplaceProductTypes, {
+                mode: 'edit',
+                id: productType.code,
+                formView: 'attributes',
+              })}
+              onEdit={() => setOverlayTarget({ mode: 'edit', id: productType.code })}
+            />
+          ))}
         </div>
       )}
     </PageContainer>
+  );
+}
+
+/**
+ * Squelette de grille adapté à la structure des cartes de types de produit.
+ *
+ * @param label Annonce accessible du chargement en arrière-plan.
+ * @returns Une grille de cartes placeholder.
+ */
+function ProductTypeCardsSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+    >
+      {Array.from({ length: 8 }, (_, index) => (
+        <article
+          key={index}
+          aria-hidden="true"
+          className="border-border/70 bg-card/60 flex min-h-40 flex-col rounded-sm border p-4 shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <Skeleton className="size-9 rounded-sm" />
+            <Skeleton className="h-6 w-16 rounded-full" />
+          </div>
+          <div className="mt-3 flex-1 space-y-2">
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-3 w-1/3" />
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <Skeleton className="h-6 w-24 rounded-full" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        </article>
+      ))}
+    </div>
   );
 }

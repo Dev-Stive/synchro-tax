@@ -148,10 +148,6 @@ interface FiscalYearsTableBaseProps {
   hiddenColumns?: FiscalYearColumnId[];
   /** Navigation facultative au clic sur une ligne. */
   onRowClick?: (fiscalYear: FiscalYearRow) => void;
-  /** Ouvre le formulaire de création contrôlé par la page. */
-  onCreateClick?: () => void;
-  /** Libellé traduit par la page pour le bouton de création. */
-  createButtonText?: string;
   /** Classe CSS additionnelle appliquée au tableau. */
   className?: string;
   /** Titre facultatif de l’état vide. */

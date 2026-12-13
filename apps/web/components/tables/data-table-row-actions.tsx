@@ -130,6 +130,7 @@ export function DataTableRowActions<TData>({ row, actions }: DataTableRowActions
       size="icon"
       className="size-8"
       aria-label={t('rowActions')}
+      onClick={(event) => event.stopPropagation()}
     >
       <HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" aria-hidden />
     </Button>

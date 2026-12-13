@@ -2,7 +2,7 @@
  * Rôle : **Wizard vertical en timeline** — design sans card, une seule
  * étape ouverte à la fois, badges compacts qui **grandissent et
  * remontent** quand une étape devient courante, ligne de connexion qui
- * **se colore au fur et à mesure**, boutons larges (`h-12`) avec
+ * **se colore au fur et à mesure**, boutons larges (`h-10`) avec
  * animation fill pendant la soumission.
  *
  * **Différences majeures vs l'ancienne version (cards)** :
@@ -21,11 +21,11 @@
  *     avec alerte. La transition `upcoming → current` fait **grandir
  *     le badge** (overshoot spring) et le **décale vers le haut**
  *     (`y: -4`) — c'est l'effet « la boule de l'étape remonte ».
- *   - ✅ **Boutons larges (`h-12`)** — même hauteur, même animation
+ *   - ✅ **Boutons larges (`h-10`)** — même hauteur, même animation
  *     que les forms auth (`FormActions` + `submitClassName`). Bouton
  *     primaire = `<FormSubmitButton>` avec animation **fill**
  *     pendant `isPending`. Bouton « Retour » = `<Button
- *     variant="outline" h-12>`.
+ *     variant="outline" h-10>`.
  *   - ✅ **Mobile-first** — même layout qu'en desktop : timeline à
  *     gauche, contenu à droite. Le contenu d'une seule étape est
  *     visible à la fois (déjà naturellement compact), la navigation
@@ -165,12 +165,9 @@
  *        checkmark momentané (350 ms) valide visuellement la
  *        transition.
  *
- * ⚠️ **`h-12` sur les 3 boutons** — hauteur alignée sur les forms
- *    auth (`LoginForm`, `RegisterForm`). `rounded-md` + `text-base`
- *    + `font-medium` + `shadow-sm hover:shadow-md
- *    transition-shadow` = même langage visuel que les CTA des
- *    formulaires auth. Pas de « petit bouton » de la version
- *    précédente (`size="sm"`).
+ * ⚠️ **`h-10` sur les boutons** — hauteur alignée sur les formulaires
+ *    de gestion. Le style par défaut est arrondi et ombré; le parent
+ *    peut le personnaliser via `actionButtonClassName`.
  *
  * ⚠️ **i18n — namespace `common.stepForm`** — clés utilisées :
  *      - `common.stepForm.back`       → « Retour »
@@ -371,6 +368,9 @@ export interface StepFormProps {
 
   /** Classe CSS additionnelle sur le `<ol>` racine. */
   className?: string;
+
+  /** Classes additionnelles des boutons Retour, Continuer et Terminer. */
+  actionButtonClassName?: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -449,6 +449,7 @@ export function StepForm({
   isPending = false,
   errorStepId,
   className,
+  actionButtonClassName,
 }: StepFormProps) {
   const t = useTranslations('common.stepForm');
   const baseId = useId();
@@ -594,7 +595,7 @@ export function StepForm({
                          * `<FormField error>` porte son message). */}
                         {step.content}
 
-                        {/* ── Navigation — boutons h-12 ──────────────── */}
+                        {/* ── Navigation — boutons h-10 ──────────────── */}
                         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-end">
                           {/* Retour (sauf première étape) */}
                           {prevStep ? (
@@ -603,7 +604,10 @@ export function StepForm({
                               variant="outline"
                               onClick={() => onStepChange(prevStep.id)}
                               disabled={isPending}
-                              className="h-10 w-full rounded-full shadow-sm transition-shadow hover:shadow-md sm:w-auto"
+                              className={cn(
+                                'h-10 w-full rounded-full shadow-sm transition-shadow hover:shadow-md sm:w-auto',
+                                actionButtonClassName,
+                              )}
                             >
                               <HugeiconsIcon
                                 icon={ArrowLeft01Icon}
@@ -630,7 +634,10 @@ export function StepForm({
                                 onComplete?.();
                               }}
                               disabled={!canAttemptAdvance || isPending}
-                              className="h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto"
+                              className={cn(
+                                'h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto',
+                                actionButtonClassName,
+                              )}
                             >
                               {t('finish')}
                               <HugeiconsIcon
@@ -651,7 +658,10 @@ export function StepForm({
                                 if (nextStep) onStepChange(nextStep.id);
                               }}
                               disabled={!canAttemptAdvance || isPending}
-                              className="h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto"
+                              className={cn(
+                                'h-10 w-full rounded-full text-base font-medium shadow-sm transition-shadow hover:shadow-md sm:w-auto',
+                                actionButtonClassName,
+                              )}
                             >
                               {t('next')}
                               <HugeiconsIcon

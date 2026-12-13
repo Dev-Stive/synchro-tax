@@ -57,7 +57,6 @@ export interface PermissionsTableProps {
   /** Transmet à la page une nouvelle query complète. */
   onQueryChange: (query: PermissionsTableQuery) => void;
   /** Ouvre le formulaire de création dans l’overlay de la table. */
-  onCreateClick?: () => void;
   /** Enregistre la description modifiée d’une permission. */
   onUpdatePermission: (
     row: PermissionTableRow,

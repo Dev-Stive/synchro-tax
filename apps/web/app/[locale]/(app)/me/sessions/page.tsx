@@ -1,13 +1,11 @@
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { DemoSessionsPage } from '@/components/auth/demo-user-security';
-import { isMockAuthEnabled } from '@/lib/auth/mock-auth';
+import { AccountSessionsPanel } from '@/features/auth/components/account-security-panels';
+import { requireSession } from '@/lib/auth/session';
 
-export default function SessionsPage() {
-  if (isMockAuthEnabled()) {
-    return <DemoSessionsPage />;
-  }
-
+export default async function SessionsPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  await requireSession(locale);
   return (
     <PageContainer size="default">
       <PageHeader
@@ -15,9 +13,7 @@ export default function SessionsPage() {
         title="Mes sessions actives"
         description="Toutes les sessions ouvertes sur votre compte."
       />
-      <p className="text-muted-foreground text-sm">
-        La gestion détaillée des sessions sera disponible ici.
-      </p>
+      <AccountSessionsPanel />
     </PageContainer>
   );
 }

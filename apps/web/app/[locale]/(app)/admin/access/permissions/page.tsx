@@ -20,7 +20,7 @@
 
 import * as React from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
-import { Key01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, Key01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -125,6 +125,10 @@ export default function PermissionsListPage(): React.JSX.Element {
         badges={headerBadges}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={handleCreate} className="h-10 gap-2 rounded-lg">
+              <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+              {t('actions.create')}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -160,7 +164,6 @@ export default function PermissionsListPage(): React.JSX.Element {
           nextCursor={list.data?.nextCursor}
           isLoading={list.isFetching}
           onQueryChange={setQuery}
-          onCreateClick={handleCreate}
           onUpdatePermission={handleUpdatePermission}
           onViewDetails={handleViewDetails}
           onEdit={handleEdit}

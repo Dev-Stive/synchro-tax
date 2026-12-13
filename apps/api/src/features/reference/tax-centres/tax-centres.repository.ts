@@ -18,7 +18,7 @@
  *    cette unicité composite pour les lookups (seed scripts, tests).
  *
  * ⚠️ **Champs immuables** : `authority_id` (FK composite vers
- *    `organizations.tax_centre_id`) et `code` (stable technical code,
+ *    `organization_authorities.centre_id`) et `code` (stable technical code,
  *    référencé par les seed scripts). Exclus de
  *    `UpdateTaxCentreDto` par construction.
  *
@@ -29,8 +29,8 @@
  *    `code ASC`, unique au sein de l'administration.
  *
  * ⚠️ **`delete()` = hard DELETE** — peut échouer sur FK
- *    `ON DELETE NO ACTION` (`organizations.tax_centre_id` — composite
- *    `(tax_centre_id, tax_authority_id)`). Le filtre global traduit
+ *    `ON DELETE NO ACTION` (`organization_authorities.centre_id` — composite
+ *    `(centre_id, authority_id)`). Le filtre global traduit
  *    SQLSTATE 23503 en **409 Conflict**. Pour "retirer" un centre
  *    d'usage, préférer `update({ isActive: false })` (soft-disable).
  *
@@ -41,7 +41,8 @@
  *
  * Ressources DB touchées : `tax_centres`.
  *
- * Migrations d'origine : `0004_reference_data`, `0011_row_level_security`
+ * Migrations d'origine : `0004_reference_data`, `0011_row_level_security`,
+ * `0057_organization_authorites`
  */
 
 import { Injectable } from '@nestjs/common';
@@ -380,8 +381,8 @@ export class TaxCentresRepository extends SqlRepository {
    * Supprime définitivement un centre fiscal (hard DELETE).
    *
    * ⚠️ **FK bloquante** : si le centre est référencé par une
-   *    organisation (`organizations.tax_centre_id` — composite
-   *    `(tax_centre_id, tax_authority_id)`), le DELETE échoue avec
+   *    rattachement (`organization_authorities.centre_id` — composite
+   *    `(centre_id, authority_id)`), le DELETE échoue avec
    *    SQLSTATE 23503 → **409 Conflict** via le filtre global. Pour
    *    "retirer" un centre d'usage, préférer
    *    `update({ isActive: false })`.

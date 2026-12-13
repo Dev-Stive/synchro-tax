@@ -1,5 +1,5 @@
 import { DemoJournalEntriesPage } from '@/components/accounting/demo-journal-entries-page';
-import { MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function JournalEntriesPage({
   params,
@@ -8,7 +8,7 @@ export default async function JournalEntriesPage({
 }) {
   const { organizationId } = await params;
 
-  if (organizationId === MOCK_ORGANIZATION_ID) {
+  if (organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoJournalEntriesPage organizationId={organizationId} />;
   }
 

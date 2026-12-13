@@ -59,6 +59,8 @@ export interface ReferenceImageInputProps {
   aspect?: ImageInputAspect;
   /** Ajustement de l'image dans son aperçu. */
   objectFit?: ImageInputObjectFit;
+  /** Surface d'aperçu dédiée pour les logos transparents. */
+  previewBackgroundClassName?: string;
   /** Libellés traduits affichés par `ImageInput`. */
   labels: {
     upload: string;
@@ -92,6 +94,7 @@ export function ReferenceImageInput({
   variant = 'avatar',
   aspect,
   objectFit = 'cover',
+  previewBackgroundClassName,
   labels,
   onError,
   onUploadStateChange,
@@ -183,6 +186,7 @@ export function ReferenceImageInput({
       variant={variant}
       aspect={aspect}
       objectFit={objectFit}
+      previewBackgroundClassName={previewBackgroundClassName}
       accept="image/png,image/jpeg,image/webp"
       initials={initials}
       disabled={disabled}

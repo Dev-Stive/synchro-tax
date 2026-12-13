@@ -129,7 +129,7 @@
  *   - `@/components/layout/page-header` (`PageHeader`,
  *     `PageHeaderValue`)
  *   - `@/components/layout/route-loading-state`
- *     (`RouteLoadingState`)
+ *     (`LoadingState`)
  *   - `@/components/tables/factory` (`ReferenceLink`)
  *   - `@/features/auth/hooks/platform/use-users`
  *     (`usePlatformUser`, `usePlatformUserPermissions`)
@@ -181,7 +181,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { MetadataItem } from '@/components/common/metadata-item';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader, PageHeaderValue } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ReferenceLink } from '@/components/tables/factory';
 import {
   usePlatformUser,
@@ -390,7 +390,7 @@ function UserPermissionsView({ userId }: UserPermissionsViewProps) {
   if (isPending || !user.data || !access.data) {
     return (
       <PageContainer as="main" size="wide">
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tLoading('title')}
           description={tLoading('description')}

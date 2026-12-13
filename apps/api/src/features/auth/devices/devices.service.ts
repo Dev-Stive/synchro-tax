@@ -144,26 +144,16 @@ export class DevicesService {
   ): Promise<LoginDeviceResult> {
     if (!deviceId) return { deviceId: null, isNew: false };
 
-    const existing = await this.repo.findAndTouchByClientDeviceId(
-      ctx,
-      userId,
-      deviceId,
-    );
-    if (existing) {
-      return { deviceId: existing.id, isNew: false };
-    }
-
-    const activeCount = await this.repo.countActiveForUser(ctx, userId);
-    this.assertDeviceCapacity(activeCount);
-
-    const device = await this.repo.createOrFindForLogin(ctx, {
+    const device = await this.repo.ensureForLogin(ctx, {
       clientDeviceId: deviceId,
       userId,
       platform: 'web',
       label: null,
       appVersion: null,
       pushTokenReference: null,
+      activeLimit: DEVICE_LIMIT_PER_USER,
     });
+    if (!device) this.throwDeviceLimitReached();
 
     this.logger.log(
       `Device ${device.created ? 'créé' : 'reconnu'} au login ` +
@@ -218,6 +208,10 @@ export class DevicesService {
   private assertDeviceCapacity(count: number): void {
     if (count < DEVICE_LIMIT_PER_USER) return;
 
+    this.throwDeviceLimitReached();
+  }
+
+  private throwDeviceLimitReached(): never {
     throw new ConflictException({
       type: 'https://guc.cm/errors/auth-device-limit-reached',
       title: 'Limite d’appareils atteinte',

@@ -13,7 +13,7 @@
  *     suppression confirmée.
  *
  * États :
- *   - pendant le chargement, rend `RouteLoadingState` propre à la fiche;
+ *   - pendant le chargement, rend `LoadingState` propre à la fiche;
  *   - pour une réponse 403 ou 404, indique que le pays est indisponible;
  *   - pour toute autre erreur de lecture ou mutation, affiche une erreur
  *     explicite avec reprise de la lecture lorsque celle-ci a échoué.
@@ -36,7 +36,7 @@
  * Dépend de :
  *   - React et `next-intl`;
  *   - les icônes Hugeicons et les composants Avatar, Badge et Button;
- *   - `ConfirmDialog`, `ErrorState` et `RouteLoadingState`;
+ *   - `ConfirmDialog`, `ErrorState` et `LoadingState`;
  *   - les hooks de pays et de langues activées;
  *   - `isApiError` pour distinguer l’absence de droit ou de ressource.
  *
@@ -53,7 +53,7 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
 
-import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
+import { ResolvedLogo } from '@/components/common/resolved-logo';
 import { Button } from '@workspace/ui/components/button';
 
 import { BooleanBadge } from '@/components/common/boolean-badge';
@@ -62,9 +62,10 @@ import { DetailActionBar } from '@/components/common/detail-action-bar';
 import { DetailField } from '@/components/common/detail-field';
 import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
+import { Spinner } from '@/components/common/loading';
 import { ImageLightbox } from '@/components/common/image-lightbox';
 import { Can } from '@/components/common/permission-gate';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { getTextInitials, LocaleLabel, ReferenceLink } from '@/components/tables/factory';
 import {
   useCountry,
@@ -119,7 +120,7 @@ export function CountriesDetails({ id, onClose, onEdit }: CountriesDetailsProps)
   // ── Loading ───────────────────────────────────────────────────────
   if (countryQuery.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loadingCountry')}
         description={t('detail.loadingCountryDescription')}
@@ -158,21 +159,15 @@ export function CountriesDetails({ id, onClose, onEdit }: CountriesDetailsProps)
 
       {/* ═══ Hero — avatar + noms ══════════════════════════════════ */}
       <div className="bg-muted/30 rounded-xs flex items-center gap-4 p-4">
-        <ImageLightbox
-          src={country.logoUrl}
-          alt={country.nameFr}
-          className="rounded-xs size-14 shrink-0"
-        >
-          <Avatar className="size-14 shrink-0">
-            <AvatarImage
-              src={country.logoUrl ?? undefined}
-              alt={country.nameFr}
-              className="object-cover"
-            />
-            <AvatarFallback className="text-xl">
-              {getTextInitials(country.nameFr, '—')}
-            </AvatarFallback>
-          </Avatar>
+        <ImageLightbox src={country.logoUrl} alt={country.nameFr} className="size-14 shrink-0">
+          <ResolvedLogo
+            src={country.logoUrl}
+            alt={country.nameFr}
+            className="size-14"
+            fallback={
+              <span className="text-xl font-semibold">{getTextInitials(country.nameFr, '—')}</span>
+            }
+          />
         </ImageLightbox>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-semibold">{country.nameFr}</p>
@@ -279,6 +274,7 @@ export function CountriesDetails({ id, onClose, onEdit }: CountriesDetailsProps)
             type="button"
             variant="outline"
             disabled={updateCountry.isPending}
+            aria-busy={updateCountry.isPending || undefined}
             onClick={() => {
               updateCountry.reset();
               updateCountry.mutate({
@@ -288,11 +284,15 @@ export function CountriesDetails({ id, onClose, onEdit }: CountriesDetailsProps)
             }}
             className="h-10 gap-2"
           >
-            <HugeiconsIcon
-              icon={country.isEnabled ? CancelCircleIcon : CheckmarkCircle02Icon}
-              className="size-4"
-              aria-hidden
-            />
+            {updateCountry.isPending ? (
+              <Spinner size="sm" />
+            ) : (
+              <HugeiconsIcon
+                icon={country.isEnabled ? CancelCircleIcon : CheckmarkCircle02Icon}
+                className="size-4"
+                aria-hidden
+              />
+            )}
             {country.isEnabled ? t('actions.disable') : t('actions.enable')}
           </Button>
           <Button

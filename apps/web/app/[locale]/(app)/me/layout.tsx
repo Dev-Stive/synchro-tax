@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { hasLocale } from 'next-intl';
 import { notFound } from 'next/navigation';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { routing } from '@/i18n/routing';
 import { requireSession } from '@/lib/auth/session';
 
@@ -15,7 +15,7 @@ export default function MeLayout({
   params: Promise<{ locale: string }>;
 }) {
   return (
-    <Suspense fallback={<RouteLoadingState variant="centered" className="min-h-full flex-1" />}>
+    <Suspense fallback={<LoadingState variant="centered" className="min-h-full flex-1" />}>
       <AuthenticatedMeLayout params={params}>{children}</AuthenticatedMeLayout>
     </Suspense>
   );

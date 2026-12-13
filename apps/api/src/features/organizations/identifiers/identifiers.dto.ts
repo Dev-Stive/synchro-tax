@@ -9,10 +9,9 @@
  *    `pg.foreign_key_violation` mappé par le filtre global. Zod ne
  *    connaît pas la liste des schémas disponibles (elle vit en base).
  *
- * ⚠️ **Unicité `(organization_id, scheme_code)`** : un seul identifiant
- *    par schéma et par organisation. La contrainte
- *    `organization_identifiers_organization_id_scheme_code_key` renvoie
- *    23505 → 409.
+ * ⚠️ **Unicité `(organization_authority_id, scheme_code)`** : un seul
+ *    identifiant par schéma et rattachement d'autorité. L'index partiel
+ *    impose également un seul identifiant primaire par organisation.
  *
  * ⚠️ **`active`** est piloté par le trigger
  *    `organizations_close_identifiers` — JAMAIS exposé en écriture. Il
@@ -25,7 +24,8 @@
  *
  * Ressources DB touchées : AUCUNE (ce fichier ne fait pas de SQL).
  *
- * Migrations d'origine : `0003_organizations_access`
+ * Migrations d'origine : `0003_organizations_access`,
+ * `0057_organization_authorites`
  */
 
 import {

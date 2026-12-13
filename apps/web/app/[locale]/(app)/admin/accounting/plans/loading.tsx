@@ -1,17 +1,29 @@
+/**
+ * Fallback de navigation des plans comptables de la plateforme.
+ *
+ * Le layout de l'espace Accounting reste monté pendant la résolution de la
+ * liste; ce composant fournit uniquement le contexte de chargement localisé.
+ */
 'use client';
 
 import { useTranslations } from 'next-intl';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
-export default function AccountPlansLoading() {
-  const t = useTranslations('navigation.sidebar');
+/**
+ * Affiche le chargement de la liste des plans comptables système.
+ *
+ * @returns Fallback centré localisé au contexte des plans comptables.
+ */
+export default function AccountPlansLoading(): React.JSX.Element {
+  const t = useTranslations('admin.reference.accountPlans');
 
   return (
-    <RouteLoadingState
+    <LoadingState
       variant="centered"
-      label={t('accountPlans')}
-      description={t('accountPlansDescription')}
+      className="min-h-full flex-1"
+      label={t('page.loading')}
+      description={t('page.loadingDescription')}
     />
   );
 }

@@ -79,9 +79,11 @@ export interface AuthenticatedUser {
  */
 export interface RequestContext extends TenantContext {
   /**
-   * UUID de l'organisation ciblée par cette requête (segment
-   * `:organizationId` du path). `null` sur les routes user-scoped
-   * (`/v1/me/*`) et sur les routes publiques.
+   * UUID de l'organisation active portée par la session, ou de l'organisation
+   * cible vérifiée par `OrganizationGuard` lorsqu'une route accepte un segment
+   * `:organizationId`. Les routes organisationnelles sans identifiant dans
+   * l'URL utilisent la valeur de session. `null` sur les routes user-scoped
+   * (`/v1/me/*`) et les routes publiques sans tenant.
    */
   organizationId: string | null;
 
@@ -216,6 +218,7 @@ export function getOrInitContext(request: Request): RequestContext {
     req[CONTEXT_KEY] = {
       userId: null,
       organizationIds: [],
+      taxCountryCode: null,
       organizationId: null,
       permissions: new Set<string>(),
       user: null,

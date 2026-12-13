@@ -93,7 +93,6 @@ const SEARCH_DEBOUNCE_MS = 350;
  *   query={query}
  *   nextCursor={nextCursor}
  *   onQueryChange={setQuery}
- *   onCreateClick={openCreatePage}
  * />
  * ```
  */
@@ -105,7 +104,6 @@ export function LocalesTable(props: LocalesTableProps): React.JSX.Element {
     isLoading = false,
     onQueryChange,
     actions,
-    onCreateClick,
     onRowClick,
     onUpdateLocale,
     columnConfig,
@@ -273,10 +271,6 @@ export function LocalesTable(props: LocalesTableProps): React.JSX.Element {
       onFiltersChange={handleFiltersChange}
       disableLocalFilters
       onResetFilters={handleResetFilters}
-      createButtonText={onCreateClick ? t('actions.create') : undefined}
-      addButtonText={onCreateClick ? t('actions.create') : undefined}
-      onCreateNew={onCreateClick}
-      onAddClick={onCreateClick}
       onRowClick={onRowClick}
     />
   );

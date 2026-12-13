@@ -1,47 +1,62 @@
 /**
- * Rôle : endpoints org-scoped de consultation, d'upload et de
- * téléchargement des documents métier.
+ * Rôle : façade HTTP organisationnelle des métadonnées et opérations de
+ * pièces justificatives. Aucun identifiant d'organisation n'est placé dans
+ * l'URL ou le corps : le tenant provient de `@CurrentContext()`.
  *
- * L'upload reçoit un seul fichier multipart (10 Mo maximum) et la
- * catégorie du document. La clé de stockage et l'identité du déposant
- * sont toujours générées côté serveur. Les téléchargements sont refusés
- * tant que le scan antivirus n'a pas marqué le document `clean`.
+ * Routes exposées :
+ *
+ * | Verbe | Route | Permission | Résultat |
+ * |---|---|---|---|
+ * | GET | `/v1/documents` | `documents.read` | Page keyset des documents actifs |
+ * | GET | `/v1/documents/:documentId` | `documents.read` | Métadonnées du document |
+ * | POST | `/v1/documents/upload` | `documents.write` | Upload, empreinte SHA-256 et demande de scan |
+ * | GET | `/v1/documents/:documentId/download-url` | `documents.read` | URL signée de 300 secondes si scan `clean` |
+ * | POST | `/v1/documents/:documentId/extract` | `documents.read` | Propositions OCR d'un document propre |
+ * | DELETE | `/v1/documents/:documentId` | `documents.write` | Suppression logique idempotente |
+ *
+ * Toutes les mutations utilisateurs requièrent `Idempotency-Key` (8–120
+ * caractères), validée par l'intercepteur global. L'upload multipart est
+ * borné à 10 Mio. Les métadonnées rendues immuables par `documents_guard`
+ * ne sont jamais modifiables depuis ce contrôleur.
  *
  * Dépend de :
- *   - `./documents.service.ts`
- *   - `../../../common/decorators/current-context.decorator.ts`
- *   - guards session, organisation et permission
- *   - `../use-cases/upload-document.use-case.ts` (types et limite)
+ *   - `DocumentsService`;
+ *   - `@CurrentContext()`, `@RequirePermission()` et guards tenant/RBAC;
+ *   - `ZodValidationPipe` et `FileInterceptor`.
  *
- * Ressources touchées : table `documents` et bucket privé `guc-documents`.
+ * Ressources touchées : table `documents`, bucket privé `guc-documents`,
+ * FastAPI `document-intelligence`; `audit_events` par infrastructure globale.
+ * Contraintes SQL : `documents_guard`, `documents_deletion`,
+ * `documents_scanned_has_date`, RLS tenant.
+ *
+ * @module features/documents/documents/documents.controller
  */
 
 import {
-  Body,
   BadRequestException,
+  Body,
   Controller,
+  Delete,
   Get,
-  Header,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
-  StreamableFile,
-  UploadedFile,
   UseGuards,
   UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
   ApiConsumes,
   ApiCookieAuth,
+  ApiHeader,
   ApiOperation,
   ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { z } from 'zod';
 
 import { CurrentContext } from '../../../common/decorators/current-context.decorator';
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
@@ -50,140 +65,210 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { SessionGuard } from '../../../common/guards/session.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
+import { DOCUMENTS_PERMISSIONS } from '../documents.permissions';
 import {
   DOCUMENT_KINDS,
   DOCUMENT_UPLOAD_MAX_BYTES,
-  type UploadDocumentFile,
-} from '../use-cases/upload-document.use-case';
-import { DOCUMENTS_PERMISSIONS } from '../documents.permissions';
+} from '../documents.constants';
+import type { UploadDocumentFile } from '../use-cases/upload-document.use-case';
+import {
+  ListDocumentsQuerySchema,
+  UploadDocumentFieldsSchema,
+} from './documents.dto';
+import type { ListDocumentsQuery, UploadDocumentFields } from './documents.dto';
 import { DocumentsService } from './documents.service';
 
-const DocumentKindSchema = z.enum(DOCUMENT_KINDS).default('other');
-
+/**
+ * Contrôleur des documents de l'organisation active.
+ */
 @ApiTags('documents')
 @ApiCookieAuth('sessionCookie')
-@Controller('organizations/:organizationId/documents')
+@Controller('documents')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class DocumentsController {
+  /**
+   * Injecte la façade métier du module.
+   *
+   * @param service Service documents.
+   */
   constructor(private readonly service: DocumentsService) {}
 
   /**
-   * Liste les documents de l'organisation active.
+   * Liste les documents actifs selon les filtres validés.
    *
-   * @param ctx Contexte enrichi par les guards et utilisé pour la RLS.
-   * @param limit Limite demandée, bornée par le dépôt.
-   * @returns Liste des métadonnées visibles dans l'organisation.
+   * @param ctx Contexte enrichi par les guards et utilisé pour RLS.
+   * @param query Paramètres de pagination et de filtre.
+   * @returns Page de métadonnées et curseur optionnel.
    */
   @Get()
-  @RequirePermission(DOCUMENTS_PERMISSIONS.READ)
-  @ApiParam({ name: 'organizationId', format: 'uuid' })
-  @ApiOperation({ summary: 'Lister les documents de l’organisation' })
-  @ApiResponse({ status: 200, description: 'Liste des documents actifs.' })
-  async list(
+  @RequirePermission(DOCUMENTS_PERMISSIONS.DOCUMENTS_READ)
+  @ApiOperation({
+    summary: 'Lister les documents de l’organisation active',
+    description:
+      'Pagination keyset stable; les documents supprimés logiquement sont exclus.',
+  })
+  @ApiResponse({ status: 200, description: 'Page de documents actifs.' })
+  @ApiResponse({ status: 400, description: 'Curseur ou filtre invalide.' })
+  list(
     @CurrentContext() ctx: RequestContext,
-    @Query('limit') limit?: string,
+    @Query(new ZodValidationPipe(ListDocumentsQuerySchema))
+    query: ListDocumentsQuery,
   ) {
-    return this.service.list(ctx, Number(limit) || 50);
+    return this.service.list(ctx, query);
   }
 
   /**
-   * Téléverse un document privé à importer ou à rattacher ultérieurement.
+   * Téléverse une pièce privée et démarre son analyse antivirus.
    *
-   * @param ctx Contexte utilisateur/org validé par les guards.
-   * @param organizationId UUID extrait du chemin, jamais du multipart.
-   * @param kind Catégorie métier, `other` par défaut.
-   * @param file Fichier multipart.
-   * @returns Identifiant et métadonnées du document créé.
+   * @param ctx Tenant, utilisateur et corrélation fournis par les guards.
+   * @param fields Catégorie et politique explicite de doublon.
+   * @param file Flux multipart borné par Multer.
+   * @returns Métadonnées du document créé, sans clé de stockage.
+   * @throws BadRequestException si aucun fichier n'est fourni.
    */
-  @Post()
-  @RequirePermission(DOCUMENTS_PERMISSIONS.WRITE)
+  @Post('upload')
+  @RequirePermission(DOCUMENTS_PERMISSIONS.DOCUMENTS_WRITE)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: DOCUMENT_UPLOAD_MAX_BYTES, files: 1 },
     }),
   )
-  @ApiParam({ name: 'organizationId', format: 'uuid' })
   @ApiConsumes('multipart/form-data')
+  @ApiHeader({ name: 'Idempotency-Key', required: true })
   @ApiBody({
     schema: {
       type: 'object',
       required: ['file'],
+      additionalProperties: false,
       properties: {
         file: { type: 'string', format: 'binary' },
-        kind: { type: 'string', enum: [...DOCUMENT_KINDS], default: 'other' },
+        kind: {
+          type: 'string',
+          enum: [...DOCUMENT_KINDS],
+          default: 'other',
+        },
+        allowDuplicate: { type: 'boolean', default: false },
       },
     },
   })
   @ApiOperation({
-    summary: 'Importer un document dans une organisation',
+    summary: 'Importer une pièce justificative',
     description:
-      'Accepte PDF, images JPEG/PNG/WebP, texte/CSV et formats bureautiques ' +
-      'courants (10 Mo maximum). Le fichier demeure privé et en attente ' +
-      'd’analyse antivirus.',
+      'Accepte les formats supportés jusqu’à 10 Mio. Les métadonnées, la clé opaque et le SHA-256 sont établis côté serveur; le fichier reste privé en attente du scan.',
   })
   @ApiResponse({ status: 201, description: 'Document importé.' })
-  @ApiResponse({ status: 400, description: 'Fichier ou catégorie invalide.' })
-  @ApiResponse({
-    status: 403,
-    description: 'Permission documents.write absente.',
-  })
-  @ApiResponse({ status: 413, description: 'Fichier supérieur à 10 Mo.' })
+  @ApiResponse({ status: 400, description: 'Fichier ou formulaire invalide.' })
+  @ApiResponse({ status: 409, description: 'Doublon actif détecté.' })
+  @ApiResponse({ status: 413, description: 'Fichier supérieur à 10 Mio.' })
   async upload(
     @CurrentContext() ctx: RequestContext,
-    @Param('organizationId', ParseUUIDPipe) organizationId: string,
-    @Body('kind', new ZodValidationPipe(DocumentKindSchema))
-    kind: z.infer<typeof DocumentKindSchema>,
+    @Body(new ZodValidationPipe(UploadDocumentFieldsSchema))
+    fields: UploadDocumentFields,
     @UploadedFile() file: UploadDocumentFile | undefined,
   ) {
     if (!file) {
       throw new BadRequestException('Le fichier à importer est requis.');
     }
-    return this.service.upload(ctx, { organizationId, kind, file });
+    return this.service.upload(ctx, { ...fields, file });
   }
 
   /**
-   * Télécharge le contenu uniquement si l'analyse antivirus est terminée.
+   * Retourne les métadonnées d'un document actif du tenant.
    *
-   * @param ctx Contexte RLS fourni par les guards.
-   * @param id UUID du document.
-   * @returns Flux en pièce jointe avec un nom déjà assaini.
+   * @param ctx Contexte utilisateur/RLS.
+   * @param documentId UUID du document.
+   * @returns Métadonnées du document sans clé Storage.
    */
-  @Get(':id/download')
-  @RequirePermission(DOCUMENTS_PERMISSIONS.READ)
-  @Header('X-Content-Type-Options', 'nosniff')
-  @ApiParam({ name: 'organizationId', format: 'uuid' })
-  @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiOperation({ summary: 'Télécharger un document analysé' })
-  @ApiResponse({ status: 200, description: 'Flux privé du document.' })
-  @ApiResponse({ status: 409, description: 'Analyse antivirus en attente.' })
-  async download(
-    @CurrentContext() ctx: RequestContext,
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<StreamableFile> {
-    const { document, file } = await this.service.download(ctx, id);
-    return new StreamableFile(file.stream, {
-      type: file.contentType,
-      length: file.contentLength,
-      disposition: `attachment; filename="${document.original_filename.replaceAll('"', '')}"`,
-    });
-  }
-
-  /**
-   * Retourne les métadonnées d'un document existant.
-   *
-   * @param ctx Contexte RLS fourni par les guards.
-   * @param id UUID du document.
-   */
-  @Get(':id')
-  @RequirePermission(DOCUMENTS_PERMISSIONS.READ)
-  @ApiParam({ name: 'organizationId', format: 'uuid' })
-  @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiOperation({ summary: 'Lire les métadonnées d’un document' })
+  @Get(':documentId')
+  @RequirePermission(DOCUMENTS_PERMISSIONS.DOCUMENTS_READ)
+  @ApiParam({ name: 'documentId', format: 'uuid' })
+  @ApiOperation({ summary: 'Consulter les métadonnées d’un document' })
   @ApiResponse({ status: 200, description: 'Métadonnées du document.' })
-  async get(
+  @ApiResponse({ status: 404, description: 'Document introuvable.' })
+  findById(
     @CurrentContext() ctx: RequestContext,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
   ) {
-    return this.service.findById(ctx, id);
+    return this.service.findById(ctx, documentId);
+  }
+
+  /**
+   * Produit une URL signée de courte durée pour un document propre.
+   *
+   * @param ctx Contexte utilisateur/RLS.
+   * @param documentId UUID du document.
+   * @returns URL signée et date d'expiration.
+   */
+  @Get(':documentId/download-url')
+  @RequirePermission(DOCUMENTS_PERMISSIONS.DOCUMENTS_READ)
+  @ApiParam({ name: 'documentId', format: 'uuid' })
+  @ApiOperation({
+    summary: 'Générer une URL temporaire de téléchargement',
+    description:
+      'Refuse les documents infectés et bloque tant que le scan antivirus n’est pas terminé.',
+  })
+  @ApiResponse({ status: 200, description: 'URL signée valable 300 secondes.' })
+  @ApiResponse({ status: 403, description: 'Document infecté.' })
+  @ApiResponse({ status: 409, description: 'Scan antivirus incomplet.' })
+  @ApiResponse({ status: 404, description: 'Document introuvable.' })
+  downloadUrl(
+    @CurrentContext() ctx: RequestContext,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+  ) {
+    return this.service.downloadUrl(ctx, documentId);
+  }
+
+  /**
+   * Demande l'extraction OCR d'un reçu ou d'une facture marquée propre.
+   *
+   * @param ctx Contexte tenant et trace de la requête.
+   * @param documentId UUID du document.
+   * @returns Valeurs proposées pour préremplir un formulaire comptable.
+   */
+  @Post(':documentId/extract')
+  @RequirePermission(DOCUMENTS_PERMISSIONS.DOCUMENTS_READ)
+  @ApiParam({ name: 'documentId', format: 'uuid' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true })
+  @ApiOperation({
+    summary: 'Extraire les champs d’un reçu ou d’une facture',
+    description:
+      'Les valeurs OCR sont des suggestions et ne créent aucune écriture comptable.',
+  })
+  @ApiResponse({ status: 200, description: 'Propositions OCR structurées.' })
+  @ApiResponse({ status: 409, description: 'Document non analysé ou infecté.' })
+  @ApiResponse({
+    status: 502,
+    description: 'Service OCR indisponible/invalide.',
+  })
+  extract(
+    @CurrentContext() ctx: RequestContext,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+  ) {
+    return this.service.extract(ctx, documentId);
+  }
+
+  /**
+   * Marque un document comme supprimé sans effacement physique.
+   *
+   * @param ctx Contexte utilisateur/RLS.
+   * @param documentId UUID du document.
+   * @returns Identifiant et date de suppression, y compris au replay.
+   */
+  @Delete(':documentId')
+  @RequirePermission(DOCUMENTS_PERMISSIONS.DOCUMENTS_WRITE)
+  @ApiParam({ name: 'documentId', format: 'uuid' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true })
+  @ApiOperation({
+    summary: 'Supprimer logiquement un document',
+    description:
+      'Ne supprime ni la ligne ni l’objet : la rétention et l’audit sont préservés.',
+  })
+  @ApiResponse({ status: 200, description: 'Document marqué supprimé.' })
+  @ApiResponse({ status: 404, description: 'Document introuvable.' })
+  delete(
+    @CurrentContext() ctx: RequestContext,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+  ) {
+    return this.service.delete(ctx, documentId);
   }
 }

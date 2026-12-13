@@ -116,6 +116,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 
 import { StepIndicator } from '@/components/common/step-indicator';
 import { FormActions } from '@/components/form/form-actions';
+import { Spinner } from '@/components/common/loading';
 import { FormAlert, type FormAlertValue } from '@/components/form/form-alert';
 import { FormField } from '@/components/form/form-field';
 import { Link } from '@/i18n/navigation';
@@ -426,8 +427,10 @@ export function VerifyContactChangeForm({
             type="button"
             onClick={onResend}
             disabled={isResendPending || isResendCooldown || isPending}
-            className="text-primary font-medium underline-offset-4 transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
+            aria-busy={isResendPending || undefined}
+            className="text-primary inline-flex items-center gap-1.5 font-medium underline-offset-4 transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
           >
+            {isResendPending && <Spinner size="sm" ariaLabel={t('resending')} />}
             {isResendPending ? t('resending') : t('resend')}
           </button>
         </div>

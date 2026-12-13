@@ -72,10 +72,10 @@
  *      - `AUTH_INVALID_CREDENTIALS` → code transmis (traduit selon le
  *        canal actif par le form) ;
  *      - autres → `getErrorMessage(apiErr)`.
- *   4. **Mutation réussit sans rattachement** —
- *      `setTransitionMessage('loginSuccess')` puis le hook navigue
- *      (`router.push`). Pour `needsOnboarding`, le flow affiche le
- *      dialogue de confirmation à la place de cette transition.
+ *   4. **Mutation réussit sans rattachement** — affiche la timeline de
+ *      succès, attend la sortie animée du formulaire avant de recentrer
+ *      le shell, puis laisse la dernière étape visible avant la navigation.
+ *      Pour `needsOnboarding`, le flow affiche le dialogue de confirmation.
  *
  * ⚠️ **PAS de `useEffect` pour synchroniser `initialError`** — les
  *    props sont utilisées UNIQUEMENT comme état initial. React ne
@@ -132,6 +132,9 @@
  *   - `next-intl` (`useTranslations`)
  *   - `react` (`useState`, `useCallback`)
  *   - `@/components/auth/login-form` (`LoginForm`, `LoginFormValues`)
+ *   - `@/components/auth/auth-split-layout`
+ *     (`useAuthSplitLayoutSuccessMode`)
+ *   - `@/components/auth/auth-success-timeline` (`AuthSuccessTimeline`)
  *   - `@/components/form/form-alert` (`FormAlertValue` — type seulement)
  *   - `@/components/form/form-transition-status` (`FormTransitionStatus`)
  *   - `@/features/auth/hooks/auth/use-login` (`useLogin`)
@@ -157,6 +160,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { LoginWithOrganizationResponse, PublicOrganizationLookup } from '@workspace/contracts';
 
 import type { FormAlertValue } from '@/components/form/form-alert';
+import { AuthSuccessTimeline } from '@/components/auth/auth-success-timeline';
+import { useAuthSplitLayoutSuccessMode } from '@/components/auth/auth-split-layout';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { OrganizationPortalOnboardingDialog } from '@/components/auth/organization-portal-onboarding-dialog';
 import { LoginForm, type LoginFormValues } from '@/components/auth/login-form';
@@ -171,26 +176,12 @@ import {
   toApiError,
 } from '@/lib/api/errors';
 import { useOrganizationTheme } from '@/hooks/use-organization-theme';
+import {
+  waitForAuthSuccessRedirect,
+  type AuthSuccessStage,
+} from '@/lib/auth/auth-success-transition';
 import { AnimatePresence } from 'framer-motion';
-
-async function fetchAuthenticatedHomePath(locale: string): Promise<string> {
-  const response = await fetch(`/api/auth/session/home?locale=${encodeURIComponent(locale)}`, {
-    cache: 'no-store',
-  });
-  const payload: unknown = await response.json();
-  if (
-    !response.ok ||
-    typeof payload !== 'object' ||
-    payload === null ||
-    !('homePath' in payload) ||
-    typeof payload.homePath !== 'string' ||
-    !payload.homePath.startsWith('/') ||
-    payload.homePath.startsWith('//')
-  ) {
-    throw new Error('Unable to resolve the authenticated home route.');
-  }
-  return payload.homePath;
-}
+import { fetchAuthenticatedHomePath } from '@/features/auth/api/session-home';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -417,6 +408,7 @@ export function LoginFlow({
   oauthProvider = null,
 }: LoginFlowProps) {
   const router = useRouter();
+  const setAuthSuccessMode = useAuthSplitLayoutSuccessMode();
   const locale = useLocale();
   const apiErrorsT = useTranslations('apiErrors');
   const transitionsT = useTranslations('common.authTransitions');
@@ -449,6 +441,7 @@ export function LoginFlow({
   const [error, setError] = useState<FormAlertValue>(initialError);
   const [notice, setNotice] = useState<string | null>(initialNotice);
   const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
+  const [successStage, setSuccessStage] = useState<AuthSuccessStage | null>(null);
   const [onboarding, setOnboarding] = useState<LoginWithOrganizationResponse | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   const joinOrganization = useJoinOrganization();
@@ -462,12 +455,18 @@ export function LoginFlow({
     offerMfaEnrollmentAfterLogin,
     onSuccess: (data) => {
       if ('needsOnboarding' in data && data.needsOnboarding) return;
+      setSuccessStage('confirming');
       setTransitionMessage(transitionsT('loginSuccess'));
     },
     onNeedsOnboarding: (data) => {
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
       setTransitionMessage(null);
       setJoinError(null);
       setOnboarding(data);
+    },
+    onRedirectDelayStarted: () => {
+      setSuccessStage('redirecting');
     },
     /**
      * Sur erreur :
@@ -486,6 +485,9 @@ export function LoginFlow({
      *     Remplace l'état courant (y compris `initialError`).
      */
     onError: (err) => {
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
+      setTransitionMessage(null);
       const apiErr = toApiError(err);
       const code = getErrorCode(apiErr);
 
@@ -554,13 +556,15 @@ export function LoginFlow({
     (values: LoginFormValues) => {
       setError(null);
       setNotice(null);
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
       setTransitionMessage(null);
       login.mutate({
         ...values,
         ...(resolvedOrganizationSlug ? { orgSlug: resolvedOrganizationSlug } : {}),
       });
     },
-    [login, resolvedOrganizationSlug],
+    [login, resolvedOrganizationSlug, setAuthSuccessMode, setSuccessStage],
   );
 
   /**
@@ -616,19 +620,24 @@ export function LoginFlow({
 
   const handleJoinOrganization = useCallback(async () => {
     setJoinError(null);
+    setSuccessStage('confirming');
     setTransitionMessage(transitionsT('loginSuccess'));
     try {
       await joinOrganization.mutateAsync();
       setOnboarding(null);
       let homePath = scopedLoginPath;
       try {
-        homePath = await fetchAuthenticatedHomePath(locale);
+        homePath = (await fetchAuthenticatedHomePath(locale)) ?? scopedLoginPath;
       } catch (cause) {
         console.error('Unable to resolve the authenticated home after portal linking.', cause);
       }
+      setSuccessStage('redirecting');
+      await waitForAuthSuccessRedirect();
       router.replace(homePath);
     } catch (cause) {
       console.error('Unable to join the organization portal after confirmation.', cause);
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
       setTransitionMessage(null);
       setJoinError(onboardingT('joinFailure'));
     }
@@ -638,8 +647,10 @@ export function LoginFlow({
     onboardingT,
     router,
     scopedLoginPath,
+    setAuthSuccessMode,
     setJoinError,
     setOnboarding,
+    setSuccessStage,
     transitionsT,
   ]);
 
@@ -648,13 +659,16 @@ export function LoginFlow({
       if (open || joinOrganization.isPending) return;
       setJoinError(null);
       setOnboarding(null);
+      setSuccessStage('confirming');
       setTransitionMessage(transitionsT('loginSuccess'));
       let homePath = scopedLoginPath;
       try {
-        homePath = await fetchAuthenticatedHomePath(locale);
+        homePath = (await fetchAuthenticatedHomePath(locale)) ?? scopedLoginPath;
       } catch (cause) {
         console.error('Unable to resolve the authenticated home after portal login.', cause);
       }
+      setSuccessStage('redirecting');
+      await waitForAuthSuccessRedirect();
       router.replace(homePath);
     },
     [
@@ -664,6 +678,7 @@ export function LoginFlow({
       scopedLoginPath,
       setJoinError,
       setOnboarding,
+      setSuccessStage,
       transitionsT,
     ],
   );
@@ -686,9 +701,19 @@ export function LoginFlow({
   //    réévaluées — la saisie utilisateur est préservée.
   return (
     <div className="flex flex-col gap-8">
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence
+        mode="wait"
+        initial={false}
+        onExitComplete={() => {
+          if (successStage) setAuthSuccessMode(true);
+        }}
+      >
         {transitionMessage ? (
-          <FormTransitionStatus key="transition" label={transitionMessage} variant="default" />
+          successStage ? (
+            <AuthSuccessTimeline key="success-transition" stage={successStage} />
+          ) : (
+            <FormTransitionStatus key="transition" label={transitionMessage} variant="default" />
+          )
         ) : (
           <>
             <div className="flex flex-col gap-4">

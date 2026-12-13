@@ -78,8 +78,17 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Calculator, LayoutDashboard, Receipt, ShieldCheck, UserRound } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  ArrowUp,
+  Calculator,
+  LayoutDashboard,
+  Receipt,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 
+import { Button } from '@workspace/ui/components/button';
 import { SidebarInset, SidebarProvider } from '@workspace/ui/components/sidebar';
 import { cn } from '@workspace/ui/lib/utils';
 
@@ -91,8 +100,17 @@ import { CommandMenu } from '@/components/layout/command-menu';
 import { MarketplaceActivationDialog } from '@/components/layout/marketplace-activation-dialog';
 import { Link, usePathname } from '@/i18n/navigation';
 import { demoNotifications } from '@/features/notifications/demo-data';
-import { adminPaths, orgPaths, dashboardPaths, mePaths } from '@/lib/constants/routes';
+import {
+  adminPaths,
+  dashboardPaths,
+  getAdminCountryCodeFromPathname,
+  mePaths,
+  orgPaths,
+} from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
+import { PERMISSION } from '@/lib/constants/permissions';
+import { useTaxScope } from '@/features/tax/scope/hooks';
+import { getTaxScopeBasePath } from '@/features/tax/scope/routes';
 import { useTranslations } from 'next-intl';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -182,11 +200,20 @@ export function AppShell({
 }: AppShellProps) {
   const { session } = useAuth();
   const pathname = usePathname();
+  const commonT = useTranslations('common');
+  const mainScrollRef = useRef<HTMLDivElement>(null);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const isOrganizationSelection =
     pathname === dashboardPaths.home || pathname === dashboardPaths.newOrganization;
   const isNewOrganizationPage = pathname === dashboardPaths.newOrganization;
   const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
+  const isAdminRoute = pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`);
   const isOrganizationRoute = /^\/o\/[^/]+/.test(pathname);
+
+  if (isAdminRoute && !session?.platformPermissions.size) {
+    return <>{children}</>;
+  }
+
   const headerNotifications: NotificationItem[] =
     session?.user.id === demoNotifications[0]?.userId
       ? demoNotifications.slice(0, 4).map((notification) => {
@@ -254,6 +281,11 @@ export function AppShell({
           />
         )}
         <div
+          ref={mainScrollRef}
+          onScroll={(event) => {
+            const shouldShow = event.currentTarget.scrollTop > 320;
+            setShowBackToTop((current) => (current === shouldShow ? current : shouldShow));
+          }}
           className={cn(
             'md:ms-(--sidebar-extension-offset) flex min-h-0 flex-1 touch-pan-y flex-col overflow-x-hidden transition-[margin-inline-start] duration-200 ease-linear [-webkit-overflow-scrolling:touch] motion-reduce:transition-none',
             isNewOrganizationPage ? 'overflow-hidden' : 'overflow-y-auto overscroll-y-auto',
@@ -268,6 +300,18 @@ export function AppShell({
       </SidebarInset>
       {!isOrganizationSelection && <AppMobileNav />}
       {isOrganizationRoute && <MarketplaceActivationDialog />}
+      {showBackToTop && (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={commonT('backToTop')}
+          className="border-border bg-background/90 text-muted-foreground hover:bg-muted hover:text-foreground fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] right-4 z-40 size-10 rounded-full p-0 shadow-md backdrop-blur transition-colors md:bottom-6 md:right-6"
+          onClick={() => mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          <ArrowUp className="size-4" aria-hidden="true" />
+        </Button>
+      )}
     </SidebarProvider>
   );
   // ── Sans palette : rendu direct ──────────────────────────────────
@@ -297,6 +341,17 @@ function AppMobileNav() {
     null;
   const org = organizationId ? orgPaths(organizationId) : null;
   const isAdminRoute = pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`);
+  const countryCode = getAdminCountryCodeFromPathname(pathname);
+  const isTaxValidator =
+    session?.platformPermissions.has(PERMISSION.PLATFORM_VALIDATE_RULES) ?? false;
+  const taxScope = useTaxScope({ enabled: isAdminRoute && isTaxValidator });
+  const adminHomePath = isTaxValidator
+    ? getTaxScopeBasePath(taxScope.data ? taxScope.data.countryCode : countryCode)
+    : countryCode
+      ? adminPaths.countryHome(countryCode)
+      : adminPaths.home;
+  const canManageUsers =
+    session?.platformPermissions.has(PERMISSION.PLATFORM_MANAGE_USERS) ?? false;
   const links = isMeRoute
     ? [
         { href: mePaths.home, label: tSidebar('personalSpace'), icon: LayoutDashboard },
@@ -305,9 +360,15 @@ function AppMobileNav() {
       ]
     : isAdminRoute
       ? [
-          { href: adminPaths.home, label: t('dashboard'), icon: LayoutDashboard },
-          { href: adminPaths.users, label: t('users'), icon: Receipt },
-          { href: adminPaths.organizations, label: t('organizations'), icon: Calculator },
+          ...(session?.platformPermissions.size
+            ? [{ href: adminHomePath, label: t('dashboard'), icon: LayoutDashboard }]
+            : []),
+          ...(canManageUsers
+            ? [
+                { href: adminPaths.users, label: t('users'), icon: Receipt },
+                { href: adminPaths.organizations, label: t('organizations'), icon: Calculator },
+              ]
+            : []),
         ]
       : org
         ? [

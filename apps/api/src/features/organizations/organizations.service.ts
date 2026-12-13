@@ -1341,6 +1341,7 @@ export class OrganizationsService {
       closedReason: row.closedReason,
       taxAuthorityId: row.taxAuthorityId,
       taxCentreId: row.taxCentreId,
+      authorities: row.authorities,
       fiscalYearStartMonth: row.fiscalYearStartMonth,
       accountPlanId: row.accountPlanId,
       rowVersion: row.rowVersion,

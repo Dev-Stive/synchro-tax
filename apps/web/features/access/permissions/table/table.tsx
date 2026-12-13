@@ -51,6 +51,7 @@ import { Button } from '@workspace/ui/components/button';
 import { Checkbox } from '@workspace/ui/components/checkbox';
 
 import { Input } from '@workspace/ui/components/input';
+import { Spinner } from '@/components/common/loading';
 import {
   Sheet,
   SheetContent,
@@ -116,7 +117,6 @@ export function PermissionsTable({
   nextCursor,
   isLoading,
   onQueryChange,
-  onCreateClick,
   onUpdatePermission,
   onViewDetails,
   onEdit,
@@ -261,8 +261,6 @@ export function PermissionsTable({
         columns={columns}
         data={data}
         className={className}
-        addButtonText={onCreateClick ? t('actions.create') : undefined}
-        onAddClick={onCreateClick}
         emptyTitle={t('emptyTitle')}
         emptyDescription={t('emptyDescription')}
         searchColumn="code"
@@ -619,9 +617,14 @@ export function RolePermissionsTable({
               type="button"
               onClick={addSelectedPermissions}
               disabled={selectedToAdd.length === 0 || isSaving}
+              aria-busy={isSaving || undefined}
               className="h-10 gap-2"
             >
-              <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden />
+              {isSaving ? (
+                <Spinner size="sm" />
+              ) : (
+                <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden />
+              )}
               {isSaving ? t('saving') : t('addSelected', { count: selectedToAdd.length })}
             </Button>
           </SheetFooter>

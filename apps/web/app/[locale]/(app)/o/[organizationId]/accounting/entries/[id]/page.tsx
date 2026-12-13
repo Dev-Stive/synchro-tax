@@ -20,7 +20,7 @@ import { notFound } from 'next/navigation';
 
 import { DemoAccountingEntryDetail } from '@/components/accounting/demo-entries';
 import { demoAccountingEntries } from '@/features/accounting/accounting-entries/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DetailPage({
   params,
@@ -28,7 +28,7 @@ export default async function DetailPage({
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
   const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     const entry = demoAccountingEntries.find((item) => item.id === id);
     if (!entry) notFound();
     return <DemoAccountingEntryDetail entry={entry} organizationId={organizationId} />;

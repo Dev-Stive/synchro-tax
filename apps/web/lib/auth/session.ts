@@ -125,6 +125,7 @@ import type {
   MeControllerMyPermissionsResponse,
   MyOrganizationsControllerListResponse,
   MyOrganizationItemDto,
+  PlatformTaxScopeResponseDto,
   SessionResponseDto,
 } from '@workspace/contracts';
 
@@ -133,8 +134,7 @@ import { routing, type Locale } from '@/i18n/routing';
 import { isApiError } from '@/lib/api/errors';
 import { serverRequest } from '@/lib/api/server';
 import { COOKIE } from '@/lib/constants/config';
-import { createMockSession, isMockAuthEnabled, MOCK_SESSION_TOKEN } from '@/lib/auth/mock-auth';
-import { isPermission, type PermissionCode } from '@/lib/constants/permissions';
+import { isPermission, PERMISSION, type PermissionCode } from '@/lib/constants/permissions';
 import { adminPaths, authPaths, dashboardPaths } from '@/lib/constants/routes';
 import { currentOrganizationPath } from '@/lib/utils/organization-path';
 
@@ -243,14 +243,6 @@ function normalizeLocale(raw: string | undefined): Locale {
  */
 const _loadOrgPermissions = cache(
   async (organizationId: string, locale: Locale): Promise<Set<PermissionCode>> => {
-    if (isMockAuthEnabled()) {
-      const cookieStore = await cookies();
-      if (cookieStore.get(COOKIE.sessionName)?.value !== MOCK_SESSION_TOKEN) {
-        return new Set<PermissionCode>();
-      }
-      return new Set(createMockSession().organizationPermissions[organizationId] ?? []);
-    }
-
     try {
       const res = await serverRequest<MeControllerMyPermissionsResponse>('/v1/me/permissions', {
         query: { organizationId },
@@ -291,6 +283,11 @@ const _loadPlatformPermissions = cache(async (locale: Locale): Promise<Set<Permi
     throw err;
   }
 });
+
+/** Loads the country currently selected for the platform fiscal session. */
+const _loadPlatformTaxScope = cache((locale: Locale): Promise<PlatformTaxScopeResponseDto> =>
+  serverRequest<PlatformTaxScopeResponseDto>('/v1/me/tax-scope', { locale }),
+);
 
 /**
  * Charge les permissions effectives pour une organisation — **cached**.
@@ -371,13 +368,6 @@ const _loadCurrentSessions = cache((locale: Locale): Promise<SessionResponseDto[
  *         par `_loadOrgPermissions` (fail-closed → Set vide).
  */
 const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
-  if (isMockAuthEnabled()) {
-    const cookieStore = await cookies();
-    return cookieStore.get(COOKIE.sessionName)?.value === MOCK_SESSION_TOKEN
-      ? createMockSession()
-      : null;
-  }
-
   // ── 1. Vérifier l'identité avant les appels dépendants ──────────────
   let user: User;
   try {
@@ -450,11 +440,6 @@ const _loadSession = cache(async (locale: Locale): Promise<Session | null> => {
  * qui ne font qu'éviter de réafficher un formulaire d'authentification.
  */
 const _hasSession = cache(async (locale: Locale): Promise<boolean> => {
-  if (isMockAuthEnabled()) {
-    const cookieStore = await cookies();
-    return cookieStore.get(COOKIE.sessionName)?.value === MOCK_SESSION_TOKEN;
-  }
-
   try {
     await _loadCurrentUser(locale);
     return true;
@@ -513,17 +498,28 @@ export function hasSession(locale?: string): Promise<boolean> {
  */
 export async function getAuthenticatedHomePath(locale?: string): Promise<string | null> {
   const l = normalizeLocale(locale);
-  try {
-    await _loadCurrentUser(l);
-  } catch (error) {
-    if (isApiError(error) && [401, 403].includes(error.status)) {
+  const [userResult, permissionsResult] = await Promise.allSettled([
+    _loadCurrentUser(l),
+    _loadPlatformPermissions(l),
+  ]);
+  if (userResult.status === 'rejected') {
+    if (isApiError(userResult.reason) && [401, 403].includes(userResult.reason.status)) {
       return null;
     }
-    throw error;
+    throw userResult.reason;
   }
-
-  const platformPermissions = await _loadPlatformPermissions(l);
-  if (platformPermissions.size > 0) return adminPaths.home;
+  if (permissionsResult.status === 'rejected') throw permissionsResult.reason;
+  const platformPermissions = permissionsResult.value;
+  if (platformPermissions.size > 0) {
+    if (platformPermissions.has(PERMISSION.PLATFORM_VALIDATE_RULES)) {
+      const taxScope = await _loadPlatformTaxScope(l);
+      if (taxScope.roleCode === 'rules_validator') {
+        return taxScope.countryCode ? adminPaths.taxCountry(taxScope.countryCode) : adminPaths.tax;
+      }
+      if (taxScope.countryCode) return adminPaths.countryHome(taxScope.countryCode);
+    }
+    return adminPaths.home;
+  }
 
   const [organizationData, sessions] = await Promise.all([
     listMyOrganizations(l),
@@ -622,7 +618,9 @@ export async function requireOrganization(
   const session = await requireSession(locale);
   if (session.platformPermissions.size > 0) {
     const l = normalizeLocale(locale);
-    redirect(`/${l}${adminPaths.home}`);
+    const homePath = await getAuthenticatedHomePath(l);
+    if (!homePath) redirect(`/${l}${authPaths.login}`);
+    redirect(`/${l}${homePath}`);
   }
   const organization = session.organizations.find((o) => o.id === organizationId);
 

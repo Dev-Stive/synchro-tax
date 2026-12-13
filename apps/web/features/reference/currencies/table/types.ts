@@ -199,7 +199,6 @@ export interface CurrenciesTableProps {
   actions?: CurrencyRowActions;
 
   /** Callback du bouton « Créer » (route création). Optionnel. */
-  onCreateClick?: () => void;
 
   /** Callback au clic sur une ligne (route détail). Optionnel. */
   onRowClick?: (currency: CurrencyRow) => void;

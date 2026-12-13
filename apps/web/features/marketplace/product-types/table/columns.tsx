@@ -106,8 +106,8 @@ export function useProductTypesColumns(
       ),
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
-          <span className="bg-muted text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
-            <Icon name={row.original.iconName ?? 'tag'} size={16} />
+          <span className="bg-muted text-primary flex size-8 shrink-0 items-center justify-center rounded-md dark:bg-blue-500/25 dark:text-white">
+            <Icon name={row.original.iconName ?? row.original.code} size={16} />
           </span>
           {row.original.iconName ? (
             <code className="text-muted-foreground font-mono text-xs">{row.original.iconName}</code>
@@ -217,6 +217,11 @@ export function useProductTypesColumns(
                 label: t('actions.viewDetails'),
                 icon: <HugeiconsIcon icon={EyeIcon} className="size-4" aria-hidden />,
                 onClick: (productType) => actions.onViewDetails(productType.code),
+              },
+              {
+                label: productTypeT('detail.manageAttributes'),
+                icon: <HugeiconsIcon icon={Tag01Icon} className="size-4" aria-hidden />,
+                onClick: (productType) => actions.onManageAttributes(productType.code),
               },
             ],
           }}

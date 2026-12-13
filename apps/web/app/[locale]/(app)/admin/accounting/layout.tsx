@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 
-import { ResourceOverlay } from '@/components/layout/resource-overlay';
-import { accountingRegistry } from '@/features/accounting/overlay/registry';
+import { PlatformAccountingResourceOverlay } from '@/features/accounting/overlay/resource-overlays';
 import { adminPaths } from '@/lib/constants/routes';
 
 export default function AccountingLayout({ children }: { children: ReactNode }) {
@@ -9,11 +8,7 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
     <>
       {children}
       <Suspense fallback={null}>
-        <ResourceOverlay
-          registry={accountingRegistry}
-          basePath={adminPaths.accounting}
-          strictResourceMatch
-        />
+        <PlatformAccountingResourceOverlay basePath={adminPaths.accounting} />
       </Suspense>
     </>
   );

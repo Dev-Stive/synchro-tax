@@ -154,10 +154,12 @@ export function DataTable<TData, TValue>({
   const t = useTranslations('tables');
   const resolvedSearchPlaceholder = searchPlaceholder ?? t('searchPlaceholder');
   const resolvedAddButtonText = addButtonText ?? t('add');
-  const [localData, setLocalData] = React.useState(data);
+  const [localDataState, setLocalDataState] = React.useState(() => ({
+    source: data,
+    rows: data,
+  }));
+  const resolvedData = localDataState.source === data ? localDataState.rows : data;
   const isMobile = useIsMobile();
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  React.useEffect(() => setLocalData(data), [data]);
 
   const enhancedColumns = React.useMemo(() => {
     let enhanced: ColumnDef<TData, TValue>[] = [...columns];
@@ -250,7 +252,7 @@ export function DataTable<TData, TValue>({
   );
 
   const { table, pageSizeOptions: psOptions } = useDataTable({
-    data: localData,
+    data: resolvedData,
     columns: enhancedColumns,
     enableRowSelection,
     rowSelection,
@@ -268,8 +270,8 @@ export function DataTable<TData, TValue>({
   // 2. Mémoïsation des IDs pour éviter les re-calculs qui font ramer dnd-kit
 
   const dataIds = React.useMemo<UniqueIdentifier[]>(
-    () => localData.map((item, index) => String(item[dragIdKey] ?? index)),
-    [localData, dragIdKey],
+    () => resolvedData.map((item, index) => String(item[dragIdKey] ?? index)),
+    [resolvedData, dragIdKey],
   );
 
   // 3. Capteurs optimisés
@@ -287,8 +289,8 @@ export function DataTable<TData, TValue>({
       const oldIndex = dataIds.indexOf(String(active.id));
       const newIndex = dataIds.indexOf(String(over.id));
       if (oldIndex < 0 || newIndex < 0) return;
-      const newData = arrayMove(localData, oldIndex, newIndex);
-      setLocalData(newData);
+      const newData = arrayMove(resolvedData, oldIndex, newIndex);
+      setLocalDataState({ source: data, rows: newData });
       onReorder?.(newData);
     }
   }
@@ -397,8 +399,8 @@ export function DataTable<TData, TValue>({
             emptyDescription={emptyDescription}
             emptyMessage={emptyMessage}
             emptyTitle={emptyTitle}
-            onCreateNew={onCreateNew ?? onAddClick}
-            createButtonText={createButtonText ?? (onAddClick ? resolvedAddButtonText : undefined)}
+            onCreateNew={onCreateNew}
+            createButtonText={createButtonText}
             EmptyActionIcon={EmptyActionIcon}
             resetButtonText={resetButtonText}
             onResetFilters={handleResetFilters}

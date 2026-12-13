@@ -16,7 +16,7 @@
  *   - `next-intl` pour les traductions;
  *   - les hooks de lecture et de suppression des langues;
  *   - les composants communs `ConfirmDialog`, `ErrorState` et
- *     `RouteLoadingState`.
+ *     `LoadingState`.
  *
  * Utilisé par : `features/reference/overlay/registry.tsx`.
  */
@@ -26,7 +26,6 @@ import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
-import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
 
@@ -37,7 +36,8 @@ import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { ImageLightbox } from '@/components/common/image-lightbox';
 import { Can } from '@/components/common/permission-gate';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
+import { ResolvedLogo } from '@/components/common/resolved-logo';
 import { StatusBadge } from '@/components/common/status-badge';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
 import { useDeleteLocale, useLocale } from '@/features/reference/hooks';
@@ -61,7 +61,7 @@ export function LocalesDetails({ id, onClose, onEdit }: ResourceDetailsProps) {
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}
@@ -96,21 +96,13 @@ export function LocalesDetails({ id, onClose, onEdit }: ResourceDetailsProps) {
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-6">
       <header className="bg-muted/30 rounded-xs flex items-center gap-4 p-4">
-        <ImageLightbox
-          src={locale.logoUrl}
-          alt={locale.name}
-          className="size-14 shrink-0 rounded-full"
-        >
-          <Avatar className="size-14 rounded-full">
-            <AvatarImage
-              src={locale.logoUrl ?? undefined}
-              alt={locale.name}
-              className="rounded-full object-cover"
-            />
-            <AvatarFallback className="rounded-full text-sm font-semibold">
-              {locale.code.toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+        <ImageLightbox src={locale.logoUrl} alt={locale.name} className="size-14 shrink-0">
+          <ResolvedLogo
+            src={locale.logoUrl}
+            alt={locale.name}
+            className="size-14"
+            fallback={<span className="text-sm font-semibold">{locale.code.toUpperCase()}</span>}
+          />
         </ImageLightbox>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold">{locale.name}</h2>

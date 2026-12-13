@@ -26,7 +26,6 @@ import {
   DrawerClose,
 } from '@workspace/ui/components/drawer';
 import { ScrollArea } from '@workspace/ui/components/scroll-area';
-import { Separator } from '@workspace/ui/components/separator';
 import { DataTableFacetedFilter } from './data-table-faceted-filter';
 import { DataTableViewOptions } from './data-table-view-options';
 import type { DataTableToolbarProps } from './types';
@@ -77,6 +76,9 @@ export function DataTableToolbar<TData>({
     if (!disableLocalFilters || !externalFilters) return 0;
     return Object.values(externalFilters).filter((arr) => arr.length > 0).length;
   }, [disableLocalFilters, externalFilters]);
+  const hasFacetedFilters = facetedFilters.some(
+    (filter) => filter.options.length > 0 || filter.isLoading,
+  );
 
   const activeFiltersCount = disableLocalFilters
     ? externalActiveCount
@@ -135,27 +137,22 @@ export function DataTableToolbar<TData>({
     }
   };
 
-  const FacetedFilters = (
-    <div className={isMobile ? 'flex w-max min-w-full gap-2' : 'flex flex-wrap gap-2'}>
-      {facetedFilters.map((filter) => (
-        <DataTableFacetedFilter
-          key={filter.columnId}
-          column={disableLocalFilters ? undefined : table.getColumn(filter.columnId)}
-          title={filter.title}
-          options={filter.options}
-          singleSelect={filter.singleSelect}
-          onFacetChange={
-            disableLocalFilters
-              ? (values) => handleFilterChange(filter.columnId, values)
-              : undefined
-          }
-          selectedValues={
-            disableLocalFilters ? (externalFilters?.[filter.columnId] ?? []) : undefined
-          }
-        />
-      ))}
-    </div>
-  );
+  const facetedFilterItems = facetedFilters.map((filter) => (
+    <DataTableFacetedFilter
+      key={filter.columnId}
+      column={disableLocalFilters ? undefined : table.getColumn(filter.columnId)}
+      title={filter.title}
+      options={filter.options}
+      singleSelect={filter.singleSelect}
+      isLoading={filter.isLoading}
+      onFacetChange={
+        disableLocalFilters ? (values) => handleFilterChange(filter.columnId, values) : undefined
+      }
+      selectedValues={disableLocalFilters ? (externalFilters?.[filter.columnId] ?? []) : undefined}
+    />
+  ));
+  const FacetedFilters = <div className="flex flex-wrap gap-2">{facetedFilterItems}</div>;
+  const DrawerFacetedFilters = <div className="flex flex-col gap-2">{facetedFilterItems}</div>;
 
   const resetFilters = () => {
     if (onResetFilters) {
@@ -197,6 +194,27 @@ export function DataTableToolbar<TData>({
   );
 
   const ViewOptions = <DataTableViewOptions table={table} />;
+  const FilterOptionsButton = hasFacetedFilters && (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-9 shrink-0 gap-1.5"
+      onClick={() => setDrawerOpen(true)}
+    >
+      <HugeiconsIcon
+        icon={SlidersHorizontalIcon}
+        className="text-primary size-4"
+        aria-hidden="true"
+      />
+      <span>{t('filterOptions')}</span>
+      {activeFiltersCount > 0 && (
+        <Badge className="bg-primary/10 text-primary h-5 border-0 px-1.5 text-xs">
+          {activeFiltersCount}
+        </Badge>
+      )}
+    </Button>
+  );
 
   const AddButton = onAddClick && (
     <Button type="button" size="sm" className="h-9 shrink-0 gap-1.5 shadow-sm" onClick={onAddClick}>
@@ -215,16 +233,16 @@ export function DataTableToolbar<TData>({
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               {ViewOptions}
               {AddButton}
+              {extraActions}
             </div>
           </div>
         )}
-        {(facetedFilters.length > 0 || ResetButton || extraActions) && (
+        {(hasFacetedFilters || ResetButton) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {FacetedFilters}
               {ResetButton}
             </div>
-            {extraActions}
           </div>
         )}
       </div>
@@ -237,40 +255,12 @@ export function DataTableToolbar<TData>({
     <>
       <div className="flex flex-col gap-3">
         {showSearch && <div className="flex w-full items-center gap-2">{SearchInput}</div>}
-        {(facetedFilters.length > 0 || ResetButton) && (
-          <div className="relative -mx-4">
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-1">
-              {FacetedFilters}
-              {ResetButton}
-            </div>
-            <div
-              aria-hidden="true"
-              className="from-background bg-linear-to-l pointer-events-none absolute inset-y-0 right-0 w-4 to-transparent sm:hidden"
-            />
-          </div>
-        )}
         <div className="flex w-full items-center gap-2">
           {ViewOptions}
+          {FilterOptionsButton}
+          {!hasFacetedFilters && ResetButton}
+          {!hasFacetedFilters && extraActions}
           {AddButton}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 shrink-0 gap-1.5"
-            onClick={() => setDrawerOpen(true)}
-          >
-            <HugeiconsIcon
-              icon={SlidersHorizontalIcon}
-              className="text-primary size-4"
-              aria-hidden="true"
-            />
-            <span>{t('filterOptions')}</span>
-            {activeFiltersCount > 0 && (
-              <Badge className="bg-primary/10 text-primary h-5 border-0 px-1.5 text-xs">
-                {activeFiltersCount}
-              </Badge>
-            )}
-          </Button>
         </div>
       </div>
 
@@ -290,17 +280,16 @@ export function DataTableToolbar<TData>({
 
           <ScrollArea className="flex-1 overflow-y-auto px-6 pb-6">
             <div className="space-y-6">
-              {/* Actions additionnelles */}
-              {extraActions && (
-                <>
-                  <Separator />
-                  <div>
-                    <p className="text-muted-foreground mb-3 text-xs font-semibold uppercase tracking-wider">
-                      Actions
+              {hasFacetedFilters && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+                      {t('filterOptions')}
                     </p>
-                    <div className="flex flex-wrap gap-2">{extraActions}</div>
+                    {ResetButton}
                   </div>
-                </>
+                  {DrawerFacetedFilters}
+                </section>
               )}
             </div>
           </ScrollArea>

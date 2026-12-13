@@ -188,7 +188,9 @@ export function FormField({
 
   const control = (
     <div className="min-w-0 space-y-2">
-      <div aria-describedby={describedBy}>{children}</div>
+      <div data-slot="field-control" aria-describedby={describedBy}>
+        {children}
+      </div>
       {hasDescription && !error && (
         <FieldDescription id={`${id}-description`}>{description}</FieldDescription>
       )}

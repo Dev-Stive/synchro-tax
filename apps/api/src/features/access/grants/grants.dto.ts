@@ -73,6 +73,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Max,
   MaxLength,
   Min,
@@ -186,6 +187,16 @@ export const CreatePlatformRoleAssignmentSchema = z
      */
     roleId: z.uuid(),
     /**
+     * Pays fiscal fixe de l'affectation. `null` désigne un validateur
+     * supranational; seuls les rôles disposant de `platform.validate_rules`
+     * peuvent porter un pays.
+     */
+    taxScopeCountryCode: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .nullable()
+      .optional(),
+    /**
      * Motif de l'attribution (5–500 chars, persisté en base).
      * Copié dans `audit_events.reason` par le service.
      */
@@ -294,6 +305,16 @@ export class PlatformRoleAssignmentResponse {
     format: 'uuid',
   })
   roleId!: string;
+
+  /** Pays fiscal fixe de l'affectation; `null` signifie supranational. */
+  @ApiPropertyOptional({
+    description:
+      'Pays fiscal fixe de l’affectation; `null` signifie supranational.',
+    type: String,
+    nullable: true,
+    example: 'CM',
+  })
+  taxScopeCountryCode!: string | null;
 
   /**
    * Motif de l'attribution (persisté en base). Distinct du motif de
@@ -471,6 +492,25 @@ export class CreatePlatformRoleAssignmentRequest {
   })
   @IsUUID()
   roleId!: string;
+
+  /**
+   * Portée fiscale fixe de l'affectation. `null` autorise le validateur à
+   * travailler sur tous les pays; renseignée, elle impose un pays unique.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Pays ISO alpha-2 fixe du validateur fiscal. `null` signifie tous les ' +
+      'pays; un code limite l’affectation à ce pays.',
+    type: String,
+    nullable: true,
+    minLength: 2,
+    maxLength: 2,
+    example: 'CM',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(2, 2)
+  taxScopeCountryCode?: string | null;
 
   /**
    * Motif de l'attribution (5–500 chars, persisté en base + copié

@@ -154,8 +154,16 @@ interface Harness {
       createSystem: ReturnType<typeof vi.fn>;
     };
     consents: { recordCurrentConsents: ReturnType<typeof vi.fn> };
-    sessions: { createForUser: ReturnType<typeof vi.fn> };
+    sessions: {
+      createForUser: ReturnType<typeof vi.fn>;
+      countActiveForUser: ReturnType<typeof vi.fn>;
+    };
     devices: { ensureForLogin: ReturnType<typeof vi.fn> };
+    authEmail: {
+      send: ReturnType<typeof vi.fn>;
+      sendNewDeviceNotification: ReturnType<typeof vi.fn>;
+      commonText: ReturnType<typeof vi.fn>;
+    };
     welcomeEmails: { enqueueAsSystem: ReturnType<typeof vi.fn> };
     orgs: { findBySlug: ReturnType<typeof vi.fn> };
     memberships: { findByOrgAndUser: ReturnType<typeof vi.fn> };
@@ -219,12 +227,18 @@ function createHarness(): Harness {
         token: 'guc_abc',
         session: makeSessionDto(),
       }),
+      countActiveForUser: vi.fn(),
     },
     devices: {
       ensureForLogin: vi.fn().mockResolvedValue({
         deviceId: null,
         isNew: false,
       }),
+    },
+    authEmail: {
+      send: vi.fn(),
+      sendNewDeviceNotification: vi.fn().mockResolvedValue(true),
+      commonText: vi.fn(() => 'inconnu'),
     },
     welcomeEmails: { enqueueAsSystem: vi.fn().mockResolvedValue(true) },
     orgs: { findBySlug: vi.fn() },
@@ -250,7 +264,7 @@ function createHarness(): Harness {
     mocks.providers.google as never,
     mocks.providers.facebook as never,
     mocks.providers.apple as never,
-    { send: vi.fn(), commonText: vi.fn(() => 'inconnu') } as never,
+    mocks.authEmail as never,
     mocks.devices as never,
     mocks.welcomeEmails as never,
   );
@@ -554,6 +568,40 @@ describe('OAuthCallbackUseCase', () => {
         .calls[0] as [TenantContext, { userId: string }];
       expect(sessionCtx.userId).toBe(USER_ID);
       expect(sessionInput.userId).toBe(USER_ID);
+    });
+
+    it('ne bloque pas le callback sur la notification de nouvel appareil', async () => {
+      h.mocks.devices.ensureForLogin.mockResolvedValue({
+        deviceId: 'device-uuid',
+        isNew: true,
+      });
+
+      let resolveSessionCount!: (count: number) => void;
+      h.mocks.sessions.countActiveForUser.mockReturnValue(
+        new Promise<number>((resolve) => {
+          resolveSessionCount = resolve;
+        }),
+      );
+
+      const result = await h.useCase.execute(
+        ANON_CTX,
+        'google',
+        { code: 'code', state: 'state' },
+        HTTP,
+      );
+
+      expect(result.kind).toBe('session');
+      expect(h.mocks.sessions.countActiveForUser).toHaveBeenCalledOnce();
+      expect(
+        h.mocks.authEmail.sendNewDeviceNotification,
+      ).not.toHaveBeenCalled();
+
+      resolveSessionCount(1);
+      await vi.waitFor(() => {
+        expect(
+          h.mocks.authEmail.sendNewDeviceNotification,
+        ).toHaveBeenCalledOnce();
+      });
     });
 
     it('user actif + orgSlug → org context inclus', async () => {

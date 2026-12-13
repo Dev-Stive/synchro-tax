@@ -5,8 +5,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Link, useRouter } from '@/i18n/navigation';
 import { authApi } from '@/features/auth/api/api';
-import { SESSION_REFRESH_LOCK_NAME } from '@/features/auth/hooks/auth/use-refresh';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import {
+  broadcastSessionDead,
+  broadcastSessionRefreshed,
+  SESSION_REFRESH_LOCK_NAME,
+} from '@/features/auth/hooks/auth/use-refresh';
+import { LoadingState } from '@/components/layout/loading-state';
 import { isApiError } from '@/lib/api/errors';
 import { authPaths } from '@/lib/constants/routes';
 import { routing, type Locale } from '@/i18n/routing';
@@ -65,17 +69,31 @@ export function SessionRecoveryFlow() {
       const locks = (typeof navigator !== 'undefined' ? navigator : null) as
         (Navigator & { locks?: LockManager }) | null;
       if (locks?.locks) {
-        await locks.locks.request(SESSION_REFRESH_LOCK_NAME, () => authApi.refresh());
+        let refreshed = false;
+        await locks.locks.request(
+          SESSION_REFRESH_LOCK_NAME,
+          { ifAvailable: true },
+          async (lock) => {
+            if (!lock) return;
+            await authApi.refresh();
+            refreshed = true;
+          },
+        );
+        if (!refreshed) {
+          await locks.locks.request(SESSION_REFRESH_LOCK_NAME, () => undefined);
+        } else {
+          broadcastSessionRefreshed();
+        }
       } else {
         await authApi.refresh();
+        broadcastSessionRefreshed();
       }
       router.replace('/');
     } catch (error) {
-      if (isApiError(error)) {
-        if (error.status >= 400 && error.status < 500) {
-          router.replace(authPaths.login);
-          return;
-        }
+      if (isApiError(error) && error.status === 401) {
+        broadcastSessionDead();
+        router.replace(authPaths.login);
+        return;
       }
 
       setUnavailable(true);
@@ -95,7 +113,7 @@ export function SessionRecoveryFlow() {
   }, [attemptRecovery, unavailable]);
 
   if (!unavailable) {
-    return <RouteLoadingState className="flex-1" />;
+    return <LoadingState className="flex-1" />;
   }
 
   return (

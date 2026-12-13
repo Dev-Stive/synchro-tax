@@ -185,5 +185,8 @@ export function deriveAuditAction(
     PUT: 'update',
     DELETE: 'delete',
   };
-  return `${feature}.${methodMap[req.method] ?? 'mutate'}`;
+  const action = methodMap[req.method] ?? 'mutate';
+  return segments[1] === 'platform'
+    ? `platform.${segments[2] ?? 'root'}.${action}`
+    : `${feature}.${action}`;
 }

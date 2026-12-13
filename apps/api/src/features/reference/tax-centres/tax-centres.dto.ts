@@ -25,8 +25,8 @@
  * ⚠️ **`authority_id` est immuable** — un centre appartient à une
  *    administration donnée. Changer l'administration d'un centre
  *    existant casserait la sémantique de
- *    `organizations.tax_centre_id` (composite FK vers
- *    `(tax_centre_id, tax_authority_id)`). Exclu de
+ *    `organization_authorities.centre_id` (composite FK vers
+ *    `(centre_id, authority_id)`). Exclu de
  *    `UpdateTaxCentreSchema`.
  *
  * ⚠️ **`code` est immuable** — stable technical code, référencé par
@@ -47,7 +47,7 @@
  *
  * ⚠️ **DELETE = hard DELETE** — la contrainte FK `ON DELETE NO ACTION`
  *    bloque la suppression si le centre est référencé par une
- *    organisation (`organizations.tax_centre_id`). Pour "retirer" un
+ *    rattachement d'organisation (`organization_authorities.centre_id`). Pour "retirer" un
  *    centre d'usage, préférer `PATCH { isActive: false }`
  *    (soft-disable). Le contrôleur traduit les erreurs FK en **409
  *    Conflict** via le filtre global.
@@ -62,7 +62,8 @@
  *
  * Ressources DB touchées : AUCUNE (ce fichier ne fait pas de SQL).
  *
- * Migrations d'origine : `0004_reference_data` (table vide, D-007)
+ * Migrations d'origine : `0004_reference_data` (table vide, D-007),
+ * `0057_organization_authorites`
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -175,7 +176,7 @@ export type FindTaxCentresByAuthorityQuery = z.infer<
  */
 export const CreateTaxCentreSchema = z
   .object({
-    authorityId: z.string().uuid('UUID d’administration fiscale requis'),
+    authorityId: z.uuid('UUID d’administration fiscale requis'),
     code: z
       .string()
       .regex(
@@ -197,7 +198,7 @@ export type CreateTaxCentreDto = z.infer<typeof CreateTaxCentreSchema>;
  * (`PATCH /reference/tax-centres/:id`).
  *
  * ⚠️ **`authorityId` est EXCLU** — immuable (sémantique FK composite
- *    `organizations.tax_centre_id`).
+ *    `organization_authorities.centre_id`).
  *
  * ⚠️ **`code` est EXCLU** — stable technical code, référencé par la
  *    convention `(authorityId, code)` et les seed scripts.

@@ -5,7 +5,7 @@ import { Check, Circle, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 export type OrganizationCreationStage =
-  'preparing' | 'creating' | 'marketplace' | 'session' | 'complete';
+  'preparing' | 'creating' | 'ledger' | 'marketplace' | 'session' | 'complete';
 
 const PROGRESS_STEPS = [
   {
@@ -24,6 +24,11 @@ const PROGRESS_STEPS = [
     descriptionKey: 'progress.steps.session.description',
   },
   {
+    id: 'ledger',
+    titleKey: 'progress.steps.ledger.title',
+    descriptionKey: 'progress.steps.ledger.description',
+  },
+  {
     id: 'marketplace',
     titleKey: 'progress.steps.marketplace.title',
     descriptionKey: 'progress.steps.marketplace.description',
@@ -35,30 +40,36 @@ const PROGRESS_STEPS = [
   },
 ] as const;
 
-const STAGE_INDEX: Record<OrganizationCreationStage, number> = {
-  preparing: 0,
-  creating: 1,
-  session: 2,
-  marketplace: 3,
-  complete: 4,
+const STAGE_STEP_ID: Record<Exclude<OrganizationCreationStage, 'complete'>, string> = {
+  preparing: 'request',
+  creating: 'server',
+  session: 'session',
+  ledger: 'ledger',
+  marketplace: 'marketplace',
 };
 
 interface OrganizationCreationProgressProps {
   stage: OrganizationCreationStage;
   isExiting: boolean;
   marketplaceEnabled: boolean;
+  ledgerEnabled: boolean;
 }
 
 export function OrganizationCreationProgress({
   stage,
   isExiting,
   marketplaceEnabled,
+  ledgerEnabled,
 }: OrganizationCreationProgressProps) {
   const t = useTranslations('organizations.onboarding');
-  const steps = marketplaceEnabled
-    ? PROGRESS_STEPS
-    : PROGRESS_STEPS.filter((step) => step.id !== 'marketplace');
-  const activeIndex = stage === 'complete' ? steps.length - 1 : STAGE_INDEX[stage];
+  const steps = PROGRESS_STEPS.filter(
+    (step) =>
+      (marketplaceEnabled || step.id !== 'marketplace') && (ledgerEnabled || step.id !== 'ledger'),
+  );
+  const activeIndex =
+    stage === 'complete'
+      ? steps.length - 1
+      : steps.findIndex((step) => step.id === STAGE_STEP_ID[stage]);
   const isComplete = stage === 'complete';
 
   return (
@@ -73,7 +84,7 @@ export function OrganizationCreationProgress({
           : { opacity: 1, y: 0, height: 'auto' }
       }
       transition={{ duration: 0.24, ease: 'easeOut' }}
-      className="w-full max-w-xl overflow-hidden p-5"
+      className="border-border bg-background w-full max-w-xl overflow-hidden rounded-sm border p-5"
     >
       <div className="mb-7 flex items-start justify-between gap-4">
         <div className="space-y-1">
@@ -90,7 +101,12 @@ export function OrganizationCreationProgress({
           const isCurrent = index === activeIndex && !isComplete;
 
           return (
-            <li key={step.id} className="relative flex gap-4 pb-6 last:pb-0">
+            <li
+              key={step.id}
+              aria-current={isCurrent ? 'step' : undefined}
+              aria-label={t('progress.stepOf', { current: index + 1, total: steps.length })}
+              className="relative flex gap-4 pb-6 last:pb-0"
+            >
               {index < steps.length - 1 && (
                 <span
                   aria-hidden

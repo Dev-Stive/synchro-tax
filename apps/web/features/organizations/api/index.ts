@@ -110,6 +110,13 @@ import type {
   OrganizationIdentifiersControllerUpdateResponse,
   OrganizationIdentifiersControllerVerifyBody,
   OrganizationIdentifiersControllerVerifyResponse,
+  OrganizationAuthoritiesControllerCreateBody,
+  OrganizationAuthoritiesControllerCreateResponse,
+  OrganizationAuthoritiesControllerDeregisterResponse,
+  OrganizationAuthoritiesControllerFindByIdResponse,
+  OrganizationAuthoritiesControllerListResponse,
+  OrganizationAuthoritiesControllerUpdateBody,
+  OrganizationAuthoritiesControllerUpdateResponse,
   OrganizationMembershipsControllerListQuery,
   OrganizationMembershipsControllerListResponse,
   OrganizationMembershipsControllerFindByIdResponse,
@@ -192,6 +199,12 @@ const ORGANIZATIONS_BACKEND = {
   /** Collection append-only des vérifications d'une organisation. */
   verifications: (organizationId: string) =>
     `/v1/organizations/${encodeURIComponent(organizationId)}/verifications`,
+  /** Collection des administrations liées à une organisation. */
+  authorities: (organizationId: string) =>
+    `/v1/organizations/${encodeURIComponent(organizationId)}/authorities`,
+  /** Rattachement administratif précis de l'organisation propriétaire. */
+  authority: (organizationId: string, organizationAuthorityId: string) =>
+    `/v1/organizations/${encodeURIComponent(organizationId)}/authorities/${encodeURIComponent(organizationAuthorityId)}`,
   /**
    * `GET /v1/organizations/:organizationId/verifications/:verificationId` —
    * détail d'une vérification de l'organisation courante.
@@ -635,6 +648,84 @@ export function verifyIdentifier(
   return http.post<OrganizationIdentifiersControllerVerifyResponse>(
     `${ORGANIZATIONS_BACKEND.identifier(organizationId, identifierId)}/verify`,
     body,
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// RATTACHEMENTS ADMINISTRATIFS
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * `GET /v1/organizations/:organizationId/authorities` — liste les
+ * rattachements administratifs actifs et historiques de l'organisation.
+ *
+ * La réponse inclut les références d'administration et de centre, les
+ * identifiants associés ainsi que les périodes d'affectation de régime.
+ *
+ * @param organizationId UUID de l'organisation propriétaire.
+ * @returns Liste des rattachements triée par priorité par le service.
+ * @throws `ApiError` — 401 session absente; 403 permission
+ *   `organization.read` absente; 404 organisation hors périmètre.
+ */
+export function listAuthorities(
+  organizationId: string,
+): Promise<OrganizationAuthoritiesControllerListResponse> {
+  return http.get<OrganizationAuthoritiesControllerListResponse>(
+    ORGANIZATIONS_BACKEND.authorities(organizationId),
+  );
+}
+
+/**
+ * `GET /v1/organizations/:organizationId/authorities/:id` — lit un
+ * rattachement dans le périmètre de son organisation propriétaire.
+ *
+ * @param organizationId UUID de l'organisation propriétaire.
+ * @param organizationAuthorityId UUID du rattachement, différent de l'UUID
+ *   de l'administration de référence.
+ * @returns Fiche avec administration, centre, identifiants et historique
+ *   des régimes.
+ * @throws `ApiError` — 401 session absente; 403 permission
+ *   `organization.read` absente; 404 rattachement absent ou hors périmètre.
+ */
+export function findAuthority(
+  organizationId: string,
+  organizationAuthorityId: string,
+): Promise<OrganizationAuthoritiesControllerFindByIdResponse> {
+  return http.get<OrganizationAuthoritiesControllerFindByIdResponse>(
+    ORGANIZATIONS_BACKEND.authority(organizationId, organizationAuthorityId),
+  );
+}
+
+/** Crée un rattachement avec ses identifiants et régimes initiaux atomiquement. */
+export function createAuthority(
+  organizationId: string,
+  body: OrganizationAuthoritiesControllerCreateBody,
+): Promise<OrganizationAuthoritiesControllerCreateResponse> {
+  return http.post<OrganizationAuthoritiesControllerCreateResponse>(
+    ORGANIZATIONS_BACKEND.authorities(organizationId),
+    body,
+  );
+}
+
+/** Modifie le centre, le statut ou la priorité d'un rattachement. */
+export function updateAuthority(
+  organizationId: string,
+  organizationAuthorityId: string,
+  body: OrganizationAuthoritiesControllerUpdateBody,
+): Promise<OrganizationAuthoritiesControllerUpdateResponse> {
+  return http.patch<OrganizationAuthoritiesControllerUpdateResponse>(
+    ORGANIZATIONS_BACKEND.authority(organizationId, organizationAuthorityId),
+    body,
+  );
+}
+
+/** Radie logiquement un rattachement et préserve son historique. */
+export function deregisterAuthority(
+  organizationId: string,
+  organizationAuthorityId: string,
+): Promise<OrganizationAuthoritiesControllerDeregisterResponse> {
+  return http.delete<OrganizationAuthoritiesControllerDeregisterResponse>(
+    ORGANIZATIONS_BACKEND.authority(organizationId, organizationAuthorityId),
   );
 }
 

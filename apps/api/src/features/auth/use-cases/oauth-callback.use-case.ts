@@ -577,7 +577,7 @@ export class OAuthCallbackUseCase {
       organizationId: null, // pas de contexte org forcé — l'org est informative
       ttlSeconds,
     });
-    await this.notifyNewDevice(user, device.isNew, sessionCtx, http);
+    void this.notifyNewDevice(user, device.isNew, sessionCtx, http);
 
     // ── 5. Contexte org (optionnel) — si state.orgSlug présent ────────
     const orgContext = await this.resolveOrgContext(ctx, orgSlug);
@@ -698,7 +698,7 @@ export class OAuthCallbackUseCase {
       organizationId: null,
       ttlSeconds,
     });
-    await this.notifyNewDevice(newUser, device.isNew, userCtx, http);
+    void this.notifyNewDevice(newUser, device.isNew, userCtx, http);
 
     if (newUser.email && newUser.emailVerifiedAt) {
       await this.enqueueWelcomeEmail(newUser.id);

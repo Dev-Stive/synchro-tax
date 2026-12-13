@@ -371,6 +371,7 @@ export class PlatformRoleAssignmentsService {
       id: row.id,
       userId: row.userId,
       roleId: row.roleId,
+      taxScopeCountryCode: row.taxScopeCountryCode,
       reason: row.reason,
       grantedBy: row.grantedBy,
       grantedAt: row.grantedAt.toISOString(),

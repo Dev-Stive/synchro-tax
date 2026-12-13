@@ -2,13 +2,11 @@
  * Rôle : Dépôt SQL de la table `organization_identifiers`. Seul point
  * d'accès SQL à la table depuis l'API.
  *
- * ⚠️ **Table org-scoped** — RLS filtre par
- *    `organization_id = ANY(app_organization_ids())`.
+ * ⚠️ **Table org-scoped** — chaque identifiant rejoint son
+ *    `organization_authority_id`; RLS résout l'organisation par cette relation.
  *
- * ⚠️ **Unicité `(organization_id, scheme_code)`** — un seul
- *    identifiant par schéma et par org. Contrainte
- *    `organization_identifiers_organization_id_scheme_code_key`
- *    (0003) → 23505 → 409.
+ * ⚠️ **Unicité `(organization_authority_id, scheme_code)`** — un seul
+ *    identifiant par schéma et rattachement d'autorité.
  *
  * ⚠️ **`is_primary` unique par org** — index
  *    `organization_identifiers_primary_key` UNIQUE WHERE is_primary
@@ -27,7 +25,8 @@
  *
  * Ressources DB touchées : `organization_identifiers`.
  *
- * Migrations d'origine : `0003_organizations_access`
+ * Migrations d'origine : `0003_organizations_access`,
+ * `0057_organization_authorites`
  */
 
 import { Injectable } from '@nestjs/common';
@@ -66,16 +65,16 @@ export interface OrganizationIdentifiersRow {
 
 /** Colonnes sélectionnées par les SELECT du dépôt. */
 const SELECT_COLUMNS = `
-  id,
-  organization_id       AS "organizationId",
-  scheme_code           AS "schemeCode",
-  value,
-  verification_result::text AS "verificationResult",
-  verification_source::text AS "verificationSource",
-  verified_at           AS "verifiedAt",
-  is_primary            AS "isPrimary",
-  active,
-  created_at            AS "createdAt"
+  oi.id,
+  oa.organization_id AS "organizationId",
+  oi.scheme_code AS "schemeCode",
+  oi.value,
+  oi.verification_result::text AS "verificationResult",
+  oi.verification_source::text AS "verificationSource",
+  oi.verified_at AS "verifiedAt",
+  oi.is_primary AS "isPrimary",
+  oi.active,
+  oi.created_at AS "createdAt"
 `;
 
 @Injectable()
@@ -97,7 +96,11 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
   ): Promise<OrganizationIdentifiersRow | null> {
     return this.queryOne<OrganizationIdentifiersRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS} FROM organization_identifiers WHERE id = $1`,
+      `SELECT ${SELECT_COLUMNS}
+         FROM organization_identifiers oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id
+        WHERE oi.id = $1`,
       [id],
     );
   }
@@ -120,19 +123,12 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
       OrganizationIdentifiersRow & { organizationName: string }
     >(
       ctx,
-      `SELECT oi.id,
-              oi.organization_id AS "organizationId",
-              oi.scheme_code AS "schemeCode",
-              oi.value,
-              oi.verification_result::text AS "verificationResult",
-              oi.verification_source::text AS "verificationSource",
-              oi.verified_at AS "verifiedAt",
-              oi.is_primary AS "isPrimary",
-              oi.active,
-              oi.created_at AS "createdAt",
+      `SELECT ${SELECT_COLUMNS},
               COALESCE(NULLIF(o.trade_name, ''), o.legal_name) AS "organizationName"
          FROM organization_identifiers oi
-         JOIN organizations o ON o.id = oi.organization_id
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id
+         JOIN organizations o ON o.id = oa.organization_id
         WHERE oi.id = $1`,
       [id],
     );
@@ -149,9 +145,11 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     return this.queryOne<OrganizationIdentifiersRow>(
       ctx,
       `SELECT ${SELECT_COLUMNS}
-         FROM organization_identifiers
-        WHERE organization_id = $1
-          AND scheme_code = $2`,
+         FROM organization_identifiers oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id
+        WHERE oa.organization_id = $1
+          AND oi.scheme_code = $2`,
       [organizationId, schemeCode],
     );
   }
@@ -167,7 +165,7 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     rows: OrganizationIdentifiersRow[];
     nextCursor: string | null;
   }> {
-    const where: string[] = ['organization_id = $1'];
+    const where: string[] = ['oa.organization_id = $1'];
     const params: unknown[] = [organizationId];
     const addParam = (value: unknown): string => {
       params.push(value);
@@ -175,19 +173,24 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     };
 
     if (query.activeOnly) {
-      where.push('active = TRUE');
+      where.push('oi.active = TRUE');
     }
     if (query.schemeCode) {
-      where.push(`scheme_code = ${addParam(query.schemeCode)}`);
+      where.push(`oi.scheme_code = ${addParam(query.schemeCode)}`);
     }
     if (query.result) {
       where.push(
-        `verification_result = ${addParam(query.result)}::verification_result`,
+        `oi.verification_result = ${addParam(query.result)}::verification_result`,
       );
     }
     const cursorClause = buildCursorClause(query.cursor, params.length + 1);
     if (cursorClause) {
-      where.push(cursorClause.where);
+      where.push(
+        cursorClause.where.replace(
+          '(created_at, id)',
+          '(oi.created_at, oi.id)',
+        ),
+      );
       params.push(...cursorClause.params);
     }
 
@@ -196,9 +199,11 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     const rows = await this.query<OrganizationIdentifiersRow>(
       ctx,
       `SELECT ${SELECT_COLUMNS}
-         FROM organization_identifiers
+         FROM organization_identifiers oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id
         WHERE ${where.join(' AND ')}
-        ORDER BY created_at DESC, id DESC
+        ORDER BY oi.created_at DESC, oi.id DESC
         LIMIT ${limitParam}`,
       params,
     );
@@ -231,7 +236,7 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     rows: (OrganizationIdentifiersRow & { organizationName: string })[];
     nextCursor: string | null;
   }> {
-    const where: string[] = ['organization_id = $1'];
+    const where: string[] = ['oa.organization_id = $1'];
     const params: unknown[] = [organizationId];
     const addParam = (value: unknown): string => {
       params.push(value);
@@ -239,27 +244,32 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     };
 
     if (query.activeOnly) {
-      where.push('active = TRUE');
+      where.push('oi.active = TRUE');
     }
     if (query.schemeCode) {
-      where.push(`scheme_code = ${addParam(query.schemeCode)}`);
+      where.push(`oi.scheme_code = ${addParam(query.schemeCode)}`);
     }
     if (query.result) {
       where.push(
-        `verification_result = ${addParam(query.result)}::verification_result`,
+        `oi.verification_result = ${addParam(query.result)}::verification_result`,
       );
     }
     if (query.q) {
       const pattern = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
       const searchParam = addParam(pattern);
       where.push(
-        `(scheme_code ILIKE ${searchParam} ESCAPE '\\' OR value ILIKE ${searchParam} ESCAPE '\\')`,
+        `(oi.scheme_code ILIKE ${searchParam} ESCAPE '\\' OR oi.value ILIKE ${searchParam} ESCAPE '\\')`,
       );
     }
 
     const cursorClause = buildCursorClause(query.cursor, params.length + 1);
     if (cursorClause) {
-      where.push(cursorClause.where);
+      where.push(
+        cursorClause.where.replace(
+          '(created_at, id)',
+          '(oi.created_at, oi.id)',
+        ),
+      );
       params.push(...cursorClause.params);
     }
 
@@ -270,13 +280,13 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     >(
       ctx,
       `SELECT ${SELECT_COLUMNS}
-             , (SELECT COALESCE(NULLIF(o.trade_name, ''), o.legal_name)
-                  FROM organizations o
-                 WHERE o.id = organization_identifiers.organization_id
-               ) AS "organizationName"
-         FROM organization_identifiers
+             , COALESCE(NULLIF(o.trade_name, ''), o.legal_name) AS "organizationName"
+         FROM organization_identifiers oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id
+         JOIN organizations o ON o.id = oa.organization_id
          ${whereSql}
-        ORDER BY created_at DESC, id DESC
+        ORDER BY oi.created_at DESC, oi.id DESC
         LIMIT ${limitParam}`,
       params,
     );
@@ -308,10 +318,26 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
   ): Promise<OrganizationIdentifiersRow> {
     const row = await this.queryOne<OrganizationIdentifiersRow>(
       ctx,
-      `INSERT INTO organization_identifiers
-         (organization_id, scheme_code, value, is_primary)
-       VALUES ($1, $2, $3, $4)
-       RETURNING ${SELECT_COLUMNS}`,
+      `WITH inserted AS (
+         INSERT INTO organization_identifiers
+           (organization_authority_id, scheme_code, value, is_primary)
+         SELECT oa.id, $2, $3, $4
+           FROM organization_authorities oa
+           JOIN identifier_schemes scheme ON scheme.code = $2
+          WHERE oa.organization_id = $1
+            AND oa.status = 'active'
+            AND (
+              scheme.authority_id = oa.authority_id
+              OR (scheme.authority_id IS NULL AND oa.is_primary)
+            )
+          ORDER BY oa.is_primary DESC
+          LIMIT 1
+         RETURNING *
+       )
+       SELECT ${SELECT_COLUMNS}
+         FROM inserted oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id`,
       [organizationId, dto.schemeCode, dto.value, dto.isPrimary],
     );
     if (!row) {
@@ -351,11 +377,17 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
     const idParam = addParam(id);
     return this.queryOne<OrganizationIdentifiersRow>(
       ctx,
-      `UPDATE organization_identifiers
-          SET ${sets.join(', ')}
-        WHERE id = ${idParam}
-          AND active = TRUE
-        RETURNING ${SELECT_COLUMNS}`,
+      `WITH updated AS (
+         UPDATE organization_identifiers
+            SET ${sets.join(', ')}
+          WHERE id = ${idParam}
+            AND active = TRUE
+          RETURNING *
+       )
+       SELECT ${SELECT_COLUMNS}
+         FROM updated oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id`,
       params,
     );
   }
@@ -379,13 +411,19 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
 
     return this.queryOne<OrganizationIdentifiersRow>(
       ctx,
-      `UPDATE organization_identifiers
-          SET verification_result = $1::verification_result,
-              verification_source = $2::verification_source,
-              verified_at = ${verifiedAt}
-        WHERE id = $3
-          AND active = TRUE
-        RETURNING ${SELECT_COLUMNS}`,
+      `WITH updated AS (
+         UPDATE organization_identifiers
+            SET verification_result = $1::verification_result,
+                verification_source = $2::verification_source,
+                verified_at = ${verifiedAt}
+          WHERE id = $3
+            AND active = TRUE
+          RETURNING *
+       )
+       SELECT ${SELECT_COLUMNS}
+         FROM updated oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id`,
       [result, source, id],
     );
   }
@@ -404,11 +442,17 @@ export class OrganizationIdentifiersRepository extends SqlRepository {
   ): Promise<OrganizationIdentifiersRow | null> {
     return this.queryOne<OrganizationIdentifiersRow>(
       ctx,
-      `UPDATE organization_identifiers
-          SET active = FALSE, is_primary = FALSE
-        WHERE id = $1
-          AND active = TRUE
-        RETURNING ${SELECT_COLUMNS}`,
+      `WITH updated AS (
+         UPDATE organization_identifiers
+            SET active = FALSE, is_primary = FALSE
+          WHERE id = $1
+            AND active = TRUE
+          RETURNING *
+       )
+       SELECT ${SELECT_COLUMNS}
+         FROM updated oi
+         JOIN organization_authorities oa
+           ON oa.id = oi.organization_authority_id`,
       [id],
     );
   }

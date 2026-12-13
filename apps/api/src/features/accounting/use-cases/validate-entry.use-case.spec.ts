@@ -15,11 +15,10 @@
  *   - **période** :
  *     - aucune période → 409 `accounting_periods.no_period_for_date`
  *     - période clôturée → 409 `accounting_periods.closed`
- *     - période ouverte existe → passe au markValidated
+ *     - période ouverte existe → poste au grand livre
  *     - `findOverlapping` appelé avec `[entryDate, entryDate]`
- *   - **markValidated** :
- *     - happy path : appelé avec (ctx, entryId, ctx.userId),
- *       retourne la row
+ *   - **GenerateFromEntryUseCase** :
+ *     - posting réussi : retourne la row comptabilisée
  *     - race (retourne null) → 409 `accounting_entries.not_draft`
  *   - **audit** :
  *     - INSERT audit_events avec action `accounting.entry_validated`
@@ -188,6 +187,7 @@ interface Harness {
     markValidated: ReturnType<typeof vi.fn>;
   };
   periods: { findOverlapping: ReturnType<typeof vi.fn> };
+  generateFromEntry: { execute: ReturnType<typeof vi.fn> };
   runner: { run: ReturnType<typeof vi.fn> };
   auditQuery: ReturnType<typeof vi.fn>;
   useCase: ValidateEntryUseCase;
@@ -197,6 +197,9 @@ function createHarness(): Harness {
   const users = { findById: vi.fn() };
   const entries = { findById: vi.fn(), markValidated: vi.fn() };
   const periods = { findOverlapping: vi.fn() };
+  const generateFromEntry = {
+    execute: vi.fn().mockResolvedValue(makeValidatedRow()),
+  };
   const auditQuery = vi.fn().mockResolvedValue({ rows: [] });
   const runner = {
     run: vi.fn(async (_ctx, cb) => cb({ query: auditQuery })),
@@ -206,8 +209,17 @@ function createHarness(): Harness {
     entries as never,
     periods as never,
     runner as never,
+    generateFromEntry as never,
   );
-  return { users, entries, periods, runner, auditQuery, useCase };
+  return {
+    users,
+    entries,
+    periods,
+    generateFromEntry,
+    runner,
+    auditQuery,
+    useCase,
+  };
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -350,7 +362,6 @@ describe('ValidateEntryUseCase', () => {
 
     it('findOverlapping appelé avec [entryDate, entryDate] + bon org', async () => {
       h.periods.findOverlapping.mockResolvedValue([validOpenPeriod]);
-      h.entries.markValidated.mockResolvedValue(makeValidatedRow());
 
       await h.useCase.execute(ctx, ENTRY_ID);
 
@@ -362,45 +373,58 @@ describe('ValidateEntryUseCase', () => {
       );
     });
 
-    it('au moins une période OPEN parmi plusieurs → passe au markValidated', async () => {
+    it('au moins une période OPEN parmi plusieurs → passe au posting ledger', async () => {
       h.periods.findOverlapping.mockResolvedValue([
         validClosedPeriod,
         validOpenPeriod,
       ]);
-      h.entries.markValidated.mockResolvedValue(makeValidatedRow());
 
       const result = await h.useCase.execute(ctx, ENTRY_ID);
 
-      expect(h.entries.markValidated).toHaveBeenCalled();
+      expect(h.generateFromEntry.execute).toHaveBeenCalledWith(ctx, {
+        accountingEntryId: ENTRY_ID,
+      });
       expect(result.status).toBe('validated');
     });
   });
 
   // ──────────────────────────────────────────────────────────────────────
-  // markValidated
+  // posting ledger
   // ──────────────────────────────────────────────────────────────────────
 
-  describe('markValidated', () => {
+  describe('posting ledger', () => {
     beforeEach(() => {
       h.users.findById.mockResolvedValue(validUser);
       h.entries.findById.mockResolvedValue(makeOverviewRow());
       h.periods.findOverlapping.mockResolvedValue([validOpenPeriod]);
     });
 
-    it('happy path : appelé avec (ctx, entryId, ctx.userId)', async () => {
-      h.entries.markValidated.mockResolvedValue(makeValidatedRow());
-
+    it('poste l’écriture et ne passe jamais par la validation historique', async () => {
       await h.useCase.execute(ctx, ENTRY_ID);
 
-      expect(h.entries.markValidated).toHaveBeenCalledWith(
-        ctx,
-        ENTRY_ID,
-        USER_ID,
-      );
+      expect(h.generateFromEntry.execute).toHaveBeenCalledWith(ctx, {
+        accountingEntryId: ENTRY_ID,
+      });
+      expect(h.entries.markValidated).not.toHaveBeenCalled();
     });
 
-    it('race (retourne null) → 409 accounting_entries.not_draft', async () => {
-      h.entries.markValidated.mockResolvedValue(null);
+    it('utilise la row atomiquement postée par le grand livre quand un plan est affecté', async () => {
+      const postedEntry = makeValidatedRow({
+        journalEntryId: '66666666-6666-4666-8666-666666666666',
+      });
+      h.generateFromEntry.execute.mockResolvedValue(postedEntry);
+
+      const result = await h.useCase.execute(ctx, ENTRY_ID);
+
+      expect(h.generateFromEntry.execute).toHaveBeenCalledWith(ctx, {
+        accountingEntryId: ENTRY_ID,
+      });
+      expect(h.entries.markValidated).not.toHaveBeenCalled();
+      expect(result.journalEntryId).toBe(postedEntry.journalEntryId);
+    });
+
+    it('un posting sans row retournée → 409 accounting_entries.not_draft', async () => {
+      h.generateFromEntry.execute.mockResolvedValue(null);
 
       await expect(h.useCase.execute(ctx, ENTRY_ID)).rejects.toMatchObject({
         response: expect.objectContaining({
@@ -419,7 +443,7 @@ describe('ValidateEntryUseCase', () => {
       h.users.findById.mockResolvedValue(validUser);
       h.entries.findById.mockResolvedValue(makeOverviewRow());
       h.periods.findOverlapping.mockResolvedValue([validOpenPeriod]);
-      h.entries.markValidated.mockResolvedValue(makeValidatedRow());
+      h.generateFromEntry.execute.mockResolvedValue(makeValidatedRow());
     });
 
     it('INSERT audit_events action accounting.entry_validated', async () => {
@@ -457,7 +481,7 @@ describe('ValidateEntryUseCase', () => {
 
       expect(result.id).toBe(ENTRY_ID);
       expect(result.status).toBe('validated');
-      expect(h.entries.markValidated).toHaveBeenCalledTimes(1);
+      expect(h.generateFromEntry.execute).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -470,7 +494,7 @@ describe('ValidateEntryUseCase', () => {
       h.users.findById.mockResolvedValue(validUser);
       h.entries.findById.mockResolvedValue(makeOverviewRow());
       h.periods.findOverlapping.mockResolvedValue([validOpenPeriod]);
-      h.entries.markValidated.mockResolvedValue(makeValidatedRow());
+      h.generateFromEntry.execute.mockResolvedValue(makeValidatedRow());
     });
 
     it('validatedAt converti en ISO 8601, status = validated', async () => {

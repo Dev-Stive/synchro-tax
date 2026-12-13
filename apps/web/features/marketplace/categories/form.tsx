@@ -39,7 +39,7 @@ import { NumberInput } from '@/components/form/number-input';
 import { SelectField } from '@/components/form/select-field';
 import { FormSection } from '@/components/form/form-section';
 import { TextareaField } from '@/components/form/textarea-field';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
 import { ReferenceImageInput } from '@/features/reference/assets/reference-image-input';
 import { deleteReferenceAsset, referenceAssetIdFromUrl } from '@/features/reference/assets/api';
@@ -103,7 +103,7 @@ function createCategorySchema(t: (key: CategoryValidationKey) => string) {
       .trim()
       .min(1, t('form.validation.nameRequired'))
       .max(100, t('form.validation.nameTooLong')),
-    parentId: z.string().uuid().nullable(),
+    parentId: z.uuid().nullable(),
     description: z.string().trim().max(2000, t('form.validation.descriptionTooLong')).nullable(),
     imageUrl: z
       .string()
@@ -135,7 +135,7 @@ export function CategoryForm({ mode, id, parentId, onSuccess, onCancel }: Resour
   if (isEdit) {
     if (category.isPending) {
       return (
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={t('form.loading')}
           description={t('form.loadingDescription')}

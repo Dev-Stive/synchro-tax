@@ -72,7 +72,12 @@ export function ReferenceLink({ href, children, className, ariaLabel, title }: R
           });
         } else if (query.has('create')) {
           event.preventDefault();
-          setOverlayTarget({ mode: 'foreign-create', resource, parentId });
+          setOverlayTarget({
+            mode: 'foreign-create',
+            resource,
+            parentId,
+            formView: query.get('form') ?? undefined,
+          });
         }
       }}
     >

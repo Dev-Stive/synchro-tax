@@ -112,8 +112,6 @@ export interface OrganizationGrantColumnFactoryOptions {
 
 /** Props communes aux vues plateforme et organisationnelle. */
 interface OrganizationGrantsTableBaseProps {
-  /** Organisation propriétaire des grants affichés. */
-  organizationId: string;
   /** Lignes de la page serveur courante. */
   data: OrganizationGrantRow[];
   /** Filtres, taille de page et curseur actuellement appliqués. */
@@ -145,17 +143,14 @@ interface OrganizationGrantsTableBaseProps {
  */
 export type OrganizationGrantsTableProps =
   | (OrganizationGrantsTableBaseProps & {
-      /** Vue d’audit plateforme, sans action de création ni de révocation. */
+      /** Vue d’audit plateforme, sans action de révocation. */
       scope: 'platform';
       /** La plateforme peut consulter les détails, mais pas modifier un grant. */
       actions?: Pick<OrganizationGrantTableActions, 'onViewDetails'>;
-      onCreateClick?: never;
     })
   | (OrganizationGrantsTableBaseProps & {
-      /** Vue organisationnelle, seule autorisée à proposer des mutations. */
+      /** Vue organisationnelle, seule autorisée à proposer la révocation. */
       scope: 'organization';
       /** Actions incluant éventuellement la révocation org-scoped. */
       actions?: OrganizationGrantTableActions;
-      /** Ouvre le formulaire de création dans le contexte de l’organisation. */
-      onCreateClick?: () => void;
     });

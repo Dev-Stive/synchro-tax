@@ -53,7 +53,7 @@ describe('MfaChallengeUseCase', () => {
   function makeUsers() {
     return {
       findByIdSystem: vi.fn(),
-      touchLastLogin: vi.fn(),
+      touchLastLogin: vi.fn().mockResolvedValue(undefined),
     };
   }
   function makeMfa() {
@@ -67,6 +67,7 @@ describe('MfaChallengeUseCase', () => {
       createForUser: vi.fn(),
       countActiveForUser: vi.fn(),
       findLatestOrganizationForDevice: vi.fn(),
+      findLatestOrganizationForClientDevice: vi.fn(),
     };
   }
   function makeDevices() {
@@ -161,6 +162,9 @@ describe('MfaChallengeUseCase', () => {
       isNew: true,
     });
     sessions.countActiveForUser.mockResolvedValue(2);
+    sessions.findLatestOrganizationForClientDevice.mockResolvedValue(
+      'recent-org-id',
+    );
     sessions.createForUser.mockResolvedValue({
       token: 'guc_abc',
       session: {} as never,
@@ -174,15 +178,54 @@ describe('MfaChallengeUseCase', () => {
 
     expect(sessions.createForUser).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ deviceId: 'device-uuid' }),
-    );
-    expect(authEmail.sendNewDeviceNotification).toHaveBeenCalledWith(
       expect.objectContaining({
-        to: 'amina@example.cm',
-        activeSessions: 2,
-        userAgent: 'Mozilla/5.0',
+        deviceId: 'device-uuid',
+        organizationId: 'recent-org-id',
       }),
     );
+    await vi.waitFor(() => {
+      expect(authEmail.sendNewDeviceNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'amina@example.cm',
+          activeSessions: 2,
+          userAgent: 'Mozilla/5.0',
+        }),
+      );
+    });
+  });
+
+  it('ne bloque pas la session MFA sur le comptage des appareils actifs', async () => {
+    mfa.verifyTotpForLogin.mockResolvedValue({ ok: true, factorId: 'f1' });
+    devices.ensureForLogin.mockResolvedValue({
+      deviceId: 'device-uuid',
+      isNew: true,
+    });
+    sessions.createForUser.mockResolvedValue({
+      token: 'guc_abc',
+      session: {} as never,
+    });
+
+    let resolveSessionCount!: (count: number) => void;
+    sessions.countActiveForUser.mockReturnValue(
+      new Promise<number>((resolve) => {
+        resolveSessionCount = resolve;
+      }),
+    );
+
+    const result = await useCase.execute(makeCtx(), {
+      ...baseInput,
+      deviceId: 'device-uuid',
+      totpCode: '123456',
+    });
+
+    expect(result.token).toBe('guc_abc');
+    expect(sessions.countActiveForUser).toHaveBeenCalledOnce();
+    expect(authEmail.sendNewDeviceNotification).not.toHaveBeenCalled();
+
+    resolveSessionCount(2);
+    await vi.waitFor(() => {
+      expect(authEmail.sendNewDeviceNotification).toHaveBeenCalledOnce();
+    });
   });
 
   it('recovery OK → session créée', async () => {

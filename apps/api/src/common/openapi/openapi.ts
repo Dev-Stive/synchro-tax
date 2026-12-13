@@ -37,9 +37,11 @@
  *      4. Admin plateforme
  *      5. Access-control (permissions, rôles)
  *      6. Organisations (incl. marketplace public)
- *      7. Comptabilité
- *      8. Marketplace catalogue
- *      9. Paiements (PREP V2)
+ *      7. Fiscalité
+ *      8. Comptabilité
+ *      9. Trésorerie
+ *     10. Marketplace catalogue
+ *     11. Paiements (PREP V2)
  *
  * Dépend de :
  *   - `@nestjs/swagger` (DocumentBuilder, SwaggerModule)
@@ -163,7 +165,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       'd’une organisation). Filtres : `countryCode`, `kind` ' +
       '(`tax`, `customs`, `social_security`, `treasury`, `other`), ' +
       '`isEnabled`. `code` immuable (FK référencée par ' +
-      '`organizations.tax_authority_id`). Un centre de rattachement ' +
+      '`organization_authorities.authority_id`). Un centre de rattachement ' +
       '(`tax-centres`) n’existe jamais sans administration parente.',
   },
   {
@@ -418,12 +420,12 @@ const TAGS: Array<{ name: string; description: string }> = [
       'no-op idempotent (tentative tracée).',
   },
   {
-    name: 'accounting/platform-categories',
+    name: 'platform/accounting/categories',
     description:
       'Administration plateforme des catégories comptables système et ' +
-      'organisationnelles — `GET /v1/accounting/platform-categories` ' +
+      'organisationnelles — `GET /v1/platform/accounting/categories` ' +
       '(listing avec filtres et pagination), `GET ' +
-      '/v1/accounting/platform-categories/:id` (détail), `POST` (création), ' +
+      '/v1/platform/accounting/categories/:id` (détail), `POST` (création), ' +
       '`PATCH /:id` (modification du libellé ou de l’état), `DELETE /:id` ' +
       '(suppression d’une catégorie organisationnelle non référencée). ' +
       'Toutes les routes exigent un rôle plateforme actif et la permission ' +
@@ -649,6 +651,130 @@ const TAGS: Array<{ name: string; description: string }> = [
       '(séparation des pouvoirs — le comptable clôture, l’admin ouvre).',
   },
 
+  {
+    name: 'platform/tax/obligation-types',
+    description:
+      'Administration du catalogue global des types d’obligations fiscales ' +
+      '(`GET/POST /v1/platform/tax/obligation-types`, `GET/PATCH/DELETE ' +
+      '/v1/platform/tax/obligation-types/:id`). Réservée à un rôle plateforme ' +
+      'actif disposant de `platform.validate_rules`. Les modifications ' +
+      'n’exécutent ni ne publient de règles fiscales; une entrée référencée ' +
+      'par des règles ou obligations historiques doit être désactivée plutôt ' +
+      'que supprimée.',
+  },
+  {
+    name: 'tax/obligation-types',
+    description:
+      'Consultation en lecture seule des types d’obligations applicables à ' +
+      'l’organisation active de la session (`GET /v1/tax/obligation-types' +
+      '[/:id]`). Requiert `tax.read`; aucun identifiant d’organisation n’est ' +
+      'accepté dans l’URL. Le backend déduit le pays depuis le contexte, ' +
+      'inclut les entrées globales et retourne uniquement les entrées actives.',
+  },
+  {
+    name: 'platform/tax/regimes',
+    description:
+      'Administration du catalogue global des régimes fiscaux ' +
+      '(`GET/POST /v1/platform/tax/regimes`, `GET/PATCH ' +
+      '/v1/platform/tax/regimes/:id`). Requiert un rôle plateforme actif ' +
+      'et `platform.validate_rules`. Un régime est une référence descriptive, ' +
+      'pas une règle ou un calcul fiscal. Le code et la portée pays sont ' +
+      'immuables; la désactivation préserve l’historique des affectations. ' +
+      'Les entrées peuvent être globales ou associées à un pays.',
+  },
+  {
+    name: 'tax/regimes',
+    description:
+      'Lecture des régimes fiscaux actifs applicables au pays de ' +
+      'l’organisation active (`GET /v1/tax/regimes` et `GET /v1/tax/regimes/:id`), ' +
+      'protégée par `tax.read`. Le tenant vient de la session, sans ' +
+      '`organizationId` dans la route; le pays est dérivé côté serveur et ' +
+      'les références globales ou nationales correspondantes sont proposées.',
+  },
+  {
+    name: 'tax/regime-assignments',
+    description:
+      'Historique des rattachements de l’organisation active aux régimes ' +
+      '(`GET /v1/tax/regime-assignments`, `GET /v1/tax/regime-assignments/:id`, ' +
+      '`POST /v1/tax/regime-assignments`). Le tenant vient de la session, ' +
+      'sans `organizationId` dans la route. Lecture `tax.read`; déclaration ' +
+      '`organization.update`. Les périodes `[from, to)` ne peuvent se ' +
+      'chevaucher; la source est imposée à `declared_by_user` et les ' +
+      'affectations sont immuables par l’API.',
+  },
+  {
+    name: 'tax/organization-obligations',
+    description:
+      'Consultation des obligations fiscales générées de l’organisation ' +
+      'active (`GET /v1/tax/organization-obligations` et `GET /:id`). Le ' +
+      'tenant est dérivé de la session et aucune mutation de statut n’est ' +
+      'exposée; la génération et la clôture suivent leurs workflows dédiés. ' +
+      'Requiert `tax.read`.',
+  },
+  {
+    name: 'platform/tax/organization-obligations',
+    description:
+      'Vue administrative globale des obligations générées (`GET ' +
+      '/v1/platform/tax/organization-obligations`). Requiert un rôle ' +
+      'plateforme actif et `platform.validate_rules`. Le filtre facultatif ' +
+      '`organizationId` est en query-string; absent, la vue couvre toutes ' +
+      'les organisations.',
+  },
+  {
+    name: 'tax/calculations',
+    description:
+      'Calculs fiscaux immuables de l’organisation active : lecture ' +
+      '(`tax.read`) et workflow de calcul (`tax.calculate`). Le serveur ' +
+      'résout la formule versionnée, la période et la devise, valide les ' +
+      'écritures justificatives et conserve le résultat append-only. Les ' +
+      'recalculs créent un nouvel instantané et peuvent référencer celui ' +
+      'qu’ils remplacent.',
+  },
+  {
+    name: 'tax/calculation-entries',
+    description:
+      'Pièces comptables justificatives en lecture seule sous ' +
+      '`/v1/tax/calculations/:calculationId/entries`. Leur création atomique ' +
+      'avec le calcul est réservée à `CalculateUseCase`; les lectures ' +
+      'tenant-scoped requièrent `tax.read`.',
+  },
+  {
+    name: 'platform/tax/rule-sets',
+    description:
+      'Administration plateforme des versions de règles fiscales ' +
+      '(`GET/POST /v1/platform/tax/rule-sets`, `GET/PATCH/DELETE ' +
+      '/:id`, `POST /:id/submit-for-validation`, `POST ' +
+      '/:id/return-to-draft`, `POST /:id/publish`, `POST /:id/retire`). ' +
+      'Chaque route requiert un rôle plateforme actif et ' +
+      '`platform.validate_rules`. Un jeu est créé en brouillon; seules les ' +
+      'transitions dédiées modifient son statut. La publication appelle le ' +
+      'moteur interne `tax-engine`, vérifie tous les scénarios, impose une ' +
+      'séparation créateur/validateur et conserve les versions historiques.',
+  },
+  {
+    name: 'platform/tax/rules',
+    description:
+      'Catalogue plateforme des règles déclaratives rattachées à un jeu ' +
+      'versionné (`GET/POST /v1/platform/tax/rules`, `GET/PATCH/DELETE ' +
+      '/:id`). Requiert un rôle plateforme actif et ' +
+      '`platform.validate_rules`. Les règles décrivent l’applicabilité, la ' +
+      'formule et les échéances sous forme d’objets JSON sans code exécutable. ' +
+      'Une règle par type d’obligation et par version; les écritures sont ' +
+      'permises uniquement lorsque le jeu est en brouillon.',
+  },
+  {
+    name: 'platform/tax/rule-test-cases',
+    description:
+      'Catalogue plateforme des scénarios de validation des règles ' +
+      '(`GET/POST /v1/platform/tax/rule-test-cases`, `GET/PATCH/DELETE ' +
+      '/:id`). Requiert un rôle plateforme actif et ' +
+      '`platform.validate_rules`. Les scénarios persistés comprennent des ' +
+      'entrées et des attendus JSON; chaque règle doit avoir au moins un ' +
+      'scénario avant publication. Le moteur stateless `tax-engine` les ' +
+      'exécute pendant le workflow de validation; toute modification est ' +
+      'verrouillée après soumission, sauf retour explicite en brouillon.',
+  },
+
   // ═══════════════════════════════════════════════════════════════════
   // COMPTABILITÉ
   // ═══════════════════════════════════════════════════════════════════
@@ -660,7 +786,7 @@ const TAGS: Array<{ name: string; description: string }> = [
       '— CRUD org-scoped (`GET`, `GET /:id`, `POST`, `PATCH /:id`, ' +
       '`DELETE /:id`). Les catégories système partagées et les catégories ' +
       'propres à une organisation sont gérées séparément par ' +
-      '`/v1/accounting/platform-categories` avec `platform.manage_references`. ' +
+      '`/v1/platform/accounting/categories` avec `platform.manage_references`. ' +
       'Une catégorie est soit `income`, soit `expense`; sa nature, son code ' +
       'et sa portée sont immuables. Les catégories système peuvent être ' +
       'utilisées par plusieurs organisations. `PATCH { isActive: false }` ' +
@@ -736,6 +862,164 @@ const TAGS: Array<{ name: string; description: string }> = [
       'par `key` (`FA-2026-0001`, `EC-2026-0001`, etc.) — la longueur ' +
       'du padding est paramétrable dans `document_sequences`.',
   },
+  {
+    name: 'platform/ledger/accounts/plans',
+    description:
+      'Administration plateforme des référentiels comptables versionnés, sous ' +
+      '`/v1/platform/ledger/accounts/plans`. ' +
+      '`GET` liste et détail, `POST` crée un brouillon, `PATCH` modifie un ' +
+      'brouillon, `POST /:id/validate` valide avec une seconde personne, ' +
+      '`DELETE` supprime un brouillon. Une validation exige la référence ' +
+      'et l’URL HTTPS de la source officielle; le code et la version sont ' +
+      'immuables après création. Toutes les routes exigent le rôle ' +
+      'plateforme et `platform.manage_references`.',
+  },
+  {
+    name: 'ledger/accounts/plans',
+    description:
+      'Plans comptables accessibles sous `/v1/ledger/accounts/plans`, dans le ' +
+      'contexte de l’organisation authentifiée. ' +
+      '`GET` liste les plans validés compatibles, `GET /current` retourne ' +
+      'le plan sélectionné, et `POST /:planId/select` affecte le plan ' +
+      'initialement puis initialise atomiquement les journaux et les ' +
+      'correspondances de catégories recommandées. Permissions : ' +
+      '`accounting.read` et `accounting.write`.',
+  },
+  {
+    name: 'platform/ledger/accounts',
+    description:
+      'Comptes globaux sous `/v1/platform/ledger/accounts`, tous plans ' +
+      'confondus et filtrables avec `planId`; chaque compte expose son plan ' +
+      'parent. Le CRUD est limité aux comptes `organization_id IS NULL` et ' +
+      'aux plans en brouillon. Le plan validé est immuable. Rôle plateforme ' +
+      'et `platform.manage_references` requis.',
+  },
+  {
+    name: 'ledger/accounts',
+    description:
+      'Comptes sous `/v1/ledger/accounts`, dans le contexte de l’organisation ' +
+      'authentifiée : fusionne les comptes ' +
+      'globaux du plan validé et les sous-comptes de cette organisation. ' +
+      'Les comptes système sont en lecture seule. Création, modification ' +
+      'et désactivation logique sont limitées aux comptes propres à ' +
+      'l’organisation; les sous-comptes doivent prolonger un parent du ' +
+      'même plan. Permissions : `accounting.read` / `accounting.write`.',
+  },
+  {
+    name: 'ledger/accounting-category-accounts',
+    description:
+      'Correspondances sous `/v1/ledger/accounting-category-accounts` entre catégories de recettes ou ' +
+      'dépenses et comptes du plan comptable. `GET` liste les catégories ' +
+      'système/locales avec leurs suggestions SYSCOHADA; `PUT /:categoryId` ' +
+      'assigne un compte actif et imputable; `DELETE /:categoryId` retire ' +
+      'la personnalisation sans supprimer la catégorie ni les écritures. ' +
+      'Chaque organisation possède sa propre correspondance. Permissions : ' +
+      '`accounting.read` / `accounting.write`.',
+  },
+  {
+    name: 'ledger/journals',
+    description:
+      'Journaux comptables sous `/v1/ledger/journals`, dans le contexte de l’organisation authentifiée. ' +
+      '`GET` liste et consulte, `POST` crée, `PATCH` met à jour et `DELETE` ' +
+      'supprime uniquement un journal sans écriture liée. Permissions : ' +
+      '`accounting.read` / `accounting.write`.',
+  },
+  {
+    name: 'ledger/journals/entries',
+    description:
+      'Écritures de journal sous `/v1/ledger/journals/entries`. ' +
+      'Création de brouillons équilibrables, posting via `POST /:id/post`, ' +
+      'extourne via `POST /:id/reverse` et suppression de brouillons manuels. ' +
+      'Les lignes de brouillon sont insérées avec l’écriture; les transitions ' +
+      'et contrôles d’équilibre/période sont validés par les use cases et la base. ' +
+      'Permissions : `accounting.read`, `accounting.write`, `accounting.validate`.',
+  },
+  {
+    name: 'ledger/journals/lines',
+    description:
+      'Consultation paginée en lecture seule de toutes les lignes sous ' +
+      '`/v1/ledger/journals/lines`, filtrables par `journalEntryId`, ou des ' +
+      'lignes d’une écriture sous `/v1/ledger/journals/entries/:journalEntryId/lines`. ' +
+      'Toute ligne devient immuable après le posting de son écriture. ' +
+      'Permission : `accounting.read`.',
+  },
+  {
+    name: 'ledger/trial-balance',
+    description:
+      'Balance générale sous `/v1/ledger/trial-balance`. ' +
+      'Agrège les écritures postées et extournées par compte, en devise de base, ' +
+      'avec filtres de dates inclusives. Permission : `accounting.read`.',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // TRÉSORERIE
+  // ═══════════════════════════════════════════════════════════════════
+
+  {
+    name: 'treasury/financial-accounts',
+    description:
+      'Comptes bancaires, de caisse et mobile-money sous ' +
+      '`/v1/treasury/financial-accounts`, dans le contexte de l’organisation ' +
+      'authentifiée. `GET` liste les comptes et soldes, `GET /:id` consulte ' +
+      'un compte, `POST` crée un compte, `PATCH /:id` modifie ses métadonnées ' +
+      'tant qu’il est ouvert et `POST /:id/close` le clôture. Les montants ' +
+      'sont des chaînes décimales exactes; devise et solde d’ouverture sont ' +
+      'immuables après création. Une clôture est refusée tant qu’un mouvement ' +
+      'reste non rapproché. Permissions : `accounting.read` / `accounting.write`.',
+  },
+  {
+    name: 'treasury/account-transactions',
+    description:
+      'Mouvements de trésorerie signés sous ' +
+      '`/v1/treasury/account-transactions`. `GET` liste et consulte les ' +
+      'mouvements; `POST` saisit un mouvement manuel; `POST /:id/match-suggestions` ' +
+      'demande un classement consultatif; `POST /:id/match` confirme un lien ' +
+      'vers une écriture comptable validée; `POST /:id/ignore` exclut un ' +
+      'mouvement et `POST /:id/reopen` le remet en attente. Les suggestions ' +
+      'externes ne modifient jamais la comptabilité. Le dépôt et les gardes DB ' +
+      'vérifient tenant, devise, montant, sens et statut lors de la confirmation. ' +
+      'Permissions : `accounting.read` / `accounting.write`.',
+  },
+  {
+    name: 'treasury/imports',
+    description:
+      'Analyse des relevés bancaires via ' +
+      '`POST /v1/treasury/imports/bank-statements`. Le fichier base64 est ' +
+      'transmis au service `document-intelligence` et n’est pas persisté; ' +
+      'l’API conserve uniquement un lot et des propositions normalisées. ' +
+      'Aucun mouvement n’est créé avant la revue explicite et l’application ' +
+      'du lot. Compte, organisation, devise, corrélation et idempotence sont ' +
+      'contrôlés avant la persistance. Permission : `accounting.write`.',
+  },
+  {
+    name: 'treasury/import-batches',
+    description:
+      'Lots de propositions sous `/v1/treasury/import-batches`. `GET` liste ' +
+      'et consulte les lots, `POST /:id/apply` applique les lignes choisies ' +
+      'dans une transaction PostgreSQL atomique, et `POST /:id/cancel` annule ' +
+      'un lot non appliqué. Les identifiants bigint des lignes sont transmis ' +
+      'comme chaînes décimales; l’application est attribuée à l’utilisateur ' +
+      'authentifié et ne peut pas être répétée après la transition terminale. ' +
+      'Permissions : `accounting.read` / `accounting.write`.',
+  },
+  {
+    name: 'treasury/import-rows',
+    description:
+      'Propositions et erreurs de parsing sous `/v1/treasury/import-rows`. ' +
+      '`GET` liste les lignes d’un lot obligatoire et `GET /:id` consulte ' +
+      'une ligne précise. Les IDs PostgreSQL bigint sont renvoyés comme ' +
+      'chaînes pour conserver leur précision; les données `raw` sont ' +
+      'normalisées mais leur structure dépend du format de relevé. ' +
+      'Permission : `accounting.read`.',
+  },
+  {
+    name: 'treasury/balances',
+    description:
+      'Résumé paginé des soldes sous `/v1/treasury/balances`, filtrable par ' +
+      'type, devise et inclusion des comptes clôturés. Les montants sont ' +
+      'retournés comme chaînes décimales exactes et l’organisation provient ' +
+      'du contexte de session, jamais de l’URL. Permission : `accounting.read`.',
+  },
 
   // ═══════════════════════════════════════════════════════════════════
   // MARKETPLACE — CATALOGUE (6 sous-domaines)
@@ -791,9 +1075,9 @@ const TAGS: Array<{ name: string; description: string }> = [
       'valeurs d’articles isolées par organisation. Lecture des définitions : ' +
       '`GET /v1/marketplace/product-types/:code/attribute-definitions`. ' +
       'Administration du catalogue par scope (GET, POST, PATCH, DELETE) : ' +
-      '`/v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions`. ' +
+      '`/v1/marketplace/product-type-scopes/:scope/attribute-definitions`. ' +
       'Associations par type (GET, PUT, DELETE) : ' +
-      '`/v1/platform/marketplace/product-types/:code/attribute-definitions`. ' +
+      '`/v1/marketplace/product-types/:code/attribute-links`. ' +
       'Valeurs : `GET ' +
       '/v1/marketplace/catalog-items/:itemId/attributes` (listing), ' +
       '`PUT /catalog-items/:itemId/attributes/:definitionId` (upsert ' +
@@ -803,6 +1087,32 @@ const TAGS: Array<{ name: string; description: string }> = [
       'valeurs sont stockées dans ' +
       '`catalog_item_attribute_values.value` (JSONB, max 2 Ko) et ' +
       'rattachées à un article et à son organisation.',
+  },
+  {
+    name: 'marketplace/product-scope-attributes',
+    description:
+      'Administration plateforme du catalogue global de définitions d’attributs, ' +
+      'partagé par scope de type produit. Routes: `GET/POST ' +
+      '/v1/marketplace/product-type-scopes/:scope/attribute-definitions`, ' +
+      '`GET/PATCH/DELETE /v1/marketplace/product-type-scopes/:scope/' +
+      'attribute-definitions/:definitionId`. Toutes les définitions du même scope ' +
+      'sont réutilisables par ses types; les associations par type sont gérées ' +
+      'séparément. Le DELETE est une désactivation logique et préserve les valeurs ' +
+      'historiques. Routes protégées par session, `PlatformRoleGuard` et la ' +
+      'permission `platform.manage_marketplace`; aucune portée `organizationId`.',
+  },
+  {
+    name: 'marketplace/product-type-attribute-links',
+    description:
+      'Administration des associations explicites entre un type de produit et les ' +
+      'définitions globales de son scope. Routes: `GET ' +
+      '/v1/marketplace/product-types/:code/attribute-links`, `PUT ' +
+      '/v1/marketplace/product-types/:code/attribute-links/:definitionId` ' +
+      '(créer/configurer), `DELETE` sur cette dernière route (détacher). Cette ' +
+      'ressource est distincte de `GET /v1/marketplace/product-types/:code/' +
+      'attribute-definitions`, qui liste les définitions disponibles aux formulaires. ' +
+      'Le détachement ne supprime pas les valeurs des articles. Routes protégées par ' +
+      'session, `PlatformRoleGuard` et la permission `platform.manage_marketplace`.',
   },
   {
     name: 'marketplace/images',

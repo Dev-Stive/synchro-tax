@@ -397,6 +397,9 @@ export class IdentifierSchemesService {
     return {
       code: row.code,
       countryCode: row.countryCode,
+      authorityId: row.authorityId,
+      logoUrl: row.logoUrl,
+      authority: row.authority,
       kind: row.kind,
       label: row.label,
       exampleValue: row.exampleValue,

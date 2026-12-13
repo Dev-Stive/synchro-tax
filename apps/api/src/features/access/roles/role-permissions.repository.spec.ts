@@ -1,19 +1,20 @@
 /**
- * Rôle : Tests unitaires du `RolePermissionsRepository` intégré à `roles`. Les méthodes
- * héritées de `SqlRepository` (`query`, `queryOne`, `execute`) sont
- * espionnées via `vi.spyOn` — aucune connexion DB, aucun réseau.
+ * Rôle : Tests unitaires du `RolePermissionsRepository` intégré à `roles`.
+ * Les helpers SQL et la transaction sont simulés — aucune connexion DB,
+ * aucun réseau.
  *
  * ⚠️ **Table de jointure PURE** — pas de `create`/`update`/`delete`
  *    unitaire, uniquement 4 méthodes bulk :
  *      - `listByRole` (SELECT par rôle)
  *      - `listByRoleIds` (SELECT bulk par tableau de rôles)
  *      - `hasPermission` (SELECT EXISTS par couple)
- *      - `setPermissions` (CTE DELETE + INSERT atomique)
+ *      - `setPermissions` (réconciliation transactionnelle et verrouillée)
  *
  * Stratégie :
  *   - Instanciation directe du repo avec un `TenantContextRunner`
- *     factice (le runner n'est pas appelé directement — les helpers
- *     `query`/`queryOne`/`execute` sont stubbés).
+ *     factice : les lectures stubent les helpers `query`/`queryOne`,
+ *     tandis que `setPermissions` vérifie les requêtes exécutées dans
+ *     une transaction.
  *   - Chaque test vérifie (a) le SQL émis (regex sur le texte), (b)
  *     les paramètres liés (`$1`, `$2`…), (c) le résultat mappé.
  *
@@ -32,13 +33,12 @@
  *     - false si EXISTS retourne false
  *     - false si `queryOne` retourne `null` (défense en profondeur)
  *   - **setPermissions** :
- *     - happy path (non-empty) : CTE avec DELETE + INSERT +
- *       unnest + RETURNING, retour trié
- *     - tableau vide → même code path, RETURNING retourne 0 rows,
- *       retour [] (pas de DELETE-only séparé)
+ *     - verrouille le rôle, supprime les permissions retirées, ajoute
+ *       les permissions manquantes et relit le résultat
+ *     - tableau vide → DELETE toutes les permissions et retour []
  *     - retour trié alphabétiquement (contrat frontend)
  *     - vérifie que `$2` est un tableau passé à `unnest()`
- *     - vérifie que le CTE contient bien `DELETE FROM role_permissions`
+ *     - vérifie l'ordre verrouillage, DELETE, INSERT puis SELECT
  *     - vérifie que l'INSERT cible `role_permissions`
  *     - vérifie le cast `::text[]` sur $2
  *   - **anti-régression** :
@@ -58,11 +58,13 @@
  *   - `001_reference_data` (seed — relations role_permissions)
  */
 
+import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   TenantContext,
   TenantContextRunner,
+  TenantQuery,
 } from '../../../database/tenant-context';
 import {
   RolePermissionsRepository,
@@ -102,14 +104,29 @@ function makeRow(
  */
 interface Harness {
   runner: TenantContextRunner;
+  runnerRun: ReturnType<typeof vi.fn>;
   query: ReturnType<typeof vi.fn>;
   queryOne: ReturnType<typeof vi.fn>;
   execute: ReturnType<typeof vi.fn>;
+  transactionQuery: ReturnType<typeof vi.fn>;
   repo: RolePermissionsRepository;
 }
 
 function createHarness(): Harness {
-  const runner = {} as TenantContextRunner;
+  const transactionQuery = vi.fn(async (_sql: string, _params?: unknown[]) => ({
+    rows: [] as Array<Record<string, unknown>>,
+    rowCount: 0,
+  }));
+  const runnerRun = vi.fn(
+    async (
+      _ctx: TenantContext,
+      callback: (query: TenantQuery) => Promise<unknown>,
+    ) =>
+      callback({
+        query: transactionQuery as unknown as TenantQuery['query'],
+      }),
+  );
+  const runner = { run: runnerRun } as unknown as TenantContextRunner;
   const repo = new RolePermissionsRepository(runner);
   const query = vi.fn().mockResolvedValue([]);
   const queryOne = vi.fn().mockResolvedValue(null);
@@ -119,7 +136,15 @@ function createHarness(): Harness {
   (repo as unknown as { queryOne: typeof queryOne }).queryOne = queryOne;
   (repo as unknown as { execute: typeof execute }).execute = execute;
 
-  return { runner, query, queryOne, execute, repo };
+  return {
+    runner,
+    runnerRun,
+    query,
+    queryOne,
+    execute,
+    transactionQuery,
+    repo,
+  };
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -296,13 +321,16 @@ describe('RolePermissionsRepository', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('setPermissions', () => {
-    it('happy path : CTE avec DELETE + INSERT + unnest + RETURNING', async () => {
+    it('verrouille le rôle et réconcilie ses permissions dans une transaction', async () => {
       const returned = [
         { permissionCode: 'accounting.read' },
         { permissionCode: 'members.manage' },
         { permissionCode: 'organization.read' },
       ];
-      h.query.mockResolvedValue(returned);
+      h.transactionQuery.mockImplementation(async (sql: string) => ({
+        rows: sql.includes('SELECT permission_code AS') ? returned : [],
+        rowCount: 0,
+      }));
 
       const result = await h.repo.setPermissions(ctx, ROLE_OWNER_ID, [
         'organization.read',
@@ -310,24 +338,36 @@ describe('RolePermissionsRepository', () => {
         'accounting.read',
       ]);
 
-      expect(h.query).toHaveBeenCalledTimes(1);
-      const [ctxArg, sql, params] = h.query.mock.calls[0];
-      expect(ctxArg).toBe(ctx);
-
-      // Le SQL contient bien le CTE DELETE + INSERT
-      expect(sql).toContain('WITH deleted AS (');
-      expect(sql).toContain('DELETE FROM role_permissions WHERE role_id = $1');
-      expect(sql).toContain(
+      expect(h.runnerRun).toHaveBeenCalledTimes(1);
+      expect(h.runnerRun).toHaveBeenCalledWith(ctx, expect.any(Function));
+      expect(h.transactionQuery).toHaveBeenCalledTimes(4);
+      const [lockSql, lockParams] = h.transactionQuery.mock.calls[0];
+      const [deleteSql, deleteParams] = h.transactionQuery.mock.calls[1];
+      const [insertSql, insertParams] = h.transactionQuery.mock.calls[2];
+      const [selectSql, selectParams] = h.transactionQuery.mock.calls[3];
+      expect(lockSql).toContain(
+        'SELECT id FROM roles WHERE id = $1 FOR UPDATE',
+      );
+      expect(deleteSql).toContain('DELETE FROM role_permissions');
+      expect(deleteSql).toContain('permission_code <> ALL($2::text[])');
+      expect(insertSql).toContain(
         'INSERT INTO role_permissions (role_id, permission_code)',
       );
-      expect(sql).toContain('SELECT $1, unnest($2::text[])');
-      expect(sql).toContain('RETURNING permission_code');
-
-      // Les paramètres sont bien [roleId, codes[]]
-      expect(params).toEqual([
+      expect(insertSql).toContain('SELECT DISTINCT unnest($2::text[])');
+      expect(insertSql).toContain(
+        'ON CONFLICT (role_id, permission_code) DO NOTHING',
+      );
+      expect(selectSql).toContain('SELECT permission_code AS "permissionCode"');
+      expect(lockParams).toEqual([ROLE_OWNER_ID]);
+      expect(deleteParams).toEqual([
         ROLE_OWNER_ID,
         ['organization.read', 'members.manage', 'accounting.read'],
       ]);
+      expect(insertParams).toEqual([
+        ROLE_OWNER_ID,
+        ['organization.read', 'members.manage', 'accounting.read'],
+      ]);
+      expect(selectParams).toEqual([ROLE_OWNER_ID]);
 
       // Le retour est trié alphabétiquement
       expect(result).toEqual([
@@ -337,27 +377,55 @@ describe('RolePermissionsRepository', () => {
       ]);
     });
 
-    it('tableau vide → même code path, RETURNING retourne 0 rows, retour []', async () => {
-      h.query.mockResolvedValue([]); // INSERT 0 rows → RETURNING vide
+    it('tableau vide → supprime toutes les permissions et retourne l’état vide', async () => {
+      h.transactionQuery.mockResolvedValue({ rows: [], rowCount: 0 });
 
       const result = await h.repo.setPermissions(ctx, ROLE_CUSTOM_ID, []);
 
-      expect(h.query).toHaveBeenCalledTimes(1);
-      const [, sql, params] = h.query.mock.calls[0];
-      // Le code path est IDENTIQUE (pas de branche DELETE-only)
-      expect(sql).toContain('WITH deleted AS (');
-      expect(sql).toContain('INSERT INTO role_permissions');
-      expect(params).toEqual([ROLE_CUSTOM_ID, []]);
+      expect(h.transactionQuery).toHaveBeenCalledTimes(4);
+      expect(h.transactionQuery.mock.calls[1][0]).toContain(
+        'DELETE FROM role_permissions',
+      );
+      expect(h.transactionQuery.mock.calls[1][0]).toContain(
+        'permission_code <> ALL($2::text[])',
+      );
+      expect(h.transactionQuery.mock.calls[1][1]).toEqual([ROLE_CUSTOM_ID, []]);
+      expect(h.transactionQuery.mock.calls[2][0]).toContain(
+        'INSERT INTO role_permissions',
+      );
+      expect(h.transactionQuery.mock.calls[2][1]).toEqual([ROLE_CUSTOM_ID, []]);
+      expect(h.transactionQuery.mock.calls[3][0]).toContain(
+        'SELECT permission_code',
+      );
       expect(result).toEqual([]);
     });
 
-    it('retour trié alphabétiquement (contrat frontend)', async () => {
-      // PG retourne les rows dans un ordre non déterministe
-      h.query.mockResolvedValue([
-        { permissionCode: 'payroll.write' },
-        { permissionCode: 'accounting.read' },
-        { permissionCode: 'members.manage' },
-      ]);
+    it('signale un conflit si le set lu ne correspond pas au set demandé', async () => {
+      h.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      h.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      h.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      h.transactionQuery.mockResolvedValueOnce({
+        rows: [{ permissionCode: 'accounting.read' }],
+        rowCount: 1,
+      });
+
+      await expect(
+        h.repo.setPermissions(ctx, ROLE_OWNER_ID, ['members.manage']),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('retourne le set lu dans l’ordre défini par la requête', async () => {
+      h.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      h.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+      h.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 3 });
+      h.transactionQuery.mockResolvedValueOnce({
+        rows: [
+          { permissionCode: 'accounting.read' },
+          { permissionCode: 'members.manage' },
+          { permissionCode: 'payroll.write' },
+        ],
+        rowCount: 3,
+      });
 
       const result = await h.repo.setPermissions(ctx, ROLE_OWNER_ID, [
         'payroll.write',
@@ -365,7 +433,9 @@ describe('RolePermissionsRepository', () => {
         'members.manage',
       ]);
 
-      // Le repo réordonne explicitement
+      expect(h.transactionQuery.mock.calls[3][0]).toContain(
+        'ORDER BY permission_code ASC',
+      );
       expect(result).toEqual([
         'accounting.read',
         'members.manage',
@@ -374,32 +444,41 @@ describe('RolePermissionsRepository', () => {
     });
 
     it('`$2` est un tableau passé à `unnest()` (jamais un scalaire)', async () => {
-      h.query.mockResolvedValue([]);
+      h.transactionQuery
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+        .mockResolvedValueOnce({
+          rows: [{ permissionCode: 'organization.read' }],
+          rowCount: 1,
+        });
 
       await h.repo.setPermissions(ctx, ROLE_OWNER_ID, ['organization.read']);
 
-      const [, sql, params] = h.query.mock.calls[0];
+      const [sql, params] = h.transactionQuery.mock.calls[2];
       expect(sql).toContain('unnest($2::text[])');
       // Le paramètre est un tableau, même avec 1 seul code
       expect(Array.isArray(params[1])).toBe(true);
       expect(params[1]).toEqual(['organization.read']);
     });
 
-    it('SQL bien formé : CTE avant INSERT, DELETE avant INSERT', async () => {
-      h.query.mockResolvedValue([]);
+    it('exécute les étapes dans l’ordre requis par la transaction', async () => {
+      h.transactionQuery
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+        .mockResolvedValueOnce({
+          rows: [{ permissionCode: 'organization.read' }],
+          rowCount: 1,
+        });
       await h.repo.setPermissions(ctx, ROLE_OWNER_ID, ['organization.read']);
-      const [, sql] = h.query.mock.calls[0];
 
-      // Ordre syntaxique : WITH ... DELETE ... ) INSERT ... SELECT ... RETURNING
-      const withIdx = sql.indexOf('WITH deleted AS');
-      const deleteIdx = sql.indexOf('DELETE FROM role_permissions');
-      const insertIdx = sql.indexOf('INSERT INTO role_permissions');
-      const returningIdx = sql.indexOf('RETURNING');
-
-      expect(withIdx).toBeGreaterThan(-1);
-      expect(deleteIdx).toBeGreaterThan(withIdx);
-      expect(insertIdx).toBeGreaterThan(deleteIdx);
-      expect(returningIdx).toBeGreaterThan(insertIdx);
+      expect(h.transactionQuery.mock.calls.map(([sql]) => sql)).toEqual([
+        'SELECT id FROM roles WHERE id = $1 FOR UPDATE',
+        expect.stringContaining('DELETE FROM role_permissions'),
+        expect.stringContaining('INSERT INTO role_permissions'),
+        expect.stringContaining('SELECT permission_code AS "permissionCode"'),
+      ]);
     });
   });
 

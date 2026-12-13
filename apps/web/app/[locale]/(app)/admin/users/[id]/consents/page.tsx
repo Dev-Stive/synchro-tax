@@ -30,7 +30,7 @@
  *   - `@/components/common/status-badge` (`StatusBadge`)
  *   - `@/components/layout/page-container` (`PageContainer`)
  *   - `@/components/layout/page-header` (`PageHeader`, `PageHeaderValue`)
- *   - `@/components/layout/route-loading-state` (`RouteLoadingState`)
+ *   - `@/components/layout/route-loading-state` (`LoadingState`)
  *   - `@/features/auth/hooks/platform/use-users` (`useAdminUserConsents`)
  *   - `@/features/auth/hooks/platform/use-users` (`usePlatformUser`)
  *   - `@/features/auth/users/user-picker` (`UserPicker`)
@@ -51,7 +51,7 @@ import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader, PageHeaderValue } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ConsentCard } from '@/features/auth/consents/consent-card';
 import { useAdminUserConsents } from '@/features/auth/hooks/platform/use-users';
 import { usePlatformUser } from '@/features/auth/hooks/platform/use-users';
@@ -118,7 +118,7 @@ function AdminUserConsentsPage({ userId }: { userId: string }) {
   if (user.isPending || consents.isPending) {
     return (
       <PageContainer as="main" size="wide">
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tLoading('title')}
           description={tLoading('description')}

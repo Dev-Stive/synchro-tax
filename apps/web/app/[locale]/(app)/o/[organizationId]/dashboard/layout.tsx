@@ -4,9 +4,9 @@ import { notFound } from 'next/navigation';
 
 import { routing } from '@/i18n/routing';
 import { redirect } from '@/i18n/navigation';
-import { requireSession } from '@/lib/auth/session';
+import { getAuthenticatedHomePath, requireSession } from '@/lib/auth/session';
 import { PERMISSION } from '@/lib/constants/permissions';
-import { adminPaths } from '@/lib/constants/routes';
+import { authPaths } from '@/lib/constants/routes';
 
 export default async function OrganizationDashboardLayout({
   children,
@@ -20,7 +20,8 @@ export default async function OrganizationDashboardLayout({
 
   const session = await requireSession(locale);
   if (session.platformPermissions.size > 0) {
-    redirect({ href: adminPaths.home, locale });
+    const homePath = await getAuthenticatedHomePath(locale);
+    redirect({ href: homePath ?? authPaths.login, locale });
   }
   if (
     !session.organizationPermissions[organizationId.toLowerCase()]?.includes(

@@ -15,7 +15,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { PageLoading } from '@/components/layout/page-loading';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ExchangeRatesTable } from '@/features/reference/exchange-rates/table/table';
 import type { ExchangeRatesTableQuery } from '@/features/reference/exchange-rates/table/types';
 import { useCurrency, useEnabledCurrencies, useExchangeRates } from '@/features/reference/hooks';
@@ -57,7 +57,7 @@ export default function CurrencyExchangeRatesPage({
     (currencies.isPending && !currencies.data) ||
     (rates.isPending && !rates.data)
   ) {
-    return <PageLoading label={t('page.loadingRates')} />;
+    return <LoadingState variant="centered" label={t('page.loadingRates')} />;
   }
 
   if (currency.isError || currencies.isError || rates.isError) {
@@ -74,7 +74,7 @@ export default function CurrencyExchangeRatesPage({
   }
 
   if (!currency.data || !currencies.data || !rates.data) {
-    return <PageLoading label={t('page.loadingRates')} />;
+    return <LoadingState variant="centered" label={t('page.loadingRates')} />;
   }
 
   return (

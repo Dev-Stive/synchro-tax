@@ -1,5 +1,5 @@
 import { DemoDocumentTimestampsPage } from '@/components/documents/demo-document-timestamps';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DocumentTimestampsPage({
   params,
@@ -10,7 +10,7 @@ export default async function DocumentTimestampsPage({
 }) {
   const [{ organizationId }, query] = await Promise.all([params, searchParams]);
 
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoDocumentTimestampsPage organizationId={organizationId} query={query} />;
   }
 

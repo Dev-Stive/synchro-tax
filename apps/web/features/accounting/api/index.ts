@@ -1,33 +1,33 @@
 /**
- * Rôle : **Façade API de la feature accounting** — point d'entrée unique
- * pour tous les appels HTTP comptables (org-scoped ET plateforme).
+ * Rôle : façade HTTP des ressources du module Accounting : opérations métier,
+ * référentiels plateforme et plans comptables versionnés. Les plans restent
+ * servis par les routes backend de préfixes `/v1/platform/ledger` et `/v1/ledger`,
+ * mais leur API frontend appartient au
+ * domaine Accounting. Les journaux, écritures de journal, lignes et comptes
+ * du grand livre restent exposés par la feature `ledger`.
  *
- * **Périmètre couvert** — 6 groupes de ressources, **17 endpoints** :
+ * **Périmètre couvert** :
  *
  *   **Org-scoped** (context posé par `OrganizationGuard` côté backend) :
  *
- *   1. `businessParties` (5 endpoints) — tiers clients / fournisseurs.
+ *   - `businessParties` — tiers clients / fournisseurs.
  *      - `GET    /v1/accounting/business-parties` — liste paginée.
  *      - `GET    /v1/accounting/business-parties/:id` — détail.
  *      - `POST   /v1/accounting/business-parties` — création.
  *      - `PATCH  /v1/accounting/business-parties/:id` — mise à jour.
  *      - `DELETE /v1/accounting/business-parties/:id` — soft-disable.
  *
- *   2. `categories` (5 endpoints) — catégories comptables propres à
- *      l'organisation (les catégories système sont gérées côté
- *      plateforme, cf. `platformCategories` ci-dessous).
+ *   - `categories` — catégories Accounting propres à l'organisation.
  *      - `GET    /v1/accounting/categories`
  *      - `GET    /v1/accounting/categories/:id`
  *      - `POST   /v1/accounting/categories`
  *      - `PATCH  /v1/accounting/categories/:id`
  *      - `DELETE /v1/accounting/categories/:id`
  *
- *   3. `documentSequences` (1 endpoint) — aperçu du prochain numéro.
+ *   - `documentSequences` — aperçu d'une séquence documentaire.
  *      - `GET    /v1/accounting/document-sequences/peek`
- *      L'incrément est géré côté service métier (fonction SQL
- *      `next_sequence_value`), pas d'endpoint HTTP dédié.
  *
- *   4. `entries` (8 endpoints) — écritures de trésorerie.
+ *   - `entries` — écritures métier de recettes et dépenses.
  *      - `GET    /v1/accounting/entries` — liste paginée.
  *      - `GET    /v1/accounting/entries/dashboard` — agrégations.
  *      - `GET    /v1/accounting/entries/duplicates` — détection doublons.
@@ -37,7 +37,7 @@
  *      - `POST   /v1/accounting/entries/:id/correct` — validated → corrected.
  *      - `POST   /v1/accounting/entries/:id/cancel` — validation → cancelled.
  *
- *   5. `periods` (4 endpoints) — périodes comptables.
+ *   - `periods` — périodes comptables.
  *      - `GET    /v1/accounting/periods`
  *      - `GET    /v1/accounting/periods/:id`
  *      - `POST   /v1/accounting/periods`
@@ -46,44 +46,31 @@
  *   **Plateforme** (contexte comptable, permission
  *   `platform.manage_references`) :
  *
- *   6. `platformCategories` (5 endpoints) — catalogue des catégories
- *      système + org, géré par l'admin plateforme.
- *      - `GET    /v1/accounting/platform-categories`
- *      - `GET    /v1/accounting/platform-categories/:id`
- *      - `POST   /v1/accounting/platform-categories`
- *      - `PATCH  /v1/accounting/platform-categories/:id`
- *      - `DELETE /v1/accounting/platform-categories/:id`
+ *   - `accountPlans` — référentiels comptables versionnés.
+ *      - `GET/POST /v1/platform/ledger/accounts/plans`
+ *      - `GET/PATCH/DELETE /v1/platform/ledger/accounts/plans/:id`
+ *      - `POST /v1/platform/ledger/accounts/plans/:id/validate`
+ *      - `GET /v1/ledger/accounts/plans` et `/current`
+ *      - `GET /v1/ledger/accounts/plans/catalog`
+ *      - `POST /v1/ledger/accounts/plans/:id/select`
  *
- * ⚠️ **Idempotence** — les `POST` (création entrées, validate,
- *    correct, cancel) acceptent un en-tête `Idempotency-Key` (via
- *    `IdempotencyInterceptor` global). Les mutations côté hook ne
- *    posent PAS cet en-tête automatiquement — à gérer côté
- *    composant si un retry manuel est nécessaire.
+ *   - `platformCategories` — administration des catégories comptables.
+ *      - `GET    /v1/platform/accounting/categories`
+ *      - `GET    /v1/platform/accounting/categories/:id`
+ *      - `POST   /v1/platform/accounting/categories`
+ *      - `PATCH  /v1/platform/accounting/categories/:id`
+ *      - `DELETE /v1/platform/accounting/categories/:id`
  *
- * ⚠️ **Sémantique `DELETE`** — sur `businessParties` et sur les
- *    entrées : **soft-disable** uniquement (jamais de suppression
- *    physique). Sur `categories` org-scoped : hard delete refusé
- *    par le backend si la catégorie est système ou référencée
- *    (retourne 409). Sur `platformCategories` : idem.
+ * Les opérations de cette façade portent les écritures métier de recettes et
+ * dépenses (`/v1/accounting/entries`); elles ne couvrent pas les journaux
+ * comptables (`/v1/ledger/journals/entries`), qui appartiennent à la feature
+ * Ledger. Les plans comptables sont la seule ressource aux routes Ledger
+ * volontairement détenue par cette façade Accounting.
  *
- * ⚠️ **`path` mutations entries** — les 3 mutations (`validate`,
- *    `correct`, `cancel`) retournent chacune `AccountingEntryResponse`
- *    (la nouvelle ligne créée pour `correct`, l'état mis à jour pour
- *    `validate` / `cancel`).
- *
- * ⚠️ **Triple résolution** — `businessParties` accepte un `userId`
- *    optionnel dans le body de création. Si renseigné, le tiers est
- *    lié à un compte utilisateur (RLS du user → ses propres
- *    factures). Pas de `organizationMembership` créé — le user n'a
- *    **aucun droit** sur l'organisation.
- *
- * ⚠️ **Contrats `@workspace/contracts`** — les noms de types
- *    `BusinessPartiesController*`, `AccountingEntriesController*`,
- *    `AccountingPeriodsController*`, `DocumentSequencesController*`
- *    sont supposés alignés sur le pattern OpenAPI existant. Si le
- *    backend expose d'autres préfixes (ex. `OrgBusinessPartiesController*`),
- *    ajuster les imports en conséquence — aucun impact sur la
- *    structure des méthodes.
+ * **Suppressions** — la sémantique dépend de la ressource : certaines
+ *   routes désactivent logiquement, d'autres suppriment une ressource
+ *   uniquement si elle est encore vide ou à l'état brouillon. Consulter la
+ *   JSDoc de la méthode concernée avant d'exposer une action destructive.
  *
  * Dépend de :
  *   - `@/lib/api/client` (`http`)
@@ -97,6 +84,7 @@
  * Migrations d'origine :
  *   - `0005_accounting` (business_parties, accounting_categories,
  *     accounting_entries, accounting_periods, document_sequences)
+ *   - `0005_ledger` (account_plans)
  *   - `0011_row_level_security` + `0021_rls_supabase_hardening`
  *   - `0035_platform_accounting_categories` (platform.manage_references)
  */
@@ -142,6 +130,22 @@ import type {
   PlatformAccountingCategoriesControllerListQuery,
   PlatformAccountingCategoriesControllerListResponse,
   CreatePlatformAccountingCategoryRequest,
+
+  // ─── Plans comptables versionnés (routes Ledger) ────────────────
+  AccountPlansControllerCatalogQuery,
+  AccountPlansControllerCatalogResponse,
+  AccountPlansControllerCurrentResponse,
+  AccountPlansControllerListQuery,
+  AccountPlansControllerListResponse,
+  AccountPlansControllerSelectResponse,
+  CreateAccountPlanRequest,
+  PlatformAccountPlansControllerCreateResponse,
+  PlatformAccountPlansControllerFindByIdResponse,
+  PlatformAccountPlansControllerListQuery,
+  PlatformAccountPlansControllerListResponse,
+  PlatformAccountPlansControllerUpdateResponse,
+  PlatformAccountPlansControllerValidateResponse,
+  UpdateAccountPlanRequest,
 } from '@workspace/contracts';
 
 import { http } from '@/lib/api/client';
@@ -151,14 +155,35 @@ import { http } from '@/lib/api/client';
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Segments d'URL des endpoints `/v1/accounting/*` (org-scoped) et
- * `/v1/platform/accounting/*` (plateforme).
+ * Segments d'URL des endpoints Accounting et des plans comptables versionnés.
+ * Ces derniers conservent les préfixes backend `/v1/platform/ledger` et
+ * `/v1/ledger`.
  *
  * ⚠️ **`encodeURIComponent` systématique** — `:id` est un UUID, mais
  *    on encode par défense en profondeur (protection contre les IDs
  *    malformés fournis par un caller buggé).
  */
 export const ACCOUNTING_BACKEND = {
+  // ─── Plans comptables versionnés ─────────────────────────────────
+  accountPlans: {
+    /** Collection de plans globaux (GET liste, POST brouillon). */
+    platform: '/v1/platform/ledger/accounts/plans',
+    /** Collection des plans accessibles à l'organisation courante. */
+    organization: '/v1/ledger/accounts/plans',
+    /** Catalogue filtré par pays, disponible avant création d'organisation. */
+    catalog: '/v1/ledger/accounts/plans/catalog',
+    /** Plan actuellement affecté à l'organisation courante. */
+    current: '/v1/ledger/accounts/plans/current',
+    /** Affecte un plan validé à l'organisation courante. */
+    select: (planId: string) => `/v1/ledger/accounts/plans/${encodeURIComponent(planId)}/select`,
+    /** Détail ou mutation d'un plan plateforme. */
+    platformById: (planId: string) =>
+      `/v1/platform/ledger/accounts/plans/${encodeURIComponent(planId)}`,
+    /** Valide un brouillon plateforme. */
+    validate: (planId: string) =>
+      `/v1/platform/ledger/accounts/plans/${encodeURIComponent(planId)}/validate`,
+  },
+
   // ─── Tiers ────────────────────────────────────────────────────────
   businessParties: {
     /** `GET` (liste) / `POST` (création). */
@@ -218,9 +243,9 @@ export const ACCOUNTING_BACKEND = {
   // ─── Catégories plateforme ───────────────────────────────────────
   platformCategories: {
     /** `GET` (liste) / `POST` (création système ou org). */
-    collection: '/v1/accounting/platform-categories',
+    collection: '/v1/platform/accounting/categories',
     /** `GET` / `PATCH` / `DELETE` par UUID. */
-    byId: (id: string) => `/v1/accounting/platform-categories/${encodeURIComponent(id)}`,
+    byId: (id: string) => `/v1/platform/accounting/categories/${encodeURIComponent(id)}`,
   },
 } as const;
 
@@ -229,8 +254,12 @@ export const ACCOUNTING_BACKEND = {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Façade API du module comptable — toutes les opérations HTTP
- * actuellement publiées par les contrôleurs `accounting/*`.
+ * Façade API des opérations métier Accounting, des plans comptables
+ * versionnés et des catégories gérées par la plateforme.
+ *
+ * Les méthodes de `accountPlans` appellent les routes Ledger de gestion des
+ * référentiels; les journaux, comptes et écritures du grand livre restent
+ * dans `features/ledger/api`.
  *
  * ⚠️ **Import recommandé** — `import { accountingApi } from
  *    '@/features/accounting/api'`. Ne PAS appeler `http` directement
@@ -247,6 +276,14 @@ export const ACCOUNTING_BACKEND = {
  * @example Valider une écriture
  *   ```ts
  *   const updated = await accountingApi.entries.validate(entryId, {});
+ *   ```
+ *
+ * @example Lister le catalogue plateforme des plans
+ *   ```ts
+ *   const page = await accountingApi.accountPlans.platform.list({
+ *     status: 'draft',
+ *     limit: 25,
+ *   });
  *   ```
  */
 export const accountingApi = {
@@ -716,7 +753,7 @@ export const accountingApi = {
 
   platformCategories: {
     /**
-     * `GET /v1/accounting/platform-categories` — liste **toutes
+     * `GET /v1/platform/accounting/categories` — liste **toutes
      * portées** (système + org).
      *
      * ⚠️ **Permission `platform.manage_references`** requise.
@@ -741,7 +778,7 @@ export const accountingApi = {
       ),
 
     /**
-     * `GET /v1/accounting/platform-categories/:id` — détail cross-org.
+     * `GET /v1/platform/accounting/categories/:id` — détail cross-org.
      *
      * @param id UUID de la catégorie.
      * @returns `AccountingCategoryResponse`.
@@ -751,7 +788,7 @@ export const accountingApi = {
       http.get<AccountingCategoryResponse>(ACCOUNTING_BACKEND.platformCategories.byId(id)),
 
     /**
-     * `POST /v1/accounting/platform-categories` — crée une catégorie
+     * `POST /v1/platform/accounting/categories` — crée une catégorie
      * **système** (`isSystem = true`, `organizationId = null`) OU
      * une catégorie **propre à une org** (délégation admin).
      *
@@ -767,7 +804,7 @@ export const accountingApi = {
       http.post<AccountingCategoryResponse>(ACCOUNTING_BACKEND.platformCategories.collection, body),
 
     /**
-     * `PATCH /v1/accounting/platform-categories/:id` — mise à jour
+     * `PATCH /v1/platform/accounting/categories/:id` — mise à jour
      * (label, isActive). Les catégories système restent modifiables
      * (label uniquement) ; `kind` / `code` / `isSystem` immuables.
      *
@@ -783,7 +820,7 @@ export const accountingApi = {
       http.patch<AccountingCategoryResponse>(ACCOUNTING_BACKEND.platformCategories.byId(id), body),
 
     /**
-     * `DELETE /v1/accounting/platform-categories/:id` — suppression.
+     * `DELETE /v1/platform/accounting/categories/:id` — suppression.
      *
      * ⚠️ **Refusé** si la catégorie est **système** OU **référencée**
      *    par des écritures (409).
@@ -794,6 +831,212 @@ export const accountingApi = {
      */
     delete: (id: string): Promise<void> =>
       http.delete<void>(ACCOUNTING_BACKEND.platformCategories.byId(id)),
+  },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // PLANS COMPTABLES VERSIONNÉS (routes backend Ledger)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Gestion des plans globaux et affectation organisationnelle.
+   *
+   * Bien que les endpoints portent le préfixe backend `/ledger`, cette
+   * ressource est exposée ici car le plan comptable configure le module
+   * Accounting. L'affectation initiale et le bootstrap associé sont exécutés
+   * atomiquement par l'API; le navigateur ne crée pas séparément les journaux
+   * ou les correspondances de catégories.
+   */
+  accountPlans: {
+    /** Opérations réservées à l'administration du référentiel plateforme. */
+    platform: {
+      /**
+       * Liste les plans comptables globaux gérés par la plateforme.
+       *
+       * @param query Filtres de statut, pays, texte et pagination OpenAPI.
+       * @returns Une page des plans et le curseur suivant éventuel.
+       * @throws ApiError si la query est invalide, la session absente ou si
+       *   le rôle plateforme / `platform.manage_references` manque.
+       * @example
+       *   const page = await accountingApi.accountPlans.platform.list({
+       *     status: 'draft',
+       *     limit: 25,
+       *   });
+       */
+      list: (
+        query: PlatformAccountPlansControllerListQuery = {},
+      ): Promise<PlatformAccountPlansControllerListResponse> =>
+        http.get(ACCOUNTING_BACKEND.accountPlans.platform, { query: { ...query } }),
+
+      /**
+       * Consulte un plan comptable plateforme par identifiant.
+       *
+       * @param planId UUID du plan.
+       * @returns Le plan avec son statut et ses métadonnées de validation.
+       * @throws ApiError si l'accès plateforme est refusé ou si le plan
+       *   n'existe pas.
+       * @example
+       *   const plan = await accountingApi.accountPlans.platform.getById(planId);
+       */
+      getById: (planId: string): Promise<PlatformAccountPlansControllerFindByIdResponse> =>
+        http.get(ACCOUNTING_BACKEND.accountPlans.platformById(planId)),
+
+      /**
+       * Crée un plan comptable global au statut brouillon.
+       *
+       * Le code et la version identifient durablement le référentiel.
+       *
+       * @param body Identité et métadonnées initiales du plan.
+       * @returns Le plan créé.
+       * @throws ApiError si le corps est invalide, si le couple code/version
+       *   existe déjà ou si l'accès plateforme est refusé.
+       * @example
+       *   const draft = await accountingApi.accountPlans.platform.create({
+       *     code: 'SYSCOHADA',
+       *     version: '2026',
+       *     name: 'SYSCOHADA révisé',
+       *   });
+       */
+      create: (
+        body: CreateAccountPlanRequest,
+      ): Promise<PlatformAccountPlansControllerCreateResponse> =>
+        http.post(ACCOUNTING_BACKEND.accountPlans.platform, body),
+
+      /**
+       * Met à jour les champs modifiables d'un plan brouillon.
+       *
+       * Le code et la version restent immuables après création.
+       *
+       * @param planId UUID du plan brouillon.
+       * @param body Champs modifiables à mettre à jour.
+       * @returns Le plan après mise à jour.
+       * @throws ApiError si le plan n'existe pas, n'est plus un brouillon,
+       *   si les champs sont invalides ou si l'accès plateforme est refusé.
+       * @example
+       *   const updated = await accountingApi.accountPlans.platform.update(planId, {
+       *     name: 'SYSCOHADA révisé - édition 2026',
+       *   });
+       */
+      update: (
+        planId: string,
+        body: UpdateAccountPlanRequest,
+      ): Promise<PlatformAccountPlansControllerUpdateResponse> =>
+        http.patch(ACCOUNTING_BACKEND.accountPlans.platformById(planId), body),
+
+      /**
+       * Valide et publie un plan comptable brouillon.
+       *
+       * Le backend impose une source officielle documentée et un validateur
+       * distinct du créateur; le plan validé devient immuable.
+       *
+       * @param planId UUID du plan à valider.
+       * @returns Le plan désormais validé.
+       * @throws ApiError si une condition de validation manque, si le plan
+       *   n'existe pas ou si l'accès plateforme est refusé.
+       * @example
+       *   const validated = await accountingApi.accountPlans.platform.validate(planId);
+       */
+      validate: (planId: string): Promise<PlatformAccountPlansControllerValidateResponse> =>
+        http.post(ACCOUNTING_BACKEND.accountPlans.validate(planId)),
+
+      /**
+       * Supprime un plan encore au statut brouillon.
+       *
+       * La suppression est refusée si des enregistrements référencent déjà le
+       * plan; un plan validé ne peut pas être supprimé.
+       *
+       * @param planId UUID du plan brouillon à supprimer.
+       * @returns Promesse résolue après la réponse HTTP sans contenu.
+       * @throws ApiError si le plan est introuvable, non supprimable ou si
+       *   l'accès plateforme est refusé.
+       * @example
+       *   await accountingApi.accountPlans.platform.deleteDraft(planId);
+       */
+      deleteDraft: (planId: string): Promise<void> =>
+        http.delete(ACCOUNTING_BACKEND.accountPlans.platformById(planId)),
+    },
+
+    /** Lectures et sélection dans le contexte de l'organisation active. */
+    organization: {
+      /**
+       * Liste les plans validés accessibles à l'organisation courante.
+       *
+       * Seuls les plans supranationaux ou compatibles avec le pays de
+       * l'organisation sont retournés.
+       *
+       * @param query Recherche textuelle et pagination keyset.
+       * @returns Une page des plans accessibles et son curseur éventuel.
+       * @throws ApiError si les filtres sont invalides, si le contexte
+       *   d'organisation est absent ou si `accounting.read` manque.
+       * @example
+       *   const plans = await accountingApi.accountPlans.organization.list({
+       *     q: 'OHADA',
+       *     limit: 20,
+       *   });
+       */
+      list: (
+        query: AccountPlansControllerListQuery = {},
+      ): Promise<AccountPlansControllerListResponse> =>
+        http.get(ACCOUNTING_BACKEND.accountPlans.organization, { query: { ...query } }),
+
+      /**
+       * Lit l'affectation de plan actuellement enregistrée.
+       *
+       * L'absence d'affectation est retournée comme `accountPlan: null`,
+       * sans réponse 404.
+       *
+       * @returns L'état courant de l'affectation comptable.
+       * @throws ApiError si la session ou l'organisation est absente, ou si
+       *   `accounting.read` manque.
+       * @example
+       *   const current = await accountingApi.accountPlans.organization.current();
+       */
+      current: (): Promise<AccountPlansControllerCurrentResponse> =>
+        http.get(ACCOUNTING_BACKEND.accountPlans.current),
+
+      /**
+       * Liste les plans validés proposés avant la création d'une organisation.
+       *
+       * La query de pays inclut les plans de ce pays et les plans
+       * supranationaux; cet appel n'affecte aucun plan.
+       *
+       * @param query Pays ISO-3166 alpha-2, filtres et pagination OpenAPI.
+       * @returns Une page de plans sélectionnables.
+       * @throws ApiError si la query est invalide ou si la session est absente.
+       * @example
+       *   const catalog = await accountingApi.accountPlans.organization.listSelectable({
+       *     countryCode: 'CI',
+       *     limit: 20,
+       *   });
+       */
+      listSelectable: (
+        query: AccountPlansControllerCatalogQuery,
+      ): Promise<AccountPlansControllerCatalogResponse> =>
+        http.get(ACCOUNTING_BACKEND.accountPlans.catalog, { query: { ...query } }),
+
+      /**
+       * Affecte un plan à l'organisation et lance son bootstrap serveur.
+       *
+       * L'API réalise l'affectation, l'initialisation des journaux standards
+       * et les correspondances recommandées dans une seule transaction. Une
+       * clé d'idempotence stable permet de reprendre une tentative réseau.
+       *
+       * @param planId UUID du plan validé à sélectionner.
+       * @param idempotencyKey Clé facultative de déduplication.
+       * @returns Le plan affecté et l'état de sélection.
+       * @throws ApiError si le plan est introuvable, non validé, incompatible,
+       *   si un autre plan est déjà affecté ou si `accounting.write` manque.
+       * @example
+       *   const selection = await accountingApi.accountPlans.organization.select(
+       *     planId,
+       *     crypto.randomUUID(),
+       *   );
+       */
+      select: (
+        planId: string,
+        idempotencyKey?: string,
+      ): Promise<AccountPlansControllerSelectResponse> =>
+        http.post(ACCOUNTING_BACKEND.accountPlans.select(planId), undefined, { idempotencyKey }),
+    },
   },
 } as const;
 

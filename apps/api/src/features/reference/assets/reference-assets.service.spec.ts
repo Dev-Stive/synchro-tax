@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import {
   GUC_COUNTRY_ASSETS_BUCKET,
+  GUC_IDENTIFIER_SCHEME_ASSETS_BUCKET,
   GUC_LOCALE_ASSETS_BUCKET,
   GUC_PRODUCT_CATEGORY_ASSETS_BUCKET,
   GUC_TAX_AUTHORITY_ASSETS_BUCKET,
+  GUC_TAX_OBLIGATION_TYPE_ASSETS_BUCKET,
   type PublicAssetBucket,
   StorageService,
 } from '../../../supabase/storage.service';
@@ -76,6 +78,8 @@ describe('parseReferenceAssetResource', () => {
     'countries',
     'locales',
     'tax-authorities',
+    'identifier-schemes',
+    'tax-obligation-types',
     'product-categories',
   ] as const)('accepts %s', (resource) => {
     expect(parseReferenceAssetResource(resource)).toBe(resource);
@@ -102,6 +106,8 @@ describe('ReferenceAssetsService', () => {
       ['countries', GUC_COUNTRY_ASSETS_BUCKET],
       ['locales', GUC_LOCALE_ASSETS_BUCKET],
       ['tax-authorities', GUC_TAX_AUTHORITY_ASSETS_BUCKET],
+      ['identifier-schemes', GUC_IDENTIFIER_SCHEME_ASSETS_BUCKET],
+      ['tax-obligation-types', GUC_TAX_OBLIGATION_TYPE_ASSETS_BUCKET],
       ['product-categories', GUC_PRODUCT_CATEGORY_ASSETS_BUCKET],
     ] as const)(
       'uses the fixed %s bucket and resource-scoped key',
@@ -200,6 +206,7 @@ describe('ReferenceAssetsService', () => {
       ['countries', GUC_COUNTRY_ASSETS_BUCKET],
       ['locales', GUC_LOCALE_ASSETS_BUCKET],
       ['tax-authorities', GUC_TAX_AUTHORITY_ASSETS_BUCKET],
+      ['tax-obligation-types', GUC_TAX_OBLIGATION_TYPE_ASSETS_BUCKET],
       ['product-categories', GUC_PRODUCT_CATEGORY_ASSETS_BUCKET],
     ] as const)(
       'deletes only from the fixed %s bucket',

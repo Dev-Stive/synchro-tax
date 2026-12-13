@@ -104,7 +104,7 @@
  *   - **@/components/form/form-alert** : `FormAlert`
  *   - **@/components/form/form-field** : `FormField` (shared)
  *   - **@/components/form/url-input** : `UrlInput`
- *   - **@/components/layout/route-loading-state** : `RouteLoadingState`
+ *   - **@/components/layout/route-loading-state** : `LoadingState`
  *   - **@/features/reference/hooks** : `useCountry`,
  *     `useCreateCountry`, `useUpdateCountry`,
  *     `useEnabledCurrencies`, `useEnabledLocales`
@@ -139,10 +139,11 @@ import { toast } from '@workspace/ui/components/toast';
 
 import { ErrorState } from '@/components/common/error-state';
 import { BooleanSetting } from '@/components/form/boolean-setting';
+import { Spinner } from '@/components/common/loading';
 import { FormAlert } from '@/components/form/form-alert';
 import { FormHelpDialogText } from '@/components/form/form-help';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { LocaleLabel } from '@/components/tables/factory';
 import { ReferenceImageInput } from '@/features/reference/assets/reference-image-input';
 import { deleteReferenceAsset, referenceAssetIdFromUrl } from '@/features/reference/assets/api';
@@ -230,7 +231,7 @@ export function CountriesForm({ mode, id, onSuccess, onCancel }: CountriesFormPr
   if (isEdit) {
     if (countryQuery.isPending) {
       return (
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={t('form.loadingCountry')}
           description={t('form.editDescription')}
@@ -704,6 +705,9 @@ function CountriesFormBody({ mode, initial, onSuccess, onCancel }: CountriesForm
             resource="countries"
             imageUrl={logoUrl}
             onImageUrlChange={(value) => updateValidatedField('logoUrl', value, setLogoUrl)}
+            variant="default"
+            aspect="wide"
+            objectFit="contain"
             uploadCommitRef={uploadCommitRef}
             initials={code || nameFr.slice(0, 2).toUpperCase()}
             disabled={isBusy}
@@ -782,8 +786,17 @@ function CountriesFormBody({ mode, initial, onSuccess, onCancel }: CountriesForm
           <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           {t('actions.cancel')}
         </Button>
-        <Button type="submit" disabled={isBusy} className="h-10 min-w-28 gap-2">
-          {!isBusy && <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden="true" />}
+        <Button
+          type="submit"
+          disabled={isBusy}
+          aria-busy={isBusy || undefined}
+          className="h-10 min-w-28 gap-2"
+        >
+          {isBusy ? (
+            <Spinner size="sm" ariaLabel={t('actions.saving')} />
+          ) : (
+            <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden="true" />
+          )}
           {isBusy ? t('actions.saving') : t('actions.save')}
         </Button>
       </div>

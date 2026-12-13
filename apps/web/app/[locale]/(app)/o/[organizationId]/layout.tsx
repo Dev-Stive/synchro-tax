@@ -3,10 +3,10 @@ import { Suspense } from 'react';
 import { hasLocale } from 'next-intl';
 import { notFound } from 'next/navigation';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { redirect } from '@/i18n/navigation';
-import { requireSession } from '@/lib/auth/session';
-import { adminPaths, dashboardPaths } from '@/lib/constants/routes';
+import { getAuthenticatedHomePath, requireSession } from '@/lib/auth/session';
+import { authPaths, dashboardPaths } from '@/lib/constants/routes';
 import { routing } from '@/i18n/routing';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -19,7 +19,7 @@ export default async function OrganizationLayout({
   params: Promise<{ locale: string; organizationId: string }>;
 }) {
   return (
-    <Suspense fallback={<RouteLoadingState variant="centered" className="min-h-full flex-1" />}>
+    <Suspense fallback={<LoadingState variant="centered" className="min-h-full flex-1" />}>
       <OrganizationLayoutContent params={params}>{children}</OrganizationLayoutContent>
     </Suspense>
   );
@@ -37,7 +37,8 @@ async function OrganizationLayoutContent({
 
   const session = await requireSession(locale);
   if (session.platformPermissions.size > 0) {
-    redirect({ href: adminPaths.home, locale });
+    const homePath = await getAuthenticatedHomePath(locale);
+    redirect({ href: homePath ?? authPaths.login, locale });
   }
 
   const normalizedOrganizationId = organizationId.toLowerCase();

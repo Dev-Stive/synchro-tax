@@ -330,11 +330,7 @@ describe('OrganizationsService', () => {
 
   beforeEach(() => {
     h = createHarness();
-    service = new OrganizationsService(
-      h.repo as never,
-      {} as never,
-      { get: () => 'http://localhost:3001' } as never,
-    );
+    service = new OrganizationsService(h.repo as never, {} as never);
   });
 
   it('accepts JPG uploads reported as image/jpg and stores them as canonical JPEG', async () => {

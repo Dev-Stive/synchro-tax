@@ -27,8 +27,8 @@
  *    d'orgs par user est petit (< 20) — le client-side suffit.
  *
  * **Refresh** — invalide la query React Query des organisations.
- *    `isRefreshPending` reflète le fetch effectif. Pas de spinner
- *    bloquant — les données restent visibles pendant l'actualisation.
+ *    `isRefreshPending` reflète le fetch effectif et remplace la liste par
+ *    des squelettes adaptés à la vue active jusqu'à la fin du fetch.
  *
  * **Source initiale** — le layout authentifié charge déjà les
  *    organisations et leur activité récente dans la session. Le loader
@@ -155,12 +155,9 @@ const LONG_LOAD_NOTICE_DELAY_MS = 8_000;
  */
 export function OrganizationDashboardLoader({
   portalAccessError = false,
-  mockMode = false,
 }: {
   /** Indique que le portail demandé n'est pas disponible pour ce slug. */
   portalAccessError?: boolean;
-  /** Évite les requêtes API pendant le développement avec une session mock. */
-  mockMode?: boolean;
 }) {
   const t = useTranslations('organizations.dashboard');
   const { organizations: sessionOrganizations, session, setSession } = useAuth();
@@ -269,8 +266,10 @@ export function OrganizationDashboardLoader({
         type="button"
         onClick={() => void query.refetch()}
         disabled={query.isFetching}
+        aria-busy={query.isFetching || undefined}
         className="min-w-36"
       >
+        {query.isFetching && <Spinner size="sm" />}
         {query.isFetching ? t('retrying') : t('retryLoad')}
       </Button>
     </section>
@@ -293,7 +292,7 @@ export function OrganizationDashboard({
 
   // ── État local ──────────────────────────────────────────────────────
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
   const isRefreshPending = useIsFetching({ queryKey: meKeys.organizations() }) > 0;
 
   const portalErrorAlert = portalAccessError ? (
@@ -355,7 +354,7 @@ export function OrganizationDashboard({
             href={dashboardPaths.newOrganization}
             className={cn(
               buttonVariants({ variant: 'default', size: 'lg' }),
-              'hidden h-11 shrink-0 rounded-xl px-5 shadow-sm sm:inline-flex',
+              'hidden h-11 shrink-0 rounded-sm px-5 shadow-sm sm:inline-flex',
             )}
           >
             <HugeiconsIcon icon={Add01Icon} className="mr-1.5 size-4" aria-hidden />
@@ -462,7 +461,13 @@ export function OrganizationDashboard({
         {/* ═══ Liste + activité récente ═══════════════════════════ */}
         <div className="grid min-w-0 flex-1 gap-8 px-5 pb-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6 lg:px-10">
           <section aria-label={t('accessEyebrow')} className="min-w-0">
-            {filtered.length === 0 ? (
+            {isRefreshPending ? (
+              <OrganizationSelectionList
+                organizations={filtered}
+                viewMode={viewMode}
+                isRefreshing
+              />
+            ) : filtered.length === 0 ? (
               <EmptyState
                 variant="default"
                 title={t('searchEmptyTitle')}
@@ -479,7 +484,11 @@ export function OrganizationDashboard({
                 }
               />
             ) : (
-              <OrganizationSelectionList organizations={filtered} viewMode={viewMode} />
+              <OrganizationSelectionList
+                organizations={filtered}
+                viewMode={viewMode}
+                isRefreshing={false}
+              />
             )}
           </section>
 
@@ -528,8 +537,8 @@ function OrganizationDiscoverMarquee() {
       </div>
 
       <div className="relative">
-        <div className="from-background bg-linear-to-r pointer-events-none absolute inset-y-0 start-0 z-10 w-8 to-transparent sm:w-16" />
-        <div className="from-background bg-linear-to-l pointer-events-none absolute inset-y-0 end-0 z-10 w-8 to-transparent sm:w-16" />
+        <div className="from-background bg-linear-to-r inset-s-0 pointer-events-none absolute inset-y-0 z-10 w-8 to-transparent sm:w-16" />
+        <div className="from-background bg-linear-to-l inset-e-0 pointer-events-none absolute inset-y-0 z-10 w-8 to-transparent sm:w-16" />
         <ul className="marquee-track-orgs flex w-max gap-3 px-3" aria-label={t('title')}>
           {renderedCards.map((card, index) => {
             const slide = WELCOME_SLIDES[card.imageIndex]!;

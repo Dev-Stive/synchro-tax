@@ -126,7 +126,6 @@ export interface LocalesTableProps {
   /** Callbacks du menu d’actions. */
   actions?: LocaleRowActions;
   /** Ouvre la route de création. */
-  onCreateClick?: () => void;
   /** Ouvre la fiche lors d’un clic sur la ligne. */
   onRowClick?: (locale: LocaleRow) => void;
   /** Persiste une modification inline. */

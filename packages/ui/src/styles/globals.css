@@ -69,6 +69,38 @@
   animation: form-alert-ring 1.8s ease-out;
 }
 
+[data-slot='field'][data-variant='underline'] [data-slot='field-control'] {
+  position: relative;
+}
+
+[data-slot='field'][data-variant='underline'] [data-slot='field-control']::after {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background-color: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms;
+  pointer-events: none;
+  content: '';
+}
+
+[data-slot='field'][data-variant='underline'][data-invalid='true']
+  [data-slot='field-control']::after {
+  background-color: var(--destructive);
+}
+
+[data-slot='field'][data-variant='underline']:has(
+    input:not([type='file']):focus-visible,
+    textarea:focus-visible
+  )
+  [data-slot='field-control']::after {
+  transform: scaleX(1);
+}
+
 @keyframes form-submit-progress {
   0% {
     clip-path: inset(0 100% 0 0);

@@ -1,5 +1,5 @@
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 export default function IntegrationsLoading() {
-  return <RouteLoadingState variant="full-page" />;
+  return <LoadingState variant="full-page" />;
 }

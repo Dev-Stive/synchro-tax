@@ -10,7 +10,7 @@ import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { StatusBadge } from '@/components/common/status-badge';
 import { UnavailableValue } from '@/components/common/unavailable-value';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ReferenceLink } from '@/components/tables/factory';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
 import { usePlatformOrganizationInvitation } from '@/features/organizations/hooks/use-platform';
@@ -34,7 +34,7 @@ export function OrganizationInvitationDetails({
   const query = usePlatformOrganizationInvitation(parentId ?? '', id);
 
   if (query.isPending) {
-    return <RouteLoadingState variant="centered" label={detailsT('loading')} />;
+    return <LoadingState variant="centered" label={detailsT('loading')} />;
   }
   if (query.isError || !query.data) {
     return (

@@ -1,6 +1,16 @@
 /**
- * Administration plateforme des associations entre types de produits et
- * définitions d'attributs.
+ * Administration des associations entre types de produits et définitions
+ * d'attributs. Le suffixe `attribute-links` distingue cette ressource de la
+ * liste publique des définitions disponibles pour un type.
+ *
+ * Routes exposées :
+ *   - GET    `/v1/marketplace/product-types/:code/attribute-links`
+ *   - PUT    `/v1/marketplace/product-types/:code/attribute-links/:definitionId`
+ *   - DELETE `/v1/marketplace/product-types/:code/attribute-links/:definitionId`
+ *
+ * Toutes les routes exigent une session, `PlatformRoleGuard` et la permission
+ * `platform.manage_marketplace`. Elles opèrent sur le catalogue global et ne
+ * sont pas filtrées par `organizationId`.
  */
 
 import {
@@ -40,10 +50,10 @@ import {
 } from './attributes.dto';
 import { AttributesService } from './attributes.service';
 
-@ApiTags('platform/marketplace/product-type-attribute-links')
+@ApiTags('marketplace/product-type-attribute-links')
 @ApiCookieAuth('sessionCookie')
 @UseGuards(PlatformRoleGuard)
-@Controller('platform/marketplace/product-types/:code/attribute-definitions')
+@Controller('marketplace/product-types/:code/attribute-links')
 export class PlatformProductTypeAttributeLinksController {
   constructor(private readonly attributes: AttributesService) {}
 
@@ -51,6 +61,10 @@ export class PlatformProductTypeAttributeLinksController {
   @RequirePermission('platform.manage_marketplace')
   @ApiOperation({
     summary: 'Lister les définitions associées à un type de produit',
+    description:
+      'Liste uniquement les définitions explicitement associées au type et leurs ' +
+      'règles propres à ce type; ce n’est pas le catalogue complet du scope. ' +
+      'Session, rôle plateforme et permission `platform.manage_marketplace` requis.',
   })
   @ApiParam({ name: 'code', description: 'Code du type de produit' })
   @ApiResponse({ status: 200, type: ListProductTypeAttributeLinksResponseDto })
@@ -66,7 +80,9 @@ export class PlatformProductTypeAttributeLinksController {
   @ApiOperation({
     summary: 'Associer ou configurer une définition pour un type produit',
     description:
-      'La définition doit être active et appartenir au même scope produit.',
+      'Crée ou met à jour l’association. La définition doit être active et appartenir ' +
+      'au même scope produit que le type. Session, rôle plateforme et permission ' +
+      '`platform.manage_marketplace` requis.',
   })
   @ApiParam({ name: 'code', description: 'Code du type de produit' })
   @ApiParam({ name: 'definitionId', format: 'uuid' })
@@ -95,7 +111,9 @@ export class PlatformProductTypeAttributeLinksController {
   @ApiOperation({
     summary: 'Détacher une définition d’un type de produit',
     description:
-      'Les valeurs déjà enregistrées sur les articles ne sont pas supprimées.',
+      'Supprime uniquement l’association. Les valeurs déjà enregistrées sur les ' +
+      'articles sont conservées. Session, rôle plateforme et permission ' +
+      '`platform.manage_marketplace` requis.',
   })
   @ApiParam({ name: 'code', description: 'Code du type de produit' })
   @ApiParam({ name: 'definitionId', format: 'uuid' })

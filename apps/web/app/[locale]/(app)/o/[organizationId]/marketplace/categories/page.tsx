@@ -1,10 +1,10 @@
 import { DemoMarketplaceCategoriesPage } from '@/components/marketplace/demo-categories';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function Page({ params }: { params: Promise<{ organizationId: string }> }) {
   const { organizationId } = await params;
 
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoMarketplaceCategoriesPage organizationId={organizationId} />;
   }
 

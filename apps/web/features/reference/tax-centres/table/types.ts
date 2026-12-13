@@ -98,7 +98,6 @@ export interface TaxCentresTableProps {
   /** Callbacks disponibles dans le menu contextuel. */
   actions?: TaxCentreRowActions;
   /** Ouvre le formulaire de création; absent, le bouton est masqué. */
-  onCreateClick?: () => void;
   /** Clic sur une ligne hors action, généralement navigation vers le détail. */
   onRowClick?: (centre: TaxCentreRow) => void;
   /** Indique que la query est en cours de chargement. */

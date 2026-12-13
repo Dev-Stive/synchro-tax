@@ -248,14 +248,14 @@ export const MARKETPLACE_BACKEND = {
     byCode: (code: string) => `/v1/marketplace/product-types/${encodeURIComponent(code)}`,
     attributeDefinitions: (code: string) =>
       `/v1/marketplace/product-types/${encodeURIComponent(code)}/attribute-definitions`,
-    platformAttributeDefinitions: (scope: string) =>
-      `/v1/platform/marketplace/product-type-scopes/${encodeURIComponent(scope)}/attribute-definitions`,
-    platformAttributeDefinitionById: (scope: string, definitionId: string) =>
-      `/v1/platform/marketplace/product-type-scopes/${encodeURIComponent(scope)}/attribute-definitions/${encodeURIComponent(definitionId)}`,
-    platformAttributeLinks: (code: string) =>
-      `/v1/platform/marketplace/product-types/${encodeURIComponent(code)}/attribute-definitions`,
-    platformAttributeLinkById: (code: string, definitionId: string) =>
-      `/v1/platform/marketplace/product-types/${encodeURIComponent(code)}/attribute-definitions/${encodeURIComponent(definitionId)}`,
+    attributeDefinitionsByScope: (scope: string) =>
+      `/v1/marketplace/product-type-scopes/${encodeURIComponent(scope)}/attribute-definitions`,
+    attributeDefinitionByScopeAndId: (scope: string, definitionId: string) =>
+      `/v1/marketplace/product-type-scopes/${encodeURIComponent(scope)}/attribute-definitions/${encodeURIComponent(definitionId)}`,
+    attributeLinksByType: (code: string) =>
+      `/v1/marketplace/product-types/${encodeURIComponent(code)}/attribute-links`,
+    attributeLinkByTypeAndId: (code: string, definitionId: string) =>
+      `/v1/marketplace/product-types/${encodeURIComponent(code)}/attribute-links/${encodeURIComponent(definitionId)}`,
   },
 
   // ═════════════════════════════════════════════════════════════════════
@@ -301,15 +301,19 @@ export const marketplaceApi = {
       query: AttributesControllerListDefinitionsQuery = {},
     ): Promise<ListAttributeDefinitionsResponseDto> =>
       http.get<ListAttributeDefinitionsResponseDto>(
-        MARKETPLACE_BACKEND.productTypes.platformAttributeDefinitions(scope),
+        MARKETPLACE_BACKEND.productTypes.attributeDefinitionsByScope(scope),
         { query },
+      ),
+    get: (scope: string, definitionId: string): Promise<AttributeDefinitionResponse> =>
+      http.get<AttributeDefinitionResponse>(
+        MARKETPLACE_BACKEND.productTypes.attributeDefinitionByScopeAndId(scope, definitionId),
       ),
     create: (
       scope: string,
       body: CreateAttributeDefinitionRequest,
     ): Promise<AttributeDefinitionResponse> =>
       http.post<AttributeDefinitionResponse>(
-        MARKETPLACE_BACKEND.productTypes.platformAttributeDefinitions(scope),
+        MARKETPLACE_BACKEND.productTypes.attributeDefinitionsByScope(scope),
         body,
       ),
     update: (
@@ -318,12 +322,12 @@ export const marketplaceApi = {
       body: UpdateAttributeDefinitionRequest,
     ): Promise<AttributeDefinitionResponse> =>
       http.patch<AttributeDefinitionResponse>(
-        MARKETPLACE_BACKEND.productTypes.platformAttributeDefinitionById(scope, definitionId),
+        MARKETPLACE_BACKEND.productTypes.attributeDefinitionByScopeAndId(scope, definitionId),
         body,
       ),
     delete: (scope: string, definitionId: string): Promise<AttributeDefinitionResponse> =>
       http.delete<AttributeDefinitionResponse>(
-        MARKETPLACE_BACKEND.productTypes.platformAttributeDefinitionById(scope, definitionId),
+        MARKETPLACE_BACKEND.productTypes.attributeDefinitionByScopeAndId(scope, definitionId),
       ),
   },
 
@@ -331,7 +335,7 @@ export const marketplaceApi = {
   platformProductTypeAttributeLinks: {
     list: (productTypeCode: string): Promise<ListProductTypeAttributeLinksResponseDto> =>
       http.get<ListProductTypeAttributeLinksResponseDto>(
-        MARKETPLACE_BACKEND.productTypes.platformAttributeLinks(productTypeCode),
+        MARKETPLACE_BACKEND.productTypes.attributeLinksByType(productTypeCode),
       ),
     set: (
       productTypeCode: string,
@@ -339,12 +343,12 @@ export const marketplaceApi = {
       body: SetProductTypeAttributeLinkRequest,
     ): Promise<ProductTypeAttributeLinkResponse> =>
       http.put<ProductTypeAttributeLinkResponse>(
-        MARKETPLACE_BACKEND.productTypes.platformAttributeLinkById(productTypeCode, definitionId),
+        MARKETPLACE_BACKEND.productTypes.attributeLinkByTypeAndId(productTypeCode, definitionId),
         body,
       ),
     delete: (productTypeCode: string, definitionId: string): Promise<void> =>
       http.delete<void>(
-        MARKETPLACE_BACKEND.productTypes.platformAttributeLinkById(productTypeCode, definitionId),
+        MARKETPLACE_BACKEND.productTypes.attributeLinkByTypeAndId(productTypeCode, definitionId),
       ),
   },
 

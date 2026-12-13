@@ -27,7 +27,6 @@ export function TaxCentresTable({
   onQueryChange,
   authority,
   onUpdateTaxCentre,
-  onCreateClick,
   actions,
   onRowClick,
   isLoading = false,
@@ -185,8 +184,6 @@ export function TaxCentresTable({
       searchValue={searchValue}
       onSearchChange={setSearchValue}
       searchPlaceholder={t('table.searchPlaceholder')}
-      addButtonText={t('actions.add')}
-      onAddClick={onCreateClick}
       onRowClick={onRowClick}
       emptyTitle={emptyTitle ?? (query.q?.trim() ? t('empty.searchTitle') : t('empty.title'))}
       emptyDescription={

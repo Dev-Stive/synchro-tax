@@ -96,6 +96,8 @@ export interface PlatformRoleAssignmentsRow {
   userId: string;
   /** UUID du rôle plateforme (FK `roles.id`, scope=`platform`). */
   roleId: string;
+  /** Pays fiscal fixe de l'affectation; `null` signifie supranational. */
+  taxScopeCountryCode: string | null;
   /** Motif d'attribution (persisté, ≥ 5 chars). */
   reason: string;
   /** UUID de l'admin plateforme qui a créé (FK `users.id`). */
@@ -160,6 +162,7 @@ const SELECT_COLUMNS = `
   id,
   user_id     AS "userId",
   role_id     AS "roleId",
+  tax_scope_country_code AS "taxScopeCountryCode",
   reason,
   granted_by  AS "grantedBy",
   granted_at  AS "grantedAt",
@@ -330,10 +333,16 @@ export class PlatformRoleAssignmentsRepository extends SqlRepository {
 
       const { rows: assignments } = await q.query<PlatformRoleAssignmentsRow>(
         `INSERT INTO platform_role_assignments
-           (user_id, role_id, reason, granted_by)
-         VALUES ($1, $2, $3, $4)
+           (user_id, role_id, tax_scope_country_code, reason, granted_by)
+         VALUES ($1, $2, $3, $4, $5)
          RETURNING ${SELECT_COLUMNS}`,
-        [input.userId, input.roleId, input.reason, input.grantedBy],
+        [
+          input.userId,
+          input.roleId,
+          input.taxScopeCountryCode ?? null,
+          input.reason,
+          input.grantedBy,
+        ],
       );
       const assignment = assignments[0];
       if (!assignment) {
@@ -505,6 +514,7 @@ export class PlatformRoleAssignmentsRepository extends SqlRepository {
     input: {
       userId: string;
       roleId: string;
+      taxScopeCountryCode?: string | null;
       reason: string;
       grantedBy: string;
     },
@@ -512,10 +522,16 @@ export class PlatformRoleAssignmentsRepository extends SqlRepository {
     const row = await this.queryOne<PlatformRoleAssignmentsRow>(
       ctx,
       `INSERT INTO platform_role_assignments (
-         user_id, role_id, reason, granted_by
-       ) VALUES ($1, $2, $3, $4)
+         user_id, role_id, tax_scope_country_code, reason, granted_by
+       ) VALUES ($1, $2, $3, $4, $5)
        RETURNING ${SELECT_COLUMNS}`,
-      [input.userId, input.roleId, input.reason, input.grantedBy],
+      [
+        input.userId,
+        input.roleId,
+        input.taxScopeCountryCode ?? null,
+        input.reason,
+        input.grantedBy,
+      ],
     );
     if (!row)
       throw new Error('platform_role_assignments: INSERT sans RETURNING');

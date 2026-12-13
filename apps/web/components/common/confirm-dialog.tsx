@@ -45,9 +45,10 @@
  * et les actions, par exemple pour montrer l'identité concernée ou le
  * détail d'un accès avant confirmation.
  *
- * **`size="comfortable"`** — augmente l’espace du dialogue, la taille du
- * titre et la surface des boutons. À réserver aux confirmations centrales
- * comme la déconnexion; la taille `default` préserve les autres usages.
+ * **`size="comfortable"`** — augmente modérément l’espace du dialogue.
+ * Sa largeur s’adapte au contenu jusqu’à une limite responsive; les mots
+ * longs sont renvoyés à la ligne et le contenu ne crée pas de défilement
+ * horizontal.
  *
  * ⚠️ **Accessibilité** — `AlertDialog` shadcn gère `role="alertdialog"`,
  *    `aria-labelledby`, `aria-describedby`, piège de focus, `Escape`
@@ -179,17 +180,24 @@ export function ConfirmDialog({
   confirmLabel = 'Confirmer',
   cancelLabel = 'Annuler',
   variant = 'default',
-  size = 'default',
+  size = 'comfortable',
   isPending = false,
   className,
 }: ConfirmDialogProps) {
   const isDestructive = variant === 'destructive';
   const isComfortable = size === 'comfortable';
-  const comfortableControlClass = isComfortable ? 'h-11 min-w-22 px-4 text-base' : undefined;
+  const comfortableControlClass = isComfortable ? 'h-10 min-w-20 px-3' : undefined;
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={cn(isComfortable && 'gap-6 p-7 sm:max-w-lg', className)}>
+      <AlertDialogContent
+        overlayClassName="z-[10000] bg-black/35 backdrop-blur-md"
+        className={cn(
+          'z-101000 wrap-anywhere w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-x-hidden',
+          isComfortable && 'gap-4 p-5 sm:max-w-md',
+          className,
+        )}
+      >
         <AlertDialogHeader>
           {isDestructive && (
             <div
@@ -199,11 +207,11 @@ export function ConfirmDialog({
               <HugeiconsIcon icon={Alert02Icon} className="size-5" />
             </div>
           )}
-          <AlertDialogTitle className={cn(isComfortable && 'text-xl font-semibold sm:text-2xl')}>
+          <AlertDialogTitle className={cn(isComfortable && 'text-lg font-semibold sm:text-xl')}>
             {title}
           </AlertDialogTitle>
           {description && (
-            <AlertDialogDescription className={cn(isComfortable && 'text-base leading-7')}>
+            <AlertDialogDescription className={cn(isComfortable && 'text-sm leading-6')}>
               {description}
             </AlertDialogDescription>
           )}

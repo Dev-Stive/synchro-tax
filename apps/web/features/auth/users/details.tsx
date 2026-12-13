@@ -24,6 +24,10 @@
  *   6. **Barre d'actions** — statut, anonymisation, édition
  *      (masquée si anonymisé).
  *
+ * **Accès plateforme** — la fiche et ses sous-ressources ne sont chargées
+ *    qu'avec `platform.manage_users`; un accès refusé n'émet aucune requête
+ *    utilisateur.
+ *
  * **Données plateforme** — les résumés utilisent les hooks
  *    `/v1/platform/users/:id/*` déjà disponibles pour les sessions,
  *    appareils, consentements, facteurs MFA et identités OAuth.
@@ -107,7 +111,7 @@
  *   `columns.anonymizedAt`, `roles.none`, `roles.organization`,
  *   `roles.{platform_admin,rules_validator,...}`,
  *   `values.notAvailable`, `actions.{edit,changeStatus,anonymize}`,
- *   `detail.{loading,loadingDescription,loadError,notFound}`,
+ *   `detail.{loading,loadingDescription,loadError,notFound,permissionDenied}`,
  *   `page.retry`
  */
 
@@ -140,7 +144,7 @@ import { Spinner } from '@/components/common/loading';
 import { StatusBadge } from '@/components/common/status-badge';
 import { UnavailableValue } from '@/components/common/unavailable-value';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { getLocalePresentation } from '@/components/tables/factory';
 import { getAccessRolePresentation } from '@/features/organizations/roles/role-presentation';
 import {
@@ -155,6 +159,8 @@ import {
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { adminPaths, type AdminUserScopedResource } from '@/lib/constants/routes';
+import { PERMISSION } from '@/lib/constants/permissions';
+import { useAuth } from '@/providers/auth-provider';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES INTERNES
@@ -239,7 +245,19 @@ const USER_RESOURCE_FIELDSETS = [
  *              l'édition.
  * @returns État de chargement, erreur récupérable, ou détail complet.
  */
-export function UsersDetails({ id, onEdit }: ResourceDetailsProps) {
+export function UsersDetails({ id, onClose, onEdit }: ResourceDetailsProps) {
+  const { session } = useAuth();
+  const t = useTranslations('auth.platformUsers.table');
+
+  if (!session?.platformPermissions.has(PERMISSION.PLATFORM_MANAGE_USERS)) {
+    const message = t('detail.permissionDenied');
+    return <ErrorState error={message} title={message} retryable={false} />;
+  }
+
+  return <AuthorizedUsersDetails id={id} onClose={onClose} onEdit={onEdit} />;
+}
+
+function AuthorizedUsersDetails({ id, onEdit }: ResourceDetailsProps) {
   const t = useTranslations('auth.platformUsers.table');
   const locale = useLocale() as Locale;
   const query = usePlatformUser(id);
@@ -253,7 +271,7 @@ export function UsersDetails({ id, onEdit }: ResourceDetailsProps) {
   // ── Loading ────────────────────────────────────────────────────────
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}
@@ -458,7 +476,7 @@ export function UsersDetails({ id, onEdit }: ResourceDetailsProps) {
             type="button"
             variant="outline"
             onClick={() => onEdit('status')}
-            className="h-10 gap-2"
+            className="h-10 min-w-28 gap-2"
           >
             <HugeiconsIcon icon={Shield01Icon} className="size-4" aria-hidden />
             {t('actions.changeStatus')}
@@ -467,12 +485,12 @@ export function UsersDetails({ id, onEdit }: ResourceDetailsProps) {
             type="button"
             variant="outline"
             onClick={() => onEdit('anonymize')}
-            className="h-10 gap-2"
+            className="h-10 min-w-28 gap-2"
           >
             <HugeiconsIcon icon={UserRemove01Icon} className="size-4" aria-hidden />
             {t('actions.anonymize')}
           </Button>
-          <Button type="button" onClick={() => onEdit('profile')} className="h-10 gap-2">
+          <Button type="button" onClick={() => onEdit('profile')} className="h-10 min-w-28 gap-2">
             <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden />
             {t('actions.edit')}
           </Button>

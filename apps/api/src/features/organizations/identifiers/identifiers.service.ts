@@ -3,8 +3,8 @@
  * création, mise à jour, vérification, désactivation. Délègue au repo.
  *
  * ⚠️ **Contraintes DB anticipées** :
- *    - `(organization_id, scheme_code)` unique → 23505 → 409 Conflict.
- *    - `is_primary` unique par org → 23505 → 409 Conflict.
+ *    - `(organization_authority_id, scheme_code)` unique → 23505 → 409 Conflict.
+ *    - identifiant primaire unique par organisation → 23505 → 409 Conflict.
  *    Le service **n'anticipe PAS** ces conflits par un pré-check (race
  *    condition possible) — le filtre global `ProblemDetailsFilter`
  *    mappe SQLSTATE 23505 → 409 avec un message clair.

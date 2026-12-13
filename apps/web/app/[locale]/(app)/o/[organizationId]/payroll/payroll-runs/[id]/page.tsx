@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { demoCnpsEmployer, demoDeclarations } from '@/features/declarations/demo-data';
 import { demoCnpsPayrollRuns } from '@/features/payroll/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 import { orgPaths } from '@/lib/constants/routes';
 
 /**
@@ -34,7 +34,7 @@ export default async function DetailPage({
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
   const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     const payrollRun = demoCnpsPayrollRuns.find((item) => item.id === id);
     if (!payrollRun) notFound();
     const declaration = demoDeclarations.find(

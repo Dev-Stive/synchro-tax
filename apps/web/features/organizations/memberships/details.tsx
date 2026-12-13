@@ -10,7 +10,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { ImageLightbox } from '@/components/common/image-lightbox';
 import { StatusBadge } from '@/components/common/status-badge';
 import { UnavailableValue } from '@/components/common/unavailable-value';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { getTextInitials, ReferenceLink } from '@/components/tables/factory';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
 import { usePlatformOrganizationMembership } from '@/features/organizations/hooks/use-platform';
@@ -29,7 +29,7 @@ export function OrganizationMembershipDetails({
   const query = usePlatformOrganizationMembership(parentId ?? '', id);
 
   if (query.isPending) {
-    return <RouteLoadingState variant="centered" label={detailsT('loading')} />;
+    return <LoadingState variant="centered" label={detailsT('loading')} />;
   }
   if (query.isError || !query.data) {
     return (

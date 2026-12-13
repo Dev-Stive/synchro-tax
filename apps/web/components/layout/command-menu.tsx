@@ -161,8 +161,15 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { useLogout } from '@/features/auth/hooks/auth/use-logout';
 import { hasPermission } from '@/lib/auth/permissions';
-import type { PermissionCode } from '@/lib/constants/permissions';
-import { adminPaths, dashboardPaths, mePaths, orgPaths, publicPaths } from '@/lib/constants/routes';
+import { PERMISSION, type PermissionCode } from '@/lib/constants/permissions';
+import {
+  adminPaths,
+  dashboardPaths,
+  getAdminCountryCodeFromPathname,
+  mePaths,
+  orgPaths,
+  publicPaths,
+} from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
 import { Button } from '@workspace/ui/components/button';
 import {
@@ -440,6 +447,7 @@ function buildCommandGroups({
     });
   }
 
+  const adminCountryCode = getAdminCountryCodeFromPathname(pathname);
   if (pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`)) {
     groups.push({
       key: 'admin',
@@ -450,7 +458,11 @@ function buildCommandGroups({
           label: 'Tableau de bord',
           description: 'Vue générale de l’administration GUC',
           icon: Home01Icon,
-          href: adminPaths.home,
+          href: session?.platformPermissions.has(PERMISSION.PLATFORM_VALIDATE_RULES)
+            ? adminPaths.tax
+            : adminCountryCode
+              ? adminPaths.countryHome(adminCountryCode)
+              : adminPaths.home,
         },
         {
           id: 'admin-organizations',

@@ -23,7 +23,6 @@
  *   isLoading       ──────── props ────► isLoading
  *   mutations       ──────── props ────► actions (callbacks)
  *                                       onUpdateCurrency (inline)
- *                                       onCreateClick (route)
  *                                       onRowClick (route)
  *                   ◄──── onQueryChange ──── filter/search/limit change
  *                   ◄──── onSetEnabled  ──── toggle rapide
@@ -31,7 +30,6 @@
  *                   ◄──── onDelete      ──── open confirmation
  *                   ◄──── onUpdateCurrency ── inline save
  *                   ◄──── onViewDetails ──── route détail
- *                   ◄──── onCreateClick ──── route création
  *                   ◄──── onRowClick    ──── route détail
  *   ```
  *
@@ -91,7 +89,6 @@
  *    seule. Le parent doit fournir `onUpdateCurrency` pour activer
  *    l'édition inline.
  *
- * ⚠️ **`onCreateClick` — optionnel** — si absent, le bouton
  *    « Créer » n'apparaît pas dans la toolbar (mode consultation
  *    seule). Si présent, il est rendu à côté de la recherche
  *    (pattern `<DataTable>`).
@@ -177,7 +174,6 @@ export function CurrenciesTable(props: CurrenciesTableProps): React.JSX.Element 
     isLoading = false,
     onQueryChange,
     actions,
-    onCreateClick,
     onRowClick,
     onUpdateCurrency,
     columnConfig,
@@ -351,10 +347,6 @@ export function CurrenciesTable(props: CurrenciesTableProps): React.JSX.Element 
       emptyDescription={emptyDescription}
       emptyMessage={emptyMessage}
       emptyIcon={CoinsDollarIcon}
-      createButtonText={onCreateClick ? t('actions.create') : undefined}
-      onCreateNew={onCreateClick}
-      onAddClick={onCreateClick}
-      addButtonText={onCreateClick ? t('actions.create') : undefined}
       enableRowSelection={false}
       enablePagination
       manualPagination

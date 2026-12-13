@@ -9,10 +9,10 @@
  *      `Set-Cookie` renvoyé par le backend.
  *   3. **`computeMaxAgeSeconds()`** — calculer `maxAge` depuis
  *      `session.expiresAt` (ISO 8601), avec fallback et plancher.
- *   4. **`setSessionCookie()`** — poser le cookie httpOnly sur la
- *      `NextResponse` (domaine frontend, attributs corrects).
- *   5. **`clearSessionCookie()`** — effacer le cookie httpOnly
- *      (`maxAge: 0`) après un logout/refresh échoué.
+ *   4. **`setSessionCookie()`** — poser le cookie httpOnly courant et
+ *      supprimer l'ancien cookie `auth_token`.
+ *   5. **`clearSessionCookie()`** — effacer le cookie courant et
+ *      l'ancien `auth_token` après un logout/refresh échoué.
  *   6. **`isMfaRequired()`** — type guard `MfaRequiredResponse`.
  *      Narrowing vers le type **contractuel complet** de
  *      `@workspace/contracts` — le caller accède à TOUS les champs
@@ -72,6 +72,27 @@ import { NextResponse } from 'next/server';
 
 export const SESSION_REFRESH_GRACE_SECONDS = 7 * 24 * 60 * 60;
 import type { MfaRequiredResponse } from '@workspace/contracts';
+
+/** Cookie de session retiré lors de la migration vers `guc_session`. */
+const LEGACY_SESSION_COOKIE_NAMES = ['auth_token'] as const;
+
+function clearLegacySessionCookies(
+  response: NextResponse,
+  activeCookieName: string,
+  isProduction: boolean,
+): void {
+  for (const cookieName of LEGACY_SESSION_COOKIE_NAMES) {
+    if (cookieName === activeCookieName) continue;
+
+    response.cookies.set(cookieName, '', {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    });
+  }
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -233,6 +254,9 @@ export function computeMaxAgeSeconds(
  * @param token - Valeur du token (extraite via `extractSessionToken`).
  * @param maxAge - Durée de vie en secondes (via `computeMaxAgeSeconds`).
  * @param isProduction - `true` en prod (HTTPS), `false` en dev (HTTP).
+ *
+ * L'ancien cookie `auth_token` est supprimé pour nettoyer les navigateurs
+ * qui le conservent depuis la migration vers `guc_session`.
  */
 export function setSessionCookie(
   response: NextResponse,
@@ -248,6 +272,7 @@ export function setSessionCookie(
     path: '/',
     maxAge,
   });
+  clearLegacySessionCookies(response, cookieName, isProduction);
 }
 
 /**
@@ -272,6 +297,8 @@ export function setSessionCookie(
  * @param response - `NextResponse` sur laquelle effacer le cookie.
  * @param cookieName - Nom du cookie (ex. `COOKIE.sessionName`).
  * @param isProduction - `true` en prod (HTTPS), `false` en dev (HTTP).
+ *
+ * L'ancien cookie `auth_token` est également supprimé.
  */
 export function clearSessionCookie(
   response: NextResponse,
@@ -285,6 +312,7 @@ export function clearSessionCookie(
     path: '/',
     maxAge: 0,
   });
+  clearLegacySessionCookies(response, cookieName, isProduction);
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

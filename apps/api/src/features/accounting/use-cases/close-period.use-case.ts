@@ -98,12 +98,12 @@ import {
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
-import type { AccountingPeriodResponse } from '../accounting-periods/accounting-periods.dto';
+import type { AccountingPeriodResponse } from '../periods/accounting-periods.dto';
 import {
   AccountingPeriodsRepository,
   type AccountingPeriodsRow,
-} from '../accounting-periods/accounting-periods.repository';
-import { AccountingEntriesRepository } from '../accounting-entries/accounting-entries.repository';
+} from '../periods/accounting-periods.repository';
+import { AccountingEntriesRepository } from '../entries/accounting-entries.repository';
 
 @Injectable()
 export class ClosePeriodUseCase {

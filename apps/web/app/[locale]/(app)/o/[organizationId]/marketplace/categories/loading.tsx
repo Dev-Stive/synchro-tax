@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 /**
  * Fallback de navigation pour la liste de catégories Marketplace d'une
@@ -14,7 +14,7 @@ export default function Loading() {
   const t = useTranslations('marketplace.categories');
 
   return (
-    <RouteLoadingState
+    <LoadingState
       variant="centered"
       label={t('page.loading')}
       description={t('page.loadingDescription')}

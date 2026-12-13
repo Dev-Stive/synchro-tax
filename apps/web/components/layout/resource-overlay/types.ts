@@ -27,7 +27,7 @@
  *
  * ⚠️ **Loading N'EST PAS géré par l'overlay** — Les composants
  *    `Details` / `Form` gèrent leur propre état :
- *    - `useQuery().isPending` → `<RouteLoadingState variant="centered"
+ *    - `useQuery().isPending` → `<LoadingState variant="centered"
  *      label={...} />`
  *    - `useQuery().isError` → `<ErrorState error={...} />`
  *    - Chargé → rendu des données.
@@ -88,7 +88,7 @@ export interface ResourceOverlayParams {
  *
  * Le composant est responsable de :
  *   - fetch la ressource par `id` (`useXxx(id)`) ;
- *   - afficher `<RouteLoadingState>` si `isPending` ;
+ *   - afficher `<LoadingState>` si `isPending` ;
  *   - afficher `<ErrorState>` si `isError` ;
  *   - rendre les informations en lecture seule ;
  *   - exposer un bouton "Modifier" qui appelle `onEdit` (optionnel).
@@ -112,7 +112,7 @@ export interface ResourceDetailsProps {
  *
  * Le composant est responsable de :
  *   - fetch la ressource en mode `edit` (`useXxx(id)`) ;
- *   - afficher `<RouteLoadingState>` pendant le fetch initial ;
+ *   - afficher `<LoadingState>` pendant le fetch initial ;
  *   - gérer l'état du formulaire (`react-hook-form` + Zod) ;
  *   - appeler la mutation `useCreateXxx` / `useUpdateXxx` ;
  *   - appeler `onSuccess` après succès (fermeture + invalidation).
@@ -168,8 +168,15 @@ export interface ResourceConfig {
     | 'admin.reference.identifierSchemes.singular'
     | 'admin.reference.taxAuthorities.singular'
     | 'admin.reference.taxCentres.singular'
+    | 'admin.tax.obligationTypes.singular'
+    | 'admin.tax.regimes.singular'
+    | 'admin.tax.ruleSets.singular'
+    | 'admin.tax.rules.singular'
+    | 'admin.tax.ruleTestCases.singular'
     | 'admin.reference.accountingCategories.singular'
     | 'admin.reference.accountPlans.singular'
+    | 'navigation.sidebar.referenceResources.ledgerAccounts.singular'
+    | 'marketplace.attributes.singular'
     | 'marketplace.categories.singular'
     | 'marketplace.productTypes.singular'
     | 'admin.accessControl.resources.permissions.singular'
@@ -179,6 +186,7 @@ export interface ResourceConfig {
     | 'auth.userAdministration.sessions.singular'
     | 'auth.userAdministration.consents.singular'
     | 'admin.organizationAudits.organizations.singular'
+    | 'admin.organizationAudits.authorities.title'
     | 'admin.organizationAudits.identifiers.title'
     | 'admin.organizationAudits.memberships.title'
     | 'admin.organizationAudits.invitations.title'
@@ -194,7 +202,8 @@ export interface ResourceConfig {
 
   /**
    * Overrides de description par mode. Optionnel — si absent,
-   * description par défaut (id en mode view, rien sinon).
+   * aucune description. L'identifiant des modes `view` et `edit`
+   * est affiché séparément dans l'en-tête.
    */
   descriptions?: Partial<Record<ResourceOverlayMode, string>>;
 

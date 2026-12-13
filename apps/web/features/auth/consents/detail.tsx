@@ -19,7 +19,7 @@
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@/components/common/date-display` (`DateDisplay`)
  *   - `@/components/common/error-state` (`ErrorState`)
- *   - `@/components/layout/route-loading-state` (`RouteLoadingState`)
+ *   - `@/components/layout/route-loading-state` (`LoadingState`)
  *   - `@/components/layout/resource-overlay` (`ResourceDetailsProps`)
  *   - `@/features/auth/hooks/platform/use-users` (`useAdminUserConsents`)
  *   - `@workspace/contracts` (`PlatformUsersControllerListUserConsentsResponse`)
@@ -40,7 +40,7 @@ import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { StatusBadge } from '@/components/common/status-badge';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { useAdminUserConsents } from '@/features/auth/hooks/platform/use-users';
 import type { Locale } from '@/i18n/routing';
 
@@ -64,7 +64,7 @@ export function UserConsentDetails({ id, parentId }: ResourceDetailsProps) {
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}

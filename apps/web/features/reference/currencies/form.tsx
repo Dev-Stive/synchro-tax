@@ -15,7 +15,7 @@
  * ou de mutation sans fermer le formulaire.
  *
  * Dépend de : Zod, des hooks de devises, `FormField`, `FormHelpDialogText`,
- * `Switch`, `ErrorState` et `RouteLoadingState`.
+ * `Switch`, `ErrorState` et `LoadingState`.
  *
  * Ressource modifiée : `currencies` via les points d’accès de référentiel.
  * Utilisé par : `features/reference/overlay/registry.tsx`.
@@ -31,10 +31,11 @@ import type { CreateCurrencyRequest, CurrencyResponse } from '@workspace/contrac
 import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import { ErrorState } from '@/components/common/error-state';
+import { Spinner } from '@/components/common/loading';
 import { BooleanSetting } from '@/components/form/boolean-setting';
 import { FormHelpDialogText } from '@/components/form/form-help';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { useCreateCurrency, useCurrency, useUpdateCurrency } from '@/features/reference/hooks';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
 
@@ -72,7 +73,7 @@ export function CurrenciesForm(props: CurrenciesFormProps) {
   }
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={tOverlay('details.loading')}
         description={tOverlay('details.loadingDescription')}
@@ -278,8 +279,17 @@ function CurrencyFormBody(props: CurrenciesFormProps & { initial?: CurrencyRespo
           <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           {t('actions.cancel')}
         </Button>
-        <Button type="submit" disabled={isPending} className="h-10 min-w-28 gap-2">
-          <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden="true" />
+        <Button
+          type="submit"
+          disabled={isPending}
+          aria-busy={isPending || undefined}
+          className="h-10 min-w-28 gap-2"
+        >
+          {isPending ? (
+            <Spinner size="sm" ariaLabel={t('overlayForm.saving')} />
+          ) : (
+            <HugeiconsIcon icon={FloppyDiskIcon} className="size-4" aria-hidden="true" />
+          )}
           {isPending ? t('overlayForm.saving') : t('overlayForm.save')}
         </Button>
       </div>

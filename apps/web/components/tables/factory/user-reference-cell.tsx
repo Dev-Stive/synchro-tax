@@ -5,6 +5,8 @@ import { Skeleton } from '@workspace/ui/components/skeleton';
 
 import { usePlatformUser } from '@/features/auth/hooks/platform/use-users';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
+import { PERMISSION } from '@/lib/constants/permissions';
+import { useAuth } from '@/providers/auth-provider';
 
 import { getTextInitials } from './column-factory';
 import { ReferenceLink } from './reference-link';
@@ -15,6 +17,7 @@ export interface UserReferenceCellProps {
   unavailableLabel: string;
 }
 
+/** Resolves the name only when the current platform session can manage users. */
 export function UserReferenceCell({
   userId,
   automatedLabel,
@@ -28,6 +31,22 @@ export function UserReferenceCell({
 }
 
 function PlatformUserReference({
+  userId,
+  unavailableLabel,
+}: {
+  userId: string;
+  unavailableLabel: string;
+}) {
+  const { session } = useAuth();
+
+  if (!session?.platformPermissions.has(PERMISSION.PLATFORM_MANAGE_USERS)) {
+    return <span className="text-muted-foreground text-sm">{unavailableLabel}</span>;
+  }
+
+  return <AuthorizedPlatformUserReference userId={userId} unavailableLabel={unavailableLabel} />;
+}
+
+function AuthorizedPlatformUserReference({
   userId,
   unavailableLabel,
 }: {
@@ -64,7 +83,7 @@ function PlatformUserReference({
 
   return (
     <ReferenceLink href={href} className="flex min-w-0 items-center gap-2">
-      <Avatar className="size-7 shrink-0">
+      <Avatar className="size-7 shrink-0 rounded-full">
         <AvatarImage src={user.data.avatarUrl ?? undefined} alt="" />
         <AvatarFallback className="text-[10px]">
           {getTextInitials(user.data.fullName)}

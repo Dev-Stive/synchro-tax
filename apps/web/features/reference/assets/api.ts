@@ -18,12 +18,19 @@ import { http } from '@/lib/api/client';
 
 /** Ressources qui disposent d'un bucket d'images de référentiel distinct. */
 export type ReferenceAssetResource =
-  'countries' | 'locales' | 'tax-authorities' | 'product-categories';
+  | 'countries'
+  | 'locales'
+  | 'tax-authorities'
+  | 'identifier-schemes'
+  | 'tax-obligation-types'
+  | 'product-categories';
 
 const REFERENCE_ASSET_BUCKETS: Record<ReferenceAssetResource, string> = {
   countries: 'guc-country-assets',
   locales: 'guc-locale-assets',
   'tax-authorities': 'guc-tax-authority-assets',
+  'identifier-schemes': 'guc-identifier-scheme-assets',
+  'tax-obligation-types': 'guc-tax-obligation-type-assets',
   'product-categories': 'guc-product-category-assets',
 };
 

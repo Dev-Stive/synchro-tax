@@ -21,6 +21,10 @@
  * ⚠️ **`scrollAreaClassName`** — hauteur de la liste scrollable
  *    (défaut `h-72`). Utile pour les listes longues (pays, rôles).
  *
+ * ⚠️ **Recherche distante** — `onSearchChange` relaie les saisies à un
+ *    endpoint; `loading` indique l'attente dans le déclencheur et avec
+ *    `aria-busy`. Les options restent filtrées localement pendant la requête.
+ *
  * ⚠️ **`allowCustomValues`** — autorise la saisie manuelle en plus des
  *    options. L'action « Ajouter » valide directement une valeur saisie;
  *    en mode multiple, Entrée l'ajoute et une virgule valide le segment
@@ -41,7 +45,8 @@
  *   - `@workspace/ui/components/scroll-area` (`ScrollArea`)
  *   - `@workspace/ui/components/button` (`Button`)
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
- *     (`Cancel01Icon`, `CheckmarkCircle02Icon`, `ChevronDownIcon`)
+ *     (`Cancel01Icon`, `CheckmarkCircle02Icon`, `ChevronDownIcon`,
+ *     `Loading03Icon`)
  *
  * Utilisé par :
  *   - `components/auth/register-form.tsx` (consentements RGPD)
@@ -53,7 +58,12 @@
 
 import { useMemo, useState } from 'react';
 
-import { Cancel01Icon, CheckmarkCircle02Icon, ChevronDownIcon } from '@hugeicons/core-free-icons';
+import {
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  ChevronDownIcon,
+  Loading03Icon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import { Badge } from '@workspace/ui/components/badge';
@@ -91,6 +101,8 @@ export interface SelectFieldProps {
   value: string[];
   /** Callback de changement — reçoit le nouvel array. */
   onChange: (value: string[]) => void;
+  /** Callback optionnel pour brancher la recherche à une requête distante. */
+  onSearchChange?: (value: string) => void;
   options: SelectOption[];
   /** `true` = sélection multiple (défaut). */
   multiple?: boolean;
@@ -118,6 +130,8 @@ export interface SelectFieldProps {
   /** Nom accessible de la liste des choix actuels. */
   selectedListLabel?: string;
   disabled?: boolean;
+  /** Indique le chargement des options distantes. */
+  loading?: boolean;
   required?: boolean;
   error?: string;
   /** Classe CSS additionnelle. */
@@ -161,6 +175,7 @@ export function SelectField({
   id,
   value,
   onChange,
+  onSearchChange,
   options,
   multiple = true,
   placeholder = 'Sélectionner…',
@@ -176,6 +191,7 @@ export function SelectField({
   selectedValuesLabel = (count) => `${count} sélectionné${count > 1 ? 's' : ''}`,
   selectedListLabel = 'Sélections actuelles',
   disabled = false,
+  loading = false,
   required = false,
   error,
   className,
@@ -248,6 +264,7 @@ export function SelectField({
   };
 
   const handleSearchValueChange = (nextValue: string) => {
+    onSearchChange?.(nextValue);
     if (!allowCustomValues || !multiple || !nextValue.includes(',')) {
       setSelectionLimitError('');
       setSearchValue(nextValue);
@@ -364,7 +381,10 @@ export function SelectField({
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
-          if (!nextOpen) setSearchValue('');
+          if (!nextOpen) {
+            setSearchValue('');
+            onSearchChange?.('');
+          }
         }}
       >
         <PopoverTrigger
@@ -377,6 +397,7 @@ export function SelectField({
               aria-invalid={!!error || !!selectionLimitError}
               aria-required={required}
               aria-expanded={open}
+              aria-busy={loading || undefined}
               aria-describedby={describedBy}
               className="group-data-[variant=underline]/field:border-input group-data-[variant=underline]/field:bg-size-[0%_2px] group-data-[variant=underline]/field:bg-bottom-left group-data-[variant=underline]/field:focus:bg-size-[100%_2px] h-auto min-h-12 w-full min-w-0 justify-between whitespace-normal px-4 py-2 text-left text-base font-normal group-data-[variant=underline]/field:rounded-none group-data-[variant=underline]/field:border-0 group-data-[variant=underline]/field:border-b group-data-[variant=underline]/field:bg-transparent group-data-[invalid=true]/field:bg-[linear-gradient(var(--color-destructive),var(--color-destructive))] group-data-[variant=underline]/field:bg-[linear-gradient(var(--color-primary),var(--color-primary))] group-data-[variant=underline]/field:bg-no-repeat group-data-[variant=underline]/field:transition-[background-size] group-data-[variant=underline]/field:duration-300 group-data-[variant=underline]/field:focus-visible:ring-0"
             />
@@ -390,11 +411,20 @@ export function SelectField({
           >
             {triggerLabel}
           </span>
-          <HugeiconsIcon
-            icon={ChevronDownIcon}
-            className={cn('size-4 transition-transform', open && 'rotate-180')}
-            aria-hidden
-          />
+          <span className="flex shrink-0 items-center gap-1">
+            {loading ? (
+              <HugeiconsIcon
+                icon={Loading03Icon}
+                className="text-muted-foreground size-4 motion-safe:animate-spin"
+                aria-hidden
+              />
+            ) : null}
+            <HugeiconsIcon
+              icon={ChevronDownIcon}
+              className={cn('size-4 transition-transform', open && 'rotate-180')}
+              aria-hidden
+            />
+          </span>
         </PopoverTrigger>
         <PopoverContent
           className="w-[min(32rem,calc(100vw-2rem))] min-w-[min(20rem,calc(100vw-2rem))] p-0"

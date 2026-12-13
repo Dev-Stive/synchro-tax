@@ -218,7 +218,6 @@ export interface CountriesTableProps {
   actions?: CountryRowActions;
 
   /** Callback du bouton « Créer » (route création). Optionnel. */
-  onCreateClick?: () => void;
 
   /** Callback au clic sur une ligne (route détail). Optionnel. */
   onRowClick?: (country: CountryRow) => void;

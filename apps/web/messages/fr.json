@@ -20,6 +20,7 @@
     "hidePassword": "Masquer le mot de passe",
     "invalidValue": "Valeur invalide",
     "lastPage": "Dernière page",
+    "loading": "Chargement des options…",
     "moveRow": "Déplacer la ligne",
     "no": "Non",
     "noData": "Aucune donnée",
@@ -86,9 +87,24 @@
   "common": {
     "appName": "GUC",
     "retry": "Réessayer",
+    "backToTop": "Retour en haut",
     "jsonValuePreview": {
       "previewLabel": "Aperçu JSON : {label}",
-      "copy": "Copier le JSON",
+      "copy": "Copier",
+      "openEditor": "Modifier la structure",
+      "dialogTitle": "Modifier {label}",
+      "dialogDescription": "Ajoutez, renommez, retirez et imbriquez les propriétés JSON. Le type JSON de chaque valeur est conservé.",
+      "applyChanges": "Appliquer les modifications",
+      "cancelChanges": "Annuler",
+      "key": "Clé",
+      "keyPlaceholder": "Nom de la propriété",
+      "valueType": "Type de valeur",
+      "valueTypeFor": "Type de la valeur {label}",
+      "editKey": "Modifier la clé {label}",
+      "removeProperty": "Retirer la propriété {key}",
+      "addProperty": "Ajouter une propriété",
+      "addArrayValue": "Ajouter une valeur",
+      "duplicateKey": "Cette clé existe déjà.",
       "types": {
         "array": "tableau",
         "boolean": "booléen",
@@ -98,7 +114,7 @@
         "string": "texte"
       },
       "editing": "Modification",
-      "editValue": "Modifier {label}",
+      "editValue": "Valeur de {label}",
       "newValue": "Nouvelle valeur pour {label}",
       "removeValue": "Retirer la valeur {index} de {label}",
       "remove": "Retirer",
@@ -136,7 +152,14 @@
       "referenceUnavailable": "indisponible"
     },
     "authTransitions": {
-      "loginSuccess": "Connexion réussie. Préparation de votre espace…",
+      "loginVerifying": "Vérification de votre session",
+      "loginVerifyingDescription": "Vos identifiants sont acceptés. Nous confirmons votre session avant d’ouvrir votre espace.",
+      "loginSuccess": "Connexion confirmée",
+      "loginSuccessDescription": "Votre session est confirmée. Votre espace s’ouvre dans un instant.",
+      "credentialsAccepted": "Identifiants acceptés",
+      "sessionConfirming": "Confirmation de votre session",
+      "workspaceOpening": "Ouverture de votre espace",
+      "loginProgressLabel": "Progression de la connexion",
       "mfaRequired": "La double authentification est requise. Ouverture de la vérification…",
       "accountActivationRequired": "L’activation du compte est requise. Ouverture de la vérification…",
       "accountCreated": "Compte créé. Ouverture de la vérification…",
@@ -411,12 +434,14 @@
       "retentionPolicies": "Politiques de conservation",
       "accountPlans": "Plans comptables",
       "adminAccountingCategories": "Catégories comptables",
+      "adminLedgerAccounts": "Comptes du grand livre",
       "paymentProviders": "Fournisseurs de paiement",
       "messageTemplates": "Modèles de message",
       "adminMarketplaceCategories": "Catégories de produits",
       "adminMarketplaceProductTypes": "Types de produits",
       "adminMarketplaceAttributes": "Attributs de produits",
       "adminMarketplaceSuggestions": "Suggestions de types",
+      "adminMarketplacePublished": "Marketplaces publiés",
       "taxRulesDescription": "Configurez les règles utilisées pour l’évaluation fiscale.",
       "taxRegimesDescription": "Gérez les régimes fiscaux reconnus par la plateforme.",
       "taxRuleSetsDescription": "Versionnez et publiez des ensembles cohérents de règles.",
@@ -446,15 +471,27 @@
       "paymentProvidersDescription": "Gérez les prestataires de paiement disponibles.",
       "accountPlansDescription": "Gérez les plans de comptes comptables de la plateforme.",
       "adminAccountingCategoriesDescription": "Gérez les catégories de recettes et de dépenses partagées sur la plateforme.",
+      "adminLedgerAccountsDescription": "Gérez les comptes qui composent les plans comptables de la plateforme.",
       "supportDescription": "Gérez les demandes d’assistance de la plateforme et leurs échanges.",
       "complianceDescription": "Consultez les audits et administrez la conservation des données.",
       "paymentsDescription": "Gérez les fournisseurs de paiement et leur configuration.",
       "accountingDescription": "Administrez les plans comptables, catégories et ressources du grand livre.",
+      "accountingLoading": "Chargement des ressources comptables…",
+      "accountingLoadingDescription": "Nous préparons les catégories, les plans comptables et les comptes du grand livre.",
+      "accountingGroups": {
+        "references": "Référentiels comptables",
+        "ledger": "Plans de comptes"
+      },
+      "taxGroups": {
+        "catalog": "Catalogue fiscal",
+        "validation": "Validation"
+      },
       "marketplaceDescription": "Gérez le catalogue global et les ressources Marketplace de la plateforme.",
       "integrationsDescription": "Configurez les fournisseurs, connexions et capacités, puis suivez les échanges.",
       "marketplaceGroups": {
         "catalog": "Catalogue",
-        "review": "Modération"
+        "review": "Modération",
+        "published": "Publications"
       },
       "integrationGroups": {
         "configuration": "Référentiels",
@@ -465,6 +502,7 @@
       "adminMarketplaceProductTypesDescription": "Gérez les types globaux proposés aux catalogues.",
       "adminMarketplaceAttributesDescription": "Administrez les attributs globaux partagés par domaine de produits.",
       "adminMarketplaceSuggestionsDescription": "Examinez les suggestions de nouveaux types de produits.",
+      "adminMarketplacePublishedDescription": "Consultez et gérez les organisations ayant publié leur marketplace sur GUC.",
       "adminModuleOverviewDescription": "Ouvrez la vue d’ensemble et accédez aux ressources de cet espace.",
       "settings": "Paramètres",
       "overview": "Vue d’ensemble",
@@ -529,6 +567,168 @@
         "identifierSchemes": {
           "title": "Schémas d’identifiant",
           "description": "Types d’identifiants reconnus pour les contribuables selon leur juridiction."
+        },
+        "ledgerAccounts": {
+          "singular": "Compte du grand livre",
+          "page": {
+            "title": "Comptes du grand livre",
+            "description": "Consultez les comptes globaux des plans comptables de la plateforme.",
+            "loading": "Chargement des comptes du grand livre…",
+            "loadingDescription": "Nous préparons les comptes des plans comptables.",
+            "scopedLoadingDescription": "Nous préparons les comptes de ce plan comptable.",
+            "platformEyebrow": "Catalogue de la plateforme",
+            "organizationEyebrow": "Grand livre de l’organisation",
+            "scopedDescription": "Comptes rattachés au plan « {name} ».",
+            "organizationDescription": "Comptes disponibles pour votre organisation selon le plan « {name} ».",
+            "planLoading": "Chargement du plan…",
+            "organizationNoPlanTitle": "Aucun plan comptable associé",
+            "organizationNoPlanDescription": "Sélectionnez un plan comptable pour votre organisation afin de consulter ses comptes.",
+            "emptyTitle": "Aucun compte du grand livre trouvé",
+            "emptyDescription": "Les comptes correspondant à votre recherche apparaîtront ici."
+          },
+          "fields": {
+            "plan": "Plan comptable",
+            "number": "Numéro de compte",
+            "label": "Libellé",
+            "class": "Classe comptable",
+            "kind": "Nature comptable",
+            "parent": "Compte parent",
+            "isPostable": "Compte imputable",
+            "isActive": "Compte actif",
+            "origin": "Origine",
+            "country": "Pays"
+          },
+          "kinds": {
+            "asset": "Actif",
+            "liability": "Passif",
+            "equity": "Capitaux propres",
+            "income": "Produit",
+            "expense": "Charge",
+            "other": "Autre"
+          },
+          "postable": "Imputable",
+          "nonPostable": "Non imputable",
+          "table": {
+            "columns": {
+              "account": "Compte",
+              "class": "Classe",
+              "kind": "Nature",
+              "parent": "Compte parent",
+              "plan": "Plan comptable",
+              "origin": "Origine",
+              "postable": "Imputation",
+              "status": "État",
+              "actions": "Actions"
+            },
+            "searchPlaceholder": "Rechercher un numéro, un libellé ou un plan…",
+            "emptyTitle": "Aucun compte du grand livre",
+            "emptyDescription": "Aucun compte du grand livre n'est disponible.",
+            "emptySearchTitle": "Aucun résultat",
+            "emptySearchDescription": "Aucun compte ne correspond à votre recherche."
+          },
+          "filters": {
+            "status": "État",
+            "class": "Classe",
+            "kind": "Nature"
+          },
+          "classes": {
+            "label": "Classe {class}"
+          },
+          "values": {
+            "active": "Actif",
+            "inactive": "Désactivé",
+            "noParent": "Compte racine",
+            "parentUnavailable": "Compte parent indisponible",
+            "planUnavailable": "Plan indisponible",
+            "origin": {
+              "system": "Système",
+              "custom": "Personnalisé"
+            }
+          },
+          "pagination": {
+            "limit": "Comptes par page",
+            "page": "Page {current}"
+          },
+          "actions": {
+            "create": "Nouveau compte",
+            "viewDetails": "Voir les détails",
+            "pagination": {
+              "label": "Pagination des administrations",
+              "limit": "Résultats par page",
+              "previous": "Précédent",
+              "next": "Suivant",
+              "page": "Page {current} sur {total}"
+            },
+            "edit": "Modifier",
+            "delete": "Supprimer",
+            "disable": "Désactiver",
+            "retry": "Réessayer",
+            "cancel": "Annuler",
+            "deleteConfirmTitle": "Supprimer ce compte global ?",
+            "deleteConfirmDescription": "Le compte {number} — {label} sera supprimé définitivement de ce plan en brouillon.",
+            "disableConfirmTitle": "Désactiver ce sous-compte ?",
+            "disableConfirmDescription": "Le compte {number} — {label} sera désactivé sans supprimer son historique.",
+            "actionFailed": "L’action sur le compte n’a pas pu être effectuée.",
+            "refresh": "Actualiser",
+            "refreshing": "Actualisation…",
+            "save": "Enregistrer",
+            "saving": "Enregistrement…"
+          },
+          "details": {
+            "loading": "Chargement du compte…",
+            "notFound": "Compte introuvable",
+            "parentLoading": "Résolution du compte parent…",
+            "planLoading": "Chargement du plan comptable…",
+            "sections": {
+              "identity": "Identité comptable",
+              "references": "Références et règles"
+            }
+          },
+          "form": {
+            "loading": "Chargement du compte…",
+            "notFound": "Compte introuvable",
+            "submitError": "Le compte n’a pas pu être enregistré.",
+            "referenceLoadError": "Les références nécessaires au formulaire n’ont pas pu être chargées.",
+            "rootAccount": "Compte racine",
+            "searchPlan": "Rechercher un plan brouillon…",
+            "loadingPlans": "Chargement des plans brouillon…",
+            "noDraftPlans": "Aucun plan brouillon disponible.",
+            "searchParent": "Rechercher un compte parent…",
+            "loadingParentAccounts": "Chargement des comptes parents…",
+            "noParentResults": "Aucun compte parent correspondant.",
+            "help": {
+              "plan": "Les comptes globaux ne peuvent être créés que dans un plan en brouillon.",
+              "class": "La classe est déterminée par le premier chiffre du numéro.",
+              "number": "Le numéro doit commencer par {class}; un compte enfant reprend le numéro de son parent.",
+              "label": "Le libellé identifie le compte dans le plan comptable et les écritures. Choisissez un nom clair et précis.",
+              "kind": "La nature classe le compte parmi les actifs, passifs, capitaux propres, produits, charges ou autres comptes.",
+              "parentOptional": "Un compte racine contient un seul chiffre. Les comptes enfants prolongent leur parent.",
+              "parentRequired": "Choisissez un parent du plan; le numéro du compte doit commencer par le sien.",
+              "isPostable": "Vrai : le compte accepte les écritures. Faux : c’est un compte de regroupement, non imputable.",
+              "isActive": "Un compte désactivé reste conservé pour l’historique."
+            },
+            "placeholders": {
+              "plan": "Sélectionner un plan brouillon",
+              "class": "Sélectionner une classe",
+              "parent": "Sélectionner un compte parent"
+            },
+            "validation": {
+              "required": "Ce champ est obligatoire.",
+              "numberFormat": "Saisissez un numéro de 1 à 10 chiffres.",
+              "labelTooLong": "Le libellé ne peut pas dépasser 200 caractères.",
+              "classPrefix": "La classe doit correspondre au premier chiffre du numéro.",
+              "parentRequired": "Un compte organisationnel doit avoir un compte parent.",
+              "parentUnavailable": "Le compte parent sélectionné n’est pas disponible.",
+              "numberMustExtendParent": "Le numéro doit prolonger celui du compte parent.",
+              "rootNumber": "Un compte racine doit avoir un numéro à un seul chiffre.",
+              "planRequired": "Sélectionnez un plan comptable brouillon.",
+              "duplicateNumber": "Ce numéro existe déjà dans le plan comptable sélectionné.",
+              "duplicateCheckFailed": "L’unicité du numéro n’a pas pu être vérifiée. Réessayez.",
+              "duplicateCheckPending": "Vérification de l’unicité du numéro en cours.",
+              "numberAvailable": "Ce numéro est disponible dans le plan sélectionné.",
+              "invalidForm": "Vérifiez les informations saisies."
+            }
+          }
         },
         "accountPlans": {
           "title": "Plans comptables",
@@ -634,10 +834,1038 @@
         "notifications": "Notifications"
       }
     },
+    "tax": {
+      "scope": {
+        "selector": "Périmètre fiscal",
+        "allCountries": "Tous les pays · supranational",
+        "selectCountry": "Sélectionner un pays",
+        "loading": "Chargement du périmètre fiscal…",
+        "saving": "Changement du périmètre…",
+        "loadError": "Impossible de charger le périmètre fiscal.",
+        "changeError": "Impossible de modifier le périmètre fiscal.",
+        "countriesError": "Impossible de charger la liste des pays activés.",
+        "retry": "Réessayer",
+        "titleGlobal": "Administration fiscale supranationale",
+        "titleCountry": "Fiscalité · {country}",
+        "countrySidebarSubtitle": "Administration fiscale",
+        "description": "Gérez les référentiels, les jeux de règles et leurs scénarios de validation.",
+        "switchProgress": {
+          "eyebrow": "Fiscalité",
+          "title": "Changement de périmètre en cours",
+          "target": "Ouverture de {country}",
+          "steps": {
+            "preparing": {
+              "title": "Préparation du changement",
+              "description": "Vérification du périmètre fiscal demandé."
+            },
+            "session": {
+              "title": "Mise à jour de la session",
+              "description": "Enregistrement du pays sélectionné dans votre session."
+            },
+            "opening": {
+              "title": "Ouverture de l’espace fiscal",
+              "description": "Chargement des données et des autorisations du pays."
+            }
+          }
+        },
+        "resourceRules": "Règles fiscales",
+        "resourceRegimes": "Régimes fiscaux",
+        "resourceRuleSets": "Jeux de règles",
+        "resourceObligationTypes": "Types d’obligations",
+        "resourceRuleTestCases": "Scénarios de validation"
+      },
+      "ruleSets": {
+        "singular": "jeu de règles",
+        "page": {
+          "eyebrow": "Référentiel fiscal",
+          "title": "Jeux de règles fiscales",
+          "description": "Versionnez les règles par pays, associez leurs sources juridiques et soumettez chaque jeu à validation avant publication.",
+          "loading": "Chargement des jeux de règles…",
+          "loadingDescription": "Récupération du catalogue versionné.",
+          "currentPageCount": "{count} jeu(x) sur cette page",
+          "draftCount": "{count} brouillon(s)",
+          "validationCount": "{count} en validation",
+          "validatedCount": "{count} validé(s)"
+        },
+        "actions": {
+          "create": "Créer un jeu",
+          "save": "Enregistrer les modifications",
+          "saving": "Enregistrement…",
+          "cancel": "Annuler",
+          "retry": "Réessayer",
+          "refresh": "Actualiser",
+          "refreshing": "Actualisation…",
+          "view": "Voir la fiche",
+          "edit": "Modifier le brouillon",
+          "submit": "Soumettre à validation",
+          "returnToDraft": "Renvoyer en brouillon",
+          "publish": "Publier",
+          "retire": "Retirer",
+          "delete": "Supprimer le brouillon",
+          "unexpectedError": "Une erreur inattendue est survenue."
+        },
+        "table": {
+          "name": "Jeu de règles",
+          "version": "Version",
+          "status": "Statut",
+          "country": "Pays",
+          "authority": "Administration",
+          "validDuring": "Période de validité",
+          "kind": "Type de jeu",
+          "publishedOn": "Publié le",
+          "actions": "Actions",
+          "emptyTitle": "Aucun jeu de règles",
+          "emptyDescription": "Créez un jeu versionné pour commencer à construire le référentiel fiscal.",
+          "emptySearchTitle": "Aucun jeu de règles correspondant",
+          "emptySearchDescription": "Modifiez la recherche ou les filtres puis réessayez.",
+          "searchPlaceholder": "Rechercher par nom ou code…"
+        },
+        "filters": {
+          "status": "Statut",
+          "country": "Pays",
+          "kind": "Type de jeu"
+        },
+        "statuses": {
+          "draft": "Brouillon",
+          "in_validation": "En validation",
+          "validated": "Validé",
+          "retired": "Retiré"
+        },
+        "values": {
+          "global": "Global",
+          "notSpecified": "Non renseigné",
+          "authorityUnavailable": "Administration indisponible",
+          "openEnded": "Sans fin définie",
+          "demonstration": "Démonstration",
+          "production": "Production"
+        },
+        "form": {
+          "loading": "Chargement du brouillon…",
+          "draftOnly": "Seuls les jeux en brouillon peuvent être modifiés.",
+          "invalidForm": "Corrigez les champs signalés avant l’enregistrement.",
+          "saveError": "Le jeu de règles n’a pas pu être enregistré.",
+          "loadingCountries": "Chargement des pays disponibles…",
+          "noAuthoritiesForCountry": "Aucune administration fiscale n’est enregistrée pour ce pays.",
+          "selectCountry": "Sélectionner un pays",
+          "selectAuthority": "Sélectionner une administration",
+          "sections": {
+            "identity": "Identité et juridiction",
+            "source": "Source juridique",
+            "validity": "Période d’application"
+          },
+          "code": "Code stable",
+          "version": "Version",
+          "name": "Nom du jeu",
+          "country": "Pays",
+          "authority": "Administration fiscale",
+          "isDemonstration": "Jeu de démonstration",
+          "sourceReference": "Référence de la source",
+          "sourceUrl": "URL de la source",
+          "publishedOn": "Date de publication juridique",
+          "validFrom": "Début de validité",
+          "validTo": "Fin exclusive de validité",
+          "help": {
+            "code": "Code minuscule stable, composé de lettres, chiffres, points, tirets ou traits de soulignement. Il ne peut pas être modifié après création.",
+            "version": "Numéro positif identifiant cette version du catalogue.",
+            "name": "Nom lisible du jeu de règles, affiché dans l’administration.",
+            "country": "Juridiction principale du jeu. Les règles ne deviennent applicables qu’après publication.",
+            "authority": "Administration associée à la juridiction choisie; la résolution et la validation finales sont effectuées par l’API.",
+            "isDemonstration": "Un jeu de démonstration est réservé aux essais et ne peut pas être publié.",
+            "sourceReference": "Citation ou référence de la loi, du règlement ou de la documentation officielle.",
+            "sourceUrl": "Lien facultatif vers la source officielle. Le favicon est désactivé pour éviter toute requête tierce pendant la saisie.",
+            "publishedOn": "Date de publication de la source juridique, distincte de la date de publication du jeu dans la plateforme.",
+            "validFrom": "Premier jour où les règles du jeu sont applicables.",
+            "validTo": "Borne de fin exclusive: cette date n’est pas incluse. Laissez vide pour une période ouverte."
+          },
+          "validation": {
+            "codeRequired": "Renseignez le code du jeu.",
+            "codeFormat": "Utilisez jusqu’à 120 lettres minuscules, chiffres, points, tirets ou traits de soulignement.",
+            "version": "Saisissez un entier positif valide.",
+            "nameRequired": "Renseignez le nom du jeu.",
+            "nameTooLong": "Le nom ne peut pas dépasser 255 caractères.",
+            "country": "Sélectionnez un pays avec un code ISO alpha-2.",
+            "authority": "Sélectionnez une administration valide.",
+            "sourceReference": "La référence ne peut pas dépasser 1 000 caractères.",
+            "sourceUrl": "Saisissez une URL absolue valide de 2 048 caractères au maximum, ou laissez le champ vide.",
+            "publishedOn": "Saisissez une date de publication valide.",
+            "validFrom": "Renseignez le début de la période avant sa date de fin.",
+            "validTo": "Saisissez une date de fin valide.",
+            "validityOrder": "La borne exclusive de fin doit être postérieure au début."
+          }
+        },
+        "detail": {
+          "loading": "Chargement de la fiche…",
+          "loadingDescription": "Récupération des métadonnées et de l’état du jeu.",
+          "refreshing": "Actualisation des données…",
+          "notFound": "Ce jeu de règles est introuvable.",
+          "sections": {
+            "identity": "Identité et état",
+            "jurisdiction": "Juridiction et administration",
+            "source": "Source et période d’application",
+            "validation": "Validation et historique",
+            "publicationResult": "Résultat des scénarios de publication"
+          },
+          "resolvingAuthority": "Résolution de l’administration…",
+          "exclusiveEnd": "borne exclusive",
+          "createdBy": "Créé par",
+          "createdAt": "Créé le",
+          "validatedBy": "Validé par",
+          "validatedAt": "Validé le",
+          "retiredAt": "Retiré le",
+          "notValidated": "Pas encore validé",
+          "userUnavailable": "Nom de l’utilisateur indisponible",
+          "validationTotal": "{count} scénario(s) exécuté(s)",
+          "validationPassed": "{count} réussi(s)",
+          "validationFailed": "{count} échec(s)",
+          "testPassed": "Réussi",
+          "testFailed": "Échec"
+        },
+        "confirmations": {
+          "submit": {
+            "title": "Soumettre ce jeu à validation ?",
+            "description": "Le jeu « {name} » (code {code}, version {version}) passera en validation. Il ne pourra plus être modifié tant qu’il n’aura pas été renvoyé en brouillon."
+          },
+          "returnToDraft": {
+            "title": "Renvoyer ce jeu en brouillon ?",
+            "description": "Le jeu « {name} » (code {code}, version {version}) pourra de nouveau être modifié. La soumission actuelle sera annulée."
+          },
+          "publish": {
+            "title": "Valider les scénarios et publier ce jeu ?",
+            "description": "Tous les cas de test persistés de « {name} » (code {code}, version {version}) seront exécutés. La publication ne sera effectuée que si la validation réussit."
+          },
+          "retire": {
+            "title": "Retirer cette version publiée ?",
+            "description": "La version {version} de « {name} » ne sera plus proposée pour les calculs futurs. Les calculs et obligations historiques resteront conservés."
+          },
+          "delete": {
+            "title": "Supprimer définitivement ce brouillon ?",
+            "description": "Le jeu « {name} » (code {code}, version {version}) sera supprimé. L’API refusera l’opération si des règles ou des cas de test le référencent."
+          }
+        },
+        "notifications": {
+          "submitted": "Le jeu a été soumis à validation.",
+          "returnedToDraft": "Le jeu est de nouveau en brouillon.",
+          "published": "Jeu publié après {passed}/{total} scénarios réussis.",
+          "retired": "La version a été retirée.",
+          "deleted": "Le brouillon a été supprimé."
+        },
+        "pagination": {
+          "limit": "Jeux par page",
+          "page": "Page {current}"
+        }
+      },
+      "regimes": {
+        "singular": "régime administratif",
+        "actions": {
+          "create": "Créer un régime",
+          "save": "Enregistrer",
+          "saving": "Enregistrement…",
+          "cancel": "Annuler",
+          "retry": "Réessayer",
+          "refresh": "Actualiser",
+          "refreshing": "Actualisation…",
+          "view": "Voir la fiche",
+          "edit": "Modifier",
+          "activate": "Activer",
+          "deactivate": "Désactiver",
+          "unexpectedError": "Une erreur inattendue est survenue."
+        },
+        "page": {
+          "eyebrow": "Référentiel fiscal",
+          "title": "Régimes administratifs",
+          "description": "Administrez les références de régimes par type d’administration et juridiction. Les règles, taux, sources juridiques et dates d’effet sont gérés séparément dans les jeux de règles versionnés.",
+          "loading": "Chargement des régimes…",
+          "loadingDescription": "Récupération du catalogue global.",
+          "currentPageCount": "{count} régime(s) sur cette page",
+          "activeCount": "{count} actif(s) sur cette page"
+        },
+        "table": {
+          "regime": "Régime",
+          "code": "Code stable",
+          "label": "Libellé",
+          "country": "Pays",
+          "description": "Description",
+          "status": "Disponibilité",
+          "createdAt": "Créé le",
+          "updatedAt": "Mis à jour le",
+          "actions": "Actions",
+          "emptyTitle": "Aucun régime",
+          "emptyDescription": "Créez une référence globale ou limitée à un pays.",
+          "emptySearchTitle": "Aucun régime correspondant",
+          "emptySearchDescription": "Modifiez la recherche ou les filtres puis réessayez.",
+          "searchPlaceholder": "Rechercher par libellé, description ou code…"
+        },
+        "filters": {
+          "country": "Juridiction",
+          "status": "Disponibilité"
+        },
+        "values": {
+          "global": "Supranational",
+          "active": "Actif",
+          "inactive": "Inactif",
+          "noDescription": "Aucune description"
+        },
+        "form": {
+          "loading": "Chargement du régime…",
+          "invalidForm": "Corrigez les champs signalés avant l’enregistrement.",
+          "saveError": "Le régime n’a pas pu être enregistré.",
+          "countriesError": "La liste des pays n’a pas pu être chargée.",
+          "loadingCountries": "Chargement des pays…",
+          "selectCountry": "Sélectionner un pays",
+          "authorityKind": "Type d’administration concernée",
+          "authorityKindOptions": {
+            "tax": "Impôts",
+            "customs": "Douanes",
+            "social_security": "Sécurité sociale",
+            "treasury": "Trésorerie",
+            "other": "Autre"
+          },
+          "sections": {
+            "identity": "Identité et juridiction",
+            "availability": "Disponibilité"
+          },
+          "code": "Code stable",
+          "label": "Libellé",
+          "description": "Description administrative",
+          "country": "Portée géographique",
+          "isActive": "Proposé aux nouvelles affectations",
+          "help": {
+            "code": "Code technique en minuscules, composé de lettres, chiffres et traits de soulignement. Il ne peut pas être modifié après création.",
+            "label": "Nom lisible et concis du régime administratif, présenté aux organisations et dans les déclarations.",
+            "description": "Description non normative. Les règles fiscales, taux et références légales se documentent dans les jeux de règles.",
+            "country": "Choisissez un pays pour un régime national ou la portée globale pour une référence supranationale.",
+            "immutableCountry": "Le code et la juridiction définissent l’identité du régime et restent immuables après création.",
+            "authorityKind": "Choisissez le type d’administration auquel ce régime s’applique.",
+            "immutableAuthorityKind": "Le type d’administration définit la portée du régime et reste immuable après création.",
+            "isActive": "Un régime inactif reste consultable et conserve son historique, mais ne peut plus être choisi pour une nouvelle affectation."
+          },
+          "validation": {
+            "codeRequired": "Renseignez le code du régime.",
+            "codeFormat": "Utilisez au plus 60 lettres minuscules, chiffres ou traits de soulignement.",
+            "labelRequired": "Renseignez le libellé du régime.",
+            "labelTooLong": "Le libellé ne peut pas dépasser 200 caractères.",
+            "descriptionTooLong": "La description ne peut pas dépasser 2 000 caractères.",
+            "country": "Sélectionnez un pays valide ou la portée globale."
+          }
+        },
+        "detail": {
+          "loading": "Chargement de la fiche…",
+          "loadingDescription": "Récupération des métadonnées du régime.",
+          "refreshing": "Actualisation des données…",
+          "notFound": "Ce régime fiscal est introuvable.",
+          "sections": {
+            "identity": "Identité et disponibilité",
+            "jurisdiction": "Juridiction",
+            "history": "Historique"
+          }
+        },
+        "confirmations": {
+          "activate": {
+            "title": "Activer ce régime ?",
+            "description": "Le régime « {label} » pourra être sélectionné dans les nouvelles déclarations."
+          },
+          "deactivate": {
+            "title": "Désactiver ce régime ?",
+            "description": "Le régime « {label} » ne sera plus proposé aux nouvelles déclarations. Les affectations historiques resteront consultables."
+          }
+        },
+        "pagination": {
+          "limit": "Régimes par page",
+          "page": "Page {current}"
+        }
+      },
+      "rules": {
+        "singular": "règle fiscale",
+        "page": {
+          "eyebrow": "Référentiel fiscal",
+          "title": "Règles fiscales",
+          "description": "Définissez l’applicabilité, les formules de calcul et les échéances des obligations dans les jeux de règles en brouillon.",
+          "loading": "Chargement des règles fiscales…",
+          "loadingDescription": "Récupération du catalogue des règles.",
+          "loadError": "Le catalogue des règles n’a pas pu être chargé.",
+          "ruleSetsError": "Les références des jeux de règles n’ont pas pu être résolues.",
+          "obligationTypesError": "Les références des types d’obligations n’ont pas pu être chargées.",
+          "countriesError": "Les références des pays n’ont pas pu être chargées.",
+          "currentPageCount": "{count} règle(s) sur cette page"
+        },
+        "actions": {
+          "create": "Créer une règle",
+          "save": "Enregistrer la règle",
+          "saving": "Enregistrement…",
+          "cancel": "Annuler",
+          "retry": "Réessayer",
+          "refresh": "Actualiser",
+          "refreshing": "Actualisation…",
+          "view": "Voir la fiche",
+          "edit": "Modifier le brouillon",
+          "delete": "Supprimer la règle",
+          "close": "Fermer la fiche",
+          "clearFilters": "Effacer les filtres",
+          "clearSearch": "Effacer la recherche",
+          "cardsView": "Cartes",
+          "tableView": "Tableau",
+          "viewMode": "Mode d’affichage"
+        },
+        "table": {
+          "obligationType": "Type d’obligation",
+          "obligationTypeId": "ID du type d’obligation",
+          "ruleSet": "Jeu de règles",
+          "ruleSetId": "ID du jeu de règles",
+          "ruleId": "ID de la règle",
+          "country": "Pays",
+          "authority": "Administration fiscale",
+          "status": "État du jeu",
+          "applicability": "Applicabilité",
+          "formula": "Formule de calcul",
+          "dueDate": "Échéance",
+          "createdAt": "Créée le",
+          "actions": "Actions",
+          "emptyTitle": "Aucune règle fiscale",
+          "emptyDescription": "Créez une règle dans un jeu en brouillon pour définir une obligation.",
+          "emptySearchTitle": "Aucune règle correspondante",
+          "emptySearchDescription": "Modifiez la recherche ou les filtres puis réessayez.",
+          "searchPlaceholder": "Rechercher un libellé ou un code d’obligation…"
+        },
+        "filters": {
+          "search": "Rechercher",
+          "ruleSet": "Jeu de règles",
+          "obligationType": "Type d’obligation"
+        },
+        "values": {
+          "notSpecified": "Non renseigné",
+          "supranational": "Supranational",
+          "active": "Actif",
+          "inactive": "Inactif",
+          "resolvingRuleSet": "Résolution du jeu de règles…",
+          "ruleSetUnavailable": "Le jeu de règles n’a pas pu être résolu.",
+          "resolvingCountry": "Résolution du pays…",
+          "countryUnavailable": "Le pays n’a pas pu être résolu.",
+          "resolvingObligationType": "Résolution du type d’obligation…",
+          "customApplicability": "Applicabilité personnalisée",
+          "unsupportedDueDate": "Règle d’échéance non prise en charge",
+          "emptyFormula": "Aucun champ de formule",
+          "moreRegimes": "+{count} autre(s) régime(s)"
+        },
+        "applicability": {
+          "allRegimes": "Tous les régimes",
+          "selectedRegimes": "Régimes sélectionnés uniquement",
+          "moreConditions": "+{count} autre(s) condition(s)",
+          "country": "Pays",
+          "taxTypes": {
+            "patente": "Patente"
+          },
+          "transactionTypes": {
+            "sale": "Vente",
+            "income": "Revenu",
+            "annual_result": "Résultat annuel",
+            "salary": "Salaire"
+          }
+        },
+        "dueDate": {
+          "dayOfNextMonth": "Jour {day} du mois suivant",
+          "dayOfMonth": "Le {day} du mois",
+          "monthDay": "{day} {month}",
+          "monthOffset": "Décalage : {count, plural, one {# mois} other {# mois}}"
+        },
+        "ruleSetStatuses": {
+          "draft": "Brouillon",
+          "in_validation": "En validation",
+          "validated": "Validé",
+          "retired": "Retiré"
+        },
+        "frequencies": {
+          "monthly": "Mensuelle",
+          "quarterly": "Trimestrielle",
+          "annual": "Annuelle",
+          "one_off": "Ponctuelle"
+        },
+        "json": {
+          "keys": {
+            "country_code": "Pays",
+            "transaction_type": "Type d’opération",
+            "tax_type": "Nature fiscale",
+            "regimeCodes": "Régimes fiscaux",
+            "type": "Type de formule",
+            "base": "Base de calcul",
+            "currency": "Devise",
+            "period": "Période de calcul",
+            "frequency": "Périodicité",
+            "brackets": "Tranches du barème",
+            "from": "Seuil inférieur",
+            "to": "Seuil supérieur",
+            "rate": "Taux",
+            "rate_percent": "Taux",
+            "fixed": "Part fixe",
+            "total_rate": "Taux total",
+            "employee_rate": "Taux salarial",
+            "employer_rate": "Taux patronal",
+            "ceiling_monthly": "Plafond mensuel",
+            "ceiling_annual": "Plafond annuel",
+            "note": "Note",
+            "demonstration": "Démonstration",
+            "month": "Mois",
+            "day": "Jour",
+            "day_of_month": "Jour du mois",
+            "month_offset": "Décalage en mois",
+            "gross_salary": "Salaire brut",
+            "taxable_income": "Revenu imposable",
+            "annual_income": "Revenu annuel",
+            "monthly_income": "Revenu mensuel",
+            "monthly_turnover": "Chiffre d’affaires mensuel",
+            "taxable_profit": "Bénéfice imposable",
+            "annual_result": "Résultat annuel",
+            "sale": "Vente",
+            "income": "Revenu",
+            "amount": "Montant",
+            "amount_ht": "Montant hors taxe",
+            "taxable_base": "Base imposable",
+            "tax_amount": "Montant de l’impôt",
+            "effective_rate": "Taux effectif",
+            "total_amount": "Montant total",
+            "total_ttc": "Total toutes taxes comprises",
+            "employee_amount": "Part salariale",
+            "employer_amount": "Part patronale",
+            "acompte": "Acompte"
+          },
+          "values": {
+            "types": {
+              "progressive": "Barème progressif",
+              "percentage": "Taux proportionnel",
+              "rate": "Taux",
+              "rate_on_base": "Taux appliqué à la base"
+            },
+            "periods": {
+              "monthly": "Mensuelle",
+              "quarterly": "Trimestrielle",
+              "annual": "Annuelle",
+              "one_off": "Ponctuelle"
+            },
+            "transactionTypes": {
+              "salary": "Salaire",
+              "sale": "Vente",
+              "income": "Revenu",
+              "annual_result": "Résultat annuel"
+            },
+            "taxTypes": {
+              "patente": "Patente"
+            },
+            "currencies": {
+              "XAF": "Franc CFA BEAC",
+              "XOF": "Franc CFA BCEAO",
+              "EUR": "Euro",
+              "USD": "Dollar des États-Unis"
+            },
+            "noCeiling": "Sans plafond",
+            "noUpperBound": "Sans limite supérieure",
+            "notSpecified": "Non renseigné"
+          },
+          "summary": {
+            "progressive": "{type} sur {base}",
+            "periodCurrency": "{period} · {currency}",
+            "rateOnBase": "{type} de {rate} sur {base}",
+            "rateWithoutBase": "{type} de {rate} (base non définie)",
+            "bracketCount": "{count, plural, one {# tranche} other {# tranches}}",
+            "bracketRange": "Tranche {index} : {lower} à {upper}",
+            "note": "Note : {note}",
+            "demonstration": "Valeur symbolique de démonstration",
+            "contributionTotal": "Total des cotisations : {total}",
+            "contributionParts": "Salarié : {employee} · Employeur : {employer}",
+            "monthlyCeiling": "Plafond mensuel",
+            "annualCeiling": "Plafond annuel"
+          }
+        },
+        "form": {
+          "loading": "Chargement de la règle…",
+          "loadingParent": "Vérification du jeu parent…",
+          "loadingReferences": "Chargement des références…",
+          "loadingReferencesDescription": "Récupération des administrations, jeux en brouillon, types d’obligations et pays.",
+          "draftOnly": "Une règle ne peut être modifiée que si son jeu parent est en brouillon.",
+          "invalidForm": "Corrigez les champs signalés avant l’enregistrement.",
+          "saveError": "La règle fiscale n’a pas pu être enregistrée.",
+          "ruleSetsError": "Les jeux en brouillon n’ont pas pu être chargés.",
+          "obligationTypesError": "Les types d’obligations n’ont pas pu être chargés.",
+          "countriesError": "Les pays n’ont pas pu être chargés.",
+          "authoritiesError": "Les administrations fiscales n’ont pas pu être chargées.",
+          "noCompatibleAuthorities": "Aucune administration ne possède à la fois un jeu en brouillon et un type d’obligation.",
+          "noDraftRuleSets": "Créez un jeu en brouillon avant d’y ajouter des règles.",
+          "noObligationTypes": "Aucun type d’obligation n’est disponible.",
+          "noRuleSetsForAuthority": "Aucun jeu en brouillon n’est disponible pour cette administration.",
+          "noObligationTypesForAuthority": "Aucun type d’obligation n’est disponible pour cette administration.",
+          "noAuthority": "Jeu ou obligation sans administration rattachée",
+          "selectAuthority": "Sélectionner une administration fiscale",
+          "selectAuthorityFirst": "Sélectionnez d’abord une administration",
+          "selectRuleSet": "Sélectionner un jeu en brouillon",
+          "selectObligationType": "Sélectionner un type d’obligation",
+          "sections": {
+            "references": "Références de la règle",
+            "referencesDescription": "Choisissez une administration pour garder le jeu de règles et le type d’obligation dans la même juridiction.",
+            "applicability": "Applicabilité",
+            "applicabilityDescription": "Le jeu sélectionné détermine le pays. Ajoutez les conditions complémentaires sous forme de données clé-valeur traduites.",
+            "calculation": "Calcul et échéance",
+            "calculationDescription": "Construisez le calcul comme un JSON structuré, sans saisir d’accolades ni de texte JSON brut."
+          },
+          "authority": "Administration fiscale",
+          "ruleSet": "Jeu de règles en brouillon",
+          "obligationType": "Type d’obligation",
+          "applicability": "Conditions d’applicabilité",
+          "formula": "Formule de calcul",
+          "editApplicability": "Modifier les conditions",
+          "editFormula": "Modifier la formule",
+          "countryFromRuleSet": "La juridiction est définie par le jeu sélectionné ({country}) et ne peut pas être modifiée ici.",
+          "selectedRuleSet": "Jeu sélectionné : {name} · {country}",
+          "selectedObligationType": "Obligation sélectionnée : {name} · {code}",
+          "dueDateDay": "Jour du mois suivant",
+          "dueDateDescription": "Règle prise en charge : day_of_next_month, du jour 1 au jour 28.",
+          "help": {
+            "authority": "Choisissez d’abord l’administration. Seuls les jeux en brouillon et types d’obligation qui lui sont rattachés seront ensuite proposés.",
+            "ruleSet": "Les règles ne peuvent être ajoutées qu’à un jeu en brouillon. Son administration et son pays définissent la juridiction.",
+            "obligationType": "Choisissez un type d’obligation rattaché à la même administration.",
+            "applicability": "Le pays est fixé par le jeu sélectionné. Ajoutez les types de transaction, natures fiscales, régimes ou autres conditions prises en charge sous forme de JSON imbriqué.",
+            "formula": "Construisez un objet JSON interprété par le moteur fiscal. Il s’agit de données déclaratives : n’ajoutez ni JavaScript, ni expression, ni code exécutable.",
+            "dueDateDay": "L’échéance prise en charge est un jour compris entre 1 et 28 du mois suivant la période de l’obligation."
+          },
+          "validation": {
+            "authorityRequired": "Sélectionnez une administration fiscale.",
+            "ruleSetRequired": "Sélectionnez un jeu de règles en brouillon.",
+            "obligationTypeRequired": "Sélectionnez un type d’obligation.",
+            "dueDateDay": "Saisissez un jour entier compris entre 1 et 28."
+          }
+        },
+        "detail": {
+          "loading": "Chargement de la fiche de la règle…",
+          "loadingDescription": "Résolution de la règle, du jeu parent et du type d’obligation.",
+          "refreshing": "Actualisation de la règle…",
+          "notFound": "Cette règle fiscale est introuvable.",
+          "obligationFrequency": "Périodicité de l’obligation",
+          "applicabilityExpression": "Expression d’applicabilité",
+          "sections": {
+            "identity": "Identité et références de la règle",
+            "jurisdiction": "Juridiction et administration",
+            "periodicity": "Périodicité de l’obligation",
+            "applicability": "Conditions d’applicabilité",
+            "calculation": "Formule de calcul et échéance"
+          }
+        },
+        "confirmations": {
+          "delete": {
+            "title": "Supprimer cette règle fiscale ?",
+            "description": "La règle de « {label} » sera supprimée de son jeu en brouillon. L’API peut refuser l’opération si des données historiques la référencent."
+          }
+        },
+        "pagination": {
+          "limit": "Règles par page",
+          "page": "Page {current}"
+        }
+      },
+      "ruleTestCases": {
+        "singular": "scénario de test de règle",
+        "page": {
+          "eyebrow": "Validation fiscale",
+          "title": "Scénarios de test des règles",
+          "description": "Gérez les entrées et les résultats attendus servant à valider les règles fiscales en brouillon.",
+          "loading": "Chargement des scénarios de test…",
+          "loadingDescription": "Récupération des scénarios et résolution des références de règles.",
+          "loadError": "Le catalogue des scénarios de test n’a pas pu être chargé.",
+          "rulesError": "Les références des règles n’ont pas pu être chargées.",
+          "ruleSetsError": "Les références des jeux de règles n’ont pas pu être chargées.",
+          "countriesError": "Les références des pays n’ont pas pu être chargées.",
+          "currentPageCount": "{count} scénario(s) sur cette page"
+        },
+        "actions": {
+          "create": "Créer un scénario",
+          "save": "Enregistrer le scénario",
+          "saving": "Enregistrement…",
+          "cancel": "Annuler",
+          "retry": "Réessayer",
+          "refresh": "Actualiser",
+          "refreshing": "Actualisation…",
+          "view": "Voir la fiche",
+          "test": "Tester le scénario",
+          "edit": "Modifier le scénario",
+          "delete": "Supprimer le scénario",
+          "close": "Fermer la fiche",
+          "copyId": "Copier l’identifiant du scénario",
+          "clearFilters": "Effacer les filtres",
+          "clearSearch": "Effacer la recherche",
+          "cardsView": "Cartes",
+          "tableView": "Tableau",
+          "viewMode": "Mode d’affichage"
+        },
+        "table": {
+          "name": "Scénario",
+          "rule": "Règle fiscale",
+          "authority": "Administration fiscale",
+          "ruleSetStatus": "État du jeu de règles",
+          "ruleId": "ID de la règle",
+          "ruleSetId": "ID du jeu de règles",
+          "inputs": "Champs d’entrée",
+          "expected": "Résultat attendu",
+          "expectedAmount": "Montant attendu",
+          "createdAt": "Créé le",
+          "actions": "Actions",
+          "emptyTitle": "Aucun scénario de test",
+          "emptyDescription": "Créez un scénario dans un jeu en brouillon pour valider le résultat fiscal attendu.",
+          "emptySearchTitle": "Aucun scénario correspondant",
+          "emptySearchDescription": "Modifiez la recherche ou les filtres puis réessayez.",
+          "searchPlaceholder": "Rechercher un nom de scénario…"
+        },
+        "filters": {
+          "search": "Rechercher",
+          "rule": "Règle fiscale",
+          "ruleSet": "Jeu de règles"
+        },
+        "values": {
+          "draft": "Brouillon",
+          "readOnly": "Lecture seule",
+          "resolvingRule": "Résolution de la règle fiscale…",
+          "ruleUnavailable": "La règle fiscale associée n’a pas pu être résolue.",
+          "resolvingRuleSet": "Résolution du jeu de règles…",
+          "ruleSetUnavailable": "Le jeu parent n’a pas pu être résolu.",
+          "supranational": "Supranational",
+          "inputCount": "{count} champ(s) d’entrée",
+          "emptyInputs": "Aucun champ d’entrée",
+          "moreInputs": "+{count} autre(s)",
+          "amountUnavailable": "Indisponible",
+          "expectedAmount": "Montant attendu"
+        },
+        "form": {
+          "loading": "Chargement du scénario…",
+          "loadingRule": "Résolution de la formule de la règle…",
+          "loadingParent": "Vérification du jeu parent…",
+          "loadingReferences": "Chargement des règles modifiables…",
+          "loadingReferencesDescription": "Seules les règles de jeux en brouillon peuvent recevoir de nouveaux scénarios.",
+          "draftOnly": "Un scénario ne peut être modifié que si son jeu parent est en brouillon.",
+          "invalidForm": "Corrigez les champs signalés avant l’enregistrement.",
+          "saveError": "Le scénario de test n’a pas pu être enregistré.",
+          "previewRequired": "Saisissez des valeurs valides pour calculer le résultat attendu.",
+          "previewLoading": "Calcul du résultat attendu par le moteur fiscal…",
+          "previewError": "Le résultat attendu n’a pas pu être calculé.",
+          "expectedIsCalculated": "Le moteur fiscal calcule ce résultat à partir de la formule sélectionnée. Il ne peut pas être modifié manuellement.",
+          "enterInputs": "Saisissez les champs numériques requis pour calculer le résultat attendu.",
+          "noFormulaInputs": "Cette formule ne requiert aucun champ numérique.",
+          "selectRuleFirst": "Sélectionnez une règle pour afficher ses champs d’entrée.",
+          "ruleSetsError": "Les jeux de règles n’ont pas pu être chargés.",
+          "rulesError": "Les règles fiscales n’ont pas pu être chargées.",
+          "obligationTypesError": "Les types d’obligations associés n’ont pas pu être chargés.",
+          "countriesError": "Les pays n’ont pas pu être chargés.",
+          "noDraftRules": "Créez une règle dans un jeu en brouillon avant d’ajouter des scénarios.",
+          "selectRule": "Sélectionner une règle en brouillon",
+          "selectedRule": "Règle sélectionnée",
+          "rule": "Règle fiscale en brouillon",
+          "name": "Nom du scénario",
+          "inputs": "Entrées numériques de la formule",
+          "editInputs": "Entrées numériques de la formule",
+          "expected": "Résultat calculé",
+          "editExpected": "Résultat calculé",
+          "calculationResources": "Entrées réellement utilisées",
+          "ruleFormula": "Formule et paramètres de la règle",
+          "sections": {
+            "identity": "Identité du scénario",
+            "inputs": "Entrées du moteur fiscal",
+            "expected": "Résultat attendu"
+          },
+          "run": {
+            "title": "Exécuter le scénario enregistré",
+            "description": "Le calcul est ponctuel et en lecture seule. Il utilise la version actuelle de la règle.",
+            "inputs": "Entrées envoyées au moteur",
+            "calculationResources": "Ressources du calcul",
+            "ruleFormula": "Formule de la règle exécutée",
+            "expected": "Valeurs attendues",
+            "expectedAmount": "Montant attendu",
+            "actualAmount": "Montant calculé",
+            "actualOutputs": "Sorties exactes du moteur",
+            "result": "Résultat du test",
+            "passed": "Scénario réussi",
+            "failed": "Écart détecté",
+            "ruleVersion": "Version de la règle exécutée : v{version}",
+            "explanation": "Explication du moteur fiscal",
+            "noExplanation": "Le moteur n’a fourni aucune étape explicative.",
+            "running": "Exécution…",
+            "referenceError": "Certaines références ne sont pas disponibles; le scénario peut tout de même être exécuté.",
+            "fullValidation": "La réussite de ce scénario ne publie pas le jeu. Tous les scénarios doivent réussir pendant la validation complète.",
+            "openRuleSet": "Ouvrir le jeu de règles"
+          },
+          "help": {
+            "rule": "Choisissez une règle dont le jeu parent est toujours en brouillon. La règle associée ne peut plus être modifiée après la création.",
+            "name": "Choisissez un nom explicite, unique pour la règle associée et limité à 120 caractères.",
+            "inputs": "Les champs numériques sont générés depuis la formule de la règle. Le pays, lorsqu’il s’applique, est défini automatiquement.",
+            "expected": "Le moteur calcule automatiquement le montant et les métriques disponibles. Ces résultats sont en lecture seule et seront enregistrés avec le scénario."
+          },
+          "validation": {
+            "nameRequired": "Saisissez le nom du scénario.",
+            "nameLimit": "Utilisez au maximum 120 caractères.",
+            "ruleRequired": "Sélectionnez une règle fiscale.",
+            "inputsRequired": "Saisissez les champs numériques requis.",
+            "inputsJson": "Saisissez une valeur numérique valide pour chaque entrée.",
+            "inputsObject": "Les entrées doivent correspondre aux champs numériques de la formule.",
+            "expectedRequired": "Calculez le résultat attendu avant l’enregistrement.",
+            "expectedJson": "Le résultat attendu doit être calculé par le moteur fiscal.",
+            "expectedObject": "Le résultat attendu doit être fourni par le moteur fiscal.",
+            "expectedAmount": "Le résultat calculé doit inclure un montant numérique reconnu."
+          }
+        },
+        "detail": {
+          "loading": "Chargement de la fiche du scénario…",
+          "loadingDescription": "Résolution du scénario, de la règle fiscale et du jeu parent.",
+          "refreshing": "Actualisation des données du scénario…",
+          "notFound": "Ce scénario de test est introuvable.",
+          "sections": {
+            "references": "Références de la règle et du jeu",
+            "inputs": "Entrées du scénario",
+            "expected": "Résultat attendu"
+          }
+        },
+        "confirmations": {
+          "delete": {
+            "title": "Supprimer ce scénario de test ?",
+            "description": "Le scénario « {label} » sera définitivement supprimé de sa règle en brouillon."
+          }
+        },
+        "pagination": {
+          "limit": "Scénarios par page",
+          "page": "Page {current}"
+        }
+      },
+      "obligationTypes": {
+        "singular": "type d’obligation",
+        "actions": {
+          "create": "Créer un type d’obligation",
+          "save": "Enregistrer les modifications",
+          "cancel": "Annuler",
+          "retry": "Réessayer",
+          "saving": "Enregistrement",
+          "edit": "Modifier",
+          "delete": "Supprimer définitivement",
+          "activate": "Activer",
+          "deactivate": "Désactiver",
+          "viewDetails": "Voir la fiche",
+          "openSource": "Consulter la source",
+          "refresh": "Actualiser",
+          "refreshing": "Actualisation…",
+          "cardsView": "Cartes",
+          "tableView": "Tableau",
+          "viewMode": "Mode d’affichage",
+          "clearFilters": "Effacer les filtres",
+          "clearSearch": "Effacer la recherche"
+        },
+        "page": {
+          "eyebrow": "Référentiel fiscal",
+          "title": "Types d’obligations",
+          "description": "Administrez le catalogue partagé des obligations fiscales, leurs juridictions, administrations compétentes et sources officielles.",
+          "loading": "Chargement des types d’obligations…",
+          "loadingDescription": "Récupération du catalogue global.",
+          "currentPageCount": "{count} entrée(s) sur cette page",
+          "activeOnPage": "{count} active(s) sur cette page"
+        },
+        "detail": {
+          "loading": "Chargement de la fiche…",
+          "loadingDescription": "Récupération des métadonnées du catalogue.",
+          "notFound": "Ce type d’obligation est introuvable.",
+          "noDescription": "Aucune description n’a été fournie.",
+          "noSourceReference": "Aucune référence documentaire n’a été fournie.",
+          "noSourceUrl": "Aucun lien source n’est renseigné.",
+          "authorityWebsite": "Site de l’administration",
+          "createdAt": "Créé le",
+          "updatedAt": "Mis à jour le",
+          "sections": {
+            "identity": "Identité et disponibilité",
+            "jurisdiction": "Juridiction et administration",
+            "source": "Source juridique et documentaire",
+            "metadata": "Historique"
+          }
+        },
+        "cards": {
+          "noDescription": "Aucune description n’a été ajoutée."
+        },
+        "confirmDelete": {
+          "title": "Supprimer définitivement ce type ?",
+          "description": "La suppression de « {label} » est définitive. Si une règle ou une obligation historique le référence, l’API la refusera; désactivez alors le type pour préserver l’historique."
+        },
+        "confirmDeactivate": {
+          "title": "Désactiver ce type d’obligation ?",
+          "description": "« {label} » ne sera plus proposé aux organisations. Les règles et obligations déjà enregistrées restent conservées."
+        },
+        "form": {
+          "invalidForm": "Corrigez les champs signalés avant l’enregistrement.",
+          "saveError": "Le type d’obligation n’a pas pu être enregistré.",
+          "loadingCountries": "Chargement des pays disponibles…",
+          "noAuthoritiesForCountry": "Aucune administration fiscale n’est enregistrée pour ce pays.",
+          "validation": {
+            "codeRequired": "Renseignez le code stable du type.",
+            "codeFormat": "Utilisez jusqu’à 60 lettres minuscules, chiffres ou traits de soulignement.",
+            "labelRequired": "Renseignez le libellé destiné aux utilisateurs.",
+            "labelTooLong": "Le libellé ne peut pas dépasser 200 caractères.",
+            "descriptionTooLong": "La description ne peut pas dépasser 2 000 caractères.",
+            "logoUrl": "Choisissez une image PNG, JPEG ou WebP valide.",
+            "sourceReferenceTooLong": "La référence ne peut pas dépasser 500 caractères.",
+            "sourceUrl": "Saisissez une URL HTTPS valide ou laissez le champ vide.",
+            "authorityRequiresCountry": "Choisissez un pays avant d’associer une administration."
+          },
+          "sections": {
+            "identity": "Identité et applicabilité",
+            "source": "Source juridique"
+          },
+          "code": "Code",
+          "label": "Libellé",
+          "description": "Description",
+          "logoUrl": "Logo du type",
+          "frequency": "Périodicité",
+          "country": "Pays",
+          "authority": "Administration fiscale",
+          "selectAuthority": "Sélectionner une administration",
+          "sourceReference": "Référence de la source",
+          "sourceUrl": "URL de la source",
+          "active": "Actif",
+          "help": {
+            "code": "Identifiant stable en minuscules, non modifiable après sa création.",
+            "label": "Nom affiché aux organisations.",
+            "description": "Texte explicatif facultatif, sans effet sur les règles fiscales.",
+            "logoUrl": "Téléversez une image facultative du type d’obligation. Elle est affichée en priorité; si elle est absente ou retirée, le logo de l’administration fiscale est utilisé.",
+            "frequency": "Périodicité générale de déclaration de l’obligation.",
+            "country": "Choisissez un pays ou laissez le type global pour le rendre applicable à plusieurs pays.",
+            "authority": "Administration fiscale facultativement associée au pays choisi.",
+            "sourceReference": "Référence facultative vers la source juridique ou administrative officielle.",
+            "sourceUrl": "Lien HTTPS facultatif vers la source officielle.",
+            "active": "Un type inactif reste au catalogue mais n’est plus proposé aux organisations."
+          }
+        },
+        "values": {
+          "global": "Global",
+          "active": "Actif",
+          "inactive": "Inactif",
+          "notSpecified": "Non renseigné"
+        },
+        "frequencies": {
+          "monthly": "Mensuelle",
+          "quarterly": "Trimestrielle",
+          "annual": "Annuelle",
+          "one_off": "Ponctuelle"
+        },
+        "table": {
+          "code": "Code",
+          "label": "Libellé",
+          "frequency": "Périodicité",
+          "country": "Pays",
+          "authority": "Administration",
+          "description": "Description",
+          "status": "Statut",
+          "actions": "Actions",
+          "emptyTitle": "Aucun type d’obligation",
+          "emptyDescription": "Créez le premier type d’obligation pour alimenter ce catalogue.",
+          "emptySearchTitle": "Aucun type d’obligation correspondant",
+          "emptySearchDescription": "Modifiez la recherche ou les filtres puis réessayez.",
+          "searchPlaceholder": "Rechercher des types d’obligation…"
+        },
+        "filters": {
+          "search": "Rechercher",
+          "frequency": "Périodicité",
+          "status": "Statut",
+          "country": "Pays",
+          "allFrequencies": "Toutes les périodicités",
+          "allStatuses": "Tous les statuts",
+          "allCountries": "Tous les pays"
+        },
+        "pagination": {
+          "limit": "Lignes par page",
+          "page": "Page {current}",
+          "previous": "Précédente",
+          "next": "Suivante"
+        }
+      }
+    },
     "organizationAudits": {
       "eyebrow": "Administration des organisations",
       "backToOrganizations": "Retour aux organisations",
+      "cancel": "Annuler",
       "resourceNavigation": "Ressources de l’organisation",
+      "authorities": {
+        "title": "Administrations rattachées à l’organisation",
+        "description": "Consultez les administrations auprès desquelles l’organisation est affiliée, ainsi que ses centres locaux, identifiants officiels et régimes.",
+        "loading": "Chargement des administrations liées",
+        "loadError": "Impossible de charger les administrations liées à cette organisation.",
+        "emptyTitle": "Aucune administration liée",
+        "emptyDescription": "Aucune administration n’est rattachée à cette organisation.",
+        "noSearchResults": "Aucune administration ne correspond à la recherche.",
+        "noSearchResultsDescription": "Essayez un autre nom d’administration, de centre, d’identifiant ou de régime.",
+        "searchPlaceholder": "Rechercher une administration, un centre, un identifiant ou un régime",
+        "clearSearch": "Effacer la recherche",
+        "viewLabel": "Mode d’affichage",
+        "pagination": {
+          "label": "Pagination des administrations",
+          "limit": "Résultats par page",
+          "previous": "Précédent",
+          "page": "Page {current} sur {total}",
+          "next": "Suivant"
+        },
+        "views": {
+          "cards": "Cartes",
+          "table": "Tableau"
+        },
+        "columns": {
+          "authority": "Administration",
+          "kind": "Nature",
+          "centre": "Centre local",
+          "identifiers": "Identifiants",
+          "regimes": "Régimes",
+          "status": "Statut",
+          "registeredAt": "Affiliée le",
+          "primary": "Principale"
+        },
+        "kinds": {
+          "tax": "Administration fiscale",
+          "customs": "Douanes",
+          "social_security": "Sécurité sociale",
+          "treasury": "Trésorerie",
+          "other": "Autre administration"
+        },
+        "noCentre": "Aucun centre renseigné",
+        "none": "Aucun",
+        "permissionDenied": "Vous n’avez pas l’autorisation de modifier les rattachements de cette organisation.",
+        "pageCount": "{count, plural, =0 {Aucun résultat} one {# résultat} other {# résultats}}",
+        "primary": "Principale",
+        "secondary": "Secondaire",
+        "viewAll": "Consulter tous les rattachements",
+        "identifierCount": "{count, plural, =0 {Aucun identifiant} one {# identifiant} other {# identifiants}}",
+        "regimeCount": "{count, plural, =0 {Aucun régime} one {# régime} other {# régimes}}",
+        "additionalIdentifiers": "Et {count, plural, one {# autre identifiant} other {# autres identifiants}}",
+        "additionalRegimes": "Et {count, plural, one {# autre régime} other {# autres régimes}}",
+        "viewDetails": "Voir les détails",
+        "viewDetailsFor": "Consulter les détails de {name}",
+        "form": {
+          "editDescription": "Modifiez le centre, la priorité, l’état et la date d’affiliation.",
+          "primaryDescription": "Utiliser cette administration comme rattachement principal.",
+          "save": "Enregistrer",
+          "saving": "Enregistrement…"
+        },
+        "statuses": {
+          "active": "Actif",
+          "suspended": "Suspendu",
+          "deregistered": "Radié"
+        },
+        "details": {
+          "active": "Actif",
+          "registeredAt": "Date d’affiliation",
+          "centre": "Centre local de rattachement",
+          "centreCode": "Code et ville",
+          "identifiers": "Identifiants officiels",
+          "regimes": "Historique des régimes",
+          "validity": "Période de validité",
+          "ongoing": "En cours",
+          "source": "Origine de l’affectation",
+          "verificationSource": "Source de vérification",
+          "verifiedAt": "Vérifié le",
+          "assignedBy": "Déclarant",
+          "createdAt": "Enregistré le",
+          "updatedAt": "Dernière mise à jour",
+          "emptyIdentifiers": "Aucun identifiant n’est renseigné pour cette administration.",
+          "emptyRegimes": "Aucun régime n’est affecté à cette administration."
+        },
+        "sources": {
+          "declared_by_user": "Déclaré par l’organisation",
+          "determined_by_rules": "Déterminé par les règles",
+          "official_confirmation": "Confirmation officielle"
+        }
+      },
       "scopedResourceCatalog": {
         "loading": "Préparation de la ressource…",
         "loadingDescription": "Ouverture de la page de consultation de l’organisation.",
@@ -669,7 +1897,7 @@
         "groups": {
           "identity": {
             "title": "Profil et conformité",
-            "description": "Vérifications, identifiants et exercices fiscaux."
+            "description": "Vérifications, administrations, identifiants et exercices fiscaux."
           },
           "access": {
             "title": "Membres et accès",
@@ -733,26 +1961,37 @@
           }
         },
         "resources": {
+          "authorities": {
+            "title": "Administrations de l’organisation",
+            "description": "Consultez les administrations rattachées à l’organisation, leurs centres locaux, identifiants officiels et régimes fiscaux."
+          },
           "verifications": {
-            "title": "Vérifications"
+            "title": "Vérifications de l’organisation",
+            "description": "Consultez les contrôles d’identité de l’organisation et les justificatifs transmis."
           },
           "identifiers": {
-            "title": "Identifiants"
+            "title": "Identifiants officiels",
+            "description": "Consultez les numéros officiels d’immatriculation associés à l’organisation."
           },
           "fiscal-years": {
-            "title": "Exercices fiscaux"
+            "title": "Exercices fiscaux",
+            "description": "Consultez les exercices fiscaux de l’organisation, leurs dates et leur état."
           },
           "memberships": {
-            "title": "Adhésions"
+            "title": "Membres et adhésions",
+            "description": "Consultez les membres de l’organisation, leur rôle et l’état de leur adhésion."
           },
           "invitations": {
-            "title": "Invitations"
+            "title": "Invitations à rejoindre",
+            "description": "Consultez les invitations à rejoindre l’organisation et leur état d’acceptation."
           },
           "roles": {
-            "title": "Rôles"
+            "title": "Rôles et autorisations",
+            "description": "Consultez les rôles disponibles dans l’organisation et les autorisations associées."
           },
           "grants": {
-            "title": "Attributions d’accès"
+            "title": "Droits d’accès",
+            "description": "Consultez les autorisations d’accès attribuées aux membres de l’organisation."
           },
           "accounting-categories": {
             "title": "Catégories comptables"
@@ -1502,6 +2741,7 @@
             "email": "Courriel",
             "role": "Rôle",
             "roleCode": "Code du rôle",
+            "taxScope": "Périmètre fiscal",
             "reason": "Motif",
             "audit": "Historique d’audit",
             "grantedBy": "Attribué par",
@@ -1530,6 +2770,7 @@
             "usersLoadError": "Impossible de charger les utilisateurs.",
             "loadingUsers": "Chargement des utilisateurs actifs…",
             "loadingRoles": "Chargement des rôles plateforme…",
+            "loadingTaxCountries": "Chargement des pays activés…",
             "noPlatformRoles": "Aucun rôle plateforme n’est disponible.",
             "noEligibleUsers": "Aucun utilisateur actif sans rôle n’est disponible.",
             "noContact": "Aucune coordonnée",
@@ -1542,6 +2783,8 @@
               "selectedUserLoading": "Chargement de l’utilisateur…",
               "role": "Rôle plateforme",
               "selectRole": "Sélectionner un rôle",
+              "taxScope": "Périmètre fiscal",
+              "taxScopeGlobal": "Tous les pays (supranational)",
               "reason": "Motif de l’attribution",
               "revocationReason": "Motif de révocation"
             },
@@ -1551,6 +2794,7 @@
               "user": "Choisissez un compte actif sans rôle existant.",
               "role": "Seuls les rôles système de portée plateforme sont proposés.",
               "grantReason": "Ce motif est conservé dans l’audit de l’attribution.",
+              "taxScope": "Limitez cette attribution à un pays ou accordez un accès supranational à tous les pays.",
               "revokeReason": "Ce motif est conservé dans l’audit de la révocation."
             },
             "validation": {
@@ -1558,7 +2802,8 @@
               "userHasRole": "Cet utilisateur possède déjà un rôle plateforme ou organisationnel.",
               "roleRequired": "Sélectionnez un rôle plateforme valide.",
               "reasonMin": "Saisissez un motif d’au moins 5 caractères.",
-              "reasonMax": "Saisissez au plus 500 caractères."
+              "reasonMax": "Saisissez au plus 500 caractères.",
+              "taxScopeCountry": "Choisissez un pays activé ou le périmètre supranational."
             },
             "actions": {
               "cancel": "Annuler",
@@ -1649,6 +2894,7 @@
             "id": "ID de l’attribution",
             "user": "Utilisateur",
             "role": "Rôle attribué",
+            "taxScope": "Pays fiscal",
             "status": "État",
             "reason": "Motif",
             "grantedById": "ID de l’auteur",
@@ -1665,7 +2911,8 @@
           "values": {
             "active": "Actif",
             "revoked": "Révoqué",
-            "emailUnavailable": "Adresse e-mail indisponible"
+            "emailUnavailable": "Adresse e-mail indisponible",
+            "taxScopeGlobal": "Tous les pays · supranational"
           },
           "pagination": {
             "limit": "Lignes par page",
@@ -1686,6 +2933,8 @@
       "overlay": {
         "viewTitle": "Détails · {resource}",
         "editTitle": "Modifier · {resource}",
+        "testTitle": "Tester · {resource}",
+        "validateTitle": "Valider · {resource}",
         "createTitle": "Nouveau · {resource}",
         "viewDescription": "Identifiant : {id}",
         "creationUnavailable": "La création de cette ressource n’est pas disponible depuis cette page.",
@@ -1738,7 +2987,23 @@
           "title": "Catégories comptables",
           "description": "Gérez les catégories comptables système partagées par toutes les organisations.",
           "loading": "Chargement des catégories comptables…",
-          "currentPageCount": "{count, plural, =0 {Aucune catégorie sur cette page} =1 {1 catégorie sur cette page} other {# catégories sur cette page}}"
+          "loadingDescription": "Nous préparons les catégories comptables partagées.",
+          "currentPageCount": "{count, plural, =0 {Aucune catégorie sur cette page} =1 {1 catégorie sur cette page} other {# catégories sur cette page}}",
+          "loadErrorTitle": "Impossible de charger les catégories comptables",
+          "loadErrorDescription": "Les catégories comptables n’ont pas pu être récupérées. Réessayez.",
+          "emptyTitle": "Aucune catégorie comptable",
+          "emptyDescription": "Créez une catégorie ou modifiez les filtres pour afficher les résultats correspondants."
+        },
+        "organizationPage": {
+          "eyebrow": "Comptabilité de l’organisation",
+          "title": "Catégories comptables",
+          "description": "Consultez les catégories de cette organisation, y compris les catégories système partagées.",
+          "loading": "Chargement des catégories comptables…",
+          "loadingDescription": "Nous préparons les catégories de cette organisation.",
+          "loadErrorTitle": "Impossible de charger les catégories comptables",
+          "loadErrorDescription": "Les catégories de cette organisation n’ont pas pu être récupérées. Réessayez.",
+          "emptyTitle": "Aucune catégorie comptable",
+          "emptyDescription": "Aucune catégorie n’est encore disponible pour cette organisation."
         },
         "table": {
           "label": "Catégorie",
@@ -1748,7 +3013,12 @@
           "organization": "Organisation",
           "status": "État",
           "createdAt": "Créée le",
-          "searchPlaceholder": "Rechercher une catégorie…",
+          "description": "Description",
+          "defaultAccountNumber": "Compte d’imputation par défaut",
+          "accountClass": "Classe comptable",
+          "counterpartyAccountNumber": "Compte de contrepartie",
+          "ledgerKind": "Type de grand livre",
+          "searchPlaceholder": "Rechercher libellé, code, description ou numéro de compte…",
           "emptyTitle": "Aucune catégorie comptable",
           "emptyDescription": "Créez une catégorie système pour commencer.",
           "emptySearchTitle": "Aucun résultat",
@@ -1764,12 +3034,17 @@
         },
         "values": {
           "enabled": "Active",
-          "disabled": "Inactive"
+          "disabled": "Inactive",
+          "systemShared": "Catégorie système partagée",
+          "nameUnavailable": "Nom de l’organisation indisponible",
+          "unavailable": "Non renseigné"
         },
         "filters": {
           "kind": "Nature",
           "scope": "Portée",
-          "isActive": "État"
+          "isActive": "État",
+          "accountClass": "Classe comptable",
+          "ledgerKind": "Type de grand livre"
         },
         "actions": {
           "create": "Nouvelle catégorie",
@@ -1798,8 +3073,21 @@
             "open": "Aide sur ce champ",
             "kind": "Choisissez si cette catégorie sert à enregistrer une recette ou une dépense.",
             "code": "Utilisez un code stable en minuscules, composé de lettres, de chiffres et de tirets bas. Il ne peut plus être modifié après la création.",
-            "label": "Saisissez le nom affiché aux utilisateurs comptables lors du choix de cette catégorie."
+            "codeImmutable": "Le code technique ne peut plus être modifié après la création de la catégorie.",
+            "label": "Saisissez le nom affiché aux utilisateurs comptables lors du choix de cette catégorie.",
+            "description": "Ajoutez un contexte facultatif pour préciser quand utiliser cette catégorie.",
+            "defaultAccountNumber": "Saisissez un numéro de compte de 2 à 10 chiffres commençant par sa classe comptable.",
+            "accountClass": "Choisissez la classe correspondant au premier chiffre du compte par défaut.",
+            "counterpartyAccountNumber": "Saisissez le numéro de compte de contrepartie, s’il est connu.",
+            "ledgerKind": "Choisissez le type de compte du grand livre associé à cette catégorie."
           },
+          "placeholders": {
+            "label": "Ex. : Fournitures de bureau",
+            "description": "Informations facultatives sur cette catégorie",
+            "accountClass": "Sélectionner une classe",
+            "ledgerKind": "Sélectionner un type de compte"
+          },
+          "classOption": "Classe {class}",
           "submit": "Créer la catégorie",
           "submitError": "La création de la catégorie a échoué.",
           "updateError": "La modification de la catégorie a échoué."
@@ -1811,9 +3099,33 @@
           "notFound": "Catégorie comptable introuvable",
           "sections": {
             "identity": "Identité",
-            "scope": "Portée et état"
+            "scope": "Portée et état",
+            "accounting": "Configuration comptable",
+            "metadata": "Métadonnées",
+            "status": "État"
           },
+          "sharedSystem": "Catégorie système partagée",
+          "organizationSpecific": "Catégorie propre à l’organisation",
           "systemProtected": "Les catégories système ne peuvent pas être supprimées."
+        },
+        "fields": {
+          "kind": "Nature de la catégorie",
+          "code": "Code technique",
+          "label": "Nom de la catégorie",
+          "description": "Description",
+          "defaultAccountNumber": "Numéro du compte d’imputation par défaut",
+          "accountClass": "Classe comptable",
+          "counterpartyAccountNumber": "Compte de contrepartie",
+          "ledgerKind": "Type de compte du grand livre",
+          "isActive": "Catégorie active"
+        },
+        "ledgerKinds": {
+          "asset": "Actif",
+          "liability": "Passif",
+          "equity": "Capitaux propres",
+          "income": "Produit",
+          "expense": "Charge",
+          "other": "Autre"
         },
         "delete": {
           "title": "Supprimer la catégorie",
@@ -1826,6 +3138,14 @@
         "validation": {
           "required": "Ce champ est obligatoire.",
           "codeFormat": "Utilisez des lettres minuscules, des chiffres et des tirets bas.",
+          "codeTooLong": "Le code ne peut pas dépasser 60 caractères.",
+          "labelTooLong": "Le nom ne peut pas dépasser 120 caractères.",
+          "accountNumberFormat": "Saisissez un numéro de 2 à 10 chiffres commençant par une classe de 1 à 8.",
+          "accountClassInteger": "Choisissez une classe comptable entière.",
+          "accountClassRange": "Choisissez une classe comptable comprise entre 1 et 8.",
+          "descriptionTooLong": "La description ne peut pas dépasser 2 000 caractères.",
+          "defaultAccountNumberAndClassTogether": "Renseignez ensemble le numéro de compte par défaut et sa classe, ou effacez les deux.",
+          "accountClassMustMatchFirstDigit": "La classe comptable doit correspondre au premier chiffre du numéro de compte par défaut.",
           "invalidForm": "Vérifiez les valeurs saisies."
         }
       },
@@ -1854,6 +3174,7 @@
           "authority": "Administration",
           "logo": "Logo",
           "noLogo": "Aucun logo renseigné",
+          "noWebsite": "Aucun site web renseigné",
           "code": "Code",
           "country": "Pays",
           "kind": "Type",
@@ -1885,6 +3206,11 @@
         },
         "actions": {
           "create": "Nouvelle administration",
+          "viewMode": "Mode d’affichage",
+          "cardsView": "Vue cartes",
+          "tableView": "Vue tableau",
+          "clearSearch": "Effacer la recherche",
+          "clearFilters": "Effacer les filtres",
           "viewDetails": "Consulter",
           "viewCentres": "Voir les centres fiscaux",
           "edit": "Modifier",
@@ -2505,6 +3831,8 @@
           "help": {
             "code": "Clé technique stable en minuscules ; elle est immuable après création.",
             "country": "Choisissez un pays pour limiter le schéma, ou laissez la portée globale.",
+            "authority": "Associez éventuellement le schéma à l’administration fiscale du pays sélectionné.",
+            "logoUrl": "Téléversez un logo propre au schéma. Le logo de l’administration est utilisé en son absence.",
             "label": "Nom lisible de l’identifiant tel qu’il apparaît dans les formulaires.",
             "kind": "Catégorie d’identifiant pour les règles métier.",
             "exampleValue": "Exemple fictif uniquement ; ne saisissez jamais de donnée personnelle réelle.",
@@ -2517,7 +3845,9 @@
             "regex": "Saisissez une expression régulière valide.",
             "confirmation": "Confirmez le format avant de définir une expression régulière.",
             "exampleValue": "La valeur d’exemple ne peut pas dépasser 200 caractères.",
-            "country": "Sélectionnez un pays valide."
+            "country": "Sélectionnez un pays valide.",
+            "authority": "Sélectionnez une administration fiscale du pays choisi.",
+            "logoUrl": "Téléversez une image valide."
           },
           "submitError": "Le schéma d’identifiant n’a pas pu être enregistré."
         },
@@ -2532,6 +3862,7 @@
           "scheme": "Schéma",
           "code": "Code",
           "country": "Pays",
+          "authority": "Administration fiscale",
           "kind": "Type",
           "exampleValue": "Exemple",
           "format": "Format",
@@ -2563,12 +3894,17 @@
           "confirmed": "Confirmé",
           "unconfirmed": "Non confirmé",
           "enabled": "Activé",
-          "disabled": "Désactivé"
+          "disabled": "Désactivé",
+          "notSpecified": "Non renseignée"
         },
         "form": {
           "editTitle": "Modifier le schéma d'identifiant",
           "editDescription": "Mettez à jour les informations du schéma. Le code et le pays sont immuables.",
           "loadingCountries": "Chargement des pays…",
+          "authority": "Administration fiscale",
+          "selectAuthority": "Sélectionnez une administration fiscale",
+          "logoUrl": "Logo du schéma",
+          "authorityLogoFallback": "Logo de l’administration utilisé par défaut",
           "label": "Libellé",
           "kind": "Type d'identifiant",
           "exampleValue": "Valeur d’exemple",
@@ -2622,6 +3958,17 @@
           "title": "Plans comptables",
           "description": "Gérez les plans comptables globaux et leur cycle de validation indépendant.",
           "loading": "Chargement des plans comptables…",
+          "loadingDescription": "Nous préparons les plans comptables de la plateforme.",
+          "globalBadge": "Référentiel global",
+          "organizationEyebrow": "Comptabilité de l’organisation",
+          "organizationTitle": "Plans comptables disponibles",
+          "organizationDescription": "Consultez les plans comptables compatibles et sélectionnez celui de votre organisation.",
+          "organizationBadge": "Sélection de l’organisation",
+          "organizationLoading": "Chargement des plans comptables…",
+          "organizationLoadingDescription": "Nous préparons le catalogue accessible à votre organisation.",
+          "viewMode": "Mode d’affichage",
+          "cardsView": "Afficher en cartes",
+          "tableView": "Afficher en tableau",
           "currentPageCount": "{count, plural, =0 {Aucun plan sur cette page} =1 {1 plan sur cette page} other {# plans sur cette page}}"
         },
         "table": {
@@ -2629,6 +3976,25 @@
           "country": "Pays",
           "status": "État",
           "createdAt": "Créé le",
+          "columns": {
+            "identity": "Plan comptable",
+            "country": "Pays",
+            "status": "État",
+            "sourceReference": "Référence de la source officielle",
+            "sourceUrl": "URL de la source officielle",
+            "validatedBy": "Validé par",
+            "validatedAt": "Validé le",
+            "createdAt": "Créé le"
+          },
+          "actions": {
+            "viewDetails": "Voir le détail",
+            "viewAccounts": "Voir les comptes",
+            "viewAccountsForPlan": "Voir les comptes du plan {name}",
+            "edit": "Modifier",
+            "validate": "Valider",
+            "select": "Sélectionner",
+            "delete": "Supprimer"
+          },
           "searchPlaceholder": "Rechercher un plan…",
           "emptyTitle": "Aucun plan comptable",
           "emptyDescription": "Créez un brouillon pour commencer.",
@@ -2644,8 +4010,15 @@
           "validated": "Validé",
           "retired": "Retiré"
         },
+        "values": {
+          "current": "Courant",
+          "supranational": "Supranational",
+          "notValidatedYet": "Pas encore validé",
+          "nameUnavailable": "Nom d’utilisateur indisponible"
+        },
         "actions": {
           "create": "Nouveau plan",
+          "backToPlans": "Retour aux plans comptables",
           "edit": "Modifier",
           "delete": "Supprimer",
           "validate": "Valider",
@@ -2666,21 +4039,128 @@
           "sourceReference": "Référence de la source officielle",
           "sourceHelp": "La source doit être renseignée avant toute validation.",
           "submitError": "Le plan comptable n’a pas pu être enregistré.",
-          "draftOnly": "Seuls les brouillons peuvent être modifiés."
+          "draftOnly": "Seuls les brouillons peuvent être modifiés.",
+          "scopeNotSupported": "Les plans comptables peuvent uniquement être créés ou modifiés dans le périmètre plateforme (reçu : {scope}).",
+          "missingId": "Impossible de modifier ce plan comptable : son identifiant est manquant.",
+          "sections": {
+            "identity": "Identité du plan",
+            "geography": "Périmètre géographique",
+            "source": "Source officielle"
+          },
+          "fields": {
+            "code": "Code du plan",
+            "version": "Version",
+            "name": "Nom",
+            "countryCode": "Pays",
+            "sourceReference": "Référence de la source officielle",
+            "sourceUrl": "URL de la source officielle"
+          },
+          "help": {
+            "code": "Utilisez uniquement des minuscules, des chiffres et des traits de soulignement (60 caractères maximum).",
+            "codeImmutable": "Le code du plan ne peut plus être modifié après sa création.",
+            "version": "Saisissez un libellé de version de 20 caractères maximum.",
+            "versionImmutable": "La version ne peut plus être modifiée après la création.",
+            "name": "Saisissez le nom du plan (200 caractères maximum).",
+            "countryCode": "Choisissez le pays concerné par ce plan ou le périmètre supranational.",
+            "sourceRequired": "Une référence officielle et une URL HTTPS sont requises avant la validation.",
+            "sourceReference": "Indiquez la publication ou le document officiel qui définit ce plan.",
+            "sourceUrl": "Fournissez un lien HTTPS sécurisé vers la source officielle.",
+            "open": "Plus d’informations"
+          },
+          "placeholders": {
+            "code": "p. ex. syscohada",
+            "version": "p. ex. 2017",
+            "name": "p. ex. SYSCOHADA révisé",
+            "countryCode": "Sélectionner un pays ou le périmètre supranational",
+            "sourceReference": "Publication officielle, numéro de document ou citation",
+            "sourceUrl": "https://example.org/source-officielle"
+          },
+          "values": {
+            "supranational": "Supranational"
+          },
+          "validation": {
+            "codeFormat": "Utilisez uniquement des minuscules, des chiffres et des traits de soulignement (60 caractères maximum).",
+            "versionFormat": "Saisissez une version de 20 caractères maximum.",
+            "nameRequired": "Saisissez le nom du plan.",
+            "urlHttps": "Saisissez une URL HTTPS valide.",
+            "noChanges": "Aucune modification à enregistrer.",
+            "required": "Choisissez une valeur valide.",
+            "invalidForm": "Vérifiez les valeurs saisies puis réessayez."
+          }
         },
         "detail": {
           "loading": "Chargement du plan comptable…",
-          "loadingDescription": "Récupération des informations à jour.",
+          "loadingDescription": "Chargement des détails et des informations d’audit du plan.",
           "loadError": "Le plan comptable n’a pas pu être chargé.",
           "notFound": "Plan comptable introuvable",
+          "retry": "Réessayer",
+          "unavailable": "Non renseigné",
           "noSource": "Aucune source renseignée",
-          "createdBy": "Créé par (identifiant)",
-          "validatedBy": "Validé par (identifiant)",
+          "supranational": "Supranational",
+          "currentPlan": "Plan courant",
+          "nameUnavailable": "Nom d’utilisateur indisponible",
+          "notValidatedYet": "Pas encore validé",
+          "createdBy": "Créé par",
+          "validatedBy": "Validé par",
           "validatedAt": "Validé le",
           "sections": {
             "identity": "Identité du plan",
+            "geography": "Portée géographique",
+            "source": "Source officielle",
             "validation": "Validation",
+            "metadata": "Traçabilité",
             "traceability": "Traçabilité"
+          },
+          "fields": {
+            "name": "Nom du plan",
+            "code": "Code du plan",
+            "version": "Version",
+            "country": "Pays",
+            "status": "État",
+            "sourceReference": "Référence de la source officielle",
+            "sourceUrl": "URL de la source officielle",
+            "validatedBy": "Validé par",
+            "validatedAt": "Validé le",
+            "createdBy": "Créé par",
+            "createdAt": "Créé le"
+          },
+          "actions": {
+            "viewAccounts": "Voir les comptes du plan",
+            "edit": "Modifier",
+            "validate": "Valider",
+            "delete": "Supprimer",
+            "select": "Sélectionner ce plan",
+            "cancel": "Annuler",
+            "confirmDelete": "Supprimer le plan",
+            "confirmValidate": "Confirmer la validation",
+            "confirmSelect": "Sélectionner le plan"
+          },
+          "validation": {
+            "requiresSource": "Renseignez la référence de la source officielle et une URL HTTPS avant de valider le plan.",
+            "sameCreator": "Le créateur du plan ne peut pas le valider. Demandez à un autre administrateur de la plateforme."
+          },
+          "deleteDialog": {
+            "title": "Supprimer le brouillon",
+            "description": "Voulez-vous vraiment supprimer « {name} » ({identity}) ? Cette action est irréversible.",
+            "confirmationHint": "Saisissez le code du plan pour confirmer la suppression :",
+            "confirmationPlaceholder": "Saisir le code du plan"
+          },
+          "validationForm": {
+            "description": "La validation publiera « {name} » et le rendra immuable.",
+            "effectsTitle": "Conséquences de la validation",
+            "effectPublished": "Le brouillon deviendra un plan validé dans le catalogue comptable de la plateforme.",
+            "effectImmutable": "Après validation, ses métadonnées ne pourront plus être modifiées ni le plan supprimé.",
+            "effectSelectable": "Les organisations éligibles pourront le sélectionner comme plan comptable.",
+            "sourceTitle": "Source officielle requise",
+            "editSource": "Compléter la source",
+            "permissionDenied": "Vous n’avez pas la permission de valider des plans comptables.",
+            "notDraft": "Seuls les brouillons peuvent être validés. Rechargez le plan pour vérifier son état.",
+            "submitting": "Validation en cours…"
+          },
+          "selectDialog": {
+            "title": "Sélectionner un plan comptable",
+            "description": "Sélectionner « {name} » ({identity}) comme plan comptable de l’organisation ?",
+            "warning": "La sélection initialisera les journaux et les correspondances de catégories recommandées pour l’organisation."
           }
         },
         "delete": {
@@ -2845,6 +4325,177 @@
       }
     }
   },
+  "tax": {
+    "obligationTypes": {
+      "page": {
+        "eyebrow": "Référentiel de l’organisation",
+        "title": "Types d’obligations applicables",
+        "description": "Consultez les types actifs proposés à votre organisation. Les types globaux et ceux de son pays sont déterminés par le serveur.",
+        "loading": "Chargement des types applicables…",
+        "loadingDescription": "Récupération du catalogue fiscal de l’organisation.",
+        "currentPageCount": "{count} type(s) applicable(s) sur cette page",
+        "emptyDescription": "Aucun type d’obligation n’est actuellement proposé à cette organisation.",
+        "emptySearchDescription": "Aucun type d’obligation applicable ne correspond à la recherche."
+      }
+    },
+    "regimes": {
+      "singular": "régime fiscal",
+      "actions": {
+        "view": "Voir la fiche",
+        "retry": "Réessayer",
+        "refresh": "Actualiser",
+        "refreshing": "Actualisation…",
+        "viewAssignments": "Voir les affectations",
+        "backToCatalog": "Retour au catalogue"
+      },
+      "page": {
+        "eyebrow": "Référentiel de l’organisation",
+        "title": "Régimes applicables",
+        "description": "Consultez les régimes actifs proposés à votre organisation. La portée pays est déterminée par le serveur depuis les informations du tenant.",
+        "loading": "Chargement des régimes applicables…",
+        "loadingDescription": "Récupération du catalogue fiscal de l’organisation.",
+        "currentPageCount": "{count} régime(s) applicable(s) sur cette page"
+      },
+      "table": {
+        "regime": "Régime",
+        "code": "Code stable",
+        "label": "Libellé",
+        "country": "Juridiction",
+        "description": "Description",
+        "createdAt": "Créé le",
+        "updatedAt": "Mis à jour le",
+        "actions": "Actions",
+        "emptyTitle": "Aucun régime applicable",
+        "emptyDescription": "Aucun régime actif n’est actuellement proposé à cette organisation.",
+        "emptySearchTitle": "Aucun régime correspondant",
+        "emptySearchDescription": "Modifiez la recherche puis réessayez.",
+        "searchPlaceholder": "Rechercher par libellé ou code…"
+      },
+      "values": {
+        "global": "Supranational",
+        "active": "Actif",
+        "noDescription": "Aucune description"
+      },
+      "detail": {
+        "loading": "Chargement de la fiche…",
+        "loadingDescription": "Vérification de l’applicabilité du régime.",
+        "refreshing": "Actualisation des données…",
+        "notFound": "Ce régime n’est pas accessible ou n’est pas applicable à cette organisation.",
+        "sections": {
+          "identity": "Identité du régime",
+          "jurisdiction": "Juridiction",
+          "history": "Historique de la référence"
+        }
+      },
+      "pagination": {
+        "limit": "Régimes par page",
+        "page": "Page {current}"
+      }
+    },
+    "regimeAssignments": {
+      "singular": "affectation de régime",
+      "actions": {
+        "retry": "Réessayer",
+        "refresh": "Actualiser",
+        "refreshing": "Actualisation…",
+        "declare": "Déclarer un régime",
+        "view": "Voir la déclaration",
+        "clearDate": "Effacer la date",
+        "backToHistory": "Retour à l’historique",
+        "cancel": "Annuler",
+        "submit": "Enregistrer la déclaration",
+        "saving": "Enregistrement…"
+      },
+      "page": {
+        "eyebrow": "Fiscalité de l’organisation",
+        "title": "Historique des régimes",
+        "description": "Consultez les périodes de rattachement déclarées. Une affectation enregistrée est immuable; une correction doit respecter les périodes déjà déclarées.",
+        "loading": "Chargement de l’historique…",
+        "loadingDescription": "Récupération des déclarations de régime.",
+        "currentPageCount": "{count} affectation(s) sur cette page"
+      },
+      "table": {
+        "regime": "Régime",
+        "code": "Code",
+        "country": "Juridiction",
+        "validDuring": "Période d’affectation",
+        "source": "Origine",
+        "assignedBy": "Déclaré par",
+        "createdAt": "Déclaré le",
+        "actions": "Actions",
+        "emptyTitle": "Aucune affectation de régime",
+        "emptyDescription": "Aucune période de régime n’a encore été déclarée.",
+        "emptySearchTitle": "Aucune affectation correspondante",
+        "emptySearchDescription": "Modifiez la recherche ou la date effective puis réessayez.",
+        "searchPlaceholder": "Rechercher par régime ou code…"
+      },
+      "filters": {
+        "effectiveOn": "Valable à la date du"
+      },
+      "sources": {
+        "declared_by_user": "Déclaration de l’organisation",
+        "determined_by_rules": "Déterminée par les règles",
+        "official_confirmation": "Confirmation officielle"
+      },
+      "values": {
+        "global": "Supranational",
+        "openEnded": "Sans date de fin",
+        "system": "Système",
+        "userUnavailable": "Utilisateur indisponible"
+      },
+      "detail": {
+        "loading": "Chargement de la déclaration…",
+        "loadingDescription": "Récupération de la période et du régime associé.",
+        "refreshing": "Actualisation des données…",
+        "notFound": "Cette affectation est introuvable ou inaccessible.",
+        "exclusiveEnd": "La date de fin est exclusive; la période est définie sous la forme [début, fin).",
+        "sections": {
+          "regime": "Régime déclaré",
+          "period": "Période d’application",
+          "declaration": "Origine de la déclaration"
+        }
+      },
+      "form": {
+        "title": "Déclarer une affectation",
+        "description": "Choisissez un régime applicable et indiquez la période de rattachement déclarée par l’organisation.",
+        "permissionDenied": "La permission de modifier la configuration de l’organisation est requise pour déclarer une affectation.",
+        "immutableHistory": "Une déclaration enregistrée ne peut pas être modifiée ni supprimée.",
+        "periodSemantics": "Le début est inclusif et la fin est exclusive. Laissez la fin vide pour une période ouverte.",
+        "searchRegimes": "Rechercher un régime",
+        "searchHelp": "La recherche est limitée aux régimes actifs déjà proposés à cette organisation.",
+        "loadingRegimes": "Chargement des régimes applicables…",
+        "selectRegime": "Sélectionner un régime",
+        "noRegimes": "Aucun régime applicable ne correspond à cette recherche.",
+        "moreRegimes": "Plus de 200 résultats sont disponibles; précisez la recherche pour trouver le régime souhaité.",
+        "regimesError": "Les régimes applicables n’ont pas pu être chargés.",
+        "countriesError": "Les noms des pays n’ont pas pu être chargés.",
+        "invalidForm": "Corrigez les champs signalés avant l’enregistrement.",
+        "saveError": "La déclaration de régime n’a pas pu être enregistrée.",
+        "regime": "Régime fiscal",
+        "validFrom": "Début inclusif",
+        "validTo": "Fin exclusive (facultative)",
+        "help": {
+          "regime": "Seuls les régimes actifs globaux ou compatibles avec le pays de l’organisation peuvent être sélectionnés.",
+          "validFrom": "Premier jour où cette déclaration prend effet, au format date du calendrier local.",
+          "validTo": "Premier jour qui n’est plus couvert par cette période. La laisser vide signifie qu’aucune fin n’est déclarée."
+        },
+        "declarationHelpTitle": "Portée de la déclaration",
+        "declarationHelpTrigger": "À propos de la déclaration",
+        "declarationHelp": "Cette action enregistre la déclaration de l’utilisateur connecté. Le serveur fixe l’organisation et la source depuis la session, vérifie l’applicabilité du régime et refuse toute période qui chevauche une affectation existante.",
+        "validation": {
+          "regimeRequired": "Sélectionnez un régime applicable.",
+          "startRequired": "Renseignez le début de la période.",
+          "startDate": "Saisissez une date de début valide.",
+          "endDate": "Saisissez une date de fin valide ou laissez le champ vide.",
+          "periodOrder": "La date de fin exclusive doit être postérieure au début."
+        }
+      },
+      "pagination": {
+        "limit": "Affectations par page",
+        "page": "Page {current}"
+      }
+    }
+  },
   "public": {
     "home": {
       "title": "Guichet Unique du Contribuable",
@@ -2929,6 +4580,7 @@
           "loadingDescription": "Nous récupérons les informations de ce compte.",
           "loadError": "Impossible de charger cet utilisateur.",
           "notFound": "Utilisateur introuvable",
+          "permissionDenied": "Vous n’avez pas la permission de consulter les utilisateurs de la plateforme.",
           "anonymizedReadOnly": "Ce compte a été anonymisé et ne peut plus être modifié.",
           "sections": {
             "identity": "Identité et préférences",
@@ -4476,7 +6128,7 @@
       "journeyLabel": "Étapes de création de l’organisation",
       "stepLabel": "Étape {number}",
       "createTitle": "Créer votre organisation",
-      "createDescription": "Ces informations créent votre espace de travail et son premier exercice fiscal.",
+      "createDescription": "Ces informations créent l’espace de travail de votre organisation et préparent ses réglages de comptabilité.",
       "progress": {
         "eyebrow": "Configuration de votre espace",
         "title": "Création de l’organisation",
@@ -4488,7 +6140,7 @@
           },
           "server": {
             "title": "Créer l’organisation",
-            "description": "Le serveur crée l’organisation, active votre accès propriétaire et prépare son exercice fiscal."
+            "description": "Nous enregistrons votre organisation et les administrations choisies, avec leurs centres, numéros et régimes, puis préparons votre accès propriétaire et son calendrier comptable."
           },
           "marketplace": {
             "title": "Activer la Marketplace",
@@ -4501,6 +6153,10 @@
           "ready": {
             "title": "Ouvrir votre espace",
             "description": "La création est terminée. Nous vous redirigeons vers votre tableau de bord."
+          },
+          "ledger": {
+            "title": "Préparer la comptabilité",
+            "description": "Nous appliquons le modèle de comptes choisi et préparons les catégories et journaux utiles pour démarrer."
           }
         }
       },
@@ -4517,7 +6173,9 @@
         "backToOrganizations": "Voir mes organisations",
         "selectionWarning": "L’organisation est créée, mais la session n’a pas pu mémoriser l’espace actif. Vous pouvez l’ouvrir ci-dessous.",
         "publicationWarning": "Votre organisation est créée, mais la publication de sa vitrine n’a pas pu être confirmée. Vous pouvez réessayer depuis les paramètres Marketplace.",
-        "publicationSettings": "Ouvrir les paramètres Marketplace"
+        "publicationSettings": "Ouvrir les paramètres Marketplace",
+        "ledgerSetupWarning": "Votre organisation a bien été créée, mais la préparation de la comptabilité n’a pas abouti. Vous pourrez réessayer depuis les paramètres de comptabilité.",
+        "ledgerSettings": "Ouvrir les paramètres de comptabilité"
       },
       "marketplaceIntro": {
         "title": "Une vitrine pour vos clients",
@@ -4630,7 +6288,7 @@
       "loginHeroTextPlaceholder": "Bienvenue chez nous",
       "primaryColorHint": "Définissez la couleur principale de l’espace de travail en hexadécimal.",
       "primaryColorValidationHint": "Saisissez une couleur au format #RRGGBB.",
-      "fiscalYearStartMonthHint": "Sélectionnez le mois de début de l’exercice fiscal.",
+      "fiscalYearStartMonthHint": "Choisissez le mois qui marque le début de l’année fiscale de votre organisation.",
       "slugLabel": "Identifiant d’URL publique",
       "slugPlaceholder": "acme-cm",
       "slugRegenerate": "Régénérer l’adresse",
@@ -4679,9 +6337,9 @@
       "borderRadiusMedium": "Moyen",
       "borderRadiusLarge": "Grand",
       "borderRadiusFull": "Complet",
-      "requireDeclarationReviewLabel": "Exiger une double validation des déclarations",
-      "requireDeclarationReviewDescription": "Une seconde personne devra approuver chaque déclaration avant son envoi.",
-      "fiscalYearStartMonthLabel": "Mois de début de l’exercice fiscal",
+      "requireDeclarationReviewLabel": "Faire relire les déclarations avant envoi",
+      "requireDeclarationReviewDescription": "Une personne différente de celle qui prépare la déclaration devra la vérifier avant son envoi.",
+      "fiscalYearStartMonthLabel": "Mois de début de l’année fiscale",
       "submit": "Créer l’organisation",
       "submitting": "Création en cours…",
       "backToOrganizations": "Retour aux organisations",
@@ -4730,15 +6388,14 @@
       "longDescriptionHint": "Présentez les activités de l’organisation en 20 000 caractères maximum.",
       "longDescriptionExample": "Nous accompagnons les producteurs locaux dans la culture et la commercialisation du cacao.",
       "logoUrlHelp": "Le logo identifie visuellement l’organisation dans son espace et son profil. Utilisez une image PNG, JPEG (JPG) ou WebP de 5 Mo maximum.",
-      "logoUrlExample": "logo-jardins-wouri.png",
-      "coverUrlHelp": "L’image de couverture habille l’en-tête du profil de l’organisation. Les formats acceptés sont PNG, JPEG (JPG) et WebP.",
-      "coverUrlHint": "Choisissez une image qui illustrera la couverture du profil.",
-      "coverUrlExample": "plantation-cacao.jpg",
+      "coverUrlHelp": "Cette image apparaît en haut du profil de votre organisation. Vous pouvez choisir une image PNG, JPG ou WebP.",
+      "coverUrlHint": "Choisissez l’image qui apparaîtra en haut du profil de votre organisation.",
       "loginHeroTextHelp": "Ce texte apparaît sur la page de connexion personnalisée de l’organisation. Il est facultatif et limité à 300 caractères.",
       "loginHeroTextExample": "Bienvenue chez Les Jardins du Wouri",
-      "loginBackgroundUrlHelp": "Cette image sert d’arrière-plan à la page de connexion personnalisée. Utilisez un fichier PNG, JPEG (JPG) ou WebP.",
-      "loginBackgroundUrlHint": "Choisissez l’image d’arrière-plan de la page de connexion.",
-      "loginBackgroundUrlExample": "fond-connexion.webp",
+      "loginBackgroundUrlHelp": "Cette image apparaît derrière le formulaire de connexion à l’espace de votre organisation. Choisissez une image PNG, JPG ou WebP, ou réutilisez votre image de couverture.",
+      "loginBackgroundUrlHint": "Choisissez une image d’arrière-plan ou réutilisez l’image de couverture.",
+      "useCoverForLoginBackground": "Utiliser l’image de couverture",
+      "coverReuseError": "Impossible de réutiliser cette image. Réessayez.",
       "primaryColorHelp": "La couleur principale définit la teinte dominante de l’espace de travail de l’organisation. Toute valeur saisie doit respecter le format hexadécimal #RRGGBB.",
       "primaryColorExample": "#2563EB",
       "secondaryColorHelp": "La couleur secondaire complète la palette visuelle de l’espace de travail. Elle est facultative et doit respecter le format #RRGGBB.",
@@ -4753,44 +6410,128 @@
       "borderRadiusHelp": "Ce réglage détermine l’arrondi des angles des éléments de l’interface. Choisissez none, sm, md, lg ou full, ou conservez la valeur par défaut.",
       "borderRadiusHint": "Réglez l’arrondi des angles de l’interface.",
       "borderRadiusExample": "Arrondi moyen (md)",
-      "fiscalYearStartMonthHelp": "Ce mois marque le début de l’exercice fiscal et sert à préparer le premier exercice de l’organisation. Sélectionnez un mois de 1 à 12.",
-      "fiscalYearStartMonthExample": "Janvier (1)",
-      "requireDeclarationReviewHelp": "Cette option impose l’approbation d’une deuxième personne pour chaque déclaration fiscale. Lorsqu’elle est désactivée, cette étape de vérification supplémentaire n’est pas requise.",
-      "requireDeclarationReviewHint": "Activez cette option pour exiger une seconde approbation des déclarations.",
-      "requireDeclarationReviewExample": "Activée : validation par un autre membre",
+      "fiscalYearStartMonthHelp": "Ce choix fixe le calendrier fiscal de votre organisation entière, et non celui d’une administration en particulier.",
+      "fiscalYearStartMonthExample": "Si vous choisissez avril, l’année fiscale va d’avril à mars.",
+      "requireDeclarationReviewHelp": "Lorsqu’elle est activée, chaque déclaration doit être approuvée par une personne différente de celle qui l’a préparée. Cette règle s’applique à toutes les administrations de l’organisation.",
+      "requireDeclarationReviewHint": "Choisissez si une autre personne doit vérifier chaque déclaration avant son envoi.",
+      "requireDeclarationReviewExample": "La personne qui prépare une déclaration ne peut pas l’approuver elle-même.",
       "locationStep": "Localisation",
       "locationStepDescription": "Indiquez le pays et l’adresse physique de l’organisation.",
       "fiscalStep": "Rattachement fiscal",
-      "fiscalStepDescription": "Choisissez l’administration fiscale du pays et, si elle est référencée, votre centre actif.",
-      "taxAuthorityLabel": "Administration fiscale compétente",
+      "fiscalStepDescription": "Rattachez l’organisation à ses administrations, centres, identifiants et régimes applicables.",
+      "taxAuthorityLabel": "Administration",
       "taxAuthorityDescription": "Cette administration doit correspondre au pays choisi. Le rattachement est facultatif.",
-      "taxAuthorityPlaceholder": "Sélectionner une administration",
-      "taxAuthoritiesLoading": "Chargement des administrations fiscales…",
-      "taxAuthoritiesLoadError": "Impossible de charger les administrations fiscales. Réessayez.",
-      "taxAuthoritiesEmpty": "Aucune administration fiscale n’est référencée pour ce pays.",
-      "taxCentreLabel": "Centre de rattachement fiscal",
+      "taxAuthorityPlaceholder": "Choisir une administration",
+      "taxAuthoritiesLoading": "Chargement des administrations disponibles…",
+      "taxAuthoritiesLoadError": "Impossible de charger les administrations. Réessayez.",
+      "taxAuthoritiesEmpty": "Aucune administration active n’est référencée pour ce pays.",
+      "taxCentreLabel": "Centre local",
       "taxCentreDescription": "Seuls les centres actifs de l’administration sélectionnée sont proposés.",
-      "taxCentrePlaceholder": "Sélectionner un centre fiscal",
+      "taxCentrePlaceholder": "Choisir un centre local",
       "taxCentreSelectAuthority": "Sélectionnez d’abord une administration fiscale",
       "taxCentreSearchPlaceholder": "Rechercher un centre fiscal…",
       "taxCentreNoSearchResults": "Aucun centre fiscal ne correspond à la recherche.",
       "taxCentreRequiresAuthority": "Sélectionnez une administration fiscale avant son centre.",
-      "taxCentresLoading": "Chargement des centres fiscaux actifs…",
-      "taxCentresLoadError": "Impossible de charger les centres fiscaux. Réessayez.",
-      "taxCentresEmpty": "Aucun centre fiscal actif n’est référencé pour cette administration.",
+      "taxCentresLoading": "Chargement des centres locaux actifs…",
+      "taxCentresLoadError": "Impossible de charger les centres locaux. Réessayez.",
+      "taxCentresEmpty": "Aucun centre local actif n’est référencé pour cette administration.",
       "taxOptionalChoice": "Ne pas renseigner",
+      "administrationsLabel": "Administrations de l’organisation",
+      "administrationsDescription": "Ajoutez les administrations où votre organisation est enregistrée ou auprès desquelles elle effectue ses démarches. Vous pourrez indiquer le centre, les numéros officiels et les régimes concernés. Choisissez une administration principale.",
+      "administrationsValidationHint": "Vérifiez les administrations, leurs identifiants et leurs périodes de régime; un rattachement doit être principal.",
+      "administrationEntry": "Administration {number}",
+      "administrationPrimary": "Principale",
+      "setAdministrationPrimary": "Définir comme principale",
+      "removeAdministration": "Retirer l’administration",
+      "addAdministration": "Ajouter une administration",
+      "administrationRegisteredAt": "Date d’affiliation",
+      "administrationIdentifiers": "Identifiants de cette administration",
+      "addAdministrationIdentifier": "Ajouter un identifiant",
+      "administrationIdentifierScheme": "Choisir un type d’identifiant",
+      "administrationIdentifierValue": "Numéro d’identification",
+      "administrationIdentifierPrimary": "Principal",
+      "setAdministrationIdentifierPrimary": "Définir principal",
+      "administrationIdentifiersLoadError": "Impossible de charger les types d’identifiants. Réessayez.",
+      "administrationRegimes": "Régimes de cette administration",
+      "addAdministrationRegime": "Ajouter un régime",
+      "administrationRegimePlaceholder": "Choisir un régime",
+      "administrationRegimeFrom": "Début",
+      "administrationRegimeTo": "Fin (facultative)",
+      "administrationRegimesLoadError": "Impossible de charger les régimes applicables. Réessayez.",
+      "removeAdministrationItem": "Retirer",
       "imagesStep": "Images",
       "imagesStepDescription": "Ajoutez le logo et les images de couverture et de connexion de l’organisation.",
       "appearanceStep": "Apparence",
       "appearanceStepDescription": "Personnalisez les couleurs, la police et les formes du portail client. Le tableau de bord de gestion garde l’identité GUC.",
       "preferencesStep": "Préférences",
-      "preferencesStepDescription": "Définissez le début de l’exercice fiscal et les règles de vérification des déclarations.",
+      "preferencesStepDescription": "Choisissez le début de l’année fiscale de l’organisation et indiquez si une autre personne doit vérifier les déclarations avant leur envoi.",
       "tradeNameValidationHint": "Le nom commercial ne peut pas dépasser 250 caractères.",
       "shortDescriptionValidationHint": "La description courte ne peut pas dépasser 200 caractères.",
       "longDescriptionValidationHint": "La description détaillée ne peut pas dépasser 20 000 caractères.",
       "loginHeroTextValidationHint": "Le texte d’accueil ne peut pas dépasser 300 caractères.",
       "secondaryColorValidationHint": "Saisissez une couleur hexadécimale au format #RRGGBB.",
-      "accentColorValidationHint": "Saisissez une couleur hexadécimale au format #RRGGBB."
+      "accentColorValidationHint": "Saisissez une couleur hexadécimale au format #RRGGBB.",
+      "ledgerStep": "Comptabilité",
+      "ledgerStepDescription": "Choisissez un modèle approuvé pour classer les revenus, dépenses et autres opérations de votre organisation, ou faites ce choix plus tard.",
+      "ledgerSetup": {
+        "choiceLabel": "Quand souhaitez-vous choisir le modèle de comptes ?",
+        "configureNow": "Le choisir maintenant",
+        "configureNowDescription": "Sélectionnez le modèle approuvé qui servira à classer les revenus, dépenses et autres opérations de votre organisation.",
+        "configureLater": "Le choisir plus tard",
+        "configureLaterDescription": "Créez d’abord votre organisation. Vous pourrez choisir un modèle de comptes plus tard dans les paramètres de comptabilité.",
+        "planListLabel": "Modèles de comptes disponibles",
+        "planListTitle": "Modèles proposés pour votre pays",
+        "loadingPlans": "Chargement des modèles de comptes…",
+        "loadPlansError": "Impossible de charger les modèles de comptes. Vérifiez votre connexion puis réessayez.",
+        "retryPlans": "Réessayer",
+        "noValidatedPlans": "Aucun modèle n’est disponible pour ce pays pour le moment. Vous pourrez en choisir un plus tard.",
+        "planIdentity": "Code {code} · version {version}",
+        "planCountry": "Pays ou zone : {country}",
+        "supranational": "Disponible dans plusieurs pays",
+        "validated": "Approuvé",
+        "validatedAt": "Approuvé le {date}",
+        "sourceLabel": "Source officielle",
+        "openSource": "Consulter la source officielle",
+        "loadMorePlans": "Afficher plus de plans",
+        "planRequired": "Choisissez un modèle de comptes ou sélectionnez « Le choisir plus tard ».",
+        "choiceRequired": "Choisissez si vous souhaitez sélectionner un modèle maintenant ou plus tard."
+      },
+      "administrationNoLinks": "Aucune administration n’est encore rattachée. Ajoutez celles auprès desquelles l’organisation est immatriculée ou déclare ses activités.",
+      "administrationNoCentre": "Aucun centre local renseigné",
+      "administrationNoIdentifiers": "Aucun identifiant enregistré",
+      "administrationNoRegimes": "Aucun régime affecté",
+      "administrationOpenEnded": "En cours",
+      "administrationAllAdded": "Toutes les administrations disponibles sont déjà ajoutées.",
+      "administrationEdit": "Modifier l’administration",
+      "administrationDialogDescription": "Choisissez une administration et renseignez les informations de rattachement dont vous disposez.",
+      "administrationAuthorityHelp": "Choisissez l’organisme auprès duquel votre organisation est enregistrée ou effectue ses démarches.",
+      "administrationCentreHelp": "Choisissez le centre indiqué sur vos documents, si votre organisation en a un.",
+      "administrationRegisteredAtHelp": "Indiquez la date d’inscription si vous la connaissez.",
+      "administrationIdentifierHelp": "Ajoutez les numéros officiels figurant sur les documents de votre organisation.",
+      "administrationIdentifierSchemeHelp": "Choisissez le type de numéro indiqué sur votre document officiel.",
+      "administrationIdentifierValueHelp": "Recopiez le numéro tel qu’il apparaît sur votre document.",
+      "administrationIdentifierExample": "Exemple : {example}",
+      "administrationNoIdentifierSchemes": "Aucun type de numéro n’est proposé pour cette administration. Vous pourrez ajouter cette information plus tard.",
+      "administrationRegimeHelp": "Ajoutez les impôts ou autres régimes qui concernent votre organisation.",
+      "administrationRegimeChoiceHelp": "Choisissez l’impôt ou le régime concerné.",
+      "administrationRegimeFromHelp": "À partir de quelle date cette inscription est-elle valable ?",
+      "administrationRegimeStartRequired": "Indiquez une date de début.",
+      "administrationRegimeToHelp": "Laissez vide si cette inscription est toujours en cours.",
+      "administrationNoRegimeOptions": "Aucun régime actif n’est proposé pour ce pays et cette administration.",
+      "administrationSave": "Enregistrer le rattachement",
+      "administrationCancel": "Annuler",
+      "administrationCentreUnavailable": "Le centre sélectionné ne figure plus parmi les choix actifs.",
+      "administrationIdentifiersLoading": "Chargement des schémas d’identifiants…",
+      "administrationRegimesLoading": "Chargement des régimes applicables…",
+      "administrationKinds": {
+        "tax": "Administration fiscale",
+        "customs": "Douanes",
+        "social_security": "Sécurité sociale",
+        "treasury": "Trésor",
+        "other": "Autre administration"
+      },
+      "administrationIdentifierInvalid": "Vérifiez le numéro saisi et le type choisi.",
+      "administrationRegimeDateInvalid": "Vérifiez les dates : la date de fin doit être postérieure à la date de début."
     }
   },
   "marketplace": {
@@ -4813,6 +6554,7 @@
         "loading": "Chargement des types de produits…",
         "loadingDescription": "Préparation du référentiel global.",
         "attributeCount": "{count, plural, one {# attribut associé} other {# attributs associés}}",
+        "manageAttributeCount": "Gérer les attributs de {name} ({count})",
         "activeCount": "{count, plural, one {# type actif} other {# types actifs}}"
       },
       "status": {
@@ -4891,11 +6633,12 @@
           "code": "Code",
           "scope": "Domaine",
           "sortOrder": "Ordre de tri",
+          "attributes": "Attributs associés",
           "status": "Statut"
         },
         "attributesTitle": "Attributs de ce type",
-        "attributesDescription": "Choisissez les définitions partagées disponibles pour ce type de produit.",
-        "manageAttributes": "Gérer les attributs du domaine",
+        "attributesDescription": "Configurez les associations et les règles propres à ce type de produit.",
+        "manageAttributes": "Gérer les attributs de ce type",
         "definitionsLoading": "Chargement des définitions…",
         "definitionsLoadingDescription": "Récupération de la configuration globale des attributs.",
         "noDefinitionsTitle": "Aucune définition dans ce domaine",
@@ -4911,6 +6654,36 @@
         "inherit": "Hériter",
         "optional": "Facultatif",
         "sortOrderOverride": "Ordre de l’attribut pour ce type"
+      },
+      "attributeManager": {
+        "title": "Gestion des attributs associés",
+        "description": "Choisissez les définitions disponibles pour « {name} » et configurez leurs règles.",
+        "loading": "Chargement des définitions d’attributs…",
+        "loadingDescription": "Récupération des attributs partagés et des associations du type.",
+        "loadError": "Impossible de charger la configuration des attributs : {message}",
+        "noDefinitions": "Aucun attribut disponible",
+        "noDefinitionsDescription": "Le domaine de ce type ne contient aucune définition à associer.",
+        "noLinked": "Aucun attribut associé",
+        "noLinkedDescription": "Ajoutez un attribut disponible pour le configurer pour ce type.",
+        "noAvailable": "Tous les attributs disponibles sont associés.",
+        "groups": {
+          "linked": "Attributs associés",
+          "available": "Attributs disponibles"
+        },
+        "linked": "Associé",
+        "available": "Disponible",
+        "adding": "Ajout de l’attribut…",
+        "removing": "Retrait de l’attribut…",
+        "updating": "Mise à jour de la configuration…",
+        "saving": "Enregistrement de l’ordre…",
+        "valuesCount": "{count, plural, one {# valeur} other {# valeurs}}",
+        "allowedValues": "Valeurs autorisées",
+        "required": "Valeur requise",
+        "inheritedDescription": "Hérite de la définition partagée : {value}.",
+        "overrideDescription": "Cette règle diffère de la définition partagée.",
+        "sortOrder": "Ordre d’affichage",
+        "sortOrderDescription": "Ordre propre à ce type de produit.",
+        "saveOrder": "Enregistrer l’ordre"
       },
       "form": {
         "createTitle": "Configurer l’attribut",
@@ -5063,6 +6836,7 @@
         },
         "filters": {
           "isActive": "État",
+          "parent": "Catégorie parente",
           "limit": "Lignes par page"
         },
         "values": {
@@ -5225,11 +6999,13 @@
       }
     },
     "attributes": {
+      "singular": "Définition d’attribut",
       "page": {
         "eyebrow": "Référentiel Marketplace",
         "title": "Attributs des produits",
         "description": "Définissez un catalogue d’attributs réutilisable par tous les types de produits d’un même domaine.",
         "globalBadge": "Partagé par domaine",
+        "activeCount": "{count, plural, one {# définition active} other {# définitions actives}}",
         "loading": "Chargement des définitions…",
         "loadingDescription": "Récupération du catalogue global d’attributs."
       },
@@ -5239,8 +7015,31 @@
         "searchPlaceholder": "Rechercher par nom ou code…"
       },
       "list": {
-        "title": "Définitions du domaine",
+        "title": "Définitions d’attributs",
         "count": "{count, plural, one {# définition} other {# définitions}}"
+      },
+      "table": {
+        "columns": {
+          "name": "Attribut",
+          "code": "Code",
+          "scope": "Domaine",
+          "valueType": "Type de valeur",
+          "possibleValues": "Valeurs autorisées",
+          "required": "Obligation",
+          "sortOrder": "Ordre",
+          "status": "Statut",
+          "updatedAt": "Mise à jour",
+          "actions": "Actions"
+        },
+        "filters": {
+          "scope": "Domaine",
+          "valueType": "Type de valeur"
+        },
+        "searchPlaceholder": "Rechercher un attribut par nom ou code…",
+        "emptyTitle": "Aucune définition à afficher",
+        "emptyDescription": "Essayez une autre recherche ou un autre domaine, ou créez une définition pour ce domaine.",
+        "noPossibleValues": "Sans objet",
+        "moreValues": "+{count} autres"
       },
       "empty": {
         "title": "Aucun attribut dans ce domaine",
@@ -5259,15 +7058,37 @@
       "status": {
         "active": "Active",
         "inactive": "Désactivée",
-        "required": "Requise"
+        "required": "Requise",
+        "optional": "Facultative"
       },
       "fields": {
         "sortOrder": "Ordre d’affichage",
+        "createdAt": "Création",
         "updatedAt": "Mise à jour",
         "possibleValues": "Valeurs possibles"
       },
+      "detail": {
+        "loading": "Chargement de l’attribut…",
+        "loadingDescription": "Récupération de la définition.",
+        "notFound": "Définition d’attribut introuvable",
+        "sections": {
+          "definition": "Définition",
+          "configuration": "Configuration"
+        },
+        "fields": {
+          "name": "Nom",
+          "code": "Code stable",
+          "scope": "Domaine de produits",
+          "valueType": "Type de valeur",
+          "status": "Statut",
+          "required": "Obligation",
+          "createdAt": "Création"
+        }
+      },
       "actions": {
         "retry": "Réessayer",
+        "refresh": "Actualiser",
+        "refreshing": "Actualisation…",
         "create": "Ajouter un attribut",
         "edit": "Modifier",
         "disable": "Désactiver",
@@ -5283,11 +7104,24 @@
         "invalidCode": "Utilisez 2 à 40 caractères minuscules : lettres, chiffres et tirets bas; le premier caractère doit être une lettre.",
         "name": "Nom affiché",
         "nameRequired": "Saisissez un nom.",
+        "nameTooLong": "Utilisez 60 caractères ou moins.",
+        "loadError": "Impossible de charger cette définition d’attribut.",
+        "submitError": "Impossible d’enregistrer cette définition d’attribut.",
+        "sections": {
+          "identity": "Identité",
+          "identityDescription": "Identifiants stables utilisés dans les données produit.",
+          "value": "Format de la valeur",
+          "valueDescription": "Choisissez comment les formulaires produit collectent cet attribut.",
+          "behavior": "Disponibilité et ordre",
+          "behaviorDescription": "Gérez l’obligation, l’activation et l’ordre d’affichage."
+        },
         "valueType": "Type de valeur",
         "valueTypeDescription": "Ce type ne pourra plus être modifié après la création.",
         "possibleValues": "Valeurs autorisées",
         "possibleValuesDescription": "Une valeur par ligne, sans doublons; 50 valeurs au maximum.",
         "possibleValuesPlaceholder": "Ex. : S, M, L",
+        "possibleValuesEmpty": "Aucune valeur ajoutée pour le moment.",
+        "addAllowedValue": "Ajouter une valeur",
         "possibleValuesRequired": "Ajoutez au moins une valeur autorisée.",
         "invalidPossibleValues": "Les valeurs doivent être uniques, limitées à 100 caractères et au nombre maximal autorisé.",
         "sortOrder": "Ordre d’affichage",

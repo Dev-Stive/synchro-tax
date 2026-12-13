@@ -4,17 +4,17 @@
  * slug inconnu, ou `notFound()` dans une Server Action).
  *
  * **Design pro** :
- *   1. **Icône XL** dans un carré `size-20` (80px) `rounded-2xl` avec
- *      bordure neutre — signal visuel fort mais pas criard.
+ *   1. **Illustration d’introuvable** — réutilise celle de l’état
+ *      d’organisation introuvable.
  *   2. **Code 404** en `text-6xl font-mono text-primary` — repère
  *      immédiat.
  *   3. **Deux CTAs** — « Retour à l'accueil » (primary) + « Contacter
  *      le support » (outline).
- *   4. **Footer compact** — cohérence avec `loading.tsx` et
- *      `error.tsx`.
+ *   4. **Contenu centré** — conserve les actions accessibles sans
+ *      ajouter de hauteur de footer à la vue 404.
  *
  * **Animations framer-motion** :
- *   - **Icône** : `scale-in` spring (`stiffness: 200, damping: 18`).
+ *   - **Illustration** : `scale-in` spring (`stiffness: 200, damping: 18`).
  *   - **Bloc texte** : `fade + slide up` (`y: 12`, 0.4s easeOut).
  *   - **Bloc CTAs** : idem texte, stagger 80ms.
  *   - **`useReducedMotion()`** : si `true`, animations désactivées
@@ -39,10 +39,10 @@
  *
  * Dépend de :
  *   - `framer-motion` (`motion`, `useReducedMotion`)
+ *   - `next/image` (`Image`)
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
- *     (`FileNotFoundIcon`, `Home01Icon`, `LifeBuoyIcon`)
+ *     (`Home01Icon`, `LifeBuoyIcon`)
  *   - `@/i18n/navigation` (`Link`)
- *   - `@/components/layout/compact-footer` (`CompactFooter`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par : Next.js automatiquement (App Router `notFound()`).
@@ -53,19 +53,19 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
-import { FileNotFoundIcon, Home01Icon, LifeBuoy } from '@hugeicons/core-free-icons';
+import Image from 'next/image';
+import { Home01Icon, LifeBuoy } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import { Link } from '@/i18n/navigation';
 import { cn } from '@workspace/ui/lib/utils';
-import { AppFooter } from '@/components/layout/app-footer';
 
 // ════════════════════════════════════════════════════════════════════════════
 // ANIMATION VARIANTS
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Container — stagger 80 ms entre enfants, délai initial 100 ms.
+ * Conteneur animé — stagger 80 ms entre enfants, délai initial 100 ms.
  */
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -88,9 +88,9 @@ const itemVariants = {
 };
 
 /**
- * Icône — scale-in spring (rebond naturel).
+ * Illustration — scale-in spring (rebond naturel).
  */
-const iconVariants = {
+const illustrationVariants = {
   hidden: { scale: 0.85, opacity: 0 },
   visible: {
     scale: 1,
@@ -104,9 +104,20 @@ const iconVariants = {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * 404 localisée — icône XL + code + 2 CTAs + footer compact.
+ * 404 localisée — illustration partagée avec l’état organisation introuvable.
  */
-export default function LocaleNotFound() {
+export interface LocaleNotFoundProps {
+  /** Destination de l’accueil, calculée depuis la session si elle existe. */
+  homeHref?: string;
+}
+
+/**
+ * Affiche la page 404 localisée et centrée.
+ *
+ * @param props - Destination session-aware du bouton d’accueil.
+ * @returns Une page 404 responsive avec illustration et actions.
+ */
+export default function LocaleNotFound({ homeHref = '/' }: LocaleNotFoundProps) {
   const shouldReduceMotion = useReducedMotion();
   const initial = shouldReduceMotion ? false : 'hidden';
 
@@ -117,28 +128,28 @@ export default function LocaleNotFound() {
        * ══════════════════════════════════════════════════════════════ */}
       <main
         aria-labelledby="not-found-title"
-        className="flex flex-1 items-center justify-center px-4 py-16 sm:py-24"
+        className="flex flex-1 items-center justify-center px-4 py-8 sm:py-12"
       >
         <motion.div
           initial={initial}
           animate="visible"
           variants={containerVariants}
-          className="w-full max-w-md space-y-8 text-center"
+          className="w-full max-w-lg space-y-5 text-center"
         >
-          {/* ── Icône XL ─────────────────────────────────────────── */}
-          <motion.div variants={iconVariants} className="flex justify-center">
-            <div className="border-border bg-muted/60 flex size-20 items-center justify-center rounded-2xl border shadow-sm">
-              <HugeiconsIcon
-                icon={FileNotFoundIcon}
-                className="text-muted-foreground size-10"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-            </div>
+          <motion.div variants={illustrationVariants} className="flex justify-center">
+            <Image
+              src="/illustrations/not-found.png"
+              alt=""
+              width={400}
+              height={320}
+              fetchPriority="high"
+              draggable={false}
+              className="h-auto max-h-48 w-full max-w-[16rem] select-none object-contain sm:max-h-56 sm:max-w-[18rem]"
+            />
           </motion.div>
 
           {/* ── Code 404 + titre + description ───────────────────── */}
-          <motion.div variants={itemVariants} className="space-y-3">
+          <motion.div variants={itemVariants} className="space-y-2.5">
             <p className="text-primary font-mono text-6xl font-bold tabular-nums tracking-tight">
               404
             </p>
@@ -158,10 +169,10 @@ export default function LocaleNotFound() {
           {/* ── Deux CTAs ────────────────────────────────────────── */}
           <motion.div
             variants={itemVariants}
-            className="flex flex-col gap-2 sm:flex-row sm:justify-center"
+            className="flex flex-col justify-center gap-2 sm:flex-row"
           >
             <Link
-              href="/"
+              href={homeHref}
               className={cn(
                 'bg-primary text-primary-foreground hover:bg-primary/90',
                 'inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium shadow-sm transition-all hover:shadow-md',
@@ -195,11 +206,6 @@ export default function LocaleNotFound() {
           </motion.div>
         </motion.div>
       </main>
-
-      {/* ══════════════════════════════════════════════════════════════
-       *  FOOTER COMPACT
-       * ══════════════════════════════════════════════════════════════ */}
-      <AppFooter variant="compact" />
     </div>
   );
 }

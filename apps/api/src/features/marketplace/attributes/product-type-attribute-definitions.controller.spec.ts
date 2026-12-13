@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { PERMISSION_METADATA_KEY } from '../../../common/decorators/require-permission.decorator';
+import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import type {
   AttributeDefinitionResponse,
   CreateAttributeDefinitionDto,
@@ -65,6 +67,24 @@ describe('PlatformProductTypeAttributeDefinitionsController', () => {
       service as unknown as AttributesService,
     );
     context = makeContext();
+  });
+
+  it('uses the marketplace scope resource path without a platform URL prefix', () => {
+    expect(
+      Reflect.getMetadata(
+        PATH_METADATA,
+        PlatformProductTypeAttributeDefinitionsController,
+      ),
+    ).toBe('marketplace/product-type-scopes/:scope/attribute-definitions');
+  });
+
+  it('keeps the platform role guard on the controller', () => {
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        PlatformProductTypeAttributeDefinitionsController,
+      ),
+    ).toContain(PlatformRoleGuard);
   });
 
   it('lists definitions for the route product scope', async () => {

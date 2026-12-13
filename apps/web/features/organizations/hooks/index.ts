@@ -99,6 +99,14 @@ export {
 } from './use-organization-identifiers';
 
 export {
+  useOrganizationAuthorities,
+  useOrganizationAuthority,
+  useCreateOrganizationAuthority,
+  useUpdateOrganizationAuthority,
+  useDeregisterOrganizationAuthority,
+} from './use-organization-authorities';
+
+export {
   useOrganizationMemberships,
   useOrganizationMembership,
   useUpdateOrganizationMembershipStatus,

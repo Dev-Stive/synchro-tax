@@ -98,6 +98,9 @@ interface SessionWithUserRow {
    */
   organization_id: string | null;
 
+  /** Active fiscal country selected for this authenticated session. */
+  tax_country_code: string | null;
+
   /** `users.id` — UUID de l'utilisateur authentifié. */
   user_id: string;
 
@@ -245,6 +248,7 @@ export class SessionGuard implements CanActivate {
             s.expires_at,
             s.revoked_at,
             s.organization_id,
+            s.tax_country_code,
             u.id                       AS user_id,
             u.full_name,
             u.email,
@@ -270,6 +274,7 @@ export class SessionGuard implements CanActivate {
     ctx.sessionId = row.session_id;
     ctx.user = this.toAuthenticatedUser(row);
     ctx.organizationId = row.organization_id;
+    ctx.taxCountryCode = row.tax_country_code;
   }
 
   /**

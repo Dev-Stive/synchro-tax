@@ -4,7 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { getTranslations } from 'next-intl/server';
 
 import { PageContainer } from '@/components/layout/page-container';
-import { OrganizationScopeNavigation } from '@/features/organizations/organizations/scope-navigation';
+import { OrganizationScopeNavigation } from '@/features/organizations/components/scope-navigation';
 import { Link } from '@/i18n/navigation';
 import { adminPaths } from '@/lib/constants/routes';
 

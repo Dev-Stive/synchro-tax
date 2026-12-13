@@ -29,6 +29,8 @@
  *   - **`table`** — lignes responsives avec logo, nom, localisation,
  *     visibilité Marketplace, indicateurs, progression et rôle en bas
  *     à droite; le statut de vérification reste attaché au logo.
+ *   - **`isRefreshing`** — remplace les données par des squelettes de
+ *     cartes ou de lignes, selon la présentation sélectionnée.
  *
  * **Fallback logo** — si `organization.logoUrl` est `null`, affiche
  * `<Building03Icon />` centré dans un carré `bg-muted/70 text-primary`.
@@ -135,6 +137,7 @@ import {
   TooltipTrigger,
 } from '@workspace/ui/components/tooltip';
 import { StatusBadge } from '@/components/common/status-badge';
+import { Skeleton } from '@/components/common/skeleton';
 
 import type { MyOrganization } from '@/features/auth/api/api';
 import { userSessionsApi } from '@/features/auth/sessions/api';
@@ -156,6 +159,8 @@ interface OrganizationSelectionListProps {
   organizations: MyOrganization[];
   /** Vue : cards (grid) ou rows (table). */
   viewMode: ViewMode;
+  /** Remplace temporairement les organisations par des squelettes de chargement. */
+  isRefreshing: boolean;
 }
 
 interface OrganizationCardLabels {
@@ -197,12 +202,13 @@ const ROLE_ICONS: Record<OrganizationKind, IconSvgElement> = {
 /**
  * Affiche les organisations accessibles et permet de changer de contexte.
  *
- * @param props Organisations à afficher et mode de présentation choisi.
+ * @param props Organisations, présentation et état d'actualisation.
  * @returns La liste groupée des organisations avec leur action de sélection.
  */
 export function OrganizationSelectionList({
   organizations,
   viewMode,
+  isRefreshing,
 }: OrganizationSelectionListProps) {
   const router = useRouter();
   const locale = useLocale();
@@ -296,8 +302,15 @@ export function OrganizationSelectionList({
           organizationName={selectedOrganizationName ?? undefined}
         />
       )}
-      <div aria-busy={busy}>
-        <ol className="relative">
+      <div aria-busy={busy || isRefreshing}>
+        {isRefreshing && (
+          <OrganizationSelectionSkeleton
+            count={Math.min(Math.max(organizations.length, 3), 6)}
+            viewMode={viewMode}
+            label={tDash('refreshing')}
+          />
+        )}
+        <ol className={cn('relative', isRefreshing && 'hidden')} aria-hidden={isRefreshing}>
           {groups.map((group, groupIndex) => {
             const RoleIcon = ROLE_ICONS[group.kind];
             const isLast = groupIndex === groups.length - 1;
@@ -392,6 +405,66 @@ OrganizationSelectionList.displayName = 'OrganizationSelectionList';
 // SUBCOMPONENTS
 // ════════════════════════════════════════════════════════════════════════════
 
+function OrganizationSelectionSkeleton({
+  count,
+  viewMode,
+  label,
+}: {
+  count: number;
+  viewMode: ViewMode;
+  label: string;
+}) {
+  return (
+    <div role="status" aria-label={label} className="min-w-0">
+      <span className="sr-only">{label}</span>
+      {viewMode === 'grid' ? (
+        <div
+          aria-hidden="true"
+          className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2.5 sm:auto-rows-fr sm:grid-cols-2 sm:gap-3 xl:grid-cols-3"
+        >
+          {Array.from({ length: count }, (_, index) => (
+            <div
+              key={index}
+              className="border-border/45 bg-background flex h-full min-w-0 flex-col overflow-hidden rounded-lg border shadow-sm"
+            >
+              <Skeleton className="h-16 w-full rounded-none" />
+              <div className="flex min-w-0 flex-1 flex-col px-3 pb-3 sm:px-4 sm:pb-4">
+                <Skeleton className="-mt-5 size-11 rounded-full" />
+                <Skeleton className="mt-3 h-5 w-3/4" />
+                <Skeleton className="mt-3 h-3 w-2/5" />
+                <div className="mt-auto flex items-center justify-between gap-2 pt-5">
+                  <Skeleton className="h-4 w-2/5" />
+                  <Skeleton className="h-6 w-1/4 rounded-full" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div aria-hidden="true" className="divide-border/40 w-full min-w-0 divide-y">
+          {Array.from({ length: count }, (_, index) => (
+            <div
+              key={index}
+              className="flex min-w-0 items-start gap-3 px-2 py-3 sm:items-center sm:gap-4 sm:px-3"
+            >
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="mt-2 h-3 w-2/5" />
+                <div className="mt-2 flex items-center justify-between gap-2 sm:mt-1">
+                  <Skeleton className="h-3 w-1/3" />
+                  <Skeleton className="h-5 w-1/4 rounded-full" />
+                </div>
+              </div>
+              <Skeleton className="mt-1 size-4 shrink-0 sm:mt-0" />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrganizationCard({
   organization,
   locale,
@@ -438,11 +511,11 @@ function OrganizationCard({
       <button
         {...buttonProps}
         className={cn(
-          'focus-visible:ring-ring bg-background border-border/45 hover:bg-muted/20 group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-lg border text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2',
+          'focus-visible:ring-ring bg-background border-border/45 hover:bg-muted/20 group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-sm border text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2',
           isBusy && 'cursor-wait opacity-60',
         )}
       >
-        <div className="bg-muted relative h-16 overflow-hidden">
+        <div className="bg-muted relative h-20 overflow-hidden">
           {organization.coverUrl && (
             <Image
               src={organization.coverUrl}
@@ -522,7 +595,7 @@ function OrganizationCard({
     <button
       {...buttonProps}
       className={cn(
-        'focus-visible:ring-ring hover:bg-muted/20 group flex w-full min-w-0 items-start gap-3 rounded-lg px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 sm:items-center sm:gap-4 sm:px-3',
+        'focus-visible:ring-ring hover:bg-muted/20 group flex w-full min-w-0 items-start gap-3 rounded-sm px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 sm:items-center sm:gap-4 sm:px-3',
         isBusy && 'cursor-wait opacity-60',
       )}
     >
@@ -721,7 +794,7 @@ function OrganizationMark({
   verifiedLabel: string;
   unverifiedLabel: string;
 }) {
-  const imageSize = compact ? 36 : 44;
+  const imageSize = compact ? 44 : 44;
   const verified = verificationStatus === 'verified';
   const verificationLabel = verified ? verifiedLabel : unverifiedLabel;
 
@@ -729,7 +802,7 @@ function OrganizationMark({
     <span
       className={cn(
         'bg-muted/70 text-primary relative isolate flex shrink-0 items-center justify-center overflow-visible rounded-full',
-        compact ? 'size-9' : 'size-11',
+        'size-20',
       )}
     >
       <span className="bg-muted/70 flex size-full items-center justify-center overflow-hidden rounded-full">
@@ -762,7 +835,7 @@ function OrganizationMark({
           <StatusBadge
             status={verified ? 'verified' : 'unverified'}
             showIcon={false}
-            className="size-5 justify-center !gap-0 !p-0 [&>span]:sr-only"
+            className="gap-0! p-0! size-5 justify-center [&>span]:sr-only"
           />
           <HugeiconsIcon
             icon={verified ? CheckmarkBadge01Icon : Alert02Icon}

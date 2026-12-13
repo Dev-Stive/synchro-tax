@@ -1,35 +1,18 @@
 /**
- * Rôle : Page détail de `tax_regimes`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
+ * Redirige l’ancienne URL détail vers la fiche de régime du registre Tax.
  *
- * Dépend de :
- *   - apps/web/features/tax/tax-regimes/api.ts
- *   - apps/web/components/common/audit-timeline.tsx
- *
- * Ressources DB touchées : tax_regimes
- *
- * À implémenter :
- *   - export default async function TaxRegimesDetailPage({ params })
- *
- * À respecter :
- *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
- *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
- *
- * Migrations d'origine : 0005_tax_reference
+ * @param props Paramètres asynchrones contenant la locale et l’UUID.
+ * @returns Redirection localisée vers l’overlay de détail.
  */
-/**
- * Page détail — squelette.
- * À compléter avec les sections réelles + audit timeline.
- */
-export default async function DetailPage({
+import { redirect } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
+import { adminPaths, overlayPath } from '@/lib/constants/routes';
+
+export default async function TaxRegimeLegacyDetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+  params: Promise<{ locale: Locale; id: string }>;
 }) {
-  const { id } = await params;
-  return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="text-2xl font-semibold">Détail</h1>
-      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
-    </main>
-  );
+  const { id, locale } = await params;
+  redirect({ href: overlayPath(adminPaths.taxRegimes, { mode: 'view', id }), locale });
 }

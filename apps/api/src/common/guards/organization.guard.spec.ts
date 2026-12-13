@@ -255,6 +255,55 @@ describe('OrganizationGuard', () => {
       expect(result).toBe(true);
       expect(harness.runner.run).not.toHaveBeenCalled();
     });
+
+    it('valide l’organisation de session pour une permission organisationnelle', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === PERMISSION_METADATA_KEY ? ['accounting.read'] : undefined,
+      );
+      harness.respondWith([makeMembershipRow()]);
+      const richCtx = makeContextWithContext({
+        userId: 'user-uuid',
+        organizationIds: [],
+        organizationId: 'org-uuid',
+        permissions: new Set<string>(),
+        user: null,
+        sessionId: 'session-uuid',
+        membershipId: null,
+        correlationId: 'corr',
+        rateLimitPolicy: null,
+      });
+
+      await expect(guard.canActivate(richCtx)).resolves.toBe(true);
+
+      const request = richCtx.switchToHttp().getRequest() as {
+        contextForTest: Record<string, unknown>;
+      };
+      expect(request.contextForTest.organizationId).toBe('org-uuid');
+      expect(request.contextForTest.membershipId).toBe('m-uuid');
+      expect(request.contextForTest.organizationIds).toEqual(['org-uuid']);
+    });
+
+    it('ne traite pas une session liée à une organisation comme une permission plateforme', async () => {
+      reflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === PERMISSION_METADATA_KEY
+          ? ['platform.manage_references']
+          : undefined,
+      );
+      const richCtx = makeContextWithContext({
+        userId: 'platform-user',
+        organizationIds: [],
+        organizationId: 'org-uuid',
+        permissions: new Set<string>(),
+        user: null,
+        sessionId: 'session-uuid',
+        membershipId: null,
+        correlationId: 'corr',
+        rateLimitPolicy: null,
+      });
+
+      await expect(guard.canActivate(richCtx)).resolves.toBe(true);
+      expect(harness.runner.run).not.toHaveBeenCalled();
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────

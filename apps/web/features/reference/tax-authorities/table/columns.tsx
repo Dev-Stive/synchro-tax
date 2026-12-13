@@ -127,7 +127,7 @@ import {
 import { Badge } from '@workspace/ui/components/badge';
 
 import { useEnabledCountries } from '@/features/reference/hooks';
-import { countryCodeToFlagEmoji, getLocalizedCountryName } from '@/lib/utils/country';
+import { getLocalizedCountryName } from '@/lib/utils/country';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
 
 import {
@@ -245,6 +245,8 @@ export function useTaxAuthorityColumns(
       getAvatarUrl: (taxAuthority) => taxAuthority.logoUrl ?? undefined,
       getInitials: (taxAuthority) => getTextInitials(taxAuthority.name),
       getPrimaryText: (taxAuthority) => taxAuthority.name,
+      avatarBackgroundClassName: 'bg-white',
+      avatarShape: 'wide',
       primaryTextEdit:
         isEditable && update
           ? {
@@ -356,7 +358,10 @@ export function useTaxAuthorityColumns(
             editType: 'select',
             options: (countries.data ?? []).map((country) => ({
               value: country.code,
-              label: `${countryCodeToFlagEmoji(country.code)} ${countryNameByCode[country.code] ?? country.code} (${country.code})`,
+              label: `${countryNameByCode[country.code] ?? country.code} (${country.code})`,
+              imageUrl: country.logoUrl,
+              imageClassName: 'rounded-full',
+              imageFit: 'cover' as const,
             })),
             schema: z.string().length(2),
             renderRead: (code) => (

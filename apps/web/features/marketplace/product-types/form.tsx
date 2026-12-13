@@ -34,27 +34,16 @@ import { FormHelpDialogText } from '@/components/form/form-help';
 import { NumberInput } from '@/components/form/number-input';
 import { FormSection } from '@/components/form/form-section';
 import { SelectField } from '@/components/form/select-field';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
 import {
   useCreateProductType,
   useProductType,
   useUpdateProductType,
 } from '@/features/marketplace/hooks';
+import { ProductTypeAttributeLinksForm } from '@/features/marketplace/product-types/attribute-links-form';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
-
-/** Scopes PostgreSQL acceptés par `product_type_scope`. */
-const PRODUCT_TYPE_SCOPES = [
-  'fashion',
-  'footwear',
-  'electronics',
-  'food',
-  'home',
-  'beauty',
-  'service',
-  'digital',
-  'other',
-] as const satisfies readonly ProductTypeResponse['scope'][];
+import { PRODUCT_TYPE_SCOPES } from '@/features/marketplace/product-types/scopes';
 
 /** Champs contrôlés par ce formulaire. */
 interface ProductTypeFormValues {
@@ -112,7 +101,7 @@ function createProductTypeSchema(t: (key: ProductTypeValidationKey) => string) {
  * @param props Mode, code de la ressource et callbacks de l'overlay.
  * @returns Formulaire ou état de chargement/erreur.
  */
-export function ProductTypeForm({ mode, id, onSuccess, onCancel }: ResourceFormProps) {
+export function ProductTypeForm({ mode, id, formView, onSuccess, onCancel }: ResourceFormProps) {
   const t = useTranslations('marketplace.productTypes');
   const isEdit = mode === 'edit';
   const productType = useProductType(id ?? '', { enabled: isEdit });
@@ -120,7 +109,7 @@ export function ProductTypeForm({ mode, id, onSuccess, onCancel }: ResourceFormP
   if (isEdit) {
     if (productType.isPending) {
       return (
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={t('typeForm.loading')}
           description={t('typeForm.loadingDescription')}
@@ -133,6 +122,16 @@ export function ProductTypeForm({ mode, id, onSuccess, onCancel }: ResourceFormP
         <FormAlert
           alert={getErrorMessage(productType.error, t('typeForm.loadError'))}
           variant="error"
+        />
+      );
+    }
+
+    if (formView === 'attributes') {
+      return (
+        <ProductTypeAttributeLinksForm
+          key={`${productType.data.code}-attributes`}
+          productType={productType.data}
+          onCancel={onCancel}
         />
       );
     }
@@ -476,7 +475,7 @@ function ProductTypeFormBody({ mode, initial, onCancel, onSuccess }: ProductType
         cancelIcon={Cancel01Icon}
         submitClassName="h-11 gap-2 px-4"
         cancelClassName="h-11 gap-2 px-4"
-        className="border-border/70 bg-background/95 sticky bottom-0 z-10 -mx-5 mt-auto border-t px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur-md"
+        className="border-border bg-background sticky bottom-0 isolate z-20 -mx-5 mt-auto shrink-0 border-t px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 md:-mx-3"
       />
       {initial && pendingValues && (
         <ConfirmDialog

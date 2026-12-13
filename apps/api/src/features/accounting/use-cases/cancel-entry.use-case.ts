@@ -97,11 +97,11 @@ import { UsersRepository } from '../../auth/users/users.repository';
 import type {
   AccountingEntryResponse,
   CancelAccountingEntryDto,
-} from '../accounting-entries/accounting-entries.dto';
+} from '../entries/accounting-entries.dto';
 import {
   AccountingEntriesRepository,
   type AccountingEntriesRow,
-} from '../accounting-entries/accounting-entries.repository';
+} from '../entries/accounting-entries.repository';
 
 @Injectable()
 export class CancelEntryUseCase {

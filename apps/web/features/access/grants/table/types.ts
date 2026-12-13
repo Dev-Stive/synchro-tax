@@ -53,7 +53,6 @@ export interface GrantsTableProps {
   /** Transmet à la page une nouvelle query complète. */
   onQueryChange: (query: GrantsTableQuery) => void;
   /** Ouvre le formulaire de création dans l’overlay de la table. */
-  onCreateClick?: () => void;
   /** Ouvre le détail de l’attribution dans l’overlay partagé. */
   onViewDetails: (row: GrantTableRow) => void;
   /** Ouvre le formulaire de révocation d’une attribution encore active. */

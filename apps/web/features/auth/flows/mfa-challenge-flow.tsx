@@ -25,10 +25,9 @@
  *    « Refaire la connexion » reste visible. C'est intentionnel.
  *
  * ⚠️ **Clear session sur succès** — `useMfaChallenge.onSuccess`
- *    (option passée au hook) clear la session storage AVANT la
- *    redirection (le hook appelle `options.onSuccess` PUIS fait
- *    `setSession` + `router.push('/dashboard')`). Résultat : après un MFA
- *    réussi, un `router.back()` ne peut pas rejouer la page MFA
+ *    clear la session storage avant d'afficher la timeline de succès.
+ *    Le hook attend ensuite la fin de sa dernière étape avant de naviguer.
+ *    Après un MFA réussi, un `router.back()` ne peut pas rejouer la page MFA
  *    (session absente → redirect `/login`).
  *
  * ⚠️ **`onInvalidCode` — PAS `onError`** — le hook `useMfaChallenge`
@@ -61,6 +60,9 @@
  *   - `react` (`useCallback`, `useEffect`, `useState`)
  *   - `@/components/auth/mfa-challenge-form`
  *     (`MfaChallengeForm`, `MfaChallengeFormValues`)
+ *   - `@/components/auth/auth-split-layout`
+ *     (`useAuthSplitLayoutSuccessMode`)
+ *   - `@/components/auth/auth-success-timeline` (`AuthSuccessTimeline`)
  *   - `@/components/common/loading` (`Spinner`)
  *   - `@/features/auth/hooks/auth/use-mfa-challenge`
  *     (`useMfaChallenge`)
@@ -83,6 +85,8 @@ import { useTranslations } from 'next-intl';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
+import { AuthSuccessTimeline } from '@/components/auth/auth-success-timeline';
+import { useAuthSplitLayoutSuccessMode } from '@/components/auth/auth-split-layout';
 import type { FormAlertValue } from '@/components/form/form-alert';
 import { FormTransitionStatus } from '@/components/form/form-transition-status';
 import { Spinner } from '@/components/common/loading';
@@ -92,6 +96,7 @@ import {
 } from '@/components/auth/mfa-challenge-form';
 import { useMfaChallenge } from '@/features/auth/hooks/auth/use-mfa-challenge';
 import { clearChallengeSession, readChallengeSession } from '@/lib/auth/challenge';
+import type { AuthSuccessStage } from '@/lib/auth/auth-success-transition';
 import { useRouter } from '@/i18n/navigation';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -155,6 +160,7 @@ export function MfaChallengeFlow({
   organizationSlug,
 }: MfaChallengeFlowProps) {
   const router = useRouter();
+  const setAuthSuccessMode = useAuthSplitLayoutSuccessMode();
   const transitionsT = useTranslations('common.authTransitions');
   const commonT = useTranslations('common');
 
@@ -169,6 +175,7 @@ export function MfaChallengeFlow({
   const [challengeToken, setChallengeToken] = useState<string>(propToken);
   const [challengeExpiresAt, setChallengeExpiresAt] = useState<string | undefined>('');
   const [transitionMessage, setTransitionMessage] = useState<string | null>(null);
+  const [successStage, setSuccessStage] = useState<AuthSuccessStage | null>(null);
 
   // ── Session guard (mount) ────────────────────────────────────────
   //
@@ -214,12 +221,18 @@ export function MfaChallengeFlow({
     organizationSlug: organizationSlug ?? organization?.slug,
     onSuccess: () => {
       clearChallengeSession('mfa-challenge');
+      setAuthSuccessMode(true);
+      setSuccessStage('redirecting');
       setTransitionMessage(transitionsT('loginSuccess'));
     },
     onRedirecting: () => {
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
       setTransitionMessage(transitionsT('redirectingToSignIn'));
     },
     onInvalidCode: (apiError) => {
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
       setError(apiError);
     },
   });
@@ -237,9 +250,11 @@ export function MfaChallengeFlow({
   const handleSubmit = useCallback(
     ({ code }: MfaChallengeFormValues) => {
       setError(null);
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
       mfa.mutate({ challengeToken, totpCode: code });
     },
-    [mfa, challengeToken],
+    [mfa, challengeToken, setAuthSuccessMode, setSuccessStage],
   );
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -253,6 +268,10 @@ export function MfaChallengeFlow({
         <Spinner size="lg" ariaLabel={commonT('states.loading')} />
       </div>
     );
+  }
+
+  if (successStage) {
+    return <AuthSuccessTimeline stage={successStage} />;
   }
 
   if (transitionMessage) {

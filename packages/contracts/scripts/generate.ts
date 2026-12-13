@@ -152,9 +152,21 @@ const GROUPS: Array<{ title: string; match: RegExp }> = [
   },
 
   {
+    title: 'TAX — référentiels, règles, obligations et calculs',
+    match:
+      /^(Tax(Regime|Obligation|Rule|Calculation|Declaration)|Organization(RegimeAssignment|Obligation)|ListTax|ListOrganizationTax|CreateTax|UpdateTax|AssignTax|PublishTax|CalculateTax|GenerateTax)/,
+  },
+
+  {
     title: 'ACCOUNTING — catégories, écritures, périodes, tiers',
     match:
       /^(Accounting|ListAccounting|CreateAccounting|UpdateAccounting|CorrectAccounting|CancelAccounting|BusinessParty|ListBusinessParties|CreateBusinessParty|UpdateBusinessParty|DocumentSequence)/,
+  },
+
+  {
+    title: 'TREASURY — comptes, mouvements et imports de relevés',
+    match:
+      /^(FinancialAccount|FinancialAccounts|AccountTransaction|AccountTransactions|Reconciliation|CreateFinancialAccount|UpdateFinancialAccount|ListFinancialAccounts|CreateAccountTransaction|ListAccountTransactions|MatchAccountTransaction|ImportBatch|ImportBatches|AppliedImport|ImportRow|ImportRows|ListImportBatches|ApplyImport|ListImportRows|ParseStatementImport)/,
   },
 
   {

@@ -32,7 +32,8 @@ export type CategoryRow = CategoryResponse;
 
 /**
  * Union des requêtes globales et organisationnelles; leurs contrats
- * d'API peuvent différer par le mode de pagination.
+ * d'API peuvent différer par le mode de pagination; `parentId: null`
+ * représente explicitement les catégories racines.
  */
 export type CategoriesListQuery =
   CategoriesControllerListQuery | CategoriesControllerListGlobalQuery;
@@ -90,7 +91,7 @@ export interface CategoriesColumnConfig {
 export interface CategoriesTableProps {
   /** Page de catégories actuellement affichée. */
   data: CategoryRow[];
-  /** Requête contrôlée, incluant recherche, statut et curseur. */
+  /** Requête contrôlée, incluant recherche, statut, parent et curseur. */
   query: CategoriesListQuery;
   /** Curseur de page suivant; absent ou null lorsqu'il n'y en a pas. */
   nextCursor?: string | null;
@@ -130,4 +131,14 @@ export interface CategoriesTableProps {
   parentLookup?: (parentId: string) => CategoryRow | null;
   /** Construit l'URL de fiche en overlay pour une catégorie. */
   detailHref?: (id: string) => string;
+  /** Catégories hiérarchisées proposées comme filtres de parent. */
+  parentOptions?: CategoryParentFilterOption[];
+}
+
+/** Option de filtre représentant une catégorie qui possède des enfants. */
+export interface CategoryParentFilterOption {
+  /** Identifiant transmis au filtre API `parentId`. */
+  id: string;
+  /** Chemin lisible incluant les ancêtres et le nom de la catégorie. */
+  label: string;
 }

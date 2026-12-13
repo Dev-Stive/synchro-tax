@@ -36,7 +36,7 @@
 import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { Pool as PgPool, type PoolConfig } from 'pg';
 import { env } from '../config/env';
-import { sanitizeDbMessage } from './sanitize';
+import { registerPoolErrorListeners } from './pool-error-listeners';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // POOL APPLICATIF (rôle guc_api, RLS activée)
@@ -84,25 +84,15 @@ export class Pool extends PgPool implements OnApplicationShutdown {
       application_name: 'guc-api',
       allowExitOnIdle: false,
       // ── NOUVEAU — prévention TCP idle resets ─────────────────────
-      keepAlive: true, // Active TCP keepalive.
-      // Sans ça, les routeurs/NAT/Supabase
-      // peuvent silent close une socket idle
-      // (c'est exactement ton ECONNRESET).
+      keepAlive: true, // Active TCP keepalive probes to detect stale sockets.
       keepAliveInitialDelayMillis: 10_000, // Premier probe après 10 s.
-      // Aligné avec idleTimeoutMillis/3 →
-      // la socket ne meurt jamais entre 2 requêtes.
+      // Les probes réduisent la fenêtre de détection, sans empêcher un reset
+      // serveur; les listeners client/pool gèrent ces erreurs.
     };
 
     super(config);
 
-    // ⚠️ Message sanitisé — sinon un `connectionString` présent dans
-    //    `err.message` fuiterait le mot de passe DB dans les logs.
-    this.on('error', (err) => {
-      this.logger.error(
-        `Pool error: ${sanitizeDbMessage(err.message)}`,
-        sanitizeDbMessage(err.stack ?? ''),
-      );
-    });
+    registerPoolErrorListeners(this, this.logger, Pool.name);
 
     this.on('connect', () => {
       this.logger.debug('Pool: nouvelle connexion établie');
@@ -170,12 +160,7 @@ export class AdminPool extends PgPool implements OnApplicationShutdown {
 
     super(config);
 
-    this.on('error', (err) => {
-      this.logger.error(
-        `AdminPool error: ${sanitizeDbMessage(err.message)}`,
-        sanitizeDbMessage(err.stack ?? ''),
-      );
-    });
+    registerPoolErrorListeners(this, this.logger, AdminPool.name);
 
     this.logger.log(
       `AdminPool initialisé (role=postgres, max=${config.max}, connectionTimeout=${config.connectionTimeoutMillis}ms, bypass RLS disponible)`,

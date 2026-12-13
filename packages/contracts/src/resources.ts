@@ -188,6 +188,7 @@ export type RevokeSessionRequest = S['RevokeSessionRequest'];
  * - `revocationReason` (facultative) : Motif de la révocation (3–200 chars). `null` tant que la session est active, ou si l’utilisateur n’a pas fourni de motif.; type: string; nullable
  * - `deviceId` (facultative) : UUID de l’appareil associé (FK `devices.id`). `null` si la session n’a pas été créée via un device enregistré.; format: uuid; type: string; nullable
  * - `organizationId` (facultative) : UUID de l’organisation d’où provient la session (login via `<slug>.guc.cm`). Purement informatif — n’accorde aucun droit (les permissions viennent de `v_user_effective_permissions`).; format: uuid; type: string; nullable
+ * - `taxCountryCode` (facultative) : Pays fiscal actif pour cette session. `null` signifie le périmètre supranational; une affectation limitée à un pays est imposée côté base.; type: string; nullable
  * - `isCurrent` (obligatoire) : Vrai pour la session qui a émis la requête (calculé côté service en comparant `session.id` avec `ctx.sessionId`). `false` pour toutes les autres. Le frontend l’utilise pour distinguer « cette session » et désactiver le bouton de révocation.; type: boolean
  */
 export type SessionResponseDto = S['SessionResponseDto'];
@@ -540,6 +541,32 @@ export type UssdWebhookResponseBody = S['UssdWebhookResponseBody'];
 // ─────────────────────────────────────────────────────────────
 /**
  * Propriétés :
+ * - `authorityId` (obligatoire) : UUID actif de l’administration dans le référentiel.; format: uuid; type: string
+ * - `centreId` (facultative) : UUID du centre appartenant à cette administration.; format: uuid; type: string; nullable
+ * - `isPrimary` (facultative) : Désigne l’administration principale de l’organisation. Une seule peut l’être.; type: boolean
+ * - `registeredAt` (facultative) : Date d’affiliation administrative.; format: date; type: string; nullable
+ * - `identifiers` (facultative) : Identifiants à créer atomiquement sous ce rattachement, par schéma.; type: array
+ * - `regimes` (facultative) : Régimes et périodes à déclarer atomiquement sous ce rattachement.; type: array
+ */
+export type CreateOrganizationAuthorityRequest = S['CreateOrganizationAuthorityRequest'];
+/**
+ * Propriétés :
+ * - `number` (obligatoire) : type: string
+ * - `label` (obligatoire) : type: string
+ * - `kind` (obligatoire) : type: string; values: asset, liability, equity, income, expense, other
+ * - `parentId` (obligatoire) : format: uuid; type: string
+ * - `isPostable` (facultative) : type: boolean
+ */
+export type CreateOrganizationLedgerAccountRequest = S['CreateOrganizationLedgerAccountRequest'];
+/**
+ * Propriétés :
+ * - `regimeId` (obligatoire) : Identifiant d’un régime actif global ou applicable au pays de l’organisation.; format: uuid; type: string
+ * - `validDuring` (obligatoire) : Période de rattachement `[from, to)`. `to` est exclusive; null ouvre la période sans borne supérieure.; type: object
+ */
+export type CreateOrganizationRegimeAssignmentRequest =
+  S['CreateOrganizationRegimeAssignmentRequest'];
+/**
+ * Propriétés :
  * - `kind` (obligatoire) : Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**; type: string; values: individual, legal_entity
  * - `legalName` (obligatoire) : Dénomination légale (2–250 chars). Pour `kind=individual`, c'est le nom de la personne.; type: string
  * - `tradeName` (facultative) : Nom commercial. `null` si non renseigné.; type: string; nullable
@@ -563,6 +590,7 @@ export type UssdWebhookResponseBody = S['UssdWebhookResponseBody'];
  * - `requireDeclarationReview` (facultative) : Exiger une validation par une seconde personne avant l’envoi des déclarations.; type: boolean
  * - `taxAuthorityId` (facultative) : UUID de l’administration fiscale compétente pour le pays choisi.; format: uuid; type: string; nullable
  * - `taxCentreId` (facultative) : UUID du centre fiscal actif rattaché à `taxAuthorityId`. Ne peut être renseigné que si une administration est sélectionnée.; format: uuid; type: string; nullable
+ * - `authorities` (facultative) : Administrations, centres facultatifs, identifiants par schéma et régimes déclarés à créer avec l’organisation. Une seule administration doit être principale. Les anciennes propriétés taxAuthorityId et taxCentreId restent acceptées pour compatibilité.; type: array
  * - `baseCurrency` (obligatoire) : Devise de référence (ISO 4217). **Immuable après création.** Au lancement, seule `XAF` est active (D-019).; type: string
  * - `createDefaultFiscalYear` (facultative) : Créer un exercice fiscal pour l'année courante (défaut `true`). Passer `false` pour un bootstrap sans exercice (migration, setup manuel via l'UI).; type: boolean
  */
@@ -630,6 +658,7 @@ export type MarketplacePublicationStateDto = S['MarketplacePublicationStateDto']
  * - `closedReason` (facultative) : Motif de la fermeture (3–500 chars). `null` si active.; type: string; nullable
  * - `taxAuthorityId` (facultative) : UUID de l'administration fiscale compétente (DGI, etc.).; format: uuid; type: string; nullable
  * - `taxCentreId` (facultative) : UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si `taxAuthorityId` l'est aussi.; format: uuid; type: string; nullable
+ * - `authorities` (obligatoire) : Rattachements administratifs de l’organisation. Une liste non vide doit contenir exactement une administration principale.; type: array
  * - `fiscalYearStartMonth` (obligatoire) : Mois de début de l'exercice fiscal (1 = janvier, 12 = décembre).; type: number
  * - `accountPlanId` (facultative) : UUID du plan comptable de l'organisation. `null` tant qu'aucun plan validé n'a été assigné.; format: uuid; type: string; nullable
  * - `rowVersion` (obligatoire) : Version de la ligne, incrémentée à chaque modification (trigger DB). Utilisable côté frontend pour détecter une édition concurrente.; type: number
@@ -735,6 +764,14 @@ export type ThemeRequest = S['ThemeRequest'];
 export type UnpublishMarketplaceRequest = S['UnpublishMarketplaceRequest'];
 /**
  * Propriétés :
+ * - `centreId` (facultative) : Nouveau centre local, ou null pour retirer le centre.; format: uuid; type: string; nullable
+ * - `isPrimary` (facultative) : Nouvelle valeur de l’indicateur principal.; type: boolean
+ * - `status` (facultative) : État du rattachement. `deregistered` conserve les identifiants et régimes historiques.; type: string; values: active, suspended, deregistered
+ * - `registeredAt` (facultative) : Date d’affiliation, ou null si elle est inconnue.; format: date; type: string; nullable
+ */
+export type UpdateOrganizationAuthorityRequest = S['UpdateOrganizationAuthorityRequest'];
+/**
+ * Propriétés :
  * - `slug` (facultative) : Slug URL-safe unique. `null` interdit si `isMarketplacePublic = true`. Conflit d'unicité → 409.; type: string; nullable
  * - `logoUrl` (facultative) : URL publique Supabase Storage du logo (HTTPS hors développement local). `null` pour effacer.; format: uri; type: string; nullable
  * - `coverUrl` (facultative) : URL publique Supabase Storage de l'image de couverture (HTTPS hors développement local). `null` pour effacer.; format: uri; type: string; nullable
@@ -777,6 +814,8 @@ export type CreateIdentifierRequest = S['CreateIdentifierRequest'];
  * Propriétés :
  * - `code` (obligatoire) : Code technique (snake_case, unique global).; type: string
  * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2. `null` pour un schéma global.; type: string; nullable
+ * - `authorityId` (facultative) : Administration fiscale associée au schéma, si applicable.; format: uuid; type: string; nullable
+ * - `logoUrl` (facultative) : URL HTTPS du logo propre au schéma.; format: uri; type: string; nullable
  * - `kind` (obligatoire) : type: string; values: tax_id, company_registry, national_id, social_security, other
  * - `label` (obligatoire) : type: string
  * - `exampleValue` (facultative) : Exemple fictif de valeur pour illustrer le format attendu. Ne pas utiliser de donnée personnelle réelle.; type: string; nullable
@@ -829,6 +868,8 @@ export type UpdateIdentifierRequest = S['UpdateIdentifierRequest'];
 /**
  * Propriétés :
  * - `kind` (facultative) : type: string; values: tax_id, company_registry, national_id, social_security, other
+ * - `authorityId` (facultative) : format: uuid; type: string; nullable
+ * - `logoUrl` (facultative) : format: uri; type: string; nullable
  * - `label` (facultative) : type: string
  * - `exampleValue` (facultative) : Exemple fictif de valeur pour illustrer le format attendu. Ne pas utiliser de donnée personnelle réelle.; type: string; nullable
  * - `formatRegex` (facultative) : Regex de validation. Si fourni (non null), `formatConfirmed` DOIT être `true` dans le même update.; type: string; nullable
@@ -1359,8 +1400,20 @@ export type ConvertAmountResponse = S['ConvertAmountResponse'];
 export type ExchangeRateResponse = S['ExchangeRateResponse'];
 /**
  * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `code` (obligatoire) : type: string
+ * - `name` (obligatoire) : type: string
+ * - `countryCode` (obligatoire) : type: string
+ * - `logoUrl` (facultative) : format: uri; type: string; nullable
+ */
+export type IdentifierSchemeAuthorityResponse = S['IdentifierSchemeAuthorityResponse'];
+/**
+ * Propriétés :
  * - `code` (obligatoire) : Code technique (unique global, snake_case).; type: string
- * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2. `null` pour un schéma global (applicable à tous les pays, ex. `iban`).; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2. `null` pour un schéma global (applicable à tous les pays, ex. `iban`).; type: string; nullable
+ * - `authorityId` (obligatoire) : Administration fiscale associée au schéma, si applicable.; format: uuid; type: string; nullable
+ * - `logoUrl` (obligatoire) : Logo propre au schéma, affiché avant celui de son administration.; format: uri; type: string; nullable
+ * - `authority` (obligatoire) : Administration fiscale résolue avec son logo de repli.; type: object; nullable
  * - `kind` (obligatoire) : Type d’identifiant. `tax_id` = identifiant fiscal (NIU), `company_registry` = registre du commerce (RCCM), `national_id` = pièce d’identité nationale (CNI), `social_security` = sécurité sociale, `other` = autre.; type: string; values: tax_id, company_registry, national_id, social_security, other
  * - `label` (obligatoire) : Libellé affiché.; type: string
  * - `exampleValue` (obligatoire) : Exemple fictif de valeur pour illustrer le format attendu. Ne pas utiliser de donnée personnelle réelle.; type: string; nullable
@@ -1383,8 +1436,210 @@ export type ListExchangeRatesResponseDto = S['ListExchangeRatesResponseDto'];
 export type ListIdentifierSchemesResponseDto = S['ListIdentifierSchemesResponseDto'];
 
 // ─────────────────────────────────────────────────────────────
+// TAX — référentiels, règles, obligations et calculs
+// ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `obligationId` (obligatoire) : Obligation appartenant à l’organisation active; sa période, sa règle et sa devise sont résolues par le serveur.; format: uuid; type: string
+ * - `inputs` (obligatoire) : Valeurs numériques nommées requises par la formule publiée. Les montants transmis sous forme de chaîne conservent leur précision décimale.; type: object
+ * - `accountingEntryIds` (facultative) : UUID d’écritures validées, de la même organisation et période, conservées comme pièces justificatives.; type: array
+ * - `supersedesId` (facultative) : Calcul antérieur remplacé; il doit appartenir à la même organisation et à la même obligation.; format: uuid; type: object; nullable
+ */
+export type CalculateTaxRequest = S['CalculateTaxRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code technique unique et stable. Une fois créé, il ne peut plus être modifié.; type: string
+ * - `label` (obligatoire) : Libellé affiché aux organisations.; type: string
+ * - `description` (facultative) : Description fonctionnelle facultative.; type: string; nullable
+ * - `frequency` (obligatoire) : Périodicité déclarative du type.; type: string; values: monthly, quarterly, annual, one_off
+ * - `countryCode` (facultative) : Pays ISO alpha-2; null définit un type supranational. Une administration impose un pays.; type: string; nullable
+ * - `authorityId` (facultative) : Administration compétente, nécessairement dans le pays choisi.; format: uuid; type: string; nullable
+ * - `logoUrl` (facultative) : URL HTTPS du logo propre au type d’obligation.; format: uri; type: string; nullable
+ * - `sourceReference` (facultative) : Citation légale ou administrative documentaire; sa présence ne vaut pas validation juridique.; type: string; nullable
+ * - `sourceUrl` (facultative) : URL HTTPS vers la source officielle.; format: uri; type: string; nullable
+ * - `isActive` (facultative) : Active le type pour les lectures organisationnelles.; type: boolean
+ */
+export type CreateTaxObligationTypeRequest = S['CreateTaxObligationTypeRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code technique unique, en minuscules; il est immuable après création.; type: string
+ * - `label` (obligatoire) : Libellé descriptif du régime, sans valeur normative implicite.; type: string
+ * - `description` (facultative) : Description facultative. Les règles juridiques restent documentées dans leurs jeux de règles.; type: string; nullable
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2; null ou absent pour un régime global.; type: string; nullable
+ * - `authorityKind` (facultative) : Type d’administration auquel le régime s’applique.; type: string; values: tax, customs, social_security, treasury, other
+ * - `isActive` (facultative) : Activation initiale. Un régime inactif reste consultable par la plateforme mais ne peut pas être affecté.; type: boolean
+ */
+export type CreateTaxRegimeRequest = S['CreateTaxRegimeRequest'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Écritures justificatives de la page courante.; type: array
+ * - `nextCursor` (facultative) : UUID de la dernière source de cette page, utilisable comme cursor; null si la page est terminale.; type: object; nullable
+ */
+export type ListTaxCalculationEntriesResponseDto = S['ListTaxCalculationEntriesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (facultative) : type: object; nullable
+ */
+export type ListTaxCalculationsResponseDto = S['ListTaxCalculationsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Types correspondant aux filtres, dans l’ordre du plus récent.; type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque de la page suivante.; type: string; nullable
+ */
+export type ListTaxObligationTypesResponseDto = S['ListTaxObligationTypesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Régimes correspondant aux filtres, triés du plus récent.; type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque à fournir pour obtenir la page suivante, ou null en fin de liste.; type: string; nullable
+ */
+export type ListTaxRegimesResponseDto = S['ListTaxRegimesResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant immuable de l’obligation.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : Organisation propriétaire; exposée dans la vue plateforme.; format: uuid; type: string
+ * - `obligationTypeId` (obligatoire) : Type d’obligation référencé.; format: uuid; type: string
+ * - `obligationCode` (obligatoire) : Code stable du type d’obligation.; type: string
+ * - `obligationLabel` (obligatoire) : Libellé du type d’obligation.; type: string
+ * - `frequency` (obligatoire) : type: string; values: monthly, quarterly, annual, one_off
+ * - `periodStart` (obligatoire) : Premier jour inclus de la période.; format: date; type: string
+ * - `periodEnd` (obligatoire) : Dernier jour inclus de la période.; format: date; type: string
+ * - `dueDate` (obligatoire) : Échéance déterminée par la règle publiée.; format: date; type: string
+ * - `status` (obligatoire) : type: string; values: open, completed, waived
+ * - `generatedAt` (obligatoire) : Instant de génération UTC.; format: date-time; type: string
+ * - `completedAt` (facultative) : format: date-time; type: object; nullable
+ * - `waivedReason` (facultative) : Motif de dispense, uniquement si le statut est waived.; type: object; nullable
+ * - `declarationCaseId` (facultative) : format: uuid; type: object; nullable
+ * - `declarationReference` (facultative) : type: object; nullable
+ * - `declarationStatus` (facultative) : type: object; nullable
+ * - `daysUntilDue` (obligatoire) : Nombre de jours entre aujourd’hui et l’échéance; peut être négatif.; type: number
+ * - `isOverdue` (obligatoire) : Vrai si l’obligation ouverte est échue et non déclarée.; type: boolean
+ */
+export type OrganizationObligationResponse = S['OrganizationObligationResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant immuable de l’affectation.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : Organisation propriétaire, déterminée par le contexte de session.; format: uuid; type: string
+ * - `regime` (obligatoire) : Référence du régime choisi pour la période.
+ * - `validDuring` (obligatoire) : Période `[from, to)`; `from` est inclusif et `to` exclusif. `to: null` signifie sans borne supérieure.; type: object
+ * - `source` (obligatoire) : Origine enregistrée. Les clients organisationnels ne peuvent créer que `declared_by_user`.; type: string; values: declared_by_user, determined_by_rules, official_confirmation
+ * - `assignedBy` (obligatoire) : Utilisateur ayant soumis la déclaration; null pour les données importées sans acteur.; format: uuid; type: string; nullable
+ * - `createdAt` (obligatoire) : Date et heure de création de l’affectation.; format: date-time; type: string
+ */
+export type OrganizationRegimeAssignmentResponse = S['OrganizationRegimeAssignmentResponse'];
+/**
+ * Propriétés :
+ * - `calculationId` (obligatoire) : Calcul fiscal propriétaire de cette preuve comptable.; format: uuid; type: string
+ * - `accountingEntryId` (obligatoire) : Écriture comptable validée qui a été utilisée comme justificatif.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : Organisation propriétaire, identique à celle du calcul et de l’écriture.; format: uuid; type: string
+ * - `amountUsed` (obligatoire) : Montant de référence de l’écriture comptable conservé pour ce calcul, en devise de base et avec sa précision décimale.; type: string
+ */
+export type TaxCalculationEntryResponse = S['TaxCalculationEntryResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant immuable du calcul.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : Organisation propriétaire, déterminée par les gardes tenant.; format: uuid; type: string
+ * - `obligationId` (obligatoire) : Obligation fiscale dont ce calcul constitue un instantané.; format: uuid; type: string
+ * - `ruleId` (obligatoire) : Règle fiscale exacte référencée par l’obligation calculée.; format: uuid; type: string
+ * - `periodStart` (obligatoire) : Premier jour inclus de la période de l’obligation.; format: date; type: string
+ * - `periodEnd` (obligatoire) : Dernier jour inclus de la période de l’obligation.; format: date; type: string
+ * - `inputs` (obligatoire) : Entrées numériques fournies pour l’évaluation et conservées sans modification. Les clés correspondent aux variables de la formule publiée.; type: object
+ * - `resultAmount` (obligatoire) : Montant proposé par tax-engine, arrondi à deux décimales et conservé dans la devise de base de l’organisation.; type: string
+ * - `currency` (obligatoire) : Devise de base de l’organisation.; type: string
+ * - `explanation` (obligatoire) : Étapes explicatives déterministes retournées par tax-engine; chaque objet expose les libellés et valeurs de calcul correspondants.; type: array
+ * - `isOfficial` (obligatoire) : Valeur calculée par la base; vrai uniquement si la règle était publiée, non démonstrative et valide à la fin de période.; type: boolean
+ * - `isDemonstration` (obligatoire) : Valeur calculée par la base à partir du jeu de règles; un calcul démonstratif ne devient jamais officiel.; type: boolean
+ * - `calculatedBy` (obligatoire) : Utilisateur authentifié qui a déclenché ce calcul.; format: uuid; type: string
+ * - `calculatedAt` (obligatoire) : Date et heure UTC auxquelles le résultat a été enregistré.; format: date-time; type: string
+ * - `supersedesId` (facultative) : Calcul antérieur de la même obligation remplacé par cet instantané, le cas échéant.; format: uuid; type: object; nullable
+ */
+export type TaxCalculationResponse = S['TaxCalculationResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant de l’administration fiscale.; format: uuid; type: string
+ * - `code` (obligatoire) : Code technique stable de l’administration.; type: string
+ * - `name` (obligatoire) : Nom public de l’administration.; type: string
+ * - `kind` (obligatoire) : Nature administrative normalisée.; type: string; values: tax, customs, social_security, treasury, other
+ * - `countryCode` (obligatoire) : Pays associé à l’administration.; type: string
+ * - `logoUrl` (obligatoire) : URL du logo, si elle est renseignée.; format: uri; type: string; nullable
+ * - `websiteUrl` (obligatoire) : Site officiel de l’administration, si disponible.; format: uri; type: string; nullable
+ */
+export type TaxObligationTypeAuthorityDto = S['TaxObligationTypeAuthorityDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant immuable du type.; format: uuid; type: string
+ * - `code` (obligatoire) : Code métier stable, unique et non modifiable.; type: string
+ * - `label` (obligatoire) : Libellé destiné aux utilisateurs.; type: string
+ * - `description` (obligatoire) : Description fonctionnelle, absente si non documentée.; type: string; nullable
+ * - `frequency` (obligatoire) : Périodicité déclarative du type.; type: string; values: monthly, quarterly, annual, one_off
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2; null signifie supranational.; type: string; nullable
+ * - `authority` (obligatoire) : Administration compétente du même pays, si associée.; type: object; nullable
+ * - `logoUrl` (obligatoire) : URL HTTPS du logo propre au type, si elle est renseignée.; format: uri; type: string; nullable
+ * - `sourceReference` (obligatoire) : Référence légale ou administrative documentée, si elle a été fournie; sa présence ne vaut pas validation juridique.; type: string; nullable
+ * - `sourceUrl` (obligatoire) : Lien HTTPS vers la source officielle, si disponible.; format: uri; type: string; nullable
+ * - `isActive` (obligatoire) : Si false, le type n’est plus proposé aux organisations.; type: boolean
+ * - `createdAt` (obligatoire) : Date de création au format ISO 8601.; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Date de dernière modification au format ISO 8601.; format: date-time; type: string
+ */
+export type TaxObligationTypeResponse = S['TaxObligationTypeResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant immuable du régime fiscal.; format: uuid; type: string
+ * - `code` (obligatoire) : Code métier unique et immuable du régime.; type: string
+ * - `label` (obligatoire) : Libellé administratif du régime.; type: string
+ * - `description` (obligatoire) : Description non normative; les conditions fiscales vérifiées restent dans les jeux de règles.; type: string; nullable
+ * - `countryCode` (obligatoire) : Pays ISO associé; null signifie que le référentiel est global ou supranational.; type: string; nullable
+ * - `authorityKind` (obligatoire) : Type d’administration auquel ce régime est applicable.; type: string; values: tax, customs, social_security, treasury, other
+ * - `isActive` (obligatoire) : Indique si le régime est proposé pour les nouvelles affectations.; type: boolean
+ * - `createdAt` (obligatoire) : Horodatage de création au format ISO 8601.; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Horodatage de la dernière modification au format ISO 8601.; format: date-time; type: string
+ */
+export type TaxRegimeResponse = S['TaxRegimeResponse'];
+/**
+ * Propriétés :
+ * - `label` (facultative) : Nouveau libellé affiché aux organisations.; type: string
+ * - `description` (facultative) : Nouvelle description; null efface la description actuelle.; type: string; nullable
+ * - `frequency` (facultative) : Nouvelle périodicité déclarative.; type: string; values: monthly, quarterly, annual, one_off
+ * - `countryCode` (facultative) : Nouveau pays ISO alpha-2; null signifie supranational et nécessite de retirer l’administration associée.; type: string; nullable
+ * - `authorityId` (facultative) : Nouvelle administration; null retire l’association actuelle.; format: uuid; type: string; nullable
+ * - `logoUrl` (facultative) : Nouvelle URL HTTPS du logo; null retire le logo propre au type.; format: uri; type: string; nullable
+ * - `sourceReference` (facultative) : Nouvelle citation légale ou administrative documentaire; sa présence ne vaut pas validation juridique.; type: string; nullable
+ * - `sourceUrl` (facultative) : Nouvelle URL HTTPS; null efface la référence web.; format: uri; type: string; nullable
+ * - `isActive` (facultative) : Désactive ou réactive le type sans supprimer son historique.; type: boolean
+ */
+export type UpdateTaxObligationTypeRequest = S['UpdateTaxObligationTypeRequest'];
+/**
+ * Propriétés :
+ * - `label` (facultative) : Nouveau libellé; le code stable ne peut pas être modifié.; type: string
+ * - `description` (facultative) : Nouvelle description; null efface la description existante.; type: string; nullable
+ * - `isActive` (facultative) : Désactive ou réactive la proposition du régime sans supprimer les affectations historiques.; type: boolean
+ */
+export type UpdateTaxRegimeRequest = S['UpdateTaxRegimeRequest'];
+
+// ─────────────────────────────────────────────────────────────
 // ACCOUNTING — catégories, écritures, périodes, tiers
 // ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `categoryId` (obligatoire) : Identifiant de la catégorie comptable.; format: uuid; type: string
+ * - `categoryCode` (obligatoire) : Code de référence de la catégorie.; type: string
+ * - `categoryLabel` (obligatoire) : Libellé de la catégorie comptable.; type: string
+ * - `kind` (obligatoire) : Nature de l’écriture de trésorerie associée.; type: string; values: income, expense
+ * - `isSystem` (obligatoire) : Vrai pour une catégorie système partagée; faux pour une catégorie locale.; type: boolean
+ * - `isActive` (obligatoire) : Indique si la catégorie peut être utilisée actuellement.; type: boolean
+ * - `description` (obligatoire) : Description facultative de la catégorie, sinon null.; type: string; nullable
+ * - `defaultAccountNumber` (obligatoire) : Numéro recommandé par le référentiel; ne garantit pas qu’un mapping existe.; type: string; nullable
+ * - `counterpartyAccountNumber` (obligatoire) : Numéro de contrepartie recommandé par le référentiel, à titre informatif.; type: string; nullable
+ * - `accountClass` (obligatoire) : Classe comptable de référence, ou null si non définie.; type: number; nullable
+ * - `ledgerKind` (obligatoire) : Nature/type de compte recommandé, ou null si non défini.; type: string; nullable
+ * - `ledgerAccountId` (obligatoire) : Compte actuellement associé pour cette organisation; null si non configuré.; format: uuid; type: string; nullable
+ * - `ledgerAccountNumber` (obligatoire) : Numéro du compte lié; null si aucune correspondance.; type: string; nullable
+ * - `ledgerAccountLabel` (obligatoire) : Libellé du compte lié; null si aucune correspondance.; type: string; nullable
+ * - `ledgerAccountKind` (obligatoire) : Type du compte lié; null si aucune correspondance.; type: string; nullable
+ * - `ledgerAccountOrganizationId` (obligatoire) : Organisation propriétaire du compte, ou null pour un compte global.; format: uuid; type: string; nullable
+ * - `ledgerAccountIsActive` (obligatoire) : Activité du compte lié; null en l’absence de correspondance.; type: boolean; nullable
+ */
+export type AccountingCategoryAccountResponse = S['AccountingCategoryAccountResponse'];
 /**
  * Propriétés :
  * - `id` (obligatoire) : UUID de la catégorie.; format: uuid; type: string
@@ -1394,6 +1649,11 @@ export type ListIdentifierSchemesResponseDto = S['ListIdentifierSchemesResponseD
  * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense). **Immuable après création.**; type: string; values: income, expense
  * - `code` (obligatoire) : Code technique stable (snake_case). **Immuable après création.** Unique par couple `(kind, code)` dans sa portée.; type: string
  * - `label` (obligatoire) : Libellé affiché (1–120 caractères).; type: string
+ * - `defaultAccountNumber` (obligatoire) : Numéro du compte d’imputation par défaut. Null si non configuré.; type: string; nullable
+ * - `accountClass` (obligatoire) : Classe comptable du compte par défaut, de 1 à 8. Null si non configurée.; type: number; nullable
+ * - `description` (obligatoire) : Description métier de la catégorie, ou null.; type: string; nullable
+ * - `counterpartyAccountNumber` (obligatoire) : Numéro du compte de contrepartie, ou null.; type: string; nullable
+ * - `ledgerKind` (obligatoire) : Type de compte du grand livre associé, ou null.; type: string; nullable; values: asset, liability, equity, income, expense, other
  * - `isActive` (obligatoire) : Catégorie active — sélectionnable dans le formulaire d’écriture. Une catégorie désactivée reste lisible (écritures historiques).; type: boolean
  * - `createdAt` (obligatoire) : Date et heure de création (UTC).; format: date-time; type: string
  */
@@ -1491,6 +1751,11 @@ export type CorrectAccountingEntryRequest = S['CorrectAccountingEntryRequest'];
  * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense).; type: string; values: income, expense
  * - `code` (obligatoire) : Code technique (snake_case, unique pour cette nature dans sa portée).; type: string
  * - `label` (obligatoire) : Libellé affiché (1–120 caractères).; type: string
+ * - `defaultAccountNumber` (facultative) : Numéro du compte d’imputation par défaut. Doit être fourni avec accountClass et commencer par sa classe. Null pour le retirer.; type: string; nullable
+ * - `accountClass` (facultative) : Classe comptable du compte par défaut (1–8); elle doit correspondre au premier chiffre du numéro fourni. Null pour la retirer avec le numéro.; type: number; nullable
+ * - `description` (facultative) : Description métier de la catégorie. Null pour la retirer.; type: string; nullable
+ * - `counterpartyAccountNumber` (facultative) : Numéro du compte de contrepartie. Null pour le retirer.; type: string; nullable
+ * - `ledgerKind` (facultative) : Type de compte du grand livre associé. Null pour le retirer.; type: string; nullable; values: asset, liability, equity, income, expense, other
  * - `isActive` (facultative) : Catégorie active dès la création (défaut : `true`). Une catégorie inactive n’est pas proposée dans le formulaire d’écriture.; type: boolean
  */
 export type CreateAccountingCategoryRequest = S['CreateAccountingCategoryRequest'];
@@ -1542,6 +1807,13 @@ export type DocumentSequencePeekResponse = S['DocumentSequencePeekResponse'];
 export type ListAccountingCategoriesResponseDto = S['ListAccountingCategoriesResponseDto'];
 /**
  * Propriétés :
+ * - `items` (obligatoire) : Catégories système ou locales visibles et leur mapping éventuel.; type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque de continuation, ou null lorsque la dernière page est atteinte.; type: string; nullable
+ */
+export type ListAccountingCategoryAccountsResponseDto =
+  S['ListAccountingCategoryAccountsResponseDto'];
+/**
+ * Propriétés :
  * - `items` (obligatoire) : Liste des écritures de la page courante.; type: array
  * - `nextCursor` (facultative) : Curseur opaque base64url pour la page suivante. `null` si dernière page. Encodage interne : `{d: "YYYY-MM-DD", i: uuid}` (clé composite `entryDate` + `id`).; type: string; nullable
  */
@@ -1561,6 +1833,11 @@ export type ListBusinessPartiesResponseDto = S['ListBusinessPartiesResponseDto']
 /**
  * Propriétés :
  * - `label` (facultative) : Nouveau libellé (1–120 caractères).; type: string
+ * - `defaultAccountNumber` (facultative) : Numéro du compte d’imputation par défaut. Doit être fourni avec accountClass et commencer par sa classe. Null pour le retirer avec la classe.; type: string; nullable
+ * - `accountClass` (facultative) : Classe comptable du compte par défaut (1–8); elle doit correspondre au premier chiffre du numéro fourni. Null pour la retirer avec le numéro.; type: number; nullable
+ * - `description` (facultative) : Description métier de la catégorie. Null pour la retirer.; type: string; nullable
+ * - `counterpartyAccountNumber` (facultative) : Numéro du compte de contrepartie. Null pour le retirer.; type: string; nullable
+ * - `ledgerKind` (facultative) : Type de compte du grand livre associé. Null pour le retirer.; type: string; nullable; values: asset, liability, equity, income, expense, other
  * - `isActive` (facultative) : Activer/désactiver la catégorie. Utiliser `false` pour « retirer » la catégorie d’usage sans la supprimer (soft-disable).; type: boolean
  */
 export type UpdateAccountingCategoryRequest = S['UpdateAccountingCategoryRequest'];
@@ -1583,6 +1860,196 @@ export type UpdateAccountingCategoryRequest = S['UpdateAccountingCategoryRequest
 export type UpdateBusinessPartyRequest = S['UpdateBusinessPartyRequest'];
 
 // ─────────────────────────────────────────────────────────────
+// TREASURY — comptes, mouvements et imports de relevés
+// ─────────────────────────────────────────────────────────────
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID primaire du mouvement.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire.; format: uuid; type: string
+ * - `financialAccountId` (obligatoire) : UUID du compte financier associé.; format: uuid; type: string
+ * - `occurredOn` (obligatoire) : Date effective au format ISO-8601.; format: date; type: string
+ * - `amount` (obligatoire) : Montant signé exact; recette positive, dépense négative.; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217 du mouvement.; type: string
+ * - `description` (obligatoire) : Libellé métier du mouvement.; type: string
+ * - `externalId` (obligatoire) : Référence externe, ou null si absente.; type: string; nullable
+ * - `source` (obligatoire) : Origine persistée du mouvement.; type: string; values: manual, import, api, provider
+ * - `matchStatus` (obligatoire) : État courant du rapprochement.; type: string; values: unmatched, matched, ignored
+ * - `accountingEntryId` (obligatoire) : UUID de l’écriture liée, null hors statut matched.; format: uuid; type: string; nullable
+ * - `importBatchId` (obligatoire) : UUID du lot source, null hors import.; format: uuid; type: string; nullable
+ * - `createdAt` (obligatoire) : Horodatage ISO de création.; format: date-time; type: string
+ */
+export type AccountTransactionResponseDto = S['AccountTransactionResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Mouvements inclus dans la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur de continuation, ou null si la page est terminale.; type: string; nullable
+ */
+export type AccountTransactionsPageResponseDto = S['AccountTransactionsPageResponseDto'];
+/**
+ * Propriétés :
+ * - `batch` (obligatoire) : Lot après transition vers son état appliqué.
+ * - `createdTransactions` (obligatoire) : Nombre de mouvements créés dans la transaction.; type: number
+ */
+export type AppliedImportResponseDto = S['AppliedImportResponseDto'];
+/**
+ * Propriétés :
+ * - `acceptedRowIds` (obligatoire) : IDs bigint des propositions à appliquer. Les doublons sont refusés.; type: array
+ */
+export type ApplyImportBodyDto = S['ApplyImportBodyDto'];
+/**
+ * Propriétés :
+ * - `financialAccountId` (obligatoire) : Compte de trésorerie ouvert auquel rattacher le mouvement.; format: uuid; type: string
+ * - `occurredOn` (obligatoire) : Date effective du mouvement au format ISO-8601.; format: date; type: string
+ * - `amount` (obligatoire) : Montant NUMERIC(18,2) exact et non nul; positif = recette, négatif = dépense.; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217 identique à celui du compte.; type: string
+ * - `description` (obligatoire) : Libellé métier non vide, nettoyé des espaces périphériques.; type: string
+ * - `externalId` (facultative) : Identifiant externe stable, ou null si non applicable.; type: string; nullable
+ */
+export type CreateAccountTransactionBodyDto = S['CreateAccountTransactionBodyDto'];
+/**
+ * Propriétés :
+ * - `kind` (obligatoire) : Nature du compte de trésorerie.; type: string; values: cash, bank, mobile_money, other
+ * - `name` (obligatoire) : Nom non vide affiché aux utilisateurs.; type: string
+ * - `currency` (obligatoire) : Code de devise ISO 4217 en majuscules.; type: string
+ * - `providerLabel` (facultative) : Nom facultatif de la banque ou du fournisseur.; type: string; nullable
+ * - `maskedReference` (facultative) : Référence déjà masquée; ne jamais envoyer un numéro complet.; type: string; nullable
+ * - `openingBalance` (facultative) : Montant NUMERIC(18,2) exact; vaut zéro par défaut.; type: string
+ * - `openingDate` (facultative) : Date ISO d’ouverture; la date courante est utilisée par défaut.; format: date; type: string
+ * - `ledgerAccountId` (facultative) : Compte du grand livre associé, ou null si non configuré.; format: uuid; type: string; nullable
+ */
+export type CreateFinancialAccountBodyDto = S['CreateFinancialAccountBodyDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID primaire du compte.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire.; format: uuid; type: string
+ * - `kind` (obligatoire) : Nature du compte financier.; type: string; values: cash, bank, mobile_money, other
+ * - `name` (obligatoire) : Nom affiché du compte.; type: string
+ * - `currency` (obligatoire) : Code devise ISO 4217.; type: string
+ * - `providerLabel` (obligatoire) : Banque ou fournisseur, ou null si absent.; type: string; nullable
+ * - `maskedReference` (obligatoire) : Référence masquée, ou null si non configurée.; type: string; nullable
+ * - `openingBalance` (obligatoire) : Solde d’ouverture exact en chaîne décimale.; type: string
+ * - `openingDate` (obligatoire) : Date d’ouverture au format ISO-8601.; format: date; type: string
+ * - `ledgerAccountId` (obligatoire) : Compte du grand livre associé, ou null.; format: uuid; type: string; nullable
+ * - `createdAt` (obligatoire) : Horodatage ISO de création.; format: date-time; type: string
+ * - `closedAt` (obligatoire) : Horodatage ISO de clôture, ou null si le compte est ouvert.; format: date-time; type: string; nullable
+ * - `balance` (obligatoire) : Solde courant exact, incluant les mouvements persistés.; type: string
+ * - `unmatchedTransactions` (obligatoire) : Nombre de mouvements non rapprochés.; type: string
+ */
+export type FinancialAccountResponseDto = S['FinancialAccountResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Comptes inclus dans la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur de continuation, ou null si la page est terminale.; type: string; nullable
+ */
+export type FinancialAccountsPageResponseDto = S['FinancialAccountsPageResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Lots inclus dans la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur de continuation, ou null si la page est terminale.; type: string; nullable
+ */
+export type ImportBatchesPageResponseDto = S['ImportBatchesPageResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID primaire du lot.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire.; format: uuid; type: string
+ * - `kind` (obligatoire) : Nature du traitement ayant créé le lot.; type: string; values: bank_statement, accounting_entries, parties, invoices
+ * - `sourceDocumentId` (obligatoire) : UUID du document source, ou null s’il n’est pas conservé.; format: uuid; type: string; nullable
+ * - `financialAccountId` (obligatoire) : UUID du compte source, ou null hors relevé bancaire.; format: uuid; type: string; nullable
+ * - `status` (obligatoire) : État courant du cycle d’import.; type: string; values: uploaded, validated, applied, failed, cancelled
+ * - `totalRows` (obligatoire) : Nombre total de propositions dans le lot.; type: number
+ * - `acceptedRows` (obligatoire) : Nombre de propositions actuellement acceptées.; type: number
+ * - `rejectedRows` (obligatoire) : Nombre de propositions rejetées.; type: number
+ * - `duplicateRows` (obligatoire) : Nombre de propositions reconnues comme doublons.; type: number
+ * - `errorSummary` (obligatoire) : Résumé des avertissements d’import, ou null.; type: string; nullable
+ * - `createdBy` (obligatoire) : UUID de l’utilisateur créateur.; format: uuid; type: string
+ * - `createdAt` (obligatoire) : Horodatage ISO de création.; format: date-time; type: string
+ * - `appliedAt` (obligatoire) : Horodatage ISO d’application, ou null avant application.; format: date-time; type: string; nullable
+ * - `appliedBy` (obligatoire) : UUID de l’utilisateur ayant appliqué le lot, ou null.; format: uuid; type: string; nullable
+ */
+export type ImportBatchResponseDto = S['ImportBatchResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant bigint décimal sérialisé sans perte de précision.; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire.; format: uuid; type: string
+ * - `batchId` (obligatoire) : UUID du lot parent.; format: uuid; type: string
+ * - `rowNumber` (obligatoire) : Position de la ligne dans le relevé, à partir de 1.; type: number
+ * - `status` (obligatoire) : État de validation ou déduplication de la proposition.; type: string; values: accepted, rejected, duplicate
+ * - `fingerprint` (obligatoire) : Empreinte de déduplication, ou null si indisponible.; type: string; nullable
+ * - `raw` (obligatoire) : Valeurs normalisées de la ligne source, dépendantes du format.; type: object
+ * - `errorCode` (obligatoire) : Code d’erreur stable, ou null si la ligne est valide.; type: string; nullable
+ * - `errorDetail` (obligatoire) : Détail lisible de l’erreur, ou null.; type: string; nullable
+ * - `targetType` (obligatoire) : Type d’entité créée après application, ou null.; type: string; nullable
+ * - `targetId` (obligatoire) : Identifiant de l’entité cible, ou null avant application.; type: string; nullable
+ */
+export type ImportRowResponseDto = S['ImportRowResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Lignes incluses dans la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur de continuation, ou null si la page est terminale.; type: string; nullable
+ */
+export type ImportRowsPageResponseDto = S['ImportRowsPageResponseDto'];
+/**
+ * Propriétés :
+ * - `accountingEntryId` (obligatoire) : UUID de l’écriture comptable validée à lier au mouvement.; format: uuid; type: string
+ */
+export type MatchAccountTransactionBodyDto = S['MatchAccountTransactionBodyDto'];
+/**
+ * Propriétés :
+ * - `financialAccountId` (obligatoire) : Compte financier de destination, ouvert et appartenant au tenant.; format: uuid; type: string
+ * - `filename` (obligatoire) : Nom du fichier sans chemin local.; type: string
+ * - `mimeType` (obligatoire) : Type MIME exact correspondant au contenu téléversé.; type: string; values: text/csv, application/csv, application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+ * - `contentBase64` (obligatoire) : Fichier complet encodé en base64, limité à 14 000 000 caractères.; format: byte; type: string
+ * - `dateFormat` (facultative) : Ordre de date à utiliser si le relevé reste ambigu.; type: string; values: DMY, MDY, YMD
+ */
+export type ParseStatementImportBodyDto = S['ParseStatementImportBodyDto'];
+/**
+ * Propriétés :
+ * - `batch` (obligatoire) : Lot créé à l’état uploaded, sans mouvement appliqué.
+ * - `detectedFormat` (obligatoire) : Format reconnu par le parseur.; type: string; values: csv, xlsx, pdf
+ * - `proposalCount` (obligatoire) : Nombre de lignes proposées pour revue.; type: number
+ * - `warnings` (obligatoire) : Avertissements de parsing associés au lot.; type: array
+ */
+export type ParseStatementImportResponseDto = S['ParseStatementImportResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `entryNumber` (obligatoire) : type: string
+ * - `entryDate` (obligatoire) : format: date; type: string
+ * - `amount` (obligatoire) : type: string
+ * - `currency` (obligatoire) : type: string
+ * - `kind` (obligatoire) : type: string; values: income, expense
+ * - `score` (obligatoire) : type: number
+ * - `threshold` (obligatoire) : type: number
+ * - `eligible` (obligatoire) : type: boolean
+ * - `scoreBreakdown` (obligatoire)
+ * - `reasons` (obligatoire) : type: array
+ */
+export type ReconciliationCandidateResponseDto = S['ReconciliationCandidateResponseDto'];
+/**
+ * Propriétés :
+ * - `transactionId` (obligatoire) : format: uuid; type: string
+ * - `threshold` (obligatoire) : type: number
+ * - `candidates` (obligatoire) : type: array
+ */
+export type ReconciliationMatchResponseDto = S['ReconciliationMatchResponseDto'];
+/**
+ * Propriétés :
+ * - `amount` (obligatoire) : type: number
+ * - `date` (obligatoire) : type: number
+ * - `label` (obligatoire) : type: number
+ * - `direction` (obligatoire) : type: number
+ */
+export type ReconciliationScoreBreakdownDto = S['ReconciliationScoreBreakdownDto'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : Nouveau nom non vide du compte.; type: string
+ * - `providerLabel` (facultative) : Nouveau fournisseur, ou null pour effacer la valeur.; type: string; nullable
+ * - `maskedReference` (facultative) : Nouvelle référence masquée, ou null pour effacer la valeur.; type: string; nullable
+ * - `ledgerAccountId` (facultative) : Compte du grand livre, ou null pour retirer l’association.; format: uuid; type: string; nullable
+ */
+export type UpdateFinancialAccountBodyDto = S['UpdateFinancialAccountBodyDto'];
+
+// ─────────────────────────────────────────────────────────────
 // ACCESS CONTROL — permissions, rôles, rôles plateforme
 // ─────────────────────────────────────────────────────────────
 /**
@@ -1596,6 +2063,7 @@ export type CreatePermissionRequest = S['CreatePermissionRequest'];
  * Propriétés :
  * - `userId` (obligatoire) : UUID de l’utilisateur à qui le rôle plateforme est attribué. DOIT correspondre à un utilisateur existant (FK `users.id`).; format: uuid; type: string
  * - `roleId` (obligatoire) : UUID du rôle plateforme à attribuer. DOIT être un rôle avec `scope_kind = platform` (vérifié côté service). Un rôle org-scoped est refusé (400).; format: uuid; type: string
+ * - `taxScopeCountryCode` (facultative) : Pays ISO alpha-2 fixe du validateur fiscal. `null` signifie tous les pays; un code limite l’affectation à ce pays.; type: string; nullable
  * - `reason` (obligatoire) : Motif de l’attribution (5 à 500 caractères, journalisé). Sera persisté dans la ligne ET copié dans `audit_events`.; type: string
  */
 export type CreatePlatformRoleAssignmentRequest = S['CreatePlatformRoleAssignmentRequest'];
@@ -1643,6 +2111,7 @@ export type PermissionResponse = S['PermissionResponse'];
  * - `id` (obligatoire) : UUID de l’assignation (clé primaire).; format: uuid; type: string
  * - `userId` (obligatoire) : UUID de l’utilisateur qui porte le rôle (FK `users.id`).; format: uuid; type: string
  * - `roleId` (obligatoire) : UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).; format: uuid; type: string
+ * - `taxScopeCountryCode` (facultative) : Pays fiscal fixe de l’affectation; `null` signifie supranational.; type: string; nullable
  * - `reason` (obligatoire) : Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).; type: string
  * - `grantedBy` (obligatoire) : UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).; format: uuid; type: string
  * - `grantedAt` (obligatoire) : Date et heure d’attribution (UTC).; format: date-time; type: string
@@ -1661,6 +2130,7 @@ export type PlatformRoleAssignmentListItemResponse = S['PlatformRoleAssignmentLi
  * - `id` (obligatoire) : UUID de l’assignation (clé primaire).; format: uuid; type: string
  * - `userId` (obligatoire) : UUID de l’utilisateur qui porte le rôle (FK `users.id`).; format: uuid; type: string
  * - `roleId` (obligatoire) : UUID du rôle plateforme attribué (FK `roles.id`, scope_kind = `platform`).; format: uuid; type: string
+ * - `taxScopeCountryCode` (facultative) : Pays fiscal fixe de l’affectation; `null` signifie supranational.; type: string; nullable
  * - `reason` (obligatoire) : Motif de l’attribution (persisté en base). Distinct du motif de révocation (qui va dans `audit_events`, pas dans la ligne).; type: string
  * - `grantedBy` (obligatoire) : UUID de l’admin plateforme qui a créé l’assignation (déduit de `ctx.userId` à la création).; format: uuid; type: string
  * - `grantedAt` (obligatoire) : Date et heure d’attribution (UTC).; format: date-time; type: string
@@ -2099,19 +2569,28 @@ export type UpdateImageRequest = S['UpdateImageRequest'];
 // ─────────────────────────────────────────────────────────────
 /**
  * Propriétés :
- * - `id` (obligatoire) : format: uuid; type: string
- * - `code` (obligatoire) : type: string
- * - `version` (obligatoire) : type: string
- * - `name` (obligatoire) : type: string
- * - `countryCode` (obligatoire) : type: string; nullable
- * - `status` (obligatoire) : type: string; values: draft, validated, retired
- * - `sourceReference` (obligatoire) : type: string; nullable
- * - `validatedBy` (obligatoire) : format: uuid; type: string; nullable
- * - `validatedAt` (obligatoire) : format: date-time; type: string; nullable
- * - `createdBy` (obligatoire) : format: uuid; type: string
- * - `createdAt` (obligatoire) : format: date-time; type: string
+ * - `id` (obligatoire) : UUID primaire du plan.; format: uuid; type: string
+ * - `code` (obligatoire) : Code stable du plan, unique avec sa version.; type: string
+ * - `version` (obligatoire) : Version immuable enregistrée lors de la création.; type: string
+ * - `name` (obligatoire) : Nom d’affichage du référentiel comptable.; type: string
+ * - `countryCode` (obligatoire) : Pays ISO alpha-2, ou null pour un plan supranational.; type: string; nullable
+ * - `status` (obligatoire) : Statut de cycle de vie du plan comptable.; type: string; values: draft, validated, retired
+ * - `sourceReference` (obligatoire) : Référence de source officielle, ou null si non renseignée.; type: string; nullable
+ * - `sourceUrl` (obligatoire) : URL HTTPS officielle, ou null si non renseignée.; format: uri; type: string; nullable
+ * - `validatedBy` (obligatoire) : Utilisateur validateur; null avant validation.; format: uuid; type: string; nullable
+ * - `validatedAt` (obligatoire) : Date ISO-8601 de validation; null avant validation.; format: date-time; type: string; nullable
+ * - `createdBy` (obligatoire) : Utilisateur qui a créé le plan.; format: uuid; type: string
+ * - `createdAt` (obligatoire) : Date ISO-8601 de création du plan.; format: date-time; type: string
  */
 export type AccountPlanResponse = S['AccountPlanResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du régime fiscal.; format: uuid; type: string
+ * - `code` (obligatoire) : Code métier stable du régime.; type: string
+ * - `label` (obligatoire) : Libellé actuel du régime dans le catalogue.; type: string
+ * - `countryCode` (obligatoire) : Pays associé au régime, ou null pour une référence globale.; type: string; nullable
+ */
+export type AssignedTaxRegimeSummary = S['AssignedTaxRegimeSummary'];
 /**
  * Propriétés :
  * - `token` (obligatoire) : Jeton HMAC de vérification, à usage unique.; type: string
@@ -2159,21 +2638,53 @@ export type ChangePasswordRequest = S['ChangePasswordRequest'];
 export type ChangePasswordResponse = S['ChangePasswordResponse'];
 /**
  * Propriétés :
- * - `code` (obligatoire) : type: string
- * - `version` (obligatoire) : type: string
- * - `name` (obligatoire) : type: string
- * - `countryCode` (facultative) : type: string; nullable
- * - `sourceReference` (facultative) : type: string; nullable
+ * - `code` (obligatoire) : Code stable du plan; unique avec la version.; type: string
+ * - `version` (obligatoire) : Version stable du référentiel, de 1 à 20 caractères.; type: string
+ * - `name` (obligatoire) : Nom lisible du plan comptable.; type: string
+ * - `countryCode` (facultative) : Code pays ISO-3166 alpha-2; null ou absence indique un plan supranational.; type: string; nullable
+ * - `sourceReference` (facultative) : Référence textuelle de la source officielle; obligatoire avant validation.; type: string; nullable
+ * - `sourceUrl` (facultative) : Lien HTTPS officiel; facultatif en brouillon et obligatoire avant validation.; format: uri; type: string; nullable
  */
 export type CreateAccountPlanRequest = S['CreateAccountPlanRequest'];
+/**
+ * Propriétés :
+ * - `journalId` (obligatoire) : UUID du journal destinataire de l’écriture.; format: uuid; type: string
+ * - `entryDate` (obligatoire) : Date comptable de l’écriture au format ISO YYYY-MM-DD.; format: date; type: string
+ * - `reference` (facultative) : Référence facultative de l’écriture, ou null.; type: object; nullable
+ * - `description` (obligatoire) : Libellé obligatoire de l’écriture.; type: string
+ * - `lines` (obligatoire) : Lignes de débit/crédit à créer atomiquement avec l’écriture.; type: array
+ */
+export type CreateJournalEntryRequest = S['CreateJournalEntryRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code de journal en majuscules, chiffres et soulignements.; type: string
+ * - `label` (obligatoire) : Libellé lisible du journal.; type: string
+ * - `kind` (obligatoire) : Type fonctionnel du journal.; type: string; values: sales, purchases, bank, cash, mobile_money, general, opening, closing
+ */
+export type CreateJournalRequest = S['CreateJournalRequest'];
 /**
  * Propriétés :
  * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense).; type: string; values: income, expense
  * - `code` (obligatoire) : Code technique (snake_case, unique pour cette nature dans sa portée).; type: string
  * - `label` (obligatoire) : Libellé affiché (1–120 caractères).; type: string
+ * - `defaultAccountNumber` (facultative) : Numéro du compte d’imputation par défaut. Doit être fourni avec accountClass et commencer par sa classe. Null pour le retirer.; type: string; nullable
+ * - `accountClass` (facultative) : Classe comptable du compte par défaut (1–8); elle doit correspondre au premier chiffre du numéro fourni. Null pour la retirer avec le numéro.; type: number; nullable
+ * - `description` (facultative) : Description métier de la catégorie. Null pour la retirer.; type: string; nullable
+ * - `counterpartyAccountNumber` (facultative) : Numéro du compte de contrepartie. Null pour le retirer.; type: string; nullable
+ * - `ledgerKind` (facultative) : Type de compte du grand livre associé. Null pour le retirer.; type: string; nullable; values: asset, liability, equity, income, expense, other
  * - `isActive` (facultative) : Catégorie active dès la création (défaut : `true`). Une catégorie inactive n’est pas proposée dans le formulaire d’écriture.; type: boolean
  */
 export type CreatePlatformAccountingCategoryRequest = S['CreatePlatformAccountingCategoryRequest'];
+/**
+ * Propriétés :
+ * - `number` (obligatoire) : type: string
+ * - `label` (obligatoire) : type: string
+ * - `kind` (obligatoire) : type: string; values: asset, liability, equity, income, expense, other
+ * - `parentId` (facultative) : format: uuid; type: string; nullable
+ * - `isPostable` (facultative) : type: boolean
+ * - `planId` (obligatoire) : format: uuid; type: string
+ */
+export type CreatePlatformLedgerAccountRequest = S['CreatePlatformLedgerAccountRequest'];
 /**
  * Propriétés :
  * - `code` (obligatoire) : Code snake_case unique et immuable, référencé par les articles.; type: string
@@ -2184,6 +2695,37 @@ export type CreatePlatformAccountingCategoryRequest = S['CreatePlatformAccountin
  * - `isActive` (facultative) : État initial du type. Un type inactif est exclu des listes actives; défaut true.; type: boolean
  */
 export type CreateProductTypeBodyDto = S['CreateProductTypeBodyDto'];
+/**
+ * Propriétés :
+ * - `ruleSetId` (obligatoire) : Jeu de règles contenant cette règle.; format: uuid; type: string
+ * - `obligationTypeId` (obligatoire) : Type d’obligation ciblé.; format: uuid; type: string
+ * - `applicability` (facultative) : Critères d’applicabilité explicitement pris en charge par le générateur.; type: object
+ * - `formula` (obligatoire) : Formule déclarative sans code exécutable.; type: object
+ * - `dueDateRule` (obligatoire) : Règle déclarative de calcul de l’échéance.; type: object
+ */
+export type CreateRuleRequest = S['CreateRuleRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code minuscule stable (lettres, chiffres, _, ., -).; type: string
+ * - `version` (obligatoire) : type: number
+ * - `name` (obligatoire) : type: string
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2 du jeu.; type: string
+ * - `isDemonstration` (facultative) : Vrai pour un jeu de démonstration non publiable.; type: boolean
+ * - `authorityId` (facultative) : format: uuid; type: string; nullable
+ * - `sourceReference` (facultative) : type: string; nullable
+ * - `sourceUrl` (facultative) : format: uri; type: string; nullable
+ * - `publishedOn` (facultative) : format: date; type: string; nullable
+ * - `validDuring` (facultative) : Période de validité semi-ouverte [from, to).; type: object; nullable
+ */
+export type CreateRuleSetRequest = S['CreateRuleSetRequest'];
+/**
+ * Propriétés :
+ * - `ruleId` (obligatoire) : Règle testée.; format: uuid; type: string
+ * - `name` (obligatoire) : Nom unique parmi les scénarios de la règle.; type: string
+ * - `inputs` (obligatoire) : Entrées métier fournies au moteur de test.; type: object
+ * - `expected` (obligatoire) : Résultats et invariants attendus du moteur.; type: object
+ */
+export type CreateRuleTestCaseRequest = S['CreateRuleTestCaseRequest'];
 /**
  * Propriétés :
  * - `month` (obligatoire) : type: string
@@ -2244,6 +2786,12 @@ export type DuplicateEntryRefResponse = S['DuplicateEntryRefResponse'];
  */
 export type DuplicateGroupResponse = S['DuplicateGroupResponse'];
 /**
+ * Résultat du dernier contrôle de l’identifiant.
+ *
+ * Schéma OpenAPI IdentifierVerificationResult.
+ */
+export type IdentifierVerificationResult = S['IdentifierVerificationResult'];
+/**
  * Propriétés :
  * - `organizationId` (obligatoire) : UUID de l’organisation associée à la session courante.; format: uuid; type: string
  * - `businessPartyId` (obligatoire) : UUID de la fiche client liée au compte.; format: uuid; type: string
@@ -2253,16 +2801,162 @@ export type DuplicateGroupResponse = S['DuplicateGroupResponse'];
 export type JoinOrganizationResponse = S['JoinOrganizationResponse'];
 /**
  * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `organizationId` (obligatoire) : format: uuid; type: string
+ * - `journalId` (obligatoire) : format: uuid; type: string
+ * - `entryDate` (obligatoire) : format: date; type: string
+ * - `reference` (obligatoire) : type: object; nullable
+ * - `description` (obligatoire) : type: string
+ * - `status` (obligatoire) : type: string; values: draft, posted, reversed
+ * - `journalKind` (obligatoire) : type: string; values: sales, purchases, bank, cash, mobile_money, general, opening, closing
+ * - `currency` (obligatoire) : type: string
+ * - `createdBy` (obligatoire) : format: uuid; type: string
+ * - `createdAt` (obligatoire) : format: date-time; type: string
+ * - `postedAt` (obligatoire) : format: date-time; type: object; nullable
+ * - `postedBy` (obligatoire) : format: uuid; type: object; nullable
+ * - `reversalEntryId` (obligatoire) : format: uuid; type: object; nullable
+ * - `sourceType` (obligatoire) : Flux métier ayant créé l’écriture, si applicable.; type: string; nullable; values: accounting_entry, invoice, invoice_payment, payroll_run, manual
+ * - `sourceId` (obligatoire) : Identifiant de l’opération source.; format: uuid; type: string; nullable
+ * - `lines` (obligatoire) : type: array
+ */
+export type JournalEntryResponse = S['JournalEntryResponse'];
+/**
+ * Propriétés :
+ * - `ledgerAccountId` (obligatoire) : UUID du compte de grand livre à imputer.; format: uuid; type: string
+ * - `debit` (facultative) : Montant débité; omis équivaut à 0.; type: string
+ * - `credit` (facultative) : Montant crédité; omis équivaut à 0.; type: string
+ * - `description` (facultative) : Libellé de la ligne, ou null.; type: object; nullable
+ * - `partyId` (facultative) : UUID du tiers associé, ou null.; format: uuid; type: object; nullable
+ */
+export type JournalLineInputRequest = S['JournalLineInputRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `organizationId` (obligatoire) : format: uuid; type: string
+ * - `journalEntryId` (obligatoire) : format: uuid; type: string
+ * - `lineNo` (obligatoire) : type: number
+ * - `ledgerAccountId` (obligatoire) : format: uuid; type: string
+ * - `accountNumber` (obligatoire) : type: string
+ * - `accountLabel` (obligatoire) : type: string
+ * - `debit` (obligatoire) : type: string
+ * - `credit` (obligatoire) : type: string
+ * - `description` (obligatoire) : type: object; nullable
+ * - `partyId` (obligatoire) : format: uuid; type: object; nullable
+ * - `originalCurrency` (obligatoire) : type: object; nullable
+ * - `originalAmount` (obligatoire) : type: object; nullable
+ * - `exchangeRate` (obligatoire) : type: object; nullable
+ */
+export type JournalLineResponse = S['JournalLineResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `organizationId` (obligatoire) : format: uuid; type: string
+ * - `code` (obligatoire) : type: string
+ * - `label` (obligatoire) : type: string
+ * - `kind` (obligatoire) : type: string; values: sales, purchases, bank, cash, mobile_money, general, opening, closing
+ * - `isActive` (obligatoire) : type: boolean
+ */
+export type JournalResponse = S['JournalResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `planId` (obligatoire) : format: uuid; type: string
+ * - `organizationId` (obligatoire) : format: uuid; type: string; nullable
+ * - `number` (obligatoire) : type: string
+ * - `label` (obligatoire) : type: string
+ * - `class` (obligatoire) : type: number
+ * - `kind` (obligatoire) : type: string; values: asset, liability, equity, income, expense, other
+ * - `parentId` (obligatoire) : format: uuid; type: string; nullable
+ * - `parentNumber` (obligatoire) : type: string; nullable
+ * - `parentLabel` (obligatoire) : type: string; nullable
+ * - `isPostable` (obligatoire) : type: boolean
+ * - `isActive` (obligatoire) : type: boolean
+ * - `origin` (obligatoire) : type: string; values: system, custom
+ */
+export type LedgerAccountResponse = S['LedgerAccountResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Plans présents dans cette page de résultats.; type: array
+ * - `nextCursor` (obligatoire) : Curseur à transmettre pour obtenir la page suivante, sinon null.; type: string; nullable
+ */
+export type ListAccountPlansResponseDto = S['ListAccountPlansResponseDto'];
+/**
+ * Propriétés :
  * - `items` (obligatoire) : type: array
  * - `nextCursor` (obligatoire) : type: string; nullable
  */
-export type ListAccountPlansResponseDto = S['ListAccountPlansResponseDto'];
+export type ListJournalEntriesResponse = S['ListJournalEntriesResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : type: string; nullable
+ */
+export type ListJournalLinesResponse = S['ListJournalLinesResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : type: string; nullable
+ */
+export type ListJournalsResponse = S['ListJournalsResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Rattachements actifs et historiques de l’organisation.; type: array
+ */
+export type ListOrganizationAuthoritiesResponse = S['ListOrganizationAuthoritiesResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour lire la page suivante.; type: object; nullable
+ */
+export type ListOrganizationObligationsResponseDto = S['ListOrganizationObligationsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Affectations classées de la plus récente à la plus ancienne.; type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque de la page suivante, ou null en fin de liste.; type: string; nullable
+ */
+export type ListOrganizationRegimeAssignmentsResponse =
+  S['ListOrganizationRegimeAssignmentsResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : type: string; nullable
+ */
+export type ListPlatformLedgerAccountsResponseDto = S['ListPlatformLedgerAccountsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (facultative) : Curseur opaque pour lire la page suivante.; type: object; nullable
+ */
+export type ListPlatformObligationsResponseDto = S['ListPlatformObligationsResponseDto'];
 /**
  * Propriétés :
  * - `items` (obligatoire) : type: array
  */
 export type ListProductTypeAttributeLinksResponseDto =
   S['ListProductTypeAttributeLinksResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (facultative) : Curseur opaque de la page suivante, ou null en fin de liste.; type: string; nullable
+ */
+export type ListRuleSetsResponseDto = S['ListRuleSetsResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (facultative) : Curseur opaque de la page suivante, ou null en fin de liste.; type: string; nullable
+ */
+export type ListRulesResponseDto = S['ListRulesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (facultative) : Curseur opaque de la page suivante, ou null en fin de liste.; type: string; nullable
+ */
+export type ListRuleTestCasesResponseDto = S['ListRuleTestCasesResponseDto'];
+/**
+ * Propriétés :
+ * - `accountPlan` (obligatoire) : Plan actuellement lié, ou null avant la sélection initiale.; type: object; nullable
+ */
+export type OrganizationAccountPlanResponse = S['OrganizationAccountPlanResponse'];
 /**
  * Propriétés :
  * - `id` (obligatoire) : Identifiant du fichier.; format: uuid; type: string
@@ -2272,6 +2966,84 @@ export type ListProductTypeAttributeLinksResponseDto =
  * - `url` (obligatoire) : URL publique durable de Supabase Storage (HTTPS déployé ; HTTP pour Supabase local).; format: uri; type: string
  */
 export type OrganizationAssetResponseDto = S['OrganizationAssetResponseDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du centre.; format: uuid; type: string
+ * - `code` (obligatoire) : Code de référence du centre.; type: string
+ * - `name` (obligatoire) : Nom officiel du centre.; type: string
+ * - `city` (facultative) : Ville du centre, si elle est renseignée.; type: string; nullable
+ */
+export type OrganizationAuthorityCentre = S['OrganizationAuthorityCentre'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l’identifiant.; format: uuid; type: string
+ * - `schemeCode` (obligatoire) : Code du schéma d’identifiant.; type: string
+ * - `value` (obligatoire) : Valeur normalisée de l’identifiant.; type: string
+ * - `verificationResult` (obligatoire) : Résultat du dernier contrôle de l’identifiant.
+ * - `verificationSource` (obligatoire) : Source de vérification, si une vérification a eu lieu.; type: string; nullable
+ * - `verifiedAt` (obligatoire) : Date de la dernière vérification.; format: date-time; type: string; nullable
+ * - `isPrimary` (obligatoire) : Identifiant principal de cette administration.; type: boolean
+ * - `active` (obligatoire) : Identifiant encore actif.; type: boolean
+ * - `createdAt` (obligatoire) : Date de création.; format: date-time; type: string
+ */
+export type OrganizationAuthorityIdentifierSummary = S['OrganizationAuthorityIdentifierSummary'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l’administration.; format: uuid; type: string
+ * - `code` (obligatoire) : Code de référence de l’administration.; type: string
+ * - `name` (obligatoire) : Nom officiel de l’administration.; type: string
+ * - `countryCode` (obligatoire) : Pays ISO 3166-1 alpha-2 de l’administration.; type: string
+ * - `kind` (obligatoire) : Nature de l’administration dans le référentiel.; type: string; values: tax, customs, social_security, treasury, other
+ * - `logoUrl` (facultative) : URL du logo de l’administration.; type: string; nullable
+ */
+export type OrganizationAuthorityReference = S['OrganizationAuthorityReference'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID de l’affectation.; format: uuid; type: string
+ * - `regime` (obligatoire) : Régime affecté à cette administration.
+ * - `validDuring` (obligatoire) : Période de validité semi-ouverte `[from, to)`.; type: object
+ * - `source` (obligatoire) : Origine de l’affectation.; type: string; values: declared_by_user, determined_by_rules, official_confirmation
+ * - `assignedBy` (obligatoire) : Utilisateur déclarant, ou null pour une importation.; format: uuid; type: string; nullable
+ * - `createdAt` (obligatoire) : Date de création.; format: date-time; type: string
+ */
+export type OrganizationAuthorityRegimeAssignmentSummary =
+  S['OrganizationAuthorityRegimeAssignmentSummary'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du rattachement.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire.; format: uuid; type: string
+ * - `authority` (obligatoire) : Administration de référence.
+ * - `centre` (obligatoire) : Centre local rattaché, ou null si aucun centre.; type: object; nullable
+ * - `isPrimary` (obligatoire) : Administration principale utilisée par défaut.; type: boolean
+ * - `status` (obligatoire) : État du rattachement administratif.; type: string; values: active, suspended, deregistered
+ * - `registeredAt` (obligatoire) : Date d’affiliation, ou null si elle est inconnue.; format: date; type: string; nullable
+ * - `createdAt` (obligatoire) : Création du rattachement.; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Dernière mise à jour.; format: date-time; type: string
+ * - `identifiers` (obligatoire) : Identifiants officiels rattachés à cette administration.; type: array
+ * - `regimeAssignments` (obligatoire) : Historique des régimes affectés à cette administration.; type: array
+ */
+export type OrganizationAuthorityResponse = S['OrganizationAuthorityResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : UUID du rattachement.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : UUID de l’organisation propriétaire.; format: uuid; type: string
+ * - `authority` (obligatoire) : Administration de référence.
+ * - `centre` (obligatoire) : Centre local rattaché, ou null si aucun centre.; type: object; nullable
+ * - `isPrimary` (obligatoire) : Administration principale utilisée par défaut.; type: boolean
+ * - `status` (obligatoire) : État du rattachement administratif.; type: string; values: active, suspended, deregistered
+ * - `registeredAt` (obligatoire) : Date d’affiliation, ou null si elle est inconnue.; format: date; type: string; nullable
+ * - `createdAt` (obligatoire) : Création du rattachement.; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Dernière mise à jour.; format: date-time; type: string
+ */
+export type OrganizationAuthoritySummary = S['OrganizationAuthoritySummary'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `nextCursor` (obligatoire) : type: string; nullable
+ * - `planId` (obligatoire) : format: uuid; type: string
+ * - `planName` (obligatoire) : type: string
+ */
+export type OrganizationLedgerAccountsResponseDto = S['OrganizationLedgerAccountsResponseDto'];
 /**
  * Propriétés :
  * - `id` (obligatoire) : UUID du grant.; format: uuid; type: string
@@ -2365,6 +3137,27 @@ export type PlatformIdentifierResponse = S['PlatformIdentifierResponse'];
 export type PlatformInvitationResponse = S['PlatformInvitationResponse'];
 /**
  * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `planId` (obligatoire) : format: uuid; type: string
+ * - `organizationId` (obligatoire) : format: uuid; type: string; nullable
+ * - `number` (obligatoire) : type: string
+ * - `label` (obligatoire) : type: string
+ * - `class` (obligatoire) : type: number
+ * - `kind` (obligatoire) : type: string; values: asset, liability, equity, income, expense, other
+ * - `parentId` (obligatoire) : format: uuid; type: string; nullable
+ * - `parentNumber` (obligatoire) : type: string; nullable
+ * - `parentLabel` (obligatoire) : type: string; nullable
+ * - `isPostable` (obligatoire) : type: boolean
+ * - `isActive` (obligatoire) : type: boolean
+ * - `origin` (obligatoire) : type: string; values: system, custom
+ * - `planCode` (obligatoire) : type: string
+ * - `planName` (obligatoire) : type: string
+ * - `planCountryCode` (obligatoire) : type: string; nullable
+ * - `planStatus` (obligatoire) : type: string; values: draft, validated, retired
+ */
+export type PlatformLedgerAccountResponse = S['PlatformLedgerAccountResponse'];
+/**
+ * Propriétés :
  * - `items` (obligatoire) : type: array
  * - `nextCursor` (obligatoire) : type: string; nullable
  */
@@ -2441,6 +3234,24 @@ export type PlatformMembershipResponse = S['PlatformMembershipResponse'];
 export type PlatformMembershipRoleResponse = S['PlatformMembershipRoleResponse'];
 /**
  * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `organizationId` (obligatoire) : Organisation propriétaire de l’obligation.; format: uuid; type: string
+ * - `obligationCode` (obligatoire) : type: string
+ * - `obligationLabel` (obligatoire) : type: string
+ * - `frequency` (obligatoire) : type: string; values: monthly, quarterly, annual, one_off
+ * - `periodStart` (obligatoire) : format: date; type: string
+ * - `periodEnd` (obligatoire) : format: date; type: string
+ * - `dueDate` (obligatoire) : format: date; type: string
+ * - `status` (obligatoire) : type: string; values: open, completed, waived
+ * - `declarationCaseId` (facultative) : format: uuid; type: object; nullable
+ * - `declarationReference` (facultative) : type: object; nullable
+ * - `declarationStatus` (facultative) : type: object; nullable
+ * - `daysUntilDue` (obligatoire) : type: number
+ * - `isOverdue` (obligatoire) : type: boolean
+ */
+export type PlatformOrganizationObligationResponse = S['PlatformOrganizationObligationResponse'];
+/**
+ * Propriétés :
  * - `id` (obligatoire) : UUID de l’organisation.; format: uuid; type: string
  * - `legalName` (obligatoire) : Dénomination légale de l’organisation.; type: string
  * - `tradeName` (facultative) : Enseigne de l’organisation, si elle est renseignée.; type: object; nullable
@@ -2469,6 +3280,7 @@ export type PlatformOrganizationOptionResponseDto = S['PlatformOrganizationOptio
  * - `closedReason` (facultative) : Motif de la fermeture (3–500 chars). `null` si active.; type: string; nullable
  * - `taxAuthorityId` (facultative) : UUID de l'administration fiscale compétente (DGI, etc.).; format: uuid; type: string; nullable
  * - `taxCentreId` (facultative) : UUID du centre de rattachement fiscal (CDI, CGE, etc.). Ne peut être renseigné que si `taxAuthorityId` l'est aussi.; format: uuid; type: string; nullable
+ * - `authorities` (obligatoire) : Rattachements administratifs de l’organisation. Une liste non vide doit contenir exactement une administration principale.; type: array
  * - `fiscalYearStartMonth` (obligatoire) : Mois de début de l'exercice fiscal (1 = janvier, 12 = décembre).; type: number
  * - `accountPlanId` (facultative) : UUID du plan comptable de l'organisation. `null` tant qu'aucun plan validé n'a été assigné.; format: uuid; type: string; nullable
  * - `rowVersion` (obligatoire) : Version de la ligne, incrémentée à chaque modification (trigger DB). Utilisable côté frontend pour détecter une édition concurrente.; type: number
@@ -2510,6 +3322,14 @@ export type PlatformOrganizationResponseDto = S['PlatformOrganizationResponseDto
  * - `organizationName` (obligatoire) : Nom d’affichage de l’organisation.; type: string
  */
 export type PlatformOrganizationRoleResponse = S['PlatformOrganizationRoleResponse'];
+/**
+ * Propriétés :
+ * - `countryCode` (obligatoire) : Pays actif de la session; null désigne tous les pays.; type: string; nullable
+ * - `assignedCountryCode` (obligatoire) : Pays fixe de l’affectation du validateur; null signifie supranational.; type: string; nullable
+ * - `roleCode` (obligatoire) : Code du rôle plateforme actif associé à cette portée fiscale.; type: string
+ * - `canSelectCountry` (obligatoire) : Indique si l’utilisateur peut modifier le périmètre de cette session.; type: boolean
+ */
+export type PlatformTaxScopeResponseDto = S['PlatformTaxScopeResponseDto'];
 /**
  * Propriétés :
  * - `id` (obligatoire) : format: uuid; type: string
@@ -2569,6 +3389,20 @@ export type PlatformUserPermissionsResponse = S['PlatformUserPermissionsResponse
 export type PlatformVerificationResponse = S['PlatformVerificationResponse'];
 /**
  * Propriétés :
+ * - `ruleId` (obligatoire) : Identifiant de la règle brouillon.; format: uuid; type: string
+ * - `inputs` (obligatoire) : Entrées décimales de formule; country_code accepte un code ISO alpha-2.; type: object
+ */
+export type PreviewRuleTestCaseRequest = S['PreviewRuleTestCaseRequest'];
+/**
+ * Propriétés :
+ * - `ruleId` (obligatoire) : Règle canonique évaluée.; format: uuid; type: string
+ * - `ruleVersion` (obligatoire) : Version du jeu de règles en brouillon.; type: number
+ * - `expected` (obligatoire) : Montants et métriques attendus calculés par tax-engine. Clés prises en charge : tax_amount, total_amount, amount, total_ttc, employee_amount, employer_amount, acompte, rate, effective_rate.; type: object
+ * - `explanation` (obligatoire) : Étapes explicatives émises par le moteur de calcul.; type: array
+ */
+export type PreviewRuleTestCaseResponse = S['PreviewRuleTestCaseResponse'];
+/**
+ * Propriétés :
  * - `type` (obligatoire) : URI stable identifiant le type d’erreur.; type: string
  * - `title` (obligatoire) : Titre de l’erreur, traduit selon Accept-Language.; type: string
  * - `status` (obligatoire) : Code HTTP.; type: number
@@ -2586,6 +3420,12 @@ export type ProblemDetailsResponse = S['ProblemDetailsResponse'];
  * - `message` (obligatoire) : Message de validation traduit dans la langue demandée.; type: string
  */
 export type ProblemFieldErrorResponse = S['ProblemFieldErrorResponse'];
+/**
+ * Propriétés :
+ * - `ruleSet` (obligatoire)
+ * - `validation` (obligatoire)
+ */
+export type PublishRuleSetResultDto = S['PublishRuleSetResultDto'];
 /**
  * Schéma OpenAPI ReferenceAssetResponseDto.
  */
@@ -2613,9 +3453,103 @@ export type RequestContactChangeRequest = S['RequestContactChangeRequest'];
 export type RequestContactChangeResponse = S['RequestContactChangeResponse'];
 /**
  * Propriétés :
+ * - `reversalDate` (obligatoire) : Date ISO de l’extourne; doit être couverte par une période ouverte.; format: date; type: string
+ * - `reason` (obligatoire) : type: string
+ */
+export type ReverseJournalEntryRequest = S['ReverseJournalEntryRequest'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant unique de la règle.; format: uuid; type: string
+ * - `ruleSetId` (obligatoire) : Jeu de règles contenant cette règle.; format: uuid; type: string
+ * - `obligationTypeId` (obligatoire) : Type d’obligation ciblé.; format: uuid; type: string
+ * - `obligationCode` (obligatoire) : Code stable du type d’obligation.; type: string
+ * - `obligationLabel` (obligatoire) : Libellé du type d’obligation.; type: string
+ * - `applicability` (obligatoire) : Critères déclaratifs reconnus. Une réponse peut aussi conserver des champs historiques présents en base.; type: object
+ * - `formula` (obligatoire) : Expression de calcul interprétée par tax-engine; aucun code arbitraire.; type: object
+ * - `dueDateRule` (obligatoire) : Expression structurée déterminant la date d’échéance.; type: object
+ * - `createdAt` (obligatoire) : Date de création UTC.; format: date-time; type: string
+ */
+export type RuleResponse = S['RuleResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `code` (obligatoire) : Code stable du catalogue versionné.; type: string
+ * - `version` (obligatoire) : type: number
+ * - `name` (obligatoire) : type: string
+ * - `status` (obligatoire) : type: string; values: draft, in_validation, validated, retired
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2 du jeu.; type: string
+ * - `isDemonstration` (obligatoire) : Vrai pour un jeu de démonstration non publiable.; type: boolean
+ * - `authorityId` (facultative) : format: uuid; type: string; nullable
+ * - `sourceReference` (facultative) : type: string; nullable
+ * - `sourceUrl` (facultative) : format: uri; type: string; nullable
+ * - `publishedOn` (facultative) : format: date; type: string; nullable
+ * - `validDuring` (facultative) : Période de validité semi-ouverte [from, to).; type: object; nullable
+ * - `createdBy` (obligatoire) : Utilisateur ayant créé le brouillon.; format: uuid; type: string
+ * - `createdByName` (obligatoire) : Nom d’affichage du créateur, sans données de profil supplémentaires.; type: string; nullable
+ * - `createdAt` (obligatoire) : format: date-time; type: string
+ * - `validatedBy` (facultative) : format: uuid; type: string; nullable
+ * - `validatedAt` (facultative) : format: date-time; type: string; nullable
+ * - `retiredAt` (facultative) : format: date-time; type: string; nullable
+ */
+export type RuleSetResponse = S['RuleSetResponse'];
+/**
+ * Propriétés :
+ * - `ruleId` (obligatoire) : format: uuid; type: string
+ * - `testCaseId` (obligatoire) : format: uuid; type: string
+ * - `name` (obligatoire) : type: string
+ * - `passed` (obligatoire) : type: boolean
+ * - `expectedAmount` (obligatoire) : type: string
+ * - `actualAmount` (obligatoire) : type: string
+ */
+export type RuleSetTestResultDto = S['RuleSetTestResultDto'];
+/**
+ * Propriétés :
+ * - `total` (obligatoire) : type: number
+ * - `passed` (obligatoire) : type: number
+ * - `failed` (obligatoire) : type: number
+ * - `results` (obligatoire) : type: array
+ */
+export type RuleSetValidationSummaryDto = S['RuleSetValidationSummaryDto'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant unique du scénario.; format: uuid; type: string
+ * - `ruleId` (obligatoire) : Règle testée.; format: uuid; type: string
+ * - `ruleSetId` (obligatoire) : Jeu de règles propriétaire.; format: uuid; type: string
+ * - `name` (obligatoire) : Nom unique parmi les scénarios de la règle.; type: string
+ * - `inputs` (obligatoire) : Entrées métier fournies au moteur de test.; type: object
+ * - `expected` (obligatoire) : Résultats et invariants attendus du moteur.; type: object
+ * - `createdAt` (obligatoire) : Date de création UTC.; format: date-time; type: string
+ */
+export type RuleTestCaseResponse = S['RuleTestCaseResponse'];
+/**
+ * Propriétés :
+ * - `testCaseId` (obligatoire) : Scénario exécuté.; format: uuid; type: string
+ * - `ruleId` (obligatoire) : Règle évaluée.; format: uuid; type: string
+ * - `ruleSetId` (obligatoire) : Jeu contenant la règle.; format: uuid; type: string
+ * - `ruleVersion` (obligatoire) : Version de formule envoyée au moteur.; type: number
+ * - `name` (obligatoire) : Nom du scénario exécuté.; type: string
+ * - `passed` (obligatoire) : Vrai si les montants calculé et attendu sont égaux après arrondi monétaire.; type: boolean
+ * - `expectedAmount` (obligatoire) : Montant attendu, normalisé à deux décimales par le moteur.; type: string
+ * - `actualAmount` (obligatoire) : Montant calculé, normalisé à deux décimales par le moteur.; type: string
+ * - `actualOutputs` (obligatoire) : Toutes les sorties déterministes du moteur, dans l’ordre défini par le type de formule.; type: object
+ * - `explanation` (obligatoire) : Étapes explicatives émises par le moteur de calcul.; type: array
+ */
+export type RunRuleTestCaseResponse = S['RunRuleTestCaseResponse'];
+/**
+ * Propriétés :
+ * - `ledgerAccountId` (obligatoire) : Compte du grand livre à associer; doit appartenir au plan de l’organisation et être actif et imputable.; format: uuid; type: string
+ */
+export type SetAccountingCategoryAccountRequest = S['SetAccountingCategoryAccountRequest'];
+/**
+ * Propriétés :
  * - `organizationId` (obligatoire) : UUID de l’organisation à associer à la session courante, ou null pour désassocier toute organisation.; format: uuid; type: string; nullable
  */
 export type SetCurrentOrganizationRequest = S['SetCurrentOrganizationRequest'];
+/**
+ * Propriétés :
+ * - `countryCode` (obligatoire) : Code pays ISO 3166-1 alpha-2, ou null pour rétablir le périmètre global.; type: string; nullable
+ */
+export type SetPlatformTaxScopeRequest = S['SetPlatformTaxScopeRequest'];
 /**
  * Propriétés :
  * - `isRequiredOverride` (facultative) : Override du caractère obligatoire. `null` ou absent hérite de la définition.; type: boolean; nullable
@@ -2624,11 +3558,65 @@ export type SetCurrentOrganizationRequest = S['SetCurrentOrganizationRequest'];
 export type SetProductTypeAttributeLinkRequest = S['SetProductTypeAttributeLinkRequest'];
 /**
  * Propriétés :
- * - `name` (facultative) : type: string
- * - `countryCode` (facultative) : type: string; nullable
- * - `sourceReference` (facultative) : type: string; nullable
+ * - `accountId` (obligatoire) : Identifiant du compte.; format: uuid; type: string
+ * - `number` (obligatoire) : Numéro du compte comptable.; type: string
+ * - `label` (obligatoire) : Libellé du compte.; type: string
+ * - `debit` (obligatoire) : Somme des débits, en devise de base.; type: string
+ * - `credit` (obligatoire) : Somme des crédits, en devise de base.; type: string
+ * - `balance` (obligatoire) : Solde net : débit moins crédit.; type: string
+ */
+export type TrialBalanceAccountResponse = S['TrialBalanceAccountResponse'];
+/**
+ * Propriétés :
+ * - `organizationId` (obligatoire) : Organisation calculée.; format: uuid; type: string
+ * - `planId` (obligatoire) : Plan comptable appliqué.; format: uuid; type: string
+ * - `currency` (obligatoire) : Devise de base.; type: string
+ * - `from` (obligatoire) : Début inclusif appliqué, ou null.; format: date; type: object; nullable
+ * - `to` (obligatoire) : Fin inclusive appliquée, ou null.; format: date; type: object; nullable
+ * - `accounts` (obligatoire) : Soldes et mouvements par compte du plan.; type: array
+ * - `totals` (obligatoire)
+ */
+export type TrialBalanceResponseDto = S['TrialBalanceResponseDto'];
+/**
+ * Propriétés :
+ * - `debit` (obligatoire) : Total des débits.; type: string
+ * - `credit` (obligatoire) : Total des crédits.; type: string
+ * - `balance` (obligatoire) : Écart débit moins crédit; normalement égal à 0.00.; type: string
+ */
+export type TrialBalanceTotalsResponse = S['TrialBalanceTotalsResponse'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : Nom lisible; seules les valeurs non vides sont acceptées.; type: string
+ * - `countryCode` (facultative) : Pays ISO-3166 alpha-2, ou null pour effacer le pays.; type: string; nullable
+ * - `sourceReference` (facultative) : Référence de source, ou null pour effacer la valeur.; type: string; nullable
+ * - `sourceUrl` (facultative) : URL HTTPS officielle, ou null pour effacer la valeur.; format: uri; type: string; nullable
  */
 export type UpdateAccountPlanRequest = S['UpdateAccountPlanRequest'];
+/**
+ * Propriétés :
+ * - `code` (facultative) : type: string
+ * - `label` (facultative) : type: string
+ * - `kind` (facultative) : type: string; values: sales, purchases, bank, cash, mobile_money, general, opening, closing
+ * - `isActive` (facultative) : type: boolean
+ */
+export type UpdateJournalRequest = S['UpdateJournalRequest'];
+/**
+ * Propriétés :
+ * - `label` (facultative) : type: string
+ * - `isPostable` (facultative) : type: boolean
+ * - `isActive` (facultative) : type: boolean
+ */
+export type UpdateLedgerAccountRequest = S['UpdateLedgerAccountRequest'];
+/**
+ * Propriétés :
+ * - `number` (facultative) : type: string
+ * - `label` (facultative) : type: string
+ * - `kind` (facultative) : type: string; values: asset, liability, equity, income, expense, other
+ * - `parentId` (facultative) : format: uuid; type: string; nullable
+ * - `isPostable` (facultative) : type: boolean
+ * - `isActive` (facultative) : type: boolean
+ */
+export type UpdatePlatformLedgerAccountRequest = S['UpdatePlatformLedgerAccountRequest'];
 /**
  * Propriétés :
  * - `label` (facultative) : Nouveau libellé affiché (1 à 60 caractères).; type: string
@@ -2638,6 +3626,30 @@ export type UpdateAccountPlanRequest = S['UpdateAccountPlanRequest'];
  * - `isActive` (facultative) : Active ou désactive le type sans supprimer les articles associés.; type: boolean
  */
 export type UpdateProductTypeBodyDto = S['UpdateProductTypeBodyDto'];
+/**
+ * Propriétés :
+ * - `applicability` (facultative) : Critères d’applicabilité explicitement pris en charge par le générateur.; type: object
+ * - `formula` (facultative) : Expression de calcul interprétée par tax-engine; aucun code arbitraire.; type: object
+ * - `dueDateRule` (facultative) : Expression structurée déterminant la date d’échéance.; type: object
+ */
+export type UpdateRuleRequest = S['UpdateRuleRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : type: string
+ * - `authorityId` (facultative) : format: uuid; type: string; nullable
+ * - `sourceReference` (facultative) : type: string; nullable
+ * - `sourceUrl` (facultative) : format: uri; type: string; nullable
+ * - `publishedOn` (facultative) : format: date; type: string; nullable
+ * - `validDuring` (facultative) : Période de validité semi-ouverte [from, to).; type: object; nullable
+ */
+export type UpdateRuleSetRequest = S['UpdateRuleSetRequest'];
+/**
+ * Propriétés :
+ * - `name` (facultative) : Nom unique parmi les scénarios de la règle.; type: string
+ * - `inputs` (facultative) : Entrées métier fournies au moteur de test.; type: object
+ * - `expected` (facultative) : Résultats et invariants attendus du moteur.; type: object
+ */
+export type UpdateRuleTestCaseRequest = S['UpdateRuleTestCaseRequest'];
 /**
  * Propriétés :
  * - `assignmentId` (obligatoire) : UUID de l’attribution de rôle.; format: uuid; type: string
@@ -2682,9 +3694,18 @@ export type AcceptInvitationResponseDtoKind = 'staff' | 'customer' | 'supplier';
  */
 export type AccessGrantResponseStatus = 'active' | 'revoked';
 /**
+ * Nature de l’écriture de trésorerie associée.
+ */
+export type AccountingCategoryAccountResponseKind = 'income' | 'expense';
+/**
  * Nature : `income` (recette) ou `expense` (dépense). **Immuable après création.**
  */
 export type AccountingCategoryResponseKind = 'income' | 'expense';
+/**
+ * Type de compte du grand livre associé, ou null.
+ */
+export type AccountingCategoryResponseLedgerKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 /**
  * Nature : `income` (recette) ou `expense` (dépense). **Immuable.**
  */
@@ -2702,7 +3723,18 @@ export type AccountingEntryResponseStatus = 'draft' | 'validated' | 'corrected' 
  * Statut : `open` (mutable via close) ou `closed` (terminal).
  */
 export type AccountingPeriodResponseStatus = 'open' | 'closed';
+/**
+ * Statut de cycle de vie du plan comptable.
+ */
 export type AccountPlanResponseStatus = 'draft' | 'validated' | 'retired';
+/**
+ * État courant du rapprochement.
+ */
+export type AccountTransactionResponseDtoMatchStatus = 'unmatched' | 'matched' | 'ignored';
+/**
+ * Origine persistée du mouvement.
+ */
+export type AccountTransactionResponseDtoSource = 'manual' | 'import' | 'api' | 'provider';
 /**
  * Scope de type produit qui partage cette définition avec les autres types du même domaine.
  */
@@ -2749,6 +3781,11 @@ export type CorrectAccountingEntryRequestPaymentMethod =
  */
 export type CreateAccountingCategoryRequestKind = 'income' | 'expense';
 /**
+ * Type de compte du grand livre associé. Null pour le retirer.
+ */
+export type CreateAccountingCategoryRequestLedgerKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
+/**
  * Nature : `income` (recette) ou `expense` (dépense).
  */
 export type CreateAccountingEntryRequestKind = 'income' | 'expense';
@@ -2766,6 +3803,10 @@ export type CreateAttributeDefinitionRequestValueType =
  * Nature : `product` (bien physique) ou `service`.
  */
 export type CreateCatalogItemRequestKind = 'product' | 'service';
+/**
+ * Nature du compte de trésorerie.
+ */
+export type CreateFinancialAccountBodyDtoKind = 'cash' | 'bank' | 'mobile_money' | 'other';
 export type CreateIdentifierSchemeRequestKind =
   'tax_id' | 'company_registry' | 'national_id' | 'social_security' | 'other';
 /**
@@ -2776,6 +3817,13 @@ export type CreateInvitationRequestInvitationKind = 'staff' | 'customer' | 'supp
  * Nature de l'invitation.
  */
 export type CreateInvitationResponseKind = 'staff' | 'customer' | 'supplier';
+/**
+ * Type fonctionnel du journal.
+ */
+export type CreateJournalRequestKind =
+  'sales' | 'purchases' | 'bank' | 'cash' | 'mobile_money' | 'general' | 'opening' | 'closing';
+export type CreateOrganizationLedgerAccountRequestKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 /**
  * Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
  */
@@ -2788,6 +3836,13 @@ export type CreatePermissionRequestScopeKind = 'organization' | 'platform';
  * Nature : `income` (recette) ou `expense` (dépense).
  */
 export type CreatePlatformAccountingCategoryRequestKind = 'income' | 'expense';
+/**
+ * Type de compte du grand livre associé. Null pour le retirer.
+ */
+export type CreatePlatformAccountingCategoryRequestLedgerKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
+export type CreatePlatformLedgerAccountRequestKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 /**
  * Scope métier du type; doit correspondre à un enum PostgreSQL.
  */
@@ -2802,6 +3857,16 @@ export type CreateProductTypeBodyDtoScope =
   | 'digital'
   | 'other';
 export type CreateTaxAuthorityRequestKind =
+  'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+/**
+ * Périodicité déclarative du type.
+ */
+export type CreateTaxObligationTypeRequestFrequency =
+  'monthly' | 'quarterly' | 'annual' | 'one_off';
+/**
+ * Type d’administration auquel le régime s’applique.
+ */
+export type CreateTaxRegimeRequestAuthorityKind =
   'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
 /**
  * Type de contrôle effectué.
@@ -2822,6 +3887,10 @@ export type DeviceResponseDtoPlatform = 'web' | 'android' | 'ios' | 'desktop';
 export type DuplicateGroupResponseKind = 'income' | 'expense';
 export type ExchangeRateResponseSource = 'fixed_parity' | 'central_bank' | 'provider' | 'manual';
 /**
+ * Nature du compte financier.
+ */
+export type FinancialAccountResponseDtoKind = 'cash' | 'bank' | 'mobile_money' | 'other';
+/**
  * Statut de l'exercice (`closed` est terminal).
  */
 export type FiscalYearResponseStatus = 'open' | 'closed';
@@ -2840,9 +3909,36 @@ export type IdentifierResponseVerificationSource = 'manual_review' | 'integratio
 export type IdentifierSchemeResponseKind =
   'tax_id' | 'company_registry' | 'national_id' | 'social_security' | 'other';
 /**
+ * Nature du traitement ayant créé le lot.
+ */
+export type ImportBatchResponseDtoKind =
+  'bank_statement' | 'accounting_entries' | 'parties' | 'invoices';
+/**
+ * État courant du cycle d’import.
+ */
+export type ImportBatchResponseDtoStatus =
+  'uploaded' | 'validated' | 'applied' | 'failed' | 'cancelled';
+/**
+ * État de validation ou déduplication de la proposition.
+ */
+export type ImportRowResponseDtoStatus = 'accepted' | 'rejected' | 'duplicate';
+/**
  * Nature de l'invitation. Détermine ce qui est créé à l'acceptation : `staff` → membership + grant, `customer`/`supplier` → business_party.
  */
 export type InvitationResponseInvitationKind = 'staff' | 'customer' | 'supplier';
+export type JournalEntryResponseJournalKind =
+  'sales' | 'purchases' | 'bank' | 'cash' | 'mobile_money' | 'general' | 'opening' | 'closing';
+/**
+ * Flux métier ayant créé l’écriture, si applicable.
+ */
+export type JournalEntryResponseSourceType =
+  'accounting_entry' | 'invoice' | 'invoice_payment' | 'payroll_run' | 'manual';
+export type JournalEntryResponseStatus = 'draft' | 'posted' | 'reversed';
+export type JournalResponseKind =
+  'sales' | 'purchases' | 'bank' | 'cash' | 'mobile_money' | 'general' | 'opening' | 'closing';
+export type LedgerAccountResponseKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
+export type LedgerAccountResponseOrigin = 'system' | 'custom';
 /**
  * Statut du membership.
  */
@@ -2874,6 +3970,32 @@ export type OAuthIdentityResponseProvider = 'google' | 'facebook' | 'apple';
 export type OAuthUnlinkResponseProvider = 'google' | 'facebook' | 'apple';
 export type OrganizationAssetResponseDtoMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
 /**
+ * Nature de l’administration dans le référentiel.
+ */
+export type OrganizationAuthorityReferenceKind =
+  'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+/**
+ * Origine de l’affectation.
+ */
+export type OrganizationAuthorityRegimeAssignmentSummarySource =
+  'declared_by_user' | 'determined_by_rules' | 'official_confirmation';
+/**
+ * État du rattachement administratif.
+ */
+export type OrganizationAuthorityResponseStatus = 'active' | 'suspended' | 'deregistered';
+/**
+ * État du rattachement administratif.
+ */
+export type OrganizationAuthoritySummaryStatus = 'active' | 'suspended' | 'deregistered';
+export type OrganizationObligationResponseFrequency =
+  'monthly' | 'quarterly' | 'annual' | 'one_off';
+export type OrganizationObligationResponseStatus = 'open' | 'completed' | 'waived';
+/**
+ * Origine enregistrée. Les clients organisationnels ne peuvent créer que `declared_by_user`.
+ */
+export type OrganizationRegimeAssignmentResponseSource =
+  'declared_by_user' | 'determined_by_rules' | 'official_confirmation';
+/**
  * Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
  */
 export type OrganizationResponseKind = 'individual' | 'legal_entity';
@@ -2882,6 +4004,22 @@ export type OrganizationResponseKind = 'individual' | 'legal_entity';
  */
 export type OrganizationResponseVerificationStatus =
   'to_complete' | 'in_verification' | 'verified' | 'to_correct' | 'suspended';
+/**
+ * Ordre de date à utiliser si le relevé reste ambigu.
+ */
+export type ParseStatementImportBodyDtoDateFormat = 'DMY' | 'MDY' | 'YMD';
+/**
+ * Type MIME exact correspondant au contenu téléversé.
+ */
+export type ParseStatementImportBodyDtoMimeType =
+  | 'text/csv'
+  | 'application/csv'
+  | 'application/pdf'
+  | 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/**
+ * Format reconnu par le parseur.
+ */
+export type ParseStatementImportResponseDtoDetectedFormat = 'csv' | 'xlsx' | 'pdf';
 /**
  * Étape suivante: `verify_contact` pour vérifier d’abord le contact, ou `reset_password` pour saisir directement le code de réinitialisation.
  */
@@ -2916,10 +4054,17 @@ export type PlatformInvitationResponseInvitationKind = 'staff' | 'customer' | 's
  * Statut calculé à la lecture depuis accepted_at, revoked_at et expires_at.
  */
 export type PlatformInvitationResponseStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
+export type PlatformLedgerAccountResponseKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
+export type PlatformLedgerAccountResponseOrigin = 'system' | 'custom';
+export type PlatformLedgerAccountResponsePlanStatus = 'draft' | 'validated' | 'retired';
 /**
  * Statut du membership.
  */
 export type PlatformMembershipResponseStatus = 'active' | 'suspended' | 'revoked';
+export type PlatformOrganizationObligationResponseFrequency =
+  'monthly' | 'quarterly' | 'annual' | 'one_off';
+export type PlatformOrganizationObligationResponseStatus = 'open' | 'completed' | 'waived';
 /**
  * Nature juridique : personne physique (`individual`) ou personne morale (`legal_entity`). **Immuable après création.**
  */
@@ -2980,6 +4125,7 @@ export type PublicCatalogItemDetailsKind = 'product' | 'service';
  * Nature : produit physique ou prestation de service.
  */
 export type PublicCatalogItemSummaryKind = 'product' | 'service';
+export type ReconciliationCandidateResponseDtoKind = 'income' | 'expense';
 /**
  * Type de consentement enregistré.
  */
@@ -3006,10 +4152,25 @@ export type RequestContactChangeResponseChannel = 'email' | 'phone';
  * Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.
  */
 export type RoleResponseScopeKind = 'organization' | 'platform';
+export type RuleSetResponseStatus = 'draft' | 'in_validation' | 'validated' | 'retired';
 /**
  * Type d’administration. `tax` = impôts, `customs` = douanes, `social_security` = sécurité sociale, `treasury` = trésor, `other` = autre.
  */
 export type TaxAuthorityResponseKind = 'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+/**
+ * Nature administrative normalisée.
+ */
+export type TaxObligationTypeAuthorityDtoKind =
+  'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+/**
+ * Périodicité déclarative du type.
+ */
+export type TaxObligationTypeResponseFrequency = 'monthly' | 'quarterly' | 'annual' | 'one_off';
+/**
+ * Type d’administration auquel ce régime est applicable.
+ */
+export type TaxRegimeResponseAuthorityKind =
+  'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
 /**
  * Valeur d'arrondi des coins.
  */
@@ -3018,12 +4179,25 @@ export type ThemeRequestBorderRadius = 'none' | 'sm' | 'md' | 'lg' | 'full';
  * Famille de police.
  */
 export type ThemeRequestFontFamily = 'inter' | 'manrope' | 'geist' | 'system-ui';
+/**
+ * Type de compte du grand livre associé. Null pour le retirer.
+ */
+export type UpdateAccountingCategoryRequestLedgerKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 export type UpdateIdentifierSchemeRequestKind =
   'tax_id' | 'company_registry' | 'national_id' | 'social_security' | 'other';
+export type UpdateJournalRequestKind =
+  'sales' | 'purchases' | 'bank' | 'cash' | 'mobile_money' | 'general' | 'opening' | 'closing';
 /**
  * Nouveau statut. `revoked` est **terminal** — irréversible. Transitions valides : active↔suspended, active→revoked, suspended→revoked.
  */
 export type UpdateMembershipStatusRequestStatus = 'active' | 'suspended' | 'revoked';
+/**
+ * État du rattachement. `deregistered` conserve les identifiants et régimes historiques.
+ */
+export type UpdateOrganizationAuthorityRequestStatus = 'active' | 'suspended' | 'deregistered';
+export type UpdatePlatformLedgerAccountRequestKind =
+  'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 /**
  * Nouveau scope métier. Son changement retire les associations d’attributs de l’ancien scope.
  */
@@ -3039,6 +4213,11 @@ export type UpdateProductTypeBodyDtoScope =
   | 'other';
 export type UpdateTaxAuthorityRequestKind =
   'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+/**
+ * Nouvelle périodicité déclarative.
+ */
+export type UpdateTaxObligationTypeRequestFrequency =
+  'monthly' | 'quarterly' | 'annual' | 'one_off';
 export type UserResponseStatus =
   'pending_verification' | 'active' | 'locked' | 'disabled' | 'anonymized';
 /**
@@ -3283,7 +4462,7 @@ export type AccountingCategoriesControllerListResponse =
  *
  * Mettre à jour une catégorie comptable
  *
- * Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
+ * Patch partiel du libellé, de l’activation et des paramètres comptables. Le kind, le code et la portée restent immuables. Body vide accepté (idempotent).
  */
 export type AccountingCategoriesControllerUpdatePathParams = NonNullable<
   O['AccountingCategoriesController_update']['parameters']['path']
@@ -3293,7 +4472,7 @@ export type AccountingCategoriesControllerUpdatePathParams = NonNullable<
  *
  * Mettre à jour une catégorie comptable
  *
- * Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
+ * Patch partiel du libellé, de l’activation et des paramètres comptables. Le kind, le code et la portée restent immuables. Body vide accepté (idempotent).
  */
 export type AccountingCategoriesControllerUpdateBody = NonNullable<
   O['AccountingCategoriesController_update']['requestBody']
@@ -3303,10 +4482,118 @@ export type AccountingCategoriesControllerUpdateBody = NonNullable<
  *
  * Mettre à jour une catégorie comptable
  *
- * Patch partiel : `label` et/ou `isActive`. Le `kind` et le `code` sont immuables. Body vide accepté (idempotent).
+ * Patch partiel du libellé, de l’activation et des paramètres comptables. Le kind, le code et la portée restent immuables. Body vide accepté (idempotent).
  */
 export type AccountingCategoriesControllerUpdateResponse =
   O['AccountingCategoriesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// AccountingCategoryAccountsController
+// ─────────────────────────────────────────────────────────────
+// DELETE /v1/ledger/accounting-category-accounts/{categoryId}
+/**
+ * Paramètres de chemin de DELETE /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Retirer la correspondance d’une catégorie
+ *
+ * Supprime uniquement la personnalisation de cette organisation; les suggestions de la catégorie système restent disponibles.
+ */
+export type AccountingCategoryAccountsControllerClearPathParams = NonNullable<
+  O['AccountingCategoryAccountsController_clear']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Retirer la correspondance d’une catégorie
+ *
+ * Supprime uniquement la personnalisation de cette organisation; les suggestions de la catégorie système restent disponibles.
+ */
+export type AccountingCategoryAccountsControllerClearHeader = NonNullable<
+  O['AccountingCategoryAccountsController_clear']['parameters']['header']
+>;
+
+// GET /v1/ledger/accounting-category-accounts/{categoryId}
+/**
+ * Paramètres de chemin de GET /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Consulter la correspondance comptable d’une catégorie
+ *
+ * Retourne les métadonnées d’une catégorie système ou locale visible par l’organisation courante, le numéro de compte recommandé et le mapping effectivement enregistré pour cette organisation. Si aucune personnalisation n’existe, les champs ledgerAccount* sont null; une catégorie locale d’une autre organisation est masquée comme introuvable.
+ */
+export type AccountingCategoryAccountsControllerFindByCategoryIdPathParams = NonNullable<
+  O['AccountingCategoryAccountsController_findByCategoryId']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Consulter la correspondance comptable d’une catégorie
+ *
+ * Retourne les métadonnées d’une catégorie système ou locale visible par l’organisation courante, le numéro de compte recommandé et le mapping effectivement enregistré pour cette organisation. Si aucune personnalisation n’existe, les champs ledgerAccount* sont null; une catégorie locale d’une autre organisation est masquée comme introuvable.
+ */
+export type AccountingCategoryAccountsControllerFindByCategoryIdResponse =
+  O['AccountingCategoryAccountsController_findByCategoryId']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/accounting-category-accounts
+/**
+ * Paramètres de requête de GET /v1/ledger/accounting-category-accounts.
+ *
+ * Lister les comptes associés aux catégories comptables
+ *
+ * Liste les catégories système et locales visibles pour l’organisation courante, avec le mapping éventuellement enregistré et les suggestions de référence. Une suggestion ne remplace pas un mapping requis lors de la validation d’une écriture.
+ */
+export type AccountingCategoryAccountsControllerListQuery = NonNullable<
+  O['AccountingCategoryAccountsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/accounting-category-accounts.
+ *
+ * Lister les comptes associés aux catégories comptables
+ *
+ * Liste les catégories système et locales visibles pour l’organisation courante, avec le mapping éventuellement enregistré et les suggestions de référence. Une suggestion ne remplace pas un mapping requis lors de la validation d’une écriture.
+ */
+export type AccountingCategoryAccountsControllerListResponse =
+  O['AccountingCategoryAccountsController_list']['responses']['200']['content']['application/json'];
+
+// PUT /v1/ledger/accounting-category-accounts/{categoryId}
+/**
+ * Paramètres de chemin de PUT /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Associer un compte du plan à une catégorie
+ *
+ * Crée ou remplace la correspondance de cette organisation. Le compte doit être actif, imputable et appartenir au plan affecté.
+ */
+export type AccountingCategoryAccountsControllerSetPathParams = NonNullable<
+  O['AccountingCategoryAccountsController_set']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PUT /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Associer un compte du plan à une catégorie
+ *
+ * Crée ou remplace la correspondance de cette organisation. Le compte doit être actif, imputable et appartenir au plan affecté.
+ */
+export type AccountingCategoryAccountsControllerSetHeader = NonNullable<
+  O['AccountingCategoryAccountsController_set']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PUT /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Associer un compte du plan à une catégorie
+ *
+ * Crée ou remplace la correspondance de cette organisation. Le compte doit être actif, imputable et appartenir au plan affecté.
+ */
+export type AccountingCategoryAccountsControllerSetBody = NonNullable<
+  O['AccountingCategoryAccountsController_set']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PUT /v1/ledger/accounting-category-accounts/{categoryId}.
+ *
+ * Associer un compte du plan à une catégorie
+ *
+ * Crée ou remplace la correspondance de cette organisation. Le compte doit être actif, imputable et appartenir au plan affecté.
+ */
+export type AccountingCategoryAccountsControllerSetResponse =
+  O['AccountingCategoryAccountsController_set']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // AccountingEntriesController
@@ -3593,118 +4880,259 @@ export type AccountingPeriodsControllerListResponse =
 // ─────────────────────────────────────────────────────────────
 // AccountPlansController
 // ─────────────────────────────────────────────────────────────
-// POST /v1/ledger/account-plans
+// GET /v1/ledger/accounts/plans/catalog
 /**
- * Corps JSON de la requête de POST /v1/ledger/account-plans.
+ * Paramètres de requête de GET /v1/ledger/accounts/plans/catalog.
  *
- * Créer un brouillon de plan comptable
- */
-export type AccountPlansControllerCreateBody = NonNullable<
-  O['AccountPlansController_create']['requestBody']
->['content']['application/json'];
-/**
- * Réponse JSON HTTP 201 de POST /v1/ledger/account-plans.
+ * Lister les plans validés avant la création d’une organisation
  *
- * Créer un brouillon de plan comptable
+ * Lecture authentifiée du catalogue de plans : le pays fourni doit correspondre au pays du plan ou le plan doit être supranational. Les brouillons et plans retirés ne sont jamais retournés. Cette route ne sélectionne aucun plan et ne requiert pas de permission comptable d’organisation.
  */
-export type AccountPlansControllerCreateResponse =
-  O['AccountPlansController_create']['responses']['201']['content']['application/json'];
-
-// DELETE /v1/ledger/account-plans/{id}
-/**
- * Paramètres de chemin de DELETE /v1/ledger/account-plans/{id}.
- *
- * Supprimer un brouillon de plan comptable
- */
-export type AccountPlansControllerDeletePathParams = NonNullable<
-  O['AccountPlansController_delete']['parameters']['path']
->;
-
-// GET /v1/ledger/account-plans/{id}
-/**
- * Paramètres de chemin de GET /v1/ledger/account-plans/{id}.
- *
- * Consulter un plan comptable
- */
-export type AccountPlansControllerFindByIdPathParams = NonNullable<
-  O['AccountPlansController_findById']['parameters']['path']
+export type AccountPlansControllerCatalogQuery = NonNullable<
+  O['AccountPlansController_catalog']['parameters']['query']
 >;
 /**
- * Réponse JSON HTTP 200 de GET /v1/ledger/account-plans/{id}.
+ * Réponse JSON HTTP 200 de GET /v1/ledger/accounts/plans/catalog.
  *
- * Consulter un plan comptable
+ * Lister les plans validés avant la création d’une organisation
+ *
+ * Lecture authentifiée du catalogue de plans : le pays fourni doit correspondre au pays du plan ou le plan doit être supranational. Les brouillons et plans retirés ne sont jamais retournés. Cette route ne sélectionne aucun plan et ne requiert pas de permission comptable d’organisation.
  */
-export type AccountPlansControllerFindByIdResponse =
-  O['AccountPlansController_findById']['responses']['200']['content']['application/json'];
+export type AccountPlansControllerCatalogResponse =
+  O['AccountPlansController_catalog']['responses']['200']['content']['application/json'];
 
-// GET /v1/ledger/account-plans
+// GET /v1/ledger/accounts/plans/current
 /**
- * Paramètres de requête de GET /v1/ledger/account-plans.
+ * Réponse JSON HTTP 200 de GET /v1/ledger/accounts/plans/current.
  *
- * Lister les plans comptables de la plateforme
+ * Consulter le plan actuellement sélectionné
+ *
+ * Retourne le plan associé à l’organisation courante. Avant la sélection initiale, accountPlan vaut null.
+ */
+export type AccountPlansControllerCurrentResponse =
+  O['AccountPlansController_current']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/accounts/plans
+/**
+ * Paramètres de requête de GET /v1/ledger/accounts/plans.
+ *
+ * Lister les plans comptables validés et compatibles
+ *
+ * Retourne une page de plans validés supranationaux ou compatibles avec le pays de l’organisation. Le filtre q cherche dans le code et le nom; limit et cursor pilotent la pagination keyset.
  */
 export type AccountPlansControllerListQuery = NonNullable<
   O['AccountPlansController_list']['parameters']['query']
 >;
 /**
- * Réponse JSON HTTP 200 de GET /v1/ledger/account-plans.
+ * Réponse JSON HTTP 200 de GET /v1/ledger/accounts/plans.
  *
- * Lister les plans comptables de la plateforme
+ * Lister les plans comptables validés et compatibles
+ *
+ * Retourne une page de plans validés supranationaux ou compatibles avec le pays de l’organisation. Le filtre q cherche dans le code et le nom; limit et cursor pilotent la pagination keyset.
  */
 export type AccountPlansControllerListResponse =
   O['AccountPlansController_list']['responses']['200']['content']['application/json'];
 
-// PATCH /v1/ledger/account-plans/{id}
+// POST /v1/ledger/accounts/plans/{planId}/select
 /**
- * Paramètres de chemin de PATCH /v1/ledger/account-plans/{id}.
+ * Paramètres de chemin de POST /v1/ledger/accounts/plans/{planId}/select.
  *
- * Modifier un brouillon de plan comptable
+ * Sélectionner un plan comptable validé
  *
- * Le code et la version sont immuables. Seuls le nom, le pays et la source sont modifiables.
+ * Affecte initialement un plan validé compatible avec le pays de l’organisation. La transaction initialise aussi les journaux standards et les correspondances suggérées des catégories. La sélection du même plan est idempotente; un plan différent ne remplace jamais l’affectation existante.
  */
-export type AccountPlansControllerUpdatePathParams = NonNullable<
-  O['AccountPlansController_update']['parameters']['path']
+export type AccountPlansControllerSelectPathParams = NonNullable<
+  O['AccountPlansController_select']['parameters']['path']
 >;
 /**
- * Corps JSON de la requête de PATCH /v1/ledger/account-plans/{id}.
+ * En-têtes de requête de POST /v1/ledger/accounts/plans/{planId}/select.
  *
- * Modifier un brouillon de plan comptable
+ * Sélectionner un plan comptable validé
  *
- * Le code et la version sont immuables. Seuls le nom, le pays et la source sont modifiables.
+ * Affecte initialement un plan validé compatible avec le pays de l’organisation. La transaction initialise aussi les journaux standards et les correspondances suggérées des catégories. La sélection du même plan est idempotente; un plan différent ne remplace jamais l’affectation existante.
  */
-export type AccountPlansControllerUpdateBody = NonNullable<
-  O['AccountPlansController_update']['requestBody']
+export type AccountPlansControllerSelectHeader = NonNullable<
+  O['AccountPlansController_select']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/ledger/accounts/plans/{planId}/select.
+ *
+ * Sélectionner un plan comptable validé
+ *
+ * Affecte initialement un plan validé compatible avec le pays de l’organisation. La transaction initialise aussi les journaux standards et les correspondances suggérées des catégories. La sélection du même plan est idempotente; un plan différent ne remplace jamais l’affectation existante.
+ */
+export type AccountPlansControllerSelectResponse =
+  O['AccountPlansController_select']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// AccountTransactionsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/treasury/account-transactions
+/**
+ * En-têtes de requête de POST /v1/treasury/account-transactions.
+ *
+ * Saisit un mouvement non rapproché
+ */
+export type AccountTransactionsControllerCreateHeader = NonNullable<
+  O['AccountTransactionsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/treasury/account-transactions.
+ *
+ * Saisit un mouvement non rapproché
+ */
+export type AccountTransactionsControllerCreateBody = NonNullable<
+  O['AccountTransactionsController_create']['requestBody']
 >['content']['application/json'];
 /**
- * Réponse JSON HTTP 200 de PATCH /v1/ledger/account-plans/{id}.
+ * Réponse JSON HTTP 201 de POST /v1/treasury/account-transactions.
  *
- * Modifier un brouillon de plan comptable
- *
- * Le code et la version sont immuables. Seuls le nom, le pays et la source sont modifiables.
+ * Saisit un mouvement non rapproché
  */
-export type AccountPlansControllerUpdateResponse =
-  O['AccountPlansController_update']['responses']['200']['content']['application/json'];
+export type AccountTransactionsControllerCreateResponse =
+  O['AccountTransactionsController_create']['responses']['201']['content']['application/json'];
 
-// POST /v1/ledger/account-plans/{id}/validate
+// GET /v1/treasury/account-transactions/{id}
 /**
- * Paramètres de chemin de POST /v1/ledger/account-plans/{id}/validate.
+ * Paramètres de chemin de GET /v1/treasury/account-transactions/{id}.
  *
- * Valider un plan comptable
- *
- * La validation exige une référence de source et un utilisateur différent du créateur.
+ * Détail d’un mouvement de trésorerie
  */
-export type AccountPlansControllerValidatePathParams = NonNullable<
-  O['AccountPlansController_validate']['parameters']['path']
+export type AccountTransactionsControllerGetPathParams = NonNullable<
+  O['AccountTransactionsController_get']['parameters']['path']
 >;
 /**
- * Réponse JSON HTTP 200 de POST /v1/ledger/account-plans/{id}/validate.
+ * Réponse JSON HTTP 200 de GET /v1/treasury/account-transactions/{id}.
  *
- * Valider un plan comptable
- *
- * La validation exige une référence de source et un utilisateur différent du créateur.
+ * Détail d’un mouvement de trésorerie
  */
-export type AccountPlansControllerValidateResponse =
-  O['AccountPlansController_validate']['responses']['200']['content']['application/json'];
+export type AccountTransactionsControllerGetResponse =
+  O['AccountTransactionsController_get']['responses']['200']['content']['application/json'];
+
+// POST /v1/treasury/account-transactions/{id}/ignore
+/**
+ * Paramètres de chemin de POST /v1/treasury/account-transactions/{id}/ignore.
+ *
+ * Exclut un mouvement du rapprochement
+ */
+export type AccountTransactionsControllerIgnorePathParams = NonNullable<
+  O['AccountTransactionsController_ignore']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/treasury/account-transactions/{id}/ignore.
+ *
+ * Exclut un mouvement du rapprochement
+ */
+export type AccountTransactionsControllerIgnoreHeader = NonNullable<
+  O['AccountTransactionsController_ignore']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/treasury/account-transactions/{id}/ignore.
+ *
+ * Exclut un mouvement du rapprochement
+ */
+export type AccountTransactionsControllerIgnoreResponse =
+  O['AccountTransactionsController_ignore']['responses']['200']['content']['application/json'];
+
+// GET /v1/treasury/account-transactions
+/**
+ * Paramètres de requête de GET /v1/treasury/account-transactions.
+ *
+ * Liste les mouvements de trésorerie
+ */
+export type AccountTransactionsControllerListQuery = NonNullable<
+  O['AccountTransactionsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/account-transactions.
+ *
+ * Liste les mouvements de trésorerie
+ */
+export type AccountTransactionsControllerListResponse =
+  O['AccountTransactionsController_list']['responses']['200']['content']['application/json'];
+
+// POST /v1/treasury/account-transactions/{id}/match
+/**
+ * Paramètres de chemin de POST /v1/treasury/account-transactions/{id}/match.
+ *
+ * Confirme le rapprochement avec une écriture validée
+ */
+export type AccountTransactionsControllerMatchPathParams = NonNullable<
+  O['AccountTransactionsController_match']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/treasury/account-transactions/{id}/match.
+ *
+ * Confirme le rapprochement avec une écriture validée
+ */
+export type AccountTransactionsControllerMatchHeader = NonNullable<
+  O['AccountTransactionsController_match']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/treasury/account-transactions/{id}/match.
+ *
+ * Confirme le rapprochement avec une écriture validée
+ */
+export type AccountTransactionsControllerMatchBody = NonNullable<
+  O['AccountTransactionsController_match']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/treasury/account-transactions/{id}/match.
+ *
+ * Confirme le rapprochement avec une écriture validée
+ */
+export type AccountTransactionsControllerMatchResponse =
+  O['AccountTransactionsController_match']['responses']['200']['content']['application/json'];
+
+// POST /v1/treasury/account-transactions/{id}/reopen
+/**
+ * Paramètres de chemin de POST /v1/treasury/account-transactions/{id}/reopen.
+ *
+ * Remet un mouvement rapproché ou ignoré en attente
+ */
+export type AccountTransactionsControllerReopenPathParams = NonNullable<
+  O['AccountTransactionsController_reopen']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/treasury/account-transactions/{id}/reopen.
+ *
+ * Remet un mouvement rapproché ou ignoré en attente
+ */
+export type AccountTransactionsControllerReopenHeader = NonNullable<
+  O['AccountTransactionsController_reopen']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/treasury/account-transactions/{id}/reopen.
+ *
+ * Remet un mouvement rapproché ou ignoré en attente
+ */
+export type AccountTransactionsControllerReopenResponse =
+  O['AccountTransactionsController_reopen']['responses']['200']['content']['application/json'];
+
+// POST /v1/treasury/account-transactions/{id}/match-suggestions
+/**
+ * Paramètres de chemin de POST /v1/treasury/account-transactions/{id}/match-suggestions.
+ *
+ * Propose les écritures comptables à rapprocher
+ */
+export type AccountTransactionsControllerSuggestMatchesPathParams = NonNullable<
+  O['AccountTransactionsController_suggestMatches']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/treasury/account-transactions/{id}/match-suggestions.
+ *
+ * Propose les écritures comptables à rapprocher
+ */
+export type AccountTransactionsControllerSuggestMatchesHeader = NonNullable<
+  O['AccountTransactionsController_suggestMatches']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/treasury/account-transactions/{id}/match-suggestions.
+ *
+ * Propose les écritures comptables à rapprocher
+ */
+export type AccountTransactionsControllerSuggestMatchesResponse =
+  O['AccountTransactionsController_suggestMatches']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // AttributesController
@@ -5224,56 +6652,138 @@ export type DevicesControllerUpdateResponse =
   O['DevicesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// DocumentItemLinksController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/documents/{documentId}/links
+/**
+ * Paramètres de chemin de POST /v1/documents/{documentId}/links.
+ *
+ * Rattacher un document à une ressource métier
+ */
+export type DocumentItemLinksControllerCreatePathParams = NonNullable<
+  O['DocumentItemLinksController_create']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/documents/{documentId}/links.
+ *
+ * Rattacher un document à une ressource métier
+ */
+export type DocumentItemLinksControllerCreateHeader = NonNullable<
+  O['DocumentItemLinksController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/documents/{documentId}/links.
+ *
+ * Rattacher un document à une ressource métier
+ */
+export type DocumentItemLinksControllerCreateBody = NonNullable<
+  O['DocumentItemLinksController_create']['requestBody']
+>['content']['application/json'];
+
+// DELETE /v1/documents/{documentId}/links/{linkId}
+/**
+ * Paramètres de chemin de DELETE /v1/documents/{documentId}/links/{linkId}.
+ *
+ * Détacher un document d’une ressource métier
+ */
+export type DocumentItemLinksControllerDeletePathParams = NonNullable<
+  O['DocumentItemLinksController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/documents/{documentId}/links/{linkId}.
+ *
+ * Détacher un document d’une ressource métier
+ */
+export type DocumentItemLinksControllerDeleteHeader = NonNullable<
+  O['DocumentItemLinksController_delete']['parameters']['header']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// DocumentLinksController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/documents/links
+
+// ─────────────────────────────────────────────────────────────
 // DocumentsController
 // ─────────────────────────────────────────────────────────────
-// GET /v1/organizations/{organizationId}/documents/{id}/download
+// DELETE /v1/documents/{documentId}
 /**
- * Paramètres de chemin de GET /v1/organizations/{organizationId}/documents/{id}/download.
+ * Paramètres de chemin de DELETE /v1/documents/{documentId}.
  *
- * Télécharger un document analysé
+ * Supprimer logiquement un document
+ *
+ * Ne supprime ni la ligne ni l’objet : la rétention et l’audit sont préservés.
  */
-export type DocumentsControllerDownloadPathParams = NonNullable<
-  O['DocumentsController_download']['parameters']['path']
+export type DocumentsControllerDeletePathParams = NonNullable<
+  O['DocumentsController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/documents/{documentId}.
+ *
+ * Supprimer logiquement un document
+ *
+ * Ne supprime ni la ligne ni l’objet : la rétention et l’audit sont préservés.
+ */
+export type DocumentsControllerDeleteHeader = NonNullable<
+  O['DocumentsController_delete']['parameters']['header']
 >;
 
-// GET /v1/organizations/{organizationId}/documents/{id}
+// GET /v1/documents/{documentId}/download-url
 /**
- * Paramètres de chemin de GET /v1/organizations/{organizationId}/documents/{id}.
+ * Paramètres de chemin de GET /v1/documents/{documentId}/download-url.
  *
- * Lire les métadonnées d’un document
+ * Générer une URL temporaire de téléchargement
+ *
+ * Refuse les documents infectés et bloque tant que le scan antivirus n’est pas terminé.
  */
-export type DocumentsControllerGetPathParams = NonNullable<
-  O['DocumentsController_get']['parameters']['path']
+export type DocumentsControllerDownloadUrlPathParams = NonNullable<
+  O['DocumentsController_downloadUrl']['parameters']['path']
 >;
 
-// GET /v1/organizations/{organizationId}/documents
+// POST /v1/documents/{documentId}/extract
 /**
- * Paramètres de requête de GET /v1/organizations/{organizationId}/documents.
+ * Paramètres de chemin de POST /v1/documents/{documentId}/extract.
  *
- * Lister les documents de l’organisation
+ * Extraire les champs d’un reçu ou d’une facture
+ *
+ * Les valeurs OCR sont des suggestions et ne créent aucune écriture comptable.
  */
-export type DocumentsControllerListQuery = NonNullable<
-  O['DocumentsController_list']['parameters']['query']
+export type DocumentsControllerExtractPathParams = NonNullable<
+  O['DocumentsController_extract']['parameters']['path']
 >;
 /**
- * Paramètres de chemin de GET /v1/organizations/{organizationId}/documents.
+ * En-têtes de requête de POST /v1/documents/{documentId}/extract.
  *
- * Lister les documents de l’organisation
+ * Extraire les champs d’un reçu ou d’une facture
+ *
+ * Les valeurs OCR sont des suggestions et ne créent aucune écriture comptable.
  */
-export type DocumentsControllerListPathParams = NonNullable<
-  O['DocumentsController_list']['parameters']['path']
+export type DocumentsControllerExtractHeader = NonNullable<
+  O['DocumentsController_extract']['parameters']['header']
 >;
 
-// POST /v1/organizations/{organizationId}/documents
+// GET /v1/documents/{documentId}
 /**
- * Paramètres de chemin de POST /v1/organizations/{organizationId}/documents.
+ * Paramètres de chemin de GET /v1/documents/{documentId}.
  *
- * Importer un document dans une organisation
- *
- * Accepte PDF, images JPEG/PNG/WebP, texte/CSV et formats bureautiques courants (10 Mo maximum). Le fichier demeure privé et en attente d’analyse antivirus.
+ * Consulter les métadonnées d’un document
  */
-export type DocumentsControllerUploadPathParams = NonNullable<
-  O['DocumentsController_upload']['parameters']['path']
+export type DocumentsControllerFindByIdPathParams = NonNullable<
+  O['DocumentsController_findById']['parameters']['path']
+>;
+
+// GET /v1/documents
+
+// POST /v1/documents/upload
+/**
+ * En-têtes de requête de POST /v1/documents/upload.
+ *
+ * Importer une pièce justificative
+ *
+ * Accepte les formats supportés jusqu’à 10 Mio. Les métadonnées, la clé opaque et le SHA-256 sont établis côté serveur; le fichier reste privé en attente du scan.
+ */
+export type DocumentsControllerUploadHeader = NonNullable<
+  O['DocumentsController_upload']['parameters']['header']
 >;
 
 // ─────────────────────────────────────────────────────────────
@@ -5299,6 +6809,63 @@ export type DocumentSequencesControllerPeekQuery = NonNullable<
  */
 export type DocumentSequencesControllerPeekResponse =
   O['DocumentSequencesController_peek']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// DocumentTimestampsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/documents/{documentId}/timestamps
+/**
+ * Paramètres de chemin de POST /v1/documents/{documentId}/timestamps.
+ *
+ * Demander un nouvel horodatage qualifié
+ *
+ * Le document doit être actif et marqué clean. Le fichier ne quitte pas le stockage; seul son SHA-256 est envoyé au service TSA.
+ */
+export type DocumentTimestampsControllerCreatePathParams = NonNullable<
+  O['DocumentTimestampsController_create']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/documents/{documentId}/timestamps.
+ *
+ * Demander un nouvel horodatage qualifié
+ *
+ * Le document doit être actif et marqué clean. Le fichier ne quitte pas le stockage; seul son SHA-256 est envoyé au service TSA.
+ */
+export type DocumentTimestampsControllerCreateHeader = NonNullable<
+  O['DocumentTimestampsController_create']['parameters']['header']
+>;
+
+// GET /v1/documents/{documentId}/timestamps
+/**
+ * Paramètres de chemin de GET /v1/documents/{documentId}/timestamps.
+ *
+ * Lister les preuves d’horodatage d’un document
+ */
+export type DocumentTimestampsControllerListPathParams = NonNullable<
+  O['DocumentTimestampsController_list']['parameters']['path']
+>;
+
+// POST /v1/documents/{documentId}/timestamps/{timestampId}/verify
+/**
+ * Paramètres de chemin de POST /v1/documents/{documentId}/timestamps/{timestampId}/verify.
+ *
+ * Vérifier cryptographiquement une preuve TSA
+ *
+ * Enregistre `verified_at` uniquement lors de la première vérification réussie.
+ */
+export type DocumentTimestampsControllerVerifyPathParams = NonNullable<
+  O['DocumentTimestampsController_verify']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/documents/{documentId}/timestamps/{timestampId}/verify.
+ *
+ * Vérifier cryptographiquement une preuve TSA
+ *
+ * Enregistre `verified_at` uniquement lors de la première vérification réussie.
+ */
+export type DocumentTimestampsControllerVerifyHeader = NonNullable<
+  O['DocumentTimestampsController_verify']['parameters']['header']
+>;
 
 // ─────────────────────────────────────────────────────────────
 // EmailWebhookController
@@ -5420,6 +6987,126 @@ export type ExchangeRatesControllerListAvailablePairsQuery = NonNullable<
  */
 export type ExchangeRatesControllerListAvailablePairsResponse =
   O['ExchangeRatesController_listAvailablePairs']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// FinancialAccountsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/treasury/financial-accounts/{id}/close
+/**
+ * Paramètres de chemin de POST /v1/treasury/financial-accounts/{id}/close.
+ *
+ * Clôture un compte sans mouvements non rapprochés
+ */
+export type FinancialAccountsControllerClosePathParams = NonNullable<
+  O['FinancialAccountsController_close']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/treasury/financial-accounts/{id}/close.
+ *
+ * Clôture un compte sans mouvements non rapprochés
+ */
+export type FinancialAccountsControllerCloseHeader = NonNullable<
+  O['FinancialAccountsController_close']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/treasury/financial-accounts/{id}/close.
+ *
+ * Clôture un compte sans mouvements non rapprochés
+ */
+export type FinancialAccountsControllerCloseResponse =
+  O['FinancialAccountsController_close']['responses']['200']['content']['application/json'];
+
+// POST /v1/treasury/financial-accounts
+/**
+ * En-têtes de requête de POST /v1/treasury/financial-accounts.
+ *
+ * Crée un compte de trésorerie
+ */
+export type FinancialAccountsControllerCreateHeader = NonNullable<
+  O['FinancialAccountsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/treasury/financial-accounts.
+ *
+ * Crée un compte de trésorerie
+ */
+export type FinancialAccountsControllerCreateBody = NonNullable<
+  O['FinancialAccountsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/treasury/financial-accounts.
+ *
+ * Crée un compte de trésorerie
+ */
+export type FinancialAccountsControllerCreateResponse =
+  O['FinancialAccountsController_create']['responses']['201']['content']['application/json'];
+
+// GET /v1/treasury/financial-accounts/{id}
+/**
+ * Paramètres de chemin de GET /v1/treasury/financial-accounts/{id}.
+ *
+ * Détail et solde d’un compte de trésorerie
+ */
+export type FinancialAccountsControllerGetPathParams = NonNullable<
+  O['FinancialAccountsController_get']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/financial-accounts/{id}.
+ *
+ * Détail et solde d’un compte de trésorerie
+ */
+export type FinancialAccountsControllerGetResponse =
+  O['FinancialAccountsController_get']['responses']['200']['content']['application/json'];
+
+// GET /v1/treasury/financial-accounts
+/**
+ * Paramètres de requête de GET /v1/treasury/financial-accounts.
+ *
+ * Liste les comptes de trésorerie et leurs soldes
+ */
+export type FinancialAccountsControllerListQuery = NonNullable<
+  O['FinancialAccountsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/financial-accounts.
+ *
+ * Liste les comptes de trésorerie et leurs soldes
+ */
+export type FinancialAccountsControllerListResponse =
+  O['FinancialAccountsController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/treasury/financial-accounts/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/treasury/financial-accounts/{id}.
+ *
+ * Modifie les métadonnées d’un compte ouvert
+ */
+export type FinancialAccountsControllerUpdatePathParams = NonNullable<
+  O['FinancialAccountsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/treasury/financial-accounts/{id}.
+ *
+ * Modifie les métadonnées d’un compte ouvert
+ */
+export type FinancialAccountsControllerUpdateHeader = NonNullable<
+  O['FinancialAccountsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/treasury/financial-accounts/{id}.
+ *
+ * Modifie les métadonnées d’un compte ouvert
+ */
+export type FinancialAccountsControllerUpdateBody = NonNullable<
+  O['FinancialAccountsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/treasury/financial-accounts/{id}.
+ *
+ * Modifie les métadonnées d’un compte ouvert
+ */
+export type FinancialAccountsControllerUpdateResponse =
+  O['FinancialAccountsController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // FiscalYearsController
@@ -5858,6 +7545,163 @@ export type ImagesControllerUpdateResponse =
   O['ImagesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// ImportBatchesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/treasury/import-batches/{id}/apply
+/**
+ * Paramètres de chemin de POST /v1/treasury/import-batches/{id}/apply.
+ *
+ * Applique les lignes acceptées d’un relevé
+ */
+export type ImportBatchesControllerApplyPathParams = NonNullable<
+  O['ImportBatchesController_apply']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/treasury/import-batches/{id}/apply.
+ *
+ * Applique les lignes acceptées d’un relevé
+ */
+export type ImportBatchesControllerApplyHeader = NonNullable<
+  O['ImportBatchesController_apply']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/treasury/import-batches/{id}/apply.
+ *
+ * Applique les lignes acceptées d’un relevé
+ */
+export type ImportBatchesControllerApplyBody = NonNullable<
+  O['ImportBatchesController_apply']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/treasury/import-batches/{id}/apply.
+ *
+ * Applique les lignes acceptées d’un relevé
+ */
+export type ImportBatchesControllerApplyResponse =
+  O['ImportBatchesController_apply']['responses']['200']['content']['application/json'];
+
+// POST /v1/treasury/import-batches/{id}/cancel
+/**
+ * Paramètres de chemin de POST /v1/treasury/import-batches/{id}/cancel.
+ *
+ * Annule un lot qui n’a pas encore été appliqué
+ */
+export type ImportBatchesControllerCancelPathParams = NonNullable<
+  O['ImportBatchesController_cancel']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/treasury/import-batches/{id}/cancel.
+ *
+ * Annule un lot qui n’a pas encore été appliqué
+ */
+export type ImportBatchesControllerCancelHeader = NonNullable<
+  O['ImportBatchesController_cancel']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/treasury/import-batches/{id}/cancel.
+ *
+ * Annule un lot qui n’a pas encore été appliqué
+ */
+export type ImportBatchesControllerCancelResponse =
+  O['ImportBatchesController_cancel']['responses']['200']['content']['application/json'];
+
+// GET /v1/treasury/import-batches/{id}
+/**
+ * Paramètres de chemin de GET /v1/treasury/import-batches/{id}.
+ *
+ * Détail d’un lot d’import
+ */
+export type ImportBatchesControllerGetPathParams = NonNullable<
+  O['ImportBatchesController_get']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/import-batches/{id}.
+ *
+ * Détail d’un lot d’import
+ */
+export type ImportBatchesControllerGetResponse =
+  O['ImportBatchesController_get']['responses']['200']['content']['application/json'];
+
+// GET /v1/treasury/import-batches
+/**
+ * Paramètres de requête de GET /v1/treasury/import-batches.
+ *
+ * Liste les lots d’import
+ */
+export type ImportBatchesControllerListQuery = NonNullable<
+  O['ImportBatchesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/import-batches.
+ *
+ * Liste les lots d’import
+ */
+export type ImportBatchesControllerListResponse =
+  O['ImportBatchesController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// ImportRowsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/treasury/import-rows/{id}
+/**
+ * Paramètres de chemin de GET /v1/treasury/import-rows/{id}.
+ *
+ * Détail d’une ligne de lot
+ */
+export type ImportRowsControllerGetPathParams = NonNullable<
+  O['ImportRowsController_get']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/import-rows/{id}.
+ *
+ * Détail d’une ligne de lot
+ */
+export type ImportRowsControllerGetResponse =
+  O['ImportRowsController_get']['responses']['200']['content']['application/json'];
+
+// GET /v1/treasury/import-rows
+/**
+ * Paramètres de requête de GET /v1/treasury/import-rows.
+ *
+ * Liste les propositions et erreurs d’un lot
+ */
+export type ImportRowsControllerListQuery = NonNullable<
+  O['ImportRowsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/import-rows.
+ *
+ * Liste les propositions et erreurs d’un lot
+ */
+export type ImportRowsControllerListResponse =
+  O['ImportRowsController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// InternalDocumentsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/documents/{documentId}/scan-result
+/**
+ * Paramètres de chemin de POST /v1/documents/{documentId}/scan-result.
+ *
+ * Recevoir un résultat de scan antivirus signé
+ *
+ * Route interservice. Le corps brut est vérifié par HMAC-SHA256 avant d’appliquer le résultat.
+ */
+export type InternalDocumentsControllerReceiveScanResultPathParams = NonNullable<
+  O['InternalDocumentsController_receiveScanResult']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/documents/{documentId}/scan-result.
+ *
+ * Recevoir un résultat de scan antivirus signé
+ *
+ * Route interservice. Le corps brut est vérifié par HMAC-SHA256 avant d’appliquer le résultat.
+ */
+export type InternalDocumentsControllerReceiveScanResultHeader = NonNullable<
+  O['InternalDocumentsController_receiveScanResult']['parameters']['header']
+>;
+
+// ─────────────────────────────────────────────────────────────
 // InvitationsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/organizations/{organizationId}/invitations
@@ -6047,6 +7891,511 @@ export type InvitationsPublicControllerPreviewPathParams = NonNullable<
  */
 export type InvitationsPublicControllerPreviewResponse =
   O['InvitationsPublicController_preview']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// JournalEntriesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/ledger/journals/entries
+/**
+ * En-têtes de requête de POST /v1/ledger/journals/entries.
+ *
+ * Créer un brouillon d’écriture manuelle
+ *
+ * Crée l’écriture et ses lignes atomiquement au statut brouillon. Chaque ligne doit contenir un débit ou un crédit non nul, jamais les deux. Le posting ultérieur vérifie l’équilibre, la période ouverte et la disponibilité des comptes.
+ */
+export type JournalEntriesControllerCreateHeader = NonNullable<
+  O['JournalEntriesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/ledger/journals/entries.
+ *
+ * Créer un brouillon d’écriture manuelle
+ *
+ * Crée l’écriture et ses lignes atomiquement au statut brouillon. Chaque ligne doit contenir un débit ou un crédit non nul, jamais les deux. Le posting ultérieur vérifie l’équilibre, la période ouverte et la disponibilité des comptes.
+ */
+export type JournalEntriesControllerCreateBody = NonNullable<
+  O['JournalEntriesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/ledger/journals/entries.
+ *
+ * Créer un brouillon d’écriture manuelle
+ *
+ * Crée l’écriture et ses lignes atomiquement au statut brouillon. Chaque ligne doit contenir un débit ou un crédit non nul, jamais les deux. Le posting ultérieur vérifie l’équilibre, la période ouverte et la disponibilité des comptes.
+ */
+export type JournalEntriesControllerCreateResponse =
+  O['JournalEntriesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/ledger/journals/entries/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/ledger/journals/entries/{id}.
+ *
+ * Supprimer un brouillon manuel
+ *
+ * Supprime uniquement un brouillon saisi manuellement; les écritures postées ou reliées à une source métier restent protégées.
+ */
+export type JournalEntriesControllerDeleteDraftPathParams = NonNullable<
+  O['JournalEntriesController_deleteDraft']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/ledger/journals/entries/{id}.
+ *
+ * Supprimer un brouillon manuel
+ *
+ * Supprime uniquement un brouillon saisi manuellement; les écritures postées ou reliées à une source métier restent protégées.
+ */
+export type JournalEntriesControllerDeleteDraftHeader = NonNullable<
+  O['JournalEntriesController_deleteDraft']['parameters']['header']
+>;
+
+// GET /v1/ledger/journals/entries/{id}
+/**
+ * Paramètres de chemin de GET /v1/ledger/journals/entries/{id}.
+ *
+ * Consulter une écriture et ses lignes
+ *
+ * Retourne les métadonnées de l’écriture de journal et ses lignes classées par numéro. Une écriture appartenant à une autre organisation est présentée comme introuvable.
+ */
+export type JournalEntriesControllerFindByIdPathParams = NonNullable<
+  O['JournalEntriesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/journals/entries/{id}.
+ *
+ * Consulter une écriture et ses lignes
+ *
+ * Retourne les métadonnées de l’écriture de journal et ses lignes classées par numéro. Une écriture appartenant à une autre organisation est présentée comme introuvable.
+ */
+export type JournalEntriesControllerFindByIdResponse =
+  O['JournalEntriesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/trial-balance
+/**
+ * Paramètres de requête de GET /v1/ledger/trial-balance.
+ *
+ * Consulter la balance générale du plan comptable courant
+ *
+ * Agrège les écritures postées et extournées du plan sélectionné, en devise de base. Les dates sont inclusives.
+ */
+export type JournalEntriesControllerGetTrialBalanceQuery = NonNullable<
+  O['JournalEntriesController_getTrialBalance']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/trial-balance.
+ *
+ * Consulter la balance générale du plan comptable courant
+ *
+ * Agrège les écritures postées et extournées du plan sélectionné, en devise de base. Les dates sont inclusives.
+ */
+export type JournalEntriesControllerGetTrialBalanceResponse =
+  O['JournalEntriesController_getTrialBalance']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/journals/entries
+/**
+ * Paramètres de requête de GET /v1/ledger/journals/entries.
+ *
+ * Lister les écritures de journal
+ *
+ * Retourne les écritures de l’organisation courante, chacune accompagnée de ses lignes. Les filtres facultatifs couvrent le statut, le journal et les dates; la pagination utilise limit et un curseur opaque.
+ */
+export type JournalEntriesControllerListQuery = NonNullable<
+  O['JournalEntriesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/journals/entries.
+ *
+ * Lister les écritures de journal
+ *
+ * Retourne les écritures de l’organisation courante, chacune accompagnée de ses lignes. Les filtres facultatifs couvrent le statut, le journal et les dates; la pagination utilise limit et un curseur opaque.
+ */
+export type JournalEntriesControllerListResponse =
+  O['JournalEntriesController_list']['responses']['200']['content']['application/json'];
+
+// POST /v1/ledger/journals/entries/{id}/post
+/**
+ * Paramètres de chemin de POST /v1/ledger/journals/entries/{id}/post.
+ *
+ * Comptabiliser un brouillon
+ *
+ * Poste atomiquement les écritures équilibrées dans une période ouverte; l’écriture devient immuable.
+ */
+export type JournalEntriesControllerPostPathParams = NonNullable<
+  O['JournalEntriesController_post']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/ledger/journals/entries/{id}/post.
+ *
+ * Comptabiliser un brouillon
+ *
+ * Poste atomiquement les écritures équilibrées dans une période ouverte; l’écriture devient immuable.
+ */
+export type JournalEntriesControllerPostHeader = NonNullable<
+  O['JournalEntriesController_post']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 201 de POST /v1/ledger/journals/entries/{id}/post.
+ *
+ * Comptabiliser un brouillon
+ *
+ * Poste atomiquement les écritures équilibrées dans une période ouverte; l’écriture devient immuable.
+ */
+export type JournalEntriesControllerPostResponse =
+  O['JournalEntriesController_post']['responses']['201']['content']['application/json'];
+
+// POST /v1/ledger/journals/entries/{id}/reverse
+/**
+ * Paramètres de chemin de POST /v1/ledger/journals/entries/{id}/reverse.
+ *
+ * Extourner une écriture postée
+ *
+ * Crée et poste la contrepassation, puis marque l’écriture originale comme extournée. Les écritures sources métier utilisent leur flux de correction.
+ */
+export type JournalEntriesControllerReversePathParams = NonNullable<
+  O['JournalEntriesController_reverse']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/ledger/journals/entries/{id}/reverse.
+ *
+ * Extourner une écriture postée
+ *
+ * Crée et poste la contrepassation, puis marque l’écriture originale comme extournée. Les écritures sources métier utilisent leur flux de correction.
+ */
+export type JournalEntriesControllerReverseHeader = NonNullable<
+  O['JournalEntriesController_reverse']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/ledger/journals/entries/{id}/reverse.
+ *
+ * Extourner une écriture postée
+ *
+ * Crée et poste la contrepassation, puis marque l’écriture originale comme extournée. Les écritures sources métier utilisent leur flux de correction.
+ */
+export type JournalEntriesControllerReverseBody = NonNullable<
+  O['JournalEntriesController_reverse']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/ledger/journals/entries/{id}/reverse.
+ *
+ * Extourner une écriture postée
+ *
+ * Crée et poste la contrepassation, puis marque l’écriture originale comme extournée. Les écritures sources métier utilisent leur flux de correction.
+ */
+export type JournalEntriesControllerReverseResponse =
+  O['JournalEntriesController_reverse']['responses']['201']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// JournalLinesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/ledger/journals/lines
+/**
+ * Paramètres de requête de GET /v1/ledger/journals/lines.
+ *
+ * Lister les lignes de journal de l’organisation
+ *
+ * Retourne les lignes comptables de l’organisation courante. Un filtre facultatif journalEntryId limite la liste à une écriture; la pagination est basée sur un curseur keyset.
+ */
+export type JournalLinesControllerListQuery = NonNullable<
+  O['JournalLinesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/journals/lines.
+ *
+ * Lister les lignes de journal de l’organisation
+ *
+ * Retourne les lignes comptables de l’organisation courante. Un filtre facultatif journalEntryId limite la liste à une écriture; la pagination est basée sur un curseur keyset.
+ */
+export type JournalLinesControllerListResponse =
+  O['JournalLinesController_list']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/journals/entries/{journalEntryId}/lines
+/**
+ * Paramètres de requête de GET /v1/ledger/journals/entries/{journalEntryId}/lines.
+ *
+ * Lister les lignes d’une écriture de journal
+ *
+ * Vérifie que l’écriture existe dans l’organisation courante puis retourne ses lignes par numéro. L’UUID de l’écriture est fourni dans le chemin.
+ */
+export type JournalLinesControllerListForEntryQuery = NonNullable<
+  O['JournalLinesController_listForEntry']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/ledger/journals/entries/{journalEntryId}/lines.
+ *
+ * Lister les lignes d’une écriture de journal
+ *
+ * Vérifie que l’écriture existe dans l’organisation courante puis retourne ses lignes par numéro. L’UUID de l’écriture est fourni dans le chemin.
+ */
+export type JournalLinesControllerListForEntryPathParams = NonNullable<
+  O['JournalLinesController_listForEntry']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/journals/entries/{journalEntryId}/lines.
+ *
+ * Lister les lignes d’une écriture de journal
+ *
+ * Vérifie que l’écriture existe dans l’organisation courante puis retourne ses lignes par numéro. L’UUID de l’écriture est fourni dans le chemin.
+ */
+export type JournalLinesControllerListForEntryResponse =
+  O['JournalLinesController_listForEntry']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// JournalsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/ledger/journals
+/**
+ * En-têtes de requête de POST /v1/ledger/journals.
+ *
+ * Créer un journal comptable
+ *
+ * Crée un journal propre à l’organisation après vérification d’un plan comptable validé. Le code doit être unique dans cette organisation.
+ */
+export type JournalsControllerCreateHeader = NonNullable<
+  O['JournalsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/ledger/journals.
+ *
+ * Créer un journal comptable
+ *
+ * Crée un journal propre à l’organisation après vérification d’un plan comptable validé. Le code doit être unique dans cette organisation.
+ */
+export type JournalsControllerCreateBody = NonNullable<
+  O['JournalsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/ledger/journals.
+ *
+ * Créer un journal comptable
+ *
+ * Crée un journal propre à l’organisation après vérification d’un plan comptable validé. Le code doit être unique dans cette organisation.
+ */
+export type JournalsControllerCreateResponse =
+  O['JournalsController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/ledger/journals/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/ledger/journals/{id}.
+ *
+ * Supprimer un journal vide
+ */
+export type JournalsControllerDeletePathParams = NonNullable<
+  O['JournalsController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/ledger/journals/{id}.
+ *
+ * Supprimer un journal vide
+ */
+export type JournalsControllerDeleteHeader = NonNullable<
+  O['JournalsController_delete']['parameters']['header']
+>;
+
+// GET /v1/ledger/journals/{id}
+/**
+ * Paramètres de chemin de GET /v1/ledger/journals/{id}.
+ *
+ * Consulter un journal
+ *
+ * Retourne le journal uniquement s’il appartient à l’organisation courante; un identifiant externe est traité comme introuvable.
+ */
+export type JournalsControllerFindByIdPathParams = NonNullable<
+  O['JournalsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/journals/{id}.
+ *
+ * Consulter un journal
+ *
+ * Retourne le journal uniquement s’il appartient à l’organisation courante; un identifiant externe est traité comme introuvable.
+ */
+export type JournalsControllerFindByIdResponse =
+  O['JournalsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/journals
+/**
+ * Paramètres de requête de GET /v1/ledger/journals.
+ *
+ * Lister les journaux comptables
+ *
+ * Liste les journaux de l’organisation courante, triés par code, avec filtres facultatifs par type et état actif ainsi qu’une pagination keyset.
+ */
+export type JournalsControllerListQuery = NonNullable<
+  O['JournalsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/journals.
+ *
+ * Lister les journaux comptables
+ *
+ * Liste les journaux de l’organisation courante, triés par code, avec filtres facultatifs par type et état actif ainsi qu’une pagination keyset.
+ */
+export type JournalsControllerListResponse =
+  O['JournalsController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/ledger/journals/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/ledger/journals/{id}.
+ *
+ * Modifier un journal comptable
+ *
+ * Met à jour les champs fournis. Le type fonctionnel ne peut pas changer après la première écriture; l’activation peut toutefois être modifiée.
+ */
+export type JournalsControllerUpdatePathParams = NonNullable<
+  O['JournalsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/ledger/journals/{id}.
+ *
+ * Modifier un journal comptable
+ *
+ * Met à jour les champs fournis. Le type fonctionnel ne peut pas changer après la première écriture; l’activation peut toutefois être modifiée.
+ */
+export type JournalsControllerUpdateHeader = NonNullable<
+  O['JournalsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/ledger/journals/{id}.
+ *
+ * Modifier un journal comptable
+ *
+ * Met à jour les champs fournis. Le type fonctionnel ne peut pas changer après la première écriture; l’activation peut toutefois être modifiée.
+ */
+export type JournalsControllerUpdateBody = NonNullable<
+  O['JournalsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/ledger/journals/{id}.
+ *
+ * Modifier un journal comptable
+ *
+ * Met à jour les champs fournis. Le type fonctionnel ne peut pas changer après la première écriture; l’activation peut toutefois être modifiée.
+ */
+export type JournalsControllerUpdateResponse =
+  O['JournalsController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// LedgerAccountsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/ledger/accounts
+/**
+ * En-têtes de requête de POST /v1/ledger/accounts.
+ *
+ * Créer un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerCreateHeader = NonNullable<
+  O['LedgerAccountsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/ledger/accounts.
+ *
+ * Créer un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerCreateBody = NonNullable<
+  O['LedgerAccountsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/ledger/accounts.
+ *
+ * Créer un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerCreateResponse =
+  O['LedgerAccountsController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/ledger/accounts/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/ledger/accounts/{id}.
+ *
+ * Désactiver un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerDisablePathParams = NonNullable<
+  O['LedgerAccountsController_disable']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/ledger/accounts/{id}.
+ *
+ * Désactiver un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerDisableHeader = NonNullable<
+  O['LedgerAccountsController_disable']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/ledger/accounts/{id}.
+ *
+ * Désactiver un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerDisableResponse =
+  O['LedgerAccountsController_disable']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/accounts/{id}
+/**
+ * Paramètres de chemin de GET /v1/ledger/accounts/{id}.
+ *
+ * Consulter un compte du plan organisationnel
+ */
+export type LedgerAccountsControllerFindByIdPathParams = NonNullable<
+  O['LedgerAccountsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/accounts/{id}.
+ *
+ * Consulter un compte du plan organisationnel
+ */
+export type LedgerAccountsControllerFindByIdResponse =
+  O['LedgerAccountsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/ledger/accounts
+/**
+ * Paramètres de requête de GET /v1/ledger/accounts.
+ *
+ * Lister les comptes du plan et les sous-comptes de l’organisation
+ *
+ * Fusionne les comptes globaux du plan validé et les comptes auxiliaires de cette organisation.
+ */
+export type LedgerAccountsControllerListQuery = NonNullable<
+  O['LedgerAccountsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/ledger/accounts.
+ *
+ * Lister les comptes du plan et les sous-comptes de l’organisation
+ *
+ * Fusionne les comptes globaux du plan validé et les comptes auxiliaires de cette organisation.
+ */
+export type LedgerAccountsControllerListResponse =
+  O['LedgerAccountsController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/ledger/accounts/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/ledger/accounts/{id}.
+ *
+ * Modifier un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerUpdatePathParams = NonNullable<
+  O['LedgerAccountsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/ledger/accounts/{id}.
+ *
+ * Modifier un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerUpdateHeader = NonNullable<
+  O['LedgerAccountsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/ledger/accounts/{id}.
+ *
+ * Modifier un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerUpdateBody = NonNullable<
+  O['LedgerAccountsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/ledger/accounts/{id}.
+ *
+ * Modifier un compte auxiliaire organisationnel
+ */
+export type LedgerAccountsControllerUpdateResponse =
+  O['LedgerAccountsController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // LocalesController
@@ -6752,6 +9101,234 @@ export type OAuthControllerUnlinkBody = NonNullable<
  */
 export type OAuthControllerUnlinkResponse =
   O['OAuthController_unlink']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// ObligationsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/tax/organization-obligations/{id}
+/**
+ * Paramètres de chemin de GET /v1/tax/organization-obligations/{id}.
+ *
+ * Consulter une obligation fiscale
+ *
+ * Retourne le détail d’une obligation appartenant à l’organisation active. Un identifiant d’un autre tenant n’est pas divulgué.
+ */
+export type ObligationsControllerFindByIdPathParams = NonNullable<
+  O['ObligationsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/organization-obligations/{id}.
+ *
+ * Consulter une obligation fiscale
+ *
+ * Retourne le détail d’une obligation appartenant à l’organisation active. Un identifiant d’un autre tenant n’est pas divulgué.
+ *
+ * Obligation trouvée dans le tenant actif.
+ */
+export type ObligationsControllerFindByIdResponse =
+  O['ObligationsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/tax/organization-obligations
+/**
+ * Paramètres de requête de GET /v1/tax/organization-obligations.
+ *
+ * Lister les obligations fiscales de l’organisation
+ *
+ * Retourne les obligations du tenant actif, y compris les informations de déclaration et les indicateurs calculés d’échéance. Le tenant est dérivé de la session et aucun organizationId n’est accepté.
+ */
+export type ObligationsControllerListQuery = NonNullable<
+  O['ObligationsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/organization-obligations.
+ *
+ * Lister les obligations fiscales de l’organisation
+ *
+ * Retourne les obligations du tenant actif, y compris les informations de déclaration et les indicateurs calculés d’échéance. Le tenant est dérivé de la session et aucun organizationId n’est accepté.
+ *
+ * Page des obligations de l’organisation active.
+ */
+export type ObligationsControllerListResponse =
+  O['ObligationsController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// ObligationTypesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/tax/obligation-types/{id}
+/**
+ * Paramètres de chemin de GET /v1/tax/obligation-types/{id}.
+ *
+ * Consulter un type d’obligation applicable à l’organisation
+ *
+ * Retourne un type actif global ou défini pour le pays de l’organisation. Un type absent, inactif ou non applicable produit la même réponse 404.
+ */
+export type ObligationTypesControllerFindByIdPathParams = NonNullable<
+  O['ObligationTypesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/obligation-types/{id}.
+ *
+ * Consulter un type d’obligation applicable à l’organisation
+ *
+ * Retourne un type actif global ou défini pour le pays de l’organisation. Un type absent, inactif ou non applicable produit la même réponse 404.
+ *
+ * Type actif applicable à l’organisation.
+ */
+export type ObligationTypesControllerFindByIdResponse =
+  O['ObligationTypesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/tax/obligation-types
+/**
+ * Paramètres de requête de GET /v1/tax/obligation-types.
+ *
+ * Lister les types d’obligations disponibles pour l’organisation
+ *
+ * Retourne les types actifs globaux et ceux applicables au pays de l’organisation. Le pays est dérivé côté serveur et ne peut pas être fourni comme filtre par le client.
+ */
+export type ObligationTypesControllerListQuery = NonNullable<
+  O['ObligationTypesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/obligation-types.
+ *
+ * Lister les types d’obligations disponibles pour l’organisation
+ *
+ * Retourne les types actifs globaux et ceux applicables au pays de l’organisation. Le pays est dérivé côté serveur et ne peut pas être fourni comme filtre par le client.
+ *
+ * Page des types actifs applicables à l’organisation.
+ */
+export type ObligationTypesControllerListResponse =
+  O['ObligationTypesController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// OrganizationAuthoritiesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/organizations/{organizationId}/authorities
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/authorities.
+ *
+ * Rattacher une administration
+ *
+ * Crée un rattachement administratif et, si fournis, ses identifiants et périodes de régime atomiquement. Une seule administration peut être principale pour l’organisation.
+ */
+export type OrganizationAuthoritiesControllerCreatePathParams = NonNullable<
+  O['OrganizationAuthoritiesController_create']['parameters']['path']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/organizations/{organizationId}/authorities.
+ *
+ * Rattacher une administration
+ *
+ * Crée un rattachement administratif et, si fournis, ses identifiants et périodes de régime atomiquement. Une seule administration peut être principale pour l’organisation.
+ */
+export type OrganizationAuthoritiesControllerCreateBody = NonNullable<
+  O['OrganizationAuthoritiesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/organizations/{organizationId}/authorities.
+ *
+ * Rattacher une administration
+ *
+ * Crée un rattachement administratif et, si fournis, ses identifiants et périodes de régime atomiquement. Une seule administration peut être principale pour l’organisation.
+ *
+ * Rattachement créé.
+ */
+export type OrganizationAuthoritiesControllerCreateResponse =
+  O['OrganizationAuthoritiesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}
+/**
+ * Paramètres de chemin de DELETE /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Radier un rattachement administratif
+ *
+ * Désactive logiquement le rattachement et retire son statut principal. Aucune ligne liée d’identifiant ou de régime n’est supprimée.
+ */
+export type OrganizationAuthoritiesControllerDeregisterPathParams = NonNullable<
+  O['OrganizationAuthoritiesController_deregister']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Radier un rattachement administratif
+ *
+ * Désactive logiquement le rattachement et retire son statut principal. Aucune ligne liée d’identifiant ou de régime n’est supprimée.
+ */
+export type OrganizationAuthoritiesControllerDeregisterResponse =
+  O['OrganizationAuthoritiesController_deregister']['responses']['200']['content']['application/json'];
+
+// GET /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Consulter une administration rattachée
+ *
+ * Retourne le rattachement appartenant à l’organisation, avec son administration de référence, son centre, ses identifiants et son historique de régimes.
+ */
+export type OrganizationAuthoritiesControllerFindByIdPathParams = NonNullable<
+  O['OrganizationAuthoritiesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Consulter une administration rattachée
+ *
+ * Retourne le rattachement appartenant à l’organisation, avec son administration de référence, son centre, ses identifiants et son historique de régimes.
+ */
+export type OrganizationAuthoritiesControllerFindByIdResponse =
+  O['OrganizationAuthoritiesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/organizations/{organizationId}/authorities
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/authorities.
+ *
+ * Lister les administrations d’une organisation
+ *
+ * Retourne les rattachements actifs et historiques, leurs centres, identifiants officiels et affectations de régime.
+ */
+export type OrganizationAuthoritiesControllerListPathParams = NonNullable<
+  O['OrganizationAuthoritiesController_list']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/organizations/{organizationId}/authorities.
+ *
+ * Lister les administrations d’une organisation
+ *
+ * Retourne les rattachements actifs et historiques, leurs centres, identifiants officiels et affectations de régime.
+ */
+export type OrganizationAuthoritiesControllerListResponse =
+  O['OrganizationAuthoritiesController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}
+/**
+ * Paramètres de chemin de PATCH /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Modifier un rattachement administratif
+ *
+ * Met à jour le centre, le statut, la date d’affiliation ou la priorité. Les identifiants et affectations déjà enregistrés restent conservés.
+ */
+export type OrganizationAuthoritiesControllerUpdatePathParams = NonNullable<
+  O['OrganizationAuthoritiesController_update']['parameters']['path']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Modifier un rattachement administratif
+ *
+ * Met à jour le centre, le statut, la date d’affiliation ou la priorité. Les identifiants et affectations déjà enregistrés restent conservés.
+ */
+export type OrganizationAuthoritiesControllerUpdateBody = NonNullable<
+  O['OrganizationAuthoritiesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Modifier un rattachement administratif
+ *
+ * Met à jour le centre, le statut, la date d’affiliation ou la priorité. Les identifiants et affectations déjà enregistrés restent conservés.
+ */
+export type OrganizationAuthoritiesControllerUpdateResponse =
+  O['OrganizationAuthoritiesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // OrganizationIdentifiersController
@@ -7777,9 +10354,9 @@ export type PermissionsControllerUpdateResponse =
 // ─────────────────────────────────────────────────────────────
 // PlatformAccountingCategoriesController
 // ─────────────────────────────────────────────────────────────
-// POST /v1/accounting/platform-categories
+// POST /v1/platform/accounting/categories
 /**
- * Corps JSON de la requête de POST /v1/accounting/platform-categories.
+ * Corps JSON de la requête de POST /v1/platform/accounting/categories.
  *
  * Créer une catégorie système
  *
@@ -7789,7 +10366,7 @@ export type PlatformAccountingCategoriesControllerCreateBody = NonNullable<
   O['PlatformAccountingCategoriesController_create']['requestBody']
 >['content']['application/json'];
 /**
- * Réponse JSON HTTP 201 de POST /v1/accounting/platform-categories.
+ * Réponse JSON HTTP 201 de POST /v1/platform/accounting/categories.
  *
  * Créer une catégorie système
  *
@@ -7798,9 +10375,9 @@ export type PlatformAccountingCategoriesControllerCreateBody = NonNullable<
 export type PlatformAccountingCategoriesControllerCreateResponse =
   O['PlatformAccountingCategoriesController_create']['responses']['201']['content']['application/json'];
 
-// DELETE /v1/accounting/platform-categories/{id}
+// DELETE /v1/platform/accounting/categories/{id}
 /**
- * Paramètres de chemin de DELETE /v1/accounting/platform-categories/{id}.
+ * Paramètres de chemin de DELETE /v1/platform/accounting/categories/{id}.
  *
  * Supprimer une catégorie organisationnelle
  */
@@ -7808,9 +10385,9 @@ export type PlatformAccountingCategoriesControllerDeletePathParams = NonNullable
   O['PlatformAccountingCategoriesController_delete']['parameters']['path']
 >;
 
-// GET /v1/accounting/platform-categories/{id}
+// GET /v1/platform/accounting/categories/{id}
 /**
- * Paramètres de chemin de GET /v1/accounting/platform-categories/{id}.
+ * Paramètres de chemin de GET /v1/platform/accounting/categories/{id}.
  *
  * Détail d’une catégorie comptable plateforme
  */
@@ -7818,16 +10395,16 @@ export type PlatformAccountingCategoriesControllerFindByIdPathParams = NonNullab
   O['PlatformAccountingCategoriesController_findById']['parameters']['path']
 >;
 /**
- * Réponse JSON HTTP 200 de GET /v1/accounting/platform-categories/{id}.
+ * Réponse JSON HTTP 200 de GET /v1/platform/accounting/categories/{id}.
  *
  * Détail d’une catégorie comptable plateforme
  */
 export type PlatformAccountingCategoriesControllerFindByIdResponse =
   O['PlatformAccountingCategoriesController_findById']['responses']['200']['content']['application/json'];
 
-// GET /v1/accounting/platform-categories
+// GET /v1/platform/accounting/categories
 /**
- * Paramètres de requête de GET /v1/accounting/platform-categories.
+ * Paramètres de requête de GET /v1/platform/accounting/categories.
  *
  * Lister les catégories comptables toutes portées
  *
@@ -7837,7 +10414,7 @@ export type PlatformAccountingCategoriesControllerListQuery = NonNullable<
   O['PlatformAccountingCategoriesController_list']['parameters']['query']
 >;
 /**
- * Réponse JSON HTTP 200 de GET /v1/accounting/platform-categories.
+ * Réponse JSON HTTP 200 de GET /v1/platform/accounting/categories.
  *
  * Lister les catégories comptables toutes portées
  *
@@ -7846,36 +10423,600 @@ export type PlatformAccountingCategoriesControllerListQuery = NonNullable<
 export type PlatformAccountingCategoriesControllerListResponse =
   O['PlatformAccountingCategoriesController_list']['responses']['200']['content']['application/json'];
 
-// PATCH /v1/accounting/platform-categories/{id}
+// PATCH /v1/platform/accounting/categories/{id}
 /**
- * Paramètres de chemin de PATCH /v1/accounting/platform-categories/{id}.
+ * Paramètres de chemin de PATCH /v1/platform/accounting/categories/{id}.
  *
  * Mettre à jour une catégorie comptable
  *
- * Seuls label et isActive sont modifiables.
+ * Le libellé, l’activation et les paramètres comptables sont modifiables. Le code, la nature et la portée restent immuables.
  */
 export type PlatformAccountingCategoriesControllerUpdatePathParams = NonNullable<
   O['PlatformAccountingCategoriesController_update']['parameters']['path']
 >;
 /**
- * Corps JSON de la requête de PATCH /v1/accounting/platform-categories/{id}.
+ * Corps JSON de la requête de PATCH /v1/platform/accounting/categories/{id}.
  *
  * Mettre à jour une catégorie comptable
  *
- * Seuls label et isActive sont modifiables.
+ * Le libellé, l’activation et les paramètres comptables sont modifiables. Le code, la nature et la portée restent immuables.
  */
 export type PlatformAccountingCategoriesControllerUpdateBody = NonNullable<
   O['PlatformAccountingCategoriesController_update']['requestBody']
 >['content']['application/json'];
 /**
- * Réponse JSON HTTP 200 de PATCH /v1/accounting/platform-categories/{id}.
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/accounting/categories/{id}.
  *
  * Mettre à jour une catégorie comptable
  *
- * Seuls label et isActive sont modifiables.
+ * Le libellé, l’activation et les paramètres comptables sont modifiables. Le code, la nature et la portée restent immuables.
  */
 export type PlatformAccountingCategoriesControllerUpdateResponse =
   O['PlatformAccountingCategoriesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformAccountPlansController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/ledger/accounts/plans
+/**
+ * En-têtes de requête de POST /v1/platform/ledger/accounts/plans.
+ *
+ * Créer un brouillon de plan comptable
+ *
+ * Crée un plan global au statut draft. Le couple code/version doit être unique; sourceReference et sourceUrl pourront être complétés avant validation.
+ */
+export type PlatformAccountPlansControllerCreateHeader = NonNullable<
+  O['PlatformAccountPlansController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/ledger/accounts/plans.
+ *
+ * Créer un brouillon de plan comptable
+ *
+ * Crée un plan global au statut draft. Le couple code/version doit être unique; sourceReference et sourceUrl pourront être complétés avant validation.
+ *
+ * Identité stable du plan et métadonnées initiales. Le plan est créé au statut draft.
+ */
+export type PlatformAccountPlansControllerCreateBody = NonNullable<
+  O['PlatformAccountPlansController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/ledger/accounts/plans.
+ *
+ * Créer un brouillon de plan comptable
+ *
+ * Crée un plan global au statut draft. Le couple code/version doit être unique; sourceReference et sourceUrl pourront être complétés avant validation.
+ */
+export type PlatformAccountPlansControllerCreateResponse =
+  O['PlatformAccountPlansController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/ledger/accounts/plans/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Supprimer un brouillon de plan comptable
+ *
+ * Supprime uniquement un plan au statut draft. La base refuse la suppression si le plan est déjà référencé.
+ */
+export type PlatformAccountPlansControllerDeletePathParams = NonNullable<
+  O['PlatformAccountPlansController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Supprimer un brouillon de plan comptable
+ *
+ * Supprime uniquement un plan au statut draft. La base refuse la suppression si le plan est déjà référencé.
+ */
+export type PlatformAccountPlansControllerDeleteHeader = NonNullable<
+  O['PlatformAccountPlansController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/ledger/accounts/plans/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Consulter un plan comptable
+ *
+ * Retourne les métadonnées du plan, son statut et les informations de validation, si elles existent.
+ */
+export type PlatformAccountPlansControllerFindByIdPathParams = NonNullable<
+  O['PlatformAccountPlansController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Consulter un plan comptable
+ *
+ * Retourne les métadonnées du plan, son statut et les informations de validation, si elles existent.
+ */
+export type PlatformAccountPlansControllerFindByIdResponse =
+  O['PlatformAccountPlansController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/ledger/accounts/plans
+/**
+ * Paramètres de requête de GET /v1/platform/ledger/accounts/plans.
+ *
+ * Lister les plans comptables de la plateforme
+ *
+ * Recherche paginée des plans globaux. Les filtres status, countryCode et q sont facultatifs; limit et cursor contrôlent la pagination keyset.
+ */
+export type PlatformAccountPlansControllerListQuery = NonNullable<
+  O['PlatformAccountPlansController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/ledger/accounts/plans.
+ *
+ * Lister les plans comptables de la plateforme
+ *
+ * Recherche paginée des plans globaux. Les filtres status, countryCode et q sont facultatifs; limit et cursor contrôlent la pagination keyset.
+ */
+export type PlatformAccountPlansControllerListResponse =
+  O['PlatformAccountPlansController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/ledger/accounts/plans/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Modifier un brouillon de plan comptable
+ *
+ * Le code et la version sont immuables. Au moins un des champs nom, pays ou source doit être fourni; les champs pays et source peuvent être explicitement effacés avec null. Seuls les brouillons sont modifiables.
+ */
+export type PlatformAccountPlansControllerUpdatePathParams = NonNullable<
+  O['PlatformAccountPlansController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Modifier un brouillon de plan comptable
+ *
+ * Le code et la version sont immuables. Au moins un des champs nom, pays ou source doit être fourni; les champs pays et source peuvent être explicitement effacés avec null. Seuls les brouillons sont modifiables.
+ */
+export type PlatformAccountPlansControllerUpdateHeader = NonNullable<
+  O['PlatformAccountPlansController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Modifier un brouillon de plan comptable
+ *
+ * Le code et la version sont immuables. Au moins un des champs nom, pays ou source doit être fourni; les champs pays et source peuvent être explicitement effacés avec null. Seuls les brouillons sont modifiables.
+ *
+ * Au moins un champ modifiable du brouillon; code et version ne peuvent pas être changés.
+ */
+export type PlatformAccountPlansControllerUpdateBody = NonNullable<
+  O['PlatformAccountPlansController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/ledger/accounts/plans/{id}.
+ *
+ * Modifier un brouillon de plan comptable
+ *
+ * Le code et la version sont immuables. Au moins un des champs nom, pays ou source doit être fourni; les champs pays et source peuvent être explicitement effacés avec null. Seuls les brouillons sont modifiables.
+ */
+export type PlatformAccountPlansControllerUpdateResponse =
+  O['PlatformAccountPlansController_update']['responses']['200']['content']['application/json'];
+
+// POST /v1/platform/ledger/accounts/plans/{id}/validate
+/**
+ * Paramètres de chemin de POST /v1/platform/ledger/accounts/plans/{id}/validate.
+ *
+ * Valider un plan comptable
+ *
+ * Valide un brouillon si la source est documentée par une référence non vide et une URL HTTPS. Le validateur doit être différent du créateur; une validation réussie rend le plan immuable.
+ */
+export type PlatformAccountPlansControllerValidatePathParams = NonNullable<
+  O['PlatformAccountPlansController_validate']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/platform/ledger/accounts/plans/{id}/validate.
+ *
+ * Valider un plan comptable
+ *
+ * Valide un brouillon si la source est documentée par une référence non vide et une URL HTTPS. Le validateur doit être différent du créateur; une validation réussie rend le plan immuable.
+ */
+export type PlatformAccountPlansControllerValidateHeader = NonNullable<
+  O['PlatformAccountPlansController_validate']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/ledger/accounts/plans/{id}/validate.
+ *
+ * Valider un plan comptable
+ *
+ * Valide un brouillon si la source est documentée par une référence non vide et une URL HTTPS. Le validateur doit être différent du créateur; une validation réussie rend le plan immuable.
+ */
+export type PlatformAccountPlansControllerValidateResponse =
+  O['PlatformAccountPlansController_validate']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformLedgerAccountsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/ledger/accounts
+/**
+ * En-têtes de requête de POST /v1/platform/ledger/accounts.
+ *
+ * Créer un compte global dans un plan en brouillon
+ *
+ * Le numéro doit être un sous-compte du compte parent du même plan. Le plan validé est immuable.
+ */
+export type PlatformLedgerAccountsControllerCreateHeader = NonNullable<
+  O['PlatformLedgerAccountsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/ledger/accounts.
+ *
+ * Créer un compte global dans un plan en brouillon
+ *
+ * Le numéro doit être un sous-compte du compte parent du même plan. Le plan validé est immuable.
+ */
+export type PlatformLedgerAccountsControllerCreateBody = NonNullable<
+  O['PlatformLedgerAccountsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/ledger/accounts.
+ *
+ * Créer un compte global dans un plan en brouillon
+ *
+ * Le numéro doit être un sous-compte du compte parent du même plan. Le plan validé est immuable.
+ */
+export type PlatformLedgerAccountsControllerCreateResponse =
+  O['PlatformLedgerAccountsController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/ledger/accounts/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/ledger/accounts/{id}.
+ *
+ * Supprimer un compte global de son plan en brouillon
+ *
+ * La suppression est refusée par les clés étrangères si le compte est déjà référencé.
+ */
+export type PlatformLedgerAccountsControllerDeletePathParams = NonNullable<
+  O['PlatformLedgerAccountsController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/ledger/accounts/{id}.
+ *
+ * Supprimer un compte global de son plan en brouillon
+ *
+ * La suppression est refusée par les clés étrangères si le compte est déjà référencé.
+ */
+export type PlatformLedgerAccountsControllerDeleteHeader = NonNullable<
+  O['PlatformLedgerAccountsController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/ledger/accounts/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/ledger/accounts/{id}.
+ *
+ * Consulter un compte global et son plan parent
+ */
+export type PlatformLedgerAccountsControllerFindByIdPathParams = NonNullable<
+  O['PlatformLedgerAccountsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/ledger/accounts/{id}.
+ *
+ * Consulter un compte global et son plan parent
+ */
+export type PlatformLedgerAccountsControllerFindByIdResponse =
+  O['PlatformLedgerAccountsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/ledger/accounts
+/**
+ * Paramètres de requête de GET /v1/platform/ledger/accounts.
+ *
+ * Lister les comptes globaux de tous les plans
+ *
+ * Retourne tous les comptes globaux avec leur plan parent; le filtre planId est facultatif.
+ */
+export type PlatformLedgerAccountsControllerListQuery = NonNullable<
+  O['PlatformLedgerAccountsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/ledger/accounts.
+ *
+ * Lister les comptes globaux de tous les plans
+ *
+ * Retourne tous les comptes globaux avec leur plan parent; le filtre planId est facultatif.
+ */
+export type PlatformLedgerAccountsControllerListResponse =
+  O['PlatformLedgerAccountsController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/ledger/accounts/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/ledger/accounts/{id}.
+ *
+ * Modifier un compte global de son plan en brouillon
+ *
+ * Le numéro, la classe et le parent sont validés ensemble. Les comptes d’un plan validé sont immuables.
+ */
+export type PlatformLedgerAccountsControllerUpdatePathParams = NonNullable<
+  O['PlatformLedgerAccountsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/ledger/accounts/{id}.
+ *
+ * Modifier un compte global de son plan en brouillon
+ *
+ * Le numéro, la classe et le parent sont validés ensemble. Les comptes d’un plan validé sont immuables.
+ */
+export type PlatformLedgerAccountsControllerUpdateHeader = NonNullable<
+  O['PlatformLedgerAccountsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/ledger/accounts/{id}.
+ *
+ * Modifier un compte global de son plan en brouillon
+ *
+ * Le numéro, la classe et le parent sont validés ensemble. Les comptes d’un plan validé sont immuables.
+ */
+export type PlatformLedgerAccountsControllerUpdateBody = NonNullable<
+  O['PlatformLedgerAccountsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/ledger/accounts/{id}.
+ *
+ * Modifier un compte global de son plan en brouillon
+ *
+ * Le numéro, la classe et le parent sont validés ensemble. Les comptes d’un plan validé sont immuables.
+ */
+export type PlatformLedgerAccountsControllerUpdateResponse =
+  O['PlatformLedgerAccountsController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformObligationTypesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/tax/obligation-types
+/**
+ * En-têtes de requête de POST /v1/platform/tax/obligation-types.
+ *
+ * Créer un type d’obligation fiscale
+ *
+ * Crée une entrée globale du catalogue. Le code est stable après création; la référence documentaire ne vaut ni validation juridique ni publication d’un jeu de règles.
+ */
+export type PlatformObligationTypesControllerCreateHeader = NonNullable<
+  O['PlatformObligationTypesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/obligation-types.
+ *
+ * Créer un type d’obligation fiscale
+ *
+ * Crée une entrée globale du catalogue. Le code est stable après création; la référence documentaire ne vaut ni validation juridique ni publication d’un jeu de règles.
+ *
+ * Le pays doit correspondre à l’administration sélectionnée, le cas échéant.
+ */
+export type PlatformObligationTypesControllerCreateBody = NonNullable<
+  O['PlatformObligationTypesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/tax/obligation-types.
+ *
+ * Créer un type d’obligation fiscale
+ *
+ * Crée une entrée globale du catalogue. Le code est stable après création; la référence documentaire ne vaut ni validation juridique ni publication d’un jeu de règles.
+ *
+ * Type ajouté au catalogue.
+ */
+export type PlatformObligationTypesControllerCreateResponse =
+  O['PlatformObligationTypesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/tax/obligation-types/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/tax/obligation-types/{id}.
+ *
+ * Supprimer un type d’obligation non référencé
+ *
+ * Supprime uniquement une entrée sans référence historique. Une entrée utilisée doit être désactivée avec PATCH pour conserver son historique.
+ */
+export type PlatformObligationTypesControllerDeletePathParams = NonNullable<
+  O['PlatformObligationTypesController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/tax/obligation-types/{id}.
+ *
+ * Supprimer un type d’obligation non référencé
+ *
+ * Supprime uniquement une entrée sans référence historique. Une entrée utilisée doit être désactivée avec PATCH pour conserver son historique.
+ */
+export type PlatformObligationTypesControllerDeleteHeader = NonNullable<
+  O['PlatformObligationTypesController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/tax/obligation-types/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/obligation-types/{id}.
+ *
+ * Consulter un type d’obligation fiscale du catalogue
+ *
+ * Retourne une entrée par UUID. Cette route d’administration permet également de consulter une entrée inactive.
+ */
+export type PlatformObligationTypesControllerFindByIdPathParams = NonNullable<
+  O['PlatformObligationTypesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/obligation-types/{id}.
+ *
+ * Consulter un type d’obligation fiscale du catalogue
+ *
+ * Retourne une entrée par UUID. Cette route d’administration permet également de consulter une entrée inactive.
+ *
+ * Entrée trouvée dans le catalogue.
+ */
+export type PlatformObligationTypesControllerFindByIdResponse =
+  O['PlatformObligationTypesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/obligation-types
+/**
+ * Paramètres de requête de GET /v1/platform/tax/obligation-types.
+ *
+ * Lister les types d’obligations fiscales du catalogue
+ *
+ * Recherche paginée de toutes les entrées globales, y compris les entrées inactives. Les filtres facultatifs portent sur le pays, la fréquence, l’état actif et le texte; la pagination utilise un curseur.
+ */
+export type PlatformObligationTypesControllerListQuery = NonNullable<
+  O['PlatformObligationTypesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/obligation-types.
+ *
+ * Lister les types d’obligations fiscales du catalogue
+ *
+ * Recherche paginée de toutes les entrées globales, y compris les entrées inactives. Les filtres facultatifs portent sur le pays, la fréquence, l’état actif et le texte; la pagination utilise un curseur.
+ *
+ * Page du catalogue correspondant aux filtres.
+ */
+export type PlatformObligationTypesControllerListResponse =
+  O['PlatformObligationTypesController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/tax/obligation-types/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/tax/obligation-types/{id}.
+ *
+ * Modifier les métadonnées d’un type d’obligation
+ *
+ * Met à jour les champs modifiables sans changer le code stable. Une désactivation conserve les références historiques et masque l’entrée des lectures organisationnelles.
+ */
+export type PlatformObligationTypesControllerUpdatePathParams = NonNullable<
+  O['PlatformObligationTypesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/tax/obligation-types/{id}.
+ *
+ * Modifier les métadonnées d’un type d’obligation
+ *
+ * Met à jour les champs modifiables sans changer le code stable. Une désactivation conserve les références historiques et masque l’entrée des lectures organisationnelles.
+ */
+export type PlatformObligationTypesControllerUpdateHeader = NonNullable<
+  O['PlatformObligationTypesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/tax/obligation-types/{id}.
+ *
+ * Modifier les métadonnées d’un type d’obligation
+ *
+ * Met à jour les champs modifiables sans changer le code stable. Une désactivation conserve les références historiques et masque l’entrée des lectures organisationnelles.
+ *
+ * Au moins un champ modifiable est requis. Le code ne peut pas être changé; null efface les métadonnées facultatives concernées.
+ */
+export type PlatformObligationTypesControllerUpdateBody = NonNullable<
+  O['PlatformObligationTypesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/obligation-types/{id}.
+ *
+ * Modifier les métadonnées d’un type d’obligation
+ *
+ * Met à jour les champs modifiables sans changer le code stable. Une désactivation conserve les références historiques et masque l’entrée des lectures organisationnelles.
+ *
+ * Type modifié.
+ */
+export type PlatformObligationTypesControllerUpdateResponse =
+  O['PlatformObligationTypesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformOrganizationAuthoritiesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/platform/organizations/{organizationId}/authorities/{organizationAuthorityId}
+/**
+ * Paramètres de chemin de GET /v1/platform/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Consulter une administration rattachée
+ *
+ * Lecture plateforme de la fiche du rattachement, de son centre, de ses identifiants et de son historique de régimes.
+ */
+export type PlatformOrganizationAuthoritiesControllerFindAuthorityPathParams = NonNullable<
+  O['PlatformOrganizationAuthoritiesController_findAuthority']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/organizations/{organizationId}/authorities/{organizationAuthorityId}.
+ *
+ * Consulter une administration rattachée
+ *
+ * Lecture plateforme de la fiche du rattachement, de son centre, de ses identifiants et de son historique de régimes.
+ */
+export type PlatformOrganizationAuthoritiesControllerFindAuthorityResponse =
+  O['PlatformOrganizationAuthoritiesController_findAuthority']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/organizations/{organizationId}/authorities
+/**
+ * Paramètres de chemin de GET /v1/platform/organizations/{organizationId}/authorities.
+ *
+ * Lister les administrations rattachées d’une organisation
+ *
+ * Lecture plateforme des rattachements administratifs et de leurs centres, identifiants officiels et affectations de régime.
+ */
+export type PlatformOrganizationAuthoritiesControllerListAuthoritiesPathParams = NonNullable<
+  O['PlatformOrganizationAuthoritiesController_listAuthorities']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/organizations/{organizationId}/authorities.
+ *
+ * Lister les administrations rattachées d’une organisation
+ *
+ * Lecture plateforme des rattachements administratifs et de leurs centres, identifiants officiels et affectations de régime.
+ */
+export type PlatformOrganizationAuthoritiesControllerListAuthoritiesResponse =
+  O['PlatformOrganizationAuthoritiesController_listAuthorities']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformOrganizationObligationsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/platform/tax/organization-obligations/{id}
+/**
+ * Paramètres de requête de GET /v1/platform/tax/organization-obligations/{id}.
+ *
+ * Consulter une obligation fiscale depuis la plateforme
+ *
+ * Le filtre organisationnel est un paramètre query, jamais un segment de route. Sans ce filtre, la recherche porte sur la vue plateforme.
+ */
+export type PlatformOrganizationObligationsControllerFindByIdQuery = NonNullable<
+  O['PlatformOrganizationObligationsController_findById']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/organization-obligations/{id}.
+ *
+ * Consulter une obligation fiscale depuis la plateforme
+ *
+ * Le filtre organisationnel est un paramètre query, jamais un segment de route. Sans ce filtre, la recherche porte sur la vue plateforme.
+ */
+export type PlatformOrganizationObligationsControllerFindByIdPathParams = NonNullable<
+  O['PlatformOrganizationObligationsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/organization-obligations/{id}.
+ *
+ * Consulter une obligation fiscale depuis la plateforme
+ *
+ * Le filtre organisationnel est un paramètre query, jamais un segment de route. Sans ce filtre, la recherche porte sur la vue plateforme.
+ *
+ * Obligation trouvée dans la vue plateforme.
+ */
+export type PlatformOrganizationObligationsControllerFindByIdResponse =
+  O['PlatformOrganizationObligationsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/organization-obligations
+/**
+ * Paramètres de requête de GET /v1/platform/tax/organization-obligations.
+ *
+ * Lister les obligations fiscales des organisations
+ *
+ * Recherche globale réservée aux validateurs plateforme. `organizationId` est un filtre facultatif de query-string; absent, la vue couvre toutes les organisations.
+ */
+export type PlatformOrganizationObligationsControllerListQuery = NonNullable<
+  O['PlatformOrganizationObligationsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/organization-obligations.
+ *
+ * Lister les obligations fiscales des organisations
+ *
+ * Recherche globale réservée aux validateurs plateforme. `organizationId` est un filtre facultatif de query-string; absent, la vue couvre toutes les organisations.
+ *
+ * Page globale des obligations correspondant aux filtres.
+ */
+export type PlatformOrganizationObligationsControllerListResponse =
+  O['PlatformOrganizationObligationsController_list']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // PlatformOrganizationsController
@@ -8361,117 +11502,137 @@ export type PlatformOrganizationsControllerUpdateFeatureResponse =
 // ─────────────────────────────────────────────────────────────
 // PlatformProductTypeAttributeDefinitionsController
 // ─────────────────────────────────────────────────────────────
-// POST /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions
+// POST /v1/marketplace/product-type-scopes/{scope}/attribute-definitions
 /**
- * Paramètres de chemin de POST /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions.
+ * Paramètres de chemin de POST /v1/marketplace/product-type-scopes/{scope}/attribute-definitions.
  *
  * Créer une définition globale pour un scope produit
  *
- * Les définitions sont réutilisées par tous les types du scope.
+ * Crée une définition partagée par tous les types du scope. Les associations entre cette définition et chaque type sont configurées séparément. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerCreatePathParams = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_create']['parameters']['path']
 >;
 /**
- * Corps JSON de la requête de POST /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions.
+ * Corps JSON de la requête de POST /v1/marketplace/product-type-scopes/{scope}/attribute-definitions.
  *
  * Créer une définition globale pour un scope produit
  *
- * Les définitions sont réutilisées par tous les types du scope.
+ * Crée une définition partagée par tous les types du scope. Les associations entre cette définition et chaque type sont configurées séparément. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerCreateBody = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_create']['requestBody']
 >['content']['application/json'];
 /**
- * Réponse JSON HTTP 201 de POST /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions.
+ * Réponse JSON HTTP 201 de POST /v1/marketplace/product-type-scopes/{scope}/attribute-definitions.
  *
  * Créer une définition globale pour un scope produit
  *
- * Les définitions sont réutilisées par tous les types du scope.
+ * Crée une définition partagée par tous les types du scope. Les associations entre cette définition et chaque type sont configurées séparément. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerCreateResponse =
   O['PlatformProductTypeAttributeDefinitionsController_create']['responses']['201']['content']['application/json'];
 
-// DELETE /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}
+// DELETE /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}
 /**
- * Paramètres de chemin de DELETE /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
+ * Paramètres de chemin de DELETE /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
  *
  * Désactiver une définition globale
+ *
+ * Désactive la définition sans supprimer les valeurs historiques des articles. Une seconde désactivation renvoie 409. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerDisablePathParams = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_disable']['parameters']['path']
 >;
 /**
- * Réponse JSON HTTP 200 de DELETE /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
+ * Réponse JSON HTTP 200 de DELETE /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
  *
  * Désactiver une définition globale
+ *
+ * Désactive la définition sans supprimer les valeurs historiques des articles. Une seconde désactivation renvoie 409. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerDisableResponse =
   O['PlatformProductTypeAttributeDefinitionsController_disable']['responses']['200']['content']['application/json'];
 
-// GET /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}
+// GET /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}
 /**
- * Paramètres de chemin de GET /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
+ * Paramètres de chemin de GET /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
  *
  * Détail d’une définition globale
+ *
+ * Charge une définition appartenant au scope indiqué. Une définition d’un autre scope est considérée introuvable. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerFindByIdPathParams = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_findById']['parameters']['path']
 >;
 /**
- * Réponse JSON HTTP 200 de GET /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
  *
  * Détail d’une définition globale
+ *
+ * Charge une définition appartenant au scope indiqué. Une définition d’un autre scope est considérée introuvable. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerFindByIdResponse =
   O['PlatformProductTypeAttributeDefinitionsController_findById']['responses']['200']['content']['application/json'];
 
-// GET /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions
+// GET /v1/marketplace/product-type-scopes/{scope}/attribute-definitions
 /**
- * Paramètres de requête de GET /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions.
+ * Paramètres de requête de GET /v1/marketplace/product-type-scopes/{scope}/attribute-definitions.
  *
  * Lister les définitions d’attributs d’un scope produit
+ *
+ * Liste les définitions globales du scope demandé, avec pagination par curseur. Les résultats ne sont pas filtrés par organisation. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerListQuery = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_list']['parameters']['query']
 >;
 /**
- * Paramètres de chemin de GET /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions.
+ * Paramètres de chemin de GET /v1/marketplace/product-type-scopes/{scope}/attribute-definitions.
  *
  * Lister les définitions d’attributs d’un scope produit
+ *
+ * Liste les définitions globales du scope demandé, avec pagination par curseur. Les résultats ne sont pas filtrés par organisation. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerListPathParams = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_list']['parameters']['path']
 >;
 /**
- * Réponse JSON HTTP 200 de GET /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions.
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/product-type-scopes/{scope}/attribute-definitions.
  *
  * Lister les définitions d’attributs d’un scope produit
+ *
+ * Liste les définitions globales du scope demandé, avec pagination par curseur. Les résultats ne sont pas filtrés par organisation. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerListResponse =
   O['PlatformProductTypeAttributeDefinitionsController_list']['responses']['200']['content']['application/json'];
 
-// PATCH /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}
+// PATCH /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}
 /**
- * Paramètres de chemin de PATCH /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
+ * Paramètres de chemin de PATCH /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
  *
  * Modifier une définition globale
+ *
+ * Modifie les propriétés configurables sans changer le code ni le type de valeur. Les valeurs possibles doivent rester compatibles avec le type de valeur. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerUpdatePathParams = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_update']['parameters']['path']
 >;
 /**
- * Corps JSON de la requête de PATCH /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
+ * Corps JSON de la requête de PATCH /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
  *
  * Modifier une définition globale
+ *
+ * Modifie les propriétés configurables sans changer le code ni le type de valeur. Les valeurs possibles doivent rester compatibles avec le type de valeur. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerUpdateBody = NonNullable<
   O['PlatformProductTypeAttributeDefinitionsController_update']['requestBody']
 >['content']['application/json'];
 /**
- * Réponse JSON HTTP 200 de PATCH /v1/platform/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
+ * Réponse JSON HTTP 200 de PATCH /v1/marketplace/product-type-scopes/{scope}/attribute-definitions/{definitionId}.
  *
  * Modifier une définition globale
+ *
+ * Modifie les propriétés configurables sans changer le code ni le type de valeur. Les valeurs possibles doivent rester compatibles avec le type de valeur. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeDefinitionsControllerUpdateResponse =
   O['PlatformProductTypeAttributeDefinitionsController_update']['responses']['200']['content']['application/json'];
@@ -8479,65 +11640,190 @@ export type PlatformProductTypeAttributeDefinitionsControllerUpdateResponse =
 // ─────────────────────────────────────────────────────────────
 // PlatformProductTypeAttributeLinksController
 // ─────────────────────────────────────────────────────────────
-// GET /v1/platform/marketplace/product-types/{code}/attribute-definitions
+// GET /v1/marketplace/product-types/{code}/attribute-links
 /**
- * Paramètres de chemin de GET /v1/platform/marketplace/product-types/{code}/attribute-definitions.
+ * Paramètres de chemin de GET /v1/marketplace/product-types/{code}/attribute-links.
  *
  * Lister les définitions associées à un type de produit
+ *
+ * Liste uniquement les définitions explicitement associées au type et leurs règles propres à ce type; ce n’est pas le catalogue complet du scope. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeLinksControllerListPathParams = NonNullable<
   O['PlatformProductTypeAttributeLinksController_list']['parameters']['path']
 >;
 /**
- * Réponse JSON HTTP 200 de GET /v1/platform/marketplace/product-types/{code}/attribute-definitions.
+ * Réponse JSON HTTP 200 de GET /v1/marketplace/product-types/{code}/attribute-links.
  *
  * Lister les définitions associées à un type de produit
+ *
+ * Liste uniquement les définitions explicitement associées au type et leurs règles propres à ce type; ce n’est pas le catalogue complet du scope. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeLinksControllerListResponse =
   O['PlatformProductTypeAttributeLinksController_list']['responses']['200']['content']['application/json'];
 
-// DELETE /v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}
+// DELETE /v1/marketplace/product-types/{code}/attribute-links/{definitionId}
 /**
- * Paramètres de chemin de DELETE /v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}.
+ * Paramètres de chemin de DELETE /v1/marketplace/product-types/{code}/attribute-links/{definitionId}.
  *
  * Détacher une définition d’un type de produit
  *
- * Les valeurs déjà enregistrées sur les articles ne sont pas supprimées.
+ * Supprime uniquement l’association. Les valeurs déjà enregistrées sur les articles sont conservées. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeLinksControllerRemovePathParams = NonNullable<
   O['PlatformProductTypeAttributeLinksController_remove']['parameters']['path']
 >;
 
-// PUT /v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}
+// PUT /v1/marketplace/product-types/{code}/attribute-links/{definitionId}
 /**
- * Paramètres de chemin de PUT /v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}.
+ * Paramètres de chemin de PUT /v1/marketplace/product-types/{code}/attribute-links/{definitionId}.
  *
  * Associer ou configurer une définition pour un type produit
  *
- * La définition doit être active et appartenir au même scope produit.
+ * Crée ou met à jour l’association. La définition doit être active et appartenir au même scope produit que le type. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeLinksControllerSetPathParams = NonNullable<
   O['PlatformProductTypeAttributeLinksController_set']['parameters']['path']
 >;
 /**
- * Corps JSON de la requête de PUT /v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}.
+ * Corps JSON de la requête de PUT /v1/marketplace/product-types/{code}/attribute-links/{definitionId}.
  *
  * Associer ou configurer une définition pour un type produit
  *
- * La définition doit être active et appartenir au même scope produit.
+ * Crée ou met à jour l’association. La définition doit être active et appartenir au même scope produit que le type. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeLinksControllerSetBody = NonNullable<
   O['PlatformProductTypeAttributeLinksController_set']['requestBody']
 >['content']['application/json'];
 /**
- * Réponse JSON HTTP 200 de PUT /v1/platform/marketplace/product-types/{code}/attribute-definitions/{definitionId}.
+ * Réponse JSON HTTP 200 de PUT /v1/marketplace/product-types/{code}/attribute-links/{definitionId}.
  *
  * Associer ou configurer une définition pour un type produit
  *
- * La définition doit être active et appartenir au même scope produit.
+ * Crée ou met à jour l’association. La définition doit être active et appartenir au même scope produit que le type. Session, rôle plateforme et permission `platform.manage_marketplace` requis.
  */
 export type PlatformProductTypeAttributeLinksControllerSetResponse =
   O['PlatformProductTypeAttributeLinksController_set']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformRegimesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/tax/regimes
+/**
+ * En-têtes de requête de POST /v1/platform/tax/regimes.
+ *
+ * Créer un régime fiscal dans le référentiel
+ *
+ * Crée une référence descriptive globale ou liée à un pays. Le code doit être unique; aucun taux ou règle fiscale n’est déduit. La création est auditée et requiert une clé d’idempotence.
+ */
+export type PlatformRegimesControllerCreateHeader = NonNullable<
+  O['PlatformRegimesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/regimes.
+ *
+ * Créer un régime fiscal dans le référentiel
+ *
+ * Crée une référence descriptive globale ou liée à un pays. Le code doit être unique; aucun taux ou règle fiscale n’est déduit. La création est auditée et requiert une clé d’idempotence.
+ */
+export type PlatformRegimesControllerCreateBody = NonNullable<
+  O['PlatformRegimesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/tax/regimes.
+ *
+ * Créer un régime fiscal dans le référentiel
+ *
+ * Crée une référence descriptive globale ou liée à un pays. Le code doit être unique; aucun taux ou règle fiscale n’est déduit. La création est auditée et requiert une clé d’idempotence.
+ *
+ * Référence créée.
+ */
+export type PlatformRegimesControllerCreateResponse =
+  O['PlatformRegimesController_create']['responses']['201']['content']['application/json'];
+
+// GET /v1/platform/tax/regimes/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/regimes/{id}.
+ *
+ * Consulter un régime fiscal
+ *
+ * Retourne une entrée par UUID, qu’elle soit active ou inactive. Cette route consulte la référence; elle ne valide pas ses règles.
+ */
+export type PlatformRegimesControllerFindByIdPathParams = NonNullable<
+  O['PlatformRegimesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/regimes/{id}.
+ *
+ * Consulter un régime fiscal
+ *
+ * Retourne une entrée par UUID, qu’elle soit active ou inactive. Cette route consulte la référence; elle ne valide pas ses règles.
+ */
+export type PlatformRegimesControllerFindByIdResponse =
+  O['PlatformRegimesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/regimes
+/**
+ * Paramètres de requête de GET /v1/platform/tax/regimes.
+ *
+ * Lister les régimes fiscaux du catalogue
+ *
+ * Recherche paginée du référentiel global, y compris les régimes inactifs. Les filtres `countryCode`, `isGlobal`, `isActive` et `q` sont optionnels. La pagination utilise un curseur keyset.
+ */
+export type PlatformRegimesControllerListQuery = NonNullable<
+  O['PlatformRegimesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/regimes.
+ *
+ * Lister les régimes fiscaux du catalogue
+ *
+ * Recherche paginée du référentiel global, y compris les régimes inactifs. Les filtres `countryCode`, `isGlobal`, `isActive` et `q` sont optionnels. La pagination utilise un curseur keyset.
+ *
+ * Page du catalogue correspondant aux filtres.
+ */
+export type PlatformRegimesControllerListResponse =
+  O['PlatformRegimesController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/tax/regimes/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/tax/regimes/{id}.
+ *
+ * Modifier ou désactiver un régime fiscal
+ *
+ * Modifie le libellé, la description ou l’activation. Les identifiants code et pays restent immuables. La désactivation conserve les affectations historiques.
+ */
+export type PlatformRegimesControllerUpdatePathParams = NonNullable<
+  O['PlatformRegimesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/tax/regimes/{id}.
+ *
+ * Modifier ou désactiver un régime fiscal
+ *
+ * Modifie le libellé, la description ou l’activation. Les identifiants code et pays restent immuables. La désactivation conserve les affectations historiques.
+ */
+export type PlatformRegimesControllerUpdateHeader = NonNullable<
+  O['PlatformRegimesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/tax/regimes/{id}.
+ *
+ * Modifier ou désactiver un régime fiscal
+ *
+ * Modifie le libellé, la description ou l’activation. Les identifiants code et pays restent immuables. La désactivation conserve les affectations historiques.
+ */
+export type PlatformRegimesControllerUpdateBody = NonNullable<
+  O['PlatformRegimesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/regimes/{id}.
+ *
+ * Modifier ou désactiver un régime fiscal
+ *
+ * Modifie le libellé, la description ou l’activation. Les identifiants code et pays restent immuables. La désactivation conserve les affectations historiques.
+ */
+export type PlatformRegimesControllerUpdateResponse =
+  O['PlatformRegimesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // PlatformRoleAssignmentsController
@@ -8637,6 +11923,608 @@ export type PlatformRoleAssignmentsControllerRevokeBody = NonNullable<
  */
 export type PlatformRoleAssignmentsControllerRevokeResponse =
   O['PlatformRoleAssignmentsController_revoke']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformRulesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/tax/rules
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rules.
+ *
+ * Créer une règle fiscale
+ *
+ * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
+ */
+export type PlatformRulesControllerCreateHeader = NonNullable<
+  O['PlatformRulesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/rules.
+ *
+ * Créer une règle fiscale
+ *
+ * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
+ */
+export type PlatformRulesControllerCreateBody = NonNullable<
+  O['PlatformRulesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/tax/rules.
+ *
+ * Créer une règle fiscale
+ *
+ * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
+ */
+export type PlatformRulesControllerCreateResponse =
+  O['PlatformRulesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/tax/rules/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/tax/rules/{id}.
+ *
+ * Supprimer une règle de brouillon
+ *
+ * La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
+ */
+export type PlatformRulesControllerDeletePathParams = NonNullable<
+  O['PlatformRulesController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/tax/rules/{id}.
+ *
+ * Supprimer une règle de brouillon
+ *
+ * La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
+ */
+export type PlatformRulesControllerDeleteHeader = NonNullable<
+  O['PlatformRulesController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/tax/rules/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/rules/{id}.
+ *
+ * Consulter une règle fiscale
+ */
+export type PlatformRulesControllerFindByIdPathParams = NonNullable<
+  O['PlatformRulesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rules/{id}.
+ *
+ * Consulter une règle fiscale
+ */
+export type PlatformRulesControllerFindByIdResponse =
+  O['PlatformRulesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/rules
+/**
+ * Paramètres de requête de GET /v1/platform/tax/rules.
+ *
+ * Lister les règles fiscales
+ *
+ * Recherche paginée des règles de toutes les versions. Les filtres `ruleSetId`, `obligationTypeId` et `q` sont facultatifs.
+ */
+export type PlatformRulesControllerListQuery = NonNullable<
+  O['PlatformRulesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rules.
+ *
+ * Lister les règles fiscales
+ *
+ * Recherche paginée des règles de toutes les versions. Les filtres `ruleSetId`, `obligationTypeId` et `q` sont facultatifs.
+ */
+export type PlatformRulesControllerListResponse =
+  O['PlatformRulesController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/tax/rules/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type PlatformRulesControllerUpdatePathParams = NonNullable<
+  O['PlatformRulesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type PlatformRulesControllerUpdateHeader = NonNullable<
+  O['PlatformRulesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type PlatformRulesControllerUpdateBody = NonNullable<
+  O['PlatformRulesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type PlatformRulesControllerUpdateResponse =
+  O['PlatformRulesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformRuleSetsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/tax/rule-sets
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rule-sets.
+ *
+ * Créer un brouillon de règles fiscales
+ *
+ * Un brouillon identifie un couple code/version et un pays. Son statut initial et son créateur sont imposés côté serveur.
+ */
+export type PlatformRuleSetsControllerCreateHeader = NonNullable<
+  O['PlatformRuleSetsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/rule-sets.
+ *
+ * Créer un brouillon de règles fiscales
+ *
+ * Un brouillon identifie un couple code/version et un pays. Son statut initial et son créateur sont imposés côté serveur.
+ */
+export type PlatformRuleSetsControllerCreateBody = NonNullable<
+  O['PlatformRuleSetsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/tax/rule-sets.
+ *
+ * Créer un brouillon de règles fiscales
+ *
+ * Un brouillon identifie un couple code/version et un pays. Son statut initial et son créateur sont imposés côté serveur.
+ */
+export type PlatformRuleSetsControllerCreateResponse =
+  O['PlatformRuleSetsController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/tax/rule-sets/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/tax/rule-sets/{id}.
+ *
+ * Supprimer un brouillon vide
+ *
+ * La suppression physique est limitée aux brouillons sans règles ni références historiques. Un jeu soumis ou publié est conservé.
+ */
+export type PlatformRuleSetsControllerDeletePathParams = NonNullable<
+  O['PlatformRuleSetsController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/tax/rule-sets/{id}.
+ *
+ * Supprimer un brouillon vide
+ *
+ * La suppression physique est limitée aux brouillons sans règles ni références historiques. Un jeu soumis ou publié est conservé.
+ */
+export type PlatformRuleSetsControllerDeleteHeader = NonNullable<
+  O['PlatformRuleSetsController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/tax/rule-sets/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/rule-sets/{id}.
+ *
+ * Consulter une version de règles fiscales
+ */
+export type PlatformRuleSetsControllerFindByIdPathParams = NonNullable<
+  O['PlatformRuleSetsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rule-sets/{id}.
+ *
+ * Consulter une version de règles fiscales
+ */
+export type PlatformRuleSetsControllerFindByIdResponse =
+  O['PlatformRuleSetsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/rule-sets
+/**
+ * Paramètres de requête de GET /v1/platform/tax/rule-sets.
+ *
+ * Lister les jeux de règles fiscales
+ *
+ * Recherche paginée de toutes les versions, filtrable par pays, code, statut et caractère de démonstration.
+ */
+export type PlatformRuleSetsControllerListQuery = NonNullable<
+  O['PlatformRuleSetsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rule-sets.
+ *
+ * Lister les jeux de règles fiscales
+ *
+ * Recherche paginée de toutes les versions, filtrable par pays, code, statut et caractère de démonstration.
+ */
+export type PlatformRuleSetsControllerListResponse =
+  O['PlatformRuleSetsController_list']['responses']['200']['content']['application/json'];
+
+// POST /v1/platform/tax/rule-sets/{id}/publish
+/**
+ * Paramètres de chemin de POST /v1/platform/tax/rule-sets/{id}/publish.
+ *
+ * Tester et publier une version de règles
+ *
+ * Exécute chaque scénario persistant via le moteur tax-engine. Toute erreur, échec de test ou modification concurrente empêche la transition `in_validation → validated`. Le créateur ne peut pas valider son propre jeu.
+ */
+export type PlatformRuleSetsControllerPublishPathParams = NonNullable<
+  O['PlatformRuleSetsController_publish']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rule-sets/{id}/publish.
+ *
+ * Tester et publier une version de règles
+ *
+ * Exécute chaque scénario persistant via le moteur tax-engine. Toute erreur, échec de test ou modification concurrente empêche la transition `in_validation → validated`. Le créateur ne peut pas valider son propre jeu.
+ */
+export type PlatformRuleSetsControllerPublishHeader = NonNullable<
+  O['PlatformRuleSetsController_publish']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/tax/rule-sets/{id}/publish.
+ *
+ * Tester et publier une version de règles
+ *
+ * Exécute chaque scénario persistant via le moteur tax-engine. Toute erreur, échec de test ou modification concurrente empêche la transition `in_validation → validated`. Le créateur ne peut pas valider son propre jeu.
+ */
+export type PlatformRuleSetsControllerPublishResponse =
+  O['PlatformRuleSetsController_publish']['responses']['200']['content']['application/json'];
+
+// POST /v1/platform/tax/rule-sets/{id}/retire
+/**
+ * Paramètres de chemin de POST /v1/platform/tax/rule-sets/{id}/retire.
+ *
+ * Retirer une version publiée
+ *
+ * Transition terminale `validated → retired`; la version et les règles demeurent consultables par les obligations et calculs historiques.
+ */
+export type PlatformRuleSetsControllerRetirePathParams = NonNullable<
+  O['PlatformRuleSetsController_retire']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rule-sets/{id}/retire.
+ *
+ * Retirer une version publiée
+ *
+ * Transition terminale `validated → retired`; la version et les règles demeurent consultables par les obligations et calculs historiques.
+ */
+export type PlatformRuleSetsControllerRetireHeader = NonNullable<
+  O['PlatformRuleSetsController_retire']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/tax/rule-sets/{id}/retire.
+ *
+ * Retirer une version publiée
+ *
+ * Transition terminale `validated → retired`; la version et les règles demeurent consultables par les obligations et calculs historiques.
+ */
+export type PlatformRuleSetsControllerRetireResponse =
+  O['PlatformRuleSetsController_retire']['responses']['200']['content']['application/json'];
+
+// POST /v1/platform/tax/rule-sets/{id}/return-to-draft
+/**
+ * Paramètres de chemin de POST /v1/platform/tax/rule-sets/{id}/return-to-draft.
+ *
+ * Renvoyer un jeu en brouillon
+ *
+ * Transition contrôlée `in_validation → draft`.
+ */
+export type PlatformRuleSetsControllerReturnToDraftPathParams = NonNullable<
+  O['PlatformRuleSetsController_returnToDraft']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rule-sets/{id}/return-to-draft.
+ *
+ * Renvoyer un jeu en brouillon
+ *
+ * Transition contrôlée `in_validation → draft`.
+ */
+export type PlatformRuleSetsControllerReturnToDraftHeader = NonNullable<
+  O['PlatformRuleSetsController_returnToDraft']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/tax/rule-sets/{id}/return-to-draft.
+ *
+ * Renvoyer un jeu en brouillon
+ *
+ * Transition contrôlée `in_validation → draft`.
+ */
+export type PlatformRuleSetsControllerReturnToDraftResponse =
+  O['PlatformRuleSetsController_returnToDraft']['responses']['200']['content']['application/json'];
+
+// POST /v1/platform/tax/rule-sets/{id}/submit-for-validation
+/**
+ * Paramètres de chemin de POST /v1/platform/tax/rule-sets/{id}/submit-for-validation.
+ *
+ * Soumettre un jeu à validation
+ *
+ * Transition contrôlée `draft → in_validation`. Les règles et scénarios restent modifiables uniquement après un retour explicite en brouillon.
+ */
+export type PlatformRuleSetsControllerSubmitForValidationPathParams = NonNullable<
+  O['PlatformRuleSetsController_submitForValidation']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rule-sets/{id}/submit-for-validation.
+ *
+ * Soumettre un jeu à validation
+ *
+ * Transition contrôlée `draft → in_validation`. Les règles et scénarios restent modifiables uniquement après un retour explicite en brouillon.
+ */
+export type PlatformRuleSetsControllerSubmitForValidationHeader = NonNullable<
+  O['PlatformRuleSetsController_submitForValidation']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/tax/rule-sets/{id}/submit-for-validation.
+ *
+ * Soumettre un jeu à validation
+ *
+ * Transition contrôlée `draft → in_validation`. Les règles et scénarios restent modifiables uniquement après un retour explicite en brouillon.
+ */
+export type PlatformRuleSetsControllerSubmitForValidationResponse =
+  O['PlatformRuleSetsController_submitForValidation']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/tax/rule-sets/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/tax/rule-sets/{id}.
+ *
+ * Modifier les métadonnées d’un brouillon
+ *
+ * Le code, la version, le pays, le statut et les identités de contrôle ne sont jamais modifiables par ce PATCH.
+ */
+export type PlatformRuleSetsControllerUpdatePathParams = NonNullable<
+  O['PlatformRuleSetsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/tax/rule-sets/{id}.
+ *
+ * Modifier les métadonnées d’un brouillon
+ *
+ * Le code, la version, le pays, le statut et les identités de contrôle ne sont jamais modifiables par ce PATCH.
+ */
+export type PlatformRuleSetsControllerUpdateHeader = NonNullable<
+  O['PlatformRuleSetsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/tax/rule-sets/{id}.
+ *
+ * Modifier les métadonnées d’un brouillon
+ *
+ * Le code, la version, le pays, le statut et les identités de contrôle ne sont jamais modifiables par ce PATCH.
+ */
+export type PlatformRuleSetsControllerUpdateBody = NonNullable<
+  O['PlatformRuleSetsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/rule-sets/{id}.
+ *
+ * Modifier les métadonnées d’un brouillon
+ *
+ * Le code, la version, le pays, le statut et les identités de contrôle ne sont jamais modifiables par ce PATCH.
+ */
+export type PlatformRuleSetsControllerUpdateResponse =
+  O['PlatformRuleSetsController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformRuleTestCasesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/tax/rule-test-cases
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rule-test-cases.
+ *
+ * Ajouter un scénario de test
+ *
+ * Le nom est unique parmi les scénarios de sa règle. Un jeu doit posséder au moins un scénario par règle avant publication.
+ */
+export type PlatformRuleTestCasesControllerCreateHeader = NonNullable<
+  O['PlatformRuleTestCasesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/rule-test-cases.
+ *
+ * Ajouter un scénario de test
+ *
+ * Le nom est unique parmi les scénarios de sa règle. Un jeu doit posséder au moins un scénario par règle avant publication.
+ */
+export type PlatformRuleTestCasesControllerCreateBody = NonNullable<
+  O['PlatformRuleTestCasesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/tax/rule-test-cases.
+ *
+ * Ajouter un scénario de test
+ *
+ * Le nom est unique parmi les scénarios de sa règle. Un jeu doit posséder au moins un scénario par règle avant publication.
+ */
+export type PlatformRuleTestCasesControllerCreateResponse =
+  O['PlatformRuleTestCasesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/tax/rule-test-cases/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Supprimer un scénario de brouillon
+ */
+export type PlatformRuleTestCasesControllerDeletePathParams = NonNullable<
+  O['PlatformRuleTestCasesController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Supprimer un scénario de brouillon
+ */
+export type PlatformRuleTestCasesControllerDeleteHeader = NonNullable<
+  O['PlatformRuleTestCasesController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/tax/rule-test-cases/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Consulter un scénario de test
+ */
+export type PlatformRuleTestCasesControllerFindByIdPathParams = NonNullable<
+  O['PlatformRuleTestCasesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Consulter un scénario de test
+ */
+export type PlatformRuleTestCasesControllerFindByIdResponse =
+  O['PlatformRuleTestCasesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/rule-test-cases
+/**
+ * Paramètres de requête de GET /v1/platform/tax/rule-test-cases.
+ *
+ * Lister les scénarios des règles fiscales
+ *
+ * Recherche paginée des cas de test avec filtres facultatifs `ruleId`, `ruleSetId` et `q`.
+ */
+export type PlatformRuleTestCasesControllerListQuery = NonNullable<
+  O['PlatformRuleTestCasesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rule-test-cases.
+ *
+ * Lister les scénarios des règles fiscales
+ *
+ * Recherche paginée des cas de test avec filtres facultatifs `ruleId`, `ruleSetId` et `q`.
+ */
+export type PlatformRuleTestCasesControllerListResponse =
+  O['PlatformRuleTestCasesController_list']['responses']['200']['content']['application/json'];
+
+// POST /v1/platform/tax/rule-test-cases/preview
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/rule-test-cases/preview.
+ *
+ * Prévisualiser les résultats attendus d’un scénario
+ *
+ * Le corps fournit uniquement une règle et ses entrées. Le serveur relit la formule et la version canoniques puis retourne les montants et métriques calculés par tax-engine. Aucune donnée n’est persistée.
+ */
+export type PlatformRuleTestCasesControllerPreviewBody = NonNullable<
+  O['PlatformRuleTestCasesController_preview']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/tax/rule-test-cases/preview.
+ *
+ * Prévisualiser les résultats attendus d’un scénario
+ *
+ * Le corps fournit uniquement une règle et ses entrées. Le serveur relit la formule et la version canoniques puis retourne les montants et métriques calculés par tax-engine. Aucune donnée n’est persistée.
+ */
+export type PlatformRuleTestCasesControllerPreviewResponse =
+  O['PlatformRuleTestCasesController_preview']['responses']['200']['content']['application/json'];
+
+// POST /v1/platform/tax/rule-test-cases/{id}/run
+/**
+ * Paramètres de chemin de POST /v1/platform/tax/rule-test-cases/{id}/run.
+ *
+ * Tester un scénario de règle fiscale
+ *
+ * Charge le scénario, la formule courante et la version du jeu, puis exécute uniquement ce scénario dans tax-engine. Le test ne modifie ni le scénario ni le statut du jeu. `passed` indique une égalité des montants après arrondi monétaire; le détail du calcul est retourné.
+ */
+export type PlatformRuleTestCasesControllerRunTestPathParams = NonNullable<
+  O['PlatformRuleTestCasesController_runTest']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/tax/rule-test-cases/{id}/run.
+ *
+ * Tester un scénario de règle fiscale
+ *
+ * Charge le scénario, la formule courante et la version du jeu, puis exécute uniquement ce scénario dans tax-engine. Le test ne modifie ni le scénario ni le statut du jeu. `passed` indique une égalité des montants après arrondi monétaire; le détail du calcul est retourné.
+ */
+export type PlatformRuleTestCasesControllerRunTestResponse =
+  O['PlatformRuleTestCasesController_runTest']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/tax/rule-test-cases/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Modifier un scénario de test
+ *
+ * Le jeu parent doit être en brouillon. Le patch ne peut pas déplacer le scénario vers une autre règle.
+ */
+export type PlatformRuleTestCasesControllerUpdatePathParams = NonNullable<
+  O['PlatformRuleTestCasesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Modifier un scénario de test
+ *
+ * Le jeu parent doit être en brouillon. Le patch ne peut pas déplacer le scénario vers une autre règle.
+ */
+export type PlatformRuleTestCasesControllerUpdateHeader = NonNullable<
+  O['PlatformRuleTestCasesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Modifier un scénario de test
+ *
+ * Le jeu parent doit être en brouillon. Le patch ne peut pas déplacer le scénario vers une autre règle.
+ */
+export type PlatformRuleTestCasesControllerUpdateBody = NonNullable<
+  O['PlatformRuleTestCasesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/rule-test-cases/{id}.
+ *
+ * Modifier un scénario de test
+ *
+ * Le jeu parent doit être en brouillon. Le patch ne peut pas déplacer le scénario vers une autre règle.
+ */
+export type PlatformRuleTestCasesControllerUpdateResponse =
+  O['PlatformRuleTestCasesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformTaxScopeController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/me/tax-scope
+/**
+ * Réponse JSON HTTP 200 de GET /v1/me/tax-scope.
+ *
+ * Lire le périmètre fiscal de la session
+ *
+ * Retourne le pays fiscal actif de la session et la portée fixe de l’affectation de rôle plateforme.
+ */
+export type PlatformTaxScopeControllerGetResponse =
+  O['PlatformTaxScopeController_get']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/me/tax-scope
+/**
+ * Corps JSON de la requête de PATCH /v1/me/tax-scope.
+ *
+ * Changer le périmètre fiscal de la session
+ *
+ * Les validateurs supranationaux peuvent choisir un pays ou le périmètre global. Une affectation limitée à un pays ne peut pas être élargie.
+ */
+export type PlatformTaxScopeControllerSetBody = NonNullable<
+  O['PlatformTaxScopeController_set']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/me/tax-scope.
+ *
+ * Changer le périmètre fiscal de la session
+ *
+ * Les validateurs supranationaux peuvent choisir un pays ou le périmètre global. Une affectation limitée à un pays ne peut pas être élargie.
+ */
+export type PlatformTaxScopeControllerSetResponse =
+  O['PlatformTaxScopeController_set']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // PlatformUsersController
@@ -9112,6 +13000,152 @@ export type ReferenceAssetsControllerUploadResponse =
   O['ReferenceAssetsController_upload']['responses']['201']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// RegimeAssignmentsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/tax/regime-assignments
+/**
+ * En-têtes de requête de POST /v1/tax/regime-assignments.
+ *
+ * Déclarer un régime fiscal pour une période
+ *
+ * Enregistre une déclaration utilisateur. La période suit la sémantique `[from, to)`; une date de fin nulle signifie sans borne supérieure. Les périodes ne peuvent se chevaucher pour une même organisation. La source est imposée à `declared_by_user`; les déclarations de confirmation officielle ou de détermination par règle ne sont pas créables par ce endpoint.
+ */
+export type RegimeAssignmentsControllerCreateHeader = NonNullable<
+  O['RegimeAssignmentsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/tax/regime-assignments.
+ *
+ * Déclarer un régime fiscal pour une période
+ *
+ * Enregistre une déclaration utilisateur. La période suit la sémantique `[from, to)`; une date de fin nulle signifie sans borne supérieure. Les périodes ne peuvent se chevaucher pour une même organisation. La source est imposée à `declared_by_user`; les déclarations de confirmation officielle ou de détermination par règle ne sont pas créables par ce endpoint.
+ */
+export type RegimeAssignmentsControllerCreateBody = NonNullable<
+  O['RegimeAssignmentsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/tax/regime-assignments.
+ *
+ * Déclarer un régime fiscal pour une période
+ *
+ * Enregistre une déclaration utilisateur. La période suit la sémantique `[from, to)`; une date de fin nulle signifie sans borne supérieure. Les périodes ne peuvent se chevaucher pour une même organisation. La source est imposée à `declared_by_user`; les déclarations de confirmation officielle ou de détermination par règle ne sont pas créables par ce endpoint.
+ *
+ * Déclaration enregistrée.
+ */
+export type RegimeAssignmentsControllerCreateResponse =
+  O['RegimeAssignmentsController_create']['responses']['201']['content']['application/json'];
+
+// GET /v1/tax/regime-assignments/{id}
+/**
+ * Paramètres de chemin de GET /v1/tax/regime-assignments/{id}.
+ *
+ * Consulter une affectation de régime
+ *
+ * Retourne une affectation de l’organisation, y compris les bornes de validité, sa source de déclaration et le résumé du régime.
+ */
+export type RegimeAssignmentsControllerFindByIdPathParams = NonNullable<
+  O['RegimeAssignmentsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/regime-assignments/{id}.
+ *
+ * Consulter une affectation de régime
+ *
+ * Retourne une affectation de l’organisation, y compris les bornes de validité, sa source de déclaration et le résumé du régime.
+ */
+export type RegimeAssignmentsControllerFindByIdResponse =
+  O['RegimeAssignmentsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/tax/regime-assignments
+/**
+ * Paramètres de requête de GET /v1/tax/regime-assignments.
+ *
+ * Lister l’historique des régimes de l’organisation
+ *
+ * Retourne les affectations historiques du tenant, triées par date de création décroissante. `effectiveOn` filtre sur la période de validité `[from, to)`; `q` recherche le code et le libellé du régime.
+ */
+export type RegimeAssignmentsControllerListQuery = NonNullable<
+  O['RegimeAssignmentsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/regime-assignments.
+ *
+ * Lister l’historique des régimes de l’organisation
+ *
+ * Retourne les affectations historiques du tenant, triées par date de création décroissante. `effectiveOn` filtre sur la période de validité `[from, to)`; `q` recherche le code et le libellé du régime.
+ */
+export type RegimeAssignmentsControllerListResponse =
+  O['RegimeAssignmentsController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// RegimesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/tax/regimes/{id}
+/**
+ * Paramètres de chemin de GET /v1/tax/regimes/{id}.
+ *
+ * Consulter un régime fiscal applicable
+ *
+ * Retourne les métadonnées du régime uniquement s’il est actif et global ou associé au pays de cette organisation. Une entrée non applicable est traitée comme introuvable.
+ */
+export type RegimesControllerFindByIdPathParams = NonNullable<
+  O['RegimesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/regimes/{id}.
+ *
+ * Consulter un régime fiscal applicable
+ *
+ * Retourne les métadonnées du régime uniquement s’il est actif et global ou associé au pays de cette organisation. Une entrée non applicable est traitée comme introuvable.
+ */
+export type RegimesControllerFindByIdResponse =
+  O['RegimesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/tax/regimes
+/**
+ * Paramètres de requête de GET /v1/tax/regimes.
+ *
+ * Lister les régimes fiscaux applicables à l’organisation
+ *
+ * Retourne les régimes actifs globaux ou associés au pays enregistré de l’organisation. Le client ne choisit pas le pays; une recherche textuelle et la pagination keyset sont disponibles.
+ */
+export type RegimesControllerListQuery = NonNullable<
+  O['RegimesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/regimes.
+ *
+ * Lister les régimes fiscaux applicables à l’organisation
+ *
+ * Retourne les régimes actifs globaux ou associés au pays enregistré de l’organisation. Le client ne choisit pas le pays; une recherche textuelle et la pagination keyset sont disponibles.
+ *
+ * Page des régimes applicables à l’organisation.
+ */
+export type RegimesControllerListResponse =
+  O['RegimesController_list']['responses']['200']['content']['application/json'];
+
+// GET /v1/tax/regimes/options
+/**
+ * Paramètres de requête de GET /v1/tax/regimes/options.
+ *
+ * Lister les régimes compatibles avec une administration
+ *
+ * Route authentifiée sans tenant requis, conçue pour la création d’organisation. Retourne les régimes actifs globaux ou du pays demandé, filtrés par type d’administration.
+ */
+export type RegimesControllerListOptionsQuery = NonNullable<
+  O['RegimesController_listOptions']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/regimes/options.
+ *
+ * Lister les régimes compatibles avec une administration
+ *
+ * Route authentifiée sans tenant requis, conçue pour la création d’organisation. Retourne les régimes actifs globaux ou du pays demandé, filtrés par type d’administration.
+ */
+export type RegimesControllerListOptionsResponse =
+  O['RegimesController_listOptions']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
 // RolesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/access/roles
@@ -9295,6 +13329,42 @@ export type RolesControllerUpdateResponse =
 export type SmsWebhookControllerHandlePathParams = NonNullable<
   O['SmsWebhookController_handle']['parameters']['path']
 >;
+
+// ─────────────────────────────────────────────────────────────
+// StatementImportController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/treasury/imports/bank-statements
+/**
+ * En-têtes de requête de POST /v1/treasury/imports/bank-statements.
+ *
+ * Analyse un relevé bancaire et crée des propositions à vérifier
+ *
+ * Transmet le fichier au parseur, puis crée un lot de propositions à examiner. Aucun mouvement n’est comptabilisé avant l’application explicite du lot.
+ */
+export type StatementImportControllerExecuteHeader = NonNullable<
+  O['StatementImportController_execute']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/treasury/imports/bank-statements.
+ *
+ * Analyse un relevé bancaire et crée des propositions à vérifier
+ *
+ * Transmet le fichier au parseur, puis crée un lot de propositions à examiner. Aucun mouvement n’est comptabilisé avant l’application explicite du lot.
+ */
+export type StatementImportControllerExecuteBody = NonNullable<
+  O['StatementImportController_execute']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/treasury/imports/bank-statements.
+ *
+ * Analyse un relevé bancaire et crée des propositions à vérifier
+ *
+ * Transmet le fichier au parseur, puis crée un lot de propositions à examiner. Aucun mouvement n’est comptabilisé avant l’application explicite du lot.
+ *
+ * Lot uploadé et propositions prêtes à être vérifiées.
+ */
+export type StatementImportControllerExecuteResponse =
+  O['StatementImportController_execute']['responses']['201']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // SuggestionsController
@@ -9565,6 +13635,147 @@ export type TaxAuthoritiesControllerUpdateResponse =
   O['TaxAuthoritiesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// TaxCalculationEntriesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/tax/calculations/{calculationId}/entries/{accountingEntryId}
+/**
+ * Paramètres de chemin de GET /v1/tax/calculations/{calculationId}/entries/{accountingEntryId}.
+ *
+ * Consulter une pièce justificative de calcul
+ *
+ * La pièce n’est visible que si le calcul et la source appartiennent au tenant courant. Les deux identifiants forment la clé de lecture.
+ */
+export type TaxCalculationEntriesControllerFindByIdPathParams = NonNullable<
+  O['TaxCalculationEntriesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/calculations/{calculationId}/entries/{accountingEntryId}.
+ *
+ * Consulter une pièce justificative de calcul
+ *
+ * La pièce n’est visible que si le calcul et la source appartiennent au tenant courant. Les deux identifiants forment la clé de lecture.
+ *
+ * Pièce justificative du calcul.
+ */
+export type TaxCalculationEntriesControllerFindByIdResponse =
+  O['TaxCalculationEntriesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/tax/calculations/{calculationId}/entries
+/**
+ * Paramètres de requête de GET /v1/tax/calculations/{calculationId}/entries.
+ *
+ * Lister les pièces justificatives d’un calcul fiscal
+ *
+ * Le calcul parent doit exister dans l’organisation active. La liste est ordonnée par UUID d’écriture et paginée par curseur.
+ */
+export type TaxCalculationEntriesControllerListQuery = NonNullable<
+  O['TaxCalculationEntriesController_list']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/tax/calculations/{calculationId}/entries.
+ *
+ * Lister les pièces justificatives d’un calcul fiscal
+ *
+ * Le calcul parent doit exister dans l’organisation active. La liste est ordonnée par UUID d’écriture et paginée par curseur.
+ */
+export type TaxCalculationEntriesControllerListPathParams = NonNullable<
+  O['TaxCalculationEntriesController_list']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/calculations/{calculationId}/entries.
+ *
+ * Lister les pièces justificatives d’un calcul fiscal
+ *
+ * Le calcul parent doit exister dans l’organisation active. La liste est ordonnée par UUID d’écriture et paginée par curseur.
+ *
+ * Page des sources attachées au calcul.
+ */
+export type TaxCalculationEntriesControllerListResponse =
+  O['TaxCalculationEntriesController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// TaxCalculationsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/tax/calculations
+/**
+ * En-têtes de requête de POST /v1/tax/calculations.
+ *
+ * Calculer une obligation fiscale
+ *
+ * Le serveur résout l’obligation, la période, la formule versionnée et la devise. Il vérifie les écritures comptables, appelle tax-engine, puis enregistre le calcul et ses pièces dans une transaction. Les calculs existants ne sont jamais modifiés; utiliser supersedesId pour lier une nouvelle photographie à celle qu’elle remplace.
+ */
+export type TaxCalculationsControllerCalculateHeader = NonNullable<
+  O['TaxCalculationsController_calculate']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/tax/calculations.
+ *
+ * Calculer une obligation fiscale
+ *
+ * Le serveur résout l’obligation, la période, la formule versionnée et la devise. Il vérifie les écritures comptables, appelle tax-engine, puis enregistre le calcul et ses pièces dans une transaction. Les calculs existants ne sont jamais modifiés; utiliser supersedesId pour lier une nouvelle photographie à celle qu’elle remplace.
+ */
+export type TaxCalculationsControllerCalculateBody = NonNullable<
+  O['TaxCalculationsController_calculate']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/tax/calculations.
+ *
+ * Calculer une obligation fiscale
+ *
+ * Le serveur résout l’obligation, la période, la formule versionnée et la devise. Il vérifie les écritures comptables, appelle tax-engine, puis enregistre le calcul et ses pièces dans une transaction. Les calculs existants ne sont jamais modifiés; utiliser supersedesId pour lier une nouvelle photographie à celle qu’elle remplace.
+ *
+ * Calcul et justificatifs persistés atomiquement.
+ */
+export type TaxCalculationsControllerCalculateResponse =
+  O['TaxCalculationsController_calculate']['responses']['201']['content']['application/json'];
+
+// GET /v1/tax/calculations/{id}
+/**
+ * Paramètres de chemin de GET /v1/tax/calculations/{id}.
+ *
+ * Consulter un calcul fiscal
+ *
+ * Un identifiant absent ou appartenant à une autre organisation produit la même réponse 404.
+ */
+export type TaxCalculationsControllerFindByIdPathParams = NonNullable<
+  O['TaxCalculationsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/calculations/{id}.
+ *
+ * Consulter un calcul fiscal
+ *
+ * Un identifiant absent ou appartenant à une autre organisation produit la même réponse 404.
+ *
+ * Instantané immuable du calcul.
+ */
+export type TaxCalculationsControllerFindByIdResponse =
+  O['TaxCalculationsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/tax/calculations
+/**
+ * Paramètres de requête de GET /v1/tax/calculations.
+ *
+ * Lister les calculs fiscaux de l’organisation active
+ *
+ * Le tenant est dérivé de la session. Le curseur est opaque; le filtre obligationId, s’il est fourni, ne peut sélectionner qu’une obligation visible dans cette organisation.
+ */
+export type TaxCalculationsControllerListQuery = NonNullable<
+  O['TaxCalculationsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/tax/calculations.
+ *
+ * Lister les calculs fiscaux de l’organisation active
+ *
+ * Le tenant est dérivé de la session. Le curseur est opaque; le filtre obligationId, s’il est fourni, ne peut sélectionner qu’une obligation visible dans cette organisation.
+ *
+ * Page des calculs fiscaux.
+ */
+export type TaxCalculationsControllerListResponse =
+  O['TaxCalculationsController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
 // TaxCentresController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/tax-centres
@@ -9705,6 +13916,32 @@ export type TaxCentresControllerUpdateBody = NonNullable<
  */
 export type TaxCentresControllerUpdateResponse =
   O['TaxCentresController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// TreasuryBalanceController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/treasury/balances
+/**
+ * Paramètres de requête de GET /v1/treasury/balances.
+ *
+ * Résumé des soldes et mouvements non rapprochés
+ *
+ * Retourne une page de comptes financiers avec leurs soldes et compteurs de mouvements non rapprochés pour l’organisation sélectionnée dans la session. Les filtres et le curseur sont validés par Zod; la réponse publique utilise items et nextCursor. Aucun identifiant d’organisation n’est fourni par le client.
+ */
+export type TreasuryBalanceControllerGetBalancesQuery = NonNullable<
+  O['TreasuryBalanceController_getBalances']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/treasury/balances.
+ *
+ * Résumé des soldes et mouvements non rapprochés
+ *
+ * Retourne une page de comptes financiers avec leurs soldes et compteurs de mouvements non rapprochés pour l’organisation sélectionnée dans la session. Les filtres et le curseur sont validés par Zod; la réponse publique utilise items et nextCursor. Aucun identifiant d’organisation n’est fourni par le client.
+ *
+ * Page des comptes financiers et soldes courants.
+ */
+export type TreasuryBalanceControllerGetBalancesResponse =
+  O['TreasuryBalanceController_getBalances']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // UserConsentsController

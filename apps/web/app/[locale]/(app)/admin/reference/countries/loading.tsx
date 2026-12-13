@@ -9,13 +9,13 @@
  */
 import { useTranslations } from 'next-intl';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 export default function CountriesLoading() {
   const t = useTranslations('admin.reference.countries');
 
   return (
-    <RouteLoadingState
+    <LoadingState
       variant="centered"
       label={t('detail.loadingName')}
       description={t('detail.loadingCountryDescription')}

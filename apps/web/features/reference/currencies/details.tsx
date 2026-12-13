@@ -34,7 +34,7 @@ import { DetailField } from '@/components/common/detail-field';
 import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { Can } from '@/components/common/permission-gate';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ReferenceLink } from '@/components/tables/factory';
 import { StatusBadge } from '@/components/common/status-badge';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
@@ -62,7 +62,7 @@ export function CurrenciesDetails({ id, onClose, onEdit }: ResourceDetailsProps)
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}

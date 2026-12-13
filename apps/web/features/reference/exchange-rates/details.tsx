@@ -14,7 +14,7 @@
  *
  * Dépend de :
  *   - `next-intl` et les hooks `useExchangeRateById` / `useCurrency`;
- *   - `RouteLoadingState` et `ErrorState`;
+ *   - `LoadingState` et `ErrorState`;
  *   - `ResourceDetailsProps` du layout d’overlay.
  *
  * Utilisé par : `features/reference/overlay/registry.tsx`.
@@ -30,7 +30,7 @@ import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { DateDisplay } from '@/components/common/date-display';
 import { Spinner } from '@/components/common/loading';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ReferenceLink, UserReferenceCell } from '@/components/tables/factory';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
 import { useCurrency, useExchangeRateById } from '@/features/reference/hooks';
@@ -56,7 +56,7 @@ export function ExchangeRatesDetails({ id }: ResourceDetailsProps) {
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}

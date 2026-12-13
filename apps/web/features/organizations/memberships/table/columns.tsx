@@ -109,6 +109,7 @@ export function useMembershipColumns(
         title: t('columns.user'),
         icon: UserCircleIcon,
         getAvatarUrl: (row) => row.userAvatarUrl ?? undefined,
+        avatarFit: 'cover',
         getInitials: (row) => {
           return getTextInitials(row.userFullName ?? row.userId.slice(0, 2));
         },
@@ -139,6 +140,7 @@ export function useMembershipColumns(
         title: t('columns.organization'),
         icon: Building03Icon,
         getAvatarUrl: (row) => row.organizationLogoUrl ?? undefined,
+        avatarFit: 'cover',
         getInitials: (row) => getTextInitials(row.organizationName || row.organizationId),
         getPrimaryText: (row) => row.organizationName ?? row.organizationId,
         getPrimaryHref: (row) => actions?.getOrganizationHref?.(row.organizationId, row),

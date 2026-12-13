@@ -86,7 +86,7 @@ import type {
   DetectDuplicatesQuery,
   DetectDuplicatesResponseDto,
   DuplicateGroupResponse,
-} from '../accounting-entries/accounting-entries.dto';
+} from '../entries/accounting-entries.dto';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TYPES INTERNES

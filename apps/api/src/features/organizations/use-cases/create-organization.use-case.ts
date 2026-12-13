@@ -15,6 +15,14 @@
  *      `organizationIds = [org.id]` pour satisfaire la RLS de
  *      `fiscal_years` (`organization_id = ANY(app_organization_ids())`).
  *
+ * Le choix du plan comptable n'est volontairement pas inclus dans ce cas
+ * d'usage : le parcours web le propose facultativement après création,
+ * activation de l'organisation dans la session et acquisition de ses droits.
+ * Il réutilise alors `POST /v1/ledger/accounts/plans/:planId/select`, qui
+ * réalise l'affectation et le bootstrap Ledger transactionnel. Ainsi, le
+ * contrat de création d'organisation reste indépendant des référentiels
+ * comptables et le choix « plus tard » laisse `account_plan_id` à `NULL`.
+ *
  * ⚠️ **Bootstrap propriétaire** : le créateur reçoit un membership actif
  *    et le rôle système `org_owner`. Sans ce bootstrap, la liste
  *    `/v1/me/organizations` et les permissions restaient vides après
@@ -43,12 +51,14 @@
  *   - `../fiscal-years/fiscal-years.repository.ts` (create)
  *   - `../../auth/users/users.repository.ts` (findById — vérif défensive)
  *
- * Ressources DB touchées : `organizations`, `organization_memberships`,
- *   `access_grants`, `roles`, `fiscal_years` (via repos).
+ * Ressources DB touchées : `organizations`, `organization_authorities`,
+ *   `organization_memberships`, `access_grants`, `roles`, `fiscal_years`
+ *   (via repos).
  *
  * Migrations d'origine :
  *   - `0003_organizations_access`
  *   - `0013_cemac_multicountry`
+ *   - `0057_organization_authorites`
  *   - `0024_organization_marketplace`
  *   - `0030_organization_memberships_self_read`
  */
@@ -60,6 +70,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 
 import type { TenantContext } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
@@ -181,7 +192,14 @@ export class CreateOrganizationUseCase {
     }
 
     // ── 4. INSERT organizations (RLS: created_by = app.user_id()) ──────
-    const org = await this.orgs.create(ctx, {
+    const organizationId = randomUUID();
+    const creationCtx: TenantContext = {
+      ...ctx,
+      organizationIds: [organizationId],
+    };
+
+    const org = await this.orgs.create(creationCtx, {
+      id: organizationId,
       kind: input.kind,
       legalName: input.legalName,
       tradeName: input.tradeName ?? null,
@@ -206,8 +224,7 @@ export class CreateOrganizationUseCase {
       fiscalYearStartMonth:
         input.fiscalYearStartMonth ?? DEFAULT_FISCAL_YEAR_START_MONTH,
       requireDeclarationReview: input.requireDeclarationReview ?? false,
-      taxAuthorityId: input.taxAuthorityId ?? null,
-      taxCentreId: input.taxCentreId ?? null,
+      authorities: input.authorities ?? [],
     });
 
     this.logger.log(
@@ -216,7 +233,7 @@ export class CreateOrganizationUseCase {
 
     // ── 5. Bootstrap propriétaire ──────────────────────────────────────
     const scopedCtx: TenantContext = {
-      userId: ctx.userId,
+      ...ctx,
       organizationIds: [org.id],
     };
     const membership = await this.memberships.create(scopedCtx, {
@@ -337,6 +354,7 @@ function toOrganizationResponse(row: OrganizationsRow): OrganizationResponse {
     closedReason: row.closedReason,
     taxAuthorityId: row.taxAuthorityId,
     taxCentreId: row.taxCentreId,
+    authorities: row.authorities,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
     accountPlanId: row.accountPlanId,
     rowVersion: row.rowVersion,

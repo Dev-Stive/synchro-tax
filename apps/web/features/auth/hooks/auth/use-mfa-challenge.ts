@@ -12,7 +12,8 @@
  *           par un autre compte, sans requête réseau.
  *        d. Navigation directe vers le dashboard. Son layout protégé
  *           charge la session complète (profil, organisations,
- *           expiration et permissions) côté serveur.
+ *           expiration et permissions) côté serveur, après la courte
+ *           timeline de confirmation.
  *
  *   2. **Code invalide (401 `auth.mfa_invalid`)** :
  *        - **PAS de redirect** — l'utilisateur reste sur la page
@@ -77,6 +78,7 @@ import { useRouter } from '@/i18n/navigation';
 import type { MfaChallengeRequest, MfaChallengeResponse } from '@workspace/contracts';
 
 import { authApi } from '@/features/auth/api/api';
+import { waitForAuthSuccessRedirect } from '@/lib/auth/auth-success-transition';
 import {
   ErrorCode,
   getErrorCode,
@@ -246,7 +248,7 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
     // ON SUCCESS — clear stale identity cache + navigate
     // ══════════════════════════════════════════════════════════════════════
 
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       confirmPendingLoginMethod();
       options.onSuccess?.(data);
 
@@ -255,6 +257,8 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
       // un changement de compte.
       queryClient.removeQueries({ queryKey: authKeys.me() });
       queryClient.removeQueries({ queryKey: meKeys.organizations() });
+
+      await waitForAuthSuccessRedirect();
 
       router.push(publicPaths.home);
     },

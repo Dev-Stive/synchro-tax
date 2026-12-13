@@ -126,15 +126,15 @@ import { TenantContextRunner } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
 import { OrganizationsRepository } from '../../organizations/organizations.repository';
 import { ConvertAmountUseCase } from '../../reference/use-cases/convert-amount.use-case';
-import { AccountingCategoriesRepository } from '../accounting-categories/accounting-categories.repository';
+import { AccountingCategoriesRepository } from '../categories/accounting-categories.repository';
 import type {
   AccountingEntryResponse,
   CreateAccountingEntryDto,
-} from '../accounting-entries/accounting-entries.dto';
+} from '../entries/accounting-entries.dto';
 import {
   AccountingEntriesRepository,
   type AccountingEntriesRow,
-} from '../accounting-entries/accounting-entries.repository';
+} from '../entries/accounting-entries.repository';
 import { DocumentSequencesRepository } from '../document-sequences/document-sequences.repository';
 
 /**

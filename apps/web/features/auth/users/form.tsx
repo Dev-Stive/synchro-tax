@@ -53,7 +53,7 @@ import { z } from 'zod';
 import { Link } from '@/i18n/navigation';
 import { BooleanSetting } from '@/components/form/boolean-setting';
 import { ErrorState } from '@/components/common/error-state';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
 import { FormHelpDialogText } from '@/components/form/form-help';
@@ -92,7 +92,7 @@ export function UsersForm({
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}
@@ -562,13 +562,13 @@ function UsersFormBody({
         </Alert>
       )}
 
-      <div className="border-border/70 bg-background/95 sticky bottom-0 z-10 mt-auto flex flex-col-reverse gap-2 border-t px-1 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur-md sm:flex-row sm:justify-end">
+      <div className="border-border/70 bg-background/95 sticky bottom-0 z-10 mt-auto flex flex-wrap items-center justify-end gap-2 border-t px-1 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur-md">
         <Button
           type="button"
           variant="outline"
           onClick={onCancel}
           disabled={isPending}
-          className="h-10"
+          className="h-10 min-w-28 gap-2"
         >
           <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           {t('actionForms.cancel')}
@@ -581,7 +581,7 @@ function UsersFormBody({
             (view === 'status' && allowedTargets.length === 0) ||
             (view === 'anonymize' && (user.status === 'anonymized' || !confirmed))
           }
-          className="h-10 gap-2"
+          className="h-10 min-w-28 gap-2"
         >
           <HugeiconsIcon
             icon={isPending ? Loading03Icon : submitIcon}

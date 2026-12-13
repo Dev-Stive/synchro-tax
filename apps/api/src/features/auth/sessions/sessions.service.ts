@@ -208,6 +208,25 @@ export class SessionsService {
     return this.repo.findLatestOrganizationForDevice(ctx, userId, deviceId);
   }
 
+  /**
+   * Récupère la préférence d'organisation à partir de l'identifiant appareil
+   * fourni par le client. Peut s'exécuter en parallèle de la résolution du
+   * device interne pendant un login.
+   */
+  async findLatestOrganizationForClientDevice(
+    ctx: TenantContext,
+    userId: string,
+    clientDeviceId: string | null,
+  ): Promise<string | null> {
+    if (!clientDeviceId) return null;
+
+    return this.repo.findLatestOrganizationForClientDevice(
+      ctx,
+      userId,
+      clientDeviceId,
+    );
+  }
+
   async countActiveForUser(
     ctx: TenantContext,
     userId: string,
@@ -391,6 +410,7 @@ export class SessionsService {
       revocationReason: row.revocationReason,
       deviceId: row.deviceId,
       organizationId: row.organizationId,
+      taxCountryCode: row.taxCountryCode,
       isCurrent: currentSessionId !== null && row.id === currentSessionId,
     };
   }

@@ -92,6 +92,9 @@ function makeIdentifierSchemeRow(
   return {
     code: 'cm_niu',
     countryCode: 'CM',
+    authorityId: null,
+    logoUrl: null,
+    authority: null,
     kind: 'tax_id',
     label: 'Numéro d’Identifiant Unique (NIU)',
     exampleValue: 'M000000000000X',
@@ -159,7 +162,7 @@ describe('IdentifierSchemesRepository', () => {
       const [ctxArg, sql, params] = h.queryOne.mock.calls[0];
       expect(ctxArg).toBe(ctx);
       expect(sql).toContain('FROM identifier_schemes');
-      expect(sql).toContain('WHERE code = $1');
+      expect(sql).toContain('WHERE s.code = $1');
       expect(params).toEqual(['cm_niu']);
       expect(result).toEqual(row);
     });
@@ -183,7 +186,7 @@ describe('IdentifierSchemesRepository', () => {
       expect(h.query).toHaveBeenCalledTimes(1);
       const [, sql, params] = h.query.mock.calls[0];
       expect(sql).not.toContain('WHERE');
-      expect(sql).toContain('ORDER BY code ASC');
+      expect(sql).toContain('ORDER BY s.code ASC');
       expect(sql).toContain(`LIMIT $1`);
       expect(params).toEqual([51]);
       expect(nextCursor).toBeNull();
@@ -192,7 +195,7 @@ describe('IdentifierSchemesRepository', () => {
     it('filtre countryCode : WHERE country_code = $1', async () => {
       await h.repo.list(ctx, { limit: 50, countryCode: 'CM' });
       const [, sql, params] = h.query.mock.calls[0];
-      expect(sql).toContain('country_code = $1');
+      expect(sql).toContain('s.country_code = $1');
       expect(params).toEqual(['CM', 51]);
     });
 
@@ -218,7 +221,7 @@ describe('IdentifierSchemesRepository', () => {
         isEnabled: true,
       });
       const [, sql, params] = h.query.mock.calls[0];
-      expect(sql).toContain('country_code = $1');
+      expect(sql).toContain('s.country_code = $1');
       expect(sql).toContain('kind = $2');
       expect(sql).toContain('is_enabled = $3');
       expect(params).toEqual(['CM', 'tax_id', true, 51]);
@@ -295,8 +298,8 @@ describe('IdentifierSchemesRepository', () => {
 
       expect(h.query).toHaveBeenCalledTimes(1);
       const [, sql, params] = h.query.mock.calls[0];
-      expect(sql).toContain('WHERE country_code = $1');
-      expect(sql).toContain('ORDER BY code ASC');
+      expect(sql).toContain('WHERE s.country_code = $1');
+      expect(sql).toContain('ORDER BY s.code ASC');
       expect(params).toEqual(['CM']);
       expect(result).toEqual(rows);
     });
@@ -325,7 +328,7 @@ describe('IdentifierSchemesRepository', () => {
   // ──────────────────────────────────────────────────────────────────────
 
   describe('create', () => {
-    it('INSERT avec 8 params, RETURNING complet', async () => {
+    it('INSERT avec les champs de logo et administration facultatifs', async () => {
       const row = makeIdentifierSchemeRow({
         code: 'ga_niu',
         countryCode: 'GA',
@@ -341,6 +344,8 @@ describe('IdentifierSchemesRepository', () => {
         formatRegex: '^[A-Z]\\d{12}[A-Z]$',
         formatConfirmed: true,
         isEnabled: true,
+        authorityId: null,
+        logoUrl: null,
       });
 
       expect(h.queryOne).toHaveBeenCalledTimes(1);
@@ -352,10 +357,12 @@ describe('IdentifierSchemesRepository', () => {
         'GA',
         'tax_id',
         'Numéro d’Identifiant Unique (Gabon)',
-        'GA1234567890B',
+        'G000000000000B',
         '^[A-Z]\\d{12}[A-Z]$',
         true,
         true,
+        null,
+        null,
       ]);
       expect(result).toEqual(row);
     });
@@ -371,6 +378,8 @@ describe('IdentifierSchemesRepository', () => {
         label: 'International Bank Account Number',
         formatConfirmed: false,
         isEnabled: true,
+        authorityId: null,
+        logoUrl: null,
       });
       const [, , params] = h.queryOne.mock.calls[0];
       expect(params[1]).toBeNull(); // countryCode
@@ -393,6 +402,8 @@ describe('IdentifierSchemesRepository', () => {
         label: 'Schéma en attente de confirmation',
         formatConfirmed: false,
         isEnabled: true,
+        authorityId: null,
+        logoUrl: null,
       });
       const [, , params] = h.queryOne.mock.calls[0];
       expect(params[5]).toBeNull();
@@ -491,7 +502,7 @@ describe('IdentifierSchemesRepository', () => {
       expect(h.queryOne).toHaveBeenCalledTimes(1);
       const [, sql] = h.queryOne.mock.calls[0];
       expect(sql).toContain('FROM identifier_schemes');
-      expect(sql).toContain('WHERE code = $1');
+      expect(sql).toContain('WHERE s.code = $1');
       expect(sql).not.toContain('UPDATE');
       expect(result).toEqual(row);
     });

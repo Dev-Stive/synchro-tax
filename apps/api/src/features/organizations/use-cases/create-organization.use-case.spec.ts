@@ -132,6 +132,7 @@ function makeOrgRow(
     closedReason: null,
     taxAuthorityId: null,
     taxCentreId: null,
+    authorities: [],
     fiscalYearStartMonth: 1,
     accountPlanId: null,
     rowVersion: 1,
@@ -320,6 +321,7 @@ describe('CreateOrganizationUseCase', () => {
       expect(harness.orgs.create).toHaveBeenCalledWith(
         expect.objectContaining({ userId: 'user-uuid' }),
         {
+          id: expect.any(String),
           kind: 'legal_entity',
           legalName: 'Acme SARL',
           tradeName: 'Acme Distribution',
@@ -343,8 +345,7 @@ describe('CreateOrganizationUseCase', () => {
           createdBy: 'user-uuid',
           fiscalYearStartMonth: 1,
           requireDeclarationReview: false,
-          taxAuthorityId: null,
-          taxCentreId: null,
+          authorities: [],
         },
       );
 
@@ -445,8 +446,16 @@ describe('CreateOrganizationUseCase', () => {
           coverUrl: 'https://cdn.example.cm/acme/cover.jpg',
           loginHeroText: 'Bienvenue chez Acme.',
           loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
-          taxAuthorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-          taxCentreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          authorities: [
+            {
+              authorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              centreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              isPrimary: true,
+              registeredAt: null,
+              identifiers: [],
+              regimes: [],
+            },
+          ],
           theme: { primaryColor: '#2563eb', fontFamily: 'inter' },
         }),
       );
@@ -466,8 +475,16 @@ describe('CreateOrganizationUseCase', () => {
           coverUrl: 'https://cdn.example.cm/acme/cover.jpg',
           loginHeroText: 'Bienvenue chez Acme.',
           loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
-          taxAuthorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-          taxCentreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          authorities: [
+            {
+              authorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              centreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              isPrimary: true,
+              registeredAt: null,
+              identifiers: [],
+              regimes: [],
+            },
+          ],
           theme: { primaryColor: '#2563eb', fontFamily: 'inter' },
         }),
       );

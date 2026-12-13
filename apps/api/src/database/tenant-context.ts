@@ -74,6 +74,8 @@ export { sanitizeDbMessage } from './sanitize';
 export interface TenantContext {
   userId: string | null;
   organizationIds: string[];
+  /** Active country scope for platform tax resources; null means global. */
+  taxCountryCode?: string | null;
 }
 
 /**
@@ -110,8 +112,9 @@ async function applyRlsContext(
        set_config('statement_timeout', '5000', true),
        set_config('idle_in_transaction_session_timeout', '10000', true),
        set_config('app.user_id', $1, true),
-       set_config('app.organization_ids', $2, true)`,
-    [ctx.userId ?? '', ctx.organizationIds.join(',')],
+       set_config('app.organization_ids', $2, true),
+       set_config('app.tax_country_code', $3, true)`,
+    [ctx.userId ?? '', ctx.organizationIds.join(','), ctx.taxCountryCode ?? ''],
   );
 }
 
@@ -278,19 +281,6 @@ export class TenantContextRunner {
       throw toDbException(err, 'connect', 'application');
     }
 
-    // ⚠️ CRITIQUE — attacher le handler AVANT d'utiliser le client.
-    // Sans ce listener, un ECONNRESET pendant BEGIN/COMMIT/query() fait
-    // crash le process (EventEmitter.emit('error') sans handler → throw).
-    // La promesse client.query() rejettera avec la même erreur → mappée
-    // en 503 par toDbException. Ce listener ne fait que logger pour
-    // diagnostiquer quel type de coupure survient.
-    const onClientError = (err: Error) => {
-      logger.warn(
-        `PG client error (query will reject with same cause): ${sanitizeDbMessage(err.message)}`,
-      );
-    };
-    client.on('error', onClientError);
-
     // 2. Transaction + closure — mappée selon la cause
     try {
       await client.query('BEGIN');
@@ -314,7 +304,6 @@ export class TenantContextRunner {
 
       throw toDbException(err, 'query', 'application');
     } finally {
-      client.off('error', onClientError);
       client.release();
     }
   }

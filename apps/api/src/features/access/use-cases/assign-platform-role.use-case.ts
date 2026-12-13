@@ -191,11 +191,23 @@ export class AssignPlatformRoleUseCase {
         code: 'roles.not_platform_scope',
       });
     }
+    if (input.taxScopeCountryCode != null && role.code !== 'rules_validator') {
+      throw new BadRequestException({
+        type: 'https://guc.cm/errors/bad-request',
+        title: 'Portée fiscale incompatible',
+        status: 400,
+        detail:
+          'Une portée fiscale par pays ne peut être attribuée qu’au rôle ' +
+          'de validateur des règles fiscales.',
+        code: 'roles.tax_scope_not_supported',
+      });
+    }
 
     // ── 4. Vérifie les deux scopes et attribue sans remplacement ─────
     const creation = await this.assignments.createForUnassignedUser(ctx, {
       userId: input.userId,
       roleId: input.roleId,
+      taxScopeCountryCode: input.taxScopeCountryCode ?? null,
       reason: input.reason,
       grantedBy,
     });
@@ -332,6 +344,7 @@ export class AssignPlatformRoleUseCase {
       id: row.id,
       userId: row.userId,
       roleId: row.roleId,
+      taxScopeCountryCode: row.taxScopeCountryCode,
       reason: row.reason,
       grantedBy: row.grantedBy,
       grantedAt: row.grantedAt.toISOString(),

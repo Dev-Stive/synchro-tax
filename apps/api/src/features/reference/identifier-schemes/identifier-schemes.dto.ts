@@ -108,6 +108,14 @@ export type IdentifierSchemeKind = (typeof IDENTIFIER_SCHEME_KINDS)[number];
  *    (`iban`, `swift`).
  */
 const IDENTIFIER_SCHEME_CODE_REGEX = /^[a-z0-9_]+$/;
+const OPTIONAL_HTTPS_URL = z
+  .string()
+  .url()
+  .refine((value) => new URL(value).protocol === 'https:', {
+    message: 'Une URL HTTPS est requise.',
+  })
+  .nullable()
+  .optional();
 
 /**
  * Pagination keyset sur `code ASC`. `limit` borné pour éviter les
@@ -186,6 +194,8 @@ export const CreateIdentifierSchemeSchema = z
       .regex(COUNTRY_CODE_REGEX, 'Code pays ISO 3166-1 alpha-2 requis')
       .nullable()
       .optional(),
+    authorityId: z.uuid().nullable().optional(),
+    logoUrl: OPTIONAL_HTTPS_URL,
     kind: z.enum(IDENTIFIER_SCHEME_KINDS),
     label: z.string().trim().min(1).max(200),
     exampleValue: z.string().trim().min(1).max(200).nullable().optional(),
@@ -243,6 +253,8 @@ export type CreateIdentifierSchemeDto = z.infer<
 export const UpdateIdentifierSchemeSchema = z
   .object({
     kind: z.enum(IDENTIFIER_SCHEME_KINDS).optional(),
+    authorityId: z.uuid().nullable().optional(),
+    logoUrl: OPTIONAL_HTTPS_URL,
     label: z.string().trim().min(1).max(200).optional(),
     exampleValue: z.string().trim().min(1).max(200).nullable().optional(),
     formatRegex: z.string().trim().min(1).max(500).nullable().optional(),
@@ -299,7 +311,7 @@ export class IdentifierSchemeResponse {
   /**
    * Code pays ISO 3166-1 alpha-2. `null` pour un schéma global (applicable à tous les pays, ex. `iban`).
    */
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     description:
       'Code pays ISO 3166-1 alpha-2. `null` pour un schéma global ' +
@@ -308,6 +320,30 @@ export class IdentifierSchemeResponse {
     pattern: '^[A-Z]{2}$',
   })
   countryCode!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Administration fiscale associée au schéma, si applicable.',
+  })
+  authorityId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    description:
+      'Logo propre au schéma, affiché avant celui de son administration.',
+  })
+  logoUrl!: string | null;
+
+  @ApiProperty({
+    type: () => IdentifierSchemeAuthorityResponse,
+    nullable: true,
+    description: 'Administration fiscale résolue avec son logo de repli.',
+  })
+  authority!: IdentifierSchemeAuthorityResponse | null;
 
   @ApiProperty({
     description:
@@ -375,6 +411,24 @@ export class IdentifierSchemeResponse {
   isEnabled!: boolean;
 }
 
+/** Informations publiques de l’administration associée au schéma. */
+export class IdentifierSchemeAuthorityResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ pattern: '^[A-Z]{2}$' })
+  countryCode!: string;
+
+  @ApiPropertyOptional({ type: String, format: 'uri', nullable: true })
+  logoUrl!: string | null;
+}
+
 /**
  * Corps de `POST /reference/identifier-schemes`.
  *
@@ -407,6 +461,26 @@ export class CreateIdentifierSchemeRequest {
   @IsString()
   @Matches(COUNTRY_CODE_REGEX)
   countryCode?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Administration fiscale associée au schéma, si applicable.',
+  })
+  @IsOptional()
+  @IsString()
+  authorityId?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    description: 'URL HTTPS du logo propre au schéma.',
+  })
+  @IsOptional()
+  @IsString()
+  logoUrl?: string | null;
 
   @ApiProperty({
     enum: IDENTIFIER_SCHEME_KINDS,
@@ -484,6 +558,16 @@ export class UpdateIdentifierSchemeRequest {
   @IsOptional()
   @IsIn(IDENTIFIER_SCHEME_KINDS)
   kind?: IdentifierSchemeKind;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @IsOptional()
+  @IsString()
+  authorityId?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: 'uri', nullable: true })
+  @IsOptional()
+  @IsString()
+  logoUrl?: string | null;
 
   @ApiPropertyOptional({
     example: 'Numéro d’Identifiant Unique (NIU)',

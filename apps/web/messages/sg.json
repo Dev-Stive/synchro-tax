@@ -86,9 +86,10 @@
   "common": {
     "appName": "GUC",
     "retry": "Retry",
+    "backToTop": "Back to top",
     "jsonValuePreview": {
       "previewLabel": "JSON preview: {label}",
-      "copy": "Copy JSON",
+      "copy": "Copy",
       "types": {
         "array": "array",
         "boolean": "boolean",
@@ -98,7 +99,7 @@
         "string": "string"
       },
       "editing": "Editing",
-      "editValue": "Edit {label}",
+      "editValue": "Value for {label}",
       "newValue": "New value for {label}",
       "removeValue": "Remove value {index} from {label}",
       "remove": "Remove",
@@ -136,7 +137,14 @@
       "referenceUnavailable": "not available"
     },
     "authTransitions": {
-      "loginSuccess": "Sign-in successful. Preparing your workspace…",
+      "loginVerifying": "Verifying your session",
+      "loginVerifyingDescription": "Your credentials are accepted. We're confirming your session before opening your workspace.",
+      "loginSuccess": "Sign-in confirmed",
+      "loginSuccessDescription": "Your session is confirmed. Your workspace will open in a moment.",
+      "credentialsAccepted": "Credentials accepted",
+      "sessionConfirming": "Confirming your session",
+      "workspaceOpening": "Opening your workspace",
+      "loginProgressLabel": "Sign-in progress",
       "mfaRequired": "Two-factor authentication is required. Opening verification…",
       "accountActivationRequired": "Account activation is required. Opening verification…",
       "accountCreated": "Account created. Opening verification…",
@@ -588,7 +596,7 @@
       "journeyLabel": "Organization setup steps",
       "stepLabel": "Step {number}",
       "createTitle": "Create your organization",
-      "createDescription": "These details create your workspace and its first fiscal year.",
+      "createDescription": "These details create your organization’s workspace and prepare its accounting settings.",
       "progress": {
         "eyebrow": "Setting up your workspace",
         "title": "Creating your organization",
@@ -600,7 +608,7 @@
           },
           "server": {
             "title": "Create the organization",
-            "description": "The server creates the organization, activates your owner access, and prepares its fiscal year."
+            "description": "We save your organization and selected administrations with their centres, official numbers, and regimes, then prepare your owner access and accounting calendar."
           },
           "marketplace": {
             "title": "Enable Marketplace",
@@ -613,6 +621,10 @@
           "ready": {
             "title": "Open your workspace",
             "description": "Creation is complete. We’re taking you to your dashboard."
+          },
+          "ledger": {
+            "title": "Prepare accounting",
+            "description": "We’re applying the selected account model and preparing useful categories and journals to get started."
           }
         }
       },
@@ -629,7 +641,9 @@
         "backToOrganizations": "View my organizations",
         "selectionWarning": "The organization was created, but the active workspace could not be saved to your session. You can open it below.",
         "publicationWarning": "Your organization was created, but we couldn't confirm that its storefront was published. You can retry from Marketplace settings.",
-        "publicationSettings": "Open Marketplace settings"
+        "publicationSettings": "Open Marketplace settings",
+        "ledgerSetupWarning": "Your organization was created, but accounting could not be prepared. You can try again from Accounting settings.",
+        "ledgerSettings": "Open Accounting settings"
       },
       "marketplaceIntro": {
         "title": "A storefront for your customers",
@@ -742,7 +756,7 @@
       "loginHeroTextPlaceholder": "Welcome to our organization",
       "primaryColorHint": "Set the workspace’s primary color in hexadecimal format.",
       "primaryColorValidationHint": "Enter a color in #RRGGBB format.",
-      "fiscalYearStartMonthHint": "Select the month when the fiscal year starts.",
+      "fiscalYearStartMonthHint": "Choose the month when your organization’s financial year begins.",
       "slugLabel": "Public URL identifier",
       "slugPlaceholder": "acme-cm",
       "slugRegenerate": "Regenerate address",
@@ -791,12 +805,13 @@
       "borderRadiusMedium": "Medium",
       "borderRadiusLarge": "Large",
       "borderRadiusFull": "Pill",
-      "requireDeclarationReviewLabel": "Require a second review for tax declarations",
-      "requireDeclarationReviewDescription": "A second person must approve each declaration before it is submitted.",
-      "fiscalYearStartMonthLabel": "Fiscal year start month",
+      "requireDeclarationReviewLabel": "Have declarations reviewed before filing",
+      "requireDeclarationReviewDescription": "Someone other than the person who prepares a declaration must review it before it is sent.",
+      "fiscalYearStartMonthLabel": "Financial year start month",
       "submit": "Create organization",
       "submitting": "Creating…",
       "backToOrganizations": "Back to organizations",
+      "cancel": "Cancel",
       "draftStorageError": "The temporary form draft could not be saved. Check your browser storage before leaving this page.",
       "unsupportedCountry": "Select a valid country.",
       "kindHelp": "This choice sets the organization’s legal form. It cannot be changed after the organization is created.",
@@ -842,15 +857,14 @@
       "longDescriptionHint": "Describe the organization’s activities in 20,000 characters or fewer.",
       "longDescriptionExample": "We support local growers in cultivating and marketing cocoa.",
       "logoUrlHelp": "The logo visually identifies the organization in its workspace and profile. Use a PNG, JPEG (JPG), or WebP image up to 5 MB.",
-      "logoUrlExample": "wouri-gardens-logo.png",
-      "coverUrlHelp": "The cover image decorates the header of the organization’s profile. Accepted formats are PNG, JPEG (JPG), and WebP.",
-      "coverUrlHint": "Choose an image to feature as the profile cover.",
-      "coverUrlExample": "cocoa-plantation.jpg",
+      "coverUrlHelp": "This image appears at the top of your organization’s profile. Choose a PNG, JPG, or WebP image.",
+      "coverUrlHint": "Choose the image to display at the top of your organization’s profile.",
       "loginHeroTextHelp": "This text appears on the organization’s customized sign-in page. It is optional and limited to 300 characters.",
       "loginHeroTextExample": "Welcome to Wouri Gardens",
-      "loginBackgroundUrlHelp": "This image is used as the background on the customized sign-in page. Use a PNG, JPEG (JPG), or WebP file.",
-      "loginBackgroundUrlHint": "Choose a background image for the sign-in page.",
-      "loginBackgroundUrlExample": "sign-in-background.webp",
+      "loginBackgroundUrlHelp": "This image appears behind the sign-in form for your organization. Choose a PNG, JPG, or WebP image, or reuse your cover image.",
+      "loginBackgroundUrlHint": "Choose a background image or reuse the cover image.",
+      "useCoverForLoginBackground": "Use the cover image",
+      "coverReuseError": "Could not reuse this image. Please try again.",
       "primaryColorHelp": "The primary color sets the dominant color of the organization’s workspace. Any value entered must use the #RRGGBB hexadecimal format.",
       "primaryColorExample": "#2563EB",
       "secondaryColorHelp": "The secondary color complements the workspace’s visual palette. It is optional and must use the #RRGGBB format.",
@@ -865,44 +879,128 @@
       "borderRadiusHelp": "This setting controls the corner rounding of interface elements. Choose none, sm, md, lg, or full, or keep the default.",
       "borderRadiusHint": "Set the corner rounding for the interface.",
       "borderRadiusExample": "Medium rounding (md)",
-      "fiscalYearStartMonthHelp": "This month marks the start of the fiscal year and is used to prepare the organization’s first fiscal year. Select a month from 1 to 12.",
-      "fiscalYearStartMonthExample": "January (1)",
-      "requireDeclarationReviewHelp": "This option requires a second person to approve every tax declaration. When it is disabled, this additional review is not required.",
-      "requireDeclarationReviewHint": "Enable this option to require a second approval for declarations.",
-      "requireDeclarationReviewExample": "Enabled: approval by another member",
+      "fiscalYearStartMonthHelp": "This sets the financial calendar for your entire organization, not separately for each tax administration.",
+      "fiscalYearStartMonthExample": "If you choose April, the financial year runs from April through March.",
+      "requireDeclarationReviewHelp": "When enabled, each declaration must be approved by someone other than the person who prepared it. This rule applies across all of the organization’s tax administrations.",
+      "requireDeclarationReviewHint": "Choose whether another person must review each declaration before it is sent.",
+      "requireDeclarationReviewExample": "The person who prepares a declaration cannot approve it themselves.",
       "locationStep": "Location",
       "locationStepDescription": "Enter the country and physical address of the organization.",
       "fiscalStep": "Tax registration",
-      "fiscalStepDescription": "Choose the tax authority for the selected country and, if listed, your active tax centre.",
-      "taxAuthorityLabel": "Competent tax authority",
+      "fiscalStepDescription": "Link the organization to its administrations, centres, identifiers, and applicable regimes.",
+      "taxAuthorityLabel": "Administration",
       "taxAuthorityDescription": "The authority must belong to the selected country. This registration is optional.",
-      "taxAuthorityPlaceholder": "Select a tax authority",
-      "taxAuthoritiesLoading": "Loading tax authorities…",
-      "taxAuthoritiesLoadError": "Tax authorities could not be loaded. Try again.",
-      "taxAuthoritiesEmpty": "No tax authority is listed for this country.",
-      "taxCentreLabel": "Tax registration centre",
+      "taxAuthorityPlaceholder": "Choose an administration",
+      "taxAuthoritiesLoading": "Loading available administrations…",
+      "taxAuthoritiesLoadError": "Administrations could not be loaded. Try again.",
+      "taxAuthoritiesEmpty": "No active administration is listed for this country.",
+      "taxCentreLabel": "Local centre",
       "taxCentreDescription": "Only active centres belonging to the selected authority are offered.",
-      "taxCentrePlaceholder": "Select a tax centre",
+      "taxCentrePlaceholder": "Choose a local centre",
       "taxCentreSelectAuthority": "Select a tax authority first",
       "taxCentreSearchPlaceholder": "Search tax centres…",
       "taxCentreNoSearchResults": "No tax centres match your search.",
       "taxCentreRequiresAuthority": "Select a tax authority before its centre.",
-      "taxCentresLoading": "Loading active tax centres…",
-      "taxCentresLoadError": "Tax centres could not be loaded. Try again.",
-      "taxCentresEmpty": "No active tax centre is listed for this authority.",
+      "taxCentresLoading": "Loading active local centres…",
+      "taxCentresLoadError": "Local centres could not be loaded. Try again.",
+      "taxCentresEmpty": "No active local centre is listed for this administration.",
       "taxOptionalChoice": "Do not specify",
+      "administrationsLabel": "Organization administrations",
+      "administrationsDescription": "Add the authorities where your organization is registered or handles its filings. You can include its centre, official numbers, and applicable regimes. Choose one authority as the primary one.",
+      "administrationsValidationHint": "Review the selected administrations, identifiers, and regime periods; exactly one link must be primary.",
+      "administrationEntry": "Administration {number}",
+      "administrationPrimary": "Primary",
+      "setAdministrationPrimary": "Set as primary",
+      "removeAdministration": "Remove administration",
+      "addAdministration": "Add an administration",
+      "administrationRegisteredAt": "Registration date",
+      "administrationIdentifiers": "Identifiers for this administration",
+      "addAdministrationIdentifier": "Add an identifier",
+      "administrationIdentifierScheme": "Choose identifier type",
+      "administrationIdentifierValue": "Registration number",
+      "administrationIdentifierPrimary": "Primary",
+      "setAdministrationIdentifierPrimary": "Set primary",
+      "administrationIdentifiersLoadError": "Identifier types could not be loaded. Try again.",
+      "administrationRegimes": "Regimes for this administration",
+      "addAdministrationRegime": "Add a regime",
+      "administrationRegimePlaceholder": "Choose a regime",
+      "administrationRegimeFrom": "Start",
+      "administrationRegimeTo": "End (optional)",
+      "administrationRegimesLoadError": "Applicable regimes could not be loaded. Try again.",
+      "removeAdministrationItem": "Remove",
       "imagesStep": "Images",
       "imagesStepDescription": "Add the organization’s logo, cover image, and sign-in image.",
       "appearanceStep": "Appearance",
       "appearanceStepDescription": "Customize the customer portal’s colors, font, and shapes. Your management dashboard keeps GUC branding.",
       "preferencesStep": "Preferences",
-      "preferencesStepDescription": "Set the fiscal year start and declaration review requirements.",
+      "preferencesStepDescription": "Choose when the organization’s financial year begins and whether another person must review declarations before they are sent.",
       "tradeNameValidationHint": "The trading name cannot exceed 250 characters.",
       "shortDescriptionValidationHint": "The short description cannot exceed 200 characters.",
       "longDescriptionValidationHint": "The detailed description cannot exceed 20,000 characters.",
       "loginHeroTextValidationHint": "The welcome text cannot exceed 300 characters.",
       "secondaryColorValidationHint": "Enter a hexadecimal color in #RRGGBB format.",
-      "accentColorValidationHint": "Enter a hexadecimal color in #RRGGBB format."
+      "accentColorValidationHint": "Enter a hexadecimal color in #RRGGBB format.",
+      "ledgerStep": "Accounting",
+      "ledgerStepDescription": "Choose an approved model for organizing your organization’s income, expenses, and other transactions, or do this later.",
+      "ledgerSetup": {
+        "choiceLabel": "When would you like to configure accounting?",
+        "configureNow": "Choose one now",
+        "configureNowDescription": "Select an approved model for organizing your organization’s income, expenses, and other transactions.",
+        "configureLater": "Choose one later",
+        "configureLaterDescription": "Create your organization first. You can choose an account model later in Accounting settings.",
+        "planListLabel": "Available account models",
+        "planListTitle": "Models available for your country",
+        "loadingPlans": "Loading account models…",
+        "loadPlansError": "Account models could not be loaded. Check your connection and try again.",
+        "retryPlans": "Try again",
+        "noValidatedPlans": "No account model is available for this country yet. You can choose one later.",
+        "planIdentity": "Code {code} · version {version}",
+        "planCountry": "Country or region: {country}",
+        "supranational": "Available in several countries",
+        "validated": "Approved",
+        "validatedAt": "Approved on {date}",
+        "sourceLabel": "Official source",
+        "openSource": "View official source",
+        "loadMorePlans": "Show more plans",
+        "planRequired": "Choose an account model or select “Choose one later”.",
+        "choiceRequired": "Choose whether you want to select a model now or later."
+      },
+      "administrationNoLinks": "No administration is linked yet. Add the authorities where the organization is registered or files its activities.",
+      "administrationNoCentre": "No local centre provided",
+      "administrationNoIdentifiers": "No identifiers recorded",
+      "administrationNoRegimes": "No regimes assigned",
+      "administrationOpenEnded": "Ongoing",
+      "administrationAllAdded": "All available administrations have already been added.",
+      "administrationEdit": "Edit administration",
+      "administrationDialogDescription": "Choose an administration and enter the registration details you have.",
+      "administrationAuthorityHelp": "Choose the organization where your business is registered or handles its filings.",
+      "administrationCentreHelp": "Choose the centre shown on your documents, if your organization has one.",
+      "administrationRegisteredAtHelp": "Enter the registration date if you know it.",
+      "administrationIdentifierHelp": "Add the official numbers shown on your organization’s documents.",
+      "administrationIdentifierSchemeHelp": "Choose the type of number shown on your official document.",
+      "administrationIdentifierValueHelp": "Enter the number exactly as it appears on your document.",
+      "administrationIdentifierExample": "Example: {example}",
+      "administrationNoIdentifierSchemes": "No number types are available for this administration. You can add this information later.",
+      "administrationRegimeHelp": "Add the taxes or other regimes that apply to your organization.",
+      "administrationRegimeChoiceHelp": "Choose the applicable tax or regime.",
+      "administrationRegimeFromHelp": "When does this registration start?",
+      "administrationRegimeStartRequired": "Enter a start date.",
+      "administrationRegimeToHelp": "Leave blank if this registration is still active.",
+      "administrationNoRegimeOptions": "No active regime is available for this country and administration.",
+      "administrationSave": "Save administration",
+      "administrationCancel": "Cancel",
+      "administrationCentreUnavailable": "The selected centre is no longer among the active options.",
+      "administrationIdentifiersLoading": "Loading identifier schemes…",
+      "administrationRegimesLoading": "Loading applicable regimes…",
+      "administrationKinds": {
+        "tax": "Tax administration",
+        "customs": "Customs",
+        "social_security": "Social security",
+        "treasury": "Treasury",
+        "other": "Other administration"
+      },
+      "administrationIdentifierInvalid": "Check the number and the type you selected.",
+      "administrationRegimeDateInvalid": "Check the dates: the end date must be after the start date."
     }
   },
   "apiErrors": {
@@ -985,6 +1083,7 @@
           "loadingDescription": "We’re retrieving this account’s information.",
           "loadError": "This user could not be loaded.",
           "notFound": "User not found",
+          "permissionDenied": "You do not have permission to view platform users.",
           "anonymizedReadOnly": "This account has been anonymized and can no longer be edited.",
           "sections": {
             "identity": "Identity and preferences",
@@ -1026,6 +1125,13 @@
         },
         "actions": {
           "viewDetails": "View details",
+          "pagination": {
+            "label": "Administration pagination",
+            "limit": "Results per page",
+            "previous": "Previous",
+            "next": "Next",
+            "page": "Page {current} of {total}"
+          },
           "viewResources": "View resources",
           "viewSessions": "Sessions",
           "viewConsents": "Consents",
@@ -2312,12 +2418,14 @@
       "retentionPolicies": "Retention policies",
       "accountPlans": "Account plans",
       "adminAccountingCategories": "Accounting categories",
+      "adminLedgerAccounts": "Ledger accounts",
       "paymentProviders": "Payment providers",
       "messageTemplates": "Message templates",
       "adminMarketplaceCategories": "Product categories",
       "adminMarketplaceProductTypes": "Product types",
       "adminMarketplaceAttributes": "Product attributes",
       "adminMarketplaceSuggestions": "Type suggestions",
+      "adminMarketplacePublished": "Published marketplaces",
       "taxRulesDescription": "Configure the rules used for tax assessment.",
       "taxRegimesDescription": "Manage the tax regimes recognized by the platform.",
       "taxRuleSetsDescription": "Version and publish consistent sets of tax rules.",
@@ -2347,15 +2455,27 @@
       "paymentProvidersDescription": "Manage available payment providers.",
       "accountPlansDescription": "Manage the platform's chart of accounts plans.",
       "adminAccountingCategoriesDescription": "Manage platform-wide income and expense categories.",
+      "adminLedgerAccountsDescription": "Manage the accounts that make up platform chart of accounts plans.",
       "supportDescription": "Manage platform support requests and their conversations.",
       "complianceDescription": "Review audit history and manage platform data retention.",
       "paymentsDescription": "Manage platform payment providers and their configuration.",
       "accountingDescription": "Manage platform accounting plans, categories, and ledger resources.",
+      "accountingLoading": "Loading accounting resources…",
+      "accountingLoadingDescription": "Preparing the platform's accounting categories, plans, and ledger accounts.",
+      "accountingGroups": {
+        "references": "Accounting references",
+        "ledger": "Chart of accounts"
+      },
+      "taxGroups": {
+        "catalog": "Tax catalogue",
+        "validation": "Validation"
+      },
       "marketplaceDescription": "Manage the global catalog and platform Marketplace resources.",
       "integrationsDescription": "Configure providers, connections, and capabilities, then monitor exchanges.",
       "marketplaceGroups": {
         "catalog": "Catalog",
-        "review": "Review"
+        "review": "Review",
+        "published": "Publications"
       },
       "integrationGroups": {
         "configuration": "Configuration",
@@ -2366,6 +2486,7 @@
       "adminMarketplaceProductTypesDescription": "Manage product types available to catalogs.",
       "adminMarketplaceAttributesDescription": "Manage global attributes shared by product domain.",
       "adminMarketplaceSuggestionsDescription": "Review suggestions for new product types.",
+      "adminMarketplacePublishedDescription": "Browse and manage organizations that have published a marketplace on GUC.",
       "adminModuleOverviewDescription": "Open the overview and browse this administration area.",
       "settings": "Settings",
       "overview": "Overview",
@@ -2430,6 +2551,161 @@
         "identifierSchemes": {
           "title": "Identifier schemes",
           "description": "Identifier types recognized for taxpayers in each jurisdiction."
+        },
+        "ledgerAccounts": {
+          "singular": "Ledger account",
+          "page": {
+            "title": "Ledger accounts",
+            "description": "Browse the global ledger accounts across the platform's accounting plans.",
+            "loading": "Loading ledger accounts…",
+            "loadingDescription": "Preparing ledger accounts across the accounting plans.",
+            "scopedLoadingDescription": "Preparing the accounts for this accounting plan.",
+            "platformEyebrow": "Platform reference catalog",
+            "organizationEyebrow": "Organization ledger",
+            "scopedDescription": "Ledger accounts belonging to the {name} accounting plan.",
+            "organizationDescription": "Ledger accounts available to this organization under the {name} plan.",
+            "planLoading": "Loading accounting plan…",
+            "organizationNoPlanTitle": "No accounting plan assigned",
+            "organizationNoPlanDescription": "Assign an accounting plan to this organization before browsing its ledger accounts.",
+            "emptyTitle": "No ledger accounts found",
+            "emptyDescription": "Accounts matching your search will appear here."
+          },
+          "fields": {
+            "plan": "Accounting plan",
+            "number": "Account number",
+            "label": "Label",
+            "class": "Accounting class",
+            "kind": "Account type",
+            "parent": "Parent account",
+            "isPostable": "Postable account",
+            "isActive": "Active account",
+            "origin": "Origin",
+            "country": "Country"
+          },
+          "kinds": {
+            "asset": "Asset",
+            "liability": "Liability",
+            "equity": "Equity",
+            "income": "Income",
+            "expense": "Expense",
+            "other": "Other"
+          },
+          "postable": "Postable",
+          "nonPostable": "Not postable",
+          "table": {
+            "columns": {
+              "account": "Account",
+              "class": "Class",
+              "kind": "Type",
+              "parent": "Parent account",
+              "plan": "Accounting plan",
+              "origin": "Origin",
+              "postable": "Posting",
+              "status": "Status",
+              "actions": "Actions"
+            },
+            "searchPlaceholder": "Search account number, label or plan…",
+            "emptyTitle": "No ledger accounts",
+            "emptyDescription": "No ledger accounts are available.",
+            "emptySearchTitle": "No results",
+            "emptySearchDescription": "No accounts match your search."
+          },
+          "filters": {
+            "status": "Status",
+            "class": "Class",
+            "kind": "Type"
+          },
+          "classes": {
+            "label": "Class {class}"
+          },
+          "values": {
+            "active": "Active",
+            "inactive": "Inactive",
+            "noParent": "Root account",
+            "parentUnavailable": "Parent account unavailable",
+            "planUnavailable": "Plan unavailable",
+            "origin": {
+              "system": "System",
+              "custom": "Custom"
+            }
+          },
+          "pagination": {
+            "limit": "Accounts per page",
+            "page": "Page {current}"
+          },
+          "actions": {
+            "create": "New account",
+            "viewDetails": "View details",
+            "edit": "Edit",
+            "delete": "Delete",
+            "disable": "Disable",
+            "retry": "Retry",
+            "cancel": "Cancel",
+            "deleteConfirmTitle": "Delete this global account?",
+            "deleteConfirmDescription": "Account {number} — {label} will be permanently removed from this draft plan.",
+            "disableConfirmTitle": "Disable this subaccount?",
+            "disableConfirmDescription": "Account {number} — {label} will be disabled without removing its history.",
+            "actionFailed": "The account action could not be completed.",
+            "refresh": "Refresh",
+            "refreshing": "Refreshing…",
+            "save": "Save",
+            "saving": "Saving…"
+          },
+          "details": {
+            "loading": "Loading account…",
+            "notFound": "Account not found",
+            "parentLoading": "Resolving parent account…",
+            "planLoading": "Loading accounting plan…",
+            "sections": {
+              "identity": "Account identity",
+              "references": "References and rules"
+            }
+          },
+          "form": {
+            "loading": "Loading account…",
+            "notFound": "Account not found",
+            "submitError": "The account could not be saved.",
+            "referenceLoadError": "Required form references could not be loaded.",
+            "rootAccount": "Root account",
+            "searchPlan": "Search draft plans…",
+            "loadingPlans": "Loading draft plans…",
+            "noDraftPlans": "No draft plans are available.",
+            "searchParent": "Search parent accounts…",
+            "loadingParentAccounts": "Loading parent accounts…",
+            "noParentResults": "No matching parent accounts.",
+            "help": {
+              "plan": "Global accounts can only be created in a draft plan.",
+              "class": "The class is determined by the first digit of the account number.",
+              "number": "The number must start with {class}; a child account extends its parent's number.",
+              "label": "The label identifies the account in the accounting plan and journal entries. Use a clear, specific name.",
+              "kind": "The kind classifies the account as an asset, liability, equity, income, expense, or other account.",
+              "parentOptional": "A root account has a one-digit number. Child numbers extend their parent.",
+              "parentRequired": "Choose a parent in this plan; the account number must start with its number.",
+              "isPostable": "True: the account accepts journal entries. False: it is a grouping account and cannot be posted to.",
+              "isActive": "Inactive accounts remain available for historical records."
+            },
+            "placeholders": {
+              "plan": "Select a draft plan",
+              "class": "Select a class",
+              "parent": "Select a parent account"
+            },
+            "validation": {
+              "required": "This field is required.",
+              "numberFormat": "Enter an account number containing 1 to 10 digits.",
+              "labelTooLong": "The label cannot exceed 200 characters.",
+              "classPrefix": "The class must match the first digit of the account number.",
+              "parentRequired": "An organization account must have a parent.",
+              "parentUnavailable": "The selected parent account is unavailable.",
+              "numberMustExtendParent": "The number must extend the parent account number.",
+              "rootNumber": "A root account must have a one-digit number.",
+              "planRequired": "Select a draft accounting plan.",
+              "duplicateNumber": "This number already exists in the selected accounting plan.",
+              "duplicateCheckFailed": "The account number could not be checked for duplicates. Try again.",
+              "duplicateCheckPending": "Checking whether this account number is already in use.",
+              "numberAvailable": "This number is available in the selected plan.",
+              "invalidForm": "Check the information you entered."
+            }
+          }
         },
         "accountPlans": {
           "title": "Accounting plans",
@@ -2535,10 +2811,544 @@
         "notifications": "Notifications"
       }
     },
+    "tax": {
+      "scope": {
+        "selector": "Tax scope",
+        "allCountries": "All countries · supranational",
+        "selectCountry": "Select a country",
+        "loading": "Loading tax scope…",
+        "saving": "Changing scope…",
+        "loadError": "Unable to load the tax scope.",
+        "changeError": "Unable to change the tax scope.",
+        "countriesError": "Unable to load enabled countries.",
+        "retry": "Retry",
+        "titleGlobal": "Supranational tax administration",
+        "titleCountry": "Tax · {country}",
+        "countrySidebarSubtitle": "Tax administration",
+        "description": "Manage tax references, rule sets, and their validation scenarios.",
+        "switchProgress": {
+          "eyebrow": "Tax administration",
+          "title": "Changing tax scope",
+          "target": "Opening {country}",
+          "steps": {
+            "preparing": {
+              "title": "Preparing the change",
+              "description": "Checking the requested tax scope."
+            },
+            "session": {
+              "title": "Updating your session",
+              "description": "Saving the selected country to your session."
+            },
+            "opening": {
+              "title": "Opening the tax workspace",
+              "description": "Loading the country's data and permissions."
+            }
+          }
+        },
+        "resourceRules": "Tax rules",
+        "resourceRegimes": "Tax regimes",
+        "resourceRuleSets": "Rule sets",
+        "resourceObligationTypes": "Obligation types",
+        "resourceRuleTestCases": "Validation scenarios"
+      },
+      "regimes": {
+        "singular": "administrative regime",
+        "actions": {
+          "create": "Create a regime",
+          "save": "Save",
+          "saving": "Saving…",
+          "cancel": "Cancel",
+          "retry": "Retry",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "view": "View details",
+          "edit": "Edit",
+          "activate": "Activate",
+          "deactivate": "Deactivate",
+          "unexpectedError": "An unexpected error occurred."
+        },
+        "page": {
+          "eyebrow": "Administration reference",
+          "title": "Administrative regimes",
+          "description": "Manage regime references by administration type and jurisdiction. Legal rules, rates, and effective dates are maintained separately in versioned rule sets.",
+          "loading": "Loading regimes…",
+          "loadingDescription": "Retrieving the complete catalogue.",
+          "currentPageCount": "{count} regime(s) on this page",
+          "activeCount": "{count} active on this page"
+        },
+        "table": {
+          "regime": "Regime",
+          "code": "Stable code",
+          "label": "Label",
+          "country": "Country",
+          "description": "Description",
+          "status": "Availability",
+          "createdAt": "Created at",
+          "updatedAt": "Updated at",
+          "actions": "Actions",
+          "emptyTitle": "No regimes",
+          "emptyDescription": "Create a global or country-specific reference.",
+          "emptySearchTitle": "No matching regimes",
+          "emptySearchDescription": "Change the search or filters and try again.",
+          "searchPlaceholder": "Search by label, description, or code…"
+        },
+        "filters": {
+          "country": "Jurisdiction",
+          "status": "Availability"
+        },
+        "values": {
+          "global": "Supranational",
+          "active": "Active",
+          "inactive": "Inactive",
+          "noDescription": "No description"
+        },
+        "form": {
+          "loading": "Loading regime…",
+          "invalidForm": "Fix the highlighted fields before saving.",
+          "saveError": "The regime could not be saved.",
+          "countriesError": "Countries could not be loaded.",
+          "loadingCountries": "Loading countries…",
+          "selectCountry": "Select a country",
+          "authorityKind": "Applicable administration type",
+          "authorityKindOptions": {
+            "tax": "Tax",
+            "customs": "Customs",
+            "social_security": "Social security",
+            "treasury": "Treasury",
+            "other": "Other"
+          },
+          "sections": {
+            "identity": "Identity and jurisdiction",
+            "availability": "Availability"
+          },
+          "code": "Stable code",
+          "label": "Label",
+          "description": "Administrative description",
+          "country": "Geographic scope",
+          "isActive": "Available for new assignments",
+          "help": {
+            "code": "Technical lowercase code containing letters, digits, or underscores. It cannot be changed after creation.",
+            "label": "Concise readable regime name shown to organizations and in declarations.",
+            "description": "Non-normative description. Tax rules, rates, and legal sources belong in versioned rule sets.",
+            "country": "Choose a country for a national regime or global scope for a supranational reference.",
+            "immutableCountry": "The code and jurisdiction define the regime identity and cannot be changed after creation.",
+            "authorityKind": "Choose the administration type this regime applies to.",
+            "immutableAuthorityKind": "The administration type defines this regime's scope and cannot be changed after creation.",
+            "isActive": "Inactive regimes remain available for reference and history but cannot be selected for new assignments."
+          },
+          "validation": {
+            "codeRequired": "Enter a regime code.",
+            "codeFormat": "Use up to 60 lowercase letters, digits, or underscores.",
+            "labelRequired": "Enter a regime label.",
+            "labelTooLong": "The label cannot exceed 200 characters.",
+            "descriptionTooLong": "The description cannot exceed 2,000 characters.",
+            "country": "Select a valid country or global scope."
+          }
+        },
+        "detail": {
+          "loading": "Loading details…",
+          "loadingDescription": "Retrieving regime reference details.",
+          "refreshing": "Refreshing data…",
+          "notFound": "This regime was not found.",
+          "sections": {
+            "identity": "Identity and availability",
+            "jurisdiction": "Jurisdiction",
+            "history": "History"
+          }
+        },
+        "confirmations": {
+          "activate": {
+            "title": "Activate this regime?",
+            "description": "“{label}” will be available for new declarations."
+          },
+          "deactivate": {
+            "title": "Deactivate this regime?",
+            "description": "“{label}” will no longer be offered for new declarations. Historical assignments remain available."
+          }
+        },
+        "pagination": {
+          "limit": "Regimes per page",
+          "page": "Page {current}"
+        }
+      },
+      "rules": {
+        "singular": "tax rule",
+        "page": {
+          "eyebrow": "Tax reference",
+          "title": "Tax rules",
+          "description": "Define obligation applicability, calculation formulas, and filing deadlines inside draft rule sets.",
+          "loading": "Loading tax rules…",
+          "loadingDescription": "Retrieving the rule catalogue.",
+          "loadError": "The rule catalogue could not be loaded.",
+          "ruleSetsError": "Rule-set references could not be resolved.",
+          "obligationTypesError": "Obligation-type references could not be loaded.",
+          "countriesError": "Country references could not be loaded.",
+          "currentPageCount": "{count} rule(s) on this page"
+        },
+        "actions": {
+          "create": "Create rule",
+          "save": "Save rule",
+          "saving": "Saving…",
+          "cancel": "Cancel",
+          "retry": "Retry",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "view": "View details",
+          "edit": "Edit draft rule",
+          "delete": "Delete rule",
+          "close": "Close details",
+          "clearFilters": "Clear filters",
+          "clearSearch": "Clear search",
+          "cardsView": "Cards",
+          "tableView": "Table",
+          "viewMode": "View mode"
+        },
+        "table": {
+          "obligationType": "Obligation type",
+          "obligationTypeId": "Obligation type ID",
+          "ruleSet": "Rule set",
+          "ruleSetId": "Rule set ID",
+          "ruleId": "Rule ID",
+          "country": "Country",
+          "authority": "Tax authority",
+          "status": "Rule-set status",
+          "applicability": "Applicability",
+          "formula": "Calculation formula",
+          "dueDate": "Filing deadline",
+          "createdAt": "Created",
+          "actions": "Actions",
+          "emptyTitle": "No tax rules",
+          "emptyDescription": "Create a rule in a draft rule set to define an obligation.",
+          "emptySearchTitle": "No matching rules",
+          "emptySearchDescription": "Adjust the search or filters and try again.",
+          "searchPlaceholder": "Search obligation labels or codes…"
+        },
+        "filters": {
+          "search": "Search",
+          "ruleSet": "Rule set",
+          "obligationType": "Obligation type"
+        },
+        "values": {
+          "notSpecified": "Not specified",
+          "supranational": "Supranational",
+          "active": "Active",
+          "inactive": "Inactive",
+          "resolvingRuleSet": "Resolving rule set…",
+          "ruleSetUnavailable": "Rule set could not be resolved.",
+          "resolvingCountry": "Resolving country…",
+          "countryUnavailable": "Country could not be resolved.",
+          "resolvingObligationType": "Resolving obligation type…",
+          "customApplicability": "Custom applicability",
+          "unsupportedDueDate": "Unsupported deadline rule",
+          "emptyFormula": "No formula fields",
+          "moreRegimes": "+{count} more regimes"
+        },
+        "applicability": {
+          "allRegimes": "All regimes",
+          "selectedRegimes": "Selected regimes only",
+          "moreConditions": "+{count} other conditions",
+          "country": "Country",
+          "taxTypes": {
+            "patente": "Business tax"
+          },
+          "transactionTypes": {
+            "sale": "Sale",
+            "income": "Income",
+            "annual_result": "Annual result",
+            "salary": "Salary"
+          }
+        },
+        "dueDate": {
+          "dayOfNextMonth": "Day {day} of next month",
+          "dayOfMonth": "Day {day} of the month",
+          "monthDay": "{month} {day}",
+          "monthOffset": "Month offset: {count, plural, one {# month} other {# months}}"
+        },
+        "ruleSetStatuses": {
+          "draft": "Draft",
+          "in_validation": "In validation",
+          "validated": "Validated",
+          "retired": "Retired"
+        },
+        "frequencies": {
+          "monthly": "Monthly",
+          "quarterly": "Quarterly",
+          "annual": "Annual",
+          "one_off": "One-off"
+        },
+        "json": {
+          "keys": {
+            "country_code": "Country",
+            "transaction_type": "Transaction type",
+            "tax_type": "Tax category",
+            "regimeCodes": "Tax regimes",
+            "type": "Formula type",
+            "base": "Calculation base",
+            "currency": "Currency",
+            "period": "Calculation period",
+            "frequency": "Frequency",
+            "brackets": "Tax brackets",
+            "from": "Lower threshold",
+            "to": "Upper threshold",
+            "rate": "Rate",
+            "rate_percent": "Rate",
+            "fixed": "Fixed amount",
+            "total_rate": "Total rate",
+            "employee_rate": "Employee rate",
+            "employer_rate": "Employer rate",
+            "ceiling_monthly": "Monthly ceiling",
+            "ceiling_annual": "Annual ceiling",
+            "note": "Note",
+            "demonstration": "Demonstration",
+            "month": "Month",
+            "day": "Day",
+            "day_of_month": "Day of month",
+            "month_offset": "Month offset",
+            "gross_salary": "Gross salary",
+            "taxable_income": "Taxable income",
+            "annual_income": "Annual income",
+            "monthly_income": "Monthly income",
+            "monthly_turnover": "Monthly turnover",
+            "taxable_profit": "Taxable profit",
+            "annual_result": "Annual result",
+            "sale": "Sale",
+            "income": "Income",
+            "amount": "Amount",
+            "amount_ht": "Amount excluding tax",
+            "taxable_base": "Taxable base",
+            "tax_amount": "Tax amount",
+            "effective_rate": "Effective rate",
+            "total_amount": "Total amount",
+            "total_ttc": "Total including tax",
+            "employee_amount": "Employee contribution",
+            "employer_amount": "Employer contribution",
+            "acompte": "Installment"
+          },
+          "values": {
+            "types": {
+              "progressive": "Progressive scale",
+              "percentage": "Percentage rate",
+              "rate": "Rate",
+              "rate_on_base": "Rate applied to the base"
+            },
+            "periods": {
+              "monthly": "Monthly",
+              "quarterly": "Quarterly",
+              "annual": "Annual",
+              "one_off": "One-off"
+            },
+            "transactionTypes": {
+              "salary": "Salary",
+              "sale": "Sale",
+              "income": "Income",
+              "annual_result": "Annual result"
+            },
+            "taxTypes": {
+              "patente": "Business tax"
+            },
+            "currencies": {
+              "XAF": "Central African CFA franc (BEAC)",
+              "XOF": "West African CFA franc (BCEAO)",
+              "EUR": "Euro",
+              "USD": "United States dollar"
+            },
+            "noCeiling": "No ceiling",
+            "noUpperBound": "No upper limit",
+            "notSpecified": "Not specified"
+          },
+          "summary": {
+            "progressive": "{type} on {base}",
+            "periodCurrency": "{period} · {currency}",
+            "rate": "Rate: {rate}",
+            "rateOnBase": "{type} of {rate} on {base}",
+            "rateWithoutBase": "{type} of {rate} (base not specified)",
+            "bracketCount": "{count, plural, one {# bracket} other {# brackets}}",
+            "bracketRange": "Bracket {index}: {lower} to {upper}",
+            "note": "Note: {note}",
+            "demonstration": "Symbolic demonstration value",
+            "contributionTotal": "Total contribution: {total}",
+            "contributionParts": "Employee: {employee} · Employer: {employer}",
+            "monthlyCeiling": "Monthly ceiling",
+            "annualCeiling": "Annual ceiling"
+          }
+        },
+        "form": {
+          "loading": "Loading rule…",
+          "loadingParent": "Checking the parent rule set…",
+          "loadingReferences": "Loading rule references…",
+          "loadingReferencesDescription": "Retrieving administrations, draft rule sets, obligation types, and countries.",
+          "draftOnly": "Rules can only be modified while their parent set is a draft.",
+          "invalidForm": "Correct the highlighted fields before saving.",
+          "saveError": "The tax rule could not be saved.",
+          "ruleSetsError": "Draft rule sets could not be loaded.",
+          "obligationTypesError": "Obligation types could not be loaded.",
+          "countriesError": "Countries could not be loaded.",
+          "authoritiesError": "Tax administrations could not be loaded.",
+          "noCompatibleAuthorities": "No administration has both a draft rule set and an obligation type.",
+          "noDraftRuleSets": "Create a draft rule set before adding rules.",
+          "noObligationTypes": "No obligation types are available.",
+          "noRuleSetsForAuthority": "No draft rule set is available for this administration.",
+          "noObligationTypesForAuthority": "No obligation type is available for this administration.",
+          "noAuthority": "Rule set or obligation without an assigned administration",
+          "selectAuthority": "Select a tax administration",
+          "selectAuthorityFirst": "Select an administration first",
+          "selectRuleSet": "Select a draft rule set",
+          "selectObligationType": "Select an obligation type",
+          "sections": {
+            "references": "Rule references",
+            "referencesDescription": "Choose one administration to keep the rule set and obligation type within the same jurisdiction.",
+            "applicability": "Applicability",
+            "applicabilityDescription": "The selected rule set determines the country. Add any additional conditions as translated key-value data.",
+            "calculation": "Calculation and deadline",
+            "calculationDescription": "Build the calculation as structured JSON without editing braces or raw JSON text."
+          },
+          "authority": "Tax administration",
+          "ruleSet": "Draft rule set",
+          "obligationType": "Obligation type",
+          "applicability": "Applicability conditions",
+          "formula": "Calculation formula",
+          "editApplicability": "Edit conditions",
+          "editFormula": "Edit formula",
+          "countryFromRuleSet": "The jurisdiction is defined by the selected rule set ({country}) and cannot be changed here.",
+          "selectedRuleSet": "Selected rule set: {name} · {country}",
+          "selectedObligationType": "Selected obligation: {name} · {code}",
+          "dueDateDay": "Day of the following month",
+          "dueDateDescription": "Supported rule: day_of_next_month, from day 1 through day 28.",
+          "help": {
+            "authority": "Choose the administration first. Only draft rule sets and obligation types attached to this same administration are then offered.",
+            "ruleSet": "Rules can only be added to a draft set. Its authority and country determine the jurisdiction.",
+            "obligationType": "Choose an obligation type attached to the same administration.",
+            "applicability": "The country is fixed by the selected rule set. Add transaction types, tax types, regimes, or other supported conditions as nested JSON values.",
+            "formula": "Build a JSON object interpreted by the tax engine. This is declarative data only; do not enter JavaScript, expressions, or executable code.",
+            "dueDateDay": "The supported deadline is a day from 1 to 28 in the month following the obligation period."
+          },
+          "validation": {
+            "authorityRequired": "Select a tax administration.",
+            "ruleSetRequired": "Select a draft rule set.",
+            "obligationTypeRequired": "Select an obligation type.",
+            "dueDateDay": "Enter a whole day from 1 to 28."
+          }
+        },
+        "detail": {
+          "loading": "Loading rule details…",
+          "loadingDescription": "Resolving the rule, parent set, and obligation type.",
+          "refreshing": "Refreshing rule data…",
+          "notFound": "This tax rule could not be found.",
+          "obligationFrequency": "Obligation frequency",
+          "applicabilityExpression": "Applicability expression",
+          "sections": {
+            "identity": "Rule identity and references",
+            "jurisdiction": "Jurisdiction and authority",
+            "periodicity": "Obligation periodicity",
+            "applicability": "Applicability conditions",
+            "calculation": "Calculation formula and deadline"
+          }
+        },
+        "confirmations": {
+          "delete": {
+            "title": "Delete this tax rule?",
+            "description": "The rule for “{label}” will be removed from its draft set. The API may reject deletion if historical records reference it."
+          }
+        },
+        "pagination": {
+          "limit": "Rules per page",
+          "page": "Page {current}"
+        }
+      }
+    },
     "organizationAudits": {
       "eyebrow": "Organization administration",
       "backToOrganizations": "Back to organizations",
+      "cancel": "Cancel",
       "resourceNavigation": "Organization resources",
+      "authorities": {
+        "title": "Administrations linked to the organization",
+        "description": "Review the public administrations this organization is affiliated with, including their local centres, official identifiers, and regimes.",
+        "loading": "Loading linked administrations",
+        "loadError": "Unable to load this organization’s linked administrations.",
+        "emptyTitle": "No linked administrations",
+        "emptyDescription": "No administration is linked to this organization.",
+        "noSearchResults": "No administration matches the search.",
+        "noSearchResultsDescription": "Try another administration name, centre, identifier, or regime.",
+        "searchPlaceholder": "Search an administration, centre, identifier, or regime",
+        "clearSearch": "Clear search",
+        "viewLabel": "Display mode",
+        "pagination": {
+          "label": "Administration pagination",
+          "limit": "Results per page",
+          "previous": "Previous",
+          "page": "Page {current} of {total}",
+          "next": "Next"
+        },
+        "views": {
+          "cards": "Cards",
+          "table": "Table"
+        },
+        "columns": {
+          "authority": "Administration",
+          "kind": "Type",
+          "centre": "Local centre",
+          "identifiers": "Identifiers",
+          "regimes": "Regimes",
+          "status": "Status",
+          "registeredAt": "Affiliated on",
+          "primary": "Primary"
+        },
+        "kinds": {
+          "tax": "Tax administration",
+          "customs": "Customs",
+          "social_security": "Social security",
+          "treasury": "Treasury",
+          "other": "Other administration"
+        },
+        "noCentre": "No centre provided",
+        "none": "None",
+        "permissionDenied": "You do not have permission to modify this organization’s administrative links.",
+        "pageCount": "{count, plural, =0 {No results} one {# result} other {# results}}",
+        "primary": "Primary",
+        "secondary": "Secondary",
+        "viewAll": "View all linked administrations",
+        "identifierCount": "{count, plural, =0 {No identifiers} one {# identifier} other {# identifiers}}",
+        "regimeCount": "{count, plural, =0 {No regimes} one {# regime} other {# regimes}}",
+        "additionalIdentifiers": "And {count, plural, one {# more identifier} other {# more identifiers}}",
+        "additionalRegimes": "And {count, plural, one {# more regime} other {# more regimes}}",
+        "viewDetails": "View details",
+        "viewDetailsFor": "View details for {name}",
+        "form": {
+          "editDescription": "Update the centre, priority, status, and affiliation date.",
+          "primaryDescription": "Use this administration as the organization's primary link.",
+          "save": "Save",
+          "saving": "Saving…"
+        },
+        "statuses": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "deregistered": "Deregistered"
+        },
+        "details": {
+          "active": "Active",
+          "registeredAt": "Affiliation date",
+          "centre": "Local registration centre",
+          "centreCode": "Code and city",
+          "identifiers": "Official identifiers",
+          "regimes": "Regime history",
+          "validity": "Validity period",
+          "ongoing": "Ongoing",
+          "source": "Assignment source",
+          "verificationSource": "Verification source",
+          "verifiedAt": "Verified at",
+          "assignedBy": "Reported by",
+          "createdAt": "Recorded at",
+          "updatedAt": "Last updated",
+          "emptyIdentifiers": "No identifier is recorded for this administration.",
+          "emptyRegimes": "No regime is assigned to this administration."
+        },
+        "sources": {
+          "declared_by_user": "Declared by the organization",
+          "determined_by_rules": "Determined by rules",
+          "official_confirmation": "Official confirmation"
+        }
+      },
       "scopedResourceCatalog": {
         "loading": "Preparing resource…",
         "loadingDescription": "Opening the organization resource page.",
@@ -2570,7 +3380,7 @@
         "groups": {
           "identity": {
             "title": "Profile and compliance",
-            "description": "Verifications, identifiers, and fiscal years."
+            "description": "Verifications, administrations, identifiers, and fiscal years."
           },
           "access": {
             "title": "Members and access",
@@ -2634,26 +3444,37 @@
           }
         },
         "resources": {
+          "authorities": {
+            "title": "Organization administrations",
+            "description": "View the public offices linked to the organization, their local centres, official identifiers, and tax regimes."
+          },
           "verifications": {
-            "title": "Verifications"
+            "title": "Organization checks",
+            "description": "Review identity checks and the supporting information submitted for the organization."
           },
           "identifiers": {
-            "title": "Identifiers"
+            "title": "Official identifiers",
+            "description": "View the official registration numbers associated with the organization."
           },
           "fiscal-years": {
-            "title": "Fiscal years"
+            "title": "Fiscal years",
+            "description": "View the organization's fiscal years, their dates, and current status."
           },
           "memberships": {
-            "title": "Memberships"
+            "title": "Members and memberships",
+            "description": "See who belongs to the organization, their role, and membership status."
           },
           "invitations": {
-            "title": "Invitations"
+            "title": "Invitations to join",
+            "description": "Review invitations to join the organization and whether they are pending or accepted."
           },
           "roles": {
-            "title": "Roles"
+            "title": "Roles and permissions",
+            "description": "View the roles available in the organization and the permissions attached to them."
           },
           "grants": {
-            "title": "Access grants"
+            "title": "Access permissions",
+            "description": "Review the specific access permissions assigned to organization members."
           },
           "accounting-categories": {
             "title": "Accounting categories"
@@ -3403,6 +4224,7 @@
             "email": "Email",
             "role": "Role",
             "roleCode": "Role code",
+            "taxScope": "Tax scope",
             "reason": "Reason",
             "audit": "Audit history",
             "grantedBy": "Granted by",
@@ -3431,6 +4253,7 @@
             "usersLoadError": "Cannot load users.",
             "loadingUsers": "Loading active users…",
             "loadingRoles": "Loading platform roles…",
+            "loadingTaxCountries": "Loading enabled countries…",
             "noPlatformRoles": "No platform roles are available.",
             "noEligibleUsers": "No active users without an existing role are available.",
             "noContact": "No contact details",
@@ -3443,6 +4266,8 @@
               "selectedUserLoading": "Loading selected user…",
               "role": "Platform role",
               "selectRole": "Select a role",
+              "taxScope": "Tax scope",
+              "taxScopeGlobal": "All countries (supranational)",
               "reason": "Reason for granting access",
               "revocationReason": "Reason for revocation"
             },
@@ -3452,6 +4277,7 @@
               "user": "Choose an active account without an existing role.",
               "role": "Only system roles with platform access are available.",
               "grantReason": "This reason is recorded in the grant audit.",
+              "taxScope": "Limit this validator assignment to one country or grant supranational access to all countries.",
               "revokeReason": "This reason is recorded in the revoke audit."
             },
             "validation": {
@@ -3459,7 +4285,8 @@
               "userHasRole": "This user already has a platform or organization role.",
               "roleRequired": "Select a valid platform role.",
               "reasonMin": "Enter a reason with at least 5 characters.",
-              "reasonMax": "Use up to 500 characters."
+              "reasonMax": "Use up to 500 characters.",
+              "taxScopeCountry": "Choose an enabled country or the supranational scope."
             },
             "actions": {
               "cancel": "Cancel",
@@ -3550,6 +4377,7 @@
             "id": "Assignment ID",
             "user": "User",
             "role": "Assigned role",
+            "taxScope": "Tax scope",
             "status": "Status",
             "reason": "Reason",
             "grantedById": "Grantor ID",
@@ -3566,7 +4394,8 @@
           "values": {
             "active": "Active",
             "revoked": "Revoked",
-            "emailUnavailable": "Email unavailable"
+            "emailUnavailable": "Email unavailable",
+            "taxScopeGlobal": "All countries · supranational"
           },
           "pagination": {
             "limit": "Rows per page",
@@ -3587,6 +4416,8 @@
       "overlay": {
         "viewTitle": "Details · {resource}",
         "editTitle": "Edit · {resource}",
+        "testTitle": "Test · {resource}",
+        "validateTitle": "Validate · {resource}",
         "createTitle": "New · {resource}",
         "viewDescription": "Identifier: {id}",
         "creationUnavailable": "This resource cannot be created from this page.",
@@ -3639,7 +4470,23 @@
           "title": "Accounting categories",
           "description": "Manage shared system accounting categories.",
           "loading": "Loading accounting categories…",
-          "currentPageCount": "{count, plural, =0 {No categories on this page} =1 {1 category on this page} other {# categories on this page}}"
+          "loadingDescription": "Preparing the shared accounting categories.",
+          "currentPageCount": "{count, plural, =0 {No categories on this page} =1 {1 category on this page} other {# categories on this page}}",
+          "loadErrorTitle": "Could not load accounting categories",
+          "loadErrorDescription": "We couldn't retrieve the accounting categories. Try again.",
+          "emptyTitle": "No accounting categories",
+          "emptyDescription": "Create a category or adjust the filters to see matching results."
+        },
+        "organizationPage": {
+          "eyebrow": "Organization accounting",
+          "title": "Accounting categories",
+          "description": "Browse this organization's categories, including shared system categories.",
+          "loading": "Loading accounting categories…",
+          "loadingDescription": "Preparing this organization's categories.",
+          "loadErrorTitle": "Could not load accounting categories",
+          "loadErrorDescription": "We couldn't retrieve this organization's categories. Try again.",
+          "emptyTitle": "No accounting categories",
+          "emptyDescription": "No categories are available for this organization yet."
         },
         "table": {
           "label": "Category",
@@ -3649,7 +4496,12 @@
           "organization": "Organization",
           "status": "Status",
           "createdAt": "Created",
-          "searchPlaceholder": "Search categories…",
+          "description": "Description",
+          "defaultAccountNumber": "Default posting account",
+          "accountClass": "Accounting class",
+          "counterpartyAccountNumber": "Counterparty account",
+          "ledgerKind": "General-ledger type",
+          "searchPlaceholder": "Search label, code, description or account number…",
           "emptyTitle": "No accounting categories",
           "emptyDescription": "Create a system category to get started.",
           "emptySearchTitle": "No results",
@@ -3665,12 +4517,17 @@
         },
         "values": {
           "enabled": "Active",
-          "disabled": "Inactive"
+          "disabled": "Inactive",
+          "systemShared": "Shared system category",
+          "nameUnavailable": "Organization name unavailable",
+          "unavailable": "Not provided"
         },
         "filters": {
           "kind": "Kind",
           "scope": "Scope",
-          "isActive": "Status"
+          "isActive": "Status",
+          "accountClass": "Accounting class",
+          "ledgerKind": "General-ledger type"
         },
         "actions": {
           "create": "New category",
@@ -3699,8 +4556,21 @@
             "open": "Field help",
             "kind": "Choose whether this category records income or expense.",
             "code": "Use a stable lowercase code with letters, numbers, and underscores. It cannot be changed after creation.",
-            "label": "Enter the name accounting users will see when assigning this category."
+            "codeImmutable": "The technical code cannot be changed after the category is created.",
+            "label": "Enter the name accounting users will see when assigning this category.",
+            "description": "Add optional context to explain when this category should be used.",
+            "defaultAccountNumber": "Enter a 2–10 digit account number beginning with its accounting class.",
+            "accountClass": "Choose the class matching the first digit of the default account number.",
+            "counterpartyAccountNumber": "Enter the optional counterparty account number.",
+            "ledgerKind": "Choose the general-ledger account type associated with this category."
           },
+          "placeholders": {
+            "label": "e.g. Office supplies",
+            "description": "Optional notes about this category",
+            "accountClass": "Select a class",
+            "ledgerKind": "Select an account type"
+          },
+          "classOption": "Class {class}",
           "submit": "Create category",
           "submitError": "The category could not be created.",
           "updateError": "The category could not be updated."
@@ -3712,9 +4582,33 @@
           "notFound": "Accounting category not found",
           "sections": {
             "identity": "Identity",
-            "scope": "Scope and status"
+            "scope": "Scope and status",
+            "accounting": "Accounting configuration",
+            "metadata": "Metadata",
+            "status": "Status"
           },
+          "sharedSystem": "Shared system category",
+          "organizationSpecific": "Organization-specific category",
           "systemProtected": "System categories cannot be deleted."
+        },
+        "fields": {
+          "kind": "Category type",
+          "code": "Technical code",
+          "label": "Category name",
+          "description": "Description",
+          "defaultAccountNumber": "Default posting account number",
+          "accountClass": "Accounting class",
+          "counterpartyAccountNumber": "Counterparty account number",
+          "ledgerKind": "General-ledger account type",
+          "isActive": "Category is active"
+        },
+        "ledgerKinds": {
+          "asset": "Asset",
+          "liability": "Liability",
+          "equity": "Equity",
+          "income": "Income",
+          "expense": "Expense",
+          "other": "Other"
         },
         "delete": {
           "title": "Delete category",
@@ -3727,6 +4621,14 @@
         "validation": {
           "required": "This field is required.",
           "codeFormat": "Use lowercase letters, numbers, and underscores.",
+          "codeTooLong": "The code must contain at most 60 characters.",
+          "labelTooLong": "The name must contain at most 120 characters.",
+          "accountNumberFormat": "Enter a 2–10 digit number beginning with a class from 1 to 8.",
+          "accountClassInteger": "Choose a whole-number accounting class.",
+          "accountClassRange": "Choose an accounting class from 1 to 8.",
+          "descriptionTooLong": "The description must contain at most 2,000 characters.",
+          "defaultAccountNumberAndClassTogether": "Provide the default account number and accounting class together, or clear both.",
+          "accountClassMustMatchFirstDigit": "The accounting class must match the first digit of the default account number.",
           "invalidForm": "Check the entered values."
         }
       },
@@ -3755,6 +4657,7 @@
           "authority": "Tax administration",
           "logo": "Logo",
           "noLogo": "No logo configured",
+          "noWebsite": "No website configured",
           "code": "Code",
           "country": "Country",
           "kind": "Type",
@@ -3786,6 +4689,11 @@
         },
         "actions": {
           "create": "New administration",
+          "viewMode": "View mode",
+          "cardsView": "Card view",
+          "tableView": "Table view",
+          "clearSearch": "Clear search",
+          "clearFilters": "Clear filters",
           "viewDetails": "View details",
           "viewCentres": "View tax centres",
           "edit": "Edit",
@@ -4406,6 +5314,8 @@
           "help": {
             "code": "Stable lowercase technical key; it is immutable after creation.",
             "country": "Choose a country to scope this scheme, or leave it global.",
+            "authority": "Optionally associate the scheme with the tax authority for the selected country.",
+            "logoUrl": "Upload a scheme-specific logo. The authority logo is used when no scheme logo is set.",
             "label": "Readable identifier name shown in forms.",
             "kind": "Identifier category used by business rules.",
             "exampleValue": "Fictitious example only; never enter real personal data.",
@@ -4418,7 +5328,9 @@
             "regex": "Enter a valid regular expression.",
             "confirmation": "Confirm the format before setting a regular expression.",
             "exampleValue": "The example value must be 200 characters or fewer.",
-            "country": "Select a valid country."
+            "country": "Select a valid country.",
+            "authority": "Select a tax authority for the chosen country.",
+            "logoUrl": "Upload a valid image."
           },
           "submitError": "The identifier scheme could not be saved."
         },
@@ -4433,6 +5345,7 @@
           "scheme": "Scheme",
           "code": "Code",
           "country": "Country",
+          "authority": "Tax authority",
           "kind": "Type",
           "exampleValue": "Example",
           "format": "Format",
@@ -4464,12 +5377,17 @@
           "confirmed": "Confirmed",
           "unconfirmed": "Unconfirmed",
           "enabled": "Enabled",
-          "disabled": "Disabled"
+          "disabled": "Disabled",
+          "notSpecified": "Not specified"
         },
         "form": {
           "editTitle": "Edit identifier scheme",
           "editDescription": "Update the scheme information. Code and country are immutable.",
           "loadingCountries": "Loading countries…",
+          "authority": "Tax authority",
+          "selectAuthority": "Select a tax authority",
+          "logoUrl": "Scheme logo",
+          "authorityLogoFallback": "Authority logo fallback",
           "label": "Label",
           "kind": "Identifier type",
           "exampleValue": "Example value",
@@ -4523,6 +5441,17 @@
           "title": "Accounting plans",
           "description": "Manage global accounting plans and their independent validation lifecycle.",
           "loading": "Loading accounting plans…",
+          "loadingDescription": "Preparing the platform's accounting plans.",
+          "globalBadge": "Global catalog",
+          "organizationEyebrow": "Organization accounting",
+          "organizationTitle": "Available accounting plans",
+          "organizationDescription": "Review compatible accounting plans and select the plan for your organization.",
+          "organizationBadge": "Organization selection",
+          "organizationLoading": "Loading accounting plans…",
+          "organizationLoadingDescription": "Preparing the catalog available to your organization.",
+          "viewMode": "View mode",
+          "cardsView": "Show as cards",
+          "tableView": "Show as table",
           "currentPageCount": "{count, plural, =0 {No plans on this page} =1 {1 plan on this page} other {# plans on this page}}"
         },
         "table": {
@@ -4530,6 +5459,25 @@
           "country": "Country",
           "status": "Status",
           "createdAt": "Created",
+          "columns": {
+            "identity": "Accounting plan",
+            "country": "Country",
+            "status": "Status",
+            "sourceReference": "Official source reference",
+            "sourceUrl": "Official source URL",
+            "validatedBy": "Validated by",
+            "validatedAt": "Validated at",
+            "createdAt": "Created at"
+          },
+          "actions": {
+            "viewDetails": "View details",
+            "viewAccounts": "View accounts",
+            "viewAccountsForPlan": "View accounts for {name}",
+            "edit": "Edit",
+            "validate": "Validate",
+            "select": "Select",
+            "delete": "Delete"
+          },
           "searchPlaceholder": "Search plans…",
           "emptyTitle": "No accounting plans",
           "emptyDescription": "Create a draft to get started.",
@@ -4545,8 +5493,15 @@
           "validated": "Validated",
           "retired": "Retired"
         },
+        "values": {
+          "current": "Current",
+          "supranational": "Supranational",
+          "notValidatedYet": "Not validated yet",
+          "nameUnavailable": "User name unavailable"
+        },
         "actions": {
           "create": "New plan",
+          "backToPlans": "Back to accounting plans",
           "edit": "Edit",
           "delete": "Delete",
           "validate": "Validate",
@@ -4567,21 +5522,128 @@
           "sourceReference": "Official source reference",
           "sourceHelp": "A source must be provided before validation.",
           "submitError": "The accounting plan could not be saved.",
-          "draftOnly": "Only drafts can be edited."
+          "draftOnly": "Only drafts can be edited.",
+          "scopeNotSupported": "Accounting plans can only be created or edited in the platform scope (received: {scope}).",
+          "missingId": "Cannot edit this accounting plan because its identifier is missing.",
+          "sections": {
+            "identity": "Plan identity",
+            "geography": "Geographic scope",
+            "source": "Official source"
+          },
+          "fields": {
+            "code": "Plan code",
+            "version": "Version",
+            "name": "Name",
+            "countryCode": "Country",
+            "sourceReference": "Official source reference",
+            "sourceUrl": "Official source URL"
+          },
+          "help": {
+            "code": "Use lowercase letters, digits, and underscores only (up to 60 characters).",
+            "codeImmutable": "The plan code cannot be changed after creation.",
+            "version": "Enter a version label of up to 20 characters.",
+            "versionImmutable": "The version cannot be changed after creation.",
+            "name": "Enter the plan name (up to 200 characters).",
+            "countryCode": "Choose the country this plan applies to, or choose the supranational scope.",
+            "sourceRequired": "An official source reference and HTTPS URL are required before validation.",
+            "sourceReference": "Identify the official publication or document that defines this plan.",
+            "sourceUrl": "Provide a secure HTTPS link to the official source.",
+            "open": "More information"
+          },
+          "placeholders": {
+            "code": "e.g. syscohada",
+            "version": "e.g. 2017",
+            "name": "e.g. SYSCOHADA revised",
+            "countryCode": "Select a country or supranational scope",
+            "sourceReference": "Official publication, document number, or citation",
+            "sourceUrl": "https://example.org/official-source"
+          },
+          "values": {
+            "supranational": "Supranational"
+          },
+          "validation": {
+            "codeFormat": "Use lowercase letters, digits, and underscores only (up to 60 characters).",
+            "versionFormat": "Enter a version of up to 20 characters.",
+            "nameRequired": "Enter a plan name.",
+            "urlHttps": "Enter a valid HTTPS URL.",
+            "noChanges": "There are no changes to save.",
+            "required": "Choose a valid value.",
+            "invalidForm": "Check the entered values and try again."
+          }
         },
         "detail": {
           "loading": "Loading accounting plan…",
-          "loadingDescription": "Retrieving the latest information.",
+          "loadingDescription": "Loading the plan details and audit information.",
           "loadError": "The accounting plan could not be loaded.",
           "notFound": "Accounting plan not found",
+          "retry": "Retry",
+          "unavailable": "Not available",
           "noSource": "No source provided",
-          "createdBy": "Created by (identifier)",
-          "validatedBy": "Validated by (identifier)",
+          "supranational": "Supranational",
+          "currentPlan": "Current plan",
+          "nameUnavailable": "User name unavailable",
+          "notValidatedYet": "Not validated yet",
+          "createdBy": "Created by",
+          "validatedBy": "Validated by",
           "validatedAt": "Validated at",
           "sections": {
             "identity": "Plan identity",
+            "geography": "Geographic scope",
+            "source": "Official source",
             "validation": "Validation",
+            "metadata": "Traceability",
             "traceability": "Traceability"
+          },
+          "fields": {
+            "name": "Plan name",
+            "code": "Plan code",
+            "version": "Version",
+            "country": "Country",
+            "status": "Status",
+            "sourceReference": "Official source reference",
+            "sourceUrl": "Official source URL",
+            "validatedBy": "Validated by",
+            "validatedAt": "Validated at",
+            "createdBy": "Created by",
+            "createdAt": "Created at"
+          },
+          "actions": {
+            "viewAccounts": "View plan accounts",
+            "edit": "Edit",
+            "validate": "Validate",
+            "delete": "Delete",
+            "select": "Select this plan",
+            "cancel": "Cancel",
+            "confirmDelete": "Delete plan",
+            "confirmValidate": "Confirm validation",
+            "confirmSelect": "Select plan"
+          },
+          "validation": {
+            "requiresSource": "Add an official source reference and HTTPS URL before validating this plan.",
+            "sameCreator": "The plan creator cannot validate the plan. Ask another platform administrator."
+          },
+          "deleteDialog": {
+            "title": "Delete draft plan",
+            "description": "Delete “{name}” ({identity})? This action cannot be undone.",
+            "confirmationHint": "Type the plan code to confirm deletion:",
+            "confirmationPlaceholder": "Enter plan code"
+          },
+          "validationForm": {
+            "description": "Validation publishes “{name}” as an immutable accounting plan.",
+            "effectsTitle": "What validation changes",
+            "effectPublished": "The draft becomes a validated plan in the platform accounting catalog.",
+            "effectImmutable": "Validated plans can no longer be edited or deleted.",
+            "effectSelectable": "Eligible organizations can select it as their accounting plan.",
+            "sourceTitle": "Official source required",
+            "editSource": "Complete source details",
+            "permissionDenied": "You do not have permission to validate accounting plans.",
+            "notDraft": "Only draft plans can be validated. Reload the plan to confirm its current status.",
+            "submitting": "Validating…"
+          },
+          "selectDialog": {
+            "title": "Select accounting plan",
+            "description": "Select “{name}” ({identity}) as the organization’s accounting plan?",
+            "warning": "Selecting this plan initializes the organization’s journals and recommended category-account mappings."
           }
         },
         "delete": {
@@ -4805,6 +5867,7 @@
         "loading": "Loading product types…",
         "loadingDescription": "Preparing the global directory.",
         "attributeCount": "{count, plural, one {# linked attribute} other {# linked attributes}}",
+        "manageAttributeCount": "Manage attributes for {name} ({count})",
         "activeCount": "{count, plural, one {# active type} other {# active types}}"
       },
       "status": {
@@ -4883,11 +5946,12 @@
           "code": "Code",
           "scope": "Scope",
           "sortOrder": "Sort order",
+          "attributes": "Linked attributes",
           "status": "Status"
         },
         "attributesTitle": "Attributes for this type",
-        "attributesDescription": "Choose which shared attribute definitions are available for this product type.",
-        "manageAttributes": "Manage domain attributes",
+        "attributesDescription": "Configure the associations and rules specific to this product type.",
+        "manageAttributes": "Manage this type’s attributes",
         "definitionsLoading": "Loading definitions…",
         "definitionsLoadingDescription": "Retrieving the global attribute configuration.",
         "noDefinitionsTitle": "No definitions in this domain",
@@ -4903,6 +5967,36 @@
         "inherit": "Inherit",
         "optional": "Optional",
         "sortOrderOverride": "Attribute order for this type"
+      },
+      "attributeManager": {
+        "title": "Linked attribute management",
+        "description": "Choose the definitions available for “{name}” and configure their rules.",
+        "loading": "Loading attribute definitions…",
+        "loadingDescription": "Retrieving shared attributes and this type’s associations.",
+        "loadError": "Could not load the attribute configuration: {message}",
+        "noDefinitions": "No attributes available",
+        "noDefinitionsDescription": "This type’s scope does not contain any definitions to link.",
+        "noLinked": "No attributes linked",
+        "noLinkedDescription": "Add an available attribute to configure it for this type.",
+        "noAvailable": "All available attributes are linked.",
+        "groups": {
+          "linked": "Linked attributes",
+          "available": "Available attributes"
+        },
+        "linked": "Linked",
+        "available": "Available",
+        "adding": "Adding attribute…",
+        "removing": "Removing attribute…",
+        "updating": "Updating configuration…",
+        "saving": "Saving order…",
+        "valuesCount": "{count, plural, one {# value} other {# values}}",
+        "allowedValues": "Allowed values",
+        "required": "Value is required",
+        "inheritedDescription": "Inherits from the shared definition: {value}.",
+        "overrideDescription": "This rule overrides the shared definition.",
+        "sortOrder": "Display order",
+        "sortOrderDescription": "Order specific to this product type.",
+        "saveOrder": "Save order"
       },
       "form": {
         "createTitle": "Configure attribute",
@@ -5055,6 +6149,7 @@
         },
         "filters": {
           "isActive": "Status",
+          "parent": "Parent category",
           "limit": "Rows per page"
         },
         "values": {
@@ -5217,22 +6312,47 @@
       }
     },
     "attributes": {
+      "singular": "Attribute definition",
       "page": {
         "eyebrow": "Marketplace catalogue",
         "title": "Product attributes",
         "description": "Define an attribute catalog reusable by every product type in a domain.",
         "globalBadge": "Shared by domain",
+        "activeCount": "{count, plural, one {# active definition} other {# active definitions}}",
         "loading": "Loading definitions…",
         "loadingDescription": "Retrieving the global attribute catalog."
       },
       "filters": {
         "scope": "Product domain",
+        "valueType": "Value type",
         "search": "Search",
         "searchPlaceholder": "Search by name or code…"
       },
       "list": {
-        "title": "Domain definitions",
+        "title": "Attribute definitions",
         "count": "{count, plural, one {# definition} other {# definitions}}"
+      },
+      "table": {
+        "columns": {
+          "name": "Attribute",
+          "code": "Code",
+          "scope": "Domain",
+          "valueType": "Value type",
+          "possibleValues": "Allowed values",
+          "required": "Requirement",
+          "sortOrder": "Order",
+          "status": "Status",
+          "updatedAt": "Updated",
+          "actions": "Actions"
+        },
+        "filters": {
+          "scope": "Domain"
+        },
+        "searchPlaceholder": "Search attributes by name or code…",
+        "emptyTitle": "No definitions to show",
+        "emptyDescription": "Try another search or domain, or create a definition for this domain.",
+        "noPossibleValues": "Not applicable",
+        "moreValues": "+{count} more"
       },
       "empty": {
         "title": "No attributes in this domain",
@@ -5251,15 +6371,37 @@
       "status": {
         "active": "Active",
         "inactive": "Disabled",
-        "required": "Required"
+        "required": "Required",
+        "optional": "Optional"
       },
       "fields": {
         "sortOrder": "Display order",
+        "createdAt": "Created",
         "updatedAt": "Updated",
         "possibleValues": "Possible values"
       },
+      "detail": {
+        "loading": "Loading attribute…",
+        "loadingDescription": "Retrieving the latest definition.",
+        "notFound": "Attribute definition not found",
+        "sections": {
+          "definition": "Definition",
+          "configuration": "Configuration"
+        },
+        "fields": {
+          "name": "Name",
+          "code": "Stable code",
+          "scope": "Product domain",
+          "valueType": "Value type",
+          "status": "Status",
+          "required": "Requirement",
+          "createdAt": "Created"
+        }
+      },
       "actions": {
         "retry": "Retry",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
         "create": "Add attribute",
         "edit": "Edit",
         "disable": "Disable",
@@ -5275,11 +6417,24 @@
         "invalidCode": "Use 2–40 lowercase characters: letters, digits, and underscores; begin with a letter.",
         "name": "Display name",
         "nameRequired": "Enter a name.",
+        "nameTooLong": "Use 60 characters or fewer.",
+        "loadError": "The attribute definition could not be loaded.",
+        "submitError": "The attribute definition could not be saved.",
+        "sections": {
+          "identity": "Identity",
+          "identityDescription": "Stable identifiers used by product data.",
+          "value": "Value format",
+          "valueDescription": "Choose how product forms collect this attribute.",
+          "behavior": "Availability and order",
+          "behaviorDescription": "Control required status, activation, and display order."
+        },
         "valueType": "Value type",
         "valueTypeDescription": "This type cannot be changed after creation.",
         "possibleValues": "Allowed values",
         "possibleValuesDescription": "One value per line, without duplicates; up to 50 values.",
         "possibleValuesPlaceholder": "Example: S, M, L",
+        "possibleValuesEmpty": "No values added yet.",
+        "addAllowedValue": "Add allowed value",
         "possibleValuesRequired": "Add at least one allowed value.",
         "invalidPossibleValues": "Values must be unique, at most 100 characters, and within the allowed count.",
         "sortOrder": "Display order",

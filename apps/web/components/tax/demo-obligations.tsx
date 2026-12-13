@@ -18,7 +18,7 @@ import {
   getObligationDisplayStatus,
   type DemoObligation,
   demoObligations,
-} from '@/features/tax/organization-obligations/demo-data';
+} from '@/features/tax/obligation-types/table/organization-obligations/demo-data';
 import { orgPaths } from '@/lib/constants/routes';
 
 type DisplayStatus = ReturnType<typeof getObligationDisplayStatus>;

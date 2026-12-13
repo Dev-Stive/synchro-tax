@@ -11,7 +11,7 @@
  *      `bg-primary/10`), titre `label`, sous-titre `code` monospace,
  *      badges `kind` + `isEnabled` inline.
  *   2. **Section Identité** — `code` (chip mono), `label`, `kind` (badge
- *      avec icône + variant), `countryCode` (flag emoji + nom localisé
+ *      avec icône + variant), `countryCode` (image pays + nom localisé
  *      + code monospace, lien vers la fiche pays).
  *   3. **Section Validation** — `formatRegex` (chip mono), `formatConfirmed`
  *      (badge avec icône `CheckmarkCircle02Icon`/`InformationCircleIcon`),
@@ -26,8 +26,8 @@
  *    constantes — préférable de garder la fiche auto-suffisante).
  *
  * ⚠️ **`CountryDisplay`** — reprend la logique de `CountryCodeDisplay`
- *    de `columns.tsx` (logo `country.logoUrl` si présent, sinon flag
- *    emoji agrandi + nom résolu via `Intl.DisplayNames` + code mono).
+ *    de `columns.tsx` (logo `country.logoUrl` si présent, sinon icône
+ *    neutre + nom résolu via `Intl.DisplayNames` + code mono).
  *    Le nom est résolu via `countryQuery.data` (fetch dédié au country
  *    pour ne pas bloquer sur `useEnabledCountries`).
  *
@@ -65,7 +65,7 @@
  *   - `@/components/common/unavailable-value` (`UnavailableValue`)
  *   - `@/components/layout/resource-overlay` (`ResourceDetailsProps`)
  *   - `@/components/layout/route-loading-state`
- *     (`RouteLoadingState`)
+ *     (`LoadingState`)
  *   - `@/components/tables/factory` (`ReferenceLink`)
  *   - `@/features/reference/hooks`
  *     (`useCountry`, `useDeleteIdentifierScheme`,
@@ -73,8 +73,7 @@
  *   - `@/i18n/routing` (`Locale` — implicite via `useLocale`)
  *   - `@/lib/constants/permissions` (`PERMISSION`)
  *   - `@/lib/constants/routes` (`adminPaths`, `overlayPath`)
- *   - `@/lib/utils/country` (`countryCodeToFlagEmoji`,
- *     `getLocalizedCountryName`)
+ *   - `@/lib/utils/country` (`getLocalizedCountryName`)
  *   - `@/providers/auth-provider` (`useAuth`)
  *
  * Utilisé par :
@@ -96,6 +95,7 @@
 
 import { useState } from 'react';
 import {
+  Building03Icon,
   CheckmarkCircle02Icon,
   CodeIcon,
   Delete02Icon,
@@ -121,11 +121,13 @@ import { DetailActionBar } from '@/components/common/detail-action-bar';
 import { DetailField } from '@/components/common/detail-field';
 import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
+import { ImageLightbox } from '@/components/common/image-lightbox';
+import { TaxAuthorityLogo } from '@/components/common/tax-authority-logo';
 import { Can } from '@/components/common/permission-gate';
 import { StatusBadge } from '@/components/common/status-badge';
 import { UnavailableValue } from '@/components/common/unavailable-value';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ReferenceLink } from '@/components/tables/factory';
 import {
   useCountry,
@@ -134,7 +136,8 @@ import {
 } from '@/features/reference/hooks';
 import { PERMISSION } from '@/lib/constants/permissions';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
-import { countryCodeToFlagEmoji, getLocalizedCountryName } from '@/lib/utils/country';
+import { getLocalizedCountryName } from '@/lib/utils/country';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import { useAuth } from '@/providers/auth-provider';
 
 import type { IdentifierSchemeRow } from './table/types';
@@ -193,7 +196,7 @@ export function IdentifierSchemesDetails({ id, onClose, onEdit }: ResourceDetail
   // ── Loading ────────────────────────────────────────────────────────
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}
@@ -245,13 +248,20 @@ export function IdentifierSchemesDetails({ id, onClose, onEdit }: ResourceDetail
     <div className="flex min-h-full min-w-0 flex-col gap-6">
       {/* ═══ Header enrichi ═══════════════════════════════════════════ */}
       <header className="flex min-w-0 items-start gap-4">
-        {/* Avatar — pastille avec icône kind */}
-        <div
-          className="bg-primary/10 text-primary flex size-14 shrink-0 items-center justify-center rounded-full"
-          aria-hidden
+        <ImageLightbox
+          src={scheme.logoUrl ?? scheme.authority?.logoUrl}
+          alt={scheme.label}
+          className="h-14 max-w-48 shrink-0"
+          whiteBackground
         >
-          <HugeiconsIcon icon={kindIcon} className="size-6" />
-        </div>
+          <TaxAuthorityLogo
+            src={scheme.logoUrl ?? scheme.authority?.logoUrl}
+            alt={scheme.label}
+            className="h-14 max-w-48"
+            layout="intrinsic"
+            fallback={<HugeiconsIcon icon={kindIcon} className="size-6" aria-hidden />}
+          />
+        </ImageLightbox>
 
         <div className="min-w-0 flex-1 space-y-1.5">
           <h2 className="wrap-break-word text-lg font-semibold tracking-tight">{scheme.label}</h2>
@@ -329,6 +339,44 @@ export function IdentifierSchemesDetails({ id, onClose, onEdit }: ResourceDetail
                   <HugeiconsIcon icon={Globe02Icon} className="size-4 shrink-0" aria-hidden />
                   <span>{t('overlayForm.globalScope')}</span>
                 </span>
+              )
+            }
+          />
+
+          <DetailItem
+            label={t('table.authority')}
+            icon={Building03Icon}
+            value={
+              scheme.authority ? (
+                <ReferenceLink
+                  href={overlayPath(adminPaths.referenceTaxAuthorities, {
+                    mode: 'view',
+                    id: scheme.authority.id,
+                  })}
+                  className="inline-flex max-w-full items-center gap-2"
+                >
+                  <TaxAuthorityLogo
+                    src={scheme.authority.logoUrl}
+                    alt={scheme.authority.name}
+                    className="h-8 max-w-28"
+                    layout="intrinsic"
+                    fallback={
+                      <span className="text-xs font-semibold">
+                        {scheme.authority.code.slice(0, 2).toUpperCase()}
+                      </span>
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {scheme.authority.name}
+                    </span>
+                    <code className="text-muted-foreground block font-mono text-xs">
+                      {scheme.authority.code}
+                    </code>
+                  </span>
+                </ReferenceLink>
+              ) : (
+                <UnavailableValue label={tTables('notProvided')} className="text-xs" />
               )
             }
           />
@@ -487,12 +535,12 @@ function FormatConfirmedBadge({
 }
 
 /**
- * Affichage du pays — logo (si présent) ou flag emoji + nom résolu +
+ * Affichage du pays — logo (si présent) ou icône neutre + nom résolu +
  * code monospace.
  *
  * **Structure** :
  *   ```
- *   [🌍 / logo]  Cameroun
+ *   [logo / globe]  Cameroun
  *                cm
  *   ```
  *
@@ -508,26 +556,9 @@ function CountryDisplay({
   resolvedName: string;
   logoUrl: string | null;
 }) {
-  const flag = countryCodeToFlagEmoji(code);
-
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={logoUrl}
-          alt=""
-          className="size-6 shrink-0 rounded-full object-cover"
-          loading="lazy"
-        />
-      ) : (
-        <span
-          className="flex size-6 shrink-0 items-center justify-center text-base leading-none"
-          aria-hidden
-        >
-          {flag}
-        </span>
-      )}
+      <CountryLogo logoUrl={logoUrl} className="size-6" />
       <div className="flex min-w-0 flex-col">
         <span className="text-sm font-medium">{resolvedName}</span>
         <code className="text-muted-foreground font-mono text-[10px] leading-none">{code}</code>

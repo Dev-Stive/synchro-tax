@@ -2,7 +2,7 @@
  * Rôle : administration plateforme du catalogue global d'attributs partagé
  * par scope de type produit.
  *
- * Routes exposées sous `/v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions` :
+ * Routes exposées sous `/v1/marketplace/product-type-scopes/:scope/attribute-definitions` :
  *
  *   | Verbe | Suffixe             | Action                         | Réponse |
  *   |-------|---------------------|--------------------------------|---------|
@@ -92,12 +92,10 @@ import {
   type ProductTypeScope,
 } from '../product-types/product-types.dto';
 
-@ApiTags('platform/marketplace/product-scope-attributes')
+@ApiTags('marketplace/product-scope-attributes')
 @ApiCookieAuth('sessionCookie')
 @UseGuards(PlatformRoleGuard)
-@Controller(
-  'platform/marketplace/product-type-scopes/:scope/attribute-definitions',
-)
+@Controller('marketplace/product-type-scopes/:scope/attribute-definitions')
 export class PlatformProductTypeAttributeDefinitionsController {
   /**
    * @param attributes Service des définitions globales et valeurs d'articles.
@@ -117,6 +115,10 @@ export class PlatformProductTypeAttributeDefinitionsController {
   @RequirePermission('platform.manage_marketplace')
   @ApiOperation({
     summary: 'Lister les définitions d’attributs d’un scope produit',
+    description:
+      'Liste les définitions globales du scope demandé, avec pagination par curseur. ' +
+      'Les résultats ne sont pas filtrés par organisation. Session, rôle plateforme ' +
+      'et permission `platform.manage_marketplace` requis.',
   })
   @ApiParam({ name: 'scope', enum: PRODUCT_TYPE_SCOPES })
   @ApiQuery({ type: ListAttributeDefinitionsQueryDto })
@@ -142,7 +144,13 @@ export class PlatformProductTypeAttributeDefinitionsController {
    */
   @Get(':definitionId')
   @RequirePermission('platform.manage_marketplace')
-  @ApiOperation({ summary: 'Détail d’une définition globale' })
+  @ApiOperation({
+    summary: 'Détail d’une définition globale',
+    description:
+      'Charge une définition appartenant au scope indiqué. Une définition ' +
+      'd’un autre scope est considérée introuvable. Session, rôle plateforme ' +
+      'et permission `platform.manage_marketplace` requis.',
+  })
   @ApiParam({ name: 'scope', enum: PRODUCT_TYPE_SCOPES })
   @ApiParam({ name: 'definitionId', format: 'uuid' })
   @ApiResponse({ status: 200, type: AttributeDefinitionResponse })
@@ -176,7 +184,9 @@ export class PlatformProductTypeAttributeDefinitionsController {
   @ApiOperation({
     summary: 'Créer une définition globale pour un scope produit',
     description:
-      'Les définitions sont réutilisées par tous les types du scope.',
+      'Crée une définition partagée par tous les types du scope. Les associations ' +
+      'entre cette définition et chaque type sont configurées séparément. ' +
+      'Session, rôle plateforme et permission `platform.manage_marketplace` requis.',
   })
   @ApiParam({ name: 'scope', enum: PRODUCT_TYPE_SCOPES })
   @ApiBody({ type: CreateAttributeDefinitionRequest })
@@ -209,7 +219,13 @@ export class PlatformProductTypeAttributeDefinitionsController {
    */
   @Patch(':definitionId')
   @RequirePermission('platform.manage_marketplace')
-  @ApiOperation({ summary: 'Modifier une définition globale' })
+  @ApiOperation({
+    summary: 'Modifier une définition globale',
+    description:
+      'Modifie les propriétés configurables sans changer le code ni le type de valeur. ' +
+      'Les valeurs possibles doivent rester compatibles avec le type de valeur. ' +
+      'Session, rôle plateforme et permission `platform.manage_marketplace` requis.',
+  })
   @ApiParam({ name: 'scope', enum: PRODUCT_TYPE_SCOPES })
   @ApiParam({ name: 'definitionId', format: 'uuid' })
   @ApiBody({ type: UpdateAttributeDefinitionRequest })
@@ -243,7 +259,13 @@ export class PlatformProductTypeAttributeDefinitionsController {
    */
   @Delete(':definitionId')
   @RequirePermission('platform.manage_marketplace')
-  @ApiOperation({ summary: 'Désactiver une définition globale' })
+  @ApiOperation({
+    summary: 'Désactiver une définition globale',
+    description:
+      'Désactive la définition sans supprimer les valeurs historiques des articles. ' +
+      'Une seconde désactivation renvoie 409. Session, rôle plateforme et permission ' +
+      '`platform.manage_marketplace` requis.',
+  })
   @ApiParam({ name: 'scope', enum: PRODUCT_TYPE_SCOPES })
   @ApiParam({ name: 'definitionId', format: 'uuid' })
   @ApiResponse({ status: 200, type: AttributeDefinitionResponse })

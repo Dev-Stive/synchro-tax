@@ -25,6 +25,7 @@ import {
   CancelCircleIcon,
   CheckmarkCircle02Icon,
   EyeIcon,
+  Flag02Icon,
   InformationCircleIcon,
   Key01Icon,
   UserGroupIcon,
@@ -37,6 +38,7 @@ import { Badge } from '@workspace/ui/components/badge';
 
 import { DateDisplay } from '@/components/common/date-display';
 import { UnavailableValue } from '@/components/common/unavailable-value';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import { DataTableColumnHeader } from '@/components/tables/data-table-column-header';
 import { DataTableRowActions } from '@/components/tables/data-table-row-actions';
 import {
@@ -46,9 +48,50 @@ import {
   ReferenceLink,
 } from '@/components/tables/factory';
 import type { Locale } from '@/i18n/routing';
+import { useCountry, useEnabledCountries } from '@/features/reference/hooks';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
+import { getLocalizedCountryName } from '@/lib/utils/country';
 
 import type { GrantTableRow } from './types';
+
+function TaxScopeBadge({
+  countryCode,
+  locale,
+  globalLabel,
+}: {
+  countryCode: string | null;
+  locale: Locale;
+  globalLabel: string;
+}): React.JSX.Element {
+  const countries = useEnabledCountries();
+  const enabledCountry = countries.data?.find((country) => country.code === countryCode);
+  const country = useCountry(countryCode ?? '', {
+    enabled: Boolean(countryCode) && !countries.isPending && !enabledCountry,
+    staleTime: 5 * 60 * 1000,
+  });
+  const countryData = enabledCountry ?? country.data;
+
+  if (!countryCode) {
+    return <Badge variant="secondary">{globalLabel}</Badge>;
+  }
+
+  return (
+    <Badge variant="outline">
+      <span className="inline-flex items-center gap-1.5">
+        <CountryLogo countryCode={countryCode} logoUrl={countryData?.logoUrl} className="size-4" />
+        {getLocalizedCountryName(
+          countryCode,
+          locale,
+          countryData
+            ? locale.startsWith('fr')
+              ? countryData.nameFr
+              : countryData.nameEn
+            : countryCode,
+        )}
+      </span>
+    </Badge>
+  );
+}
 
 /**
  * Construit les colonnes de l’historique des attributions.
@@ -118,6 +161,24 @@ export function useGrantsColumns(
       ),
       enableSorting: false,
       size: 220,
+    },
+    {
+      accessorKey: 'taxScopeCountryCode',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('columns.taxScope')} icon={Flag02Icon} />
+      ),
+      cell: ({ row }) =>
+        row.original.roleCode === 'rules_validator' ? (
+          <TaxScopeBadge
+            countryCode={row.original.taxScopeCountryCode ?? null}
+            locale={locale}
+            globalLabel={t('values.taxScopeGlobal')}
+          />
+        ) : (
+          <UnavailableValue label={tTables('notProvided')} />
+        ),
+      enableSorting: false,
+      size: 190,
     },
     createBadgeColumn<GrantTableRow, string | null>({
       accessorKey: 'revokedAt',

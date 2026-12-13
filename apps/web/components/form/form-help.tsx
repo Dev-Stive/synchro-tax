@@ -26,7 +26,7 @@
  * Migrations d'origine : aucune (composant UI pur).
  */
 
-import type { ReactNode } from 'react';
+import { useState, type PointerEvent, type ReactNode } from 'react';
 import type { IconSvgElement } from '@hugeicons/react';
 
 import { InformationCircleIcon } from '@hugeicons/core-free-icons';
@@ -36,6 +36,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogPortal,
   DialogTitle,
   DialogTrigger,
 } from '@workspace/ui/components/dialog';
@@ -44,6 +45,7 @@ import {
   DrawerContent,
   DrawerDescription,
   DrawerHeader,
+  DrawerPortal,
   DrawerTitle,
   DrawerTrigger,
 } from '@workspace/ui/components/drawer';
@@ -133,12 +135,14 @@ export interface FormHelpDialogProps {
  */
 export function FormHelpDialog({ title, triggerLabel, children, className }: FormHelpDialogProps) {
   const isMobile = useIsMobile();
+  const [isOpen, setIsOpen] = useState(false);
   const contentClassName =
     'max-h-[min(80dvh,36rem)] overflow-y-auto p-4 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_h3]:text-foreground [&_h3]:font-medium [&_li]:ml-4 [&_li]:list-disc [&_p+p]:mt-2';
+  const elevatedContentClassName = cn(contentClassName, 'z-[101000]');
 
   if (isMobile) {
     return (
-      <Drawer>
+      <Drawer open={isOpen} onOpenChange={setIsOpen}>
         <DrawerTrigger
           render={
             <Button
@@ -152,7 +156,16 @@ export function FormHelpDialog({ title, triggerLabel, children, className }: For
         >
           <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
         </DrawerTrigger>
-        <DrawerContent className={contentClassName}>
+        {isOpen && (
+          <DrawerPortal>
+            <FormHelpBackdrop onDismiss={() => setIsOpen(false)} />
+          </DrawerPortal>
+        )}
+        <DrawerContent
+          className={elevatedContentClassName}
+          overlayClassName="hidden"
+          viewportClassName="z-[100]"
+        >
           <DrawerHeader className="shrink-0 px-4 pb-2 pt-4 text-left">
             <DrawerTitle>{title}</DrawerTitle>
             <DrawerDescription className="sr-only">{triggerLabel}</DrawerDescription>
@@ -166,7 +179,7 @@ export function FormHelpDialog({ title, triggerLabel, children, className }: For
   }
 
   return (
-    <Dialog>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger
         render={
           <Button
@@ -180,7 +193,12 @@ export function FormHelpDialog({ title, triggerLabel, children, className }: For
       >
         <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
       </DialogTrigger>
-      <DialogContent className={contentClassName}>
+      {isOpen && (
+        <DialogPortal>
+          <FormHelpBackdrop onDismiss={() => setIsOpen(false)} />
+        </DialogPortal>
+      )}
+      <DialogContent className={elevatedContentClassName} overlayClassName="hidden">
         <DialogHeader className="pr-6">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="sr-only">{triggerLabel}</DialogDescription>
@@ -190,6 +208,23 @@ export function FormHelpDialog({ title, triggerLabel, children, className }: For
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function FormHelpBackdrop({ onDismiss }: { onDismiss: () => void }) {
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onDismiss();
+  };
+
+  return (
+    <div
+      data-slot="form-help-backdrop"
+      aria-hidden="true"
+      className="fixed inset-0 z-[10000] bg-black/35 backdrop-blur-md"
+      onPointerDown={handlePointerDown}
+    />
   );
 }
 

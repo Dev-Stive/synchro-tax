@@ -132,6 +132,7 @@ import {
   IdentityCardIcon,
   InformationCircleIcon,
   FingerprintScanIcon,
+  Building03Icon,
   PencilEdit01Icon,
   ReceiptTextIcon,
   Shield01Icon,
@@ -263,9 +264,11 @@ export function useIdentifierSchemeColumns(
       accessorKey: 'label',
       title: t('table.scheme'),
       icon: IdentityCardIcon,
-      getAvatarUrl: () => undefined, // pas de logo pour les schémas
+      getAvatarUrl: (scheme) => scheme.logoUrl ?? scheme.authority?.logoUrl ?? undefined,
       getInitials: (scheme) => getTextInitials(scheme.label),
       getPrimaryText: (scheme) => scheme.label,
+      avatarShape: 'wide',
+      avatarBackgroundClassName: 'bg-white',
       primaryTextEdit:
         isEditable && update
           ? {
@@ -291,6 +294,31 @@ export function useIdentifierSchemeColumns(
         getTooltip: (code, scheme) => `${code} — ${scheme.label}`,
         enableSorting: true,
         size: 130,
+      }),
+    );
+  }
+
+  if (config.showAuthority !== false) {
+    columns.push(
+      createAvatarWithTextColumn<IdentifierSchemeRow>({
+        accessorKey: 'authorityId',
+        title: t('table.authority'),
+        icon: Building03Icon,
+        getAvatarUrl: (scheme) => scheme.authority?.logoUrl ?? undefined,
+        getInitials: (scheme) => getTextInitials(scheme.authority?.name ?? ''),
+        getPrimaryText: (scheme) => scheme.authority?.name ?? t('values.notSpecified'),
+        getPrimaryHref: (scheme) =>
+          scheme.authority
+            ? overlayPath(adminPaths.referenceTaxAuthorities, {
+                mode: 'view',
+                id: scheme.authority.id,
+              })
+            : undefined,
+        getSecondaryText: (scheme) => scheme.authority?.code,
+        avatarShape: 'wide',
+        avatarBackgroundClassName: 'bg-white',
+        enableSorting: false,
+        size: 260,
       }),
     );
   }

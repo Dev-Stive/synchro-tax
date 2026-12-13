@@ -80,7 +80,7 @@
  *      résout le scope du type et expose les définitions actives de ce
  *      catalogue partagé aux formulaires.
  *    - Les créations et modifications passent par
- *      `/v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions`
+ *      `/v1/marketplace/product-type-scopes/:scope/attribute-definitions`
  *      et sont réservées aux administrateurs de la plateforme.
  *    - `GET /v1/marketplace/catalog-items/:itemId/attributes` retourne les
  *      valeurs de l'article courant. Pas de pagination (nombre de valeurs
@@ -351,7 +351,7 @@ export type CreateAttributeDefinitionDto = z.infer<
 >;
 
 /**
- * Corps de `PATCH /v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions/:id` — mise à
+ * Corps de `PATCH /v1/marketplace/product-type-scopes/:scope/attribute-definitions/:id` — mise à
  * jour partielle. Tous les champs optionnels.
  *
  * ⚠️ `code` et `valueType` **exclus** — immuables (cf. JSDoc en tête).
@@ -718,7 +718,7 @@ export class ListAttributeValuesForItemResponseDto {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Corps OpenAPI de `POST /v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions` — miroir
+ * Corps OpenAPI de `POST /v1/marketplace/product-type-scopes/:scope/attribute-definitions` — miroir
  * de `CreateAttributeDefinitionSchema`.
  */
 export class CreateAttributeDefinitionRequest {
@@ -805,7 +805,7 @@ export class CreateAttributeDefinitionRequest {
 }
 
 /**
- * Corps OpenAPI de `PATCH /v1/platform/marketplace/product-type-scopes/:scope/attribute-definitions/:id` —
+ * Corps OpenAPI de `PATCH /v1/marketplace/product-type-scopes/:scope/attribute-definitions/:id` —
  * miroir de `UpdateAttributeDefinitionSchema`.
  *
  * ⚠️ `code` et `valueType` **exclus** — immuables après création.

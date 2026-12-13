@@ -53,7 +53,7 @@
  *   - **@/components/common/loading** : `Spinner`
  *   - **@/components/layout/page-container** : `PageContainer`
  *   - **@/components/layout/page-header** : `PageHeader`
- *   - **@/components/layout/page-loading** : `PageLoading`
+ *   - **@/components/layout/route-loading-state** : `LoadingState`
  *   - **@/features/reference/flows/convert-amount-flow** : `ConvertAmountFlow`
  *   - **@/features/reference/hooks** : `useEnabledCurrencies`, `useExchangeRates`
  *   - **@/features/reference/exchange-rates/table/table** : `ExchangeRatesTable`
@@ -90,7 +90,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { Spinner } from '@/components/common/loading';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { PageLoading } from '@/components/layout/page-loading';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ConvertAmountFlow } from '@/features/reference/flows/convert-amount-flow';
 import { useEnabledCurrencies, useExchangeRates } from '@/features/reference/hooks';
 import { ExchangeRatesTable } from '@/features/reference/exchange-rates/table/table';
@@ -98,7 +98,7 @@ import type {
   ExchangeRateRow,
   ExchangeRatesTableQuery,
 } from '@/features/reference/exchange-rates/table/types';
-import { adminPaths, setOverlayTarget } from '@/lib/constants/routes';
+import { setOverlayTarget } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PAGE
@@ -160,7 +160,7 @@ export default function ExchangeRatesListPage(): React.JSX.Element {
 
   // ── Écran de chargement initial ────────────────────────────────────
   if (isInitialLoading) {
-    return <PageLoading label={t('page.loadingRates')} />;
+    return <LoadingState variant="centered" label={t('page.loadingRates')} />;
   }
 
   // ── Rendu ─────────────────────────────────────────────────────────

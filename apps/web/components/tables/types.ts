@@ -40,6 +40,20 @@ export interface FacetedFilterOption {
   value: string;
   /** Icône sémantique obligatoire affichée dans toutes les facettes. */
   icon: IconSvgElement;
+  /** Image représentative facultative, affichée avant l’icône de repli. */
+  imageUrl?: string;
+  /** Classes du conteneur de l’image, par exemple `rounded-full` pour un pays. */
+  imageClassName?: string;
+  /** Ajustement de l’image dans son conteneur. */
+  imageFit?: 'contain' | 'cover';
+  /** Image de repli lorsque l’image représentative échoue à charger. */
+  fallbackImageUrl?: string;
+  /** Images de repli essayées dans l’ordre lorsque plusieurs ressources sont liées. */
+  fallbackImageUrls?: string[];
+  /** Couleur optionnelle du badge de libellé dans la liste des options. */
+  badgeClassName?: string;
+  /** Couleur optionnelle de l'icône dans la liste des options. */
+  iconClassName?: string;
 }
 
 /**
@@ -52,6 +66,8 @@ export interface FacetedFilterConfig {
   title: string;
   /** Liste des options */
   options: FacetedFilterOption[];
+  /** Indique que les options sont chargées ou actualisées à distance. */
+  isLoading?: boolean;
   /** Mode sélection unique (radio) au lieu de multi-sélection (checkbox) */
   singleSelect?: boolean;
 }
@@ -176,6 +192,8 @@ export interface DataTableFacetedFilterProps<TData, TValue> {
   title?: string;
   /** Options disponibles */
   options: FacetedFilterOption[];
+  /** Indique que les options sont chargées ou actualisées à distance. */
+  isLoading?: boolean;
   /** Callback appelé avec la liste des valeurs sélectionnées (mode distant) */
   onFacetChange?: (values: string[]) => void;
   /** Valeurs sélectionnées contrôlées (mode distant) */

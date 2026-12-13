@@ -21,6 +21,8 @@ export interface ImageLightboxProps {
   children: ReactNode;
   /** Classes appliquées au bouton déclencheur. */
   className?: string;
+  /** Affiche l'image sur une surface blanche, notamment pour les logos transparents. */
+  whiteBackground?: boolean;
 }
 
 /**
@@ -29,7 +31,13 @@ export interface ImageLightboxProps {
  * @param props URL, description et aperçu cliquable de l'image.
  * @returns Aperçu interactif et image agrandie dans un dialogue.
  */
-export function ImageLightbox({ src, alt, children, className }: ImageLightboxProps) {
+export function ImageLightbox({
+  src,
+  alt,
+  children,
+  className,
+  whiteBackground = false,
+}: ImageLightboxProps) {
   if (!src) return <>{children}</>;
 
   return (
@@ -49,13 +57,16 @@ export function ImageLightbox({ src, alt, children, className }: ImageLightboxPr
         {children}
       </DialogTrigger>
       <DialogContent
-        className="z-101 fixed inset-0 left-0 top-0 m-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none border-0 bg-black p-0 text-white ring-0 sm:max-w-none"
+        className={cn(
+          'z-101 fixed inset-0 left-0 top-0 m-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none border-0 bg-black p-0 text-white ring-0 sm:max-w-none',
+          whiteBackground && 'text-foreground bg-white',
+        )}
         overlayClassName="z-[100] bg-black/95"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{alt}</DialogTitle>
         </DialogHeader>
-        <div className="relative h-dvh w-screen">
+        <div className={cn('relative h-dvh w-screen', whiteBackground && 'bg-white')}>
           <Image src={src} alt={alt} fill unoptimized sizes="100vw" className="object-contain" />
         </div>
       </DialogContent>

@@ -86,29 +86,30 @@ import { CommonModule } from '../../common/common.module';
 // ── Import cross-feature (via exports de OrganizationsModule) ──────────
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { ReferenceModule } from '../reference/reference.module';
+import { LedgerModule } from '../ledger/ledger.module';
 
 // ── Cross-feature repositories (dupliqués — voir JSDoc du fichier) ─────
 import { UsersRepository } from '../auth/users/users.repository';
 
 // ── Controllers ────────────────────────────────────────────────────────
-import { AccountingCategoriesController } from './accounting-categories/accounting-categories.controller';
-import { PlatformAccountingCategoriesController } from './accounting-categories/platform-accounting-categories.controller';
-import { AccountingEntriesController } from './accounting-entries/accounting-entries.controller';
-import { AccountingPeriodsController } from './accounting-periods/accounting-periods.controller';
+import { AccountingCategoriesController } from './categories/accounting-categories.controller';
+import { PlatformAccountingCategoriesController } from './categories/platform.controller';
+import { AccountingEntriesController } from './entries/accounting-entries.controller';
+import { AccountingPeriodsController } from './periods/accounting-periods.controller';
 import { BusinessPartiesController } from './business-parties/business-parties.controller';
 import { DocumentSequencesController } from './document-sequences/document-sequences.controller';
 
 // ── Repositories ───────────────────────────────────────────────────────
-import { AccountingCategoriesRepository } from './accounting-categories/accounting-categories.repository';
-import { AccountingEntriesRepository } from './accounting-entries/accounting-entries.repository';
-import { AccountingPeriodsRepository } from './accounting-periods/accounting-periods.repository';
+import { AccountingCategoriesRepository } from './categories/accounting-categories.repository';
+import { AccountingEntriesRepository } from './entries/accounting-entries.repository';
+import { AccountingPeriodsRepository } from './periods/accounting-periods.repository';
 import { BusinessPartiesRepository } from './business-parties/business-parties.repository';
 import { DocumentSequencesRepository } from './document-sequences/document-sequences.repository';
 
 // ── Services ───────────────────────────────────────────────────────────
-import { AccountingCategoriesService } from './accounting-categories/accounting-categories.service';
-import { AccountingEntriesService } from './accounting-entries/accounting-entries.service';
-import { AccountingPeriodsService } from './accounting-periods/accounting-periods.service';
+import { AccountingCategoriesService } from './categories/accounting-categories.service';
+import { AccountingEntriesService } from './entries/accounting-entries.service';
+import { AccountingPeriodsService } from './periods/accounting-periods.service';
 import { BusinessPartiesService } from './business-parties/business-parties.service';
 import { DocumentSequencesService } from './document-sequences/document-sequences.service';
 
@@ -148,6 +149,7 @@ import { ValidateEntryUseCase } from './use-cases/validate-entry.use-case';
     // Fournit `OrganizationsRepository` + `OrganizationsService` via
     // les exports de ce module.
     OrganizationsModule,
+    LedgerModule,
   ],
 
   controllers: [

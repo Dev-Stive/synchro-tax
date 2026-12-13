@@ -108,6 +108,7 @@
 
 import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsBooleanString,
   IsEmail,
@@ -128,6 +129,11 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 import { FiscalYearResponse } from './fiscal-years/fiscal-years.dto';
+import {
+  CreateOrganizationAuthorityRequest,
+  CreateOrganizationAuthoritiesSchema,
+  OrganizationAuthoritySummary,
+} from './authorities/authorities.dto';
 
 /**
  * Métadonnées renvoyées après le téléversement d'une image d'organisation.
@@ -1034,16 +1040,26 @@ export const CreateOrganizationSchema = z
     requireDeclarationReview: z.boolean().optional(),
     taxAuthorityId: z.uuid().nullable().optional(),
     taxCentreId: z.uuid().nullable().optional(),
+    authorities: CreateOrganizationAuthoritiesSchema.optional(),
     baseCurrency: z
       .string()
       .regex(/^[A-Z]{3}$/, 'Devise ISO 4217 attendue (3 lettres)'),
     createDefaultFiscalYear: z.boolean().optional(),
   })
-  .strict()
-  .refine((input) => !input.taxCentreId || input.taxAuthorityId, {
+  .refine((value) => !value.taxCentreId || Boolean(value.taxAuthorityId), {
+    message: '`taxCentreId` nécessite `taxAuthorityId`.',
     path: ['taxCentreId'],
-    message: 'Un centre fiscal nécessite une administration fiscale.',
-  });
+  })
+  .refine(
+    (value) =>
+      !value.authorities?.length ||
+      (!value.taxAuthorityId && !value.taxCentreId),
+    {
+      message:
+        'Utilisez soit `authorities`, soit les champs historiques `taxAuthorityId` et `taxCentreId`.',
+      path: ['authorities'],
+    },
+  );
 
 export type CreateOrganizationDto = z.infer<typeof CreateOrganizationSchema>;
 
@@ -1282,6 +1298,14 @@ export class OrganizationResponse {
     nullable: true,
   })
   taxCentreId!: string | null;
+
+  @ApiProperty({
+    type: [OrganizationAuthoritySummary],
+    description:
+      'Rattachements administratifs de l’organisation. Une liste non vide ' +
+      'doit contenir exactement une administration principale.',
+  })
+  authorities!: OrganizationAuthoritySummary[];
 
   @ApiProperty({
     description:
@@ -2430,6 +2454,20 @@ export class CreateOrganizationRequest {
   @IsOptional()
   @IsUUID()
   taxCentreId?: string | null;
+
+  @ApiPropertyOptional({
+    type: [CreateOrganizationAuthorityRequest],
+    description:
+      'Administrations, centres facultatifs, identifiants par schéma et ' +
+      'régimes déclarés à créer avec l’organisation. Une seule administration ' +
+      'doit être principale. Les anciennes propriétés taxAuthorityId et ' +
+      'taxCentreId restent acceptées pour compatibilité.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateOrganizationAuthorityRequest)
+  authorities?: CreateOrganizationAuthorityRequest[];
 
   @ApiProperty({
     description:

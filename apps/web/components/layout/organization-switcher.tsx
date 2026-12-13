@@ -91,10 +91,11 @@
  *     `DropdownMenuContent`, `DropdownMenuGroup`, `DropdownMenuItem`,
  *     `DropdownMenuLabel`, `DropdownMenuSeparator`,
  *     `DropdownMenuTrigger`)
- *   - `@hugeicons/core-free-icons` (`ChevronsDownUpIcon`,
- *     `PlusSignIcon`, `Building03Icon`, `UserGroupIcon`, `Search01Icon`,
+ *   - `@hugeicons/core-free-icons` (`PlusSignIcon`, `Building03Icon`,
+ *     `UserGroupIcon`, `Search01Icon`,
  *     `CheckmarkIcon`, `Store01Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
+ *   - `lucide-react` (`ChevronsUpDown`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *   - `features/me/organizations/organization-switch-progress`
  *     (`OrganizationSwitchProgress`)
@@ -117,13 +118,13 @@ import type { MyOrganizationItemDto, MyOrganizationItemDtoKind } from '@workspac
 import {
   Building03Icon,
   CheckIcon,
-  ChevronsDownUpIcon,
   PlusSignIcon,
   Search01Icon,
   Store01Icon,
   UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { ChevronsUpDown } from 'lucide-react';
 
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useAuth } from '@/providers/auth-provider';
@@ -472,11 +473,7 @@ export function OrganizationSwitcher({
           </span>
         )}
         {!isMinimal && (
-          <HugeiconsIcon
-            icon={ChevronsDownUpIcon}
-            className="text-muted-foreground ml-auto size-4 shrink-0"
-            aria-hidden
-          />
+          <ChevronsUpDown className="text-muted-foreground ml-auto size-4 shrink-0" aria-hidden />
         )}
       </span>
     </>

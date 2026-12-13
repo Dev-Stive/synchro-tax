@@ -1,5 +1,5 @@
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 export default function DashboardLoading() {
-  return <RouteLoadingState variant="centered" className="flex-1" />;
+  return <LoadingState variant="centered" className="flex-1" />;
 }

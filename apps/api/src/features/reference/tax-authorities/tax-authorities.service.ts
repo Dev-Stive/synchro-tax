@@ -33,7 +33,7 @@
  *    `currencies` / `locales` qui ont `isEnabled`, cette table n'a pas
  *    de colonne de flag. La seule voie de retrait est le hard DELETE,
  *    qui échouera sur FK `ON DELETE NO ACTION` si l'administration est
- *    référencée (`organizations.tax_authority_id`,
+ *    référencée (`organization_authorities.authority_id`,
  *    `tax_centres.authority_id`, `tax_rule_sets.authority_id`). En
  *    pratique, une administration seedée est immortelle.
  *
@@ -66,7 +66,7 @@
  * Ressources DB touchées : `tax_authorities` (via repo).
  *
  * Migrations d'origine : `0004_reference_data`,
- *   `0011_row_level_security`
+ *   `0011_row_level_security`, `0057_organization_authorites`
  */
 
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -99,7 +99,7 @@ export class TaxAuthoritiesService {
    *
    * Utilisé par `GET /reference/tax-authorities/:id` (SessionGuard-only)
    * et par les validateurs de rattachement fiscal au moment de la
-   * création d'une organisation (`organizations.tax_authority_id`).
+   * création d'une organisation (`organization_authorities.authority_id`).
    *
    * @param ctx Contexte tenant (RLS — `userId` requis pour la policy
    *            SELECT, même si `USING (TRUE)`)
@@ -283,7 +283,7 @@ export class TaxAuthoritiesService {
    * ⚠️ **FK bloquante** — si l'administration est référencée par au
    *    moins une ligne des tables suivantes, le DELETE échoue avec
    *    SQLSTATE 23503 → **409 Conflict** via le filtre global :
-   *    - `organizations.tax_authority_id`
+   *    - `organization_authorities.authority_id`
    *    - `tax_centres.authority_id`
    *    - `tax_rule_sets.authority_id`
    *    - `declaration_cases.tax_authority_id`

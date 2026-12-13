@@ -19,7 +19,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { EmptyState } from '@/components/common/empty-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader, PageHeaderValue } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { UserDeviceDetails } from '@/features/auth/devices/details';
 import { UserDevicesTable } from '@/features/auth/devices/table/table';
 import { usePlatformUser, useUserDevices } from '@/features/auth/hooks/platform/use-users';
@@ -91,7 +91,7 @@ function DevicesView({ userId }: { userId: string }) {
   if (user.isPending || devices.isPending) {
     return (
       <PageContainer as="main" size="wide">
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tLoading('title')}
           description={tLoading('description')}

@@ -180,6 +180,7 @@ export function usePlatformUserColumns(
           title: t('columns.fullName'),
           icon: UserMultiple02Icon,
           getAvatarUrl: (user) => user.avatarUrl ?? undefined,
+          avatarFit: 'cover',
           getInitials: getUserInitials,
           getPrimaryText: (user) => user.fullName,
           getSecondaryContent: (user) =>

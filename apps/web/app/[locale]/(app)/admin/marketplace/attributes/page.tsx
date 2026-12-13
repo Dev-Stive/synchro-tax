@@ -1,18 +1,6 @@
-import type { ProductTypeResponseScope } from '@workspace/contracts';
-
 import { AttributesList } from '@/features/marketplace/attributes/list';
-
-const PRODUCT_TYPE_SCOPES = [
-  'fashion',
-  'footwear',
-  'electronics',
-  'food',
-  'home',
-  'beauty',
-  'service',
-  'digital',
-  'other',
-] as const satisfies readonly ProductTypeResponseScope[];
+import { PRODUCT_TYPE_SCOPES } from '@/features/marketplace/product-types/scopes';
+import type { ProductTypeResponseScope } from '@workspace/contracts';
 
 function isProductTypeScope(value: string | undefined): value is ProductTypeResponseScope {
   return PRODUCT_TYPE_SCOPES.some((scope) => scope === value);

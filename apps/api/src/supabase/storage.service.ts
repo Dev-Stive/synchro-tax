@@ -50,14 +50,20 @@ export const GUC_COUNTRY_ASSETS_BUCKET = 'guc-country-assets' as const;
 export const GUC_LOCALE_ASSETS_BUCKET = 'guc-locale-assets' as const;
 export const GUC_TAX_AUTHORITY_ASSETS_BUCKET =
   'guc-tax-authority-assets' as const;
+export const GUC_TAX_OBLIGATION_TYPE_ASSETS_BUCKET =
+  'guc-tax-obligation-type-assets' as const;
 export const GUC_PRODUCT_CATEGORY_ASSETS_BUCKET =
   'guc-product-category-assets' as const;
+export const GUC_IDENTIFIER_SCHEME_ASSETS_BUCKET =
+  'guc-identifier-scheme-assets' as const;
 
 export type PublicAssetBucket =
   | typeof GUC_ORGANIZATION_ASSETS_BUCKET
   | typeof GUC_COUNTRY_ASSETS_BUCKET
   | typeof GUC_LOCALE_ASSETS_BUCKET
   | typeof GUC_TAX_AUTHORITY_ASSETS_BUCKET
+  | typeof GUC_TAX_OBLIGATION_TYPE_ASSETS_BUCKET
+  | typeof GUC_IDENTIFIER_SCHEME_ASSETS_BUCKET
   | typeof GUC_PRODUCT_CATEGORY_ASSETS_BUCKET;
 
 type StorageBucket = typeof GUC_DOCUMENTS_BUCKET | PublicAssetBucket;

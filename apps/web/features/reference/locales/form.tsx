@@ -25,7 +25,7 @@
  *
  * Dépend de : React, `next-intl`, Zod, les contrats de langues, les hooks
  * de référentiel, `FormField`, `FormHelpDialogText`, `ReferenceImageInput`,
- * `ErrorState` et `RouteLoadingState`.
+ * `ErrorState` et `LoadingState`.
  *
  * Ressource modifiée : `locales` via les points d’accès de référentiel.
  * Utilisé par : `features/reference/overlay/registry.tsx`.
@@ -50,7 +50,7 @@ import { Spinner } from '@/components/common/loading';
 import { ReferenceImageInput } from '@/features/reference/assets/reference-image-input';
 import { deleteReferenceAsset, referenceAssetIdFromUrl } from '@/features/reference/assets/api';
 import { useCreateLocale, useLocale, useUpdateLocale } from '@/features/reference/hooks';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
 
 /**
@@ -126,7 +126,7 @@ export function LocalesForm(
     }
     if (query.isPending) {
       return (
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tOverlay('details.loading')}
           description={tOverlay('details.loadingDescription')}

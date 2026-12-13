@@ -212,6 +212,7 @@ export function orgPaths(organizationId: string) {
 
     // ── Comptabilité ───────────────────────────────────────────────────
     accounting: `${base}/accounting`,
+    accountingPlans: `${base}/accounting/plans`,
     accountingCategories: `${base}/accounting/accounting-categories`,
     accountingEntries: `${base}/accounting/accounting-entries`,
     accountingPeriods: `${base}/accounting/accounting-periods`,
@@ -232,8 +233,15 @@ export function orgPaths(organizationId: string) {
 
     // ── Fiscalité ──────────────────────────────────────────────────────
     tax: `${base}/tax`,
+    taxObligationTypes: `${base}/tax/obligation-types`,
     taxObligations: `${base}/tax/organization-obligations`,
     taxCalculations: `${base}/tax/calculations`,
+    taxRegimes: `${base}/tax/regimes`,
+    taxRegimeDetail: (id: string) => `${base}/tax/regimes/${encodeURIComponent(id)}`,
+    taxRegimeAssignments: `${base}/tax/regime-assignments`,
+    taxRegimeAssignmentNew: `${base}/tax/regime-assignments/new`,
+    taxRegimeAssignmentDetail: (id: string) =>
+      `${base}/tax/regime-assignments/${encodeURIComponent(id)}`,
 
     // ── Paiements ──────────────────────────────────────────────────────
     payments: `${base}/payments`,
@@ -335,6 +343,7 @@ export type AdminUserScopedResource = (typeof ADMIN_USER_SCOPED_RESOURCES)[numbe
 
 /** Routes organisationnelles disposant déjà d'une lecture plateforme. */
 export const ADMIN_ORGANIZATION_SCOPED_RESOURCES = [
+  'authorities',
   'verifications',
   'identifiers',
   'memberships',
@@ -354,6 +363,8 @@ export type AdminOrganizationScopedResource = (typeof ADMIN_ORGANIZATION_SCOPED_
 export const adminPaths = {
   /** Tableau de bord général de l'administration GUC. */
   home: '/admin',
+  /** Tableau de bord administratif d'un pays fiscal précis. */
+  countryHome: (countryCode: string) => `/admin/${encodeURIComponent(countryCode.toUpperCase())}`,
   /** Organisations (listing, curation marketplace). */
   organizations: '/admin/organizations',
   organizationDetail: (id: string) => `/admin/organizations/${id}`,
@@ -455,6 +466,9 @@ export const adminPaths = {
   accountPlans: '/admin/accounting/plans',
   accountPlanDetail: (id: string) => overlayPath('/admin/accounting/plans', { mode: 'view', id }),
   accountingCategories: '/admin/accounting/categories',
+  ledgerAccounts: '/admin/accounting/accounts',
+  planLedgerAccounts: (planId: string) =>
+    `/admin/accounting/plans/${encodeURIComponent(planId)}/accounts`,
   /** Paiements plateforme (providers, attempts). */
   paymentProviders: '/admin/payments/providers',
   /** Marketplace plateforme (référentiels globaux et curation). */
@@ -462,6 +476,13 @@ export const adminPaths = {
   adminMarketplaceProductTypes: '/admin/marketplace/product-types',
   adminMarketplaceAttributes: '/admin/marketplace/attributes',
   adminMarketplaceSuggestions: '/admin/marketplace/suggestions',
+  adminMarketplacePublished: '/admin/marketplace/published',
+  /** Entrée de la fiscalité plateforme, globale ou sélectionnée par pays. */
+  tax: '/admin/tax',
+  /** Base de route fiscale d’un pays ISO alpha-2 sous `/admin/:countryCode/tax`. */
+  taxCountry: (countryCode: string) => `${adminPaths.countryHome(countryCode)}/tax`,
+  /** Liste des règles fiscales d’un pays. */
+  taxRulesForCountry: (countryCode: string) => `${adminPaths.taxCountry(countryCode)}/rules`,
   /** Fiscalité plateforme (rules, rule sets). */
   taxRules: '/admin/tax/rules',
   taxRegimes: '/admin/tax/regimes',
@@ -469,6 +490,19 @@ export const adminPaths = {
   taxObligationTypes: '/admin/tax/obligation-types',
   taxRuleTestCases: '/admin/tax/rule-test-cases',
 } as const;
+
+/**
+ * Lit le code pays présent dans une route admin canonique ou fiscale historique.
+ *
+ * @param pathname Chemin sans préfixe locale.
+ * @returns Code ISO alpha-2 normalisé, ou `null` hors route pays.
+ */
+export function getAdminCountryCodeFromPathname(pathname: string): string | null {
+  const countryHomeMatch = pathname.match(/^\/admin\/([A-Za-z]{2})(?=\/|$)/);
+  const legacyTaxMatch = pathname.match(/^\/admin\/tax\/([A-Za-z]{2})(?=\/|$)/);
+  const countryCode = countryHomeMatch?.[1] ?? legacyTaxMatch?.[1];
+  return countryCode?.toUpperCase() ?? null;
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 // OVERLAY — URL builders
@@ -478,12 +512,13 @@ export const adminPaths = {
  * Cible d'ouverture d'un overlay de ressource.
  *
  *   - `{ mode: 'create' }` → `?create`
+ *   - `{ mode: 'create', formView: 'fashion' }` → `?create&form=fashion`
  *   - `{ mode: 'view', id }` → `?view=<id>`
  *   - `{ mode: 'edit', id }` → `?edit=<id>`
  *   - `{ mode: 'edit', id, formView: 'status' }` → `?edit=<id>&form=status`
  */
 export type OverlayTarget =
-  | { mode: 'create'; parentId?: string }
+  | { mode: 'create'; parentId?: string; formView?: string }
   | { mode: 'view'; id: string }
   | { mode: 'edit'; id: string; formView?: string }
   | {
@@ -492,7 +527,12 @@ export type OverlayTarget =
       id: string;
       parentId?: string;
     }
-  | { mode: 'foreign-create'; resource: string; parentId?: string }
+  | {
+      mode: 'foreign-create';
+      resource: string;
+      parentId?: string;
+      formView?: string;
+    }
   | {
       mode: 'foreign-edit';
       resource: string;
@@ -534,7 +574,11 @@ const FOREIGN_OVERLAY_RESOURCES: Record<string, string> = {
  */
 export function overlayPath(resourcePath: string, target: OverlayTarget): string {
   if (target.mode === 'foreign-create') {
-    return resourceOverlayPath(target.resource, { mode: 'create', parentId: target.parentId });
+    return resourceOverlayPath(target.resource, {
+      mode: 'create',
+      parentId: target.parentId,
+      formView: target.formView,
+    });
   }
   if (target.mode === 'foreign-view') {
     return resourceOverlayPath(target.resource, {
@@ -557,6 +601,7 @@ export function overlayPath(resourcePath: string, target: OverlayTarget): string
   if (target.mode === 'create') {
     const query = new URLSearchParams({ create: '' });
     if (target.parentId) query.set('parentId', target.parentId);
+    if (target.formView) query.set('form', target.formView);
     return `${resourcePath}?${query.toString()}`;
   }
   const query = new URLSearchParams({ [target.mode]: target.id });
@@ -577,12 +622,13 @@ export function resourceOverlayPath(
   resource: string,
   target:
     | { mode: 'view' | 'edit'; id: string; parentId?: string; formView?: string }
-    | { mode: 'create'; parentId?: string },
+    | { mode: 'create'; parentId?: string; formView?: string },
   parentId = target.parentId,
 ): string {
   const query = new URLSearchParams({ ref: resource });
   if (target.mode === 'create') {
     query.set('create', '');
+    if (target.formView) query.set('form', target.formView);
   } else {
     query.set(target.mode, target.id);
     if (target.mode === 'edit' && target.formView) {
@@ -612,6 +658,7 @@ export function setOverlayTarget(target: OverlayTarget | null, replace = false):
   if (target?.mode === 'create') {
     url.searchParams.set('create', '');
     if (target.parentId) url.searchParams.set('parentId', target.parentId);
+    if (target.formView) url.searchParams.set('form', target.formView);
   } else if (
     target?.mode === 'foreign-create' ||
     target?.mode === 'foreign-view' ||
@@ -619,7 +666,11 @@ export function setOverlayTarget(target: OverlayTarget | null, replace = false):
   ) {
     const foreignTarget =
       target.mode === 'foreign-create'
-        ? { mode: 'create' as const, parentId: target.parentId }
+        ? {
+            mode: 'create' as const,
+            parentId: target.parentId,
+            formView: target.formView,
+          }
         : target.mode === 'foreign-view'
           ? { mode: 'view' as const, id: target.id, parentId: target.parentId }
           : {

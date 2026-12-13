@@ -11,13 +11,13 @@ import {
 } from 'lucide-react';
 
 import { Link } from '@/i18n/navigation';
+import { orgPaths } from '@/lib/constants/routes';
 import {
   demoObligations,
   formatDemoAmount,
+  DemoObligation,
   getObligationDisplayStatus,
-  type DemoObligation,
-} from '@/features/tax/organization-obligations/demo-data';
-import { orgPaths } from '@/lib/constants/routes';
+} from '@/features/tax/obligations/demo-data';
 
 const demoToday = '2026-11-18';
 
@@ -33,7 +33,7 @@ export function DemoTaxOverview({ organizationId }: { organizationId: string }) 
     .reduce((total, item) => total + (item.amount ?? 0), 0);
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 md:px-6 lg:py-8">
+    <main className="max-w-360 mx-auto w-full space-y-6 px-4 py-6 md:px-6 lg:py-8">
       <div className="text-muted-foreground flex items-center gap-2 text-sm">
         <Link href={paths.dashboard} className="hover:text-foreground">
           Tableau de bord
@@ -52,12 +52,20 @@ export function DemoTaxOverview({ organizationId }: { organizationId: string }) 
             Retrouvez vos obligations, dossiers de déclaration et estimations dans un seul espace.
           </p>
         </div>
-        <Link
-          href={paths.taxObligations}
-          className="bg-primary text-primary-foreground inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium hover:opacity-90"
-        >
-          Voir les obligations <ArrowRight className="size-4" />
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={paths.taxObligationTypes}
+            className="border-border bg-card hover:bg-muted inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium"
+          >
+            Types applicables <ArrowRight className="size-4" />
+          </Link>
+          <Link
+            href={paths.taxObligations}
+            className="bg-primary text-primary-foreground inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium hover:opacity-90"
+          >
+            Voir les obligations <ArrowRight className="size-4" />
+          </Link>
+        </div>
       </header>
 
       <section aria-label="Résumé fiscal" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 
 import { DemoDocumentDetail } from '@/components/documents/demo-documents';
 import { demoDocuments } from '@/features/documents/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DocumentDetailPage({
   params,
@@ -10,7 +10,7 @@ export default async function DocumentDetailPage({
   params: Promise<{ organizationId: string; id: string }>;
 }) {
   const { organizationId, id } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     const document = demoDocuments.find((item) => item.id === id);
     if (!document) notFound();
     return <DemoDocumentDetail organizationId={organizationId} document={document} />;

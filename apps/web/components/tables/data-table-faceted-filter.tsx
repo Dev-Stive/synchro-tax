@@ -6,7 +6,7 @@
  */
 
 import { useState } from 'react';
-import { CheckIcon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons';
+import { CheckIcon, RefreshIcon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@workspace/ui/lib/utils';
@@ -23,6 +23,7 @@ import {
 } from '@workspace/ui/components/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@workspace/ui/components/popover';
 import { Separator } from '@workspace/ui/components/separator';
+import { ResolvedLogo } from '@/components/common/resolved-logo';
 import type { DataTableFacetedFilterProps } from './types';
 
 /**
@@ -42,6 +43,7 @@ export function DataTableFacetedFilter<TData, TValue>({
   onFacetChange,
   selectedValues: controlledSelectedValues,
   singleSelect = false,
+  isLoading = false,
 }: DataTableFacetedFilterProps<TData, TValue>) {
   const t = useTranslations('tables');
   const facets = column?.getFacetedUniqueValues();
@@ -94,9 +96,9 @@ export function DataTableFacetedFilter<TData, TValue>({
                 .slice(0, 1)
                 .map((option) => (
                   <Badge
-                    variant="secondary"
+                    variant={option.badgeClassName ? 'outline' : 'secondary'}
                     key={option.value}
-                    className="rounded-sm px-1 font-normal"
+                    className={cn('rounded-sm px-1 font-normal', option.badgeClassName)}
                   >
                     {option.label}
                   </Badge>
@@ -110,9 +112,9 @@ export function DataTableFacetedFilter<TData, TValue>({
                 .filter((option) => internalSelected.has(option.value))
                 .map((option) => (
                   <Badge
-                    variant="secondary"
+                    variant={option.badgeClassName ? 'outline' : 'secondary'}
                     key={option.value}
-                    className="rounded-sm px-1 font-normal"
+                    className={cn('rounded-sm px-1 font-normal', option.badgeClassName)}
                   >
                     {option.label}
                   </Badge>
@@ -127,11 +129,27 @@ export function DataTableFacetedFilter<TData, TValue>({
   return (
     <Popover>
       <PopoverTrigger render={trigger} />
-      <PopoverContent className="w-50 p-0" align="start">
+      <PopoverContent
+        className="w-max min-w-[min(14rem,var(--available-width))] max-w-[min(34rem,var(--available-width),calc(100vw-2rem))] overflow-hidden p-0"
+        align="start"
+      >
         <Command>
           <CommandInput placeholder={title} />
-          <CommandList>
-            <CommandEmpty>{t('noOptions')}</CommandEmpty>
+          <CommandList className="max-h-[min(60vh,var(--available-height))] overflow-y-auto">
+            <CommandEmpty>
+              {isLoading ? (
+                <span className="text-muted-foreground flex items-center justify-center gap-2 py-2">
+                  <HugeiconsIcon
+                    icon={RefreshIcon}
+                    className="size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                  {t('loading')}
+                </span>
+              ) : (
+                t('noOptions')
+              )}
+            </CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
                 const isSelected = internalSelected.has(option.value);
@@ -159,14 +177,44 @@ export function DataTableFacetedFilter<TData, TValue>({
                             <HugeiconsIcon icon={CheckIcon} className="size-3" aria-hidden="true" />
                           ))}
                       </span>
-                      {option.icon && (
+                      {option.imageUrl ? (
+                        <ResolvedLogo
+                          src={option.imageUrl}
+                          fallbackSrcs={[
+                            option.fallbackImageUrl,
+                            ...(option.fallbackImageUrls ?? []),
+                          ]}
+                          alt=""
+                          className={cn('size-6 rounded-sm', option.imageClassName)}
+                          fit={option.imageFit}
+                          fallback={
+                            <HugeiconsIcon
+                              icon={option.icon}
+                              className={cn('text-muted-foreground size-3.5', option.iconClassName)}
+                              aria-hidden="true"
+                            />
+                          }
+                        />
+                      ) : (
                         <HugeiconsIcon
                           icon={option.icon}
-                          className="text-muted-foreground size-4"
+                          className={cn('text-muted-foreground size-4', option.iconClassName)}
                           aria-hidden="true"
                         />
                       )}
-                      <span>{option.label}</span>
+                      {option.badgeClassName ? (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'min-w-0 flex-1 truncate rounded-sm px-1 font-normal',
+                            option.badgeClassName,
+                          )}
+                        >
+                          {option.label}
+                        </Badge>
+                      ) : (
+                        <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                      )}
                       {facets?.get(option.value) != null && (
                         <span className="text-muted-foreground ml-auto flex size-4 items-center justify-center font-mono text-xs">
                           {facets.get(option.value)}
@@ -177,6 +225,16 @@ export function DataTableFacetedFilter<TData, TValue>({
                 );
               })}
             </CommandGroup>
+            {isLoading && options.length > 0 && (
+              <div className="text-muted-foreground flex items-center justify-center gap-2 border-t px-3 py-2 text-xs">
+                <HugeiconsIcon
+                  icon={RefreshIcon}
+                  className="size-3.5 animate-spin"
+                  aria-hidden="true"
+                />
+                {t('loading')}
+              </div>
+            )}
             {internalSelected.size > 0 && (
               <>
                 <CommandSeparator />

@@ -31,7 +31,7 @@
  *    avec `id`.
  *
  * ⚠️ **`delete()` = hard DELETE** — peut échouer sur FK
- *    `ON DELETE NO ACTION` (`organizations.tax_authority_id`,
+ *    `ON DELETE NO ACTION` (`organization_authorities.authority_id`,
  *    `tax_centres.authority_id`, `tax_rule_sets.authority_id`). Le
  *    filtre global traduit SQLSTATE 23503 en **409 Conflict**. Pas de
  *    soft-disable (pas de `is_enabled`) — DELETE ou masquer côté UI.
@@ -44,7 +44,8 @@
  *
  * Ressources DB touchées : `tax_authorities`.
  *
- * Migrations d'origine : `0004_reference_data`, `0011_row_level_security`
+ * Migrations d'origine : `0004_reference_data`, `0011_row_level_security`,
+ * `0057_organization_authorites`
  */
 
 import { Injectable } from '@nestjs/common';
@@ -377,7 +378,7 @@ export class TaxAuthoritiesRepository extends SqlRepository {
    * Supprime définitivement une administration fiscale (hard DELETE).
    *
    * ⚠️ **FK bloquante** : si l'administration est référencée par une
-   *    organisation (`organizations.tax_authority_id`), un centre
+   *    rattachement d'organisation (`organization_authorities.authority_id`), un centre
    *    fiscal (`tax_centres.authority_id`) ou un jeu de règles
    *    (`tax_rule_sets.authority_id`), le DELETE échoue avec SQLSTATE
    *    23503 → **409 Conflict** via le filtre global. Pas de

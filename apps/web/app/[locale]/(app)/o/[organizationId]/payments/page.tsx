@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { ModuleIndex } from '@/components/layout/module-index';
 import { DemoPaymentsPage } from '@/components/payments/demo-payments';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 import { orgPaths } from '@/lib/constants/routes';
 
 export default async function PaymentsPage({
@@ -14,7 +14,7 @@ export default async function PaymentsPage({
   const org = orgPaths(organizationId);
   const t = await getTranslations('navigation.sidebar');
 
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoPaymentsPage />;
   }
 

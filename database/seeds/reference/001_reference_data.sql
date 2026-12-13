@@ -622,6 +622,177 @@ SELECT code, name, kind, is_enabled, is_sandbox
 FROM payment_providers
 ORDER BY code;
 
+
+-- ============================================================================
+-- SEED — VALIDATEURS FISCAUX NATIONAUX
+-- 2 validateurs par pays CEMAC (CM, CG, GA, TD, CF, GQ) = 12 utilisateurs
+-- Chacun lié au rôle `rules_validator` avec `tax_scope_country_code` défini.
+-- Idempotent : réexécutable sans créer de doublon.
+-- ============================================================================
+
+SET LOCAL search_path = public, extensions;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 1. CRÉATION DES 12 UTILISATEURS VALIDATEURS
+-- ════════════════════════════════════════════════════════════════════════════
+-- ⚠️ Password hash réutilisé depuis `rules@guc.cm` (même politique).
+--    ⚠️ Changer les mots de passe après le seed via l'endpoint admin
+--       `/v1/platform/users/:id/reset-password` (ou flow forgot-password).
+
+INSERT INTO public.users (
+  id, full_name, email, email_verified_at,
+  phone_e164, phone_verified_at, password_hash,
+  status, locale, failed_login_count, locked_until,
+  last_login_at, password_changed_at, anonymized_at,
+  created_at, updated_at, identity_provider, identity_subject
+) VALUES
+  -- ─── Cameroun ────────────────────────────────────────────────────────
+  ('c1c1c1c1-1111-4111-8111-000000000001',
+   'Validateur Fiscal Cameroun 1', 'validator-cm-1@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+  ('c1c1c1c1-1111-4111-8111-000000000002',
+   'Validateur Fiscal Cameroun 2', 'validator-cm-2@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+
+  -- ─── Congo ───────────────────────────────────────────────────────────
+  ('c2c2c2c2-2222-4222-8222-000000000001',
+   'Validateur Fiscal Congo 1', 'validator-cg-1@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+  ('c2c2c2c2-2222-4222-8222-000000000002',
+   'Validateur Fiscal Congo 2', 'validator-cg-2@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+
+  -- ─── Gabon ───────────────────────────────────────────────────────────
+  ('c3c3c3c3-3333-4333-8333-000000000001',
+   'Validateur Fiscal Gabon 1', 'validator-ga-1@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+  ('c3c3c3c3-3333-4333-8333-000000000002',
+   'Validateur Fiscal Gabon 2', 'validator-ga-2@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+
+  -- ─── Tchad ───────────────────────────────────────────────────────────
+  ('c4c4c4c4-4444-4444-8444-000000000001',
+   'Validateur Fiscal Tchad 1', 'validator-td-1@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+  ('c4c4c4c4-4444-4444-8444-000000000002',
+   'Validateur Fiscal Tchad 2', 'validator-td-2@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+
+  -- ─── République Centrafricaine ───────────────────────────────────────
+  ('c5c5c5c5-5555-4555-8555-000000000001',
+   'Validateur Fiscal RCA 1', 'validator-cf-1@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+  ('c5c5c5c5-5555-4555-8555-000000000002',
+   'Validateur Fiscal RCA 2', 'validator-cf-2@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'fr', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+
+  -- ─── Guinée Équatoriale ──────────────────────────────────────────────
+  ('c6c6c6c6-6666-4666-8666-000000000001',
+   'Validateur Fiscal GQ 1', 'validator-gq-1@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'es', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL),
+  ('c6c6c6c6-6666-4666-8666-000000000002',
+   'Validateur Fiscal GQ 2', 'validator-gq-2@guc.cm', now(),
+   NULL, NULL,
+   '$argon2id$v=19$m=19456,t=2,p=1$wSAeJlVZ1s7Yp1Mgr7uPFg$OuUDbH+Tbza06V6ltWh8PaFk226sx6laJq0fvcLMitQ',
+   'active', 'es', 0, NULL, NULL, NULL, NULL, now(), now(), NULL, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 2. ASSIGNATION DU RÔLE `rules_validator` AVEC SCOPE PAYS
+-- ════════════════════════════════════════════════════════════════════════════
+-- ⚠️ Le trigger `validate_platform_tax_scope_assignment` vérifie :
+--    - le rôle a bien `platform.validate_rules` ;
+--    - le pays cible est `is_enabled = true`.
+--    Les deux conditions sont satisfaites (rules_validator + countries).
+
+INSERT INTO public.platform_role_assignments (
+  id, user_id, role_id, reason, granted_by, granted_at,
+  revoked_at, revoked_by, tax_scope_country_code
+)
+SELECT
+  gen_random_uuid(),
+  v.user_id,
+  (SELECT id FROM public.roles
+    WHERE code = 'rules_validator' AND organization_id IS NULL LIMIT 1),
+  'Validateur fiscal national — seed ' || v.country_code,
+  '5b2c651f-58ab-4083-9286-0d50a5323f01'::uuid,
+  now(),
+  NULL,
+  NULL,
+  v.country_code
+FROM (VALUES
+  ('c1c1c1c1-1111-4111-8111-000000000001'::uuid, 'CM'),
+  ('c1c1c1c1-1111-4111-8111-000000000002'::uuid, 'CM'),
+  ('c2c2c2c2-2222-4222-8222-000000000001'::uuid, 'CG'),
+  ('c2c2c2c2-2222-4222-8222-000000000002'::uuid, 'CG'),
+  ('c3c3c3c3-3333-4333-8333-000000000001'::uuid, 'GA'),
+  ('c3c3c3c3-3333-4333-8333-000000000002'::uuid, 'GA'),
+  ('c4c4c4c4-4444-4444-8444-000000000001'::uuid, 'TD'),
+  ('c4c4c4c4-4444-4444-8444-000000000002'::uuid, 'TD'),
+  ('c5c5c5c5-5555-4555-8555-000000000001'::uuid, 'CF'),
+  ('c5c5c5c5-5555-4555-8555-000000000002'::uuid, 'CF'),
+  ('c6c6c6c6-6666-4666-8666-000000000001'::uuid, 'GQ'),
+  ('c6c6c6c6-6666-4666-8666-000000000002'::uuid, 'GQ')
+) AS v(user_id, country_code)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.platform_role_assignments pra
+  WHERE pra.user_id = v.user_id
+    AND pra.role_id = (SELECT id FROM public.roles
+                        WHERE code = 'rules_validator' AND organization_id IS NULL LIMIT 1)
+    AND pra.revoked_at IS NULL
+);
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 3. VÉRIFICATION
+-- ════════════════════════════════════════════════════════════════════════════
+
+-- 3.1 Les 12 validateurs avec leur scope pays
+SELECT
+  pra.tax_scope_country_code AS country,
+  u.email,
+  u.full_name,
+  r.code                    AS role,
+  pra.granted_at
+FROM public.platform_role_assignments pra
+JOIN public.users u ON u.id = pra.user_id
+JOIN public.roles r ON r.id = pra.role_id
+WHERE pra.revoked_at IS NULL
+  AND r.code = 'rules_validator'
+ORDER BY pra.tax_scope_country_code NULLS LAST, u.email;
+
+-- 3.2 Comptage par pays (doit retourner 6 lignes × count = 2)
+SELECT
+  tax_scope_country_code,
+  COUNT(*) AS validators
+FROM public.platform_role_assignments
+WHERE revoked_at IS NULL
+  AND tax_scope_country_code IS NOT NULL
+GROUP BY tax_scope_country_code
+ORDER BY tax_scope_country_code;
+
+
 -- ─────────────────────────────────────────────────────────────────────────
 -- 8. CONFIGURATION VAULT DES CONNEXIONS DE PROVIDERS
 -- ─────────────────────────────────────────────────────────────────────────

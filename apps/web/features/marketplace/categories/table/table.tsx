@@ -7,13 +7,13 @@
  * `useGlobalCategories` ou `useCategories` et passe `data` + `query`
  * + `nextCursor` + `onQueryChange`.
  *
- * **Filtres disponibles** : `isActive` (facette), `search` (debounce
- * 350ms sur `name` + `code`). Trieur local TanStack uniquement (pas de
- * tri serveur — le contrat OpenAPI n'expose pas de tri).
+ * **Filtres disponibles** : `isActive`, `parentId` (facettes distantes),
+ * `search` (debounce 350ms sur `name` + `code`). Les options de parent sont
+ * présentées avec leur chemin hiérarchique; le tri reste local à la page.
  */
 
 import * as React from 'react';
-import { CancelCircleIcon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
+import { CancelCircleIcon, CheckmarkCircle02Icon, StructureIcon } from '@hugeicons/core-free-icons';
 import { useTranslations } from 'next-intl';
 
 import { DataTable } from '@/components/tables/data-table';
@@ -50,6 +50,7 @@ export function CategoriesTable(props: CategoriesTableProps): React.JSX.Element 
     skeletonRows = 8,
     parentLookup,
     detailHref,
+    parentOptions = [],
   } = props;
 
   const t = useTranslations('marketplace.categories.table');
@@ -85,8 +86,8 @@ export function CategoriesTable(props: CategoriesTableProps): React.JSX.Element 
   }, [emitQueryChange, query.search, searchValue]);
 
   // ── Facettes ─────────────────────────────────────────────────────
-  const facetedFilters = React.useMemo<FacetedFilterConfig[]>(
-    () => [
+  const facetedFilters = React.useMemo<FacetedFilterConfig[]>(() => {
+    const filters: FacetedFilterConfig[] = [
       {
         columnId: 'isActive',
         title: t('filters.isActive'),
@@ -104,22 +105,45 @@ export function CategoriesTable(props: CategoriesTableProps): React.JSX.Element 
           },
         ],
       },
-    ],
-    [t],
-  );
+      {
+        columnId: 'parentId',
+        title: t('filters.parent'),
+        singleSelect: true,
+        options: [
+          {
+            value: ROOT_PARENT_FILTER,
+            label: t('values.root'),
+            icon: StructureIcon,
+          },
+          ...parentOptions.map((option) => ({
+            value: option.id,
+            label: option.label,
+            icon: StructureIcon,
+          })),
+        ],
+      },
+    ];
+    return filters;
+  }, [parentOptions, t]);
 
   const externalFilters = React.useMemo<Record<string, string[]>>(
     () => ({
       isActive: query.isActive === undefined ? [] : [query.isActive],
+      parentId:
+        query.parentId === undefined
+          ? []
+          : [query.parentId === null ? ROOT_PARENT_FILTER : query.parentId],
     }),
-    [query.isActive],
+    [query.isActive, query.parentId],
   );
 
   const handleFiltersChange = React.useCallback(
     (filters: Record<string, string[]>) => {
       const selected = filters.isActive?.[0];
+      const selectedParent = filters.parentId?.[0];
       emitQueryChange({
         isActive: parseOptionalStatusFilter(selected),
+        parentId: selectedParent === ROOT_PARENT_FILTER ? null : selectedParent || undefined,
       });
     },
     [emitQueryChange],
@@ -221,11 +245,18 @@ interface CursorState {
 }
 
 function getFilterKey(query: CategoriesListQuery): string {
-  return JSON.stringify([query.search ?? '', query.isActive ?? null, query.limit ?? 50]);
+  return JSON.stringify([
+    query.search ?? '',
+    query.isActive ?? null,
+    query.parentId === undefined ? '__all__' : (query.parentId ?? ROOT_PARENT_FILTER),
+    query.limit ?? 50,
+  ]);
 }
 
-function parseOptionalStatusFilter(value: string | undefined): string | undefined {
+function parseOptionalStatusFilter(value: string | undefined): 'true' | 'false' | undefined {
   if (value === 'true') return 'true';
   if (value === 'false') return 'false';
   return undefined;
 }
+
+const ROOT_PARENT_FILTER = '__root_categories__';

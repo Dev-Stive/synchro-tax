@@ -19,7 +19,7 @@
  *   - `@/components/layout/page-container`
  *   - `@/components/layout/page-header`
  *   - `@/features/reference/hooks` (`useTaxAuthorities`)
- *   - `@/features/reference/tax-authorities/table/table`
+ *   - `@/features/reference/tax-authorities/list`
  *   - `@/features/reference/tax-authorities/table/types`
  *
  * Utilisé par :
@@ -35,7 +35,7 @@
  */
 
 import * as React from 'react';
-import { File02Icon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, File02Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -47,7 +47,11 @@ import { Spinner } from '@/components/common/loading';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
 import { useEnabledCountries, useTaxAuthorities } from '@/features/reference/hooks';
-import { TaxAuthoritiesTable } from '@/features/reference/tax-authorities/table/table';
+import {
+  TaxAuthoritiesList,
+  TaxAuthoritiesViewToggle,
+  type TaxAuthoritiesView,
+} from '@/features/reference/tax-authorities/list';
 import type { TaxAuthoritiesTableQuery } from '@/features/reference/tax-authorities/table/types';
 import { useDeleteTaxAuthority, useUpdateTaxAuthority } from '@/features/reference/hooks';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
@@ -55,7 +59,7 @@ import { useRouter } from '@/i18n/navigation';
 import { adminPaths, setOverlayTarget } from '@/lib/constants/routes';
 import type { TaxAuthorityRow } from '@/features/reference/tax-authorities/table/types';
 import type { UpdateTaxAuthorityRequest } from '@workspace/contracts';
-import { PageLoading } from '@/components/layout/page-loading';
+import { LoadingState } from '@/components/layout/loading-state';
 
 /**
  * Liste interactive paginée avec recherche et filtres servis par l’API.
@@ -66,6 +70,8 @@ import { PageLoading } from '@/components/layout/page-loading';
 export default function TaxAuthoritiesListPage(): React.JSX.Element {
   const t = useTranslations('admin.reference.taxAuthorities');
   const [query, setQuery] = React.useState<TaxAuthoritiesTableQuery>({ limit: 50 });
+  const [view, setView] = React.useState<TaxAuthoritiesView>('cards');
+  const [searchValue, setSearchValue] = React.useState(query.q ?? '');
   const list = useTaxAuthorities(query, { placeholderData: keepPreviousData });
   const countries = useEnabledCountries();
   const updateAuthority = useUpdateTaxAuthority();
@@ -74,6 +80,18 @@ export default function TaxAuthoritiesListPage(): React.JSX.Element {
   const [deletingAuthority, setDeletingAuthority] = React.useState<TaxAuthorityRow | null>(null);
   const rows = list.data?.items ?? [];
   const isRefreshing = list.isFetching || countries.isFetching;
+
+  const handleViewChange = React.useCallback(
+    (nextView: TaxAuthoritiesView) => {
+      setView(nextView);
+      setQuery((current) => ({
+        ...current,
+        q: searchValue.trim() || undefined,
+        cursor: undefined,
+      }));
+    },
+    [searchValue],
+  );
 
   const openTaxAuthority = React.useCallback(
     (authority: TaxAuthorityRow) =>
@@ -105,7 +123,7 @@ export default function TaxAuthoritiesListPage(): React.JSX.Element {
   );
 
   if (list.isPending && !list.data && !countries.isError) {
-    return <PageLoading label={t('page.loading')} />;
+    return <LoadingState variant="centered" label={t('page.loading')} />;
   }
 
   return (
@@ -143,11 +161,12 @@ export default function TaxAuthoritiesListPage(): React.JSX.Element {
             : []),
         ]}
         actions={
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <TaxAuthoritiesViewToggle view={view} onChange={handleViewChange} />
             <Button
               type="button"
               variant="outline"
-              className="h-10 w-full rounded-lg sm:w-auto"
+              className="h-10 w-full gap-2 rounded-lg sm:w-auto"
               onClick={() => void Promise.all([list.refetch(), countries.refetch()])}
               disabled={isRefreshing}
             >
@@ -157,6 +176,14 @@ export default function TaxAuthoritiesListPage(): React.JSX.Element {
                 <HugeiconsIcon icon={RefreshIcon} className="size-4" aria-hidden="true" />
               )}
               {isRefreshing ? t('actions.refreshing') : t('actions.refresh')}
+            </Button>
+            <Button
+              type="button"
+              className="h-10 gap-2"
+              onClick={() => setOverlayTarget({ mode: 'create' })}
+            >
+              <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+              {t('actions.create')}
             </Button>
           </div>
         }
@@ -182,15 +209,17 @@ export default function TaxAuthoritiesListPage(): React.JSX.Element {
       )}
 
       {!list.isError && !countries.isError && (
-        <TaxAuthoritiesTable
+        <TaxAuthoritiesList
           data={rows}
           query={query}
+          view={view}
+          searchValue={searchValue}
+          onSearchChange={setSearchValue}
           nextCursor={list.data?.nextCursor ?? null}
           isLoading={list.isFetching || countries.isPending}
           onQueryChange={setQuery}
           onUpdateTaxAuthority={handleUpdate}
           onRowClick={openTaxAuthority}
-          onCreateClick={() => setOverlayTarget({ mode: 'create' })}
           actions={{
             onViewDetails: openTaxAuthority,
             onViewCentres: openTaxAuthorityCentres,

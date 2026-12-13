@@ -29,7 +29,8 @@
  *
  * **Faceted filters** :
  *   - `kind` — 5 options statiques (`IDENTIFIER_SCHEME_KINDS`).
- *   - `countryCode` — dynamique via `useEnabledCountries()`.
+ *   - `countryCode` — pays localisés avec leurs logos; le pays déjà
+ *     sélectionné est aussi résolu s’il n’est plus activé.
  *   - `isEnabled` — 2 options (`true` / `false`).
  *
  * ⚠️ **`filterKey` — stabilité structurelle** — sérialisation dans un
@@ -77,13 +78,16 @@ import {
 } from '@hugeicons/core-free-icons';
 import { useLocale, useTranslations } from 'next-intl';
 
+import { ErrorState } from '@/components/common/error-state';
 import { DataTable } from '@/components/tables/data-table';
 import type { CursorState, FacetedFilterConfig } from '@/components/tables/types';
-import { useEnabledCountries } from '@/features/reference/hooks';
+import { useCountry, useEnabledCountries } from '@/features/reference/hooks';
+import { getLocalizedCountryName } from '@/lib/utils/country';
 
 import { useIdentifierSchemeColumns } from './columns';
 import {
   IDENTIFIER_SCHEME_KINDS,
+  type IdentifierSchemeKind,
   type IdentifierSchemesTableProps,
   type IdentifierSchemesTableQuery,
 } from './types';
@@ -144,7 +148,6 @@ export function IdentifierSchemesTable(props: IdentifierSchemesTableProps): Reac
     onQueryChange,
     showCountryFilter = true,
     actions,
-    onCreateClick,
     onRowClick,
     onUpdateIdentifierScheme,
     columnConfig,
@@ -218,23 +221,53 @@ export function IdentifierSchemesTable(props: IdentifierSchemesTableProps): Reac
 
   // ── Filtres facettés ──────────────────────────────────────────────
   const countries = useEnabledCountries();
-  const countryOptions = React.useMemo(
-    () =>
-      (countries.data ?? []).map((country) => ({
-        value: country.code,
-        label: locale.startsWith('fr') ? country.nameFr : country.nameEn,
-        icon: Flag02Icon,
-      })),
-    [countries.data, locale],
-  );
+  const selectedCountryQuery = useCountry(query.countryCode ?? '', {
+    enabled:
+      showCountryFilter &&
+      Boolean(query.countryCode) &&
+      !countries.isPending &&
+      !(countries.data ?? []).some((country) => country.code === query.countryCode),
+  });
+  const countryOptions = React.useMemo(() => {
+    const availableCountries = countries.data ?? [];
+    const selectedCountry = selectedCountryQuery.data;
+    const countriesWithSelection =
+      selectedCountry && !availableCountries.some(({ code }) => code === selectedCountry.code)
+        ? [...availableCountries, selectedCountry]
+        : availableCountries;
+
+    return countriesWithSelection.map((country) => ({
+      value: country.code,
+      label: getLocalizedCountryName(
+        country.code,
+        locale,
+        locale.startsWith('fr') ? country.nameFr : country.nameEn,
+      ),
+      icon: Flag02Icon,
+      imageUrl: country.logoUrl ?? undefined,
+      imageClassName: 'rounded-full',
+      imageFit: 'cover' as const,
+    }));
+  }, [countries.data, locale, selectedCountryQuery.data]);
+  const countryFilterError = countries.error ?? selectedCountryQuery.error;
+  const countriesFailed = countries.isError;
+  const refetchCountries = countries.refetch;
+  const refetchSelectedCountry = selectedCountryQuery.refetch;
+  const retryCountryOptions = React.useCallback(() => {
+    if (countriesFailed) {
+      void refetchCountries();
+    } else {
+      void refetchSelectedCountry();
+    }
+  }, [countriesFailed, refetchCountries, refetchSelectedCountry]);
 
   const externalFilters = React.useMemo<Record<string, string[]>>(
     () => ({
       kind: query.kind ? [query.kind] : [],
-      countryCode: query.countryCode ? [query.countryCode] : [],
+      countryCode: showCountryFilter && query.countryCode ? [query.countryCode] : [],
       isEnabled: query.isEnabled !== undefined ? [String(query.isEnabled)] : [],
     }),
-    [query.kind, query.countryCode, query.isEnabled],
+    [query.kind, query.countryCode, query.isEnabled, showCountryFilter],
   );
 
   const facetedFilters = React.useMemo<FacetedFilterConfig[]>(() => {
@@ -250,12 +283,13 @@ export function IdentifierSchemesTable(props: IdentifierSchemesTableProps): Reac
         })),
       },
     ];
-    if (showCountryFilter && countryOptions.length > 0) {
+    if (showCountryFilter) {
       filters.push({
         columnId: 'countryCode',
         title: t('filters.country'),
         singleSelect: true,
         options: countryOptions,
+        isLoading: countries.isFetching || selectedCountryQuery.isFetching,
       });
     }
     filters.push({
@@ -268,29 +302,42 @@ export function IdentifierSchemesTable(props: IdentifierSchemesTableProps): Reac
       ],
     });
     return filters;
-  }, [t, countryOptions, showCountryFilter]);
+  }, [t, countryOptions, showCountryFilter, countries.isFetching, selectedCountryQuery.isFetching]);
 
   // ── Handlers ──────────────────────────────────────────────────────
   const handleFiltersChange = React.useCallback(
     (filters: Record<string, string[]>) => {
-      emitQueryChange({
-        kind: filters.kind?.[0] as IdentifierSchemesTableQuery['kind'] | undefined,
-        countryCode: filters.countryCode?.[0],
-        isEnabled: filters.isEnabled?.[0] as IdentifierSchemesTableQuery['isEnabled'] | undefined,
-      });
+      const selectedCountry = filters.countryCode?.[0];
+      const nextFilters: Partial<IdentifierSchemesTableQuery> = {
+        kind: isIdentifierSchemeKind(filters.kind?.[0]) ? filters.kind[0] : undefined,
+        isEnabled: isIdentifierSchemeEnabled(filters.isEnabled?.[0])
+          ? filters.isEnabled[0]
+          : undefined,
+      };
+
+      if (showCountryFilter) {
+        nextFilters.countryCode =
+          selectedCountry === queryRef.current.countryCode ||
+          countryOptions.some((country) => country.value === selectedCountry)
+            ? selectedCountry
+            : undefined;
+      }
+
+      emitQueryChange(nextFilters);
     },
-    [emitQueryChange],
+    [countryOptions, emitQueryChange, showCountryFilter],
   );
 
   const handleResetFilters = React.useCallback(() => {
     setSearchValue('');
-    emitQueryChange({
+    const reset: Partial<IdentifierSchemesTableQuery> = {
       q: undefined,
       kind: undefined,
-      countryCode: undefined,
       isEnabled: undefined,
-    });
-  }, [emitQueryChange]);
+    };
+    if (showCountryFilter) reset.countryCode = undefined;
+    emitQueryChange(reset);
+  }, [emitQueryChange, showCountryFilter]);
 
   /**
    * Pagination keyset — N'utilise PAS `emitQueryChange` (pas de
@@ -346,48 +393,68 @@ export function IdentifierSchemesTable(props: IdentifierSchemesTableProps): Reac
 
   // ── Rendu ─────────────────────────────────────────────────────────
   return (
-    <DataTable
-      columns={columns}
-      data={data}
-      className={className}
-      emptyTitle={emptyTitle}
-      emptyDescription={emptyDescription}
-      emptyMessage={emptyMessage}
-      emptyIcon={IdIcon}
-      createButtonText={onCreateClick ? t('actions.create') : undefined}
-      onCreateNew={onCreateClick}
-      onAddClick={onCreateClick}
-      addButtonText={onCreateClick ? t('actions.create') : undefined}
-      enableRowSelection={false}
-      enablePagination
-      manualPagination
-      paginationMode="cursor"
-      pageSizeOptions={pageLimitOptions}
-      pageIndex={activeCursorState.pageIndex}
-      pageSize={currentLimit}
-      hasNextPage={Boolean(nextCursor)}
-      paginationLoading={isTableBusy}
-      pageSizeLabel={t('pagination.limit')}
-      pageLabel={t('pagination.page', {
-        current: activeCursorState.pageIndex + 1,
-      })}
-      onPageChange={handlePageChange}
-      onPageSizeChange={(limit) => emitQueryChange({ limit })}
-      isLoading={isTableBusy}
-      skeletonRows={skeletonRows}
-      facetedFilters={facetedFilters}
-      searchColumn="label"
-      searchPlaceholder={t('table.searchPlaceholder')}
-      searchValue={searchValue}
-      onSearchChange={setSearchValue}
-      disableLocalSearch
-      externalFilters={externalFilters}
-      onFiltersChange={handleFiltersChange}
-      disableLocalFilters
-      onResetFilters={handleResetFilters}
-      onRowClick={onRowClick}
-    />
+    <div className="min-w-0">
+      {showCountryFilter && countryFilterError ? (
+        <ErrorState
+          error={countryFilterError}
+          title={t('filters.country')}
+          onRetry={retryCountryOptions}
+          isPending={countries.isFetching || selectedCountryQuery.isFetching}
+          variant="inline"
+          className="mb-3"
+        />
+      ) : null}
+      <DataTable
+        columns={columns}
+        data={data}
+        className={className}
+        emptyTitle={emptyTitle}
+        emptyDescription={emptyDescription}
+        emptyMessage={emptyMessage}
+        emptyIcon={IdIcon}
+        enableRowSelection={false}
+        enablePagination
+        manualPagination
+        paginationMode="cursor"
+        pageSizeOptions={pageLimitOptions}
+        pageIndex={activeCursorState.pageIndex}
+        pageSize={currentLimit}
+        hasNextPage={Boolean(nextCursor)}
+        paginationLoading={isTableBusy}
+        pageSizeLabel={t('pagination.limit')}
+        pageLabel={t('pagination.page', {
+          current: activeCursorState.pageIndex + 1,
+        })}
+        onPageChange={handlePageChange}
+        onPageSizeChange={(limit) => emitQueryChange({ limit })}
+        isLoading={isTableBusy}
+        skeletonRows={skeletonRows}
+        facetedFilters={facetedFilters}
+        searchColumn="label"
+        searchPlaceholder={t('table.searchPlaceholder')}
+        searchValue={searchValue}
+        onSearchChange={setSearchValue}
+        disableLocalSearch
+        externalFilters={externalFilters}
+        onFiltersChange={handleFiltersChange}
+        disableLocalFilters
+        onResetFilters={handleResetFilters}
+        onRowClick={onRowClick}
+      />
+    </div>
   );
 }
 
 IdentifierSchemesTable.displayName = 'IdentifierSchemesTable';
+
+/** Valide une valeur reçue de la facette `kind` avant l’appel API. */
+function isIdentifierSchemeKind(value: string | undefined): value is IdentifierSchemeKind {
+  return value !== undefined && IDENTIFIER_SCHEME_KINDS.some((kind) => kind === value);
+}
+
+/** Valide les deux valeurs textuelles exposées par la facette d’activation. */
+function isIdentifierSchemeEnabled(
+  value: string | undefined,
+): value is NonNullable<IdentifierSchemesTableQuery['isEnabled']> {
+  return value === 'true' || value === 'false';
+}

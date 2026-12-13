@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { DemoAccountingReports } from '@/components/accounting/demo-reports';
 import { ModuleIndex } from '@/components/layout/module-index';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 import { orgPaths } from '@/lib/constants/routes';
 
 export default async function ReportsPage({
@@ -11,7 +11,7 @@ export default async function ReportsPage({
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoAccountingReports organizationId={organizationId} />;
   }
 

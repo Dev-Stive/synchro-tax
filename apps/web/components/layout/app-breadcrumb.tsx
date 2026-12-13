@@ -38,7 +38,7 @@
 'use client';
 
 import { Fragment } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 import {
   Breadcrumb,
@@ -52,6 +52,7 @@ import { Link, usePathname } from '@/i18n/navigation';
 import { usePlatformUser } from '@/features/auth/hooks/platform/use-users';
 import { usePlatformOrganization } from '@/features/organizations/hooks/use-platform';
 import { useCountry, useTaxAuthority, useTaxCentre } from '@/features/reference/hooks';
+import { getLocalizedCountryName } from '@/lib/utils/country';
 import {
   ADMIN_USER_SCOPED_RESOURCES,
   adminPaths,
@@ -132,6 +133,7 @@ function isAdminUserScopedResource(
  */
 export function AppBreadcrumb({ variant = 'default', className }: AppBreadcrumbProps) {
   const pathname = usePathname();
+  const locale = useLocale();
   const t = useTranslations('navigation');
   const tSession = useTranslations('auth.userAdministration.sessionDetail');
   const tUserSidebar = useTranslations('auth.userAdministration.sidebar');
@@ -148,14 +150,32 @@ export function AppBreadcrumb({ variant = 'default', className }: AppBreadcrumbP
     rawSegments[1] === 'reference' &&
     rawSegments[2] === 'countries' &&
     /^[A-Z]{2}$/i.test(rawSegments[3] ?? '');
-  const countryCode = isCountryDetailRoute ? (rawSegments[3]?.toUpperCase() ?? '') : '';
+  const isScopedTaxCountryRoute =
+    rawSegments[0] === 'admin' &&
+    ((rawSegments[1] === 'tax' && /^[A-Z]{2}$/i.test(rawSegments[2] ?? '')) ||
+      (/^[A-Z]{2}$/i.test(rawSegments[1] ?? '') && rawSegments[2] === 'tax'));
+  const isAdminCountryHomeRoute =
+    rawSegments[0] === 'admin' &&
+    /^[A-Z]{2}$/i.test(rawSegments[1] ?? '') &&
+    rawSegments.length === 2;
+  const countryCode = isCountryDetailRoute
+    ? (rawSegments[3]?.toUpperCase() ?? '')
+    : isScopedTaxCountryRoute
+      ? ((rawSegments[1] === 'tax'
+          ? rawSegments[2]?.toUpperCase()
+          : rawSegments[1]?.toUpperCase()) ?? '')
+      : isAdminCountryHomeRoute
+        ? (rawSegments[1]?.toUpperCase() ?? '')
+        : '';
   const isTaxAuthorityDetailRoute =
     rawSegments[0] === 'admin' &&
     rawSegments[1] === 'reference' &&
     rawSegments[2] === 'tax-authorities' &&
     rawSegments.length === 4 &&
     isOpaqueId(rawSegments[3]);
-  const countryQuery = useCountry(countryCode, { enabled: isCountryDetailRoute });
+  const countryQuery = useCountry(countryCode, {
+    enabled: isCountryDetailRoute || isScopedTaxCountryRoute || isAdminCountryHomeRoute,
+  });
   const isScopedTaxCentresRoute =
     rawSegments[0] === 'admin' &&
     rawSegments[1] === 'reference' &&
@@ -264,13 +284,19 @@ export function AppBreadcrumb({ variant = 'default', className }: AppBreadcrumbP
           const label =
             pathname === dashboardPaths.newOrganization && index === 1
               ? translateSegment('newOrganization', t)
-              : isCountryDetailRoute && segment.toUpperCase() === countryCode
-                ? (countryQuery.data?.nameFr ??
-                  (countryQuery.isPending
+              : (isCountryDetailRoute || isScopedTaxCountryRoute || isAdminCountryHomeRoute) &&
+                  segment.toUpperCase() === countryCode
+                ? countryQuery.data
+                  ? getLocalizedCountryName(
+                      countryCode,
+                      locale,
+                      locale.startsWith('fr') ? countryQuery.data.nameFr : countryQuery.data.nameEn,
+                    )
+                  : countryQuery.isPending
                     ? tCountries('detail.loadingName')
                     : countryQuery.isError
                       ? tCountries('detail.loadError')
-                      : tCountries('detail.notFound')))
+                      : tCountries('detail.notFound')
                 : segment === 'reference'
                   ? t('sidebar.reference')
                   : segment === 'access'

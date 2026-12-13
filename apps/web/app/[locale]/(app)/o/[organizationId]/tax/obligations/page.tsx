@@ -3,7 +3,7 @@
  *
  * Dépend de :
  *   - apps/web/features/tax/organization-obligations/columns.tsx
- *   - apps/web/features/tax/organization-obligations/api.ts
+ *   - apps/web/features/tax/api/index.ts
  *
  * Ressources DB touchées : organization_obligations
  *
@@ -18,7 +18,7 @@
  * Migrations d'origine : 0007_tax_declarations
  */
 import { DemoObligationsPage } from '@/components/tax/demo-obligations';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function ListPage({
   params,
@@ -32,7 +32,7 @@ export default async function ListPage({
   }>;
 }) {
   const [{ organizationId }, query] = await Promise.all([params, searchParams]);
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return (
       <DemoObligationsPage
         organizationId={organizationId}

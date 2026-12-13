@@ -25,10 +25,11 @@
  *
  * **Architecture Server + Client** :
  *   - Ce fichier = shell Server (html, body, locale detection) ;
- *   - `GlobalNotFoundContent` (Client) = design XL + motion + 2 CTAs.
+ *   - `GlobalNotFoundContent` (Client) = illustration + motion + actions.
  *
  * Dépend de :
  *   - `next/headers` (`headers`)
+ *   - `@/lib/auth/session` (`getAuthenticatedHomePath`)
  *   - `@/components/layout/global-not-found-content`
  *   - `@workspace/ui/globals.css`
  *
@@ -40,6 +41,7 @@ import '@workspace/ui/globals.css';
 import { headers } from 'next/headers';
 
 import { GlobalNotFoundContent } from '@/components/layout/global-not-found-content';
+import { getAuthenticatedHomePath } from '@/lib/auth/session';
 
 export const metadata = {
   title: 'Page introuvable — GUC',
@@ -58,10 +60,13 @@ async function detectLocale(): Promise<'fr' | 'en'> {
 
 export default async function GlobalNotFound() {
   const lang = await detectLocale();
+  const authenticatedHomePath = await getAuthenticatedHomePath(lang);
+  const homeHref = authenticatedHomePath ? `/${lang}${authenticatedHomePath}` : `/${lang}`;
+
   return (
     <html lang={lang} dir="ltr">
       <body className="antialiased">
-        <GlobalNotFoundContent lang={lang} />
+        <GlobalNotFoundContent lang={lang} homeHref={homeHref} />
       </body>
     </html>
   );

@@ -98,7 +98,7 @@ import { MfaFactorsService } from '../mfa-factors/mfa-factors.service';
 import { MfaRecoveryCodesService } from '../mfa-recovery-codes/mfa-recovery-codes.service';
 import type { SessionResponseDto } from '../sessions/sessions.dto';
 import { SessionsService } from '../sessions/sessions.service';
-import { UsersRepository } from '../users/users.repository';
+import { UsersRepository, type UserRow } from '../users/users.repository';
 import { MfaChallengeTokenService } from '../../../auth/mfa-challenge-token.service';
 import { MfaChallengeRateLimiter } from '../../../auth/mfa-challenge-rate-limiter.service';
 import { AuthEmailService } from '../auth-email.service';
@@ -265,19 +265,24 @@ export class MfaChallengeUseCase {
     ]);
 
     const sessionCtx: TenantContext = { ...ctx, userId };
-    const device = await this.devices.ensureForLogin(
+    const devicePromise = this.devices.ensureForLogin(
       sessionCtx,
       userId,
       input.deviceId,
     );
+    const organizationPromise = organizationId
+      ? Promise.resolve(organizationId)
+      : this.sessions.findLatestOrganizationForClientDevice(
+          sessionCtx,
+          userId,
+          input.deviceId,
+        );
+    const [device, preferredOrganizationId] = await Promise.all([
+      devicePromise,
+      organizationPromise,
+    ]);
     const activeOrganizationId =
-      organizationId ??
-      (await this.sessions.findLatestOrganizationForDevice(
-        sessionCtx,
-        userId,
-        device.deviceId,
-      )) ??
-      null;
+      organizationId ?? preferredOrganizationId ?? null;
     const { token, session } = await this.sessions.createForUser(sessionCtx, {
       userId,
       ipAddress: input.ipAddress,
@@ -289,28 +294,15 @@ export class MfaChallengeUseCase {
     });
 
     // ── 8. Touch last_login ──────────────────────────────────────────
-    await this.users.touchLastLogin(ctx, userId);
+    void this.users.touchLastLogin(ctx, userId).catch((error: unknown) => {
+      this.logger.warn(
+        `Mise à jour last_login après MFA échouée (user=${userId}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
     if (device.isNew && user.email && user.emailVerifiedAt) {
-      try {
-        const activeSessions = await this.sessions.countActiveForUser(
-          sessionCtx,
-          userId,
-        );
-        await this.authEmail.sendNewDeviceNotification({
-          to: user.email,
-          locale: user.locale,
-          fullName: user.fullName,
-          ipAddress: input.ipAddress,
-          userAgent: input.userAgent,
-          activeSessions,
-        });
-      } catch (error) {
-        this.logger.error(
-          `Notification nouvel appareil échouée (user=${userId}): ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        );
-      }
+      void this.notifyNewDevice(sessionCtx, user, user.email, input);
     }
 
     this.logger.log(
@@ -324,6 +316,34 @@ export class MfaChallengeUseCase {
   // ══════════════════════════════════════════════════════════════════════
   // INTERNES
   // ══════════════════════════════════════════════════════════════════════
+
+  private async notifyNewDevice(
+    ctx: TenantContext,
+    user: UserRow,
+    email: string,
+    input: MfaChallengeUseCaseInput,
+  ): Promise<void> {
+    try {
+      const activeSessions = await this.sessions.countActiveForUser(
+        ctx,
+        user.id,
+      );
+      await this.authEmail.sendNewDeviceNotification({
+        to: email,
+        locale: user.locale,
+        fullName: user.fullName,
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+        activeSessions,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Notification nouvel appareil échouée (user=${user.id}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
 
   /**
    * Compare le fingerprint (IP + UA) entre l'étape 1 (payload du token)

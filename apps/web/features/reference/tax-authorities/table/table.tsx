@@ -25,7 +25,6 @@
  *   mutations       ──────── props ─────► actions + onUpdateTaxAuthority
  *                   ◄──── onQueryChange ──── filter/search/limit change
  *                   ◄──── onUpdateTaxAuthority ── inline save
- *                   ◄──── onCreateClick  ──── route création
  *                   ◄──── onRowClick     ──── route détail
  *   ```
  *
@@ -101,9 +100,10 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { DataTable } from '@/components/tables/data-table';
 import type { CursorState, FacetedFilterConfig } from '@/components/tables/types';
+import { ErrorState } from '@/components/common/error-state';
 import { getLocalizedCountryName } from '@/lib/utils/country';
 
-import { useEnabledCountries } from '@/features/reference/hooks';
+import { useCountry, useEnabledCountries } from '@/features/reference/hooks';
 
 import { useTaxAuthorityColumns } from './columns';
 import { TAX_AUTHORITY_KINDS } from './types';
@@ -158,10 +158,14 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
     query,
     nextCursor,
     isLoading = false,
+    pageIndex,
+    onPageChange,
+    onPageSizeChange,
+    searchValue: controlledSearchValue,
+    onSearchChange,
     onQueryChange,
     showCountryFilter = true,
     actions,
-    onCreateClick,
     onRowClick,
     onUpdateTaxAuthority,
     columnConfig,
@@ -176,7 +180,9 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
   const displayLocale = useLocale();
 
   // ── Recherche contrôlée localement, puis transmise au backend ─────
-  const [searchValue, setSearchValue] = React.useState(query.q ?? '');
+  const [internalSearchValue, setInternalSearchValue] = React.useState(query.q ?? '');
+  const searchValue = controlledSearchValue ?? internalSearchValue;
+  const handleSearchChange = onSearchChange ?? setInternalSearchValue;
 
   // ── Miroir de query pour callbacks stables et événements rapprochés ─
   const queryRef = React.useRef(query);
@@ -209,6 +215,7 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
         : { filterKey, pageIndex: 0, cursors: [undefined] },
     [cursorState, filterKey],
   );
+  const currentPageIndex = pageIndex ?? activeCursorState.pageIndex;
 
   // ── Émission de changements de query ──────────────────────────────
   const emitQueryChange = React.useCallback(
@@ -228,6 +235,7 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
 
   // ── Debounce de la recherche ──────────────────────────────────────
   React.useEffect(() => {
+    if (controlledSearchValue !== undefined || onSearchChange) return;
     const normalizedSearch = searchValue.trim();
     if (normalizedSearch === (query.q ?? '')) return;
     const timer = window.setTimeout(
@@ -235,7 +243,7 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
       SEARCH_DEBOUNCE_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [emitQueryChange, query.q, searchValue]);
+  }, [controlledSearchValue, emitQueryChange, onSearchChange, query.q, searchValue]);
 
   const externalFilters = React.useMemo<Record<string, string[]>>(
     () => ({
@@ -250,14 +258,19 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
     (targetPageIndex: number) => {
       if (
         targetPageIndex < 0 ||
-        targetPageIndex > activeCursorState.pageIndex + 1 ||
-        (targetPageIndex > activeCursorState.pageIndex && !nextCursor)
+        targetPageIndex > currentPageIndex + 1 ||
+        (targetPageIndex > currentPageIndex && !nextCursor)
       ) {
         return;
       }
 
+      if (onPageChange) {
+        onPageChange(targetPageIndex);
+        return;
+      }
+
       const cursors = [...activeCursorState.cursors];
-      if (targetPageIndex > activeCursorState.pageIndex && nextCursor) {
+      if (targetPageIndex > currentPageIndex && nextCursor) {
         cursors[targetPageIndex] = nextCursor;
       }
 
@@ -267,24 +280,50 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
       queryRef.current = nextQuery;
       onQueryChange(nextQuery);
     },
-    [activeCursorState, filterKey, nextCursor, onQueryChange],
+    [activeCursorState, currentPageIndex, filterKey, nextCursor, onPageChange, onQueryChange],
   );
 
   // ── Options pour le faceted filter pays ───────────────────────────
   const countries = useEnabledCountries();
-  const countryOptions = React.useMemo(
-    () =>
-      (countries.data ?? []).map((country) => ({
-        value: country.code,
-        label: getLocalizedCountryName(
-          country.code,
-          displayLocale,
-          displayLocale.startsWith('fr') ? country.nameFr : country.nameEn,
-        ),
-        icon: Flag02Icon,
-      })),
-    [countries.data, displayLocale],
-  );
+  const selectedCountryQuery = useCountry(query.countryCode ?? '', {
+    enabled:
+      showCountryFilter &&
+      Boolean(query.countryCode) &&
+      !countries.isPending &&
+      !(countries.data ?? []).some((country) => country.code === query.countryCode),
+  });
+  const countryOptions = React.useMemo(() => {
+    const availableCountries = countries.data ?? [];
+    const selectedCountry = selectedCountryQuery.data;
+    const countriesWithSelection =
+      selectedCountry && !availableCountries.some(({ code }) => code === selectedCountry.code)
+        ? [...availableCountries, selectedCountry]
+        : availableCountries;
+
+    return countriesWithSelection.map((country) => ({
+      value: country.code,
+      label: getLocalizedCountryName(
+        country.code,
+        displayLocale,
+        displayLocale.startsWith('fr') ? country.nameFr : country.nameEn,
+      ),
+      icon: Flag02Icon,
+      imageUrl: country.logoUrl ?? undefined,
+      imageClassName: 'rounded-full',
+      imageFit: 'cover' as const,
+    }));
+  }, [countries.data, displayLocale, selectedCountryQuery.data]);
+  const countryFilterError = countries.error ?? selectedCountryQuery.error;
+  const countriesFailed = countries.isError;
+  const refetchCountries = countries.refetch;
+  const refetchSelectedCountry = selectedCountryQuery.refetch;
+  const retryCountryOptions = React.useCallback(() => {
+    if (countriesFailed) {
+      void refetchCountries();
+    } else {
+      void refetchSelectedCountry();
+    }
+  }, [countriesFailed, refetchCountries, refetchSelectedCountry]);
 
   // ── Faceted filters ───────────────────────────────────────────────
   const facetedFilters: FacetedFilterConfig[] = React.useMemo(() => {
@@ -300,31 +339,47 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
         })),
       },
     ];
-    if (showCountryFilter && countryOptions.length > 0) {
+    if (showCountryFilter) {
       filters.push({
         columnId: 'countryCode',
         title: t('filters.country'),
         singleSelect: true,
         options: countryOptions,
+        isLoading: countries.isFetching || selectedCountryQuery.isFetching,
       });
     }
     return filters;
-  }, [t, countryOptions, showCountryFilter]);
+  }, [t, countryOptions, showCountryFilter, countries.isFetching, selectedCountryQuery.isFetching]);
 
   const handleFiltersChange = React.useCallback(
     (filters: Record<string, string[]>) => {
-      emitQueryChange({
-        kind: filters.kind?.[0],
-        countryCode: filters.countryCode?.[0],
-      });
+      const selectedCountry = filters.countryCode?.[0];
+      const nextFilters: Partial<TaxAuthoritiesTableQuery> = {
+        kind: TAX_AUTHORITY_KINDS.find((kind) => kind === filters.kind?.[0]),
+      };
+
+      if (showCountryFilter) {
+        nextFilters.countryCode =
+          selectedCountry === queryRef.current.countryCode ||
+          countryOptions.some((country) => country.value === selectedCountry)
+            ? selectedCountry
+            : undefined;
+      }
+
+      emitQueryChange(nextFilters);
     },
-    [emitQueryChange],
+    [countryOptions, emitQueryChange, showCountryFilter],
   );
 
   const handleResetFilters = React.useCallback(() => {
-    setSearchValue('');
-    emitQueryChange({ q: undefined, kind: undefined, countryCode: undefined });
-  }, [emitQueryChange]);
+    handleSearchChange('');
+    const reset: Partial<TaxAuthoritiesTableQuery> = {
+      q: undefined,
+      kind: undefined,
+    };
+    if (showCountryFilter) reset.countryCode = undefined;
+    emitQueryChange(reset);
+  }, [emitQueryChange, handleSearchChange, showCountryFilter]);
 
   // ── Colonnes ──────────────────────────────────────────────────────
   const columns = useTaxAuthorityColumns({
@@ -343,49 +398,60 @@ export function TaxAuthoritiesTable(props: TaxAuthoritiesTableProps): React.JSX.
 
   // ── Rendu ─────────────────────────────────────────────────────────
   return (
-    <DataTable
-      data={data}
-      columns={columns}
-      className={className}
-      emptyTitle={query.q ? t('table.emptySearchTitle') : (emptyTitle ?? t('table.emptyTitle'))}
-      emptyDescription={
-        query.q
-          ? t('table.emptySearchDescription')
-          : (emptyDescription ?? t('table.emptyDescription'))
-      }
-      emptyMessage={emptyMessage}
-      emptyIcon={BankIcon}
-      createButtonText={onCreateClick ? t('actions.create') : undefined}
-      onCreateNew={onCreateClick}
-      addButtonText={onCreateClick ? t('actions.create') : undefined}
-      onAddClick={onCreateClick}
-      enableRowSelection={false}
-      enablePagination
-      manualPagination
-      paginationMode="cursor"
-      pageSizeOptions={pageSizeOptions}
-      pageIndex={activeCursorState.pageIndex}
-      pageSize={currentLimit}
-      hasNextPage={Boolean(nextCursor)}
-      paginationLoading={isTableBusy}
-      pageSizeLabel={t('pagination.limit')}
-      pageLabel={t('pagination.page', { current: activeCursorState.pageIndex + 1 })}
-      onPageChange={handlePageChange}
-      onPageSizeChange={(limit) => emitQueryChange({ limit })}
-      isLoading={isTableBusy}
-      skeletonRows={skeletonRows}
-      facetedFilters={facetedFilters}
-      searchColumn="name"
-      searchPlaceholder={t('table.searchPlaceholder')}
-      searchValue={searchValue}
-      onSearchChange={setSearchValue}
-      disableLocalSearch
-      externalFilters={externalFilters}
-      onFiltersChange={handleFiltersChange}
-      disableLocalFilters
-      onResetFilters={handleResetFilters}
-      onRowClick={onRowClick}
-    />
+    <div className="min-w-0">
+      {showCountryFilter && countryFilterError ? (
+        <ErrorState
+          error={countryFilterError}
+          title={t('filters.country')}
+          onRetry={retryCountryOptions}
+          isPending={countries.isFetching || selectedCountryQuery.isFetching}
+          variant="inline"
+          className="mb-3"
+        />
+      ) : null}
+      <DataTable
+        data={data}
+        columns={columns}
+        className={className}
+        emptyTitle={query.q ? t('table.emptySearchTitle') : (emptyTitle ?? t('table.emptyTitle'))}
+        emptyDescription={
+          query.q
+            ? t('table.emptySearchDescription')
+            : (emptyDescription ?? t('table.emptyDescription'))
+        }
+        emptyMessage={emptyMessage}
+        emptyIcon={BankIcon}
+        enableRowSelection={false}
+        enablePagination
+        manualPagination
+        paginationMode="cursor"
+        pageSizeOptions={pageSizeOptions}
+        pageIndex={currentPageIndex}
+        pageSize={currentLimit}
+        hasNextPage={Boolean(nextCursor)}
+        paginationLoading={isTableBusy}
+        pageSizeLabel={t('pagination.limit')}
+        pageLabel={t('pagination.page', { current: currentPageIndex + 1 })}
+        onPageChange={handlePageChange}
+        onPageSizeChange={(limit) => {
+          if (onPageSizeChange) onPageSizeChange(limit);
+          else emitQueryChange({ limit });
+        }}
+        isLoading={isTableBusy}
+        skeletonRows={skeletonRows}
+        facetedFilters={facetedFilters}
+        searchColumn="name"
+        searchPlaceholder={t('table.searchPlaceholder')}
+        searchValue={searchValue}
+        onSearchChange={handleSearchChange}
+        disableLocalSearch
+        externalFilters={externalFilters}
+        onFiltersChange={handleFiltersChange}
+        disableLocalFilters
+        onResetFilters={handleResetFilters}
+        onRowClick={onRowClick}
+      />
+    </div>
   );
 }
 

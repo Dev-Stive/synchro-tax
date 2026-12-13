@@ -66,7 +66,7 @@
  *    - `PROFILE_COLUMNS` — colonnes modifiables via `update`
  *      (profil fiscal : legal_name, trade_name, sector, region, city,
  *      address, fiscal_year_start_month, require_declaration_review,
- *      tax_authority_id, tax_centre_id).
+ *      authority_id and centre_id in `organization_authorities`.
  *    - `BRANDING_COLUMNS` — colonnes modifiables via `updateBranding`
  *      (slug, logo_url, cover_url, website_url, contact_email,
  *      contact_phone, short_description, long_description,
@@ -192,6 +192,9 @@ import type {
   UpdateOrganizationDto,
   VerificationStatus,
 } from './organizations.dto';
+import type { OrganizationAuthoritySummary } from './authorities/authorities.dto';
+import type { CreateOrganizationAuthorityDto } from './authorities/authorities.dto';
+import { insertOrganizationAuthority } from './authorities/authorities.persistence';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TYPES — ROWS ADMIN (table `organizations`)
@@ -241,6 +244,7 @@ export interface OrganizationsRow {
   closedReason: string | null;
   taxAuthorityId: string | null;
   taxCentreId: string | null;
+  authorities: OrganizationAuthoritySummary[];
   fiscalYearStartMonth: number;
   accountPlanId: string | null;
   rowVersion: number;
@@ -430,47 +434,102 @@ export interface SetMarketplacePublishedDto {
  *    `pg` les renverrait comme strings de toute façon, mais le cast
  *    est plus explicite).
  */
-const SELECT_COLUMNS = `
-  id,
-  kind::text                                AS kind,
-  legal_name                                AS "legalName",
-  trade_name                                AS "tradeName",
-  sector,
-  country_code                              AS "countryCode",
-  region,
-  city,
-  address,
-  base_currency                             AS "baseCurrency",
-  verification_status::text                 AS "verificationStatus",
-  verified_at                               AS "verifiedAt",
-  require_declaration_review                AS "requireDeclarationReview",
-  created_by                                AS "createdBy",
-  created_at                                AS "createdAt",
-  updated_at                                AS "updatedAt",
-  closed_at                                 AS "closedAt",
-  closed_by                                 AS "closedBy",
-  closed_reason                             AS "closedReason",
-  tax_authority_id                          AS "taxAuthorityId",
-  tax_centre_id                             AS "taxCentreId",
-  fiscal_year_start_month                   AS "fiscalYearStartMonth",
-  account_plan_id                           AS "accountPlanId",
-  row_version                               AS "rowVersion",
-  slug,
-  logo_url                                  AS "logoUrl",
-  cover_url                                 AS "coverUrl",
-  website_url                               AS "websiteUrl",
-  contact_email                             AS "contactEmail",
-  contact_phone                             AS "contactPhone",
-  short_description                         AS "shortDescription",
-  long_description                          AS "longDescription",
-  login_hero_text                           AS "loginHeroText",
-  login_background_url                      AS "loginBackgroundUrl",
-  theme,
-  is_marketplace_public                     AS "isMarketplacePublic",
-  is_featured                               AS "isFeatured",
-  sort_order                                AS "sortOrder",
-  marketplace_published_at                  AS "marketplacePublishedAt"
+const organizationSelectColumns = (
+  organizationAlias: string,
+  includeAuthority = true,
+): string => `
+  ${organizationAlias}.id,
+  ${organizationAlias}.kind::text AS kind,
+  ${organizationAlias}.legal_name AS "legalName",
+  ${organizationAlias}.trade_name AS "tradeName",
+  ${organizationAlias}.sector,
+  ${organizationAlias}.country_code AS "countryCode",
+  ${organizationAlias}.region,
+  ${organizationAlias}.city,
+  ${organizationAlias}.address,
+  ${organizationAlias}.base_currency AS "baseCurrency",
+  ${organizationAlias}.verification_status::text AS "verificationStatus",
+  ${organizationAlias}.verified_at AS "verifiedAt",
+  ${organizationAlias}.require_declaration_review AS "requireDeclarationReview",
+  ${organizationAlias}.created_by AS "createdBy",
+  ${organizationAlias}.created_at AS "createdAt",
+  ${organizationAlias}.updated_at AS "updatedAt",
+  ${organizationAlias}.closed_at AS "closedAt",
+  ${organizationAlias}.closed_by AS "closedBy",
+  ${organizationAlias}.closed_reason AS "closedReason",
+  (
+    SELECT COALESCE(
+      jsonb_agg(
+        jsonb_build_object(
+          'id', oa.id,
+          'organizationId', oa.organization_id,
+          'authority', jsonb_build_object(
+            'id', authority.id,
+            'code', authority.code,
+            'name', authority.name,
+            'countryCode', authority.country_code,
+            'kind', authority.kind,
+            'logoUrl', authority.logo_url
+          ),
+          'centre', CASE
+            WHEN centre.id IS NULL THEN NULL
+            ELSE jsonb_build_object(
+              'id', centre.id,
+              'code', centre.code,
+              'name', centre.name,
+              'city', centre.city
+            )
+          END,
+          'isPrimary', oa.is_primary,
+          'status', oa.status,
+          'registeredAt', oa.registered_at,
+          'createdAt', oa.created_at,
+          'updatedAt', oa.updated_at
+        )
+        ORDER BY oa.is_primary DESC, oa.created_at, oa.id
+      ),
+      '[]'::jsonb
+    )
+      FROM organization_authorities oa
+      JOIN tax_authorities authority ON authority.id = oa.authority_id
+      LEFT JOIN tax_centres centre
+        ON centre.id = oa.centre_id
+       AND centre.authority_id = oa.authority_id
+     WHERE oa.organization_id = ${organizationAlias}.id
+  ) AS authorities,
+  ${
+    includeAuthority
+      ? `(SELECT oa.authority_id
+            FROM organization_authorities oa
+           WHERE oa.organization_id = ${organizationAlias}.id
+             AND oa.is_primary) AS "taxAuthorityId",
+         (SELECT oa.centre_id
+            FROM organization_authorities oa
+           WHERE oa.organization_id = ${organizationAlias}.id
+             AND oa.is_primary) AS "taxCentreId",`
+      : ''
+  }
+  ${organizationAlias}.fiscal_year_start_month AS "fiscalYearStartMonth",
+  ${organizationAlias}.account_plan_id AS "accountPlanId",
+  ${organizationAlias}.row_version AS "rowVersion",
+  ${organizationAlias}.slug,
+  ${organizationAlias}.logo_url AS "logoUrl",
+  ${organizationAlias}.cover_url AS "coverUrl",
+  ${organizationAlias}.website_url AS "websiteUrl",
+  ${organizationAlias}.contact_email AS "contactEmail",
+  ${organizationAlias}.contact_phone AS "contactPhone",
+  ${organizationAlias}.short_description AS "shortDescription",
+  ${organizationAlias}.long_description AS "longDescription",
+  ${organizationAlias}.login_hero_text AS "loginHeroText",
+  ${organizationAlias}.login_background_url AS "loginBackgroundUrl",
+  ${organizationAlias}.theme,
+  ${organizationAlias}.is_marketplace_public AS "isMarketplacePublic",
+  ${organizationAlias}.is_featured AS "isFeatured",
+  ${organizationAlias}.sort_order AS "sortOrder",
+  ${organizationAlias}.marketplace_published_at AS "marketplacePublishedAt"
 `;
+
+const SELECT_COLUMNS = organizationSelectColumns('organizations');
 
 /**
  * Colonnes SELECT — projection **liste publique** depuis
@@ -591,7 +650,7 @@ const SELECT_CATALOG_COLUMNS = `
  *    `setMarketplacePublished`, `updateFeature`, `softClose`) ou n'est
  *    PAS modifiable via l'API (audit, immuables).
  */
-const PROFILE_COLUMNS: Record<keyof UpdateOrganizationDto, string> = {
+const PROFILE_COLUMNS: Partial<Record<keyof UpdateOrganizationDto, string>> = {
   legalName: 'legal_name',
   tradeName: 'trade_name',
   sector: 'sector',
@@ -600,8 +659,6 @@ const PROFILE_COLUMNS: Record<keyof UpdateOrganizationDto, string> = {
   address: 'address',
   fiscalYearStartMonth: 'fiscal_year_start_month',
   requireDeclarationReview: 'require_declaration_review',
-  taxAuthorityId: 'tax_authority_id',
-  taxCentreId: 'tax_centre_id',
 };
 
 /**
@@ -1105,7 +1162,7 @@ export class OrganizationsRepository extends SqlRepository {
   ): Promise<OrganizationsRow[]> {
     return this.query<OrganizationsRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS.replace(/^  /gm, '  o.').replace(/,\n/g, ',\n  o.')}
+      `SELECT ${organizationSelectColumns('o')}
          FROM organizations o
          JOIN organization_memberships m ON m.organization_id = o.id
         WHERE m.user_id = $1
@@ -1370,6 +1427,7 @@ export class OrganizationsRepository extends SqlRepository {
   async create(
     ctx: TenantContext,
     input: {
+      id: string;
       kind: OrganizationKind;
       legalName: string;
       tradeName?: string | null;
@@ -1393,49 +1451,68 @@ export class OrganizationsRepository extends SqlRepository {
       createdBy: string;
       fiscalYearStartMonth?: number;
       requireDeclarationReview?: boolean;
-      taxAuthorityId?: string | null;
-      taxCentreId?: string | null;
+      authorities: CreateOrganizationAuthorityDto[];
     },
   ): Promise<OrganizationsRow> {
-    const row = await this.queryOne<OrganizationsRow>(
-      ctx,
-      `INSERT INTO organizations
-         (kind, legal_name, trade_name, sector, country_code, region, city,
-          address, slug, website_url, contact_email, contact_phone, short_description,
-          long_description, logo_url, cover_url, login_hero_text, login_background_url,
-          theme, base_currency, created_by, fiscal_year_start_month,
-          require_declaration_review, tax_authority_id, tax_centre_id)
-       VALUES ($1::organization_kind, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-               $13, $14, $15, $16, $17, $18, $19::jsonb, $20, $21, $22, $23, $24, $25)
-       RETURNING ${SELECT_COLUMNS}`,
-      [
-        input.kind,
-        input.legalName,
-        input.tradeName ?? null,
-        input.sector ?? null,
-        input.countryCode,
-        input.region ?? null,
-        input.city ?? null,
-        input.address ?? null,
-        input.slug ?? null,
-        input.websiteUrl ?? null,
-        input.contactEmail ?? null,
-        input.contactPhone ?? null,
-        input.shortDescription ?? null,
-        input.longDescription ?? null,
-        input.logoUrl ?? null,
-        input.coverUrl ?? null,
-        input.loginHeroText ?? null,
-        input.loginBackgroundUrl ?? null,
-        JSON.stringify(input.theme ?? {}),
-        input.baseCurrency,
-        input.createdBy,
-        input.fiscalYearStartMonth ?? 1,
-        input.requireDeclarationReview ?? false,
-        input.taxAuthorityId ?? null,
-        input.taxCentreId ?? null,
-      ],
-    );
+    const row = await this.withTenant(ctx, async (query) => {
+      await query.query(
+        `INSERT INTO organizations
+           (id, kind, legal_name, trade_name, sector, country_code, region, city,
+            address, slug, website_url, contact_email, contact_phone,
+            short_description, long_description, logo_url, cover_url,
+            login_hero_text, login_background_url, theme, base_currency,
+            created_by, fiscal_year_start_month, require_declaration_review)
+         VALUES (
+           $1, $2::organization_kind, $3, $4, $5, $6, $7, $8, $9, $10,
+           $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21,
+           $22, $23, $24
+         )
+         RETURNING id`,
+        [
+          input.id,
+          input.kind,
+          input.legalName,
+          input.tradeName ?? null,
+          input.sector ?? null,
+          input.countryCode,
+          input.region ?? null,
+          input.city ?? null,
+          input.address ?? null,
+          input.slug ?? null,
+          input.websiteUrl ?? null,
+          input.contactEmail ?? null,
+          input.contactPhone ?? null,
+          input.shortDescription ?? null,
+          input.longDescription ?? null,
+          input.logoUrl ?? null,
+          input.coverUrl ?? null,
+          input.loginHeroText ?? null,
+          input.loginBackgroundUrl ?? null,
+          JSON.stringify(input.theme ?? {}),
+          input.baseCurrency,
+          input.createdBy,
+          input.fiscalYearStartMonth ?? 1,
+          input.requireDeclarationReview ?? false,
+        ],
+      );
+
+      for (const authority of input.authorities) {
+        await insertOrganizationAuthority(
+          query,
+          input.id,
+          input.createdBy,
+          authority,
+        );
+      }
+
+      const { rows } = await query.query<OrganizationsRow>(
+        `SELECT ${organizationSelectColumns('organizations')}
+           FROM organizations
+          WHERE organizations.id = $1`,
+        [input.id],
+      );
+      return rows[0] ?? null;
+    });
     if (!row) {
       throw new Error('organizations: INSERT sans RETURNING');
     }
@@ -1463,11 +1540,10 @@ export class OrganizationsRepository extends SqlRepository {
    *    explicitement pour garantir la mise à jour même si le trigger
    *    est désactivé accidentellement (défense en profondeur).
    *
-   * ⚠️ **CHECK `organizations_tax_centre_needs_authority`** — si
-   *    `taxCentreId` est fourni sans `taxAuthorityId` (ni en DB, ni
-   *    dans le DTO), la DB rejette avec `23514` → 422 via le filtre
-   *    global. Le service peut pré-checker pour un message UX plus
-   *    clair.
+   * Les rattachements fiscaux sont modifiés dans `organization_authorities`
+   * dans la même transaction que le profil. Un ancien rattachement primaire
+   * est conservé comme historique mais marqué non primaire/déréférencé;
+   * aucune affectation ni aucun identifiant historique n'est supprimé.
    *
    * @param ctx Contexte tenant
    * @param id  UUID de l'organisation
@@ -1482,33 +1558,106 @@ export class OrganizationsRepository extends SqlRepository {
   ): Promise<OrganizationsRow | null> {
     const setClauses: string[] = [];
     const params: unknown[] = [];
+    const updatesAuthority = dto.taxAuthorityId !== undefined;
+    const updatesCentre = dto.taxCentreId !== undefined;
     const addParam = (v: unknown): string => {
       params.push(v);
       return `$${params.length}`;
     };
 
+    if (dto.taxCentreId && !dto.taxAuthorityId) {
+      throw new Error(
+        'OrganizationsRepository.update requires taxAuthorityId when taxCentreId is set',
+      );
+    }
+
     for (const [key, column] of Object.entries(PROFILE_COLUMNS)) {
       const value = (dto as Record<string, unknown>)[key];
-      if (value !== undefined) {
+      if (value !== undefined && column) {
         setClauses.push(`${column} = ${addParam(value)}`);
       }
     }
 
-    if (setClauses.length === 0) {
+    if (setClauses.length === 0 && !updatesAuthority && !updatesCentre) {
       return this.findById(ctx, id);
     }
 
     const idParam = addParam(id);
-    return this.queryOne<OrganizationsRow>(
-      ctx,
-      `UPDATE organizations
-          SET ${setClauses.join(', ')},
-              updated_at = now()
-        WHERE id = ${idParam}
-          AND closed_at IS NULL
-        RETURNING ${SELECT_COLUMNS}`,
-      params,
-    );
+    return this.withTenant(ctx, async (q) => {
+      const { rows: updatedOrganizations } = await q.query<{ id: string }>(
+        `UPDATE organizations
+            SET ${[...setClauses, 'updated_at = now()'].join(', ')}
+          WHERE id = ${idParam}
+            AND closed_at IS NULL
+          RETURNING id`,
+        params,
+      );
+      if (!updatedOrganizations[0]) {
+        return null;
+      }
+
+      if (updatesAuthority) {
+        const authorityId = dto.taxAuthorityId ?? null;
+        await q.query(
+          `UPDATE organization_identifiers
+              SET is_primary = false
+            WHERE is_primary
+              AND organization_authority_id IN (
+                SELECT id
+                  FROM organization_authorities
+                 WHERE organization_id = $1
+                   AND is_primary
+                   AND authority_id IS DISTINCT FROM $2::uuid
+              )`,
+          [id, authorityId],
+        );
+
+        await q.query(
+          `UPDATE organization_authorities
+              SET is_primary = false,
+                  status = 'deregistered',
+                  updated_at = now()
+            WHERE organization_id = $1
+              AND is_primary
+              AND authority_id IS DISTINCT FROM $2::uuid`,
+          [id, authorityId],
+        );
+
+        if (authorityId) {
+          await q.query(
+            `INSERT INTO organization_authorities
+               (organization_id, authority_id, centre_id, is_primary)
+             VALUES ($1, $2, $3, true)
+             ON CONFLICT (organization_id, authority_id) DO UPDATE
+               SET centre_id = CASE
+                     WHEN $4::boolean THEN EXCLUDED.centre_id
+                     ELSE organization_authorities.centre_id
+                   END,
+                   is_primary = true,
+                   status = 'active',
+                   updated_at = now()`,
+            [id, authorityId, dto.taxCentreId ?? null, updatesCentre],
+          );
+        }
+      } else if (updatesCentre) {
+        await q.query(
+          `UPDATE organization_authorities
+              SET centre_id = $2,
+                  updated_at = now()
+            WHERE organization_id = $1
+              AND is_primary`,
+          [id, dto.taxCentreId ?? null],
+        );
+      }
+
+      const { rows: result } = await q.query<OrganizationsRow>(
+        `SELECT ${SELECT_COLUMNS}
+           FROM organizations
+          WHERE id = $1`,
+        [id],
+      );
+      return result[0] ?? null;
+    });
   }
 
   /**
@@ -1561,12 +1710,16 @@ export class OrganizationsRepository extends SqlRepository {
     const idParam = addParam(id);
     return this.queryOne<OrganizationsRow>(
       ctx,
-      `UPDATE organizations
-          SET ${setClauses.join(', ')},
-              updated_at = now()
-        WHERE id = ${idParam}
-          AND closed_at IS NULL
-        RETURNING ${SELECT_COLUMNS}`,
+      `WITH updated AS (
+         UPDATE organizations
+            SET ${setClauses.join(', ')},
+                updated_at = now()
+          WHERE id = ${idParam}
+            AND closed_at IS NULL
+          RETURNING *
+       )
+       SELECT ${organizationSelectColumns('updated')}
+         FROM updated`,
       params,
     );
   }
@@ -1631,11 +1784,15 @@ export class OrganizationsRepository extends SqlRepository {
 
     return this.queryOne<OrganizationsRow>(
       ctx,
-      `UPDATE organizations
-          SET ${sets.join(', ')}
-        WHERE id = ${idParam}
-          AND closed_at IS NULL
-        RETURNING ${SELECT_COLUMNS}`,
+      `WITH updated AS (
+         UPDATE organizations
+            SET ${sets.join(', ')}
+          WHERE id = ${idParam}
+            AND closed_at IS NULL
+          RETURNING *
+       )
+       SELECT ${organizationSelectColumns('updated')}
+         FROM updated`,
       params,
     );
   }
@@ -1713,11 +1870,15 @@ export class OrganizationsRepository extends SqlRepository {
 
     return this.queryOne<OrganizationsRow>(
       ctx,
-      `UPDATE organizations
-          SET ${sets.join(', ')}
-        WHERE id = ${idParam}
-          AND closed_at IS NULL
-        RETURNING ${SELECT_COLUMNS}`,
+      `WITH updated AS (
+         UPDATE organizations
+            SET ${sets.join(', ')}
+          WHERE id = ${idParam}
+            AND closed_at IS NULL
+          RETURNING *
+       )
+       SELECT ${organizationSelectColumns('updated')}
+         FROM updated`,
       params,
     );
   }
@@ -1770,14 +1931,18 @@ export class OrganizationsRepository extends SqlRepository {
   ): Promise<OrganizationsRow | null> {
     return this.queryOne<OrganizationsRow>(
       ctx,
-      `UPDATE organizations
-          SET closed_at     = now(),
-              closed_by     = $1,
-              closed_reason = $2,
-              updated_at    = now()
-        WHERE id = $3
-          AND closed_at IS NULL
-        RETURNING ${SELECT_COLUMNS}`,
+      `WITH updated AS (
+         UPDATE organizations
+            SET closed_at     = now(),
+                closed_by     = $1,
+                closed_reason = $2,
+                updated_at    = now()
+          WHERE id = $3
+            AND closed_at IS NULL
+          RETURNING *
+       )
+       SELECT ${organizationSelectColumns('updated')}
+         FROM updated`,
       [closedBy, closedReason, id],
     );
   }

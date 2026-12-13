@@ -86,9 +86,10 @@
   "common": {
     "appName": "GUC",
     "retry": "إعادة المحاولة",
+    "backToTop": "العودة إلى الأعلى",
     "jsonValuePreview": {
       "previewLabel": "معاينة JSON: {label}",
-      "copy": "نسخ JSON",
+      "copy": "نسخ",
       "types": {
         "array": "مصفوفة",
         "boolean": "قيمة منطقية",
@@ -98,7 +99,7 @@
         "string": "نص"
       },
       "editing": "جارٍ التعديل",
-      "editValue": "تعديل {label}",
+      "editValue": "قيمة {label}",
       "newValue": "قيمة جديدة لـ {label}",
       "removeValue": "إزالة القيمة {index} من {label}",
       "remove": "إزالة",
@@ -136,7 +137,14 @@
       "referenceUnavailable": "غير متاح"
     },
     "authTransitions": {
-      "loginSuccess": "تم تسجيل الدخول. جارٍ تجهيز مساحة العمل…",
+      "loginVerifying": "جارٍ التحقق من جلستك",
+      "loginVerifyingDescription": "تم قبول بيانات الدخول. نؤكد جلستك قبل فتح مساحة العمل.",
+      "loginSuccess": "تم تأكيد تسجيل الدخول",
+      "loginSuccessDescription": "تم تأكيد جلستك. ستُفتح مساحة العمل بعد قليل.",
+      "credentialsAccepted": "تم قبول بيانات الدخول",
+      "sessionConfirming": "جارٍ تأكيد جلستك",
+      "workspaceOpening": "جارٍ فتح مساحة العمل",
+      "loginProgressLabel": "تقدم تسجيل الدخول",
       "mfaRequired": "المصادقة الثنائية مطلوبة. جارٍ فتح صفحة التحقق…",
       "accountActivationRequired": "يجب تفعيل الحساب. جارٍ فتح صفحة التحقق…",
       "accountCreated": "تم إنشاء الحساب. جارٍ فتح صفحة التحقق…",
@@ -586,7 +594,7 @@
       "journeyLabel": "خطوات إنشاء المؤسسة",
       "stepLabel": "الخطوة {number}",
       "createTitle": "إنشاء مؤسستك",
-      "createDescription": "ستنشئ هذه المعلومات مساحة العمل والسنة المالية الأولى.",
+      "createDescription": "تنشئ هذه المعلومات مساحة عمل مؤسستك وتجهّز إعدادات المحاسبة.",
       "progress": {
         "eyebrow": "إعداد مساحة العمل",
         "title": "جارٍ إنشاء المؤسسة",
@@ -598,7 +606,7 @@
           },
           "server": {
             "title": "إنشاء المؤسسة",
-            "description": "ينشئ الخادم المؤسسة، ويفعّل صلاحيات المالك، ويجهّز السنة المالية."
+            "description": "نحفظ المؤسسة والجهات المختارة ومراكزها وأرقامها وأنظمتها، ثم نجهّز صلاحيات المالك والتقويم المحاسبي."
           },
           "marketplace": {
             "title": "تفعيل Marketplace",
@@ -611,6 +619,10 @@
           "ready": {
             "title": "فتح مساحة العمل",
             "description": "اكتمل الإنشاء. سننقلك إلى لوحة التحكم."
+          },
+          "ledger": {
+            "title": "إعداد المحاسبة",
+            "description": "نطبّق نموذج الحسابات المختار ونجهّز الفئات والدفاتر اللازمة للبدء."
           }
         }
       },
@@ -627,7 +639,9 @@
         "backToOrganizations": "عرض مؤسساتي",
         "selectionWarning": "تم إنشاء المؤسسة، لكن تعذر حفظ مساحة العمل النشطة في جلستك. يمكنك فتحها أدناه.",
         "publicationWarning": "تم إنشاء المؤسسة، لكن تعذر تأكيد نشر واجهتها. يمكنك إعادة المحاولة من إعدادات Marketplace.",
-        "publicationSettings": "فتح إعدادات Marketplace"
+        "publicationSettings": "فتح إعدادات Marketplace",
+        "ledgerSetupWarning": "تم إنشاء المؤسسة، لكن تعذر تجهيز المحاسبة. يمكنك المحاولة مجددًا من إعدادات المحاسبة.",
+        "ledgerSettings": "فتح إعدادات المحاسبة"
       },
       "marketplaceIntro": {
         "title": "واجهة لعملائك",
@@ -740,7 +754,7 @@
       "loginHeroTextPlaceholder": "مرحبًا بكم في مؤسستنا",
       "primaryColorHint": "حدد اللون الأساسي لمساحة العمل بتنسيق HEX.",
       "primaryColorValidationHint": "أدخل لونًا بالتنسيق #RRGGBB.",
-      "fiscalYearStartMonthHint": "اختر شهر بداية السنة المالية.",
+      "fiscalYearStartMonthHint": "اختر الشهر الذي تبدأ فيه السنة المالية لمؤسستك.",
       "slugLabel": "معرّف عنوان URL العام",
       "slugPlaceholder": "acme-cm",
       "slugRegenerate": "إعادة إنشاء العنوان",
@@ -789,12 +803,13 @@
       "borderRadiusMedium": "متوسط",
       "borderRadiusLarge": "كبير",
       "borderRadiusFull": "كامل الاستدارة",
-      "requireDeclarationReviewLabel": "اشتراط مراجعة ثانية للإقرارات الضريبية",
-      "requireDeclarationReviewDescription": "يجب أن يوافق شخص آخر على كل إقرار قبل إرساله.",
+      "requireDeclarationReviewLabel": "مراجعة الإقرارات قبل إرسالها",
+      "requireDeclarationReviewDescription": "يجب أن يراجع الإقرار شخص غير الذي أعدّه قبل إرساله.",
       "fiscalYearStartMonthLabel": "شهر بداية السنة المالية",
       "submit": "إنشاء المؤسسة",
       "submitting": "جارٍ الإنشاء…",
       "backToOrganizations": "العودة إلى المؤسسات",
+      "cancel": "إلغاء",
       "draftStorageError": "تعذّر حفظ المسودة المؤقتة. تحقق من مساحة تخزين المتصفح قبل مغادرة الصفحة.",
       "unsupportedCountry": "اختر بلدًا صالحًا.",
       "kindHelp": "يحدد هذا الاختيار الشكل القانوني للمؤسسة. ولا يمكن تغييره بعد إنشاء المؤسسة.",
@@ -840,15 +855,14 @@
       "longDescriptionHint": "اشرح أنشطة المؤسسة في 20,000 حرف كحد أقصى.",
       "longDescriptionExample": "ندعم المزارعين المحليين في زراعة الكاكاو وتسويقه.",
       "logoUrlHelp": "يعرّف الشعار المؤسسة بصريًا في مساحة العمل وملفها. استخدم صورة PNG أو JPEG (JPG) أو WebP بحجم لا يتجاوز 5 ميغابايت.",
-      "logoUrlExample": "شعار-حدائق-ووري.png",
-      "coverUrlHelp": "تزيّن صورة الغلاف رأس ملف المؤسسة. الصيغ المقبولة هي PNG وJPEG (JPG) وWebP.",
-      "coverUrlHint": "اختر صورة لعرضها كغلاف للملف.",
-      "coverUrlExample": "مزرعة-كاكاو.jpg",
+      "coverUrlHelp": "تظهر هذه الصورة أعلى ملف المؤسسة. اختر صورة بصيغة PNG أو JPG أو WebP.",
+      "coverUrlHint": "اختر الصورة التي ستظهر أعلى ملف المؤسسة.",
       "loginHeroTextHelp": "يظهر هذا النص في صفحة تسجيل الدخول المخصصة للمؤسسة. وهو اختياري ومحدود بـ 300 حرف.",
       "loginHeroTextExample": "مرحبًا بكم في حدائق ووري",
-      "loginBackgroundUrlHelp": "تُستخدم هذه الصورة خلفيةً لصفحة تسجيل الدخول المخصصة. استخدم ملفًا بصيغة PNG أو JPEG (JPG) أو WebP.",
-      "loginBackgroundUrlHint": "اختر صورة خلفية لصفحة تسجيل الدخول.",
-      "loginBackgroundUrlExample": "خلفية-تسجيل-الدخول.webp",
+      "loginBackgroundUrlHelp": "تظهر هذه الصورة خلف نموذج تسجيل الدخول إلى مساحة مؤسستك. اختر صورة بصيغة PNG أو JPG أو WebP، أو أعد استخدام صورة الغلاف.",
+      "loginBackgroundUrlHint": "اختر صورة خلفية أو أعد استخدام صورة الغلاف.",
+      "useCoverForLoginBackground": "استخدم صورة الغلاف",
+      "coverReuseError": "تعذّر استخدام هذه الصورة مجددًا. يُرجى المحاولة مرة أخرى.",
       "primaryColorHelp": "يحدد اللون الأساسي اللون الغالب في مساحة عمل المؤسسة. يجب أن تستخدم أي قيمة مدخلة تنسيق HEX بالصيغة #RRGGBB.",
       "primaryColorExample": "#2563EB",
       "secondaryColorHelp": "يكمل اللون الثانوي لوحة الألوان المرئية لمساحة العمل. وهو اختياري ويجب أن يستخدم التنسيق #RRGGBB.",
@@ -863,44 +877,128 @@
       "borderRadiusHelp": "يتحكم هذا الإعداد في استدارة زوايا عناصر الواجهة. اختر none أو sm أو md أو lg أو full، أو اترك القيمة الافتراضية.",
       "borderRadiusHint": "حدد درجة استدارة زوايا الواجهة.",
       "borderRadiusExample": "استدارة متوسطة (md)",
-      "fiscalYearStartMonthHelp": "يحدد هذا الشهر بداية السنة المالية ويُستخدم لإعداد السنة المالية الأولى للمؤسسة. اختر شهرًا من 1 إلى 12.",
-      "fiscalYearStartMonthExample": "يناير (1)",
-      "requireDeclarationReviewHelp": "يفرض هذا الخيار موافقة شخص ثانٍ على كل إقرار ضريبي. عند إيقافه، لا تكون هذه المراجعة الإضافية مطلوبة.",
-      "requireDeclarationReviewHint": "فعّل هذا الخيار لطلب موافقة ثانية على الإقرارات.",
-      "requireDeclarationReviewExample": "مفعّل: موافقة عضو آخر",
+      "fiscalYearStartMonthHelp": "يحدد هذا الاختيار التقويم المالي للمؤسسة كلها، وليس لكل إدارة بشكل منفصل.",
+      "fiscalYearStartMonthExample": "إذا اخترت أبريل، تمتد السنة المالية من أبريل إلى مارس.",
+      "requireDeclarationReviewHelp": "عند تفعيل هذا الخيار، يجب أن يوافق على كل إقرار شخص غير الذي أعدّه. وتسري هذه القاعدة على جميع إدارات المؤسسة.",
+      "requireDeclarationReviewHint": "حدد ما إذا كان يجب على شخص آخر مراجعة كل إقرار قبل إرساله.",
+      "requireDeclarationReviewExample": "لا يمكن لمن أعدّ الإقرار الموافقة عليه.",
       "locationStep": "الموقع",
       "locationStepDescription": "أدخل الدولة والعنوان الفعلي للمؤسسة.",
       "fiscalStep": "الارتباط الضريبي",
-      "fiscalStepDescription": "اختر الإدارة الضريبية للبلد ومركزًا نشطًا تابعًا لها إن كان متاحًا.",
-      "taxAuthorityLabel": "الإدارة الضريبية المختصة",
+      "fiscalStepDescription": "اربط المؤسسة بإداراتها ومراكزها ومعرّفاتها وأنظمتها المطبقة.",
+      "taxAuthorityLabel": "الإدارة",
       "taxAuthorityDescription": "يجب أن تتبع الإدارة البلد المحدد. هذا الارتباط اختياري.",
-      "taxAuthorityPlaceholder": "اختر إدارة ضريبية",
-      "taxAuthoritiesLoading": "جارٍ تحميل الإدارات الضريبية…",
-      "taxAuthoritiesLoadError": "تعذر تحميل الإدارات الضريبية. حاول مرة أخرى.",
-      "taxAuthoritiesEmpty": "لا توجد إدارة ضريبية مسجلة لهذا البلد.",
-      "taxCentreLabel": "مركز الارتباط الضريبي",
+      "taxAuthorityPlaceholder": "اختر إدارة",
+      "taxAuthoritiesLoading": "جارٍ تحميل الإدارات المتاحة…",
+      "taxAuthoritiesLoadError": "تعذر تحميل الإدارات. حاول مرة أخرى.",
+      "taxAuthoritiesEmpty": "لا توجد إدارة نشطة مسجلة لهذا البلد.",
+      "taxCentreLabel": "المركز المحلي",
       "taxCentreDescription": "تُعرض المراكز النشطة التابعة للإدارة المحددة فقط.",
-      "taxCentrePlaceholder": "اختر مركزًا ضريبيًا",
+      "taxCentrePlaceholder": "اختر مركزًا محليًا",
       "taxCentreSelectAuthority": "اختر إدارة ضريبية أولًا",
       "taxCentreSearchPlaceholder": "ابحث عن مركز ضريبي…",
       "taxCentreNoSearchResults": "لا توجد مراكز ضريبية تطابق البحث.",
       "taxCentreRequiresAuthority": "اختر إدارة ضريبية قبل اختيار مركزها.",
-      "taxCentresLoading": "جارٍ تحميل المراكز الضريبية النشطة…",
-      "taxCentresLoadError": "تعذر تحميل المراكز الضريبية. حاول مرة أخرى.",
-      "taxCentresEmpty": "لا يوجد مركز ضريبي نشط مسجل لهذه الإدارة.",
+      "taxCentresLoading": "جارٍ تحميل المراكز المحلية النشطة…",
+      "taxCentresLoadError": "تعذر تحميل المراكز المحلية. حاول مرة أخرى.",
+      "taxCentresEmpty": "لا يوجد مركز محلي نشط مسجل لهذه الإدارة.",
       "taxOptionalChoice": "عدم التحديد",
+      "administrationsLabel": "إدارات المؤسسة",
+      "administrationsDescription": "أضف الجهات التي سُجلت لديها مؤسستك أو تنجز لديها معاملاتها. يمكنك إدخال المركز والأرقام الرسمية والأنظمة المعنية، ثم اختيار جهة رئيسية واحدة.",
+      "administrationsValidationHint": "راجع الإدارات والمعرّفات وفترات الأنظمة؛ يجب تحديد ارتباط رئيسي واحد.",
+      "administrationEntry": "الإدارة {number}",
+      "administrationPrimary": "رئيسية",
+      "setAdministrationPrimary": "تعيين كرئيسية",
+      "removeAdministration": "إزالة الإدارة",
+      "addAdministration": "إضافة إدارة",
+      "administrationRegisteredAt": "تاريخ التسجيل",
+      "administrationIdentifiers": "معرّفات هذه الإدارة",
+      "addAdministrationIdentifier": "إضافة معرّف",
+      "administrationIdentifierScheme": "اختر نوع المعرّف",
+      "administrationIdentifierValue": "رقم التسجيل",
+      "administrationIdentifierPrimary": "رئيسي",
+      "setAdministrationIdentifierPrimary": "تعيين كرئيسي",
+      "administrationIdentifiersLoadError": "تعذر تحميل أنواع المعرّفات. حاول مرة أخرى.",
+      "administrationRegimes": "أنظمة هذه الإدارة",
+      "addAdministrationRegime": "إضافة نظام",
+      "administrationRegimePlaceholder": "اختر نظامًا",
+      "administrationRegimeFrom": "البداية",
+      "administrationRegimeTo": "النهاية (اختيارية)",
+      "administrationRegimesLoadError": "تعذر تحميل الأنظمة المطبقة. حاول مرة أخرى.",
+      "removeAdministrationItem": "إزالة",
       "imagesStep": "الصور",
       "imagesStepDescription": "أضف شعار المؤسسة وصور الغلاف وتسجيل الدخول.",
       "appearanceStep": "المظهر",
       "appearanceStepDescription": "خصص ألوان بوابة العملاء والخطوط والأشكال. تحتفظ لوحة الإدارة بهوية GUC.",
       "preferencesStep": "التفضيلات",
-      "preferencesStepDescription": "حدد بداية السنة المالية ومتطلبات مراجعة الإقرارات.",
+      "preferencesStepDescription": "اختر بداية السنة المالية للمؤسسة، وحدد ما إذا كان يجب على شخص آخر مراجعة الإقرارات قبل إرسالها.",
       "tradeNameValidationHint": "يجب ألا يتجاوز الاسم التجاري 250 حرفًا.",
       "shortDescriptionValidationHint": "يجب ألا يتجاوز الوصف المختصر 200 حرف.",
       "longDescriptionValidationHint": "يجب ألا يتجاوز الوصف المفصل 20,000 حرف.",
       "loginHeroTextValidationHint": "يجب ألا يتجاوز نص الترحيب 300 حرف.",
       "secondaryColorValidationHint": "أدخل لونًا سداسيًا بالتنسيق #RRGGBB.",
-      "accentColorValidationHint": "أدخل لونًا سداسيًا بالتنسيق #RRGGBB."
+      "accentColorValidationHint": "أدخل لونًا سداسيًا بالتنسيق #RRGGBB.",
+      "ledgerStep": "المحاسبة",
+      "ledgerStepDescription": "اختر نموذجًا معتمدًا لتنظيم إيرادات المؤسسة ومصروفاتها ومعاملاتها الأخرى، أو اختره لاحقًا.",
+      "ledgerSetup": {
+        "choiceLabel": "متى تريد اختيار نموذج الحسابات؟",
+        "configureNow": "اختياره الآن",
+        "configureNowDescription": "اختر النموذج المعتمد لتنظيم إيرادات المؤسسة ومصروفاتها ومعاملاتها الأخرى.",
+        "configureLater": "اختياره لاحقًا",
+        "configureLaterDescription": "أنشئ المؤسسة أولًا، ثم اختر نموذج الحسابات لاحقًا من إعدادات المحاسبة.",
+        "planListLabel": "نماذج الحسابات المتاحة",
+        "planListTitle": "النماذج المتاحة لبلدك",
+        "loadingPlans": "جارٍ تحميل نماذج الحسابات…",
+        "loadPlansError": "تعذر تحميل نماذج الحسابات. تحقق من الاتصال ثم أعد المحاولة.",
+        "retryPlans": "إعادة المحاولة",
+        "noValidatedPlans": "لا يتوفر نموذج حسابات لهذا البلد حاليًا. يمكنك اختياره لاحقًا.",
+        "planIdentity": "الرمز {code} · الإصدار {version}",
+        "planCountry": "البلد أو المنطقة: {country}",
+        "supranational": "متاح لعدة بلدان",
+        "validated": "معتمد",
+        "validatedAt": "تاريخ الاعتماد: {date}",
+        "sourceLabel": "المصدر الرسمي",
+        "openSource": "عرض المصدر الرسمي",
+        "loadMorePlans": "عرض مزيد من الخطط",
+        "planRequired": "اختر نموذج حسابات أو اختر «اختياره لاحقًا».",
+        "choiceRequired": "حدد ما إذا كنت تريد اختيار النموذج الآن أم لاحقًا."
+      },
+      "administrationNoLinks": "لم تُربط أي إدارة بعد. أضف الجهات المسجل لديها نشاط المؤسسة أو التي تقدم إليها إقراراتها.",
+      "administrationNoCentre": "لم يُحدد مركز محلي",
+      "administrationNoIdentifiers": "لا توجد معرّفات مسجلة",
+      "administrationNoRegimes": "لا توجد أنظمة مسندة",
+      "administrationOpenEnded": "ساري",
+      "administrationAllAdded": "تمت إضافة جميع الإدارات المتاحة بالفعل.",
+      "administrationEdit": "تعديل الإدارة",
+      "administrationDialogDescription": "اختر جهة وأدخل بيانات التسجيل المتوفرة لديك.",
+      "administrationAuthorityHelp": "اختر الجهة التي سُجلت لديها مؤسستك أو تنجز لديها معاملاتها.",
+      "administrationCentreHelp": "اختر المركز المذكور في مستنداتك، إذا كان لمؤسستك مركز.",
+      "administrationRegisteredAtHelp": "أدخل تاريخ التسجيل إذا كنت تعرفه.",
+      "administrationIdentifierHelp": "أضف الأرقام الرسمية الواردة في مستندات مؤسستك.",
+      "administrationIdentifierSchemeHelp": "اختر نوع الرقم المذكور في مستندك الرسمي.",
+      "administrationIdentifierValueHelp": "اكتب الرقم كما يظهر تمامًا في المستند.",
+      "administrationIdentifierExample": "مثال: {example}",
+      "administrationNoIdentifierSchemes": "لا تتوفر أنواع أرقام لهذه الجهة. يمكنك إضافة هذه المعلومات لاحقًا.",
+      "administrationRegimeHelp": "أضف الضرائب أو الأنظمة الأخرى التي تنطبق على مؤسستك.",
+      "administrationRegimeChoiceHelp": "اختر الضريبة أو النظام المعني.",
+      "administrationRegimeFromHelp": "ما تاريخ بدء سريان هذا التسجيل؟",
+      "administrationRegimeStartRequired": "أدخل تاريخ البدء.",
+      "administrationRegimeToHelp": "اتركه فارغًا إذا كان التسجيل لا يزال ساريًا.",
+      "administrationNoRegimeOptions": "لا تتوفر أنظمة نشطة لهذا البلد وهذه الإدارة.",
+      "administrationSave": "حفظ الإدارة",
+      "administrationCancel": "إلغاء",
+      "administrationCentreUnavailable": "لم يعد المركز المحدد ضمن الخيارات النشطة.",
+      "administrationIdentifiersLoading": "جارٍ تحميل مخططات المعرّفات…",
+      "administrationRegimesLoading": "جارٍ تحميل الأنظمة المطبقة…",
+      "administrationKinds": {
+        "tax": "الإدارة الضريبية",
+        "customs": "الجمارك",
+        "social_security": "الضمان الاجتماعي",
+        "treasury": "الخزانة",
+        "other": "إدارة أخرى"
+      },
+      "administrationIdentifierInvalid": "تحقق من الرقم والنوع الذي اخترته.",
+      "administrationRegimeDateInvalid": "تحقق من التواريخ: يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء."
     }
   },
   "apiErrors": {
@@ -983,6 +1081,7 @@
           "loadingDescription": "جارٍ استرداد معلومات هذا الحساب.",
           "loadError": "تعذر تحميل هذا المستخدم.",
           "notFound": "المستخدم غير موجود",
+          "permissionDenied": "ليس لديك إذن لعرض مستخدمي المنصة.",
           "anonymizedReadOnly": "تم إخفاء هوية هذا الحساب ولا يمكن تعديله بعد الآن.",
           "sections": {
             "identity": "الهوية والتفضيلات",
@@ -1024,6 +1123,12 @@
         },
         "actions": {
           "viewDetails": "عرض التفاصيل",
+          "pagination": {
+            "label": "ترقيم صفحات الإدارات",
+            "previous": "السابق",
+            "next": "التالي",
+            "page": "الصفحة {current} من {total}"
+          },
           "viewResources": "عرض الموارد",
           "viewSessions": "الجلسات",
           "viewConsents": "الموافقات",
@@ -2310,12 +2415,14 @@
       "retentionPolicies": "سياسات الاحتفاظ",
       "accountPlans": "خطط الحسابات",
       "adminAccountingCategories": "الفئات المحاسبية",
+      "adminLedgerAccounts": "حسابات دفتر الأستاذ",
       "paymentProviders": "موفرو الدفع",
       "messageTemplates": "قوالب الرسائل",
       "adminMarketplaceCategories": "فئات المنتجات",
       "adminMarketplaceProductTypes": "أنواع المنتجات",
       "adminMarketplaceAttributes": "سمات المنتجات",
       "adminMarketplaceSuggestions": "اقتراحات الأنواع",
+      "adminMarketplacePublished": "الأسواق المنشورة",
       "taxRulesDescription": "تهيئة القواعد المستخدمة في احتساب الضرائب.",
       "taxRegimesDescription": "إدارة الأنظمة الضريبية المعتمدة في المنصة.",
       "taxRuleSetsDescription": "إصدار مجموعات متسقة من القواعد الضريبية ونشرها.",
@@ -2345,15 +2452,27 @@
       "paymentProvidersDescription": "إدارة مزودي الدفع المتاحين.",
       "accountPlansDescription": "إدارة خطط الحسابات المحاسبية للمنصة.",
       "adminAccountingCategoriesDescription": "إدارة فئات الإيرادات والمصروفات المشتركة على مستوى المنصة.",
+      "adminLedgerAccountsDescription": "إدارة الحسابات التي تكوّن خطط الحسابات المحاسبية للمنصة.",
       "supportDescription": "إدارة طلبات دعم المنصة ومحادثاتها.",
       "complianceDescription": "مراجعة سجل التدقيق وإدارة الاحتفاظ ببيانات المنصة.",
       "paymentsDescription": "إدارة مزودي الدفع وإعداداتهم على المنصة.",
       "accountingDescription": "إدارة الخطط والفئات المحاسبية وموارد دفتر الأستاذ.",
+      "accountingLoading": "جارٍ تحميل الموارد المحاسبية…",
+      "accountingLoadingDescription": "نعمل على تجهيز الفئات والخطط المحاسبية وحسابات دفتر الأستاذ للمنصة.",
+      "accountingGroups": {
+        "references": "المراجع المحاسبية",
+        "ledger": "دليل الحسابات"
+      },
+      "taxGroups": {
+        "catalog": "الدليل الضريبي",
+        "validation": "التحقق"
+      },
       "marketplaceDescription": "إدارة الكتالوج العام وموارد السوق في المنصة.",
       "integrationsDescription": "تهيئة مزودي الخدمة والاتصالات والقدرات، ومتابعة عمليات التبادل.",
       "marketplaceGroups": {
         "catalog": "الكتالوج",
-        "review": "المراجعة"
+        "review": "المراجعة",
+        "published": "المنشورة"
       },
       "integrationGroups": {
         "configuration": "الإعدادات",
@@ -2364,6 +2483,7 @@
       "adminMarketplaceProductTypesDescription": "إدارة أنواع المنتجات المتاحة للكتالوجات.",
       "adminMarketplaceAttributesDescription": "إدارة السمات العامة المشتركة حسب نطاق المنتجات.",
       "adminMarketplaceSuggestionsDescription": "مراجعة اقتراحات أنواع المنتجات الجديدة.",
+      "adminMarketplacePublishedDescription": "استعراض وإدارة المؤسسات التي نشرت سوقها على GUC.",
       "adminModuleOverviewDescription": "افتح النظرة العامة واستعرض موارد هذا القسم.",
       "settings": "الإعدادات",
       "overview": "نظرة عامة",
@@ -2428,6 +2548,161 @@
         "identifierSchemes": {
           "title": "مخططات المعرّفات",
           "description": "أنواع المعرّفات المعتمدة للمكلفين بالضريبة في كل نطاق قضائي."
+        },
+        "ledgerAccounts": {
+          "singular": "حساب دفتر الأستاذ",
+          "page": {
+            "title": "حسابات دفتر الأستاذ",
+            "description": "استعرض الحسابات العامة ضمن الخطط المحاسبية للمنصة.",
+            "loading": "جارٍ تحميل حسابات دفتر الأستاذ…",
+            "loadingDescription": "نعمل على تجهيز حسابات الخطط المحاسبية.",
+            "scopedLoadingDescription": "نعمل على تجهيز حسابات هذه الخطة المحاسبية.",
+            "platformEyebrow": "كتالوج المراجع الخاص بالمنصة",
+            "organizationEyebrow": "دفتر أستاذ المؤسسة",
+            "scopedDescription": "حسابات خطة المحاسبة «{name}».",
+            "organizationDescription": "الحسابات المتاحة لهذه المؤسسة ضمن خطة «{name}».",
+            "planLoading": "جارٍ تحميل الخطة المحاسبية…",
+            "organizationNoPlanTitle": "لم يتم تعيين خطة محاسبية",
+            "organizationNoPlanDescription": "عيّن خطة محاسبية لهذه المؤسسة قبل تصفح حساباتها.",
+            "emptyTitle": "لم يتم العثور على حسابات دفتر الأستاذ",
+            "emptyDescription": "ستظهر هنا الحسابات المطابقة لبحثك."
+          },
+          "fields": {
+            "plan": "الخطة المحاسبية",
+            "number": "رقم الحساب",
+            "label": "التسمية",
+            "class": "الفئة المحاسبية",
+            "kind": "نوع الحساب",
+            "parent": "الحساب الأصل",
+            "isPostable": "حساب قابل للترحيل",
+            "isActive": "حساب نشط",
+            "origin": "المصدر",
+            "country": "البلد"
+          },
+          "kinds": {
+            "asset": "أصل",
+            "liability": "التزام",
+            "equity": "حقوق الملكية",
+            "income": "دخل",
+            "expense": "مصروف",
+            "other": "أخرى"
+          },
+          "postable": "يقبل القيود",
+          "nonPostable": "لا يقبل القيود",
+          "table": {
+            "columns": {
+              "account": "الحساب",
+              "class": "الفئة",
+              "kind": "النوع",
+              "parent": "الحساب الأصل",
+              "plan": "الخطة المحاسبية",
+              "origin": "المصدر",
+              "postable": "الترحيل",
+              "status": "الحالة",
+              "actions": "الإجراءات"
+            },
+            "searchPlaceholder": "ابحث برقم الحساب أو اسمه أو خطته…",
+            "emptyTitle": "لا توجد حسابات في دفتر الأستاذ",
+            "emptyDescription": "لا تتوفر حسابات في دفتر الأستاذ.",
+            "emptySearchTitle": "لا توجد نتائج",
+            "emptySearchDescription": "لا توجد حسابات تطابق البحث."
+          },
+          "filters": {
+            "status": "الحالة",
+            "class": "الفئة",
+            "kind": "النوع"
+          },
+          "classes": {
+            "label": "الفئة {class}"
+          },
+          "values": {
+            "active": "نشط",
+            "inactive": "غير نشط",
+            "noParent": "حساب جذر",
+            "parentUnavailable": "الحساب الأصل غير متاح",
+            "planUnavailable": "الخطة غير متاحة",
+            "origin": {
+              "system": "النظام",
+              "custom": "مخصص"
+            }
+          },
+          "pagination": {
+            "limit": "الحسابات لكل صفحة",
+            "page": "الصفحة {current}"
+          },
+          "actions": {
+            "create": "حساب جديد",
+            "viewDetails": "عرض التفاصيل",
+            "edit": "تعديل",
+            "delete": "حذف",
+            "disable": "تعطيل",
+            "retry": "إعادة المحاولة",
+            "cancel": "إلغاء",
+            "deleteConfirmTitle": "حذف هذا الحساب العام؟",
+            "deleteConfirmDescription": "سيتم حذف الحساب {number} — {label} نهائيًا من هذه الخطة المسودة.",
+            "disableConfirmTitle": "تعطيل هذا الحساب الفرعي؟",
+            "disableConfirmDescription": "سيتم تعطيل الحساب {number} — {label} دون حذف سجله.",
+            "actionFailed": "تعذر إكمال الإجراء على الحساب.",
+            "refresh": "تحديث",
+            "refreshing": "جارٍ التحديث…",
+            "save": "حفظ",
+            "saving": "جارٍ الحفظ…"
+          },
+          "details": {
+            "loading": "جارٍ تحميل الحساب…",
+            "notFound": "الحساب غير موجود",
+            "parentLoading": "جارٍ تحديد الحساب الأصل…",
+            "planLoading": "جارٍ تحميل الخطة المحاسبية…",
+            "sections": {
+              "identity": "الهوية المحاسبية",
+              "references": "المراجع والقواعد"
+            }
+          },
+          "form": {
+            "loading": "جارٍ تحميل الحساب…",
+            "notFound": "الحساب غير موجود",
+            "submitError": "تعذر حفظ الحساب.",
+            "referenceLoadError": "تعذر تحميل المراجع المطلوبة للنموذج.",
+            "rootAccount": "حساب جذر",
+            "searchPlan": "ابحث عن الخطط المسودة…",
+            "loadingPlans": "جارٍ تحميل الخطط المسودة…",
+            "noDraftPlans": "لا توجد خطط مسودة متاحة.",
+            "searchParent": "ابحث عن الحسابات الأصلية…",
+            "loadingParentAccounts": "جارٍ تحميل الحسابات الأصلية…",
+            "noParentResults": "لا توجد حسابات أصلية مطابقة.",
+            "help": {
+              "plan": "لا يمكن إنشاء الحسابات العامة إلا ضمن خطة مسودة.",
+              "class": "تُحدد الفئة من الرقم الأول لرقم الحساب.",
+              "number": "يجب أن يبدأ الرقم بـ {class}؛ ويمتد رقم الحساب الفرعي من رقم حسابه الأصل.",
+              "label": "يعرّف الاسم الحساب في الخطة المحاسبية والقيود. استخدم اسمًا واضحًا ومحددًا.",
+              "kind": "يصنّف النوع الحساب كأصل أو التزام أو حقوق ملكية أو إيراد أو مصروف أو حساب آخر.",
+              "parentOptional": "يتكون رقم حساب الجذر من رقم واحد. وتمتد أرقام الحسابات الفرعية من أرقام أصولها.",
+              "parentRequired": "اختر حسابًا أصلًا من الخطة؛ ويجب أن يبدأ الرقم برقم الحساب الأصل.",
+              "isPostable": "نعم: يقبل الحساب القيود. لا: هذا حساب تجميعي ولا يقبل الترحيل إليه.",
+              "isActive": "تظل الحسابات غير النشطة محفوظة للسجل التاريخي."
+            },
+            "placeholders": {
+              "plan": "اختر خطة مسودة",
+              "class": "اختر فئة",
+              "parent": "اختر حسابًا أصلًا"
+            },
+            "validation": {
+              "required": "هذا الحقل مطلوب.",
+              "numberFormat": "أدخل رقم حساب مكونًا من رقم إلى 10 أرقام.",
+              "labelTooLong": "يجب ألا يتجاوز الاسم 200 حرف.",
+              "classPrefix": "يجب أن تطابق الفئة الرقم الأول من رقم الحساب.",
+              "parentRequired": "يجب أن يكون لحساب المؤسسة حساب أصل.",
+              "parentUnavailable": "الحساب الأصل المحدد غير متاح.",
+              "numberMustExtendParent": "يجب أن يمتد الرقم من رقم الحساب الأصل.",
+              "rootNumber": "يجب أن يتكون رقم حساب الجذر من رقم واحد.",
+              "planRequired": "اختر خطة محاسبية مسودة.",
+              "duplicateNumber": "هذا الرقم موجود بالفعل في الخطة المحاسبية المحددة.",
+              "duplicateCheckFailed": "تعذر التحقق من عدم تكرار الرقم. حاول مرة أخرى.",
+              "duplicateCheckPending": "جارٍ التحقق مما إذا كان رقم الحساب مستخدمًا.",
+              "numberAvailable": "هذا الرقم متاح في الخطة المحددة.",
+              "invalidForm": "تحقق من المعلومات التي أدخلتها."
+            }
+          }
         },
         "accountPlans": {
           "title": "الخطط المحاسبية",
@@ -2533,10 +2808,545 @@
         "notifications": "الإشعارات"
       }
     },
+    "tax": {
+      "scope": {
+        "selector": "النطاق الضريبي",
+        "allCountries": "جميع البلدان · فوق وطني",
+        "selectCountry": "اختر بلدًا",
+        "loading": "جارٍ تحميل النطاق الضريبي…",
+        "saving": "جارٍ تغيير النطاق…",
+        "loadError": "تعذّر تحميل النطاق الضريبي.",
+        "changeError": "تعذّر تغيير النطاق الضريبي.",
+        "countriesError": "تعذّر تحميل البلدان المفعّلة.",
+        "retry": "إعادة المحاولة",
+        "titleGlobal": "الإدارة الضريبية فوق الوطنية",
+        "titleCountry": "الضرائب · {country}",
+        "countrySidebarSubtitle": "الإدارة الضريبية",
+        "description": "أدِر المراجع الضريبية ومجموعات القواعد وسيناريوهات التحقق.",
+        "switchProgress": {
+          "eyebrow": "الإدارة الضريبية",
+          "title": "جارٍ تغيير النطاق الضريبي",
+          "target": "جارٍ فتح {country}",
+          "steps": {
+            "preparing": {
+              "title": "التحضير للتغيير",
+              "description": "التحقق من النطاق الضريبي المطلوب."
+            },
+            "session": {
+              "title": "تحديث الجلسة",
+              "description": "حفظ البلد المحدد في جلستك."
+            },
+            "opening": {
+              "title": "فتح مساحة العمل الضريبية",
+              "description": "تحميل بيانات البلد وأذوناته."
+            }
+          }
+        },
+        "resourceRules": "القواعد الضريبية",
+        "resourceRegimes": "الأنظمة الضريبية",
+        "resourceRuleSets": "مجموعات القواعد",
+        "resourceObligationTypes": "أنواع الالتزامات",
+        "resourceRuleTestCases": "سيناريوهات التحقق"
+      },
+      "regimes": {
+        "singular": "نظام إداري",
+        "actions": {
+          "create": "إنشاء نظام",
+          "save": "حفظ",
+          "saving": "جارٍ الحفظ…",
+          "cancel": "إلغاء",
+          "retry": "إعادة المحاولة",
+          "refresh": "تحديث",
+          "refreshing": "جارٍ التحديث…",
+          "view": "عرض التفاصيل",
+          "edit": "تعديل",
+          "activate": "تفعيل",
+          "deactivate": "تعطيل",
+          "unexpectedError": "حدث خطأ غير متوقع."
+        },
+        "page": {
+          "eyebrow": "مرجع الإدارات",
+          "title": "الأنظمة الإدارية",
+          "description": "أدِر مراجع الأنظمة بحسب نوع الإدارة والولاية القضائية. تُدار القواعد القانونية والنسب وتواريخ النفاذ بصورة منفصلة ضمن مجموعات قواعد ذات إصدارات.",
+          "loading": "جارٍ تحميل الأنظمة…",
+          "loadingDescription": "جارٍ استرداد الدليل الكامل.",
+          "currentPageCount": "{count} نظام في هذه الصفحة",
+          "activeCount": "{count} نشط في هذه الصفحة"
+        },
+        "table": {
+          "regime": "النظام",
+          "code": "الرمز الثابت",
+          "label": "التسمية",
+          "country": "البلد",
+          "description": "الوصف",
+          "status": "التوفر",
+          "createdAt": "تاريخ الإنشاء",
+          "updatedAt": "آخر تحديث",
+          "actions": "الإجراءات",
+          "emptyTitle": "لا توجد أنظمة",
+          "emptyDescription": "أنشئ مرجعًا عامًا أو خاصًا ببلد.",
+          "emptySearchTitle": "لا توجد أنظمة مطابقة",
+          "emptySearchDescription": "غيّر البحث أو عوامل التصفية ثم حاول مجددًا.",
+          "searchPlaceholder": "ابحث بالاسم أو الوصف أو الرمز…"
+        },
+        "filters": {
+          "country": "الولاية القضائية",
+          "status": "التوفر"
+        },
+        "values": {
+          "global": "فوق وطني",
+          "active": "نشط",
+          "inactive": "غير نشط",
+          "noDescription": "لا يوجد وصف"
+        },
+        "form": {
+          "loading": "جارٍ تحميل النظام…",
+          "invalidForm": "صحح الحقول المحددة قبل الحفظ.",
+          "saveError": "تعذر حفظ النظام.",
+          "countriesError": "تعذر تحميل البلدان.",
+          "loadingCountries": "جارٍ تحميل البلدان…",
+          "selectCountry": "اختر بلدًا",
+          "authorityKind": "نوع الإدارة المعنية",
+          "authorityKindOptions": {
+            "tax": "الضرائب",
+            "customs": "الجمارك",
+            "social_security": "الضمان الاجتماعي",
+            "treasury": "الخزانة",
+            "other": "أخرى"
+          },
+          "sections": {
+            "identity": "الهوية والولاية القضائية",
+            "availability": "التوفر"
+          },
+          "code": "الرمز الثابت",
+          "label": "التسمية",
+          "description": "الوصف الإداري",
+          "country": "النطاق الجغرافي",
+          "isActive": "متاح للإسنادات الجديدة",
+          "help": {
+            "code": "رمز تقني بأحرف لاتينية صغيرة وأرقام وشرطات سفلية، ولا يمكن تغييره بعد الإنشاء.",
+            "label": "اسم واضح وموجز للنظام يظهر للمؤسسات وفي الإقرارات.",
+            "description": "وصف غير معياري. تُوثق القواعد والنسب والمصادر القانونية ضمن مجموعات القواعد ذات الإصدارات.",
+            "country": "اختر بلدًا لنظام وطني أو النطاق العالمي لمرجع فوق وطني.",
+            "immutableCountry": "يحدد الرمز والولاية القضائية هوية النظام ولا يمكن تغييرهما بعد الإنشاء.",
+            "authorityKind": "اختر نوع الإدارة التي ينطبق عليها هذا النظام.",
+            "immutableAuthorityKind": "يحدد نوع الإدارة نطاق النظام ولا يمكن تغييره بعد الإنشاء.",
+            "isActive": "تبقى الأنظمة غير النشطة متاحة للمراجع والسجل، لكنها لا تُقترح للإسنادات الجديدة."
+          },
+          "validation": {
+            "codeRequired": "أدخل رمز النظام.",
+            "codeFormat": "استخدم حتى 60 حرفًا لاتينيًا صغيرًا أو رقمًا أو شرطة سفلية.",
+            "labelRequired": "أدخل تسمية النظام.",
+            "labelTooLong": "يجب ألا تتجاوز التسمية 200 حرف.",
+            "descriptionTooLong": "يجب ألا يتجاوز الوصف 2000 حرف.",
+            "country": "اختر بلدًا صالحًا أو النطاق العالمي."
+          }
+        },
+        "detail": {
+          "loading": "جارٍ تحميل التفاصيل…",
+          "loadingDescription": "جارٍ استرداد بيانات مرجع النظام.",
+          "refreshing": "جارٍ تحديث البيانات…",
+          "notFound": "النظام غير موجود.",
+          "sections": {
+            "identity": "الهوية والتوفر",
+            "jurisdiction": "الولاية القضائية",
+            "history": "السجل"
+          }
+        },
+        "confirmations": {
+          "activate": {
+            "title": "تفعيل هذا النظام؟",
+            "description": "سيصبح «{label}» متاحًا للإقرارات الجديدة."
+          },
+          "deactivate": {
+            "title": "تعطيل هذا النظام؟",
+            "description": "لن يُقترح «{label}» للإقرارات الجديدة، مع الاحتفاظ بالإسنادات السابقة."
+          }
+        },
+        "pagination": {
+          "limit": "الأنظمة في الصفحة",
+          "page": "الصفحة {current}"
+        }
+      },
+      "rules": {
+        "singular": "قاعدة ضريبية",
+        "page": {
+          "eyebrow": "المرجع الضريبي",
+          "title": "القواعد الضريبية",
+          "description": "حدّد نطاق التطبيق وصيغ الحساب ومواعيد الالتزامات ضمن مجموعات القواعد المسودة.",
+          "loading": "جارٍ تحميل القواعد الضريبية…",
+          "loadingDescription": "جارٍ استرداد دليل القواعد.",
+          "loadError": "تعذّر تحميل دليل القواعد.",
+          "ruleSetsError": "تعذّر حل مراجع مجموعات القواعد.",
+          "obligationTypesError": "تعذّر تحميل مراجع أنواع الالتزامات.",
+          "countriesError": "تعذّر تحميل مراجع البلدان.",
+          "currentPageCount": "{count} قاعدة في هذه الصفحة"
+        },
+        "actions": {
+          "create": "إنشاء قاعدة",
+          "save": "حفظ القاعدة",
+          "saving": "جارٍ الحفظ…",
+          "cancel": "إلغاء",
+          "retry": "إعادة المحاولة",
+          "refresh": "تحديث",
+          "refreshing": "جارٍ التحديث…",
+          "view": "عرض التفاصيل",
+          "edit": "تعديل المسودة",
+          "delete": "حذف القاعدة",
+          "close": "إغلاق التفاصيل",
+          "clearFilters": "مسح عوامل التصفية",
+          "clearSearch": "مسح البحث",
+          "cardsView": "بطاقات",
+          "tableView": "جدول",
+          "viewMode": "طريقة العرض"
+        },
+        "table": {
+          "obligationType": "نوع الالتزام",
+          "obligationTypeId": "معرّف نوع الالتزام",
+          "ruleSet": "مجموعة القواعد",
+          "ruleSetId": "معرّف مجموعة القواعد",
+          "ruleId": "معرّف القاعدة",
+          "country": "البلد",
+          "authority": "الإدارة الضريبية",
+          "status": "حالة مجموعة القواعد",
+          "applicability": "نطاق التطبيق",
+          "formula": "صيغة الحساب",
+          "dueDate": "الموعد النهائي",
+          "createdAt": "تاريخ الإنشاء",
+          "actions": "الإجراءات",
+          "emptyTitle": "لا توجد قواعد ضريبية",
+          "emptyDescription": "أنشئ قاعدة في مجموعة مسودة لتحديد التزام.",
+          "emptySearchTitle": "لم يتم العثور على قواعد مطابقة",
+          "emptySearchDescription": "عدّل البحث أو عوامل التصفية ثم أعد المحاولة.",
+          "searchPlaceholder": "ابحث باسم الالتزام أو رمزه…"
+        },
+        "filters": {
+          "search": "بحث",
+          "ruleSet": "مجموعة القواعد",
+          "obligationType": "نوع الالتزام"
+        },
+        "values": {
+          "notSpecified": "غير محدد",
+          "supranational": "فوق وطني",
+          "active": "نشط",
+          "inactive": "غير نشط",
+          "resolvingRuleSet": "جارٍ تحديد مجموعة القواعد…",
+          "ruleSetUnavailable": "تعذّر تحديد مجموعة القواعد.",
+          "resolvingCountry": "جارٍ تحديد البلد…",
+          "countryUnavailable": "تعذّر تحديد البلد.",
+          "resolvingObligationType": "جارٍ تحديد نوع الالتزام…",
+          "customApplicability": "نطاق تطبيق مخصص",
+          "unsupportedDueDate": "قاعدة موعد نهائي غير مدعومة",
+          "emptyFormula": "لا توجد حقول للصيغة",
+          "moreRegimes": "+{count} من الأنظمة الأخرى"
+        },
+        "applicability": {
+          "allRegimes": "جميع الأنظمة",
+          "selectedRegimes": "الأنظمة المحددة فقط",
+          "moreConditions": "+{count} من الشروط الأخرى",
+          "country": "البلد",
+          "taxTypes": {
+            "patente": "ضريبة الأعمال"
+          },
+          "transactionTypes": {
+            "sale": "بيع",
+            "income": "دخل",
+            "annual_result": "النتيجة السنوية",
+            "salary": "راتب"
+          }
+        },
+        "dueDate": {
+          "dayOfNextMonth": "اليوم {day} من الشهر التالي",
+          "dayOfMonth": "اليوم {day} من الشهر",
+          "monthDay": "{day} {month}",
+          "monthOffset": "الإزاحة الشهرية: {count, plural, zero {لا أشهر} one {شهر واحد} two {شهران} few {# أشهر} many {# شهرًا} other {# شهر}}"
+        },
+        "ruleSetStatuses": {
+          "draft": "مسودة",
+          "in_validation": "قيد التحقق",
+          "validated": "تم التحقق",
+          "retired": "متقاعد"
+        },
+        "frequencies": {
+          "monthly": "شهري",
+          "quarterly": "ربع سنوي",
+          "annual": "سنوي",
+          "one_off": "لمرة واحدة"
+        },
+        "json": {
+          "keys": {
+            "country_code": "البلد",
+            "transaction_type": "نوع المعاملة",
+            "tax_type": "الفئة الضريبية",
+            "regimeCodes": "الأنظمة الضريبية",
+            "type": "نوع الصيغة",
+            "base": "أساس الحساب",
+            "currency": "العملة",
+            "period": "فترة الحساب",
+            "frequency": "الدورية",
+            "brackets": "شرائح الضريبة",
+            "from": "الحد الأدنى",
+            "to": "الحد الأعلى",
+            "rate": "النسبة",
+            "rate_percent": "النسبة",
+            "fixed": "المبلغ الثابت",
+            "total_rate": "النسبة الإجمالية",
+            "employee_rate": "نسبة الموظف",
+            "employer_rate": "نسبة صاحب العمل",
+            "ceiling_monthly": "السقف الشهري",
+            "ceiling_annual": "السقف السنوي",
+            "note": "ملاحظة",
+            "demonstration": "توضيحي",
+            "month": "الشهر",
+            "day": "اليوم",
+            "day_of_month": "يوم الشهر",
+            "month_offset": "الإزاحة بالأشهر",
+            "gross_salary": "الراتب الإجمالي",
+            "taxable_income": "الدخل الخاضع للضريبة",
+            "annual_income": "الدخل السنوي",
+            "monthly_income": "الدخل الشهري",
+            "monthly_turnover": "رقم الأعمال الشهري",
+            "taxable_profit": "الربح الخاضع للضريبة",
+            "annual_result": "النتيجة السنوية",
+            "sale": "بيع",
+            "income": "دخل",
+            "amount": "المبلغ",
+            "amount_ht": "المبلغ دون الضريبة",
+            "taxable_base": "الوعاء الضريبي",
+            "tax_amount": "مبلغ الضريبة",
+            "effective_rate": "النسبة الفعلية",
+            "total_amount": "المبلغ الإجمالي",
+            "total_ttc": "الإجمالي شامل الضريبة",
+            "employee_amount": "حصة الموظف",
+            "employer_amount": "حصة صاحب العمل",
+            "acompte": "دفعة مقدمة"
+          },
+          "values": {
+            "types": {
+              "progressive": "شرائح ضريبية تصاعدية",
+              "percentage": "نسبة مئوية",
+              "rate": "نسبة",
+              "rate_on_base": "نسبة مطبقة على الوعاء"
+            },
+            "periods": {
+              "monthly": "شهري",
+              "quarterly": "ربع سنوي",
+              "annual": "سنوي",
+              "one_off": "لمرة واحدة"
+            },
+            "transactionTypes": {
+              "salary": "راتب",
+              "sale": "بيع",
+              "income": "دخل",
+              "annual_result": "النتيجة السنوية"
+            },
+            "taxTypes": {
+              "patente": "ضريبة الأعمال"
+            },
+            "currencies": {
+              "XAF": "فرنك وسط أفريقيا CFA (BEAC)",
+              "XOF": "فرنك غرب أفريقيا CFA (BCEAO)",
+              "EUR": "يورو",
+              "USD": "دولار أمريكي"
+            },
+            "noCeiling": "بلا سقف",
+            "noUpperBound": "بلا حد أعلى",
+            "notSpecified": "غير محدد"
+          },
+          "summary": {
+            "progressive": "{type} على {base}",
+            "periodCurrency": "{period} · {currency}",
+            "rate": "النسبة: {rate}",
+            "rateOnBase": "{type} بنسبة {rate} على {base}",
+            "rateWithoutBase": "{type} بنسبة {rate} (الوعاء غير محدد)",
+            "bracketCount": "{count, plural, zero {لا شرائح} one {شريحة واحدة} two {شريحتان} few {# شرائح} many {# شريحة} other {# شريحة}}",
+            "bracketRange": "الشريحة {index}: من {lower} إلى {upper}",
+            "note": "ملاحظة: {note}",
+            "demonstration": "قيمة رمزية للتوضيح",
+            "contributionTotal": "إجمالي الاشتراك: {total}",
+            "contributionParts": "الموظف: {employee} · صاحب العمل: {employer}",
+            "monthlyCeiling": "السقف الشهري",
+            "annualCeiling": "السقف السنوي"
+          }
+        },
+        "form": {
+          "loading": "جارٍ تحميل القاعدة…",
+          "loadingParent": "جارٍ التحقق من مجموعة القواعد الرئيسية…",
+          "loadingReferences": "جارٍ تحميل مراجع القاعدة…",
+          "loadingReferencesDescription": "جارٍ استرداد الإدارات ومجموعات المسودات وأنواع الالتزامات والبلدان.",
+          "draftOnly": "لا يمكن تعديل القاعدة إلا إذا كانت مجموعتها الرئيسية مسودة.",
+          "invalidForm": "صحح الحقول المحددة قبل الحفظ.",
+          "saveError": "تعذّر حفظ القاعدة الضريبية.",
+          "ruleSetsError": "تعذّر تحميل مجموعات المسودات.",
+          "obligationTypesError": "تعذّر تحميل أنواع الالتزامات.",
+          "countriesError": "تعذّر تحميل البلدان.",
+          "authoritiesError": "تعذّر تحميل الإدارات الضريبية.",
+          "noCompatibleAuthorities": "لا توجد إدارة لديها مجموعة مسودة ونوع التزام معًا.",
+          "noDraftRuleSets": "أنشئ مجموعة مسودة قبل إضافة القواعد.",
+          "noObligationTypes": "لا تتوفر أنواع التزامات.",
+          "noRuleSetsForAuthority": "لا تتوفر مجموعة مسودة لهذه الإدارة.",
+          "noObligationTypesForAuthority": "لا يتوفر نوع التزام لهذه الإدارة.",
+          "noAuthority": "مجموعة أو التزام دون إدارة مرتبطة",
+          "selectAuthority": "اختر إدارة ضريبية",
+          "selectAuthorityFirst": "اختر إدارة أولًا",
+          "selectRuleSet": "اختر مجموعة مسودة",
+          "selectObligationType": "اختر نوع الالتزام",
+          "sections": {
+            "references": "مراجع القاعدة",
+            "referencesDescription": "اختر إدارة واحدة لإبقاء مجموعة القواعد ونوع الالتزام ضمن الولاية القضائية نفسها.",
+            "applicability": "نطاق التطبيق",
+            "applicabilityDescription": "تحدد مجموعة القواعد المختارة البلد. أضف الشروط الإضافية كبيانات مترجمة للمفاتيح والقيم.",
+            "calculation": "الحساب والموعد النهائي",
+            "calculationDescription": "أنشئ الحساب بصيغة JSON منظمة دون إدخال الأقواس أو نص JSON خام."
+          },
+          "authority": "الإدارة الضريبية",
+          "ruleSet": "مجموعة القواعد المسودة",
+          "obligationType": "نوع الالتزام",
+          "applicability": "شروط نطاق التطبيق",
+          "formula": "صيغة الحساب",
+          "editApplicability": "تعديل الشروط",
+          "editFormula": "تعديل الصيغة",
+          "countryFromRuleSet": "تحدد مجموعة القواعد المختارة الولاية القضائية ({country}) ولا يمكن تغييرها هنا.",
+          "selectedRuleSet": "المجموعة المحددة: {name} · {country}",
+          "selectedObligationType": "الالتزام المحدد: {name} · {code}",
+          "dueDateDay": "يوم الشهر التالي",
+          "dueDateDescription": "القاعدة المدعومة: day_of_next_month، من اليوم 1 إلى اليوم 28.",
+          "help": {
+            "authority": "اختر الإدارة أولًا. ستُعرض بعد ذلك مجموعات المسودات وأنواع الالتزامات المرتبطة بها فقط.",
+            "ruleSet": "لا يمكن إضافة القواعد إلا إلى مجموعة مسودة. تحدد إدارتها وبلدها الولاية القضائية.",
+            "obligationType": "اختر نوع التزام مرتبطًا بالإدارة نفسها.",
+            "applicability": "يحدد البلد من خلال مجموعة القواعد المختارة. أضف أنواع المعاملات والأنواع الضريبية والأنظمة أو الشروط الأخرى المدعومة كقيم JSON متداخلة.",
+            "formula": "أنشئ كائن JSON يفسره محرك الضرائب. هذه بيانات وصفية فقط؛ لا تدخل JavaScript أو تعبيرات أو تعليمات برمجية قابلة للتنفيذ.",
+            "dueDateDay": "الموعد المدعوم يوم بين 1 و28 من الشهر التالي لفترة الالتزام."
+          },
+          "validation": {
+            "authorityRequired": "اختر إدارة ضريبية.",
+            "ruleSetRequired": "اختر مجموعة قواعد مسودة.",
+            "obligationTypeRequired": "اختر نوع الالتزام.",
+            "dueDateDay": "أدخل يومًا صحيحًا بين 1 و28."
+          }
+        },
+        "detail": {
+          "loading": "جارٍ تحميل تفاصيل القاعدة…",
+          "loadingDescription": "جارٍ تحديد القاعدة ومجموعتها الرئيسية ونوع الالتزام.",
+          "refreshing": "جارٍ تحديث القاعدة…",
+          "notFound": "لم يتم العثور على هذه القاعدة الضريبية.",
+          "obligationFrequency": "دورية الالتزام",
+          "applicabilityExpression": "تعبير نطاق التطبيق",
+          "sections": {
+            "identity": "هوية القاعدة ومراجعها",
+            "jurisdiction": "الولاية القضائية والإدارة",
+            "periodicity": "دورية الالتزام",
+            "applicability": "شروط نطاق التطبيق",
+            "calculation": "صيغة الحساب والموعد النهائي"
+          }
+        },
+        "confirmations": {
+          "delete": {
+            "title": "هل تريد حذف هذه القاعدة الضريبية؟",
+            "description": "ستُحذف قاعدة «{label}» من مجموعتها المسودة. قد ترفض واجهة API العملية إذا كانت هناك سجلات تاريخية تشير إليها."
+          }
+        },
+        "pagination": {
+          "limit": "قواعد لكل صفحة",
+          "page": "الصفحة {current}"
+        }
+      }
+    },
     "organizationAudits": {
       "eyebrow": "إدارة المؤسسات",
       "backToOrganizations": "العودة إلى المؤسسات",
+      "cancel": "إلغاء",
       "resourceNavigation": "موارد المؤسسة",
+      "authorities": {
+        "title": "الإدارات المرتبطة بالمؤسسة",
+        "description": "استعرض الإدارات التي ترتبط بها المؤسسة، ومراكزها المحلية ومعرفاتها الرسمية وأنظمتها.",
+        "loading": "جارٍ تحميل الإدارات المرتبطة",
+        "loadError": "تعذر تحميل الإدارات المرتبطة بهذه المؤسسة.",
+        "emptyTitle": "لا توجد إدارات مرتبطة",
+        "emptyDescription": "لا توجد إدارة مرتبطة بهذه المؤسسة.",
+        "noSearchResults": "لا توجد إدارة تطابق البحث.",
+        "noSearchResultsDescription": "جرّب اسم إدارة أو مركز أو معرّف أو نظامًا آخر.",
+        "searchPlaceholder": "ابحث عن إدارة أو مركز أو معرّف أو نظام",
+        "clearSearch": "مسح البحث",
+        "viewLabel": "طريقة العرض",
+        "pagination": {
+          "label": "صفحات الإدارات",
+          "limit": "النتائج لكل صفحة",
+          "limit": "النتائج لكل صفحة",
+          "previous": "السابق",
+          "page": "الصفحة {current} من {total}",
+          "next": "التالي"
+        },
+        "views": {
+          "cards": "بطاقات",
+          "table": "جدول"
+        },
+        "columns": {
+          "authority": "الإدارة",
+          "kind": "النوع",
+          "centre": "المركز المحلي",
+          "identifiers": "المعرفات",
+          "regimes": "الأنظمة",
+          "status": "الحالة",
+          "registeredAt": "تاريخ الانتساب",
+          "primary": "رئيسية"
+        },
+        "kinds": {
+          "tax": "إدارة ضريبية",
+          "customs": "الجمارك",
+          "social_security": "الضمان الاجتماعي",
+          "treasury": "الخزانة",
+          "other": "إدارة أخرى"
+        },
+        "noCentre": "لم يُحدَّد مركز",
+        "none": "لا يوجد",
+        "permissionDenied": "لا تملك صلاحية تعديل الروابط الإدارية لهذه المؤسسة.",
+        "pageCount": "{count, plural, =0 {لا توجد نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
+        "primary": "رئيسية",
+        "secondary": "ثانوية",
+        "viewAll": "عرض جميع الإدارات المرتبطة",
+        "identifierCount": "{count, plural, =0 {لا توجد معرفات} one {معرّف واحد} two {معرّفان} few {# معرفات} many {# معرفًا} other {# معرّف}}",
+        "regimeCount": "{count, plural, =0 {لا توجد أنظمة} one {نظام واحد} two {نظامان} few {# أنظمة} many {# نظامًا} other {# نظام}}",
+        "additionalIdentifiers": "معرفات إضافية: {count}",
+        "additionalRegimes": "أنظمة إضافية: {count}",
+        "viewDetails": "عرض التفاصيل",
+        "viewDetailsFor": "عرض تفاصيل {name}",
+        "form": {
+          "editDescription": "عدّل المركز والأولوية والحالة وتاريخ الانتساب.",
+          "primaryDescription": "استخدم هذه الإدارة باعتبارها الرابط الرئيسي.",
+          "save": "حفظ",
+          "saving": "جارٍ الحفظ…"
+        },
+        "statuses": {
+          "active": "نشط",
+          "suspended": "معلّق",
+          "deregistered": "ملغى"
+        },
+        "details": {
+          "active": "نشط",
+          "registeredAt": "تاريخ الانتساب",
+          "centre": "مركز التسجيل المحلي",
+          "centreCode": "الرمز والمدينة",
+          "identifiers": "المعرفات الرسمية",
+          "regimes": "سجل الأنظمة",
+          "validity": "فترة الصلاحية",
+          "ongoing": "سارية",
+          "source": "مصدر الإسناد",
+          "verificationSource": "مصدر التحقق",
+          "verifiedAt": "تاريخ التحقق",
+          "assignedBy": "أُبلغ به بواسطة",
+          "createdAt": "تاريخ التسجيل",
+          "updatedAt": "آخر تحديث",
+          "emptyIdentifiers": "لا يوجد معرّف مسجل لهذه الإدارة.",
+          "emptyRegimes": "لا يوجد نظام مسند لهذه الإدارة."
+        },
+        "sources": {
+          "declared_by_user": "صرحت به المؤسسة",
+          "determined_by_rules": "حددته القواعد",
+          "official_confirmation": "تأكيد رسمي"
+        }
+      },
       "scopedResourceCatalog": {
         "loading": "جارٍ تجهيز المورد…",
         "loadingDescription": "جارٍ فتح صفحة موارد المؤسسة.",
@@ -2568,7 +3378,7 @@
         "groups": {
           "identity": {
             "title": "الملف والامتثال",
-            "description": "التحقق والمعرّفات والسنوات المالية."
+            "description": "التحققات والإدارات والمعرفات والسنوات المالية."
           },
           "access": {
             "title": "الأعضاء والوصول",
@@ -2632,26 +3442,37 @@
           }
         },
         "resources": {
+          "authorities": {
+            "title": "إدارات المؤسسة",
+            "description": "استعرض الإدارات المرتبطة بالمؤسسة ومراكزها المحلية ومعرفاتها الرسمية وأنظمتها الضريبية."
+          },
           "verifications": {
-            "title": "عمليات التحقق"
+            "title": "التحقق من المؤسسة",
+            "description": "استعرض إجراءات التحقق من هوية المؤسسة والمستندات التي قدمتها."
           },
           "identifiers": {
-            "title": "المعرّفات"
+            "title": "المعرّفات الرسمية",
+            "description": "استعرض أرقام التسجيل الرسمية المرتبطة بالمؤسسة."
           },
           "fiscal-years": {
-            "title": "السنوات المالية"
+            "title": "السنوات المالية",
+            "description": "استعرض السنوات المالية للمؤسسة وتواريخها وحالتها الحالية."
           },
           "memberships": {
-            "title": "العضويات"
+            "title": "الأعضاء والعضويات",
+            "description": "استعرض أعضاء المؤسسة وأدوارهم وحالة عضويتهم."
           },
           "invitations": {
-            "title": "الدعوات"
+            "title": "دعوات الانضمام",
+            "description": "استعرض دعوات الانضمام إلى المؤسسة وحالة قبولها."
           },
           "roles": {
-            "title": "الأدوار"
+            "title": "الأدوار والصلاحيات",
+            "description": "استعرض الأدوار المتاحة في المؤسسة والصلاحيات المرتبطة بها."
           },
           "grants": {
-            "title": "منح الوصول"
+            "title": "صلاحيات الوصول",
+            "description": "استعرض صلاحيات الوصول المحددة الممنوحة لأعضاء المؤسسة."
           },
           "accounting-categories": {
             "title": "الفئات المحاسبية"
@@ -3401,6 +4222,7 @@
             "email": "البريد الإلكتروني",
             "role": "الدور",
             "roleCode": "رمز الدور",
+            "taxScope": "النطاق الضريبي",
             "reason": "السبب",
             "audit": "سجل التدقيق",
             "grantedBy": "منح بواسطة",
@@ -3429,6 +4251,7 @@
             "usersLoadError": "تعذّر تحميل المستخدمين.",
             "loadingUsers": "جارٍ تحميل المستخدمين النشطين…",
             "loadingRoles": "جارٍ تحميل أدوار المنصة…",
+            "loadingTaxCountries": "جارٍ تحميل البلدان المفعّلة…",
             "noPlatformRoles": "لا تتوفر أدوار على المنصة.",
             "noEligibleUsers": "لا يتوفر مستخدم نشط بلا دور حالي.",
             "noContact": "لا توجد تفاصيل اتصال",
@@ -3441,6 +4264,8 @@
               "selectedUserLoading": "جارٍ تحميل المستخدم المحدد…",
               "role": "دور المنصة",
               "selectRole": "اختر دورًا",
+              "taxScope": "النطاق الضريبي",
+              "taxScopeGlobal": "جميع البلدان (فوق وطني)",
               "reason": "سبب منح الوصول",
               "revocationReason": "سبب الإلغاء"
             },
@@ -3450,6 +4275,7 @@
               "user": "اختر حسابًا نشطًا لا يملك دورًا حاليًا.",
               "role": "تتوفر أدوار النظام ذات مستوى وصول المنصة فقط.",
               "grantReason": "يُسجل هذا السبب في تدقيق المنح.",
+              "taxScope": "قيّد هذا التعيين ببلد واحد أو امنح وصولًا فوق وطني يشمل جميع البلدان.",
               "revokeReason": "يُسجل هذا السبب في تدقيق الإلغاء."
             },
             "validation": {
@@ -3457,7 +4283,8 @@
               "userHasRole": "لدى هذا المستخدم بالفعل دور على المنصة أو المؤسسة.",
               "roleRequired": "اختر دورًا صالحًا للمنصة.",
               "reasonMin": "أدخل سببًا من 5 أحرف على الأقل.",
-              "reasonMax": "استخدم 500 حرف كحد أقصى."
+              "reasonMax": "استخدم 500 حرف كحد أقصى.",
+              "taxScopeCountry": "اختر بلدًا مفعّلًا أو النطاق فوق الوطني."
             },
             "actions": {
               "cancel": "إلغاء",
@@ -3548,6 +4375,7 @@
             "id": "معرّف الإسناد",
             "user": "المستخدم",
             "role": "الدور المعيّن",
+            "taxScope": "النطاق الضريبي",
             "status": "الحالة",
             "reason": "السبب",
             "grantedById": "معرّف المانح",
@@ -3564,7 +4392,8 @@
           "values": {
             "active": "نشط",
             "revoked": "ملغى",
-            "emailUnavailable": "البريد الإلكتروني غير متاح"
+            "emailUnavailable": "البريد الإلكتروني غير متاح",
+            "taxScopeGlobal": "جميع البلدان · فوق وطني"
           },
           "pagination": {
             "limit": "صفوف في الصفحة",
@@ -3585,6 +4414,8 @@
       "overlay": {
         "viewTitle": "تفاصيل · {resource}",
         "editTitle": "تعديل · {resource}",
+        "testTitle": "اختبار · {resource}",
+        "validateTitle": "اعتماد · {resource}",
         "createTitle": "جديد · {resource}",
         "viewDescription": "المعرّف: {id}",
         "creationUnavailable": "لا يمكن إنشاء هذا المورد من هذه الصفحة.",
@@ -3637,7 +4468,23 @@
           "title": "الفئات المحاسبية",
           "description": "إدارة الفئات المحاسبية النظامية المشتركة بين جميع المؤسسات.",
           "loading": "جارٍ تحميل الفئات المحاسبية…",
-          "currentPageCount": "{count, plural, =0 {لا توجد فئات في هذه الصفحة} =1 {فئة واحدة في هذه الصفحة} other {# فئات في هذه الصفحة}}"
+          "loadingDescription": "نعمل على تجهيز الفئات المحاسبية المشتركة.",
+          "currentPageCount": "{count, plural, =0 {لا توجد فئات في هذه الصفحة} =1 {فئة واحدة في هذه الصفحة} other {# فئات في هذه الصفحة}}",
+          "loadErrorTitle": "تعذّر تحميل الفئات المحاسبية",
+          "loadErrorDescription": "تعذّر استرداد الفئات المحاسبية. يُرجى إعادة المحاولة.",
+          "emptyTitle": "لا توجد فئات محاسبية",
+          "emptyDescription": "أنشئ فئة أو غيّر عوامل التصفية لعرض النتائج المطابقة."
+        },
+        "organizationPage": {
+          "eyebrow": "محاسبة المؤسسة",
+          "title": "الفئات المحاسبية",
+          "description": "استعرض فئات هذه المؤسسة، بما فيها فئات النظام المشتركة.",
+          "loading": "جارٍ تحميل الفئات المحاسبية…",
+          "loadingDescription": "نعمل على تجهيز فئات هذه المؤسسة.",
+          "loadErrorTitle": "تعذّر تحميل الفئات المحاسبية",
+          "loadErrorDescription": "تعذّر استرداد فئات هذه المؤسسة. يُرجى إعادة المحاولة.",
+          "emptyTitle": "لا توجد فئات محاسبية",
+          "emptyDescription": "لا توجد فئات متاحة لهذه المؤسسة حتى الآن."
         },
         "table": {
           "label": "الفئة",
@@ -3647,7 +4494,12 @@
           "organization": "المؤسسة",
           "status": "الحالة",
           "createdAt": "تاريخ الإنشاء",
-          "searchPlaceholder": "البحث عن الفئات…",
+          "description": "الوصف",
+          "defaultAccountNumber": "حساب الترحيل الافتراضي",
+          "accountClass": "التصنيف المحاسبي",
+          "counterpartyAccountNumber": "حساب الطرف المقابل",
+          "ledgerKind": "نوع دفتر الأستاذ",
+          "searchPlaceholder": "ابحث بالاسم أو الرمز أو الوصف أو رقم الحساب…",
           "emptyTitle": "لا توجد فئات محاسبية",
           "emptyDescription": "أنشئ فئة نظامية للبدء.",
           "emptySearchTitle": "لا توجد نتائج",
@@ -3663,12 +4515,17 @@
         },
         "values": {
           "enabled": "نشطة",
-          "disabled": "غير نشطة"
+          "disabled": "غير نشطة",
+          "systemShared": "فئة نظام مشتركة",
+          "nameUnavailable": "اسم المؤسسة غير متاح",
+          "unavailable": "غير متوفر"
         },
         "filters": {
           "kind": "النوع",
           "scope": "النطاق",
-          "isActive": "الحالة"
+          "isActive": "الحالة",
+          "accountClass": "التصنيف المحاسبي",
+          "ledgerKind": "نوع دفتر الأستاذ"
         },
         "actions": {
           "create": "فئة جديدة",
@@ -3697,8 +4554,21 @@
             "open": "مساعدة حول هذا الحقل",
             "kind": "اختر ما إذا كانت هذه الفئة تسجل إيرادًا أم مصروفًا.",
             "code": "استخدم رمزًا ثابتًا بأحرف صغيرة وأرقام وشرطات سفلية. لا يمكن تغييره بعد إنشاء الفئة.",
-            "label": "أدخل الاسم الذي سيظهر لمستخدمي المحاسبة عند اختيار هذه الفئة."
+            "codeImmutable": "لا يمكن تغيير الرمز التقني بعد إنشاء الفئة.",
+            "label": "أدخل الاسم الذي سيظهر لمستخدمي المحاسبة عند اختيار هذه الفئة.",
+            "description": "أضف سياقًا اختياريًا لتوضيح متى ينبغي استخدام هذه الفئة.",
+            "defaultAccountNumber": "أدخل رقم حساب من 2 إلى 10 أرقام يبدأ برقم تصنيفه المحاسبي.",
+            "accountClass": "اختر التصنيف الذي يطابق الرقم الأول من رقم الحساب الافتراضي.",
+            "counterpartyAccountNumber": "أدخل رقم حساب الطرف المقابل عند الحاجة.",
+            "ledgerKind": "اختر نوع حساب دفتر الأستاذ المرتبط بهذه الفئة."
           },
+          "placeholders": {
+            "label": "مثال: لوازم مكتبية",
+            "description": "ملاحظات اختيارية حول هذه الفئة",
+            "accountClass": "اختر تصنيفًا",
+            "ledgerKind": "اختر نوع حساب"
+          },
+          "classOption": "التصنيف {class}",
           "submit": "إنشاء الفئة",
           "submitError": "تعذّر إنشاء الفئة.",
           "updateError": "تعذّر تعديل الفئة."
@@ -3710,9 +4580,33 @@
           "notFound": "الفئة المحاسبية غير موجودة",
           "sections": {
             "identity": "البيانات الأساسية",
-            "scope": "النطاق والحالة"
+            "scope": "النطاق والحالة",
+            "accounting": "الإعدادات المحاسبية",
+            "metadata": "البيانات الوصفية",
+            "status": "الحالة"
           },
+          "sharedSystem": "فئة نظام مشتركة",
+          "organizationSpecific": "فئة خاصة بالمؤسسة",
           "systemProtected": "لا يمكن حذف فئات النظام."
+        },
+        "fields": {
+          "kind": "نوع الفئة",
+          "code": "الرمز التقني",
+          "label": "اسم الفئة",
+          "description": "الوصف",
+          "defaultAccountNumber": "رقم حساب الترحيل الافتراضي",
+          "accountClass": "التصنيف المحاسبي",
+          "counterpartyAccountNumber": "رقم حساب الطرف المقابل",
+          "ledgerKind": "نوع حساب دفتر الأستاذ",
+          "isActive": "الفئة نشطة"
+        },
+        "ledgerKinds": {
+          "asset": "أصل",
+          "liability": "التزام",
+          "equity": "حقوق الملكية",
+          "income": "إيراد",
+          "expense": "مصروف",
+          "other": "أخرى"
         },
         "delete": {
           "title": "حذف الفئة",
@@ -3725,6 +4619,14 @@
         "validation": {
           "required": "هذا الحقل مطلوب.",
           "codeFormat": "استخدم الأحرف الإنجليزية الصغيرة والأرقام والشرطة السفلية.",
+          "codeTooLong": "يجب ألا يتجاوز الرمز 60 حرفًا.",
+          "labelTooLong": "يجب ألا يتجاوز الاسم 120 حرفًا.",
+          "accountNumberFormat": "أدخل رقمًا من 2 إلى 10 أرقام يبدأ بتصنيف من 1 إلى 8.",
+          "accountClassInteger": "اختر تصنيفًا محاسبيًا صحيحًا.",
+          "accountClassRange": "اختر تصنيفًا محاسبيًا من 1 إلى 8.",
+          "descriptionTooLong": "يجب ألا يتجاوز الوصف 2000 حرف.",
+          "defaultAccountNumberAndClassTogether": "أدخل رقم الحساب الافتراضي وتصنيفه معًا، أو امسح كليهما.",
+          "accountClassMustMatchFirstDigit": "يجب أن يطابق التصنيف المحاسبي الرقم الأول من رقم الحساب الافتراضي.",
           "invalidForm": "تحقق من القيم المدخلة."
         }
       },
@@ -3753,6 +4655,7 @@
           "authority": "الإدارة",
           "logo": "الشعار",
           "noLogo": "لم يتم إعداد شعار",
+          "noWebsite": "لم يتم إعداد موقع إلكتروني",
           "code": "الرمز",
           "country": "البلد",
           "kind": "النوع",
@@ -3784,6 +4687,11 @@
         },
         "actions": {
           "create": "إدارة جديدة",
+          "viewMode": "طريقة العرض",
+          "cardsView": "عرض البطاقات",
+          "tableView": "عرض الجدول",
+          "clearSearch": "مسح البحث",
+          "clearFilters": "مسح عوامل التصفية",
           "viewDetails": "عرض التفاصيل",
           "viewCentres": "عرض المراكز الضريبية",
           "edit": "تعديل",
@@ -4404,6 +5312,8 @@
           "help": {
             "code": "مفتاح تقني ثابت بأحرف صغيرة؛ لا يمكن تغييره بعد الإنشاء.",
             "country": "اختر بلداً لتقييد المخطط أو اتركه عاماً.",
+            "authority": "يمكنك ربط المخطط بالإدارة الضريبية للبلد المحدد.",
+            "logoUrl": "ارفع شعاراً خاصاً بالمخطط. يُستخدم شعار الإدارة عند عدم تحديد شعار خاص.",
             "label": "اسم واضح للمعرّف يظهر في النماذج.",
             "kind": "فئة المعرّف التي تستخدمها قواعد العمل.",
             "exampleValue": "مثال افتراضي فقط؛ لا تُدخل بيانات شخصية حقيقية.",
@@ -4416,7 +5326,9 @@
             "regex": "أدخل تعبيراً نمطياً صالحاً.",
             "confirmation": "أكد التنسيق قبل تحديد تعبير نمطي.",
             "exampleValue": "يجب ألا يتجاوز المثال 200 حرف.",
-            "country": "اختر بلداً صالحاً."
+            "country": "اختر بلداً صالحاً.",
+            "authority": "اختر إدارة ضريبية تابعة للبلد المحدد.",
+            "logoUrl": "ارفع صورة صالحة."
           },
           "submitError": "تعذّر حفظ مخطط المعرّف."
         },
@@ -4431,6 +5343,7 @@
           "scheme": "النظام",
           "code": "الرمز",
           "country": "البلد",
+          "authority": "الإدارة الضريبية",
           "kind": "النوع",
           "exampleValue": "مثال",
           "format": "التنسيق",
@@ -4462,12 +5375,17 @@
           "confirmed": "مؤكد",
           "unconfirmed": "غير مؤكد",
           "enabled": "مفعّل",
-          "disabled": "معطّل"
+          "disabled": "معطّل",
+          "notSpecified": "غير محدد"
         },
         "form": {
           "editTitle": "تعديل نظام التعريف",
           "editDescription": "حدّث معلومات النظام. الرمز والبلد غير قابلين للتغيير.",
           "loadingCountries": "جارٍ تحميل البلدان…",
+          "authority": "الإدارة الضريبية",
+          "selectAuthority": "اختر إدارة ضريبية",
+          "logoUrl": "شعار المخطط",
+          "authorityLogoFallback": "يُستخدم شعار الإدارة كبديل",
           "label": "التسمية",
           "kind": "نوع التعريف",
           "exampleValue": "قيمة مثال",
@@ -4521,6 +5439,17 @@
           "title": "الخطط المحاسبية",
           "description": "إدارة الخطط المحاسبية العامة ودورة اعتمادها المستقلة.",
           "loading": "جارٍ تحميل الخطط المحاسبية…",
+          "loadingDescription": "نعمل على تجهيز الخطط المحاسبية للمنصة.",
+          "globalBadge": "الفهرس العام",
+          "organizationEyebrow": "محاسبة المؤسسة",
+          "organizationTitle": "الخطط المحاسبية المتاحة",
+          "organizationDescription": "استعرض الخطط المحاسبية المتوافقة واختر خطة مؤسستك.",
+          "organizationBadge": "اختيار المؤسسة",
+          "organizationLoading": "جارٍ تحميل الخطط المحاسبية…",
+          "organizationLoadingDescription": "نعمل على تجهيز الخطط المتاحة لمؤسستك.",
+          "viewMode": "طريقة العرض",
+          "cardsView": "عرض كبطاقات",
+          "tableView": "عرض كجدول",
           "currentPageCount": "{count, plural, =0 {لا توجد خطط في هذه الصفحة} =1 {خطة واحدة في هذه الصفحة} other {# خطط في هذه الصفحة}}"
         },
         "table": {
@@ -4528,6 +5457,25 @@
           "country": "البلد",
           "status": "الحالة",
           "createdAt": "تاريخ الإنشاء",
+          "columns": {
+            "identity": "الخطة المحاسبية",
+            "country": "البلد",
+            "status": "الحالة",
+            "sourceReference": "مرجع المصدر الرسمي",
+            "sourceUrl": "رابط المصدر الرسمي",
+            "validatedBy": "اعتمدها",
+            "validatedAt": "تاريخ الاعتماد",
+            "createdAt": "تاريخ الإنشاء"
+          },
+          "actions": {
+            "viewDetails": "عرض التفاصيل",
+            "viewAccounts": "عرض الحسابات",
+            "viewAccountsForPlan": "عرض حسابات {name}",
+            "edit": "تعديل",
+            "validate": "اعتماد",
+            "select": "اختيار",
+            "delete": "حذف"
+          },
           "searchPlaceholder": "ابحث عن الخطط…",
           "emptyTitle": "لا توجد خطط محاسبية",
           "emptyDescription": "أنشئ مسودة للبدء.",
@@ -4543,8 +5491,15 @@
           "validated": "معتمدة",
           "retired": "متقاعدة"
         },
+        "values": {
+          "current": "الحالية",
+          "supranational": "فوق وطني",
+          "notValidatedYet": "لم تُعتمد بعد",
+          "nameUnavailable": "اسم المستخدم غير متاح"
+        },
         "actions": {
           "create": "خطة جديدة",
+          "backToPlans": "العودة إلى الخطط المحاسبية",
           "edit": "تعديل",
           "delete": "حذف",
           "validate": "اعتماد",
@@ -4565,21 +5520,128 @@
           "sourceReference": "مرجع المصدر الرسمي",
           "sourceHelp": "يجب تحديد المصدر قبل اعتماد الخطة.",
           "submitError": "تعذّر حفظ الخطة المحاسبية.",
-          "draftOnly": "يمكن تعديل المسودات فقط."
+          "draftOnly": "يمكن تعديل المسودات فقط.",
+          "scopeNotSupported": "يمكن إنشاء الخطط المحاسبية أو تعديلها ضمن نطاق المنصة فقط (النطاق المستلم: {scope}).",
+          "missingId": "تعذّر تعديل هذه الخطة المحاسبية لأن معرّفها غير موجود.",
+          "sections": {
+            "identity": "هوية الخطة",
+            "geography": "النطاق الجغرافي",
+            "source": "المصدر الرسمي"
+          },
+          "fields": {
+            "code": "رمز الخطة",
+            "version": "الإصدار",
+            "name": "الاسم",
+            "countryCode": "البلد",
+            "sourceReference": "مرجع المصدر الرسمي",
+            "sourceUrl": "رابط المصدر الرسمي"
+          },
+          "help": {
+            "code": "استخدم الأحرف الصغيرة والأرقام والشرطة السفلية فقط (حتى 60 حرفاً).",
+            "codeImmutable": "لا يمكن تغيير رمز الخطة بعد إنشائها.",
+            "version": "أدخل تسمية إصدار لا تتجاوز 20 حرفاً.",
+            "versionImmutable": "لا يمكن تغيير الإصدار بعد إنشاء الخطة.",
+            "name": "أدخل اسم الخطة (حتى 200 حرف).",
+            "countryCode": "اختر البلد الذي تنطبق عليه الخطة أو النطاق فوق الوطني.",
+            "sourceRequired": "يلزم توفير مرجع رسمي ورابط HTTPS قبل اعتماد الخطة.",
+            "sourceReference": "حدد المنشور أو الوثيقة الرسمية التي تعرّف هذه الخطة.",
+            "sourceUrl": "أدخل رابط HTTPS آمناً للمصدر الرسمي.",
+            "open": "مزيد من المعلومات"
+          },
+          "placeholders": {
+            "code": "مثال: syscohada",
+            "version": "مثال: 2017",
+            "name": "مثال: SYSCOHADA المنقح",
+            "countryCode": "اختر بلداً أو النطاق فوق الوطني",
+            "sourceReference": "المنشور الرسمي أو رقم الوثيقة أو الاقتباس",
+            "sourceUrl": "https://example.org/official-source"
+          },
+          "values": {
+            "supranational": "فوق وطني"
+          },
+          "validation": {
+            "codeFormat": "استخدم الأحرف الصغيرة والأرقام والشرطة السفلية فقط (حتى 60 حرفاً).",
+            "versionFormat": "أدخل إصداراً لا يتجاوز 20 حرفاً.",
+            "nameRequired": "أدخل اسم الخطة.",
+            "urlHttps": "أدخل رابط HTTPS صالحاً.",
+            "noChanges": "لا توجد تغييرات لحفظها.",
+            "required": "اختر قيمة صالحة.",
+            "invalidForm": "تحقق من القيم المدخلة ثم حاول مرة أخرى."
+          }
         },
         "detail": {
           "loading": "جارٍ تحميل الخطة المحاسبية…",
-          "loadingDescription": "جارٍ استرجاع أحدث المعلومات.",
+          "loadingDescription": "جارٍ تحميل تفاصيل الخطة ومعلومات التدقيق.",
           "loadError": "تعذّر تحميل الخطة المحاسبية.",
           "notFound": "الخطة المحاسبية غير موجودة",
+          "retry": "إعادة المحاولة",
+          "unavailable": "غير متاح",
           "noSource": "لم يُحدّد مصدر",
-          "createdBy": "أنشأها (المعرّف)",
-          "validatedBy": "اعتمدها (المعرّف)",
+          "supranational": "فوق وطني",
+          "currentPlan": "الخطة الحالية",
+          "nameUnavailable": "اسم المستخدم غير متاح",
+          "notValidatedYet": "لم تُعتمد بعد",
+          "createdBy": "أنشأها",
+          "validatedBy": "اعتمدها",
           "validatedAt": "تاريخ الاعتماد",
           "sections": {
             "identity": "هوية الخطة",
+            "geography": "النطاق الجغرافي",
+            "source": "المصدر الرسمي",
             "validation": "الاعتماد",
+            "metadata": "بيانات التتبّع",
             "traceability": "التتبّع"
+          },
+          "fields": {
+            "name": "اسم الخطة",
+            "code": "رمز الخطة",
+            "version": "الإصدار",
+            "country": "البلد",
+            "status": "الحالة",
+            "sourceReference": "مرجع المصدر الرسمي",
+            "sourceUrl": "رابط المصدر الرسمي",
+            "validatedBy": "اعتمدها",
+            "validatedAt": "تاريخ الاعتماد",
+            "createdBy": "أنشأها",
+            "createdAt": "تاريخ الإنشاء"
+          },
+          "actions": {
+            "viewAccounts": "عرض حسابات الخطة",
+            "edit": "تعديل",
+            "validate": "اعتماد",
+            "delete": "حذف",
+            "select": "اختيار هذه الخطة",
+            "cancel": "إلغاء",
+            "confirmDelete": "حذف الخطة",
+            "confirmValidate": "تأكيد الاعتماد",
+            "confirmSelect": "اختيار الخطة"
+          },
+          "validation": {
+            "requiresSource": "أضف مرجع المصدر الرسمي ورابط HTTPS قبل اعتماد الخطة.",
+            "sameCreator": "لا يمكن لمنشئ الخطة اعتمادها. اطلب من مسؤول آخر في المنصة اعتمادها."
+          },
+          "deleteDialog": {
+            "title": "حذف المسودة",
+            "description": "هل تريد حذف «{name}» ({identity})؟ لا يمكن التراجع عن هذا الإجراء.",
+            "confirmationHint": "أدخل رمز الخطة لتأكيد الحذف:",
+            "confirmationPlaceholder": "أدخل رمز الخطة"
+          },
+          "validationForm": {
+            "description": "سيؤدي الاعتماد إلى نشر «{name}» كخطة محاسبية غير قابلة للتعديل.",
+            "effectsTitle": "نتائج الاعتماد",
+            "effectPublished": "ستتحول المسودة إلى خطة معتمدة في كتالوج المحاسبة الخاص بالمنصة.",
+            "effectImmutable": "لا يمكن تعديل الخطط المعتمدة أو حذفها.",
+            "effectSelectable": "يمكن للمؤسسات المستوفية للشروط اختيارها كخطة محاسبية.",
+            "sourceTitle": "المصدر الرسمي مطلوب",
+            "editSource": "إكمال تفاصيل المصدر",
+            "permissionDenied": "ليس لديك إذن لاعتماد الخطط المحاسبية.",
+            "notDraft": "يمكن اعتماد المسودات فقط. أعد تحميل الخطة للتحقق من حالتها الحالية.",
+            "submitting": "جارٍ الاعتماد…"
+          },
+          "selectDialog": {
+            "title": "اختيار خطة محاسبية",
+            "description": "هل تريد اختيار «{name}» ({identity}) كخطة محاسبية للمؤسسة؟",
+            "warning": "سيؤدي اختيار الخطة إلى تهيئة دفاتر اليومية ومواءمات الحسابات الموصى بها للمؤسسة."
           }
         },
         "delete": {
@@ -4803,6 +5865,7 @@
         "loading": "جارٍ تحميل أنواع المنتجات…",
         "loadingDescription": "جارٍ تجهيز الدليل العام.",
         "attributeCount": "{count, plural, zero {لا توجد سمات مرتبطة} one {سمة مرتبطة واحدة} two {سمتان مرتبطتان} few {# سمات مرتبطة} many {# سمة مرتبطة} other {# سمة مرتبطة}}",
+        "manageAttributeCount": "إدارة سمات {name} ({count})",
         "activeCount": "{count, plural, zero {لا توجد أنواع نشطة} one {نوع نشط واحد} two {نوعان نشطان} few {# أنواع نشطة} many {# نوعًا نشطًا} other {# نوع نشط}}"
       },
       "status": {
@@ -4881,11 +5944,12 @@
           "code": "الرمز",
           "scope": "النطاق",
           "sortOrder": "ترتيب الفرز",
+          "attributes": "السمات المرتبطة",
           "status": "الحالة"
         },
         "attributesTitle": "سمات هذا النوع",
-        "attributesDescription": "اختر تعريفات السمات المشتركة المتاحة لهذا النوع من المنتجات.",
-        "manageAttributes": "إدارة سمات النطاق",
+        "attributesDescription": "إعداد الارتباطات والقواعد الخاصة بهذا النوع من المنتجات.",
+        "manageAttributes": "إدارة سمات هذا النوع",
         "definitionsLoading": "جارٍ تحميل التعريفات…",
         "definitionsLoadingDescription": "جارٍ استرجاع الإعداد العام للسمات.",
         "noDefinitionsTitle": "لا توجد تعريفات في هذا النطاق",
@@ -4901,6 +5965,36 @@
         "inherit": "وراثة",
         "optional": "اختياري",
         "sortOrderOverride": "ترتيب السمة لهذا النوع"
+      },
+      "attributeManager": {
+        "title": "إدارة السمات المرتبطة",
+        "description": "اختر التعريفات المتاحة لـ «{name}» واضبط قواعدها.",
+        "loading": "جارٍ تحميل تعريفات السمات…",
+        "loadingDescription": "جارٍ استرجاع السمات المشتركة وارتباطات هذا النوع.",
+        "loadError": "تعذر تحميل إعداد السمات: {message}",
+        "noDefinitions": "لا توجد سمات متاحة",
+        "noDefinitionsDescription": "لا يحتوي نطاق هذا النوع على تعريفات لربطها.",
+        "noLinked": "لا توجد سمات مرتبطة",
+        "noLinkedDescription": "أضف سمة متاحة لإعدادها لهذا النوع.",
+        "noAvailable": "جميع السمات المتاحة مرتبطة بالفعل.",
+        "groups": {
+          "linked": "السمات المرتبطة",
+          "available": "السمات المتاحة"
+        },
+        "linked": "مرتبطة",
+        "available": "متاحة",
+        "adding": "جارٍ إضافة السمة…",
+        "removing": "جارٍ إزالة السمة…",
+        "updating": "جارٍ تحديث الإعداد…",
+        "saving": "جارٍ حفظ الترتيب…",
+        "valuesCount": "{count, plural, zero {لا توجد قيم} one {قيمة واحدة} two {قيمتان} few {# قيم} many {# قيمة} other {# قيمة}}",
+        "allowedValues": "القيم المسموح بها",
+        "required": "القيمة مطلوبة",
+        "inheritedDescription": "موروث من التعريف المشترك: {value}.",
+        "overrideDescription": "تتجاوز هذه القاعدة التعريف المشترك.",
+        "sortOrder": "ترتيب العرض",
+        "sortOrderDescription": "ترتيب خاص بنوع المنتج هذا.",
+        "saveOrder": "حفظ الترتيب"
       },
       "form": {
         "createTitle": "إعداد السمة",
@@ -5053,6 +6147,7 @@
         },
         "filters": {
           "isActive": "الحالة",
+          "parent": "الفئة الأصل",
           "limit": "الصفوف في الصفحة"
         },
         "values": {
@@ -5215,11 +6310,13 @@
       }
     },
     "attributes": {
+      "singular": "تعريف سمة",
       "page": {
         "eyebrow": "دليل السوق",
         "title": "سمات المنتجات",
         "description": "عرّف كتالوج سمات يمكن إعادة استخدامه بواسطة أنواع المنتجات ضمن النطاق نفسه.",
         "globalBadge": "مشترك حسب النطاق",
+        "activeCount": "{count, plural, zero {لا توجد تعريفات نشطة} one {تعريف نشط واحد} two {تعريفان نشطان} few {# تعريفات نشطة} many {# تعريفًا نشطًا} other {# تعريف نشط}}",
         "loading": "جارٍ تحميل التعريفات…",
         "loadingDescription": "جارٍ استرجاع كتالوج السمات العام."
       },
@@ -5229,8 +6326,31 @@
         "searchPlaceholder": "البحث بالاسم أو الرمز…"
       },
       "list": {
-        "title": "تعريفات النطاق",
+        "title": "تعريفات السمات",
         "count": "{count, plural, zero {لا توجد تعريفات} one {تعريف واحد} two {تعريفان} few {# تعريفات} many {# تعريفًا} other {# تعريف}}"
+      },
+      "table": {
+        "columns": {
+          "name": "السمة",
+          "code": "الرمز",
+          "scope": "النطاق",
+          "valueType": "نوع القيمة",
+          "possibleValues": "القيم المسموح بها",
+          "required": "الإلزام",
+          "sortOrder": "الترتيب",
+          "status": "الحالة",
+          "updatedAt": "آخر تحديث",
+          "actions": "الإجراءات"
+        },
+        "filters": {
+          "scope": "النطاق",
+          "valueType": "نوع القيمة"
+        },
+        "searchPlaceholder": "ابحث عن السمات بالاسم أو الرمز…",
+        "emptyTitle": "لا توجد تعريفات لعرضها",
+        "emptyDescription": "جرّب بحثًا أو نطاقًا آخر، أو أنشئ تعريفًا لهذا النطاق.",
+        "noPossibleValues": "لا ينطبق",
+        "moreValues": "+{count} أخرى"
       },
       "empty": {
         "title": "لا توجد سمات في هذا النطاق",
@@ -5249,15 +6369,37 @@
       "status": {
         "active": "نشط",
         "inactive": "معطل",
-        "required": "مطلوب"
+        "required": "مطلوب",
+        "optional": "اختياري"
       },
       "fields": {
         "sortOrder": "ترتيب العرض",
+        "createdAt": "تاريخ الإنشاء",
         "updatedAt": "آخر تحديث",
         "possibleValues": "القيم الممكنة"
       },
+      "detail": {
+        "loading": "جارٍ تحميل السمة…",
+        "loadingDescription": "جارٍ استرجاع أحدث تعريف.",
+        "notFound": "تعريف السمة غير موجود",
+        "sections": {
+          "definition": "التعريف",
+          "configuration": "الإعدادات"
+        },
+        "fields": {
+          "name": "الاسم",
+          "code": "الرمز الثابت",
+          "scope": "نطاق المنتجات",
+          "valueType": "نوع القيمة",
+          "status": "الحالة",
+          "required": "الإلزام",
+          "createdAt": "تاريخ الإنشاء"
+        }
+      },
       "actions": {
         "retry": "إعادة المحاولة",
+        "refresh": "تحديث",
+        "refreshing": "جارٍ التحديث…",
         "create": "إضافة سمة",
         "edit": "تعديل",
         "disable": "تعطيل",
@@ -5273,11 +6415,24 @@
         "invalidCode": "استخدم من حرفين إلى 40 حرفًا صغيرًا: أحرف وأرقام وشرطة سفلية، ويجب أن يبدأ بحرف.",
         "name": "الاسم المعروض",
         "nameRequired": "أدخل اسمًا.",
+        "nameTooLong": "استخدم 60 حرفًا أو أقل.",
+        "loadError": "تعذر تحميل تعريف السمة.",
+        "submitError": "تعذر حفظ تعريف السمة.",
+        "sections": {
+          "identity": "الهوية",
+          "identityDescription": "معرّفات ثابتة تستخدمها بيانات المنتجات.",
+          "value": "تنسيق القيمة",
+          "valueDescription": "اختر طريقة جمع هذه السمة في نماذج المنتجات.",
+          "behavior": "التوفر والترتيب",
+          "behaviorDescription": "تحكم في الإلزام والتفعيل وترتيب العرض."
+        },
         "valueType": "نوع القيمة",
         "valueTypeDescription": "لا يمكن تغيير هذا النوع بعد الإنشاء.",
         "possibleValues": "القيم المسموح بها",
         "possibleValuesDescription": "قيمة واحدة في كل سطر دون تكرار، بحد أقصى 50 قيمة.",
         "possibleValuesPlaceholder": "مثال: S، M، L",
+        "possibleValuesEmpty": "لم تتم إضافة أي قيم بعد.",
+        "addAllowedValue": "إضافة قيمة مسموح بها",
         "possibleValuesRequired": "أضف قيمة مسموحًا بها واحدة على الأقل.",
         "invalidPossibleValues": "يجب أن تكون القيم فريدة وألا يتجاوز طولها 100 حرف أو العدد المسموح.",
         "sortOrder": "ترتيب العرض",

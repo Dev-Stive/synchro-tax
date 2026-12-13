@@ -93,7 +93,13 @@ export class ReferenceAssetsController {
   @ApiConsumes('multipart/form-data')
   @ApiParam({
     name: 'resource',
-    enum: ['countries', 'locales', 'tax-authorities', 'product-categories'],
+    enum: [
+      'countries',
+      'locales',
+      'tax-authorities',
+      'tax-obligation-types',
+      'product-categories',
+    ],
   })
   @ApiBody({
     schema: {
@@ -138,7 +144,13 @@ export class ReferenceAssetsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiParam({
     name: 'resource',
-    enum: ['countries', 'locales', 'tax-authorities', 'product-categories'],
+    enum: [
+      'countries',
+      'locales',
+      'tax-authorities',
+      'tax-obligation-types',
+      'product-categories',
+    ],
   })
   @ApiParam({ name: 'assetId', format: 'uuid' })
   @ApiOperation({ summary: 'Supprimer un logo de référentiel temporaire' })

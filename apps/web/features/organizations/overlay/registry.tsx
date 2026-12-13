@@ -9,8 +9,10 @@
 
 import type { ResourceRegistry } from '@/components/layout/resource-overlay';
 
-import { OrganizationDetails } from '../organizations/details';
-import { OrganizationForm } from '../organizations/form';
+import { OrganizationDetails } from '../components/details';
+import { OrganizationForm } from '../components/form';
+import { OrganizationAuthorityDetails } from '../authorities/details';
+import { OrganizationAuthorityForm } from '../authorities/form';
 import { OrganizationFiscalYearDetails } from '../fiscal-years/details';
 import { OrganizationGrantDetails } from '../grants/details';
 import { OrganizationIdentifierDetails } from '../identifiers/details';
@@ -25,6 +27,13 @@ export const organizationsRegistry: ResourceRegistry = {
     Details: OrganizationDetails,
     Form: OrganizationForm,
     allowCreate: false,
+  },
+  authorities: {
+    labelKey: 'admin.organizationAudits.authorities.title',
+    Details: OrganizationAuthorityDetails,
+    Form: OrganizationAuthorityForm,
+    descriptions: { view: '', create: '' },
+    allowCreate: true,
   },
   identifiers: {
     labelKey: 'admin.organizationAudits.identifiers.title',

@@ -23,12 +23,11 @@
  */
 
 import { useState } from 'react';
-import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons';
+import { Building03Icon, Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { Locale } from '@/i18n/routing';
 
-import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
 
@@ -40,7 +39,8 @@ import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import { ImageLightbox } from '@/components/common/image-lightbox';
 import { Can } from '@/components/common/permission-gate';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
+import { TaxAuthorityLogo } from '@/components/common/tax-authority-logo';
 import { ReferenceLink } from '@/components/tables/factory';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
 import {
@@ -51,7 +51,8 @@ import {
 } from '@/features/reference/hooks';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
 import { PERMISSION } from '@/lib/constants/permissions';
-import { countryCodeToFlagEmoji, getLocalizedCountryName } from '@/lib/utils/country';
+import { getLocalizedCountryName } from '@/lib/utils/country';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import { useAuth } from '@/providers/auth-provider';
 
 /**
@@ -84,7 +85,7 @@ export function TaxAuthoritiesDetails({ id, onClose, onEdit }: ResourceDetailsPr
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
+      <LoadingState
         variant="centered"
         label={t('detail.loading')}
         description={t('detail.loadingDescription')}
@@ -110,7 +111,7 @@ export function TaxAuthoritiesDetails({ id, onClose, onEdit }: ResourceDetailsPr
         locale,
         locale.startsWith('fr') ? countryQuery.data.nameFr : countryQuery.data.nameEn,
       )
-    : `${countryCodeToFlagEmoji(authority.countryCode)} ${authority.countryCode}`;
+    : authority.countryCode;
 
   const handleDelete = async () => {
     setDeleteError(null);
@@ -129,18 +130,20 @@ export function TaxAuthoritiesDetails({ id, onClose, onEdit }: ResourceDetailsPr
         <ImageLightbox
           src={authority.logoUrl}
           alt={authority.name}
-          className="size-14 shrink-0 rounded-full"
+          className="h-14 max-w-48 shrink-0"
+          whiteBackground
         >
-          <Avatar className="size-14 rounded-full">
-            <AvatarImage
-              src={authority.logoUrl ?? undefined}
-              alt={authority.name}
-              className="rounded-full object-cover"
-            />
-            <AvatarFallback className="rounded-full text-sm font-semibold">
-              {authority.code.slice(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <TaxAuthorityLogo
+            src={authority.logoUrl}
+            alt={authority.name}
+            className="h-16 max-w-56"
+            layout="intrinsic"
+            fallback={
+              <span className="text-sm font-semibold">
+                {authority.code.slice(0, 2).toUpperCase()}
+              </span>
+            }
+          />
         </ImageLightbox>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold">{authority.name}</h2>
@@ -157,7 +160,10 @@ export function TaxAuthoritiesDetails({ id, onClose, onEdit }: ResourceDetailsPr
                 id: authority.countryCode,
               })}
             >
-              {countryName}
+              <span className="inline-flex items-center gap-2">
+                <CountryLogo logoUrl={countryQuery.data?.logoUrl} className="size-6" />
+                {countryName}
+              </span>
             </ReferenceLink>
           </DetailField>
           <DetailField label={t('table.code')} mono>
@@ -193,7 +199,7 @@ export function TaxAuthoritiesDetails({ id, onClose, onEdit }: ResourceDetailsPr
                 {authority.websiteUrl}
               </a>
             ) : (
-              '—'
+              <span className="text-muted-foreground">{t('table.noWebsite')}</span>
             )}
           </DetailField>
           <DetailField label={t('table.createdAt')}>
@@ -223,14 +229,22 @@ export function TaxAuthoritiesDetails({ id, onClose, onEdit }: ResourceDetailsPr
               className="max-w-none"
             />
           ) : centresQuery.data.items.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{tCentres('sidebar.centresEmpty')}</p>
+            <div className="border-border/70 bg-muted/20 flex items-start gap-3 rounded-lg border p-4">
+              <span className="bg-background text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full">
+                <HugeiconsIcon icon={Building03Icon} className="size-4" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{tCentres('sidebar.centresEmpty')}</p>
+                <p className="text-muted-foreground mt-1 text-sm">{tRelated('description')}</p>
+              </div>
+            </div>
           ) : (
             <div className="space-y-2">
               <p className="text-muted-foreground text-xs">
                 {tCentres('page.resultCount', { count: centresQuery.data.items.length })}
               </p>
               <div className="border-border/70 overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[36rem] text-sm">
+                <table className="min-w-xl w-full text-sm">
                   <caption className="sr-only">{tRelated('title')}</caption>
                   <thead className="bg-muted/50 text-muted-foreground text-start text-xs uppercase tracking-wide">
                     <tr>

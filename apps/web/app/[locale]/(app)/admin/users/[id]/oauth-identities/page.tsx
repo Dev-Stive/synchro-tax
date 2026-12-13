@@ -20,7 +20,7 @@ import { ErrorState } from '@/components/common/error-state';
 import { MetadataItem } from '@/components/common/metadata-item';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader, PageHeaderValue } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { OAuthProviderIcon } from '@/components/auth/provider-icons';
 import { usePlatformUser, useUserOAuthIdentities } from '@/features/auth/hooks/platform/use-users';
 import { UserPicker } from '@/features/auth/users/user-picker';
@@ -88,7 +88,7 @@ function OAuthIdentitiesView({ userId }: { userId: string }) {
   if (user.isPending || identities.isPending) {
     return (
       <PageContainer as="main" size="wide">
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tLoading('title')}
           description={tLoading('description')}

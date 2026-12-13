@@ -5,7 +5,7 @@
  *
  * Le code ISO reste un identifiant immuable et utilise le chip
  * monospace partagé. Le nom garde son avatar/logo et son éditeur
- * dédié; si le logo manque, l’avatar affiche le drapeau emoji de la
+ * dédié; si le logo manque, l’avatar affiche une icône neutre de la
  * langue, comme la colonne de locale des utilisateurs. Les indicateurs
  * RTL et d’activation conservent leurs badges en lecture et passent à un
  * switch isolé en édition. Les colonnes de code et d’actions ne deviennent

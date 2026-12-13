@@ -28,7 +28,7 @@
  *   - `@/components/common/error-state` (`ErrorState`)
  *   - `@/components/layout/page-container` (`PageContainer`)
  *   - `@/components/layout/page-header` (`PageHeader`, `PageHeaderValue`)
- *   - `@/components/layout/route-loading-state` (`RouteLoadingState`)
+ *   - `@/components/layout/route-loading-state` (`LoadingState`)
  *   - `@/features/auth/hooks/platform/use-users` (`usePlatformUser` , `useUserSessions)
  *   - `@/features/auth/sessions/table/table` (`AdminUserSessionsTable`)
  *   - `@/features/auth/users/user-picker` (`UserPicker`)
@@ -52,7 +52,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader, PageHeaderValue } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { useUserSessions } from '@/features/auth/hooks/platform/use-users';
 import { usePlatformUser } from '@/features/auth/hooks/platform/use-users';
 import { AdminUserSessionsTable } from '@/features/auth/sessions/table/table';
@@ -152,7 +152,7 @@ function SessionsView({ userId }: { userId: string }) {
   if (user.isPending || sessions.isPending) {
     return (
       <PageContainer as="main" size="wide">
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tLoading('title')}
           description={tLoading('description')}

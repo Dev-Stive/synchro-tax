@@ -33,7 +33,7 @@
  *    par centre. Une administration parente reste visible même si tous
  *    ses centres sont désactivés. Un centre inactif n'est plus proposé
  *    pour le rattachement fiscal, mais reste référencé par les
- *    organisations existantes (FK `organizations.tax_centre_id`).
+ *    rattachements existants (FK `organization_authorities.centre_id`).
  *
  * ⚠️ **Pas de `created_at`** — la liste générale n'a pas de pagination
  *    keyset et conserve son plafond de sécurité (`limit` défaut 200,
@@ -71,7 +71,7 @@
  * Ressources DB touchées : `tax_centres` (via repo).
  *
  * Migrations d'origine : `0004_reference_data`,
- *   `0011_row_level_security`
+ *   `0011_row_level_security`, `0057_organization_authorites`
  */
 
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -106,7 +106,7 @@ export class TaxCentresService {
    *
    * Utilisé par `GET /reference/tax-centres/:id` (SessionGuard-only) et
    * par les validateurs de rattachement fiscal
-   * (`organizations.tax_centre_id`).
+   * (`organization_authorities.centre_id`).
    *
    * @param ctx Contexte tenant
    * @param id  UUID du centre (server-generated)
@@ -267,7 +267,7 @@ export class TaxCentresService {
    *
    * ⚠️ **`isActive: false`** = soft-disable. Le centre reste visible
    *    sur les organisations existantes (FK
-   *    `organizations.tax_centre_id`) mais n'est plus proposé aux
+   *    `organization_authorities.centre_id`) mais n'est plus proposé aux
    *    nouvelles saisies.
    *
    * @param ctx  Contexte tenant — `userId` requis (policy admin)
@@ -296,8 +296,8 @@ export class TaxCentresService {
    * Supprime définitivement un centre fiscal (hard DELETE).
    *
    * ⚠️ **FK bloquante** — si le centre est référencé par au moins une
-   *    ligne de `organizations.tax_centre_id` (composite
-   *    `(tax_centre_id, tax_authority_id)`), le DELETE échoue avec
+   *    ligne de `organization_authorities.centre_id` (composite
+   *    `(centre_id, authority_id)`), le DELETE échoue avec
    *    SQLSTATE 23503 → **409 Conflict** via le filtre global.
    *
    *    En pratique, un centre seedé et utilisé est immortel. Pour

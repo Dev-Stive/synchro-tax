@@ -117,11 +117,6 @@ import {
 } from '@/lib/api/bff';
 import { serverFetchRaw } from '@/lib/api/server';
 import { APP, COOKIE } from '@/lib/constants/config';
-import {
-  createMockLoginResponse,
-  isMockAuthEnabled,
-  MOCK_SESSION_TOKEN,
-} from '@/lib/auth/mock-auth';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -216,18 +211,6 @@ export async function POST(
       detail: 'Le body n’est pas un JSON valide.',
       code: 'bff.invalid_json',
     });
-  }
-
-  if (isMockAuthEnabled()) {
-    const response = NextResponse.json(createMockLoginResponse(), { status: 200 });
-    response.cookies.set(COOKIE.sessionName, MOCK_SESSION_TOKEN, {
-      httpOnly: true,
-      secure: APP.isProduction,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 24 * 60 * 60,
-    });
-    return response;
   }
 
   const deviceId = resolveDeviceId(request.cookies.get(COOKIE.deviceIdName)?.value);

@@ -238,6 +238,9 @@ export interface ImageInputProps {
   /** Évite notamment de recadrer un logo dans son aperçu carré. */
   objectFit?: ImageInputObjectFit;
 
+  /** Surface d'aperçu dédiée, utile pour conserver la lisibilité des logos transparents. */
+  previewBackgroundClassName?: string;
+
   /** Filtre `accept` (défaut `'image/*'`). */
   accept?: string;
 
@@ -409,6 +412,7 @@ export function ImageInput({
   initials,
   aspect = 'square',
   objectFit = 'cover',
+  previewBackgroundClassName,
   accept = 'image/*',
   maxSizeMb = 5,
   disabled = false,
@@ -575,6 +579,7 @@ export function ImageInput({
           variantClasses.container,
           variant !== 'avatar' && 'w-full',
           aspectClass,
+          previewBackgroundClassName,
         )}
       >
         {/* ── Image affichée (next/image) ─────────────────────────────

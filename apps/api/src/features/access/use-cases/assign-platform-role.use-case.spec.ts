@@ -299,6 +299,41 @@ describe('AssignPlatformRoleUseCase', () => {
       });
     });
 
+    it('refuse une portée fiscale par pays pour un rôle autre que rules_validator', async () => {
+      h.roles.findById.mockResolvedValue(makePlatformRoleRow());
+      const input: CreatePlatformRoleAssignmentDto = {
+        ...validInput,
+        taxScopeCountryCode: 'CM',
+      };
+
+      await expect(h.useCase.execute(ctx, input)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'roles.tax_scope_not_supported',
+        }),
+      });
+      expect(h.assignments.createForUnassignedUser).not.toHaveBeenCalled();
+    });
+
+    it('transmet la portée pays au dépôt pour le rôle rules_validator', async () => {
+      h.roles.findById.mockResolvedValue(
+        makePlatformRoleRow({ code: 'rules_validator' }),
+      );
+      h.assignments.createForUnassignedUser.mockResolvedValue({
+        assignment: makeAssignmentRow(),
+      });
+      const input: CreatePlatformRoleAssignmentDto = {
+        ...validInput,
+        taxScopeCountryCode: 'CM',
+      };
+
+      await h.useCase.execute(ctx, input);
+
+      expect(h.assignments.createForUnassignedUser).toHaveBeenCalledWith(
+        ctx,
+        expect.objectContaining({ taxScopeCountryCode: 'CM' }),
+      );
+    });
+
     it('role platform → continue vers la vérification d’éligibilité atomique', async () => {
       h.roles.findById.mockResolvedValue(makePlatformRoleRow());
       h.assignments.createForUnassignedUser.mockResolvedValue({
@@ -331,6 +366,7 @@ describe('AssignPlatformRoleUseCase', () => {
       expect(h.assignments.createForUnassignedUser).toHaveBeenCalledWith(ctx, {
         userId: TARGET_USER_ID,
         roleId: ROLE_PLATFORM_ADMIN_ID,
+        taxScopeCountryCode: null,
         reason: validInput.reason,
         grantedBy: ADMIN_USER_ID,
       });
@@ -384,13 +420,14 @@ describe('AssignPlatformRoleUseCase', () => {
       });
     });
 
-    it('attribue le rôle avec les 4 bons paramètres', async () => {
+    it('attribue le rôle avec les champs normalisés attendus', async () => {
       await h.useCase.execute(ctx, validInput);
 
       expect(h.assignments.createForUnassignedUser).toHaveBeenCalledTimes(1);
       expect(h.assignments.createForUnassignedUser).toHaveBeenCalledWith(ctx, {
         userId: TARGET_USER_ID,
         roleId: ROLE_PLATFORM_ADMIN_ID,
+        taxScopeCountryCode: null,
         reason: 'Support technique — astreinte semaine 12',
         grantedBy: ADMIN_USER_ID,
       });

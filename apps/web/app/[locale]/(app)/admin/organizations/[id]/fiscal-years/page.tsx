@@ -17,7 +17,7 @@ import { Button } from '@workspace/ui/components/button';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader, PageHeaderValue } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import {
   usePlatformOrganization,
   usePlatformOrganizationFiscalYears,
@@ -45,7 +45,7 @@ export default function OrganizationFiscalYearsPage({
   if (organizationResult.isPending) {
     return (
       <PageContainer as="main" size="wide">
-        <RouteLoadingState variant="centered" label={tOrganizations('loading')} />
+        <LoadingState variant="centered" label={tOrganizations('loading')} />
       </PageContainer>
     );
   }

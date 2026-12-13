@@ -698,19 +698,24 @@ export class LoginUseCase {
 
     // ── 6. Création de session (utilisateur sans MFA) ──────────────────
     const sessionCtx: TenantContext = { ...ctx, userId: user.id };
-    const device = await this.measureLoginStage('device_resolution', () =>
+    const devicePromise = this.measureLoginStage('device_resolution', () =>
       this.devices.ensureForLogin(sessionCtx, user.id, input.deviceId),
     );
+    const organizationPromise = input.organizationId
+      ? Promise.resolve(input.organizationId)
+      : this.measureLoginStage('recent_organization_lookup', () =>
+          this.sessions.findLatestOrganizationForClientDevice(
+            sessionCtx,
+            user.id,
+            input.deviceId,
+          ),
+        );
+    const [device, preferredOrganizationId] = await Promise.all([
+      devicePromise,
+      organizationPromise,
+    ]);
     const organizationId =
-      input.organizationId ??
-      (await this.measureLoginStage('recent_organization_lookup', () =>
-        this.sessions.findLatestOrganizationForDevice(
-          sessionCtx,
-          user.id,
-          device.deviceId,
-        ),
-      )) ??
-      null;
+      input.organizationId ?? preferredOrganizationId ?? null;
     const { token, session } = await this.measureLoginStage(
       'session_creation',
       () =>
@@ -729,9 +734,15 @@ export class LoginUseCase {
     // ⚠️ **Placement APRÈS création session** — si `createForUser`
     //    échoue (DB down), on ne veut PAS avoir marqué
     //    `last_login_at` (ce serait un login raté compté comme réussi).
-    await this.measureLoginStage('touch_last_login', () =>
+    void this.measureLoginStage('touch_last_login', () =>
       this.users.touchLastLogin(ctx, user.id),
-    );
+    ).catch((error: unknown) => {
+      this.logger.warn(
+        `Mise à jour last_login échouée (user=${user.id}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
     if (device.isNew && user.email && user.emailVerifiedAt) {
       void this.sendNewDeviceNotification(
         sessionCtx,

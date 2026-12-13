@@ -38,7 +38,6 @@
  *   mutations       ──────── props ────► actions (callbacks)
  *   référentiels    ──────── props ────► currencyOptions
  *                                       onUpdateCountry (inline)
- *                                       onCreateClick (route)
  *                                       onRowClick (route)
  *                   ◄──── onQueryChange ──── filter/search/limit change
  *                   ◄──── onSetEnabled  ──── toggle rapide
@@ -46,7 +45,6 @@
  *                   ◄──── onDelete      ──── open confirmation
  *                   ◄──── onUpdateCountry ── inline save
  *                   ◄──── onViewDetails ──── route détail
- *                   ◄──── onCreateClick ──── route création
  *                   ◄──── onRowClick    ──── route détail
  *   ```
  *
@@ -105,7 +103,6 @@
  *    Le parent doit fournir `onUpdateCountry` ET `currencyOptions`
  *    pour activer l'édition inline.
  *
- * ⚠️ **`onCreateClick` — optionnel** — si absent, le bouton
  *    « Créer » n'apparaît pas dans la toolbar (mode consultation
  *    seule). Si présent, il est rendu à côté de la recherche
  *    (pattern `<DataTable>`).
@@ -189,7 +186,6 @@ export function CountriesTable(props: CountriesTableProps): React.JSX.Element {
     isLoading = false,
     onQueryChange,
     actions,
-    onCreateClick,
     onRowClick,
     onUpdateCountry,
     currencyOptions,
@@ -392,10 +388,6 @@ export function CountriesTable(props: CountriesTableProps): React.JSX.Element {
       emptyDescription={emptyDescription}
       emptyMessage={emptyMessage}
       emptyIcon={Globe02Icon}
-      createButtonText={onCreateClick ? t('actions.create') : undefined}
-      onCreateNew={onCreateClick}
-      onAddClick={onCreateClick}
-      addButtonText={onCreateClick ? t('actions.create') : undefined}
       enableRowSelection={false}
       enablePagination
       manualPagination

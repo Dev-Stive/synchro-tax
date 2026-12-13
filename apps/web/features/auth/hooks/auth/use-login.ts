@@ -11,12 +11,10 @@
  *           dans la réponse HTTP — invisible au JS).
  *        b. `setQueryData(authKeys.me(), data.user)` — cache profil
  *           chaud (aucun refetch).
- *        c. La navigation RSC charge la session complète, y compris les
- *           organisations qui alimentent le cache du dashboard.
- *        d. Redirection vers l'accueil localisé : il ouvre
- *           l'organisation active de la session, ou la liste s'il n'y en a pas.
- *        e. Le layout de destination charge une seule fois la session
- *           complète via `requireSession()`.
+ *        c. Navigation vers `/dashboard`; le layout authentifié charge la
+ *           session et le route gate choisit ensuite l'espace plateforme,
+ *           fiscal ou organisationnel approprié.
+ *        d. La timeline de succès reste visible 1,2 s avant cette navigation.
  *
  *   2. **Compte sans accès au portail org-scoped** (`needsOnboarding`) :
  *        - le login a posé la session contextualisée par l'organisation ;
@@ -74,9 +72,11 @@
  *    globaux et le routing post-login, PAS pour les boutons
  *    org-scoped).
  *
- * ⚠️ **Session RSC — source de vérité** — la destination lit le cookie
- *    httpOnly et charge les organisations avec la session. Aucun appel
- *    client supplémentaire n'est nécessaire avant de naviguer.
+ * ⚠️ **Pas de seconde vérification avant navigation** — le BFF de login
+ *    confirme déjà le succès et pose le cookie httpOnly. Interroger
+ *    `/api/auth/session/home` avant d'entrer dans l'application relance des
+ *    lectures de profil et de permissions, retarde la navigation et peut
+ *    afficher une fausse erreur après une connexion réussie.
  *
  * ⚠️ **Pas de stockage du mot de passe en mémoire** — une fois le
  *    401 MFA ou 403 pending reçu, le mot de passe n'est PLUS
@@ -157,10 +157,11 @@ import type {
 
 import { authApi } from '@/features/auth/api/api';
 import { mfaFactorsApi } from '@/features/auth/mfa-factors/api';
+import { waitForAuthSuccessRedirect } from '@/lib/auth/auth-success-transition';
 import { ErrorCode, getErrorCode, getErrorMessage, isApiError, toApiError } from '@/lib/api/errors';
 import { clearPendingLoginMethod, rememberLastLoginMethod } from '@/lib/auth/last-login-method';
-import { publicPaths } from '@/lib/constants/routes';
 import { authKeys, meKeys } from '@/lib/state/query-keys';
+import { dashboardPaths } from '@/lib/constants/routes';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -242,6 +243,12 @@ export interface UseLoginOptions {
    *   ```
    */
   onSuccess?: (data: LoginResponse | LoginWithOrganizationResponse) => void;
+
+  /**
+   * Appelé lorsque la session et la destination sont confirmées, juste
+   * avant le court délai visuel précédant la navigation.
+   */
+  onRedirectDelayStarted?: () => void;
 
   /**
    * Appelé lorsque le login org-scoped réussit mais que le compte n'est
@@ -511,28 +518,35 @@ export function useLogin(options: UseLoginOptions = {}) {
         return;
       }
 
-      // Seule l'offre post-vérification exige cette lecture. Un facteur TOTP
-      // déjà confirmé ne doit pas être proposé à l'enrôlement une seconde fois.
-      let canOfferMfaEnrollment = false;
-      if (options.offerMfaEnrollmentAfterLogin) {
-        try {
-          const factors = await mfaFactorsApi.list();
-          canOfferMfaEnrollment = !factors.some(
-            (factor) =>
-              factor.kind === 'totp' && factor.confirmedAt !== null && factor.revokedAt === null,
-          );
-        } catch (err) {
-          console.warn('[use-login] MFA status unavailable; skipping enrollment offer', err);
-        }
-      }
+      // L'offre MFA est optionnelle; le dashboard authentifié est une entrée
+      // commune dont le route gate résout ensuite la destination précise.
+      const mfaEnrollmentPromise = options.offerMfaEnrollmentAfterLogin
+        ? mfaFactorsApi
+            .list()
+            .then(
+              (factors) =>
+                !factors.some(
+                  (factor) =>
+                    factor.kind === 'totp' &&
+                    factor.confirmedAt !== null &&
+                    factor.revokedAt === null,
+                ),
+            )
+            .catch((err: unknown) => {
+              console.warn('[use-login] MFA status unavailable; skipping enrollment offer', err);
+              return false;
+            })
+        : Promise.resolve(false);
 
-      const destination = publicPaths.home;
+      const canOfferMfaEnrollment = await mfaEnrollmentPromise;
       const nextRoute = canOfferMfaEnrollment
-        ? '/me/security/mfa?optional=1&returnTo=' + encodeURIComponent(destination)
-        : destination;
+        ? '/me/security/mfa?optional=1&returnTo=' + encodeURIComponent(dashboardPaths.home)
+        : dashboardPaths.home;
 
-      // push démarre le rendu RSC qui charge la session de référence. Un
-      // refresh relancerait les mêmes requêtes et prolongerait la mutation.
+      options.onRedirectDelayStarted?.();
+      await waitForAuthSuccessRedirect();
+
+      // La navigation RSC démarre le chargement de session du layout.
       router.push(nextRoute);
     },
 

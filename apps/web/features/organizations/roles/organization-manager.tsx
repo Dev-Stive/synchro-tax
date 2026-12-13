@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
-import { RefreshIcon, Shield01Icon } from '@hugeicons/core-free-icons';
+import { Add01Icon, RefreshIcon, Shield01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -61,7 +61,6 @@ export function OrganizationRolesManager({
     permissions,
     isPlatformContext ? PERMISSION.PLATFORM_MANAGE_USERS : PERMISSION.MEMBERS_MANAGE,
   );
-  const canManage = !isPlatformContext && canRead;
   const permissionSession = { permissions };
   const [query, setQuery] = React.useState<RolesTableQuery>({
     limit: 50,
@@ -137,7 +136,6 @@ export function OrganizationRolesManager({
       isOrganizationContext
       showSystemFilter={false}
       onQueryChange={(nextQuery) => setQuery({ ...nextQuery, isSystem: 'false' })}
-      onCreateClick={editable ? () => setOverlayTarget({ mode: 'create' }) : undefined}
       onUpdateRole={handleUpdateRole}
       onViewDetails={(row) => setOverlayTarget({ mode: 'view', id: row.id })}
       onEdit={(row) => setOverlayTarget({ mode: 'edit', id: row.id })}
@@ -145,21 +143,33 @@ export function OrganizationRolesManager({
       onViewPermissions={handleViewPermissions}
     />
   );
-  const refreshAction = (
-    <Button
-      type="button"
-      variant="outline"
-      onClick={handleRefresh}
-      disabled={!canRead || isRefreshing}
-      className="h-10 w-full gap-2 rounded-lg sm:w-auto"
-    >
-      <HugeiconsIcon
-        icon={RefreshIcon}
-        className={isRefreshing ? 'size-4 animate-spin' : 'size-4'}
-        aria-hidden
-      />
-      {isRefreshing ? t('actions.refreshing') : t('actions.refresh')}
-    </Button>
+  const headerActions = (
+    <div className="flex flex-wrap gap-2">
+      {canRead ? (
+        <Button
+          type="button"
+          onClick={() => setOverlayTarget({ mode: 'create' })}
+          className="h-10 gap-2 rounded-lg"
+        >
+          <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+          {t('actions.create')}
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={handleRefresh}
+        disabled={!canRead || isRefreshing}
+        className="h-10 w-full gap-2 rounded-lg sm:w-auto"
+      >
+        <HugeiconsIcon
+          icon={RefreshIcon}
+          className={isRefreshing ? 'size-4 animate-spin' : 'size-4'}
+          aria-hidden
+        />
+        {isRefreshing ? t('actions.refreshing') : t('actions.refresh')}
+      </Button>
+    </div>
   );
 
   return (
@@ -183,7 +193,7 @@ export function OrganizationRolesManager({
           }
           description={tPage('description')}
           badges={headerBadges}
-          actions={refreshAction}
+          actions={headerActions}
         />
       ) : (
         <PageHeader
@@ -192,7 +202,7 @@ export function OrganizationRolesManager({
           title={tPage('title')}
           description={tPage('description')}
           badges={headerBadges}
-          actions={refreshAction}
+          actions={headerActions}
         />
       )}
 

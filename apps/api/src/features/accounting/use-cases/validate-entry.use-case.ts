@@ -15,8 +15,13 @@
  *   5. Vérifie qu'une période comptable **OPEN** couvre la
  *      `entry_date` (`AccountingPeriodsRepository.findOverlapping`)
  *      → 409 si aucune période n'existe ou si toutes sont clôturées.
- *   6. `markValidated()` — UPDATE `draft → validated` avec garde SQL
- *      `WHERE status = 'draft'` (idempotence + anti-race).
+ *   6. Demande à `GenerateFromEntryUseCase` de comptabiliser l'écriture
+ *      dans le grand livre. Le dépôt vérifie le plan validé affecté,
+ *      le compte financier, la correspondance
+ *      `accounting_category_accounts`, le journal actif et les comptes
+ *      imputables, puis crée et poste l'écriture ainsi que ses deux lignes
+ *      dans une transaction unique. Aucun chemin de validation historique
+ *      sans grand livre n'est utilisé.
  *   7. Audit best-effort (`accounting.entry_validated`).
  *   8. Mappe la row au DTO `AccountingEntryResponse`.
  *
@@ -77,12 +82,15 @@
  *   - `../../../common/decorators/current-context.decorator.ts`
  *     (`RequestContext`)
  *   - `../../../database/tenant-context.ts` (`TenantContextRunner`)
+ *   - `../../ledger/use-cases/generate-from-entry.use-case.ts`
  *
  * Ressources DB touchées :
  *   - `users` (SELECT)
  *   - `accounting_entries` (SELECT via vue + UPDATE via table)
  *   - `accounting_periods` (SELECT)
  *   - `audit_events` (INSERT best-effort)
+ *   - `journals`, `journal_entries`, `journal_lines` (comptabilisation
+ *     obligatoire au grand livre)
  *
  * Migrations d'origine :
  *   - `0002_identity` (users)
@@ -103,12 +111,13 @@ import {
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { TenantContextRunner } from '../../../database/tenant-context';
 import { UsersRepository } from '../../auth/users/users.repository';
-import type { AccountingEntryResponse } from '../accounting-entries/accounting-entries.dto';
+import type { AccountingEntryResponse } from '../entries/accounting-entries.dto';
 import {
   AccountingEntriesRepository,
   type AccountingEntriesRow,
-} from '../accounting-entries/accounting-entries.repository';
-import { AccountingPeriodsRepository } from '../accounting-periods/accounting-periods.repository';
+} from '../entries/accounting-entries.repository';
+import { AccountingPeriodsRepository } from '../periods/accounting-periods.repository';
+import { GenerateFromEntryUseCase } from '../../ledger/use-cases/generate-from-entry.use-case';
 
 @Injectable()
 export class ValidateEntryUseCase {
@@ -119,6 +128,7 @@ export class ValidateEntryUseCase {
     private readonly entries: AccountingEntriesRepository,
     private readonly periods: AccountingPeriodsRepository,
     private readonly runner: TenantContextRunner,
+    private readonly generateFromEntry: GenerateFromEntryUseCase,
   ) {}
 
   /**
@@ -246,20 +256,19 @@ export class ValidateEntryUseCase {
       });
     }
 
-    // ── 6. markValidated — UPDATE atomique draft → validated ──────────
-    //    Garde SQL `WHERE id = $2 AND status = 'draft'` : si une
-    //    requête concurrente a validé ou annulé l'écriture entre
-    //    notre findById et ce markValidated, on reçoit `null`.
-    const row = await this.entries.markValidated(ctx, entryId, ctx.userId);
+    // ── 6. Posting atomique au grand livre ────────────────────────────
+    //    La validation comptable ne peut plus contourner le plan assigné
+    //    et l'écriture correspondante au grand livre.
+    const row = await this.generateFromEntry.execute(ctx, {
+      accountingEntryId: entryId,
+    });
     if (!row) {
       throw new ConflictException({
         type: 'https://guc.cm/errors/conflict',
         title: 'Écriture non modifiable',
         status: 409,
         detail:
-          'L’écriture a changé d’état entre-temps (validation ou ' +
-          'annulation concurrente). Rechargez la page pour voir son ' +
-          'état actuel.',
+          'L’écriture a changé d’état entre-temps. Rechargez la page pour voir son état actuel.',
         code: 'accounting_entries.not_draft',
       });
     }

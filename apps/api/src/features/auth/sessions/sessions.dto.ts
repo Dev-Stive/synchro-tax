@@ -324,6 +324,20 @@ export class SessionResponseDto {
   organizationId!: string | null;
 
   /**
+   * Pays fiscal actif pour cette session. `null` signifie le périmètre
+   * supranational. Une affectation limitée à un pays est imposée côté base.
+   */
+  @ApiPropertyOptional({
+    description:
+      'Pays fiscal actif pour cette session. `null` signifie le périmètre ' +
+      'supranational; une affectation limitée à un pays est imposée côté base.',
+    type: String,
+    nullable: true,
+    example: 'CM',
+  })
+  taxCountryCode!: string | null;
+
+  /**
    * Vrai pour la session qui a émis la requête (calculé côté service
    * en comparant `session.id` avec `ctx.sessionId`). `false` pour
    * toutes les autres. Le frontend l'utilise pour distinguer « cette

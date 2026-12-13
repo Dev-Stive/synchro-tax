@@ -6,8 +6,6 @@ describe('TenantContextRunner', () => {
   it('serializes organization IDs as the CSV consumed by app_organization_ids()', async () => {
     const client = {
       query: vi.fn().mockResolvedValue({ rows: [], rowCount: null }),
-      on: vi.fn(),
-      off: vi.fn(),
       release: vi.fn(),
     };
     const pool = { connect: vi.fn().mockResolvedValue(client) };
@@ -31,7 +29,6 @@ describe('TenantContextRunner', () => {
         '00000000-0000-0000-0000-000000000000,11111111-1111-1111-1111-111111111111',
       ],
     );
-    expect(client.off).toHaveBeenCalledWith('error', expect.any(Function));
     expect(client.release).toHaveBeenCalledOnce();
   });
 });

@@ -129,7 +129,7 @@
 
 import * as React from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
-import { IdIcon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, IdIcon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -245,7 +245,14 @@ export default function IdentifierSchemesListPage(): React.JSX.Element {
     [],
   );
 
-  const handleCreate = React.useCallback(() => setOverlayTarget({ mode: 'create' }), []);
+  const handleCreate = React.useCallback(
+    () =>
+      setOverlayTarget({
+        mode: 'create',
+        ...(query.countryCode ? { parentId: query.countryCode } : {}),
+      }),
+    [query.countryCode],
+  );
 
   const handleRowClick = handleViewDetails;
 
@@ -287,6 +294,10 @@ export default function IdentifierSchemesListPage(): React.JSX.Element {
         ]}
         actions={
           <div className="flex gap-3">
+            <Button type="button" className="h-10 gap-2" onClick={handleCreate}>
+              <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+              {t('actions.create')}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -342,7 +353,6 @@ export default function IdentifierSchemesListPage(): React.JSX.Element {
           isLoading={list.isFetching}
           onQueryChange={setQuery}
           onUpdateIdentifierScheme={handleUpdateScheme}
-          onCreateClick={handleCreate}
           onRowClick={handleRowClick}
           actions={{
             onViewDetails: handleViewDetails,

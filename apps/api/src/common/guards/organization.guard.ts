@@ -99,9 +99,24 @@ export class OrganizationGuard implements CanActivate {
     // ── 2. Route sans :organizationId → no-op ──────────────────────────
     const pathOrgId = (req.params as Record<string, string | undefined>)
       .organizationId;
-    if (!pathOrgId) {
+    const anyRequired = this.reflector.getAllAndOverride<string[]>(
+      ANY_PERMISSION_METADATA_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    const required = this.reflector.getAllAndOverride<string[]>(
+      PERMISSION_METADATA_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    const requiresOrganizationContext = [
+      ...(anyRequired ?? []),
+      ...(required ?? []),
+    ].some((permission) => !permission.startsWith('platform.'));
+
+    if (!pathOrgId && !requiresOrganizationContext) {
       return true;
     }
+    const targetOrganizationId = pathOrgId ?? ctx.organizationId;
+    if (!targetOrganizationId) return true;
 
     // ── 3. Charge TOUTES les memberships actives de l'utilisateur ──────
     //    `organizationIds` sert à la RLS multi-org (toutes les orgs
@@ -121,24 +136,22 @@ export class OrganizationGuard implements CanActivate {
     );
 
     // ── 4. Vérifie l'org cible parmi les memberships ───────────────────
-    const target = memberships.find((m) => m.organization_id === pathOrgId);
+    const target = memberships.find(
+      (m) => m.organization_id === targetOrganizationId,
+    );
     if (!target) {
-      const anyRequired = this.reflector.getAllAndOverride<string[]>(
-        ANY_PERMISSION_METADATA_KEY,
-        [context.getHandler(), context.getClass()],
-      );
-      const required = this.reflector.getAllAndOverride<string[]>(
-        PERMISSION_METADATA_KEY,
-        [context.getHandler(), context.getClass()],
-      );
       if (
+        pathOrgId &&
         req.method === 'GET' &&
         (anyRequired?.includes('platform.manage_users') ||
           required?.includes('platform.manage_users'))
       ) {
-        ctx.organizationId = pathOrgId;
+        ctx.organizationId = targetOrganizationId;
         ctx.organizationIds = [
-          ...new Set([...memberships.map((m) => m.organization_id), pathOrgId]),
+          ...new Set([
+            ...memberships.map((m) => m.organization_id),
+            targetOrganizationId,
+          ]),
         ];
         ctx.membershipId = null;
         return true;
@@ -146,13 +159,13 @@ export class OrganizationGuard implements CanActivate {
 
       // 404 et non 403 : ne pas révéler que l'org existe
       this.logger.debug(
-        `Refus org : user=${ctx.userId} n'appartient pas à ${pathOrgId} (${memberships.length} memberships actives)`,
+        `Refus org : user=${ctx.userId} n'appartient pas à ${targetOrganizationId} (${memberships.length} memberships actives)`,
       );
       throw new NotFoundException();
     }
 
     // ── 5. Pose le contexte multi-org ──────────────────────────────────
-    ctx.organizationId = pathOrgId;
+    ctx.organizationId = targetOrganizationId;
     ctx.membershipId = target.membership_id;
     ctx.organizationIds = memberships.map((m) => m.organization_id);
 

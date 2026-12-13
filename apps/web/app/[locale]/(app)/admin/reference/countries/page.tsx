@@ -151,7 +151,7 @@
 
 import * as React from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
-import { Globe02Icon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, Globe02Icon, RefreshIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -304,6 +304,10 @@ export default function CountriesListPage(): React.JSX.Element {
         ]}
         actions={
           <div className="flex gap-3">
+            <Button type="button" className="h-10 gap-2" onClick={handleCreate}>
+              <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+              {t('actions.create')}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -363,7 +367,6 @@ export default function CountriesListPage(): React.JSX.Element {
           onQueryChange={setQuery}
           currencyOptions={currencies.data}
           onUpdateCountry={handleUpdateCountry}
-          onCreateClick={handleCreate}
           onRowClick={handleRowClick}
           actions={{
             onViewDetails: handleViewDetails,

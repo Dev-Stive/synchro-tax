@@ -6,13 +6,15 @@
  * **Contexte d'utilisation** — le composant REMPLACE le contenu du
  * form (pas une bannière au-dessus). Cas typiques :
  *
- *   - **Login** — après `onSuccess` du hook (`loginSuccess` en cours),
- *     en attendant le `router.push('/')` du flow.
+ *   - **Login** — lors du transfert vers MFA ou activation de compte.
+ *     La confirmation d'une connexion réussie utilise
+ *     `<AuthSuccessTimeline>`.
  *   - **Register** — après `onSuccess`, en attendant la redirection
  *     vers `/verify?email=…`.
  *   - **Logout** — pendant la mutation, avant le `router.push('/login')`.
- *   - **MFA** — après `mfa.challenge` réussi, en attendant le redirect
- *     vers `/me/security`.
+ *   - **MFA** — lors d'une redirection vers la connexion après un
+ *     challenge invalide. La confirmation MFA réussie utilise
+ *     `<AuthSuccessTimeline>`.
  *   - **Cancel-contact-change** — pendant l'annulation (état `pending`).
  *   - **Verify-link / reset-link** — pendant la consommation du token
  *     au mount (avant le redirect).
@@ -90,10 +92,10 @@
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
- *   - `features/auth/flows/login-flow.tsx` (pendant `loginSuccess`)
+ *   - `features/auth/flows/login-flow.tsx` (pendant les transferts MFA/activation)
  *   - `features/auth/flows/register-flow.tsx` (pendant le redirect verify)
  *   - `components/auth/logout-confirm.tsx` (pendant logout.isPending)
- *   - `features/auth/flows/mfa-challenge-flow.tsx` (après challenge)
+ *   - `features/auth/flows/mfa-challenge-flow.tsx` (redirection après erreur MFA)
  *   - `features/auth/flows/cancel-contact-change-flow.tsx`
  *     (pendant `cancel.isPending`)
  *   - `features/auth/flows/verify-link-flow.tsx` (pending token)
@@ -174,18 +176,9 @@ export interface FormTransitionStatusProps {
  * État de transition fluide — spinner pulsé + shimmer text + dots
  * progressifs.
  *
- * @example Login (redirect en cours)
+ * @example Transfert vers MFA
  *   ```tsx
- *   <AnimatePresence mode="wait">
- *     {transitionMessage ? (
- *       <FormTransitionStatus
- *         key="transition"
- *         label={transitionMessage}
- *       />
- *     ) : (
- *       <LoginForm key="form" … />
- *     )}
- *   </AnimatePresence>
+ *   <FormTransitionStatus label="La double authentification est requise…" />
  *   ```
  *
  * @example Logout (dans un dialog)

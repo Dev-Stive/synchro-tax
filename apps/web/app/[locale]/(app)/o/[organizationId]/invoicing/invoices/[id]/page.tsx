@@ -17,7 +17,7 @@
  * Migrations d'origine : 0006_invoicing
  */
 import { DemoInvoiceDetailById } from '@/components/invoicing/demo-invoices';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DetailPage({
   params,
@@ -25,7 +25,7 @@ export default async function DetailPage({
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
   const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoInvoiceDetailById invoiceId={id} organizationId={organizationId} />;
   }
 

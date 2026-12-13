@@ -75,7 +75,7 @@
 import { Suspense, type ReactNode } from 'react';
 
 import { AppShell } from '@/components/layout/app-shell';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { requireSession } from '@/lib/auth/session';
 import { AuthProvider } from '@/providers/auth-provider';
 import { RefreshMount } from './refresh-mount';
@@ -100,7 +100,7 @@ export default async function AppLayout({
 
   return (
     <Suspense
-      fallback={<RouteLoadingState variant="full-page" className="bg-background text-foreground" />}
+      fallback={<LoadingState variant="full-page" className="bg-background text-foreground" />}
     >
       <AuthenticatedAppLayout locale={locale}>{children}</AuthenticatedAppLayout>
     </Suspense>

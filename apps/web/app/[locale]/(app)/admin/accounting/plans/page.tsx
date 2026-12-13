@@ -1,205 +1,142 @@
+/**
+ * @module app/[locale]/(app)/admin/accounting/plans/page
+ *
+ * @description **Page d'administration plateforme des plans comptables**
+ * — route `/admin/accounting/plans`.
+ *
+ * **Portée** : `platform` — l'admin plateforme gère le catalogue
+ * **SYSTÈME** des plans comptables (drafts, validation, retrait). Les
+ * plans `validated` sont sélectionnables par les organisations.
+ *
+ * **Architecture** — page **client** (`'use client'`) avec :
+ *
+ *   1. **`<Suspense>` boundary** — requirement Next.js 15 pour
+ *      `useSearchParams()` (build fail sinon).
+ *
+ *   2. **Parsing URL** — la page ne parse PAS l'URL (les filtres
+ *      vivent dans `<AccountPlansList>` state local, pas dans l'URL
+ *      pour rester simple). Le pattern `?view=<id>` / `?edit=<id>` /
+ *      `?create` reste géré par `<ResourceOverlay>` au niveau du
+ *      layout `admin/accounting/layout.tsx`.
+ *
+ *   3. **Rendu** — `<PageContainer>` + `<PageHeader>` + `<AccountPlansList scope="platform" />`.
+ *      La liste gère :
+ *        - toggle vue cards/table ;
+ *        - recherche debouncée ;
+ *        - filtre statut (platform) ;
+ *        - bouton créer ;
+ *        - actions (view/edit/validate/delete via overlay URL).
+ *
+ * ════════════════════════════════════════════════════════════════════════
+ * DÉCISIONS CLÉS
+ * ════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ **Page simple, liste riche** — toute la logique de fetch, filtres,
+ *    vues, en-tête et badges vit dans `<AccountPlansList>`.
+ *
+ * ⚠️ **Overlay URL** — les actions `onViewDetails` / `onEdit` /
+ *    `onCreate` appellent `setOverlayTarget({ mode, id, formView })`
+ *    qui pousse une query param sur l'URL courante. Le
+ *      `<ResourceOverlay>` monté dans le layout Accounting détecte ces
+ *      paramètres et rend le composant du registre Accounting.
+ *
+ * ⚠️ **Pas de refetch manuel** — la liste invalide déjà les caches via
+ *    ses mutations internes. La page ne fait rien de plus.
+ *
+ * ⚠️ **`Suspense` fallback** — utilise un `LoadingState` centré
+ *    (au lieu de `null`) pour un feedback immédiat à la navigation.
+ *
+ * ════════════════════════════════════════════════════════════════════════
+ *
+ * Dépend de :
+ *   - `react` (`Suspense`)
+ *   - `next-intl` (`useTranslations`)
+ *   - `@hugeicons/core-free-icons` (`FileValidationIcon`)
+ *   - `@/components/layout/page-container` (`PageContainer`)
+ *   - `@/components/layout/route-loading-state`
+ *     (`LoadingState`)
+ *   - `@/features/accounting/account-plans/list` (`AccountPlansList`)
+ *
+ * Utilisé par :
+ *   - Route `/[locale]/admin/accounting/plans`
+ *   - Navigation depuis `/admin` (module index), sidebar admin,
+ *     command menu
+ *
+ * ════════════════════════════════════════════════════════════════════════
+ * CLÉS I18N (namespace `admin.reference.accountPlans`)
+ * ════════════════════════════════════════════════════════════════════════
+ *
+ *   - `page.{eyebrow,title,description,loading,loadingDescription,
+ *            globalBadge}`
+ *
+ * Migrations d'origine :
+ *   - `0005_ledger` (account_plans)
+ *   - `0011_row_level_security` + `0021_rls_supabase_hardening`
+ *   - `0034_account_plan_validation`
+ */
+
 'use client';
 
-import * as React from 'react';
-import { CalculatorIcon, RefreshIcon } from '@hugeicons/core-free-icons';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { keepPreviousData } from '@tanstack/react-query';
+import { Suspense } from 'react';
 import { useTranslations } from 'next-intl';
-import type { AccountPlansControllerListQuery, AccountPlanResponse } from '@workspace/contracts';
 
-import { Can } from '@/components/common/permission-gate';
-import { ErrorState } from '@/components/common/error-state';
-import { Spinner } from '@/components/common/loading';
 import { PageContainer } from '@/components/layout/page-container';
-import { PageHeader } from '@/components/layout/page-header';
-import { PageLoading } from '@/components/layout/page-loading';
-import { DataTable } from '@/components/tables/data-table';
-import { useAccountPlanColumns } from '@/features/ledger/account-plans/columns';
-import { useAccountPlans } from '@/features/ledger/hooks';
-import { useAuth } from '@/providers/auth-provider';
-import { setOverlayTarget } from '@/lib/constants/routes';
-import { PERMISSION } from '@/lib/constants/permissions';
-import { Button } from '@workspace/ui/components/button';
-import { Input } from '@workspace/ui/components/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@workspace/ui/components/select';
+import { LoadingState } from '@/components/layout/loading-state';
+import { AccountPlansList } from '@/features/accounting/plans/list';
 
-export default function AccountPlansListPage(): React.JSX.Element {
+// ════════════════════════════════════════════════════════════════════════════
+// PAGE — export default
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Page admin `/admin/accounting/plans`.
+ *
+ * Wrappe le contenu dans un `<Suspense>` pour supporter
+ * `useSearchParams()` (Next.js 15) — nécessaire car `<AccountPlansList>`
+ * utilise `setOverlayTarget` qui écrit dans l'URL.
+ */
+export default function AccountPlansAdminPage(): React.JSX.Element {
+  return (
+    <Suspense fallback={<AccountPlansAdminLoadingFallback />}>
+      <AccountPlansAdminView />
+    </Suspense>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// FALLBACK
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Fallback affiché pendant la résolution des searchParams.
+ */
+function AccountPlansAdminLoadingFallback(): React.JSX.Element {
   const t = useTranslations('admin.reference.accountPlans');
-  const { session } = useAuth();
-  const permissionSession = session ? { permissions: session.platformPermissions } : null;
-  const [query, setQuery] = React.useState<AccountPlansControllerListQuery>({
-    limit: 50,
-  });
-  const [cursorHistory, setCursorHistory] = React.useState<Array<string | undefined>>([undefined]);
-  const list = useAccountPlans(query, { placeholderData: keepPreviousData });
-  const columns = useAccountPlanColumns();
-  const rows = list.data?.items ?? [];
-  const isInitialLoading = list.isPending && !list.data;
-
-  const changeFilters = (patch: Partial<AccountPlansControllerListQuery>) => {
-    setCursorHistory([undefined]);
-    setQuery((current) => ({
-      ...current,
-      ...patch,
-      cursor: undefined,
-    }));
-  };
-
-  const handlePageChange = (pageIndex: number) => {
-    if (pageIndex > cursorHistory.length - 1) {
-      const nextCursor = list.data?.nextCursor;
-      if (!nextCursor) return;
-      const nextHistory = [...cursorHistory, nextCursor];
-      setCursorHistory(nextHistory);
-      setQuery((current) => ({ ...current, cursor: nextCursor }));
-      return;
-    }
-
-    const nextHistory = cursorHistory.slice(0, pageIndex + 1);
-    setCursorHistory(nextHistory);
-    setQuery((current) => ({
-      ...current,
-      cursor: nextHistory[pageIndex],
-    }));
-  };
-
-  if (isInitialLoading) {
-    return <PageLoading label={t('page.loading')} />;
-  }
 
   return (
+    <LoadingState
+      variant="centered"
+      className="min-h-full flex-1"
+      label={t('page.loading')}
+      description={t('page.loadingDescription')}
+    />
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// VIEW
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Vue principale — liste unifiée avec son en-tête et ses filtres.
+ *
+ * ⚠️ Pas de state local — toute la logique vit dans
+ *    `<AccountPlansList>`.
+ */
+function AccountPlansAdminView(): React.JSX.Element {
+  return (
     <PageContainer as="main" size="wide">
-      <PageHeader
-        title={t('page.title')}
-        eyebrow={t('page.eyebrow')}
-        eyebrowIcon={CalculatorIcon}
-        description={t('page.description')}
-        className="mb-6"
-        badges={[
-          ...(list.data && !list.isError
-            ? [
-                {
-                  label: t('page.currentPageCount', {
-                    count: rows.length,
-                  }),
-                },
-              ]
-            : []),
-          ...(query.status === 'draft'
-            ? [{ label: t('statuses.draft') }]
-            : query.status === 'validated'
-              ? [{ label: t('statuses.validated') }]
-              : query.status === 'retired'
-                ? [{ label: t('statuses.retired') }]
-                : []),
-        ]}
-        actions={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-full rounded-lg sm:w-auto"
-              onClick={() => void list.refetch()}
-              disabled={list.isFetching}
-            >
-              {list.isFetching ? (
-                <Spinner size="sm" ariaLabel={t('actions.refreshing')} />
-              ) : (
-                <HugeiconsIcon icon={RefreshIcon} className="size-4" aria-hidden />
-              )}
-              {list.isFetching ? t('actions.refreshing') : t('actions.refresh')}
-            </Button>
-            <Can session={permissionSession} permission={PERMISSION.PLATFORM_MANAGE_REFERENCES}>
-              <Button
-                type="button"
-                className="h-10 w-full rounded-lg sm:w-auto"
-                onClick={() => setOverlayTarget({ mode: 'create' })}
-              >
-                {t('actions.create')}
-              </Button>
-            </Can>
-          </div>
-        }
-      />
-
-      <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-        <Input
-          value={query.q ?? ''}
-          placeholder={t('table.searchPlaceholder')}
-          aria-label={t('table.searchPlaceholder')}
-          onChange={(event) => changeFilters({ q: event.target.value || undefined })}
-        />
-        <Select
-          value={query.status ?? 'all'}
-          onValueChange={(value) =>
-            changeFilters({
-              status:
-                value === 'draft' || value === 'validated' || value === 'retired'
-                  ? value
-                  : undefined,
-            })
-          }
-        >
-          <SelectTrigger aria-label={t('filters.status')}>
-            <SelectValue placeholder={t('filters.status')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('filters.allStatuses')}</SelectItem>
-            <SelectItem value="draft">{t('statuses.draft')}</SelectItem>
-            <SelectItem value="validated">{t('statuses.validated')}</SelectItem>
-            <SelectItem value="retired">{t('statuses.retired')}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {list.isError && (
-        <ErrorState
-          error={list.error}
-          onRetry={() => void list.refetch()}
-          isPending={list.isFetching}
-          variant="inline"
-          className="mb-5 max-w-none"
-          retryLabel={t('actions.retry')}
-        />
-      )}
-
-      {!list.isError && list.data && (
-        <DataTable<AccountPlanResponse, unknown>
-          columns={columns}
-          data={rows}
-          enableRowSelection={false}
-          enableToolbar={false}
-          manualPagination
-          paginationMode="cursor"
-          pageIndex={cursorHistory.length - 1}
-          pageSize={query.limit ?? 50}
-          pageSizeOptions={[10, 20, 50, 100, 200]}
-          hasNextPage={Boolean(list.data.nextCursor)}
-          paginationLoading={list.isFetching}
-          onPageChange={handlePageChange}
-          onPageSizeChange={(limit) => changeFilters({ limit })}
-          pageSizeLabel={t('pagination.limit')}
-          pageLabel={t('pagination.page', {
-            current: cursorHistory.length,
-          })}
-          skeletonRows={8}
-          onRowClick={(plan) => setOverlayTarget({ mode: 'view', id: plan.id })}
-          emptyTitle={t(query.q || query.status ? 'table.emptySearchTitle' : 'table.emptyTitle')}
-          emptyDescription={t(
-            query.q || query.status ? 'table.emptySearchDescription' : 'table.emptyDescription',
-          )}
-          onCreateNew={() => setOverlayTarget({ mode: 'create' })}
-          canCreate={session?.platformPermissions.has(PERMISSION.PLATFORM_MANAGE_REFERENCES)}
-          createButtonText={t('actions.create')}
-          className="min-w-0"
-        />
-      )}
+      <AccountPlansList scope="platform" />
     </PageContainer>
   );
 }

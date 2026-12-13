@@ -37,12 +37,17 @@ $ pnpm install
 # development
 $ pnpm run start
 
-# watch mode
+# development: restarts on source changes and unexpected process exits
 $ pnpm run start:dev
 
 # production mode
 $ pnpm run start:prod
 ```
+
+If the configured `API_PORT` is already occupied, the development supervisor
+reports the conflict and stops retrying until a watched file changes. Stop the
+existing listener yourself or choose another `API_PORT`; the supervisor does
+not terminate processes it does not own.
 
 ## Run tests
 

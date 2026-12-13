@@ -306,11 +306,20 @@ interface Harness {
   query: ReturnType<typeof vi.fn>;
   queryOne: ReturnType<typeof vi.fn>;
   queryOneAsSystem: ReturnType<typeof vi.fn>;
+  transactionQuery: ReturnType<typeof vi.fn>;
   repo: OrganizationsRepository;
 }
 
 function createHarness(): Harness {
-  const runner = {} as TenantContextRunner;
+  const transactionQuery = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+  const runner = {
+    run: vi.fn(
+      (
+        _ctx: TenantContext,
+        fn: (q: { query: typeof transactionQuery }) => Promise<unknown>,
+      ) => fn({ query: transactionQuery }),
+    ),
+  } as unknown as TenantContextRunner;
   const repo = new OrganizationsRepository(runner);
 
   const query = vi.fn().mockResolvedValue([]);
@@ -323,7 +332,7 @@ function createHarness(): Harness {
     repo as unknown as { queryOneAsSystem: typeof queryOneAsSystem }
   ).queryOneAsSystem = queryOneAsSystem;
 
-  return { query, queryOne, queryOneAsSystem, repo };
+  return { query, queryOne, queryOneAsSystem, transactionQuery, repo };
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -947,26 +956,25 @@ describe('OrganizationsRepository', () => {
 
     describe('create', () => {
       it('happy path — params ordonnés + défauts appliqués', async () => {
-        h.queryOne.mockResolvedValue(makeOrgRow());
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [makeOrgRow()], rowCount: 1 });
 
         await h.repo.create(makeAdminCtx(), {
+          id: ORG_ID,
           kind: 'legal_entity',
           legalName: 'Acme SARL',
           countryCode: 'CM',
           baseCurrency: 'XAF',
           createdBy: USER_ID,
+          authorities: [],
         });
 
-        const [, sql, params] = h.queryOne.mock.calls[0];
+        const [sql, params] = h.transactionQuery.mock.calls[0];
         expect(sql).toContain('INSERT INTO organizations');
-        expect(sql).toContain('$1::organization_kind');
-        // Ordre : kind, legalName, tradeName, sector, countryCode,
-        //         region, city, address, slug, websiteUrl, contactEmail,
-        //         contactPhone, shortDescription, longDescription, logoUrl,
-        //         coverUrl, loginHeroText, loginBackgroundUrl, theme,
-        //         baseCurrency, createdBy, fiscalYearStartMonth,
-        //         requireDeclarationReview, taxAuthorityId, taxCentreId
+        expect(sql).toContain('$2::organization_kind');
         expect(params).toEqual([
+          ORG_ID,
           'legal_entity',
           'Acme SARL',
           null,
@@ -990,53 +998,103 @@ describe('OrganizationsRepository', () => {
           USER_ID,
           1, // défaut fiscalYearStartMonth
           false, // défaut requireDeclarationReview
-          null,
-          null,
         ]);
       });
 
       it('persiste l’administration fiscale et le centre sélectionnés', async () => {
-        h.queryOne.mockResolvedValue(makeOrgRow());
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({
+            rows: [{ id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }],
+            rowCount: 1,
+          })
+          .mockResolvedValueOnce({ rows: [makeOrgRow()], rowCount: 1 });
 
         await h.repo.create(makeAdminCtx(), {
+          id: ORG_ID,
           kind: 'legal_entity',
           legalName: 'Acme SARL',
           countryCode: 'CM',
           baseCurrency: 'XAF',
           createdBy: USER_ID,
-          taxAuthorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-          taxCentreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          authorities: [
+            {
+              authorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              centreId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              isPrimary: true,
+              identifiers: [],
+              regimes: [],
+            },
+          ],
         });
 
-        const [, sql, params] = h.queryOne.mock.calls[0];
+        const [sql, params] = h.transactionQuery.mock.calls[1];
+        expect(sql).toContain('INSERT INTO organization_authorities');
         expect(sql).toContain(
-          'require_declaration_review, tax_authority_id, tax_centre_id',
+          '(organization_id, authority_id, centre_id, is_primary, registered_at)',
         );
-        expect(params.slice(-2)).toEqual([
+        expect(params).toEqual([
+          ORG_ID,
           'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
           'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          true,
+          null,
         ]);
       });
 
+      it('change l’autorité dans une transaction et libère l’identifiant primaire précédent', async () => {
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [makeOrgRow()], rowCount: 1 });
+
+        await h.repo.update(makeAdminCtx(), ORG_ID, {
+          taxAuthorityId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        });
+
+        expect(h.transactionQuery).toHaveBeenCalledTimes(5);
+        expect(h.transactionQuery.mock.calls[1][0]).toContain(
+          'UPDATE organization_identifiers',
+        );
+        expect(h.transactionQuery.mock.calls[1][0]).toContain(
+          'SET is_primary = false',
+        );
+        expect(h.transactionQuery.mock.calls[2][0]).toContain(
+          "status = 'deregistered'",
+        );
+        expect(h.transactionQuery.mock.calls[3][0]).toContain(
+          'INSERT INTO organization_authorities',
+        );
+      });
+
       it('fiscalYearStartMonth fourni → respecté', async () => {
-        h.queryOne.mockResolvedValue(makeOrgRow());
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [makeOrgRow()], rowCount: 1 });
 
         await h.repo.create(makeAdminCtx(), {
+          id: ORG_ID,
           kind: 'individual',
           legalName: 'Amina Fotso',
           countryCode: 'CM',
           baseCurrency: 'XAF',
           createdBy: USER_ID,
           fiscalYearStartMonth: 4,
+          authorities: [],
         });
 
-        expect(h.queryOne.mock.calls[0][2][21]).toBe(4);
+        expect(h.transactionQuery.mock.calls[0][1][22]).toBe(4);
       });
 
       it('persiste le slug, le branding, le thème et le contrôle de déclaration', async () => {
-        h.queryOne.mockResolvedValue(makeOrgRow());
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [makeOrgRow()], rowCount: 1 });
 
         await h.repo.create(makeAdminCtx(), {
+          id: ORG_ID,
           kind: 'legal_entity',
           legalName: 'Acme SARL',
           countryCode: 'CM',
@@ -1050,13 +1108,15 @@ describe('OrganizationsRepository', () => {
           loginBackgroundUrl: 'https://cdn.example.cm/acme/login.jpg',
           theme: { primaryColor: '#2563eb' },
           requireDeclarationReview: true,
+          authorities: [],
         });
 
-        const [ctx, sql, params] = h.queryOne.mock.calls[0];
+        const [sql, params] = h.transactionQuery.mock.calls[0];
         expect(sql).toContain('slug, website_url');
         expect(sql).toContain('long_description, logo_url, cover_url');
         expect(sql).toContain('theme, base_currency');
         expect(params).toEqual([
+          ORG_ID,
           'legal_entity',
           'Acme SARL',
           null,
@@ -1080,22 +1140,23 @@ describe('OrganizationsRepository', () => {
           USER_ID,
           1,
           true,
-          null,
-          null,
         ]);
-        expect(ctx).toEqual(makeAdminCtx());
       });
 
       it('RETURNING vide → throws "INSERT sans RETURNING"', async () => {
-        h.queryOne.mockResolvedValue(null);
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
         await expect(
           h.repo.create(makeAdminCtx(), {
+            id: ORG_ID,
             kind: 'legal_entity',
             legalName: 'Acme SARL',
             countryCode: 'CM',
             baseCurrency: 'XAF',
             createdBy: USER_ID,
+            authorities: [],
           }),
         ).rejects.toThrow(/INSERT sans RETURNING/);
       });
@@ -1107,14 +1168,19 @@ describe('OrganizationsRepository', () => {
 
     describe('update', () => {
       it('happy path — SET uniquement les champs fournis', async () => {
-        h.queryOne.mockResolvedValue(makeOrgRow({ legalName: 'Acme SA' }));
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({
+            rows: [makeOrgRow({ legalName: 'Acme SA' })],
+            rowCount: 1,
+          });
 
         const result = await h.repo.update(makeAdminCtx(), ORG_ID, {
           legalName: 'Acme SA',
         });
 
         expect(result?.legalName).toBe('Acme SA');
-        const [, sql, params] = h.queryOne.mock.calls[0];
+        const [sql, params] = h.transactionQuery.mock.calls[0];
         expect(sql).toContain('UPDATE organizations');
         expect(sql).toContain('legal_name = $1');
         expect(sql).not.toContain('trade_name');
@@ -1124,7 +1190,9 @@ describe('OrganizationsRepository', () => {
       });
 
       it('plusieurs champs → ordre selon PROFILE_COLUMNS', async () => {
-        h.queryOne.mockResolvedValue(makeOrgRow());
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [makeOrgRow()], rowCount: 1 });
 
         await h.repo.update(makeAdminCtx(), ORG_ID, {
           legalName: 'X',
@@ -1132,7 +1200,7 @@ describe('OrganizationsRepository', () => {
           fiscalYearStartMonth: 6,
         });
 
-        const [, sql, params] = h.queryOne.mock.calls[0];
+        const [sql, params] = h.transactionQuery.mock.calls[0];
         expect(sql).toContain('legal_name = $1');
         expect(sql).toContain('city = $2');
         expect(sql).toContain('fiscal_year_start_month = $3');
@@ -1151,19 +1219,21 @@ describe('OrganizationsRepository', () => {
       });
 
       it('org fermée → null (WHERE closed_at IS NULL)', async () => {
-        h.queryOne.mockResolvedValue(null);
+        h.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
         const result = await h.repo.update(makeAdminCtx(), ORG_ID, {
           legalName: 'X',
         });
 
         expect(result).toBeNull();
-        const [, sql] = h.queryOne.mock.calls[0];
+        const [sql] = h.transactionQuery.mock.calls[0];
         expect(sql).toContain('closed_at IS NULL');
       });
 
       it('whitelist stricte — champs hors PROFILE_COLUMNS ignorés', async () => {
-        h.queryOne.mockResolvedValue(makeOrgRow());
+        h.transactionQuery
+          .mockResolvedValueOnce({ rows: [{ id: ORG_ID }], rowCount: 1 })
+          .mockResolvedValueOnce({ rows: [makeOrgRow()], rowCount: 1 });
 
         // Force un champ non listé (cast never pour bypass TS)
         await h.repo.update(makeAdminCtx(), ORG_ID, {
@@ -1171,7 +1241,7 @@ describe('OrganizationsRepository', () => {
           kind: 'individual', // ← pas dans PROFILE_COLUMNS
         } as never);
 
-        const [, sql] = h.queryOne.mock.calls[0];
+        const [sql] = h.transactionQuery.mock.calls[0];
         expect(sql).not.toContain('kind =');
       });
     });

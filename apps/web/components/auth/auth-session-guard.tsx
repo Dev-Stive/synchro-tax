@@ -13,7 +13,7 @@ import {
 } from '@/lib/api/backend-availability';
 import { getErrorCorrelationId, parseRetryAfterMs } from '@/lib/api/errors';
 import { authPaths } from '@/lib/constants/routes';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 /** Réponse de contrôle indiquant où diriger une session authentifiée. */
 interface SessionHomeResponse {
@@ -64,6 +64,7 @@ function isBackendUnavailableResponse(value: unknown): value is BackendUnavailab
 /**
  * Vérifie la session avant d'afficher une page publique, afin d'éviter le
  * flash d'un formulaire ou de la landing avant une redirection authentifiée.
+ * Le logout et la reprise de session restent gérés par leurs flows dédiés.
  *
  * @param children Contenu public à afficher après vérification de la session.
  */
@@ -78,8 +79,11 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
   const [checkingLocation, setCheckingLocation] = useState<string | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const isLogoutRoute = pathname === authPaths.logout;
+  const isSessionRecoveryRoute = pathname === authPaths.sessionRecovery;
 
   useEffect(() => {
+    if (isLogoutRoute || isSessionRecoveryRoute) return;
+
     const controller = new AbortController();
     const resolvePage = () => {
       if (!controller.signal.aborted) {
@@ -114,7 +118,7 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
       if (attempt === 0) setCheckingLocation(locationKey);
       const isVerificationLink =
         pathname.endsWith('/verify') && new URLSearchParams(window.location.search).has('token');
-      if (isLogoutRoute || isVerificationLink) {
+      if (isVerificationLink) {
         resolvePage();
         return;
       }
@@ -192,10 +196,10 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
         retryTimerRef.current = null;
       }
     };
-  }, [attempt, isLogoutRoute, locale, locationKey, pathname, router]);
+  }, [attempt, isLogoutRoute, isSessionRecoveryRoute, locale, locationKey, pathname, router]);
 
-  const loadingState = <RouteLoadingState variant="full-page" className="bg-background flex-1" />;
-  if (isLogoutRoute) return children;
+  const loadingState = <LoadingState variant="full-page" className="bg-background flex-1" />;
+  if (isLogoutRoute || isSessionRecoveryRoute) return children;
   if (redirectingLocation === locationKey || resolvedLocation !== locationKey) return loadingState;
   if (checkingLocation === locationKey) {
     return (

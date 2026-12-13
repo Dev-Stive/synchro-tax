@@ -66,7 +66,6 @@ export function GrantsTable({
   nextCursor,
   isLoading,
   onQueryChange,
-  onCreateClick,
   onViewDetails,
   onRevoke,
 }: GrantsTableProps) {
@@ -203,8 +202,6 @@ export function GrantsTable({
         columns={columns}
         data={data}
         className={className}
-        addButtonText={onCreateClick ? t('actions.create') : undefined}
-        onAddClick={onCreateClick}
         emptyTitle={t('emptyTitle')}
         emptyDescription={t('emptyDescription')}
         searchColumn="userFullName"

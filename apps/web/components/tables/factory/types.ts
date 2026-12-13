@@ -82,6 +82,12 @@ export type EditType =
 export interface SelectOption {
   /** Libellé visible dans la liste ou le trigger. */
   label: string;
+  /** Image optionnelle affichée avant le libellé, par exemple un logo pays. */
+  imageUrl?: string | null;
+  /** Classes du conteneur de l’image, par exemple `rounded-full` pour un pays. */
+  imageClassName?: string;
+  /** Ajustement de l’image dans son conteneur. */
+  imageFit?: 'contain' | 'cover';
   /** Valeur persistée côté modèle (string ou number). */
   value: string | number;
   /** Option désactivée — non sélectionnable. */
@@ -506,6 +512,15 @@ export interface AvatarWithTextColumnConfig<TData> {
 
   /** Taille de l'avatar (`sm` = 28px, `md` = 36px). Défaut `md`. */
   avatarSize?: 'sm' | 'md';
+
+  /** Forme du logo; les portraits restent circulaires par défaut. */
+  avatarShape?: 'circle' | 'square' | 'wide';
+
+  /** Ajustement de l'image dans l'avatar; `cover` recadre pour le remplir. */
+  avatarFit?: 'contain' | 'cover';
+
+  /** Surface de fond facultative derrière les logos transparents. */
+  avatarBackgroundClassName?: string;
 
   /** Affiche le texte principal sur plusieurs lignes au lieu de le tronquer. */
   wrapText?: boolean;

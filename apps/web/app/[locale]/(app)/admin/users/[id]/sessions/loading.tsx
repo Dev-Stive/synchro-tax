@@ -9,12 +9,12 @@
  * dans `sessions/page.tsx`. Les libellés viennent de
  * `auth.userAdministration.loading.sessions`.
  *
- * Dépend de `useTranslations`, `PageContainer` et `RouteLoadingState`.
+ * Dépend de `useTranslations`, `PageContainer` et `LoadingState`.
  */
 import { useTranslations } from 'next-intl';
 
 import { PageContainer } from '@/components/layout/page-container';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 /**
  * Présente le chargement de la route scoppée au compte.
@@ -26,7 +26,7 @@ export default function UserSessionsLoading() {
 
   return (
     <PageContainer as="main" size="wide">
-      <RouteLoadingState variant="centered" label={t('title')} description={t('description')} />
+      <LoadingState variant="centered" label={t('title')} description={t('description')} />
     </PageContainer>
   );
 }

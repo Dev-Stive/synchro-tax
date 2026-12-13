@@ -23,7 +23,13 @@
  *   - `components/layout/app-sidebar.tsx` pour le groupe Marketplace admin.
  */
 
-import { Activity01Icon, CubeIcon, Layers01Icon, Tag01Icon } from '@hugeicons/core-free-icons';
+import {
+  Activity01Icon,
+  CubeIcon,
+  Globe02Icon,
+  Layers01Icon,
+  Tag01Icon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -38,18 +44,21 @@ import {
 import { Link, usePathname } from '@/i18n/navigation';
 import { adminPaths } from '@/lib/constants/routes';
 
-type MarketplaceResourceKey = 'categories' | 'productTypes' | 'attributes' | 'suggestions';
-type MarketplaceGroupKey = 'catalog' | 'review';
+type MarketplaceResourceKey =
+  'categories' | 'productTypes' | 'attributes' | 'suggestions' | 'published';
+type MarketplaceGroupKey = 'catalog' | 'review' | 'published';
 type MarketplaceTitleKey =
   | 'adminMarketplaceCategories'
   | 'adminMarketplaceProductTypes'
   | 'adminMarketplaceAttributes'
-  | 'adminMarketplaceSuggestions';
+  | 'adminMarketplaceSuggestions'
+  | 'adminMarketplacePublished';
 type MarketplaceDescriptionKey =
   | 'adminMarketplaceCategoriesDescription'
   | 'adminMarketplaceProductTypesDescription'
   | 'adminMarketplaceAttributesDescription'
-  | 'adminMarketplaceSuggestionsDescription';
+  | 'adminMarketplaceSuggestionsDescription'
+  | 'adminMarketplacePublishedDescription';
 
 const MARKETPLACE_RESOURCES = [
   {
@@ -84,6 +93,14 @@ const MARKETPLACE_RESOURCES = [
     titleKey: 'adminMarketplaceSuggestions',
     descriptionKey: 'adminMarketplaceSuggestionsDescription',
   },
+  {
+    key: 'published',
+    group: 'published',
+    icon: Globe02Icon,
+    href: adminPaths.adminMarketplacePublished,
+    titleKey: 'adminMarketplacePublished',
+    descriptionKey: 'adminMarketplacePublishedDescription',
+  },
 ] as const satisfies ReadonlyArray<{
   key: MarketplaceResourceKey;
   group: MarketplaceGroupKey;
@@ -93,7 +110,7 @@ const MARKETPLACE_RESOURCES = [
   descriptionKey: MarketplaceDescriptionKey;
 }>;
 
-const MARKETPLACE_GROUPS: readonly MarketplaceGroupKey[] = ['catalog', 'review'];
+const MARKETPLACE_GROUPS: readonly MarketplaceGroupKey[] = ['catalog', 'review', 'published'];
 
 /** Props du panneau Marketplace, dont le callback de fermeture mobile. */
 export interface MarketplaceSidebarNavProps {

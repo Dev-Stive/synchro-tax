@@ -38,8 +38,10 @@
  *    de vérité).
  *
  * ⚠️ **`setPermissions` — remplace tout** — pas de mutation granulaire.
- *    Le repo `RolePermissionsRepository.setPermissions` fait un
- *    DELETE + INSERT atomique (CTE). Un code inconnu dans `permissionCodes` → SQLSTATE
+ *    Le repo `RolePermissionsRepository.setPermissions` verrouille le
+ *    rôle puis réconcilie les permissions dans une transaction, sans
+ *    réinsérer celles qui sont conservées. Un code inconnu dans
+ *    `permissionCodes` → SQLSTATE
  *    23503 (FK `role_permissions.permission_code`) → **400/409** via
  *    le filtre.
  *
@@ -450,8 +452,9 @@ export class RolesService {
 
   /**
    * Remplace **atomiquement** la liste complète des permissions d'un
-   * rôle (`role_permissions` : DELETE + INSERT dans une transaction
-   * CTE unique).
+   * rôle (`role_permissions` : verrouillage du rôle, suppression des
+   * codes retirés, ajout des codes absents et lecture de l'état final
+   * dans une transaction unique).
    *
    * ⚠️ **Idempotent** — renvoyer la même liste 2 fois produit le même
    *    état (les permissions sont un `set`).

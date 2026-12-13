@@ -158,6 +158,7 @@ export interface IdentifierSchemeRowActions {
 export interface IdentifierSchemeColumnConfig {
   showCode?: boolean;
   showCountryCode?: boolean;
+  showAuthority?: boolean;
   showKind?: boolean;
   showFormat?: boolean;
   showExampleValue?: boolean;
@@ -213,7 +214,6 @@ export interface IdentifierSchemeColumnsOptions {
  *                   ◄──── onDelete       ──── open confirmation
  *                   ◄──── onUpdateIdentifierScheme ── save label/kind
  *                   ◄──── onViewDetails  ──── route détail
- *                   ◄──── onCreateClick  ──── route création
  *                   ◄──── onRowClick     ──── route détail
  *   ```
  */
@@ -233,8 +233,6 @@ export interface IdentifierSchemesTableProps {
 
   /** Actions de ligne (view / full edit / delete). */
   actions?: IdentifierSchemeRowActions;
-  /** Ouvre le dialog de création. Absent ⇒ pas de bouton toolbar. */
-  onCreateClick?: () => void;
   /** Clic sur une row (hors menu d'actions) — navigation route détail. */
   onRowClick?: (scheme: IdentifierSchemeRow) => void;
   /** Active l'édition inline sur les champs indépendants du format. */

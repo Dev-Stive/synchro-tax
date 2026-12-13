@@ -13,7 +13,7 @@
  *    sont mockés. Les méthodes d'administration d'organisation (`findById`,
  *    `update`, `softClose`, etc.) ne sont pas ajoutées au service de test.
  *
- * ⚠️ **Couverture exhaustive — ~30 tests** :
+ * ⚠️ **Couverture exhaustive — ~28 tests** :
  *
  *    **`list` — GET /v1/platform/organizations (11 tests)** :
  *    - happy path avec filtres fiscaux (`kind`, `verificationStatus`)

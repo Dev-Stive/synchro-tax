@@ -73,7 +73,7 @@ export function CategoryCard({
   const t = useTranslations('marketplace.categories');
   const content = (
     <article
-      className={`bg-card hover:border-primary/40 group min-w-0 overflow-hidden rounded-sm border shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+      className={`bg-card/20 border-border/70 hover:border-primary/40 hover:bg-card/40 group min-w-0 overflow-hidden rounded-sm border shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${
         selection?.checked ? 'border-primary ring-primary/30 ring-2' : ''
       }`}
     >
@@ -138,7 +138,7 @@ export function CategoryCard({
         </div>
       </div>
 
-      <div className="space-y-3 p-4">
+      <div className="space-y-2.5 p-3">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <code className="bg-muted text-foreground max-w-[70%] truncate rounded-md px-2 py-1 font-mono text-xs">
             {category.code}
@@ -151,9 +151,9 @@ export function CategoryCard({
         <p className="text-muted-foreground line-clamp-2 min-h-10 text-sm leading-relaxed">
           {category.description || t('cards.noDescription')}
         </p>
-        <div className="border-border/70 flex items-center justify-between gap-3 border-t pt-3">
-          <span className="bg-muted text-primary flex size-9 shrink-0 items-center justify-center rounded-md">
-            <Icon name={category.iconName ?? 'tag'} size={18} />
+        <div className="border-border/70 flex items-center justify-between gap-2 border-t pt-2.5">
+          <span className="bg-muted text-primary flex size-8 shrink-0 items-center justify-center rounded-sm">
+            <Icon name={category.iconName ?? 'tag'} size={16} />
           </span>
           <div className="flex min-w-0 flex-wrap justify-end gap-2">
             {typeof childCount === 'number' && (

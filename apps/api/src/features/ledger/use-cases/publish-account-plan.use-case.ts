@@ -1,3 +1,23 @@
+/**
+ * Cas d'usage de validation indépendante d'un plan comptable plateforme.
+ *
+ * La validation est une transition irréversible du référentiel : elle exige
+ * un plan en brouillon, une source officielle documentée par une référence
+ * et un lien HTTPS, ainsi qu'un validateur différent du créateur. Le
+ * repository applique atomiquement la transition; la relecture en cas
+ * d'échec permet de distinguer la disparition du plan d'une course ou d'un
+ * état désormais incompatible.
+ *
+ * L'audit est secondaire à la validation. Son échec est journalisé sans
+ * transformer en erreur une publication déjà effectuée.
+ *
+ * Dépendances :
+ *   - `AccountPlansRepository` pour la lecture, transition et audit;
+ *   - `RequestContext` pour l'identité du validateur et la corrélation;
+ *   - `Logger` Nest pour signaler l'échec d'audit best-effort.
+ *
+ * Ressources DB indirectes : `account_plans`, `audit_events`.
+ */
 import {
   BadRequestException,
   ConflictException,
@@ -8,25 +28,44 @@ import {
 } from '@nestjs/common';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
-import { TenantContextRunner } from '../../../database/tenant-context';
 import {
   AccountPlansRepository,
   type AccountPlansRow,
 } from '../account-plans/account-plans.repository';
 
+/**
+ * Identifie le plan de référence candidat à la validation.
+ */
 export interface PublishAccountPlanInput {
+  /** UUID du plan comptable en brouillon. */
   id: string;
 }
 
+/**
+ * Applique la transition indépendante brouillon → validé d'un plan comptable.
+ */
 @Injectable()
 export class PublishAccountPlanUseCase {
   private readonly logger = new Logger(PublishAccountPlanUseCase.name);
 
-  constructor(
-    private readonly repo: AccountPlansRepository,
-    private readonly runner: TenantContextRunner,
-  ) {}
+  /**
+   * @param repo Repository transactionnel des plans et de leur piste d'audit.
+   */
+  constructor(private readonly repo: AccountPlansRepository) {}
 
+  /**
+   * Valide un plan après vérification de son état, de sa source et du validateur.
+   *
+   * @param ctx Contexte de l'opérateur qui demande la transition.
+   * @param input Identifiant du plan candidat.
+   * @returns Ligne du plan validé renvoyée par la transition SQL.
+   * @throws InternalServerErrorException si l'identité du validateur manque.
+   * @throws NotFoundException si le plan n'existe plus.
+   * @throws ConflictException si le plan n'est pas brouillon, si son créateur
+   * tente de le valider ou si une transition concurrente a gagné.
+   * @throws BadRequestException si la référence ou l'URL de source officielle
+   * est manquante ou invalide.
+   */
   async execute(
     ctx: RequestContext,
     input: PublishAccountPlanInput,
@@ -50,10 +89,30 @@ export class PublishAccountPlanUseCase {
       throw this.conflict();
     }
 
-    await this.audit(ctx, published.id);
+    try {
+      await this.repo.auditValidation(
+        ctx,
+        published.id,
+        userId,
+        ctx.correlationId,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Audit ledger.account_plan_validated ignoré : ${error instanceof Error ? error.message : 'erreur inconnue'}`,
+      );
+    }
     return published;
   }
 
+  /**
+   * Vérifie les conditions fonctionnelles préalables à la publication.
+   *
+   * @param row État courant du plan.
+   * @param userId UUID de l'opérateur qui effectue la validation.
+   * @throws ConflictException si le plan n'est pas brouillon ou si l'opérateur
+   * l'a créé.
+   * @throws BadRequestException si les éléments de source ne sont pas fournis.
+   */
   private assertPublishable(row: AccountPlansRow, userId: string): void {
     if (row.status !== 'draft') throw this.conflict();
     if (row.createdBy === userId) {
@@ -76,30 +135,23 @@ export class PublishAccountPlanUseCase {
         code: 'account_plans.source_reference_required',
       });
     }
-  }
-
-  private async audit(ctx: RequestContext, id: string): Promise<void> {
-    try {
-      await this.runner.run(
-        { userId: ctx.userId, organizationIds: ctx.organizationIds },
-        async (q) => {
-          await q.query(
-            `INSERT INTO audit_events
-               (actor_type, actor_user_id, organization_id, action,
-                object_type, object_id, outcome, correlation_id, metadata)
-             VALUES ('user', $1, NULL, 'ledger.account_plan_validated',
-                     'account_plan', $2, 'success', $3, '{}'::jsonb)`,
-            [ctx.userId, id, ctx.correlationId],
-          );
-        },
-      );
-    } catch (error) {
-      this.logger.warn(
-        `Audit ledger.account_plan_validated ignoré : ${(error as Error).message}`,
-      );
+    if (!row.sourceUrl?.startsWith('https://')) {
+      throw new BadRequestException({
+        type: 'https://guc.cm/errors/validation-failed',
+        title: 'Lien officiel requis',
+        status: 400,
+        detail:
+          'Ajoutez un lien HTTPS vers la source officielle avant de valider le plan.',
+        code: 'account_plans.source_url_required',
+      });
     }
   }
 
+  /**
+   * Construit le 404 uniforme d'un plan absent.
+   *
+   * @returns Exception HTTP avec le code de ressource stable.
+   */
   private notFound(): NotFoundException {
     return new NotFoundException({
       type: 'https://guc.cm/errors/not-found',
@@ -110,6 +162,11 @@ export class PublishAccountPlanUseCase {
     });
   }
 
+  /**
+   * Construit le conflit uniforme d'une transition de plan impossible.
+   *
+   * @returns Exception HTTP 409 de transition invalide.
+   */
   private conflict(): ConflictException {
     return new ConflictException({
       type: 'https://guc.cm/errors/conflict',

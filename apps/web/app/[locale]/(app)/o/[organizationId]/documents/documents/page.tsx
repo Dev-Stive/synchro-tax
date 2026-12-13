@@ -1,5 +1,5 @@
 import { DemoDocumentsPage } from '@/components/documents/demo-documents';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DocumentsListPage({
   params,
@@ -13,7 +13,7 @@ export default async function DocumentsListPage({
   }>;
 }) {
   const [{ organizationId }, query] = await Promise.all([params, searchParams]);
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoDocumentsPage organizationId={organizationId} query={query} />;
   }
 

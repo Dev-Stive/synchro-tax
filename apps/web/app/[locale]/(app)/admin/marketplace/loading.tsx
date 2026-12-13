@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 /**
  * Fallback du tableau de bord Marketplace d'administration.
@@ -12,5 +12,5 @@ import { RouteLoadingState } from '@/components/layout/route-loading-state';
 export default function Loading() {
   const t = useTranslations('marketplace.loading.admin');
 
-  return <RouteLoadingState variant="centered" label={t('label')} description={t('description')} />;
+  return <LoadingState variant="centered" label={t('label')} description={t('description')} />;
 }

@@ -24,26 +24,12 @@ import { useMemo, type JSX } from 'react';
 import { CancelCircleIcon, CheckmarkCircle02Icon, Tag01Icon } from '@hugeicons/core-free-icons';
 import { useTranslations } from 'next-intl';
 
-import type { ProductTypeResponse } from '@workspace/contracts';
-
 import { DataTable } from '@/components/tables/data-table';
 import type { FacetedFilterConfig } from '@/components/tables/types';
+import { PRODUCT_TYPE_SCOPES } from '@/features/marketplace/product-types/scopes';
 
 import { getProductTypeInitialColumnVisibility, useProductTypesColumns } from './columns';
 import type { ProductTypesTableProps } from './types';
-
-/** Scopes métier exposés dans la facette locale du tableau. */
-const PRODUCT_TYPE_SCOPES = [
-  'fashion',
-  'footwear',
-  'electronics',
-  'food',
-  'home',
-  'beauty',
-  'service',
-  'digital',
-  'other',
-] as const satisfies readonly ProductTypeResponse['scope'][];
 
 /** Tailles de page proposées par la pagination locale. */
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;

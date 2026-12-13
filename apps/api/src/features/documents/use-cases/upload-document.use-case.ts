@@ -1,22 +1,36 @@
 /**
- * Rôle : orchestre l'upload d'un document métier dans le bucket privé,
- * puis l'enregistrement de ses métadonnées dans `documents`.
+ * Rôle : valider, stocker et enregistrer une pièce dans `documents`, puis
+ * soumettre son analyse asynchrone au service FastAPI.
  *
- * L'objet est écrit avant la ligne SQL. Si l'insertion échoue, le cas
- * d'usage tente de supprimer le fichier afin d'éviter les objets orphelins.
- * Les documents restent au statut `pending` jusqu'à leur analyse antivirus;
- * ils ne doivent pas être servis par URL signée avant le statut `clean`.
+ * L'organisation et le déposant sont lus exclusivement depuis le
+ * `RequestContext`; aucune valeur tenant ou clé Storage n'est acceptée dans
+ * le corps multipart. La clé est opaque (`orgs/<uuid>/docs/YYYY/MM/<uuid>`),
+ * le SHA-256 est calculé sur les octets reçus et l'INSERT intervient après
+ * l'upload. En cas d'échec SQL, l'objet nouvellement créé est compensé.
+ *
+ * Contraintes SQL :
+ *   - insertion `scan_status = 'pending'` par défaut;
+ *   - métadonnées figées par `documents_guard`;
+ *   - le résultat terminal d'échec de soumission ne modifie que
+ *     `scan_status`/`scanned_at`, champs explicitement autorisés.
  *
  * Dépend de :
- *   - `../documents/documents.repository.ts` (`DocumentsRepository`)
- *   - `../../../supabase/storage.service.ts` (`StorageService`)
- *   - `node:crypto` (UUID et SHA-256)
+ *   - `../documents/documents.repository.ts`;
+ *   - `../../../supabase/storage.service.ts`;
+ *   - `../services/document-intelligence.client.ts`;
+ *   - `node:crypto`, `node:path` et `node:stream`.
  *
- * Ressources touchées : bucket privé `guc-documents`, table `documents`.
+ * Ressources touchées : bucket privé `guc-documents`, tables `documents` et
+ * `audit_events` (audit global des mutations HTTP).
+ * Le service FastAPI n'est pas livré dans ce dépôt; son contrat est décrit
+ * dans `services/document-intelligence.client.ts`.
+ *
+ * @module features/documents/use-cases/upload-document.use-case
  */
 
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -25,41 +39,27 @@ import { createHash, randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 import { Readable } from 'node:stream';
 
-import type { TenantContext } from '../../../database/tenant-context';
-import { StorageService } from '../../../supabase/storage.service';
+import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import {
+  DOCUMENT_KINDS,
+  DOCUMENT_UPLOAD_MAX_BYTES,
+  DOCUMENT_UPLOAD_MIME_TYPES,
+  type DocumentKind,
+} from '../documents.constants';
 import {
   DocumentsRepository,
   type DocumentsRow,
 } from '../documents/documents.repository';
+import { DocumentIntelligenceClient } from '../services/document-intelligence.client';
+import { StorageService } from '../../../supabase/storage.service';
 
-export const DOCUMENT_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
-
-export const DOCUMENT_KINDS = [
-  'receipt',
-  'invoice_pdf',
-  'supporting_document',
-  'identity_document',
-  'payment_receipt',
-  'declaration_proof',
-  'other',
-] as const;
-
-export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
-
-export const DOCUMENT_UPLOAD_MIME_TYPES = new Set([
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'text/plain',
-  'text/csv',
-  'application/msword',
-  'application/vnd.ms-excel',
-  'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-]);
+/** Re-exported for existing consumers; canonical definition lives in constants. */
+export {
+  DOCUMENT_KINDS,
+  DOCUMENT_UPLOAD_MAX_BYTES,
+  DOCUMENT_UPLOAD_MIME_TYPES,
+};
+export type { DocumentKind };
 
 /** Structure attendue du fichier multipart parsé par Multer. */
 export interface UploadDocumentFile {
@@ -69,26 +69,71 @@ export interface UploadDocumentFile {
   size: number;
 }
 
-/** Entrée validée par le contrôleur pour l'upload générique. */
+/** Catégorie et fichier uniquement : le tenant vient du contexte de session. */
 export interface UploadDocumentInput {
-  organizationId: string;
   kind: DocumentKind;
-  file: UploadDocumentFile | undefined;
+  allowDuplicate?: boolean;
+  file: UploadDocumentFile;
 }
 
-/** Métadonnées de fichier retournées au client. */
+/** Métadonnées publiques de l'objet créé ou d'un doublon existant. */
 export interface UploadDocumentResult {
   id: string;
   name: string;
   size: number;
   mimeType: string;
-  url: string;
   scanStatus: DocumentsRow['scan_status'];
+  duplicate: boolean;
 }
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Expressions de signature binaire requises pour les formats courants. */
+const FILE_SIGNATURES: Readonly<Record<string, (buffer: Buffer) => boolean>> = {
+  'application/pdf': (buffer) =>
+    buffer.subarray(0, 5).toString('ascii') === '%PDF-',
+  'image/jpeg': (buffer) =>
+    buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff,
+  'image/png': (buffer) =>
+    buffer
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  'image/webp': (buffer) =>
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP',
+  'application/msword': (buffer) =>
+    buffer.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])),
+  'application/vnd.ms-excel': (buffer) =>
+    buffer.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])),
+  'application/vnd.ms-powerpoint': (buffer) =>
+    buffer.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])),
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+    isZip,
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': isZip,
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+    isZip,
+};
 
+/**
+ * Vérifie la signature ZIP des formats Office Open XML.
+ *
+ * @param buffer Octets du fichier.
+ * @returns `true` si le flux commence par la signature ZIP reconnue.
+ */
+function isZip(buffer: Buffer): boolean {
+  return (
+    buffer[0] === 0x50 &&
+    buffer[1] === 0x4b &&
+    buffer[2] === 0x03 &&
+    buffer[3] === 0x04
+  );
+}
+
+/**
+ * Retire les chemins, caractères de contrôle et longueurs excessives du nom
+ * utilisateur tout en conservant une valeur utile à l'affichage.
+ *
+ * @param filename Nom transmis par le client multipart.
+ * @returns Nom d'affichage sans chemin de répertoire.
+ */
 function safeFilename(filename: string): string {
   const cleaned = basename(filename.replaceAll('\\', '/'))
     .split('')
@@ -103,36 +148,43 @@ function safeFilename(filename: string): string {
 }
 
 /**
- * Enregistre un document d'organisation sans accepter de clé de stockage
- * ni d'identifiant depuis le client.
+ * Use case d'upload avec détection de doublons et soumission d'analyse.
  */
 @Injectable()
 export class UploadDocumentUseCase {
   private readonly logger = new Logger(UploadDocumentUseCase.name);
 
+  /**
+   * Injecte les frontières SQL, stockage et traitement documentaire.
+   *
+   * @param documents Dépôt tenant-scopé.
+   * @param storage Bucket privé.
+   * @param intelligence Client HMAC vers FastAPI.
+   */
   constructor(
     private readonly documents: DocumentsRepository,
     private readonly storage: StorageService,
+    private readonly intelligence: DocumentIntelligenceClient,
   ) {}
 
   /**
-   * Stocke le contenu privé, calcule son empreinte et crée les métadonnées.
+   * Valide puis conserve un fichier et demande son scan.
    *
-   * @param ctx Contexte de session fourni par les guards.
-   * @param input Organisation cible, catégorie et fichier multipart validés.
-   * @returns Identifiant du document et métadonnées d'interface.
-   * @throws UnauthorizedException si la session n'est pas présente.
-   * @throws BadRequestException si le fichier ou son type est invalide.
+   * @param ctx Contexte authentifié, incluant tenant et corrélation.
+   * @param input Catégorie, politique de doublon et fichier multipart.
+   * @returns Métadonnées de l'objet, sans clé Storage ni URL non signée.
+   * @throws UnauthorizedException si utilisateur ou organisation manquent.
+   * @throws BadRequestException si fichier, signature binaire ou MIME invalide.
+   * @throws ConflictException si un doublon actif existe sans autorisation.
    */
   async execute(
-    ctx: TenantContext,
+    ctx: RequestContext,
     input: UploadDocumentInput,
   ): Promise<UploadDocumentResult> {
-    if (!ctx.userId) {
-      throw new UnauthorizedException('Une session valide est requise.');
-    }
-    if (!UUID_PATTERN.test(input.organizationId)) {
-      throw new BadRequestException('Organisation invalide.');
+    if (!ctx.userId || !ctx.organizationId) {
+      throw new UnauthorizedException(
+        'Une session avec organisation active est requise.',
+      );
     }
 
     const { file } = input;
@@ -154,28 +206,56 @@ export class UploadDocumentUseCase {
         'Le format du document n’est pas pris en charge.',
       );
     }
+    const signatureCheck = FILE_SIGNATURES[mimeType];
+    if (signatureCheck && !signatureCheck(file.buffer)) {
+      throw new BadRequestException(
+        'Le contenu du document ne correspond pas au type MIME déclaré.',
+      );
+    }
+
+    const organizationId = ctx.organizationId.toLowerCase();
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const duplicate = await this.documents.findActiveDuplicate(
+      ctx,
+      organizationId,
+      sha256,
+    );
+    if (duplicate && !input.allowDuplicate) {
+      throw new ConflictException({
+        type: 'https://guc.cm/errors/documents.duplicate',
+        title: 'Document déjà importé',
+        status: 409,
+        detail:
+          'Un document actif avec le même contenu existe déjà dans cette organisation.',
+        documentId: duplicate.id,
+      });
+    }
+    const isDuplicate = duplicate !== null;
 
     const id = randomUUID();
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const now = new Date();
+    const yyyy = now.getUTCFullYear().toString();
+    const mm = (now.getUTCMonth() + 1).toString().padStart(2, '0');
     const storageKey = StorageService.buildKey(
-      'organizations',
-      input.organizationId.toLowerCase(),
-      'documents',
+      'orgs',
+      organizationId,
+      'docs',
+      yyyy,
+      mm,
       id,
-      sha256,
     );
     const originalFilename = safeFilename(file.originalname);
 
     await this.storage.upload(storageKey, Readable.from([file.buffer]), {
       contentType: mimeType,
-      cacheControl: '3600',
+      cacheControl: '0',
     });
 
     let document: DocumentsRow;
     try {
       document = await this.documents.createUploaded(ctx, {
         id,
-        organizationId: input.organizationId.toLowerCase(),
+        organizationId,
         uploadedBy: ctx.userId,
         kind: input.kind,
         originalFilename,
@@ -196,13 +276,42 @@ export class UploadDocumentUseCase {
       throw cause;
     }
 
+    try {
+      await this.intelligence.scanDocument({
+        documentId: document.id,
+        organizationId,
+        storageKey,
+        mimeType,
+        sha256,
+        kind: input.kind,
+        correlationId: ctx.correlationId,
+        idempotencyKey: document.id,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Soumission du scan documentaire échouée (document=${document.id}, correlation=${ctx.correlationId}).`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      const failed = await this.documents.setScanResult(ctx, {
+        documentId: document.id,
+        status: 'failed',
+        scannedAt: new Date(),
+      });
+      if (failed) {
+        document = failed;
+      } else {
+        document =
+          (await this.documents.findById(ctx, document.id)) ?? document;
+      }
+    }
+
     return {
       id: document.id,
       name: document.original_filename,
       size: Number(document.size_bytes),
       mimeType: document.mime_type,
-      url: `/v1/organizations/${input.organizationId}/documents/${document.id}/download`,
       scanStatus: document.scan_status,
+      duplicate: isDuplicate,
     };
   }
 }

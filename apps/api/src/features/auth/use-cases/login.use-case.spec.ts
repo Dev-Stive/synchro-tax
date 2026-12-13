@@ -100,6 +100,7 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
       createForUser: vi.fn(),
       countActiveForUser: vi.fn(),
       findLatestOrganizationForDevice: vi.fn(),
+      findLatestOrganizationForClientDevice: vi.fn(),
     };
   }
   function makeChallenges() {
@@ -656,6 +657,58 @@ describe('LoginUseCase (flow MFA 2 étapes)', () => {
     expect(sessions.createForUser).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-uuid' }),
       expect.objectContaining({ organizationId: 'acme-org-uuid' }),
+    );
+  });
+
+  it('résout la préférence du client en parallèle de l’appareil', async () => {
+    users.findByEmail.mockResolvedValue(makeUserRow());
+    password.verify.mockResolvedValue(true);
+    mfa.hasConfirmedTotp.mockResolvedValue(false);
+    password.needsRehash.mockReturnValue(false);
+    sessions.createForUser.mockResolvedValue({
+      token: 'guc_abc',
+      session: {} as never,
+    });
+
+    let resolveDevice!: (device: { deviceId: string; isNew: boolean }) => void;
+    let resolveOrganization!: (organizationId: string | null) => void;
+    devices.ensureForLogin.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDevice = resolve;
+      }),
+    );
+    sessions.findLatestOrganizationForClientDevice.mockReturnValue(
+      new Promise((resolve) => {
+        resolveOrganization = resolve;
+      }),
+    );
+
+    const execution = useCase.execute(makeCtx(), {
+      ...baseInput,
+      deviceId: 'client-device-id',
+    });
+
+    await vi.waitFor(() => {
+      expect(devices.ensureForLogin).toHaveBeenCalledOnce();
+      expect(
+        sessions.findLatestOrganizationForClientDevice,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-uuid' }),
+        'user-uuid',
+        'client-device-id',
+      );
+    });
+
+    resolveDevice({ deviceId: 'device-uuid', isNew: false });
+    resolveOrganization('recent-org-id');
+    await execution;
+
+    expect(sessions.createForUser).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        deviceId: 'device-uuid',
+        organizationId: 'recent-org-id',
+      }),
     );
   });
 

@@ -20,7 +20,7 @@
  *
  * Dépend de : Zod, `next-intl`, contrats d’administration, hooks du
  * référentiel, `FormField`, `FormHelpDialogText`, `Select`, `ReferenceImageInput`,
- * `ErrorState` et `RouteLoadingState`.
+ * `ErrorState` et `LoadingState`.
  *
  * Ressource modifiée : `tax_authorities`.
  * Utilisé par : `features/reference/overlay/registry.tsx`.
@@ -35,6 +35,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { ErrorState } from '@/components/common/error-state';
 import { FormHelpDialogText } from '@/components/form/form-help';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
+import { UrlInput } from '@/components/form/url-input';
 import { Spinner } from '@/components/common/loading';
 import { ReferenceImageInput } from '@/features/reference/assets/reference-image-input';
 import { deleteReferenceAsset, referenceAssetIdFromUrl } from '@/features/reference/assets/api';
@@ -44,9 +45,10 @@ import {
   useTaxAuthority,
   useUpdateTaxAuthority,
 } from '@/features/reference/hooks';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
-import { countryCodeToFlagEmoji, getLocalizedCountryName } from '@/lib/utils/country';
+import { getLocalizedCountryName } from '@/lib/utils/country';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import {
@@ -114,7 +116,7 @@ export function TaxAuthoritiesForm(
     }
     if (query.isPending) {
       return (
-        <RouteLoadingState
+        <LoadingState
           variant="centered"
           label={tOverlay('details.loading')}
           description={tOverlay('details.loadingDescription')}
@@ -294,7 +296,13 @@ function TaxAuthoritiesFormBody({
               >
                 {values.countryCode ? (
                   <span className="inline-flex min-w-0 items-center gap-2">
-                    <span aria-hidden="true">{countryCodeToFlagEmoji(values.countryCode)}</span>
+                    <CountryLogo
+                      logoUrl={
+                        countries.data?.find((country) => country.code === values.countryCode)
+                          ?.logoUrl
+                      }
+                      className="size-5"
+                    />
                     <span className="truncate">
                       {getLocalizedCountryName(
                         values.countryCode,
@@ -311,18 +319,23 @@ function TaxAuthoritiesFormBody({
               {initial &&
                 !countries.data?.some((country) => country.code === initial.countryCode) && (
                   <SelectItem value={initial.countryCode}>
-                    {countryCodeToFlagEmoji(initial.countryCode)} {initial.countryCode}
+                    <span className="inline-flex items-center gap-2">
+                      <CountryLogo className="size-5" />
+                      {initial.countryCode}
+                    </span>
                   </SelectItem>
                 )}
               {(countries.data ?? []).map((country) => (
                 <SelectItem key={country.code} value={country.code}>
-                  {countryCodeToFlagEmoji(country.code)}{' '}
-                  {getLocalizedCountryName(
-                    country.code,
-                    locale,
-                    locale.startsWith('fr') ? country.nameFr : country.nameEn,
-                  )}{' '}
-                  ({country.code})
+                  <span className="inline-flex items-center gap-2">
+                    <CountryLogo logoUrl={country.logoUrl} className="size-5" />
+                    {getLocalizedCountryName(
+                      country.code,
+                      locale,
+                      locale.startsWith('fr') ? country.nameFr : country.nameEn,
+                    )}{' '}
+                    ({country.code})
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -416,6 +429,10 @@ function TaxAuthoritiesFormBody({
             onImageUrlChange={(logoUrl) => setField('logoUrl', logoUrl)}
             uploadCommitRef={uploadCommitRef}
             initials={values.code.slice(0, 2).toUpperCase()}
+            variant="default"
+            aspect="wide"
+            objectFit="contain"
+            previewBackgroundClassName="bg-white"
             disabled={isPending}
             onUploadStateChange={setIsLogoUploading}
             onError={(message) => setImageError(message ? new Error(message) : null)}
@@ -440,11 +457,10 @@ function TaxAuthoritiesFormBody({
           }
           variant="underline"
         >
-          <Input
+          <UrlInput
             id="tax-authority-website"
-            type="url"
             value={values.websiteUrl}
-            onChange={(event) => setField('websiteUrl', event.target.value)}
+            onChange={(value) => setField('websiteUrl', value)}
             placeholder="https://"
             disabled={isBusy}
           />

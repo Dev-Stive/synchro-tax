@@ -61,6 +61,8 @@ export interface ProductTypeTableActions {
   onViewDetails: (code: string) => void;
   /** Ouvre le formulaire overlay d'édition du type identifié par son code. */
   onEdit: (code: string) => void;
+  /** Ouvre la gestion des attributs associés au type. */
+  onManageAttributes: (code: string) => void;
 }
 
 /**

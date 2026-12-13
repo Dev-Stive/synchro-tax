@@ -66,6 +66,9 @@ function makeIdentifierSchemeResponse(
   return {
     code: 'cm_niu',
     countryCode: 'CM',
+    authorityId: null,
+    logoUrl: null,
+    authority: null,
     kind: 'tax_id',
     label: 'Numéro d’Identifiant Unique (NIU)',
     exampleValue: 'M000000000000X',

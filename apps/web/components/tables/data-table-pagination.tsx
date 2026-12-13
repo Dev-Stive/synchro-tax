@@ -55,7 +55,9 @@ export function DataTablePagination<TData>({
   const isLocal = table !== undefined;
   const pageIndex = isLocal ? table.getState().pagination.pageIndex : apiPageIndex;
   const pageSize = isLocal ? table.getState().pagination.pageSize : (apiPageSize ?? 10);
-  const pageCount = Math.max(1, isLocal ? table.getPageCount() : (apiPageCount ?? 1));
+  const resolvedApiPageCount =
+    apiPageCount ?? (apiTotalRows === undefined ? undefined : Math.ceil(apiTotalRows / pageSize));
+  const pageCount = Math.max(1, isLocal ? table.getPageCount() : (resolvedApiPageCount ?? 1));
   const totalRows = isLocal ? table.getFilteredRowModel().rows.length : apiTotalRows;
   const canPrevious = pageIndex > 0;
   const canNext = paginationMode === 'cursor' ? hasNextPage : pageIndex < pageCount - 1;
@@ -71,7 +73,7 @@ export function DataTablePagination<TData>({
     const size = Number(value);
     if (!Number.isInteger(size) || size <= 0) return;
     if (isLocal) table.setPageSize(size);
-    else onPageSizeChange?.(size);
+    onPageSizeChange?.(size);
   };
 
   if (!isLocal && !onPageChange) return null;

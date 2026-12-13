@@ -26,7 +26,7 @@
  *
  * ⚠️ **Soft-disable via `isActive: false`** — un centre inactif reste
  *    visible sur les organisations existantes (FK
- *    `organizations.tax_centre_id`) mais n'est plus proposé aux
+ *    `organization_authorities.centre_id`) mais n'est plus proposé aux
  *    nouvelles saisies. `DELETE` hard-delete reste possible si le
  *    centre n'est pas référencé.
  *
@@ -40,7 +40,7 @@
  * Ressources DB touchées : `tax_centres` (via service → repo).
  *
  * Migrations d'origine : `0004_reference_data`,
- *   `0011_row_level_security`
+ *   `0011_row_level_security`, `0057_organization_authorites`
  */
 
 import {

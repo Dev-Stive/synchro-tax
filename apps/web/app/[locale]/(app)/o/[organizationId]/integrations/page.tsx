@@ -1,5 +1,5 @@
 import { DemoAppMarketplace } from '@/components/integrations/demo-app-marketplace';
-import { MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 /** Catalogue d'applications en mode démonstration, sans appel au backend. */
 export default async function IntegrationsPage({
@@ -9,7 +9,7 @@ export default async function IntegrationsPage({
 }) {
   const { organizationId } = await params;
 
-  if (organizationId === MOCK_ORGANIZATION_ID) {
+  if (organizationId === DEMO_ORGANIZATION_ID) {
     return <DemoAppMarketplace organizationId={organizationId} />;
   }
 

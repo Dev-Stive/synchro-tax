@@ -72,6 +72,7 @@ import * as React from 'react';
 import {
   Cancel01Icon,
   EyeIcon,
+  Globe02Icon,
   Loading03Icon,
   PencilEdit01Icon,
   Tick02Icon,
@@ -96,6 +97,7 @@ import { Switch } from '@workspace/ui/components/switch';
 import { Textarea } from '@workspace/ui/components/textarea';
 import { toast } from '@workspace/ui/components/toast';
 import { cn } from '@workspace/ui/lib/utils';
+import { ResolvedLogo } from '@/components/common/resolved-logo';
 
 import type { EditType, SelectOption } from './types';
 
@@ -445,7 +447,7 @@ export function EditableCell<TData, TValue>({
           >
             <SelectTrigger
               className={cn(
-                'focus-visible:border-ring h-auto min-h-8 w-full min-w-0 rounded-none border-0 border-b-2 bg-transparent px-1 py-1 text-left shadow-none focus-visible:ring-0 [&_[data-slot=select-value]]:line-clamp-none',
+                'focus-visible:border-ring **:data-[slot=select-value]:line-clamp-none h-auto min-h-8 w-full min-w-0 rounded-none border-0 border-b-2 bg-transparent px-1 py-1 text-left shadow-none focus-visible:ring-0',
                 error && 'border-destructive',
               )}
               onClick={(event) => event.stopPropagation()}
@@ -457,9 +459,23 @@ export function EditableCell<TData, TValue>({
               >
                 {selectedOption ? (
                   <span className="inline-flex min-w-0 items-center gap-2">
-                    {selectedOption.icon && (
+                    {selectedOption.imageUrl ? (
+                      <ResolvedLogo
+                        src={selectedOption.imageUrl}
+                        alt=""
+                        className={cn('size-5', selectedOption.imageClassName)}
+                        fit={selectedOption.imageFit}
+                        fallback={
+                          <HugeiconsIcon
+                            icon={Globe02Icon}
+                            className="text-muted-foreground size-3"
+                            aria-hidden
+                          />
+                        }
+                      />
+                    ) : selectedOption.icon ? (
                       <HugeiconsIcon icon={selectedOption.icon} className="size-4" aria-hidden />
-                    )}
+                    ) : null}
                     <span className="truncate">{selectedOption.label}</span>
                   </span>
                 ) : undefined}
@@ -472,9 +488,23 @@ export function EditableCell<TData, TValue>({
                   value={getOptionValue(option)}
                   disabled={option.disabled}
                 >
-                  {option.icon && (
+                  {option.imageUrl ? (
+                    <ResolvedLogo
+                      src={option.imageUrl}
+                      alt=""
+                      className={cn('size-5', option.imageClassName)}
+                      fit={option.imageFit}
+                      fallback={
+                        <HugeiconsIcon
+                          icon={Globe02Icon}
+                          className="text-muted-foreground size-3"
+                          aria-hidden
+                        />
+                      }
+                    />
+                  ) : option.icon ? (
                     <HugeiconsIcon icon={option.icon} className="size-4" aria-hidden="true" />
-                  )}
+                  ) : null}
                   {option.label}
                 </SelectItem>
               ))}

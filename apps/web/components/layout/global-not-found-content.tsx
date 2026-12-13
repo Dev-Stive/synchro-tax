@@ -1,13 +1,13 @@
 /**
  * Rôle : **Contenu client de la 404 globale** — rendu par
  * `app/global-not-found.tsx` (Server shell). Reproduit à l'identique
- * le design de `app/[locale]/not-found.tsx` (icône XL, code 404,
+ * le design de `app/[locale]/not-found.tsx` (illustration, code 404,
  * titre, description, 3 CTAs, hint d'aide, footer) MAIS **sans
  * `NextIntlClientProvider`** : les strings sont hardcodées FR/EN,
  * sélectionnées via la prop `lang`.
  *
  * **Parité visuelle stricte avec `[locale]/not-found.tsx`** :
- *   - Icône XL dans un carré `size-20 rounded-2xl border shadow-sm` ;
+ *   - Illustration d’introuvable réutilisée depuis `OrganizationNotFound` ;
  *   - Code 404 en `text-5xl font-mono text-primary` ;
  *   - Titre `text-2xl font-semibold` + `role="alert"` ;
  *   - Description `text-sm text-muted-foreground` ;
@@ -76,9 +76,10 @@
  * Dépend de :
  *   - `next/navigation` (`useRouter` — back button)
  *   - `framer-motion` (`motion`, `useReducedMotion`)
+ *   - `next/image` (`Image`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `@hugeicons/core-free-icons` (`ArrowLeft01Icon`,
- *     `CustomerSupportFreeIcons`, `FileNotFoundIcon`, `Home01Icon`)
+ *     `CustomerSupportFreeIcons`, `Home01Icon`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par :
@@ -91,13 +92,9 @@
 
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
+import Image from 'next/image';
 
-import {
-  ArrowLeft01Icon,
-  CustomerSupportFreeIcons,
-  FileNotFoundIcon,
-  Home01Icon,
-} from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, CustomerSupportFreeIcons, Home01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import { cn } from '@workspace/ui/lib/utils';
@@ -114,9 +111,11 @@ export interface GlobalNotFoundContentProps {
    * Locale détectée par le Server parent (`detectLocale()`).
    * Utilisée pour :
    *   - choisir les strings (`FR` vs `EN`) ;
-   *   - construire les `href` (`/${lang}`, `/${lang}/support`).
+   *   - construire le lien localisé du support.
    */
   lang: 'fr' | 'en';
+  /** URL localisée correspondant à l’accueil de la session active. */
+  homeHref: string;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -212,9 +211,9 @@ const itemVariants = {
 };
 
 /**
- * Icône — scale-in spring (rebond naturel).
+ * Illustration — scale-in spring (rebond naturel).
  */
-const iconVariants = {
+const illustrationVariants = {
   hidden: { scale: 0.85, opacity: 0 },
   visible: {
     scale: 1,
@@ -228,7 +227,7 @@ const iconVariants = {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * 404 globale — contenu animé (motion + design XL + 3 CTAs + hint +
+ * 404 globale — contenu animé (illustration + 3 CTAs + hint +
  * mini-footer), parité visuelle stricte avec `[locale]/not-found.tsx`.
  *
  * @example Rendu par `app/global-not-found.tsx`
@@ -236,12 +235,12 @@ const iconVariants = {
  *   // Server shell :
  *   <html lang={lang}>
  *     <body>
- *       <GlobalNotFoundContent lang={lang} />
+ *       <GlobalNotFoundContent lang={lang} homeHref={`/${lang}`} />
  *     </body>
  *   </html>
  *   ```
  */
-export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
+export function GlobalNotFoundContent({ lang, homeHref }: GlobalNotFoundContentProps) {
   // ⚠️ `next/navigation` (pas `@/i18n/navigation`) — pas de
   //    provider next-intl au root. `useRouter().back()` fonctionne
   //    à n'importe quel niveau de l'arbre (client component).
@@ -257,28 +256,28 @@ export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
        * ══════════════════════════════════════════════════════════════ */}
       <main
         aria-labelledby="global-not-found-title"
-        className="flex flex-1 items-center justify-center px-4 py-16 sm:py-24"
+        className="flex flex-1 items-center justify-center px-4 py-8 sm:py-12"
       >
         <motion.div
           initial={initial}
           animate="visible"
           variants={containerVariants}
-          className="w-full max-w-md space-y-8 text-center"
+          className="w-full max-w-lg space-y-5 text-center"
         >
-          {/* ── Icône XL ─────────────────────────────────────────── */}
-          <motion.div variants={iconVariants} className="flex justify-center">
-            <div className="border-border bg-muted/60 flex size-20 items-center justify-center rounded-2xl border shadow-sm">
-              <HugeiconsIcon
-                icon={FileNotFoundIcon}
-                className="text-muted-foreground size-10"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-            </div>
+          <motion.div variants={illustrationVariants} className="flex justify-center">
+            <Image
+              src="/illustrations/not-found.png"
+              alt=""
+              width={400}
+              height={320}
+              fetchPriority="high"
+              draggable={false}
+              className="h-auto max-h-48 w-full max-w-[16rem] select-none object-contain sm:max-h-56 sm:max-w-[18rem]"
+            />
           </motion.div>
 
           {/* ── Code 404 + titre + description ───────────────────── */}
-          <motion.div variants={itemVariants} className="space-y-3">
+          <motion.div variants={itemVariants} className="space-y-2.5">
             <p className="text-primary font-mono text-5xl font-bold tabular-nums tracking-tight">
               {t.code}
             </p>
@@ -295,7 +294,7 @@ export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
           {/* ── Trois CTAs — Back (ghost) / Home (primary) / Support (outline) ── */}
           <motion.div
             variants={itemVariants}
-            className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center"
+            className="flex flex-col justify-center gap-2 sm:flex-row sm:flex-wrap"
           >
             {/* Back — ghost, retour historique (next/navigation) */}
             <button
@@ -318,7 +317,7 @@ export function GlobalNotFoundContent({ lang }: GlobalNotFoundContentProps) {
 
             {/* Home — primary, lien natif (pas de Link i18n) */}
             <a
-              href={`/${lang}`}
+              href={homeHref}
               className={cn(
                 'bg-primary text-primary-foreground hover:bg-primary/90',
                 'inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium shadow-sm transition-all hover:shadow-md',

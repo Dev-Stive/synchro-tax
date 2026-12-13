@@ -8,14 +8,16 @@
 
 import * as React from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
-import { IdIcon } from '@hugeicons/core-free-icons';
+import { Add01Icon, IdIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 import { notFound } from 'next/navigation';
 
+import { Button } from '@workspace/ui/components/button';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { PageLoading } from '@/components/layout/page-loading';
+import { LoadingState } from '@/components/layout/loading-state';
 import { IdentifierSchemesTable } from '@/features/reference/identifier-schemes/table/table';
 import type { IdentifierSchemesTableQuery } from '@/features/reference/identifier-schemes/table/types';
 import { useCountry, useIdentifierSchemes } from '@/features/reference/hooks';
@@ -44,7 +46,7 @@ export default function CountryIdentifierSchemesPage({
   }, [country, list]);
 
   if (country.isPending && !country.data) {
-    return <PageLoading label={tPage('loadingSchemes')} />;
+    return <LoadingState variant="centered" label={tPage('loadingSchemes')} />;
   }
 
   if (country.isError || list.isError) {
@@ -61,7 +63,7 @@ export default function CountryIdentifierSchemesPage({
   }
 
   if (!country.data || (list.isPending && !list.data)) {
-    return <PageLoading label={tPage('loadingSchemes')} />;
+    return <LoadingState variant="centered" label={tPage('loadingSchemes')} />;
   }
 
   return (
@@ -73,6 +75,16 @@ export default function CountryIdentifierSchemesPage({
         description={t('description')}
         badges={[{ label: country.data.code }]}
         className="mb-6"
+        actions={
+          <Button
+            type="button"
+            className="h-10 gap-2"
+            onClick={() => setOverlayTarget({ mode: 'create', parentId: country.data.code })}
+          >
+            <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+            {tActions('create')}
+          </Button>
+        }
       />
       <IdentifierSchemesTable
         data={rows}

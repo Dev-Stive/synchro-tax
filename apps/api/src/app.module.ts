@@ -27,11 +27,10 @@
  */
 
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 
 import { configuration } from './config/configuration.js';
-import type { AppConfiguration } from './config/configuration.js';
 import { DatabaseModule } from './database/database.module.js';
 import { CommonModule } from './common/common.module.js';
 import { SupabaseModule } from './supabase/supabase.module.js';
@@ -48,11 +47,11 @@ import { AccessControlModule } from './features/access/access-control.module.js'
 import { AccountingModule } from './features/accounting/accounting.module.js';
 import { DocumentsModule } from './features/documents/documents.module.js';
 // import { InvoicingModule } from './features/invoicing/invoicing.module.js';
-// import { TaxModule } from './features/tax/tax.module.js';
+import { TaxModule } from './features/tax/tax.module.js';
 // import { DeclarationsModule } from './features/declarations/declarations.module.js';
 // import { PaymentsModule } from './features/payments/payments.module.js';
 import { LedgerModule } from './features/ledger/ledger.module.js';
-// import { TreasuryModule } from './features/treasury/treasury.module.js';
+import { TreasuryModule } from './features/treasury/treasury.module.js';
 // import { PayrollModule } from './features/payroll/payroll.module.js';
 import { IntegrationsModule } from './features/integrations/integrations.module.js';
 import { MarketplaceModule } from './features/marketplace/marketplace.module.js';
@@ -156,11 +155,11 @@ import { CronModule } from './cron/cron.module.js';
     AccountingModule,
     DocumentsModule,
     // InvoicingModule,
-    // TaxModule,
+    TaxModule,
     // DeclarationsModule,
     // PaymentsModule,
     LedgerModule,
-    // TreasuryModule,
+    TreasuryModule,
     // PayrollModule,
 
     IntegrationsModule,
@@ -175,9 +174,10 @@ import { CronModule } from './cron/cron.module.js';
     // 8. CRONS (tâches planifiées)
     // ══════════════════════════════════════════════════════════════════════
     /**
-     * Agrégateur des 8 crons (`SyncExchangeRatesCron`, `ExpiryPurgerCron`,
+     * Agrégateur des crons (`SyncExchangeRatesCron`, `ExpiryPurgerCron`,
      * `AuditChainVerifierCron`, `OutboxPublisherCron`, `WebhookDeliveryCron`
-     * actifs + 3 en attente).
+     * et `ObligationGeneratorCron` actifs; réconciliation des paiements et
+     * dispatch des notifications en attente).
      *
      * ⚠️ Placé APRÈS les features car les crons injectent leurs use-cases
      *    (`SyncExchangeRatesUseCase` ← `ReferenceModule`, `RouteExecutor`

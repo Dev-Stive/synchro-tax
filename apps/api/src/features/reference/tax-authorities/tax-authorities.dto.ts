@@ -41,7 +41,7 @@
  *
  * ⚠️ **DELETE = hard DELETE** — la contrainte FK `ON DELETE NO ACTION`
  *    bloque la suppression si l'administration est référencée
- *    (`organizations.tax_authority_id`, `tax_centres.authority_id`,
+ *    (`organization_authorities.authority_id`, `tax_centres.authority_id`,
  *    `tax_rule_sets.authority_id`). Pour "retirer" une administration
  *    d'usage, aucun soft-disable n'existe (pas de `is_enabled`) — il
  *    faut DELETE si possible, ou masquer côté UI via un flag applicatif
@@ -58,7 +58,8 @@
  *
  * Ressources DB touchées : AUCUNE (ce fichier ne fait pas de SQL).
  *
- * Migrations d'origine : `0004_reference_data` (seed 6 administrations)
+ * Migrations d'origine : `0004_reference_data` (seed 6 administrations),
+ * `0057_organization_authorites`
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';

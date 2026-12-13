@@ -290,8 +290,7 @@ function notFoundProductType(code: string): NotFoundException {
     title: 'Type de produit introuvable',
     status: 404,
     detail:
-      `Aucun type de produit avec le code "${code}" (référentiel ` +
-      `global). Vérifiez que le code est bien seedé (migration 0018).`,
+      `Aucun type de produit avec le code "${code}" (référentiel ` + `global).`,
     code: 'product_types.not_found',
   });
 }

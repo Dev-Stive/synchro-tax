@@ -212,6 +212,12 @@ const EnvSchema = z
       .enum(['development', 'staging', 'production'])
       .default('development'),
 
+    /**
+     * Active les données de démonstration des fonctionnalités hors auth.
+     * Cette option ne simule jamais une session ni un utilisateur.
+     */
+    DEMO_DATA_ENABLED: z.enum(['true', 'false']).optional(),
+
     // ══════════════════════════════════════════════════════════════════════
     // SUPABASE (client anon — RLS protège les données)
     // ══════════════════════════════════════════════════════════════════════
@@ -516,6 +522,7 @@ export const env: Env = EnvSchema.parse({
   NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
   NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION,
   NEXT_PUBLIC_ENVIRONMENT: process.env.NEXT_PUBLIC_ENVIRONMENT,
+  DEMO_DATA_ENABLED: process.env.DEMO_DATA_ENABLED,
 
   // ── Supabase ───────────────────────────────────────────────────────────
   NEXT_PUBLIC_SUPABASE_URL:

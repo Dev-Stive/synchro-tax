@@ -59,6 +59,8 @@
  *      - CRUD images → `images.byItem(itemId)` +
  *        `catalogItems.detail(itemId)` (trigger DB sync image_url) ;
  *      - CRUD types de produit → `productTypes.all()` + détail concerné ;
+ *       - associations attribut/type → `productTypeAttributeLinks.byProductType()`
+ *         + `productTypes.all()` (compteurs d'associations) ;
  *      - suggestions → `suggestions.all()`.
  *
  * ⚠️ **`enabled` conditionnel** — les hooks `detail` et `byItem`
@@ -257,6 +259,28 @@ export function usePlatformProductTypeAttributeDefinitions(
   });
 }
 
+/**
+ * Charge une définition globale par son scope et son identifiant.
+ *
+ * @param productTypeScope Domaine auquel appartient la définition.
+ * @param definitionId Identifiant de la définition.
+ * @param options Options TanStack Query.
+ * @returns La définition trouvée ou l'erreur API explicite.
+ */
+export function usePlatformProductTypeAttributeDefinition(
+  productTypeScope: string,
+  definitionId: string,
+  options: MarketplaceQueryOptions<AttributeDefinitionResponse> = {},
+): UseQueryResult<AttributeDefinitionResponse> {
+  return useQuery({
+    ...options,
+    queryKey: marketplaceKeys.attributeDefinitions.detail(productTypeScope, definitionId),
+    queryFn: () =>
+      marketplaceApi.platformProductTypeAttributeDefinitions.get(productTypeScope, definitionId),
+    enabled: Boolean(productTypeScope && definitionId) && (options.enabled ?? true),
+  });
+}
+
 /** Charge les associations configurées pour un type de produit. */
 export function usePlatformProductTypeAttributeLinks(
   productTypeCode: string,
@@ -357,6 +381,7 @@ export function useSetPlatformProductTypeAttributeLink(
     ({ productTypeCode }) => [
       marketplaceKeys.productTypeAttributeLinks.byProductType(productTypeCode),
       marketplaceKeys.attributeDefinitions.list(productTypeCode),
+      marketplaceKeys.productTypes.all(),
     ],
     callbacks,
   );
@@ -372,6 +397,7 @@ export function useDeletePlatformProductTypeAttributeLink(
     ({ productTypeCode }) => [
       marketplaceKeys.productTypeAttributeLinks.byProductType(productTypeCode),
       marketplaceKeys.attributeDefinitions.list(productTypeCode),
+      marketplaceKeys.productTypes.all(),
     ],
     callbacks,
   );

@@ -6,12 +6,12 @@
  */
 import { useTranslations } from 'next-intl';
 
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 export default function LocalesLoading() {
   const t = useTranslations('admin.reference.locales');
   return (
-    <RouteLoadingState
+    <LoadingState
       variant="centered"
       label={t('detail.loading')}
       description={t('detail.loadingDescription')}

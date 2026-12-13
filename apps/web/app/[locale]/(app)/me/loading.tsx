@@ -1,5 +1,5 @@
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 
 export default function MeLoading() {
-  return <RouteLoadingState variant="centered" className="min-h-full flex-1" />;
+  return <LoadingState variant="centered" className="min-h-full flex-1" />;
 }

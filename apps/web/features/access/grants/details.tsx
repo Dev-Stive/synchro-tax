@@ -23,7 +23,7 @@
  * `admin.accessControl.tables.grants.values`.
  *
  * **Dépend de** : React, `next-intl`, Hugeicons, `Badge`, `Button`,
- * `DateDisplay`, `ErrorState`, `RouteLoadingState`, `ResourceDetailsProps`,
+ * `DateDisplay`, `ErrorState`, `LoadingState`, `ResourceDetailsProps`,
  * les hooks Grants, Users et Roles, `Locale` et `isApiError`.
  *
  * **Utilisé par** : `features/access/overlay/registry.tsx` en mode `view`.
@@ -32,6 +32,7 @@
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Key01Icon, UserRemove01Icon } from '@hugeicons/core-free-icons';
 import { useLocale, useTranslations } from 'next-intl';
+import { Badge } from '@workspace/ui/components/badge';
 
 import { Button } from '@workspace/ui/components/button';
 
@@ -42,13 +43,16 @@ import { DetailField } from '@/components/common/detail-field';
 import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ReferenceLink } from '@/components/tables/factory';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import { usePlatformUser } from '@/features/auth/hooks/platform/use-users';
 import { useGrant, useRole } from '@/features/access/hooks';
+import { useCountry } from '@/features/reference/hooks';
 import type { Locale } from '@/i18n/routing';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
 import { isApiError } from '@/lib/api/errors';
+import { getLocalizedCountryName } from '@/lib/utils/country';
 
 /**
  * Charge et affiche l’identité, l’état et l’historique d’audit d’une
@@ -67,16 +71,17 @@ export function GrantsDetails({ id, onEdit }: ResourceDetailsProps) {
   const query = useGrant(id);
   const user = usePlatformUser(query.data?.userId ?? '');
   const role = useRole(query.data?.roleId ?? '', { enabled: Boolean(query.data?.roleId) });
+  const taxScopeCountryCode = query.data?.taxScopeCountryCode ?? null;
+  const taxScopeCountry = useCountry(taxScopeCountryCode ?? '', {
+    enabled: Boolean(taxScopeCountryCode),
+    staleTime: 5 * 60 * 1000,
+  });
   const grantedBy = usePlatformUser(query.data?.grantedBy ?? '');
   const revokedBy = usePlatformUser(query.data?.revokedBy ?? '');
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
-        variant="centered"
-        label={t('loading')}
-        description={t('loadingDescription')}
-      />
+      <LoadingState variant="centered" label={t('loading')} description={t('loadingDescription')} />
     );
   }
 
@@ -195,6 +200,35 @@ export function GrantsDetails({ id, onEdit }: ResourceDetailsProps) {
                   <HugeiconsIcon icon={Key01Icon} className="size-4 shrink-0" aria-hidden />
                   <code className="break-all">{role.data.code}</code>
                 </span>
+              }
+            />
+          )}
+          {role.data?.code === 'rules_validator' && (
+            <DetailField
+              label={t('taxScope')}
+              value={
+                assignment.taxScopeCountryCode ? (
+                  <Badge variant="outline">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CountryLogo
+                        countryCode={assignment.taxScopeCountryCode}
+                        logoUrl={taxScopeCountry.data?.logoUrl}
+                        className="size-4"
+                      />
+                      {getLocalizedCountryName(
+                        assignment.taxScopeCountryCode,
+                        locale,
+                        taxScopeCountry.data
+                          ? locale.startsWith('fr')
+                            ? taxScopeCountry.data.nameFr
+                            : taxScopeCountry.data.nameEn
+                          : assignment.taxScopeCountryCode,
+                      )}
+                    </span>
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary">{tValues('taxScopeGlobal')}</Badge>
+                )
               }
             />
           )}

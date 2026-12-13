@@ -178,7 +178,8 @@ export interface TaxAuthorityColumnsOptions {
  *     `nextCursor`, `isLoading`.
  *
  * **State interne à la table** (NON exposé) :
- *   - `searchValue` (input local, débouncé vers `query.q`).
+ *   - `searchValue` (fallback local, débouncé vers `query.q` lorsque
+ *     la liste parente ne fournit pas de recherche contrôlée).
  *   - `cursorState` (pile keyset pour prev sans re-fetch).
  *   - `queryRef` (miroir pour identité stable de `emitQueryChange`).
  */
@@ -191,6 +192,16 @@ export interface TaxAuthoritiesTableProps {
   nextCursor: string | null;
   /** Fetch en cours — désactive la toolbar et les rows. */
   isLoading?: boolean;
+  /** Index curseur contrôlé par la liste parente; sinon, pagination interne. */
+  pageIndex?: number;
+  /** Navigation contrôlée par la liste parente pour partager l’historique des curseurs. */
+  onPageChange?: (pageIndex: number) => void;
+  /** Changement contrôlé de taille de page. */
+  onPageSizeChange?: (limit: number) => void;
+  /** Recherche contrôlée par la liste afin de conserver sa valeur au changement de vue. */
+  searchValue?: string;
+  /** Émet la recherche quand le champ du tableau est contrôlé par la liste. */
+  onSearchChange?: (value: string) => void;
   /** Change la query (recherche, filtre, limite, curseur). */
   onQueryChange: (query: TaxAuthoritiesTableQuery) => void;
   /** Masque le filtre pays lorsqu’une page est déjà scoppée à un pays. */
@@ -199,7 +210,6 @@ export interface TaxAuthoritiesTableProps {
   /** Actions de ligne (view / edit / delete). */
   actions?: TaxAuthorityRowActions;
   /** Ouvre le dialog de création (bouton toolbar). Absent ⇒ pas de bouton. */
-  onCreateClick?: () => void;
   /** Clic sur une row (hors bouton d'action) — navigation route détail. */
   onRowClick?: (taxAuthority: TaxAuthorityRow) => void;
   /** Active l'édition inline sur `name`, `logoUrl`, `websiteUrl` et `kind`. */

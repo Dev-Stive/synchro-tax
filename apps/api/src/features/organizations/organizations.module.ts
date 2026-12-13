@@ -4,7 +4,7 @@
  * branding, marketplace, identifiants, vérifications, memberships,
  * access grants, invitations, exercices fiscaux, self-service).
  *
- * ⚠️ **12 contrôleurs, 9 repositories, 9 services, 7 use-cases** —
+ * ⚠️ **13 contrôleurs, 9 repositories, 9 services, 7 use-cases** —
  *    chaque classe est fournie **ici** (feature-scoped) et n'est
  *    partagée cross-feature que via les `exports`.
  *
@@ -82,6 +82,7 @@ import { BusinessPartiesRepository } from '../accounting/business-parties/busine
 // ── Controllers ────────────────────────────────────────────────────────
 // org-scoped
 import { OrganizationsController } from './organizations.controller';
+import { OrganizationAuthoritiesController } from './authorities/authorities.controller';
 import { OrganizationIdentifiersController } from './identifiers/identifiers.controller';
 import { OrganizationVerificationsController } from './verifications/verifications.controller';
 import { OrganizationMembershipsController } from './memberships/memberships.controller';
@@ -96,9 +97,11 @@ import { OrganizationRolesController } from './roles/roles.controller';
 import { MyOrganizationsController } from '../auth/organizations/organizations.controller';
 // plateforme
 import { PlatformOrganizationsController } from './platform.controller';
+import { PlatformOrganizationAuthoritiesController } from './authorities/platform.controller';
 
 // ── Repositories ───────────────────────────────────────────────────────
 import { OrganizationsRepository } from './organizations.repository';
+import { OrganizationAuthoritiesRepository } from './authorities/authorities.repository';
 import { OrganizationIdentifiersRepository } from './identifiers/identifiers.repository';
 import { OrganizationVerificationsRepository } from './verifications/verifications.repository';
 import { OrganizationMembershipsRepository } from './memberships/memberships.repository';
@@ -109,6 +112,7 @@ import { MyOrganizationsRepository } from '../auth/organizations/organizations.r
 
 // ── Services ───────────────────────────────────────────────────────────
 import { OrganizationsService } from './organizations.service';
+import { OrganizationAuthoritiesService } from './authorities/authorities.service';
 import { OrganizationIdentifiersService } from './identifiers/identifiers.service';
 import { OrganizationVerificationsService } from './verifications/verifications.service';
 import { OrganizationMembershipsService } from './memberships/memberships.service';
@@ -129,8 +133,9 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
 /**
  * Module NestJS de la feature `organizations`.
  *
- * Déclare **12 contrôleurs** (admin org-scoped + self-service
- * `/v1/me/organizations` + plateforme `platform/organizations` +
+ * Déclare **13 contrôleurs** (admin org-scoped + self-service
+ * `/v1/me/organizations` + plateforme `platform/organizations` et
+ * `platform/organization-authorities` +
  * public `invitations/:token/*` et images de marque), **9 repositories**,
  * **9 services**,
  * **7 use-cases**, et **2 repositories cross-feature** (dupliqués pour
@@ -151,6 +156,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
   controllers: [
     // ── org-scoped (3 guards : Session + Organization + Permissions) ──
     OrganizationsController,
+    OrganizationAuthoritiesController,
     OrganizationIdentifiersController,
     OrganizationVerificationsController,
     OrganizationMembershipsController,
@@ -170,6 +176,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     // ── plateforme (`/v1/platform/*`, SessionGuard + PlatformRoleGuard
     //    local `@UseGuards` sur le contrôleur) ─────────────────────────
     PlatformOrganizationsController,
+    PlatformOrganizationAuthoritiesController,
   ],
 
   providers: [
@@ -177,6 +184,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     // REPOSITORIES (9)
     // ══════════════════════════════════════════════════════════════════
     OrganizationsRepository,
+    OrganizationAuthoritiesRepository,
     OrganizationIdentifiersRepository,
     OrganizationVerificationsRepository,
     OrganizationMembershipsRepository,
@@ -189,6 +197,7 @@ import { RevokeAccessUseCase } from './use-cases/revoke-access.use-case';
     // SERVICES (9)
     // ══════════════════════════════════════════════════════════════════
     OrganizationsService,
+    OrganizationAuthoritiesService,
     OrganizationIdentifiersService,
     OrganizationVerificationsService,
     OrganizationMembershipsService,

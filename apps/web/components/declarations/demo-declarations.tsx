@@ -24,7 +24,7 @@ import {
   formatDeclarationAmount,
   type DemoDeclaration,
 } from '@/features/declarations/demo-data';
-import { demoObligations } from '@/features/tax/organization-obligations/demo-data';
+import { demoObligations } from '@/features/tax/obligation-types/table/organization-obligations/demo-data';
 import { demoCnpsPayrollRuns } from '@/features/payroll/demo-data';
 import { orgPaths } from '@/lib/constants/routes';
 import { DeclarationDemoAction } from './declaration-demo-action';

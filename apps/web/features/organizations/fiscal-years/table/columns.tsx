@@ -177,6 +177,7 @@ function useFiscalYearColumnDefinitions<TRow extends FiscalYearRow>(
         title: detailsT('organizationName'),
         icon: Building03Icon,
         getAvatarUrl: (row) => row.organizationLogoUrl ?? undefined,
+        avatarFit: 'cover',
         getInitials: (row) => getTextInitials(row.organizationName ?? row.organizationId),
         getPrimaryText: (row) => row.organizationName ?? row.organizationId,
         getPrimaryHref: (row) => actions?.getOrganizationHref?.(row.organizationId, row),

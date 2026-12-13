@@ -11,7 +11,7 @@ export default function AccountPlansLayout({
   params: Promise<{ locale: string }>;
 }) {
   return (
-    <PlatformPermissionLayout permission={PERMISSION.PLATFORM_READ_AUDIT} params={params}>
+    <PlatformPermissionLayout permission={PERMISSION.PLATFORM_MANAGE_REFERENCES} params={params}>
       {children}
     </PlatformPermissionLayout>
   );

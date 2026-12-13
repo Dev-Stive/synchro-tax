@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { PERMISSION_METADATA_KEY } from '../../../common/decorators/require-permission.decorator';
+import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import type {
   ProductTypeAttributeLinkResponse,
   SetProductTypeAttributeLinkDto,
@@ -56,6 +58,24 @@ describe('PlatformProductTypeAttributeLinksController', () => {
       service as unknown as AttributesService,
     );
     context = makeContext();
+  });
+
+  it('uses a distinct marketplace resource path without a platform URL prefix', () => {
+    expect(
+      Reflect.getMetadata(
+        PATH_METADATA,
+        PlatformProductTypeAttributeLinksController,
+      ),
+    ).toBe('marketplace/product-types/:code/attribute-links');
+  });
+
+  it('keeps the platform role guard on the controller', () => {
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        PlatformProductTypeAttributeLinksController,
+      ),
+    ).toContain(PlatformRoleGuard);
   });
 
   it('lists associations for a product type', async () => {

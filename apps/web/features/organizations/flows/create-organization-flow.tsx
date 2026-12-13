@@ -1,5 +1,5 @@
 /**
- * Rôle : **Flow de création d'organisation** — wizard 8 étapes
+ * Rôle : **Flow de création d'organisation** — wizard 9 étapes
  * (Identité → Localisation → Fiscalité → Coordonnées → Vitrine →
  * Images → Apparence → Préférences) construit sur `StepForm`. Chaque
  * étape est une carte collapsible animée (`form-alert` pattern) qui
@@ -8,7 +8,7 @@
  * `<StepForm>`. Les erreurs de champ n'apparaissent qu'après une
  * tentative de validation de l'étape.
  *
- * **Structure des 8 étapes** (ordre imposé par le schéma de
+ * **Structure des 9 étapes** (ordre imposé par le schéma de
  * dépendance backend `CreateOrganizationRequest`) :
  *
  *   1. **`identity`** — champs nécessaires pour identifier l'entité :
@@ -19,7 +19,8 @@
  *
  *   2. **`location`** — pays CEMAC immuable, région, ville et adresse.
  *
- *   3. **`fiscal`** — centre des impôts et centre fiscal facultatifs.
+ *   3. **`fiscal`** — rattachements administratifs, centres locaux,
+ *      identifiants par schéma et régimes applicables avec leurs périodes.
  *
  *   4. **`contact`** — site web, e-mail et téléphone publics.
  *
@@ -31,6 +32,10 @@
  *
  *   8. **`preferences`** — début d’exercice fiscal et revue des
  *      déclarations.
+ *
+ *   9. **`ledger`** — choix facultatif d'un plan comptable validé, après
+ *      localisation et préférences. L'utilisateur doit choisir « maintenant »
+ *      (puis un plan compatible) ou « plus tard » avant de terminer.
  *
  * Chaque champ expose son aide contextuelle et son exemple dans un
  * dialogue sur desktop ou un drawer sur mobile. Les descriptions et les
@@ -68,6 +73,24 @@
  *    elle échoue, l'organisation reste créée et l'écran de succès donne
  *    accès aux paramètres pour réessayer.
  *
+ * ⚠️ **Configuration Ledger facultative** — l'étape finale affiche les
+ *    plans validés compatibles avec le pays choisi et conserve le choix dans
+ *    le brouillon. Le catalogue est consulté avant création via une route
+ *    Ledger authentifiée; après création et activation de la session, le flow
+ *    réutilise la route existante de sélection. Celle-ci affecte le plan,
+ *    crée les journaux standard et préremplit uniquement les correspondances
+ *    des catégories système disposant d'un compte par défaut. Aucun compte
+ *    de grand livre n'est affecté directement. Une erreur post-création
+ *    n'annule pas l'organisation et est signalée sur l'écran de succès.
+ *
+ * ⚠️ **Rattachements administratifs initiaux** — une liste vide reste
+ *    autorisée pour préserver les créations sans référence connue. Chaque
+ *    élément sélectionné est transmis atomiquement avec son centre facultatif,
+ *    ses identifiants et ses périodes de régime. Les choix sont filtrés selon
+ *    le pays et le type de l'administration; exactement un élément de la liste
+ *    doit être principal. Les brouillons historiques contenant `taxAuthorityId`
+ *    et `taxCentreId` sont convertis en une entrée principale au chargement.
+ *
  * ⚠️ **Disposition du parcours** — sur grand écran, le carrousel occupe
  *    la première colonne et le formulaire la seconde, légèrement plus
  *    large pour rapprocher son contenu du centre de l'écran. Sur mobile,
@@ -79,8 +102,8 @@
  *
  * ⚠️ **Progression de création** — remplace le formulaire par une
  *    timeline des étapes observables (préparation, création serveur,
- *    actualisation de session, activation Marketplace facultative et
- *    ouverture de l’espace). Les opérations
+ *    actualisation de session, initialisation Ledger facultative, activation
+ *    Marketplace facultative et ouverture de l’espace). Les opérations
  *    internes du serveur sont présentées ensemble puisqu'elles sont
  *    exécutées dans une seule requête HTTP.
  *
@@ -143,7 +166,9 @@
  *        `<StepForm>` porte le libellé via `common.stepForm.finish`) ;
  *      - `backToOrganizations` ;
  *      - `unsupportedCountry` ;
- *      - `progress.*` — étapes de la soumission et de l’activation de session.
+ *      - `ledgerStep`, `ledgerStepDescription`, `ledgerSetup.*` et
+ *        `success.ledgerSetupWarning`, `success.ledgerSettings` ;
+ *      - `progress.*` — étapes de la soumission et des activations facultatives.
  *
  * ⚠️ **i18n — `common.stepForm.*`** (déjà ajouté pour `StepForm`) :
  *      - `back`, `next`, `finish`, `submitting`, `stepOf`,
@@ -167,13 +192,16 @@
  *   - `@/features/organizations/organizations/api` (`createOrganization`,
  *     upload et suppression des images)
  *   - `@/features/auth/sessions/api` (sélection active de session)
+ *   - `@/features/accounting/hooks` (catalogue et affectation initiale du plan)
+ *   - `@/features/reference/hooks` (administrations, centres et schémas nationaux)
+ *   - `@/features/tax/hooks` (régimes préalables à l'affectation de l'organisation)
  *   - `@/providers/auth-provider` (synchronisation immédiate du contexte)
  *   - `@/lib/api/errors` (`toApiError`)
  *   - `@/lib/constants/config` (`CEMAC_COUNTRIES`, `DEFAULT_COUNTRY`,
  *     `DEFAULT_CURRENCY`)
  *   - `@/lib/constants/routes` (`dashboardPaths`)
  *   - `@/lib/utils/slug` (`isValidSlug`, `toSlug`)
- *   - `@/lib/utils/country` (`countryCodeToFlagEmoji`)
+ *   - `@/components/tables/factory/country-display` (`CountryLogo`)
  *   - `@/components/form/slug-generator-field` (`SlugGeneratorField`)
  *   - `@workspace/contracts` (`CreateOrganizationRequest`)
  *   - `@workspace/ui/components/input` (`Input`)
@@ -195,13 +223,15 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowLeft01Icon, Checkmark, ChevronDownIcon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, BankIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import type { CreateOrganizationRequest, ThemeRequest } from '@workspace/contracts';
 
 import type { UploadedFile } from '@/components/form/file-uploader';
 import { StepForm, type StepFormStep } from '@/components/common/step-form';
+import { TaxAuthorityLogo } from '@/components/common/tax-authority-logo';
+import { CountryLogo } from '@/components/tables/factory/country-display';
 import {
   OrganizationPortalPreviewDialog,
   OrganizationThemeProposalDialog,
@@ -213,6 +243,11 @@ import {
   OrganizationCreationProgress,
   type OrganizationCreationStage,
 } from './organization-creation-progress';
+import {
+  OrganizationAuthorityEditor,
+  matchesIdentifierFormat,
+  type OrganizationOnboardingAuthorityDraft,
+} from './organization-authority-editor';
 import { FormField as SharedFormField, type FormFieldProps } from '@/components/form/form-field';
 import { FormHelpDialogText } from '@/components/form/form-help';
 import { ColorSelector } from '@/components/form/color-selector';
@@ -228,34 +263,33 @@ import {
   useDeleteOrganizationAsset,
   usePublishOrganizationMarketplace,
 } from '@/features/organizations/hooks';
+import {
+  useSelectOrganizationAccountPlan,
+  useSelectableAccountPlans,
+} from '@/features/accounting/hooks';
 import { userSessionsApi } from '@/features/auth/sessions/api';
 import { OrganizationCreateVisual } from '@/features/me/organizations/organization-create-visual';
 import { OrganizationMarketplaceIntro } from '@/features/organizations/components/organization-marketplace-intro';
 import { ORGANIZATION_CREATION_SUCCESS_KEY } from './organization-creation-success';
 import { Link } from '@/i18n/navigation';
-import { toApiError } from '@/lib/api/errors';
+import { getErrorMessage, toApiError } from '@/lib/api/errors';
 import { CEMAC_COUNTRIES, DEFAULT_COUNTRY, DEFAULT_CURRENCY } from '@/lib/constants/config';
 import { dashboardPaths } from '@/lib/constants/routes';
-import { countryCodeToFlagEmoji } from '@/lib/utils/country';
 import { organizationFontFamilyStack } from '@/lib/utils/organization-theme';
 import { newIdempotencyKey, newUuid } from '@/lib/utils/id';
 import { isValidSlug, toSlug } from '@/lib/utils/slug';
-import { useTaxAuthoritiesByCountry, useTaxCentres } from '@/features/reference/hooks';
+import {
+  useEnabledCountries,
+  useIdentifierSchemesByCountry,
+  useTaxAuthoritiesByCountry,
+  useTaxCentres,
+} from '@/features/reference/hooks';
+import { useTaxRegimeOptions } from '@/features/tax/hooks';
 import { useAuth } from '@/providers/auth-provider';
 import { BooleanSetting } from '@/components/form/boolean-setting';
-import { Avatar, AvatarFallback, AvatarImage } from '@workspace/ui/components/avatar';
 import { Button } from '@workspace/ui/components/button';
-import { Eye, Palette } from 'lucide-react';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@workspace/ui/components/command';
+import { Eye, Pencil, Plus, Palette, Star, Trash2 } from 'lucide-react';
 import { Input } from '@workspace/ui/components/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@workspace/ui/components/popover';
 import {
   Select,
   SelectContent,
@@ -290,6 +324,7 @@ const STEP_IDS = [
   'images',
   'appearance',
   'preferences',
+  'ledger',
 ] as const;
 const SECTOR_OPTION_KEYS = [
   'sectorOptionAgriculture',
@@ -345,14 +380,17 @@ function FormField(props: Omit<FormFieldProps, 'variant'>) {
   return <SharedFormField {...props} layout="inline" variant="underline" />;
 }
 
-function TaxReferenceLogo({ src, fallback }: { src: string | null | undefined; fallback: string }) {
+function TaxReferenceLogo({ src }: { src: string | null | undefined }) {
   return (
-    <Avatar className="size-9 shrink-0 rounded-full bg-white">
-      <AvatarImage src={src ?? undefined} alt="" className="rounded-full object-contain" />
-      <AvatarFallback className="rounded-full text-xl" aria-hidden="true">
-        {fallback}
-      </AvatarFallback>
-    </Avatar>
+    <TaxAuthorityLogo
+      src={src}
+      alt=""
+      className="h-10 max-w-36"
+      layout="intrinsic"
+      fallback={
+        <HugeiconsIcon icon={BankIcon} className="text-muted-foreground size-5" aria-hidden />
+      }
+    />
   );
 }
 
@@ -397,16 +435,18 @@ async function getCreateOrganizationIdempotencyKey(
 function organizationFieldHelp(
   title: string,
   body: string,
-  example: string,
+  example: string | undefined,
   triggerLabel: string,
   exampleLabel: string,
 ) {
   return (
     <FormHelpDialogText title={title} triggerLabel={triggerLabel} description={body}>
-      <div className="border-border bg-muted/40 space-y-1 rounded-md border p-3">
-        <p className="text-foreground text-xs font-semibold">{exampleLabel}</p>
-        <p className="text-foreground/90">{example}</p>
-      </div>
+      {example ? (
+        <div className="border-border bg-muted/40 space-y-1 rounded-md border p-3">
+          <p className="text-foreground text-xs font-semibold">{exampleLabel}</p>
+          <p className="text-foreground/90">{example}</p>
+        </div>
+      ) : null}
     </FormHelpDialogText>
   );
 }
@@ -569,6 +609,7 @@ interface OrganizationOnboardingDraft {
   tradeName: string;
   sector: string[] | string;
   countryCode: CountryCode;
+  authorities?: OrganizationOnboardingAuthorityDraft[];
   taxAuthorityId?: string;
   taxCentreId?: string;
   slug: string;
@@ -592,6 +633,8 @@ interface OrganizationOnboardingDraft {
   fiscalYearStartMonth: number;
   requireDeclarationReview: boolean;
   marketplaceEnabled?: boolean;
+  ledgerSetupChoice?: 'now' | 'later' | '';
+  accountPlanId?: string;
 }
 
 interface LocationSuggestionsResult {
@@ -620,6 +663,40 @@ function isThemeFontFamily(value: unknown): value is NonNullable<ThemeRequest['f
 
 function isThemeBorderRadius(value: unknown): value is NonNullable<ThemeRequest['borderRadius']> {
   return THEME_BORDER_RADII.some((borderRadius) => borderRadius === value);
+}
+
+function isOrganizationAuthorityDraft(
+  value: unknown,
+): value is OrganizationOnboardingAuthorityDraft {
+  if (typeof value !== 'object' || value === null) return false;
+  const entry = value as Record<string, unknown>;
+  return (
+    typeof entry.key === 'string' &&
+    typeof entry.authorityId === 'string' &&
+    typeof entry.centreId === 'string' &&
+    typeof entry.isPrimary === 'boolean' &&
+    typeof entry.registeredAt === 'string' &&
+    Array.isArray(entry.identifiers) &&
+    entry.identifiers.every((identifier: unknown) => {
+      if (typeof identifier !== 'object' || identifier === null) return false;
+      const item = identifier as Record<string, unknown>;
+      return (
+        typeof item.schemeCode === 'string' &&
+        typeof item.value === 'string' &&
+        typeof item.isPrimary === 'boolean'
+      );
+    }) &&
+    Array.isArray(entry.regimes) &&
+    entry.regimes.every((regime: unknown) => {
+      if (typeof regime !== 'object' || regime === null) return false;
+      const item = regime as Record<string, unknown>;
+      return (
+        typeof item.regimeId === 'string' &&
+        typeof item.from === 'string' &&
+        typeof item.to === 'string'
+      );
+    })
+  );
 }
 
 function parseLegacySectorSelection(value: string, options: SelectOption[]): string[] {
@@ -694,9 +771,17 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
     (draft.borderRadius === '' || isThemeBorderRadius(draft.borderRadius)) &&
     (draft.taxAuthorityId === undefined || typeof draft.taxAuthorityId === 'string') &&
     (draft.taxCentreId === undefined || typeof draft.taxCentreId === 'string') &&
+    (draft.authorities === undefined ||
+      (Array.isArray(draft.authorities) &&
+        draft.authorities.every(isOrganizationAuthorityDraft))) &&
     typeof draft.fiscalYearStartMonth === 'number' &&
     typeof draft.requireDeclarationReview === 'boolean' &&
-    (draft.marketplaceEnabled === undefined || typeof draft.marketplaceEnabled === 'boolean')
+    (draft.marketplaceEnabled === undefined || typeof draft.marketplaceEnabled === 'boolean') &&
+    (draft.ledgerSetupChoice === undefined ||
+      draft.ledgerSetupChoice === '' ||
+      draft.ledgerSetupChoice === 'now' ||
+      draft.ledgerSetupChoice === 'later') &&
+    (draft.accountPlanId === undefined || typeof draft.accountPlanId === 'string')
   );
 }
 
@@ -705,7 +790,7 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Flow de création d'organisation — wizard 7 étapes et upload d’images.
+ * Flow de création d'organisation — wizard 9 étapes et upload d’images.
  *
  * @example Page `/dashboard/organizations/new`
  *   ```tsx
@@ -717,6 +802,13 @@ function isOrganizationOnboardingDraft(value: unknown): value is OrganizationOnb
  */
 export function CreateOrganizationFlow() {
   const t = useTranslations('organizations.onboarding');
+  const authorityKindLabels = {
+    tax: t('administrationKinds.tax'),
+    customs: t('administrationKinds.customs'),
+    social_security: t('administrationKinds.social_security'),
+    treasury: t('administrationKinds.treasury'),
+    other: t('administrationKinds.other'),
+  };
   const borderRadiusOptions = [
     { value: 'none', label: t('borderRadiusNone') },
     { value: 'sm', label: t('borderRadiusSmall') },
@@ -729,6 +821,11 @@ export function CreateOrganizationFlow() {
   const countryNames = useMemo(
     () => new Intl.DisplayNames([intlLocale], { type: 'region' }),
     [intlLocale],
+  );
+  const enabledCountries = useEnabledCountries();
+  const countryLogoByCode = useMemo(
+    () => new Map((enabledCountries.data ?? []).map((country) => [country.code, country.logoUrl])),
+    [enabledCountries.data],
   );
   const router = useRouter();
   const { user, session, setSession } = useAuth();
@@ -747,23 +844,62 @@ export function CreateOrganizationFlow() {
   const [tradeName, setTradeName] = useState('');
   const [sector, setSector] = useState<string[]>([]);
   const [countryCode, setCountryCode] = useState<CountryCode>(DEFAULT_COUNTRY);
+  const [ledgerSetupChoice, setLedgerSetupChoice] = useState<'now' | 'later' | ''>('');
+  const [accountPlanId, setAccountPlanId] = useState('');
   const [slug, setSlug] = useState('');
   const [marketplaceEnabled, setMarketplaceEnabled] = useState(true);
-  const [taxAuthorityId, setTaxAuthorityId] = useState('');
-  const [taxCentreId, setTaxCentreId] = useState('');
-  const [taxCentreSelectOpen, setTaxCentreSelectOpen] = useState(false);
+  const [authorities, setAuthorities] = useState<OrganizationOnboardingAuthorityDraft[]>([]);
+  const [authorityEditorOpen, setAuthorityEditorOpen] = useState(false);
+  const [authorityEditorDraft, setAuthorityEditorDraft] =
+    useState<OrganizationOnboardingAuthorityDraft | null>(null);
   const selectedCountry = CEMAC_COUNTRIES.find((country) => country.code === countryCode);
+  const selectablePlansQuery = useSelectableAccountPlans(
+    countryCode,
+    currentStepId === 'ledger' && ledgerSetupChoice === 'now',
+  );
+  const selectablePlans = useMemo(
+    () => selectablePlansQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    [selectablePlansQuery.data],
+  );
+  const selectedAccountPlan = selectablePlans.find(({ id }) => id === accountPlanId);
   const taxAuthoritiesQuery = useTaxAuthoritiesByCountry(countryCode, {
     enabled: Boolean(countryCode),
   });
   const taxAuthorities = useMemo(() => taxAuthoritiesQuery.data ?? [], [taxAuthoritiesQuery.data]);
-  const selectedTaxAuthority = taxAuthorities.find(({ id }) => id === taxAuthorityId);
   const taxCentresQuery = useTaxCentres(
-    { authorityId: taxAuthorityId || undefined, isActive: 'true' },
-    { enabled: Boolean(taxAuthorityId) },
+    { isActive: 'true', limit: 200 },
+    { enabled: Boolean(authorities.length || authorityEditorOpen) },
   );
-  const activeTaxCentres = (taxCentresQuery.data?.items ?? []).filter(({ isActive }) => isActive);
-  const selectedTaxCentre = activeTaxCentres.find(({ id }) => id === taxCentreId);
+  const activeTaxCentres = taxCentresQuery.data?.items ?? [];
+  const identifierSchemesQuery = useIdentifierSchemesByCountry(countryCode, {
+    enabled: Boolean(countryCode),
+  });
+  const identifierSchemes = identifierSchemesQuery.data ?? [];
+  const regimeOptionsEnabled = currentStepId === 'fiscal';
+  const taxRegimeOptionsQueries = [
+    useTaxRegimeOptions(
+      { countryCode, authorityKind: 'tax', limit: 200 },
+      { enabled: regimeOptionsEnabled },
+    ),
+    useTaxRegimeOptions(
+      { countryCode, authorityKind: 'customs', limit: 200 },
+      { enabled: regimeOptionsEnabled },
+    ),
+    useTaxRegimeOptions(
+      { countryCode, authorityKind: 'social_security', limit: 200 },
+      { enabled: regimeOptionsEnabled },
+    ),
+    useTaxRegimeOptions(
+      { countryCode, authorityKind: 'treasury', limit: 200 },
+      { enabled: regimeOptionsEnabled },
+    ),
+    useTaxRegimeOptions(
+      { countryCode, authorityKind: 'other', limit: 200 },
+      { enabled: regimeOptionsEnabled },
+    ),
+  ];
+  const taxRegimeOptions = taxRegimeOptionsQueries.flatMap((query) => query.data?.items ?? []);
+  const taxRegimeOptionsLoadError = taxRegimeOptionsQueries.some((query) => query.isError);
 
   // ── Localisation et coordonnées ───────────────────────────────────
   const [region, setRegion] = useState('');
@@ -846,6 +982,7 @@ export function CreateOrganizationFlow() {
   const draftRef = useRef<OrganizationOnboardingDraft | null>(null);
   const submissionPreparingRef = useRef(false);
   const submittedMarketplaceRef = useRef({ enabled: true, slug: '' });
+  const submittedLedgerPlanIdRef = useRef<string | null>(null);
   const [isPreparingSubmission, setIsPreparingSubmission] = useState(false);
   const [submissionProgress, setSubmissionProgress] = useState<OrganizationCreationStage | null>(
     null,
@@ -859,10 +996,12 @@ export function CreateOrganizationFlow() {
     cancel: t('cancelUpload'),
   };
   const publishMarketplace = usePublishOrganizationMarketplace();
+  const selectOrganizationAccountPlan = useSelectOrganizationAccountPlan();
   const deleteOrganizationAsset = useDeleteOrganizationAsset();
   const createOrganization = useCreateOrganization({
     onSuccess: async ({ organization }) => {
       let marketplacePublicationFailed = false;
+      let ledgerSetupFailed = false;
 
       try {
         window.sessionStorage.removeItem(ONBOARDING_DRAFT_KEY);
@@ -926,6 +1065,27 @@ export function CreateOrganizationFlow() {
         selectionFailed = true;
       }
 
+      const selectedPlanId = submittedLedgerPlanIdRef.current;
+      if (selectedPlanId) {
+        if (selectionFailed) {
+          ledgerSetupFailed = true;
+        } else {
+          setSubmissionProgress('ledger');
+          try {
+            await selectOrganizationAccountPlan.mutateAsync({
+              planId: selectedPlanId,
+              idempotencyKey: newIdempotencyKey(),
+            });
+          } catch (cause) {
+            console.error(
+              'Organization created, but its initial Ledger plan could not be selected.',
+              cause,
+            );
+            ledgerSetupFailed = true;
+          }
+        }
+      }
+
       if (submittedMarketplaceRef.current.enabled) {
         if (selectionFailed) {
           marketplacePublicationFailed = true;
@@ -952,12 +1112,14 @@ export function CreateOrganizationFlow() {
         receipt,
       });
       if (selectionFailed) successParams.set('selectionFailed', '1');
+      if (ledgerSetupFailed) successParams.set('ledgerSetupFailed', '1');
       if (marketplacePublicationFailed) successParams.set('publicationFailed', '1');
       await closeProgressBeforeNavigation();
       router.replace(`${dashboardPaths.newOrganization}?${successParams.toString()}`);
       router.refresh();
     },
     onError: (cause) => {
+      submittedLedgerPlanIdRef.current = null;
       setIsProgressExiting(false);
       setSubmissionProgress(null);
       setError(toApiError(cause));
@@ -991,6 +1153,25 @@ export function CreateOrganizationFlow() {
     if (field === 'loginBackgroundImage') setLoginBackgroundImage(file);
   };
 
+  const handleUseCoverAsLoginBackground = async () => {
+    if (!coverImage) return;
+
+    if (loginBackgroundImage && loginBackgroundImage.id !== coverImage.id) {
+      try {
+        await deleteOrganizationAsset.mutateAsync(loginBackgroundImage.id);
+      } catch (cause) {
+        setImageErrors((current) => ({
+          ...current,
+          loginBackground: getErrorMessage(cause, t('coverReuseError')),
+        }));
+        return;
+      }
+    }
+
+    setLoginBackgroundImage(coverImage);
+    setImageErrors((current) => ({ ...current, loginBackground: '' }));
+  };
+
   /* eslint-disable react-hooks/set-state-in-effect -- Restore browser storage after mount to avoid a hydration mismatch. */
   useEffect(() => {
     try {
@@ -1019,8 +1200,24 @@ export function CreateOrganizationFlow() {
           : parseLegacySectorSelection(draftValue.sector, sectorOptions),
       );
       setCountryCode(draftValue.countryCode);
-      setTaxAuthorityId(draftValue.taxAuthorityId ?? '');
-      setTaxCentreId(draftValue.taxCentreId ?? '');
+      setLedgerSetupChoice(draftValue.ledgerSetupChoice ?? '');
+      setAccountPlanId(draftValue.accountPlanId ?? '');
+      setAuthorities(
+        draftValue.authorities ??
+          (draftValue.taxAuthorityId
+            ? [
+                {
+                  key: newUuid(),
+                  authorityId: draftValue.taxAuthorityId,
+                  centreId: draftValue.taxCentreId ?? '',
+                  isPrimary: true,
+                  registeredAt: '',
+                  identifiers: [],
+                  regimes: [],
+                },
+              ]
+            : []),
+      );
       setSlug(draftValue.slug);
       setMarketplaceEnabled(draftValue.marketplaceEnabled ?? true);
       setRegion(draftValue.region);
@@ -1065,8 +1262,7 @@ export function CreateOrganizationFlow() {
       tradeName,
       sector,
       countryCode,
-      taxAuthorityId,
-      taxCentreId,
+      authorities,
       slug,
       region,
       city,
@@ -1088,6 +1284,8 @@ export function CreateOrganizationFlow() {
       fiscalYearStartMonth,
       requireDeclarationReview,
       marketplaceEnabled,
+      ledgerSetupChoice,
+      accountPlanId,
     };
     draftRef.current = draft;
 
@@ -1111,8 +1309,7 @@ export function CreateOrganizationFlow() {
     tradeName,
     sector,
     countryCode,
-    taxAuthorityId,
-    taxCentreId,
+    authorities,
     slug,
     region,
     city,
@@ -1134,6 +1331,8 @@ export function CreateOrganizationFlow() {
     fiscalYearStartMonth,
     requireDeclarationReview,
     marketplaceEnabled,
+    ledgerSetupChoice,
+    accountPlanId,
     t,
   ]);
 
@@ -1222,9 +1421,89 @@ export function CreateOrganizationFlow() {
     Number.isInteger(fiscalYearStartMonth) &&
     fiscalYearStartMonth >= 1 &&
     fiscalYearStartMonth <= 12;
+  const ledgerSetupIsValid =
+    ledgerSetupChoice === 'later' || (ledgerSetupChoice === 'now' && Boolean(selectedAccountPlan));
+  const openNewAuthorityEditor = () => {
+    setAuthorityEditorDraft({
+      key: newUuid(),
+      authorityId: '',
+      centreId: '',
+      isPrimary: authorities.length === 0,
+      registeredAt: '',
+      identifiers: [],
+      regimes: [],
+    });
+    setAuthorityEditorOpen(true);
+  };
+  const openAuthorityEditor = (authority: OrganizationOnboardingAuthorityDraft) => {
+    setAuthorityEditorDraft({
+      ...authority,
+      identifiers: authority.identifiers.map((identifier) => ({ ...identifier })),
+      regimes: authority.regimes.map((regime) => ({ ...regime })),
+    });
+    setAuthorityEditorOpen(true);
+  };
+  const handleAuthorityEditorOpenChange = (open: boolean) => {
+    setAuthorityEditorOpen(open);
+    if (!open) setAuthorityEditorDraft(null);
+  };
+  const saveAuthorityDraft = (draft: OrganizationOnboardingAuthorityDraft) => {
+    setAuthorities((current) => {
+      const isEditing = current.some(({ key }) => key === draft.key);
+      const isPrimary = draft.isPrimary || (!isEditing && current.length === 0);
+      const next = isEditing
+        ? current.map((authority) =>
+            authority.key === draft.key ? { ...draft, isPrimary } : authority,
+          )
+        : [...current, { ...draft, isPrimary }];
+
+      return next.map((authority) => ({
+        ...authority,
+        isPrimary: isPrimary ? authority.key === draft.key : authority.isPrimary,
+      }));
+    });
+    handleAuthorityEditorOpenChange(false);
+  };
+  const removeAuthorityDraft = (key: string) => {
+    setAuthorities((current) => {
+      const remaining = current.filter((authority) => authority.key !== key);
+      if (remaining.length > 0 && !remaining.some(({ isPrimary }) => isPrimary)) {
+        const [first, ...rest] = remaining;
+        if (first) return [{ ...first, isPrimary: true }, ...rest];
+      }
+      return remaining;
+    });
+  };
   const fiscalIsValid =
-    (!taxAuthorityId || Boolean(selectedTaxAuthority)) &&
-    (!taxCentreId || Boolean(selectedTaxCentre));
+    authorities.every(({ authorityId, centreId, identifiers, regimes }) => {
+      const authority = taxAuthorities.find((item) => item.id === authorityId);
+      const selectedSchemes = new Set<string>();
+      return (
+        Boolean(authority) &&
+        (!centreId ||
+          activeTaxCentres.some(
+            (centre) => centre.id === centreId && centre.authorityId === authorityId,
+          )) &&
+        identifiers.every(({ schemeCode, value }) => {
+          if (!schemeCode && !value.trim()) return true;
+          if (!schemeCode || !value.trim() || selectedSchemes.has(schemeCode)) return false;
+          selectedSchemes.add(schemeCode);
+          const scheme = identifierSchemes.find((item) => item.code === schemeCode);
+          if (!scheme) return false;
+          return (
+            (scheme.authorityId === null || scheme.authorityId === authorityId) &&
+            scheme.isEnabled &&
+            matchesIdentifierFormat(value.trim(), scheme)
+          );
+        }) &&
+        regimes.every(({ regimeId, from, to }) => {
+          const regime = taxRegimeOptions.find((item) => item.id === regimeId);
+          if (!regime) return false;
+          return regime.authorityKind === authority?.kind && Boolean(from) && (!to || to > from);
+        })
+      );
+    }) &&
+    (authorities.length === 0 || authorities.filter(({ isPrimary }) => isPrimary).length === 1);
 
   // ══════════════════════════════════════════════════════════════════════════
   // MUTATION — createOrganization
@@ -1280,7 +1559,8 @@ export function CreateOrganizationFlow() {
       !publicProfileIsValid ||
       !imagesAreValid ||
       !appearanceIsValid ||
-      !preferencesAreValid
+      !preferencesAreValid ||
+      !ledgerSetupIsValid
     ) {
       return;
     }
@@ -1300,8 +1580,29 @@ export function CreateOrganizationFlow() {
       createDefaultFiscalYear: true,
       fiscalYearStartMonth,
       requireDeclarationReview,
-      ...(taxAuthorityId ? { taxAuthorityId } : {}),
-      ...(taxCentreId ? { taxCentreId } : {}),
+      ...(authorities.length
+        ? {
+            authorities: authorities.map((authority) => ({
+              authorityId: authority.authorityId,
+              ...(authority.centreId ? { centreId: authority.centreId } : {}),
+              isPrimary: authority.isPrimary,
+              ...(authority.registeredAt ? { registeredAt: authority.registeredAt } : {}),
+              identifiers: authority.identifiers
+                .filter(({ schemeCode, value }) => schemeCode && value.trim())
+                .map(({ schemeCode, value, isPrimary }) => ({
+                  schemeCode,
+                  value: value.trim().toUpperCase(),
+                  isPrimary,
+                })),
+              regimes: authority.regimes
+                .filter(({ regimeId }) => Boolean(regimeId))
+                .map(({ regimeId, from, to }) => ({
+                  regimeId,
+                  validDuring: { from, to: to || null },
+                })),
+            })),
+          }
+        : {}),
       ...(marketplaceEnabled ? { slug } : {}),
       ...(tradeName.trim() ? { tradeName: tradeName.trim() } : {}),
       ...(sector.length
@@ -1353,6 +1654,7 @@ export function CreateOrganizationFlow() {
           enabled: marketplaceEnabled,
           slug,
         };
+        submittedLedgerPlanIdRef.current = ledgerSetupChoice === 'now' ? accountPlanId : null;
         createOrganization.mutate({
           body: input,
           idempotencyKey,
@@ -1377,7 +1679,7 @@ export function CreateOrganizationFlow() {
    */
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (currentStepId === 'preferences') {
+    if (currentStepId === 'ledger') {
       handleValidationAttempt(currentStepId);
       handleSubmit();
     }
@@ -1560,8 +1862,8 @@ export function CreateOrganizationFlow() {
                 const selected = CEMAC_COUNTRIES.find((item) => item.code === value);
                 if (selected) {
                   setCountryCode(selected.code);
-                  setTaxAuthorityId('');
-                  setTaxCentreId('');
+                  setAccountPlanId('');
+                  setAuthorities([]);
                   setRegion('');
                   setCity('');
                 }
@@ -1573,9 +1875,10 @@ export function CreateOrganizationFlow() {
                 <SelectValue>
                   {selectedCountry && (
                     <>
-                      <span className="text-base leading-none" aria-hidden>
-                        {countryCodeToFlagEmoji(selectedCountry.code)}
-                      </span>
+                      <CountryLogo
+                        logoUrl={countryLogoByCode.get(selectedCountry.code)}
+                        className="size-6"
+                      />
                       <span>{countryNames.of(selectedCountry.code) ?? selectedCountry.nameEn}</span>
                     </>
                   )}
@@ -1584,9 +1887,7 @@ export function CreateOrganizationFlow() {
               <SelectContent>
                 {CEMAC_COUNTRIES.map((country) => (
                   <SelectItem key={country.code} value={country.code}>
-                    <span className="text-base leading-none" aria-hidden>
-                      {countryCodeToFlagEmoji(country.code)}
-                    </span>
+                    <CountryLogo logoUrl={countryLogoByCode.get(country.code)} className="size-6" />
                     <span>{countryNames.of(country.code) ?? country.nameEn}</span>
                   </SelectItem>
                 ))}
@@ -1716,176 +2017,225 @@ export function CreateOrganizationFlow() {
       content: (
         <div className="space-y-5">
           <FormField
-            id="organization-tax-authority"
-            label={t('taxAuthorityLabel')}
-            description={t('taxAuthorityDescription')}
+            id="organization-authorities"
+            label={t('administrationsLabel')}
+            description={t('administrationsDescription')}
+            error={validationError(!fiscalIsValid, t('administrationsValidationHint'))}
           >
-            <Select
-              value={taxAuthorityId || '__none__'}
-              onValueChange={(value) => {
-                const nextAuthorityId = value && value !== '__none__' ? value : '';
-                setTaxAuthorityId(nextAuthorityId);
-                setTaxCentreId('');
-              }}
-              disabled={createOrganization.isPending || taxAuthoritiesQuery.isPending}
-            >
-              <SelectTrigger id="organization-tax-authority" className="h-14 w-full text-base">
-                <SelectValue>
-                  {selectedTaxAuthority ? (
-                    <span className="flex min-w-0 items-center gap-3">
-                      <TaxReferenceLogo
-                        src={selectedTaxAuthority.logoUrl}
-                        fallback={countryCodeToFlagEmoji(countryCode)}
-                      />
-                      <span className="truncate">{selectedTaxAuthority.name}</span>
-                    </span>
-                  ) : (
-                    t('taxAuthorityPlaceholder')
-                  )}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">{t('taxOptionalChoice')}</SelectItem>
-                {taxAuthorities.map((authority) => (
-                  <SelectItem key={authority.id} value={authority.id}>
-                    <span className="flex min-w-0 items-center gap-3">
-                      <TaxReferenceLogo
-                        src={authority.logoUrl}
-                        fallback={countryCodeToFlagEmoji(countryCode)}
-                      />
-                      <span className="truncate">{authority.name}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {taxAuthoritiesQuery.isPending && (
-              <p className="text-muted-foreground mt-2 text-sm">{t('taxAuthoritiesLoading')}</p>
-            )}
-            {taxAuthoritiesQuery.isError && (
-              <p className="text-destructive mt-2 text-sm" role="alert">
-                {t('taxAuthoritiesLoadError')}
-              </p>
-            )}
-            {!taxAuthoritiesQuery.isPending &&
-              !taxAuthoritiesQuery.isError &&
-              taxAuthorities.length === 0 && (
-                <p className="text-muted-foreground mt-2 text-sm">{t('taxAuthoritiesEmpty')}</p>
-              )}
-          </FormField>
+            <div className="space-y-4">
+              {authorities.length === 0 ? (
+                <p className="text-muted-foreground rounded-sm border border-dashed p-4 text-sm">
+                  {t('administrationNoLinks')}
+                </p>
+              ) : (
+                authorities.map((entry, index) => {
+                  const authority = taxAuthorities.find(({ id }) => id === entry.authorityId);
+                  const centre = activeTaxCentres.find(({ id }) => id === entry.centreId);
+                  const identifiers = entry.identifiers.filter(
+                    ({ schemeCode, value }) => schemeCode || value.trim(),
+                  );
+                  const regimes = entry.regimes.filter(({ regimeId }) => regimeId);
 
-          <FormField
-            id="organization-tax-centre"
-            label={t('taxCentreLabel')}
-            description={t('taxCentreDescription')}
-            error={validationError(!fiscalIsValid, t('taxCentreRequiresAuthority'))}
-          >
-            <Popover open={taxCentreSelectOpen} onOpenChange={setTaxCentreSelectOpen}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    id="organization-tax-centre"
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={taxCentreSelectOpen}
-                    disabled={
-                      createOrganization.isPending || !taxAuthorityId || taxCentresQuery.isPending
-                    }
-                    className="h-14 w-full justify-between px-4 text-base font-normal"
-                  />
-                }
-              >
-                {selectedTaxCentre ? (
-                  <span className="flex min-w-0 items-center gap-3">
-                    <TaxReferenceLogo
-                      src={selectedTaxAuthority?.logoUrl}
-                      fallback={countryCodeToFlagEmoji(countryCode)}
-                    />
-                    <span className="truncate">{selectedTaxCentre.name}</span>
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground truncate">
-                    {t(taxAuthorityId ? 'taxCentrePlaceholder' : 'taxCentreSelectAuthority')}
-                  </span>
-                )}
-                <HugeiconsIcon
-                  icon={ChevronDownIcon}
-                  className="size-4 shrink-0 opacity-50"
-                  aria-hidden
-                />
-              </PopoverTrigger>
-              <PopoverContent className="w-(--anchor-width) min-w-0 p-0" align="start">
-                <Command>
-                  <CommandInput placeholder={t('taxCentreSearchPlaceholder')} />
-                  <CommandList>
-                    <CommandEmpty>
-                      {activeTaxCentres.length > 0 ? t('taxCentreNoSearchResults') : null}
-                    </CommandEmpty>
-                    <CommandGroup>
-                      <CommandItem
-                        value={t('taxOptionalChoice')}
-                        onSelect={() => {
-                          setTaxCentreId('');
-                          setTaxCentreSelectOpen(false);
-                        }}
-                      >
-                        <HugeiconsIcon
-                          icon={Checkmark}
-                          className={taxCentreId ? 'size-4 opacity-0' : 'size-4 opacity-100'}
-                          aria-hidden
-                        />
-                        {t('taxOptionalChoice')}
-                      </CommandItem>
-                      {activeTaxCentres.map((centre) => (
-                        <CommandItem
-                          key={centre.id}
-                          value={`${centre.name} ${centre.category ?? ''} ${centre.city ?? ''}`}
-                          onSelect={() => {
-                            setTaxCentreId(centre.id);
-                            setTaxCentreSelectOpen(false);
-                          }}
-                        >
-                          <HugeiconsIcon
-                            icon={Checkmark}
-                            className={
-                              taxCentreId === centre.id ? 'size-4 opacity-100' : 'size-4 opacity-0'
-                            }
-                            aria-hidden
-                          />
-                          <TaxReferenceLogo
-                            src={selectedTaxAuthority?.logoUrl}
-                            fallback={countryCodeToFlagEmoji(countryCode)}
-                          />
-                          <span className="min-w-0">
-                            <span className="block truncate">{centre.name}</span>
-                            {(centre.category || centre.city) && (
-                              <span className="text-muted-foreground block truncate text-xs">
-                                {[centre.category, centre.city].filter(Boolean).join(' · ')}
-                              </span>
+                  return (
+                    <section
+                      key={entry.key}
+                      className="border-border/70 bg-muted/20 space-y-3 rounded-sm border p-4"
+                      aria-label={t('administrationEntry', { number: index + 1 })}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <TaxReferenceLogo src={authority?.logoUrl} />
+                          <div className="min-w-0">
+                            <h3 className="truncate font-semibold">
+                              {authority?.name ?? t('taxAuthorityPlaceholder')}
+                            </h3>
+                            {authority && (
+                              <p className="text-muted-foreground text-xs">
+                                {authorityKindLabels[authority.kind]} · {authority.code}
+                              </p>
                             )}
+                          </div>
+                          {entry.isPrimary && (
+                            <span className="bg-primary/10 text-primary inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium">
+                              <Star aria-hidden="true" className="size-3 fill-current" />
+                              {t('administrationPrimary')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {!entry.isPrimary && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={createOrganization.isPending}
+                              onClick={() =>
+                                setAuthorities((current) =>
+                                  current.map((item) => ({
+                                    ...item,
+                                    isPrimary: item.key === entry.key,
+                                  })),
+                                )
+                              }
+                            >
+                              <Star aria-hidden="true" />
+                              {t('setAdministrationPrimary')}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('administrationEdit')}
+                            title={t('administrationEdit')}
+                            disabled={createOrganization.isPending}
+                            onClick={() => openAuthorityEditor(entry)}
+                          >
+                            <Pencil aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('removeAdministration')}
+                            title={t('removeAdministration')}
+                            disabled={createOrganization.isPending}
+                            onClick={() => removeAuthorityDraft(entry.key)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                        <span>
+                          {centre
+                            ? `${centre.name}${centre.city ? ` · ${centre.city}` : ''}`
+                            : entry.centreId
+                              ? t('administrationCentreUnavailable')
+                              : t('administrationNoCentre')}
+                        </span>
+                        {entry.registeredAt && (
+                          <span>
+                            {t('administrationRegisteredAt')}: {entry.registeredAt}
                           </span>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-            {taxCentresQuery.isPending && taxAuthorityId && (
-              <p className="text-muted-foreground mt-2 text-sm">{t('taxCentresLoading')}</p>
-            )}
-            {taxCentresQuery.isError && (
-              <p className="text-destructive mt-2 text-sm" role="alert">
-                {t('taxCentresLoadError')}
-              </p>
-            )}
-            {!taxCentresQuery.isPending &&
-              !taxCentresQuery.isError &&
-              taxAuthorityId &&
-              activeTaxCentres.length === 0 && (
-                <p className="text-muted-foreground mt-2 text-sm">{t('taxCentresEmpty')}</p>
+                        )}
+                      </div>
+
+                      {identifiers.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {identifiers.map((identifier, identifierIndex) => {
+                            const scheme = identifierSchemes.find(
+                              ({ code }) => code === identifier.schemeCode,
+                            );
+                            return (
+                              <div
+                                key={`${entry.key}-identifier-${identifierIndex}`}
+                                className="bg-background border-border min-w-48 rounded-sm border px-3 py-2"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-muted-foreground text-xs font-medium">
+                                    {scheme?.label ?? identifier.schemeCode}
+                                  </p>
+                                  {identifier.isPrimary && (
+                                    <span className="text-primary inline-flex items-center gap-1 text-xs font-medium">
+                                      <Star aria-hidden="true" className="size-3 fill-current" />
+                                      {t('administrationIdentifierPrimary')}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 break-all text-base font-bold tracking-wide">
+                                  {identifier.value}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {identifiers.length === 0 && (
+                        <p className="text-muted-foreground text-xs">
+                          {t('administrationNoIdentifiers')}
+                        </p>
+                      )}
+
+                      {regimes.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {regimes.map((assignment, regimeIndex) => {
+                            const regime = taxRegimeOptions.find(
+                              ({ id }) => id === assignment.regimeId,
+                            );
+                            return (
+                              <span
+                                key={`${entry.key}-regime-${regimeIndex}`}
+                                className="bg-muted text-muted-foreground rounded-md px-2.5 py-1 text-xs"
+                              >
+                                {regime?.label ?? assignment.regimeId}
+                                {' · '}
+                                {assignment.from}
+                                {' – '}
+                                {assignment.to || t('administrationOpenEnded')}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {regimes.length === 0 && (
+                        <p className="text-muted-foreground text-xs">
+                          {t('administrationNoRegimes')}
+                        </p>
+                      )}
+                    </section>
+                  );
+                })
               )}
+
+              <Button
+                type="button"
+                variant="outline"
+                disabled={
+                  createOrganization.isPending ||
+                  taxAuthoritiesQuery.isPending ||
+                  taxAuthorities.every(({ id }) =>
+                    authorities.some((entry) => entry.authorityId === id),
+                  )
+                }
+                onClick={openNewAuthorityEditor}
+              >
+                <Plus aria-hidden="true" />
+                {t('addAdministration')}
+              </Button>
+              {taxAuthoritiesQuery.isPending && (
+                <p className="text-muted-foreground text-sm">{t('taxAuthoritiesLoading')}</p>
+              )}
+              {taxAuthoritiesQuery.isError && (
+                <p className="text-destructive text-sm" role="alert">
+                  {t('taxAuthoritiesLoadError')}
+                </p>
+              )}
+              {taxCentresQuery.isError && (
+                <p className="text-destructive text-sm" role="alert">
+                  {t('taxCentresLoadError')}
+                </p>
+              )}
+              {identifierSchemesQuery.isError && (
+                <p className="text-destructive text-sm" role="alert">
+                  {t('administrationIdentifiersLoadError')}
+                </p>
+              )}
+              {taxRegimeOptionsLoadError && (
+                <p className="text-destructive text-sm" role="alert">
+                  {t('administrationRegimesLoadError')}
+                </p>
+              )}
+              {taxAuthorities.length > 0 && authorities.length >= taxAuthorities.length && (
+                <p className="text-muted-foreground text-sm">{t('administrationAllAdded')}</p>
+              )}
+              {taxAuthorities.length === 0 &&
+                !taxAuthoritiesQuery.isPending &&
+                !taxAuthoritiesQuery.isError && (
+                  <p className="text-muted-foreground text-sm">{t('taxAuthoritiesEmpty')}</p>
+                )}
+            </div>
           </FormField>
         </div>
       ),
@@ -2109,7 +2459,7 @@ export function CreateOrganizationFlow() {
             help={organizationFieldHelp(
               t('logoUrlLabel'),
               t('logoUrlHelp'),
-              t('logoUrlExample'),
+              undefined,
               t('fieldHelpButtonLabel'),
               t('fieldHelpExampleLabel'),
             )}
@@ -2153,7 +2503,7 @@ export function CreateOrganizationFlow() {
             help={organizationFieldHelp(
               t('coverUrlLabel'),
               t('coverUrlHelp'),
-              t('coverUrlExample'),
+              undefined,
               t('fieldHelpButtonLabel'),
               t('fieldHelpExampleLabel'),
             )}
@@ -2175,8 +2525,18 @@ export function CreateOrganizationFlow() {
               onError={(message) =>
                 setImageErrors((current) => ({ ...current, cover: message ?? '' }))
               }
-              upload={uploadAsset}
-              onDelete={(file) => deleteOrganizationAsset.mutateAsync(file.id)}
+              upload={(file, options) =>
+                uploadAsset(file, {
+                  ...options,
+                  uploadId:
+                    options.uploadId === loginBackgroundImage?.id ? undefined : options.uploadId,
+                })
+              }
+              onDelete={(file) =>
+                file.id === loginBackgroundImage?.id
+                  ? Promise.resolve()
+                  : deleteOrganizationAsset.mutateAsync(file.id)
+              }
               onUploadReady={(file) => persistDraftImage('coverImage', file)}
               onUploadRollback={() => persistDraftImage('coverImage', coverImage)}
               labels={imageInputLabels}
@@ -2198,7 +2558,7 @@ export function CreateOrganizationFlow() {
             help={organizationFieldHelp(
               t('loginBackgroundUrlLabel'),
               t('loginBackgroundUrlHelp'),
-              t('loginBackgroundUrlExample'),
+              undefined,
               t('fieldHelpButtonLabel'),
               t('fieldHelpExampleLabel'),
             )}
@@ -2210,34 +2570,56 @@ export function CreateOrganizationFlow() {
               )
             }
           >
-            <ImageInput
-              id="organization-login-background-url"
-              value={loginBackgroundImage}
-              onChange={(file) => {
-                setLoginBackgroundImage(file);
-                setImageErrors((current) => ({ ...current, loginBackground: '' }));
-              }}
-              onError={(message) =>
-                setImageErrors((current) => ({ ...current, loginBackground: message ?? '' }))
-              }
-              upload={uploadAsset}
-              onDelete={(file) => deleteOrganizationAsset.mutateAsync(file.id)}
-              onUploadReady={(file) => persistDraftImage('loginBackgroundImage', file)}
-              onUploadRollback={() =>
-                persistDraftImage('loginBackgroundImage', loginBackgroundImage)
-              }
-              labels={imageInputLabels}
-              ariaLabel={t('loginBackgroundUrlLabel')}
-              onUploadStateChange={(isUploading) =>
-                setImageUploads((current) => ({
-                  ...current,
-                  loginBackground: isUploading,
-                }))
-              }
-              aspect="wide"
-              accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-              disabled={createOrganization.isPending}
-            />
+            <div className="space-y-2">
+              <ImageInput
+                id="organization-login-background-url"
+                value={loginBackgroundImage}
+                onChange={(file) => {
+                  setLoginBackgroundImage(file);
+                  setImageErrors((current) => ({ ...current, loginBackground: '' }));
+                }}
+                onError={(message) =>
+                  setImageErrors((current) => ({ ...current, loginBackground: message ?? '' }))
+                }
+                upload={(file, options) =>
+                  uploadAsset(file, {
+                    ...options,
+                    uploadId: options.uploadId === coverImage?.id ? undefined : options.uploadId,
+                  })
+                }
+                onDelete={(file) =>
+                  file.id === coverImage?.id
+                    ? Promise.resolve()
+                    : deleteOrganizationAsset.mutateAsync(file.id)
+                }
+                onUploadReady={(file) => persistDraftImage('loginBackgroundImage', file)}
+                onUploadRollback={() =>
+                  persistDraftImage('loginBackgroundImage', loginBackgroundImage)
+                }
+                labels={imageInputLabels}
+                ariaLabel={t('loginBackgroundUrlLabel')}
+                onUploadStateChange={(isUploading) =>
+                  setImageUploads((current) => ({
+                    ...current,
+                    loginBackground: isUploading,
+                  }))
+                }
+                aspect="wide"
+                accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                disabled={createOrganization.isPending}
+              />
+              {coverImage && loginBackgroundImage?.id !== coverImage.id && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto justify-start p-0 text-sm"
+                  disabled={createOrganization.isPending || imageUploads.loginBackground}
+                  onClick={() => void handleUseCoverAsLoginBackground()}
+                >
+                  {t('useCoverForLoginBackground')}
+                </Button>
+              )}
+            </div>
           </FormField>
         </div>
       ),
@@ -2596,6 +2978,194 @@ export function CreateOrganizationFlow() {
         </div>
       ),
     },
+    {
+      id: 'ledger',
+      title: t('ledgerStep'),
+      description: t('ledgerStepDescription'),
+      isValid: ledgerSetupIsValid,
+      content: (
+        <div className="space-y-5">
+          <div
+            role="radiogroup"
+            aria-label={t('ledgerSetup.choiceLabel')}
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={ledgerSetupChoice === 'now'}
+              onClick={() => setLedgerSetupChoice('now')}
+              disabled={createOrganization.isPending}
+              className={`rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                ledgerSetupChoice === 'now'
+                  ? 'border-primary bg-primary/5 ring-primary/20 ring-2'
+                  : 'border-border hover:border-primary/50'
+              }`}
+            >
+              <span className="font-semibold">{t('ledgerSetup.configureNow')}</span>
+              <span className="text-muted-foreground mt-1 block text-sm leading-5">
+                {t('ledgerSetup.configureNowDescription')}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={ledgerSetupChoice === 'later'}
+              onClick={() => setLedgerSetupChoice('later')}
+              disabled={createOrganization.isPending}
+              className={`rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                ledgerSetupChoice === 'later'
+                  ? 'border-primary bg-primary/5 ring-primary/20 ring-2'
+                  : 'border-border hover:border-primary/50'
+              }`}
+            >
+              <span className="font-semibold">{t('ledgerSetup.configureLater')}</span>
+              <span className="text-muted-foreground mt-1 block text-sm leading-5">
+                {t('ledgerSetup.configureLaterDescription')}
+              </span>
+            </button>
+          </div>
+
+          {ledgerSetupChoice === 'now' && (
+            <section aria-label={t('ledgerSetup.planListLabel')} className="space-y-3">
+              <h3 className="text-sm font-semibold">{t('ledgerSetup.planListTitle')}</h3>
+              {selectablePlansQuery.isPending && (
+                <p className="text-muted-foreground rounded-lg border px-4 py-3 text-sm">
+                  {t('ledgerSetup.loadingPlans')}
+                </p>
+              )}
+              {selectablePlansQuery.isError && !selectablePlansQuery.data && (
+                <div className="border-destructive/30 bg-destructive/5 space-y-3 rounded-lg border px-4 py-3">
+                  <p className="text-sm">{t('ledgerSetup.loadPlansError')}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void selectablePlansQuery.refetch()}
+                    disabled={selectablePlansQuery.isFetching}
+                  >
+                    {t('ledgerSetup.retryPlans')}
+                  </Button>
+                </div>
+              )}
+              {!selectablePlansQuery.isPending &&
+                !selectablePlansQuery.isError &&
+                selectablePlans.length === 0 && (
+                  <p className="text-muted-foreground rounded-lg border px-4 py-3 text-sm">
+                    {t('ledgerSetup.noValidatedPlans')}
+                  </p>
+                )}
+              {selectablePlans.length > 0 && (
+                <div
+                  role="radiogroup"
+                  aria-label={t('ledgerSetup.planListLabel')}
+                  className="grid gap-3"
+                >
+                  {selectablePlans.map((plan) => (
+                    <article
+                      key={plan.id}
+                      className={`rounded-xl border p-4 transition-colors ${
+                        accountPlanId === plan.id
+                          ? 'border-primary bg-primary/5 ring-primary/20 ring-2'
+                          : 'border-border'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={accountPlanId === plan.id}
+                        onClick={() => setAccountPlanId(plan.id)}
+                        disabled={createOrganization.isPending}
+                        className="w-full text-left disabled:cursor-not-allowed"
+                      >
+                        <span className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="font-semibold">{plan.name}</span>
+                          <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                            {t('ledgerSetup.validated')}
+                          </span>
+                        </span>
+                        <span className="text-muted-foreground mt-1 block text-sm">
+                          {t('ledgerSetup.planIdentity', {
+                            code: plan.code,
+                            version: plan.version,
+                          })}
+                        </span>
+                        <span className="text-muted-foreground mt-1 block text-sm">
+                          {t('ledgerSetup.planCountry', {
+                            country: plan.countryCode
+                              ? (countryNames.of(plan.countryCode) ?? plan.countryCode)
+                              : t('ledgerSetup.supranational'),
+                          })}
+                        </span>
+                        {plan.validatedAt && (
+                          <span className="text-muted-foreground mt-1 block text-xs">
+                            {t('ledgerSetup.validatedAt', {
+                              date: new Intl.DateTimeFormat(intlLocale, {
+                                dateStyle: 'medium',
+                                timeZone: 'UTC',
+                              }).format(new Date(plan.validatedAt)),
+                            })}
+                          </span>
+                        )}
+                      </button>
+                      {plan.sourceReference && (
+                        <p className="text-muted-foreground mt-3 text-sm leading-5">
+                          <span className="font-medium">{t('ledgerSetup.sourceLabel')}: </span>
+                          {plan.sourceReference}
+                        </p>
+                      )}
+                      {plan.sourceUrl && (
+                        <a
+                          href={plan.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary mt-2 inline-flex min-h-10 items-center text-sm font-medium underline-offset-4 hover:underline"
+                        >
+                          {t('ledgerSetup.openSource')}
+                        </a>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+              {selectablePlansQuery.hasNextPage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void selectablePlansQuery.fetchNextPage()}
+                  disabled={selectablePlansQuery.isFetchingNextPage}
+                >
+                  {selectablePlansQuery.isFetchingNextPage
+                    ? t('ledgerSetup.loadingPlans')
+                    : t('ledgerSetup.loadMorePlans')}
+                </Button>
+              )}
+              {selectablePlansQuery.isFetchNextPageError && (
+                <p role="alert" className="text-destructive text-sm">
+                  {t('ledgerSetup.loadPlansError')}
+                </p>
+              )}
+            </section>
+          )}
+
+          {validationError(
+            !ledgerSetupIsValid,
+            t(
+              ledgerSetupChoice === 'now'
+                ? 'ledgerSetup.planRequired'
+                : 'ledgerSetup.choiceRequired',
+            ),
+          ) && (
+            <p role="alert" className="text-destructive text-sm">
+              {t(
+                ledgerSetupChoice === 'now'
+                  ? 'ledgerSetup.planRequired'
+                  : 'ledgerSetup.choiceRequired',
+              )}
+            </p>
+          )}
+        </div>
+      ),
+    },
   ];
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -2617,6 +3187,28 @@ export function CreateOrganizationFlow() {
           setSecondaryColor(palette.secondaryColor);
           setAccentColor(palette.accentColor);
         }}
+      />
+      <OrganizationAuthorityEditor
+        open={authorityEditorOpen}
+        draft={authorityEditorDraft}
+        authorities={taxAuthorities}
+        existingAuthorityIds={authorities
+          .filter(({ key }) => key !== authorityEditorDraft?.key)
+          .map(({ authorityId }) => authorityId)
+          .filter(Boolean)}
+        centres={activeTaxCentres}
+        identifierSchemes={identifierSchemes}
+        regimes={taxRegimeOptions}
+        isAuthoritiesLoading={taxAuthoritiesQuery.isPending}
+        isCentresLoading={taxCentresQuery.isPending}
+        isSchemesLoading={identifierSchemesQuery.isPending}
+        isSchemesError={identifierSchemesQuery.isError}
+        isRegimesLoading={taxRegimeOptionsQueries.some((query) => query.isPending)}
+        isRegimesError={taxRegimeOptionsLoadError}
+        isSubmitting={createOrganization.isPending || isPreparingSubmission}
+        onOpenChange={handleAuthorityEditorOpenChange}
+        onDraftChange={setAuthorityEditorDraft}
+        onSave={saveAuthorityDraft}
       />
       <OrganizationPortalPreviewDialog
         open={portalPreviewOpen}
@@ -2666,6 +3258,7 @@ export function CreateOrganizationFlow() {
                       stage={submissionProgress}
                       isExiting={isProgressExiting}
                       marketplaceEnabled={marketplaceEnabled}
+                      ledgerEnabled={ledgerSetupChoice === 'now' && Boolean(accountPlanId)}
                     />
                   ) : (
                     <motion.div
@@ -2688,6 +3281,7 @@ export function CreateOrganizationFlow() {
                       <StepForm
                         steps={steps}
                         showRequiredFieldsLegend
+                        actionButtonClassName="min-w-28 gap-2 rounded-sm shadow-none text-sm hover:shadow-none"
                         currentStepId={currentStepId}
                         completedStepIds={completedStepIds}
                         onStepChange={handleStepChange}

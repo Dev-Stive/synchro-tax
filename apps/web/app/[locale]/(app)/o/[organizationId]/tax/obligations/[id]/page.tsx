@@ -2,7 +2,7 @@
  * Rôle : Page détail de `organization_obligations`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
  *
  * Dépend de :
- *   - apps/web/features/tax/organization-obligations/api.ts
+ *   - apps/web/features/tax/api/index.ts
  *   - apps/web/components/common/audit-timeline.tsx
  *
  * Ressources DB touchées : organization_obligations
@@ -19,8 +19,8 @@
 import { notFound } from 'next/navigation';
 
 import { DemoObligationDetail } from '@/components/tax/demo-obligations';
-import { demoObligations } from '@/features/tax/organization-obligations/demo-data';
-import { isMockAuthEnabled, MOCK_ORGANIZATION_ID } from '@/lib/auth/mock-auth';
+import { demoObligations } from '@/features/tax/obligation-types/table/organization-obligations/demo-data';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DetailPage({
   params,
@@ -28,7 +28,7 @@ export default async function DetailPage({
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
   const { id, organizationId } = await params;
-  if (isMockAuthEnabled() && organizationId === MOCK_ORGANIZATION_ID) {
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
     const obligation = demoObligations.find((item) => item.id === id);
     if (!obligation) notFound();
     return <DemoObligationDetail obligation={obligation} organizationId={organizationId} />;

@@ -15,8 +15,12 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { PageLoading } from '@/components/layout/page-loading';
-import { TaxAuthoritiesTable } from '@/features/reference/tax-authorities/table/table';
+import { LoadingState } from '@/components/layout/loading-state';
+import {
+  TaxAuthoritiesList,
+  TaxAuthoritiesViewToggle,
+  type TaxAuthoritiesView,
+} from '@/features/reference/tax-authorities/list';
 import type { TaxAuthoritiesTableQuery } from '@/features/reference/tax-authorities/table/types';
 import { useCountry, useTaxAuthorities } from '@/features/reference/hooks';
 import { useRouter } from '@/i18n/navigation';
@@ -37,6 +41,8 @@ export default function CountryTaxAuthoritiesPage({
   const router = useRouter();
   const country = useCountry(countryCode);
   const [filters, setFilters] = React.useState<TaxAuthoritiesTableQuery>({ limit: 50 });
+  const [view, setView] = React.useState<TaxAuthoritiesView>('cards');
+  const [searchValue, setSearchValue] = React.useState(filters.q ?? '');
   const query: TaxAuthoritiesTableQuery = { ...filters, countryCode };
   const list = useTaxAuthorities(query, { placeholderData: keepPreviousData });
   const rows = list.data?.items ?? [];
@@ -44,9 +50,20 @@ export default function CountryTaxAuthoritiesPage({
   const retry = React.useCallback(() => {
     void Promise.all([country.refetch(), list.refetch()]);
   }, [country, list]);
+  const handleViewChange = React.useCallback(
+    (nextView: TaxAuthoritiesView) => {
+      setView(nextView);
+      setFilters((current) => ({
+        ...current,
+        q: searchValue.trim() || undefined,
+        cursor: undefined,
+      }));
+    },
+    [searchValue],
+  );
 
   if (country.isPending && !country.data) {
-    return <PageLoading label={tPage('loading')} />;
+    return <LoadingState variant="centered" label={tPage('loading')} />;
   }
 
   if (country.isError || list.isError) {
@@ -63,7 +80,7 @@ export default function CountryTaxAuthoritiesPage({
   }
 
   if (!country.data || (list.isPending && !list.data)) {
-    return <PageLoading label={tPage('loading')} />;
+    return <LoadingState variant="centered" label={tPage('loading')} />;
   }
 
   return (
@@ -75,10 +92,14 @@ export default function CountryTaxAuthoritiesPage({
         description={t('description')}
         badges={[{ label: country.data.code }]}
         className="mb-6"
+        actions={<TaxAuthoritiesViewToggle view={view} onChange={handleViewChange} />}
       />
-      <TaxAuthoritiesTable
+      <TaxAuthoritiesList
         data={rows}
         query={query}
+        view={view}
+        searchValue={searchValue}
+        onSearchChange={setSearchValue}
         nextCursor={list.data?.nextCursor ?? null}
         isLoading={list.isFetching}
         showCountryFilter={false}

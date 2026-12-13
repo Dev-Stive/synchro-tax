@@ -34,7 +34,7 @@
  *   - Hugeicons (`Shield01Icon`, `Building03Icon`, `PencilEdit01Icon`,
  *     `Delete02Icon`);
  *   - `Badge`, `Button`, `ConfirmDialog`, `ErrorState` et
- *     `RouteLoadingState`;
+ *     `LoadingState`;
  *   - `ResourceDetailsProps` et les hooks `usePermission` /
  *     `useDeletePermission`;
  *   - `isApiError` pour différencier une ressource indisponible d’une
@@ -63,7 +63,7 @@ import { DetailField } from '@/components/common/detail-field';
 import { DetailFieldSet } from '@/components/common/detail-fieldset';
 import { ErrorState } from '@/components/common/error-state';
 import type { ResourceDetailsProps } from '@/components/layout/resource-overlay';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { useDeletePermission, usePermission } from '@/features/access/hooks';
 import { isApiError } from '@/lib/api/errors';
 
@@ -85,11 +85,7 @@ export function PermissionsDetails({ id, onClose, onEdit }: ResourceDetailsProps
 
   if (query.isPending) {
     return (
-      <RouteLoadingState
-        variant="centered"
-        label={t('loading')}
-        description={t('loadingDescription')}
-      />
+      <LoadingState variant="centered" label={t('loading')} description={t('loadingDescription')} />
     );
   }
 

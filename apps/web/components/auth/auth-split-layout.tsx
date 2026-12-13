@@ -8,6 +8,9 @@
  *     `--primary` override) ;
  *   - **orientation** par défaut (form gauche) ou reverse (form
  *     droite, carousel gauche) ;
+ *   - **confirmation de succès** — le flow peut masquer le carousel,
+ *     le logo et le retour, tout en conservant les contrôles de langue
+ *     et de thème en haut ;
  *   - **back button** optionnel au-dessus du form (retour vers
  *     `/login` ou autre).
  *
@@ -129,7 +132,15 @@
 
 'use client';
 
-import { useEffect, useState, useTransition, type MouseEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useTransition,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert02Icon, ArrowLeft01Icon, Home01Icon, RefreshIcon } from '@hugeicons/core-free-icons';
@@ -248,6 +259,10 @@ export interface AuthSplitLayoutProps {
    *    complètement (pas d'empty state, pas de fond navy vide).
    *    C'est volontaire : l'utilisateur ne doit pas se demander
    *    pourquoi un panneau vide est affiché.
+   *
+   * ⚠️ **Mode succès** — `useAuthSplitLayoutSuccessMode()` masque aussi
+   *    le carousel et le logo pour recentrer la confirmation, sans
+   *    masquer les contrôles de langue et de thème.
    */
   showCarousel?: boolean;
 
@@ -255,6 +270,25 @@ export interface AuthSplitLayoutProps {
    * Classe CSS additionnelle sur le wrapper racine.
    */
   className?: string;
+}
+
+const AuthSplitLayoutSuccessModeContext = createContext<((enabled: boolean) => void) | null>(null);
+
+/**
+ * Active ou désactive la présentation épurée du shell d'authentification
+ * pendant une confirmation de connexion réussie.
+ *
+ * @returns Le setter du mode succès du `<AuthSplitLayout>` parent.
+ * @throws Si le flow n'est pas rendu dans un `<AuthSplitLayout>`.
+ */
+export function useAuthSplitLayoutSuccessMode(): (enabled: boolean) => void {
+  const setSuccessMode = useContext(AuthSplitLayoutSuccessModeContext);
+
+  if (!setSuccessMode) {
+    throw new Error('useAuthSplitLayoutSuccessMode must be used within AuthSplitLayout.');
+  }
+
+  return setSuccessMode;
 }
 
 /**
@@ -431,10 +465,12 @@ export function AuthSplitLayout({
   const unavailableT = useTranslations('common.backendUnavailable');
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [exitHref, setExitHref] = useState<string | null>(null);
+  const [isSuccessMode, setIsSuccessMode] = useState(false);
   const [isRetryingLookup, startRetryTransition] = useTransition();
   const portalSlug = organizationSlug ?? organization?.slug;
   const scopedBackendUnavailable = Boolean(organizationSlug && backendUnavailable);
-  const hasCarousel = showCarousel && !scopedBackendUnavailable;
+  const hasCarousel = showCarousel && !scopedBackendUnavailable && !isSuccessMode;
+  const showVisibleLogo = showLogo && !isSuccessMode;
   const isReverse = orientation === 'reverse';
   const resolvedBackHref =
     backHref && portalSlug ? preserveOrganizationPortalHref(backHref, portalSlug) : backHref;
@@ -533,9 +569,13 @@ export function AuthSplitLayout({
           )}
         >
           {/* ── Top bar : logo + locale + theme ──────────────────── */}
-          {(showLogo || showLocale || showTheme) && (
+          {(showVisibleLogo || showLocale || showTheme) && (
             <div className="flex items-center justify-between gap-2">
-              {showLogo ? <SiteLogo variant="default" size="lg" href="/" /> : <span aria-hidden />}
+              {showVisibleLogo ? (
+                <SiteLogo variant="default" size="lg" href="/" />
+              ) : (
+                <span aria-hidden />
+              )}
               <div className="flex items-center gap-1">
                 {showTheme && <ThemeToggle variant="dropdown" size="sm" />}
                 {showLocale && (
@@ -546,7 +586,7 @@ export function AuthSplitLayout({
           )}
 
           {/* ── Back button (optionnel) ──────────────────────────── */}
-          {resolvedBackHref && (
+          {resolvedBackHref && !isSuccessMode && (
             <Link
               href={resolvedBackHref}
               className="text-muted-foreground hover:text-foreground mt-6 inline-flex w-fit items-center gap-1.5 text-xs font-medium transition-colors"
@@ -597,8 +637,10 @@ export function AuthSplitLayout({
                 </div>
               ) : (
                 <>
-                  {children}
-                  {organization ? (
+                  <AuthSplitLayoutSuccessModeContext.Provider value={setIsSuccessMode}>
+                    {children}
+                  </AuthSplitLayoutSuccessModeContext.Provider>
+                  {!isSuccessMode && organization ? (
                     <OrganizationAuthMobileSummary organization={organization} />
                   ) : null}
                 </>
