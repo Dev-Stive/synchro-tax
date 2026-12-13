@@ -17,6 +17,9 @@ import { randomUUID } from 'node:crypto';
 import { RedisService } from '../../common/redis/redis.service';
 
 const WATCH_TTL_SECONDS = 10 * 60;
+// Link-watch is an optional cross-device UX feature. It must never keep an
+// OTP request open while Redis is reconnecting or unavailable.
+const WATCH_WRITE_TIMEOUT_MS = 500;
 const WATCH_KEY_PREFIX = 'auth:link-watch:';
 const VERIFIED_KEY_PREFIX = 'auth:link-verified:';
 
@@ -40,19 +43,42 @@ export class AuthLinkWatchService {
         : [challengeIds]
       : [];
     if (ids.length > 0) {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
-        await this.redis
+        const write = this.redis
           .getClient()
           .set(
             `${WATCH_KEY_PREFIX}${watchId}`,
             JSON.stringify(ids),
             'EX',
             WATCH_TTL_SECONDS,
+          )
+          .then(
+            () => true,
+            (error: unknown) => {
+              this.logger.error(
+                `Unable to register link watcher (error=${error instanceof Error ? error.message : 'UnknownError'})`,
+              );
+              return false;
+            },
           );
+        const completed = await Promise.race([
+          write,
+          new Promise<false>((resolve) => {
+            timeout = setTimeout(() => resolve(false), WATCH_WRITE_TIMEOUT_MS);
+          }),
+        ]);
+        if (!completed) {
+          this.logger.warn(
+            `Link watcher registration timed out after ${WATCH_WRITE_TIMEOUT_MS}ms; continuing without cross-device link tracking`,
+          );
+        }
       } catch (error) {
         this.logger.error(
           `Unable to register link watcher (error=${error instanceof Error ? error.message : 'UnknownError'})`,
         );
+      } finally {
+        if (timeout) clearTimeout(timeout);
       }
     }
     return watchId;

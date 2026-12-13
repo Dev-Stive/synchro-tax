@@ -99,6 +99,7 @@ import { Module } from '@nestjs/common';
 
 import { CommonModule } from '../../common/common.module.js';
 import { DatabaseModule } from '../../database/database.module.js';
+import { PasswordResetRequestRateLimiter } from '../../auth/password-reset-request-rate-limiter.service.js';
 import { AccountingModule } from '../accounting/accounting.module.js';
 import { OrganizationsModule } from '../organizations/organizations.module.js';
 import { AccessControlModule } from '../access/access-control.module.js';
@@ -264,6 +265,7 @@ import { JoinOrganizationUseCase } from './use-cases/join-organization.use-case.
     AuthSmsService,
     AuthVerificationLinkTokenService,
     AuthLinkWatchService,
+    PasswordResetRequestRateLimiter,
 
     // ══════════════════════════════════════════════════════════════════
     // OAUTH PROVIDERS ADAPTERS (3)
@@ -309,11 +311,12 @@ import { JoinOrganizationUseCase } from './use-cases/join-organization.use-case.
   ],
   exports: [
     // ══════════════════════════════════════════════════════════════════
-    // EXPORTS (3) — consommés par d'autres modules
+    // EXPORTS — consommés par d'autres modules
     // ══════════════════════════════════════════════════════════════════
     //
     // `UsersService`     → organizations (invitations), platform/*
     // `UsersRepository`  → organizations (findByIdSystem, findById)
+    // `PasswordResetUseCase` → invitations sécurisées du module éditeurs
     // `SessionsService`  → futurs use-cases cross-feature (login par
     //                      un autre module, révocations sectorielles)
     //
@@ -326,6 +329,8 @@ import { JoinOrganizationUseCase } from './use-cases/join-organization.use-case.
     UsersService,
     UsersRepository,
     SessionsService,
+    PasswordResetUseCase,
+    AuthEmailService,
   ],
 })
 export class AuthModule {}

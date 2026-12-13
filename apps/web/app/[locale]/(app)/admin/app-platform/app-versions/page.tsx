@@ -1,33 +1,85 @@
-/**
- * Rôle : Page liste de `app_versions`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/app-platform/app-versions/columns.tsx
- *   - apps/web/features/app-platform/app-versions/api.ts
- *
- * Ressources DB touchées : app_versions
- *
- * À implémenter :
- *   - export default async function AppVersionsListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0020_app_platform
- */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
-export default async function ListPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
-}) {
-  await searchParams;
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { Link } from '@/i18n/navigation';
+import { adminPaths } from '@/lib/constants/routes';
+import { appVersionsApi } from '@/features/app-platform/app-versions/api';
+import { AppPlatformStatus, formatAppPlatformDate } from '@/features/app-platform/admin-components';
+
+export default function AppVersionsPage() {
+  const query = useQuery({
+    queryKey: ['platform', 'app-platform', 'app-versions'],
+    queryFn: () => appVersionsApi.list(),
+  });
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">app-versions</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
-    </main>
+    <PageContainer size="wide">
+      <PageHeader
+        eyebrow="App Platform"
+        title="Versions des applications"
+        description="Versions déclarées par les éditeurs et état de publication."
+      />
+      {query.isPending ? (
+        <p className="text-muted-foreground rounded-xl border p-6 text-sm">Chargement…</p>
+      ) : query.isError ? (
+        <section className="border-destructive/30 rounded-xl border p-6" role="alert">
+          <p>{message(query.error)}</p>
+          <button className="mt-3 underline" onClick={() => void query.refetch()} type="button">
+            Réessayer
+          </button>
+        </section>
+      ) : query.data.length === 0 ? (
+        <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-sm">
+          Aucune version enregistrée.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="p-3">Application</th>
+                <th className="p-3">Version</th>
+                <th className="p-3">État</th>
+                <th className="p-3">Portées</th>
+                <th className="p-3">Publiée le</th>
+              </tr>
+            </thead>
+            <tbody>
+              {query.data.map((row) => (
+                <tr className="border-t" key={row.id}>
+                  <td className="p-3">
+                    <Link
+                      className="text-primary underline"
+                      href={adminPaths.appPlatformDetail(row.app_id)}
+                    >
+                      {row.app_name} ({row.app_code})
+                    </Link>
+                  </td>
+                  <td className="p-3">
+                    <Link
+                      className="text-primary font-medium underline"
+                      href={adminPaths.appPlatformVersionDetail(row.id)}
+                    >
+                      {row.version}
+                    </Link>
+                  </td>
+                  <td className="p-3">
+                    <AppPlatformStatus status={row.status} />
+                  </td>
+                  <td className="max-w-md p-3 text-xs">
+                    {row.requested_scopes.length ? row.requested_scopes.join(', ') : 'Aucune'}
+                  </td>
+                  <td className="p-3">{formatAppPlatformDate(row.published_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PageContainer>
   );
+}
+function message(error: unknown) {
+  return error instanceof Error ? error.message : 'Impossible de charger les versions.';
 }

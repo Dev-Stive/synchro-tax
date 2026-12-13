@@ -169,6 +169,7 @@ export class MyOrganizationsService {
   private toItem(row: MyOrganizationRow): MyOrganizationItemDto {
     return {
       id: row.id,
+      organizationKind: row.organizationKind,
       slug: row.slug,
       displayName: row.displayName,
       logoUrl: row.logoUrl,

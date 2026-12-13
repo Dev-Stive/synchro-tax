@@ -12,36 +12,22 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
+import type {
+  InvitationsPublicControllerAcceptResponse,
+  InvitationsPublicControllerPreviewResponse,
+} from '@workspace/contracts';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { organizationPath } from '@/lib/utils/organization-path';
-
-interface Preview {
-  /** Identifiant de l'organisation invitante. */
-  organizationId: string;
-  /** Slug public de l'organisation, absent si aucun portail n'est publié. */
-  organizationSlug: string | null;
-  /** Nom affiché de l'organisation invitante. */
-  organizationName: string;
-  /** URL publique du logo de l'organisation, si disponible. */
-  organizationLogoUrl: string | null;
-  /** Type d'accès proposé par l'invitation. */
-  kind: 'staff' | 'customer' | 'supplier';
-  /** Rôle d'équipe proposé pour une invitation de type staff. */
-  roleCode: string | null;
-  /** Date d'expiration de l'invitation. */
-  expiresAt: string;
-}
+import { http } from '@/lib/api/client';
+import { getErrorMessage, toApiError } from '@/lib/api/errors';
 
 /** Paramètres de la route d'acceptation d'invitation. */
 interface Props {
   /** Locale et jeton reçus depuis le segment de route. */
-  params: { locale: string; token: string };
+  params: Promise<{ locale: string; token: string }>;
 }
-
-/** URL de base du backend, surchargeable par l'environnement de déploiement. */
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 /**
  * Présente une invitation et permet à son destinataire de l'accepter.
@@ -50,49 +36,46 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
  * @returns Le statut, le contexte de l'invitation et son action d'acceptation.
  */
 export default function InvitationAcceptPage({ params }: Props) {
+  const { locale, token } = use(params);
   const router = useRouter();
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreview] = useState<InvitationsPublicControllerPreviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [accepting, setAccepting] = useState(false);
 
   useEffect(() => {
     (async () => {
-      const res = await fetch(`${API_URL}/v1/invitations/${params.token}/preview`);
-      if (!res.ok) {
-        setError('Invitation introuvable ou expirée');
-        return;
+      try {
+        const result = await http.get<InvitationsPublicControllerPreviewResponse>(
+          `/v1/invitations/${encodeURIComponent(token)}/preview`,
+        );
+        setPreview(result);
+      } catch (err) {
+        setError(getErrorMessage(toApiError(err)));
       }
-      setPreview(await res.json());
     })();
-  }, [params.token]);
+  }, [token]);
 
   async function accept() {
     setAccepting(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/v1/invitations/${params.token}/accept`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (res.status === 401) {
-        router.push(`/${params.locale}/login?next=/invitations/${params.token}`);
-        return;
-      }
-      if (!res.ok) throw new Error(`accept: ${res.status}`);
-      const body = (await res.json()) as {
-        kind: 'staff' | 'customer' | 'supplier';
-        organizationSlug: string | null;
-        organizationId: string;
-      };
+      const body = await http.post<InvitationsPublicControllerAcceptResponse>(
+        `/v1/invitations/${encodeURIComponent(token)}/accept`,
+      );
       router.push(
-        `/${params.locale}${organizationPath({
+        `/${locale}${organizationPath({
           id: body.organizationId,
           kind: body.kind,
           slug: body.organizationSlug,
         })}`,
       );
     } catch (err) {
-      setError((err as Error).message);
+      const apiError = toApiError(err);
+      if (apiError.status === 401) {
+        router.push(`/${locale}/login?next=${encodeURIComponent(`/invitations/${token}`)}`);
+        return;
+      }
+      setError(getErrorMessage(apiError));
     } finally {
       setAccepting(false);
     }
@@ -100,12 +83,13 @@ export default function InvitationAcceptPage({ params }: Props) {
 
   if (!preview && !error) return <p className="p-10">Chargement…</p>;
   if (error) return <p className="text-error p-10">{error}</p>;
+  if (!preview) return <p className="p-10">Invitation introuvable.</p>;
 
   return (
     <div className="container mx-auto max-w-md px-4 py-16 text-center">
-      {preview!.organizationLogoUrl && (
+      {preview.organizationLogoUrl && (
         <Image
-          src={preview!.organizationLogoUrl}
+          src={preview.organizationLogoUrl}
           alt=""
           width={64}
           height={64}
@@ -114,11 +98,11 @@ export default function InvitationAcceptPage({ params }: Props) {
           unoptimized
         />
       )}
-      <h1 className="text-2xl font-bold">{preview!.organizationName}</h1>
+      <h1 className="text-2xl font-bold">{preview.organizationName}</h1>
       <p className="text-muted-foreground mt-2">
-        {preview!.kind === 'staff'
-          ? `Vous êtes invité comme ${preview!.roleCode ?? 'membre'}`
-          : preview!.kind === 'customer'
+        {preview.kind === 'staff'
+          ? `Vous êtes invité comme ${preview.roleCode ?? 'membre'}`
+          : preview.kind === 'customer'
             ? 'Vous êtes invité comme client'
             : 'Vous êtes invité comme fournisseur'}
       </p>

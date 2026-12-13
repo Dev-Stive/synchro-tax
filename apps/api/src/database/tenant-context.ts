@@ -156,9 +156,8 @@ function toDbException(
     );
     throw new ServiceUnavailableException({
       type: 'https://guc.cm/errors/service-unavailable',
-      title: 'Base de données indisponible',
+      title: 'Connexion à la base de données indisponible',
       status: 503,
-      detail: 'Le service est momentanément indisponible. Réessayez plus tard.',
       code: 'db.unavailable',
     });
   }
@@ -352,6 +351,18 @@ export class TenantContextRunner {
       throw toDbException(err, 'connect', 'system');
     }
 
+    // A checked-out pg Client emits `error` directly when its socket resets.
+    // The Pool's own error listener only covers idle clients, so a reset on
+    // this system connection would otherwise become an unhandled EventEmitter
+    // error and terminate the Nest process. Keep the listener until release;
+    // the failed query still rejects and is mapped to a 503 below.
+    const onClientError = (err: Error) => {
+      logger.warn(
+        `PG system client error (query will reject with same cause): ${sanitizeDbMessage(err.message)}`,
+      );
+    };
+    client.on('error', onClientError);
+
     // 2. Transaction + closure
     try {
       await client.query('BEGIN');
@@ -378,6 +389,7 @@ export class TenantContextRunner {
 
       throw toDbException(err, 'query', 'system');
     } finally {
+      client.off('error', onClientError);
       client.release();
     }
   }

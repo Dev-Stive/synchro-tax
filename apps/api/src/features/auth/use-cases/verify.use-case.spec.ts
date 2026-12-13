@@ -59,6 +59,7 @@ describe('VerifyUseCase', () => {
     generate: ReturnType<typeof vi.fn>;
     verify: ReturnType<typeof vi.fn>;
   };
+  let resetToken: { generate: ReturnType<typeof vi.fn> };
   let linkWatch: { markVerified: ReturnType<typeof vi.fn> };
 
   let useCase: VerifyUseCase;
@@ -97,12 +98,19 @@ describe('VerifyUseCase', () => {
         challengeId: 'challenge-uuid',
       })),
     };
+    resetToken = {
+      generate: vi.fn(() => ({
+        token: 'password-setup-token',
+        expiresAt: '2026-12-11T10:00:00.000Z',
+      })),
+    };
     linkWatch = { markVerified: vi.fn().mockResolvedValue(undefined) };
     useCase = new VerifyUseCase(
       users as never,
       challenges as never,
       welcomeEmails as never,
       verificationLinks as never,
+      resetToken as never,
       linkWatch as never,
     );
   });
@@ -131,6 +139,42 @@ describe('VerifyUseCase', () => {
 
     expect(result.verified).toBe(true);
     expect(linkWatch.markVerified).toHaveBeenCalledWith('challenge-uuid');
+  });
+
+  it('lien signup partenaire → vérifie le compte et émet un jeton de premier mot de passe', async () => {
+    challenges.findByIdForPurpose.mockResolvedValue({
+      id: 'challenge-uuid',
+      channel: 'email',
+      target: 'amina@example.cm',
+      purpose: 'signup',
+      nextAction: 'password-reset',
+    });
+    challenges.consumeIfActive.mockResolvedValue(true);
+    users.findById.mockResolvedValue(
+      makeUserRow({ passwordHash: null, status: 'pending_verification' }),
+    );
+
+    const result = await useCase.executeLink(makeCtx(), 'signup-link-token');
+
+    expect(result.passwordSetup).toEqual({
+      resetToken: 'password-setup-token',
+      expiresAt: '2026-12-11T10:00:00.000Z',
+      email: 'amina@example.cm',
+    });
+    expect(resetToken.generate).toHaveBeenCalledWith(
+      'user-uuid',
+      'challenge-uuid',
+    );
+    expect(users.markContactVerified).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-uuid' }),
+      'user-uuid',
+      'email',
+    );
+    expect(users.changeStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-uuid' }),
+      'user-uuid',
+      'active',
+    );
   });
 
   it('lien signup vérifié → met le courriel de bienvenue en file sans attendre le fournisseur', async () => {

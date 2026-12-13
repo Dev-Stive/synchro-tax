@@ -515,7 +515,11 @@ export function LoginFlow({
         const messageKey = getHttpErrorMessageKey(apiErr);
         setError(
           apiErrorsT(
-            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+            messageKey === 'databaseUnavailable'
+              ? 'databaseUnavailable'
+              : messageKey === 'serviceUnavailable'
+                ? 'serviceUnavailable'
+                : 'unexpectedError',
           ),
         );
       } else if (apiErr.status === 400) {

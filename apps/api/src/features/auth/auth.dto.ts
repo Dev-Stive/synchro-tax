@@ -718,9 +718,10 @@ export type VerifyResendBody = z.infer<typeof VerifyResendSchema>;
 /**
  * Corps de `POST /v1/auth/password-reset/request`.
  *
- * **Anti-énumération** : la réponse est TOUJOURS `200 { ok: true }`,
- * que le compte existe ou non. Le serveur met en file un code si le
- * compte existe, ne fait rien sinon — sans le révéler au client.
+ * **Anti-énumération** : dans la limite autorisée, la réponse est
+ * `200 { ok: true }` que le compte existe ou non. Le serveur met en file
+ * un code si le compte existe, ne fait rien sinon — sans le révéler au client.
+ * Un rate-limit répond `429` après cinq demandes par contact en dix minutes.
  */
 export const PasswordResetRequestSchema = z
   .object({
@@ -2445,6 +2446,25 @@ export class RegisterResponse {
 /**
  * Réponse de `POST /v1/auth/verify` — succès (200).
  */
+export class PasswordSetupTokenResponse {
+  @ApiProperty({
+    description: 'Jeton signé à utiliser pour définir le premier mot de passe.',
+  })
+  resetToken!: string;
+
+  @ApiProperty({
+    description: 'Date d’expiration du jeton.',
+    format: 'date-time',
+  })
+  expiresAt!: string;
+
+  @ApiProperty({
+    description: 'Adresse e-mail à préremplir sur la page de connexion.',
+    format: 'email',
+  })
+  email!: string;
+}
+
 export class VerifyResponse {
   /**
    * Vrai si la vérification a réussi.
@@ -2485,6 +2505,14 @@ export class VerifyResponse {
     example: 'email',
   })
   channel!: 'email' | 'phone';
+
+  @ApiProperty({
+    description:
+      'Présent pour un lien signup prévu pour la définition du premier mot de passe.',
+    required: false,
+    type: () => PasswordSetupTokenResponse,
+  })
+  passwordSetup?: PasswordSetupTokenResponse;
 }
 
 /**

@@ -26,6 +26,7 @@ import type {
 
 export interface MyOrganizationRow {
   id: string;
+  organizationKind: 'individual' | 'legal_entity';
   slug: string | null;
   displayName: string;
   logoUrl: string | null;
@@ -219,6 +220,7 @@ export class MyOrganizationsRepository extends SqlRepository {
           WHERE o.closed_at IS NULL
        )
        SELECT o.id,
+              o.kind::text                         AS "organizationKind",
               o.slug,
               COALESCE(o.trade_name, o.legal_name) AS "displayName",
               o.logo_url                            AS "logoUrl",
@@ -243,6 +245,7 @@ export class MyOrganizationsRepository extends SqlRepository {
        UNION ALL
 
        SELECT o.id,
+              o.kind::text                         AS "organizationKind",
               o.slug,
               COALESCE(o.trade_name, o.legal_name) AS "displayName",
               o.logo_url                            AS "logoUrl",

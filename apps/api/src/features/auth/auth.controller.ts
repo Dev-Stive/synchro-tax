@@ -199,6 +199,7 @@ import { LoginByOrgUseCase } from './use-cases/login-by-org.use-case';
 import { RegisterForOrgUseCase } from './use-cases/register-for-org.use-case';
 import { MfaChallengeUseCase } from './use-cases/mfa-challenge.use-case';
 import { PasswordResetUseCase } from './use-cases/password-reset.use-case';
+import { PasswordResetRequestRateLimiter } from '../../auth/password-reset-request-rate-limiter.service';
 import { RegisterUseCase } from './use-cases/register.use-case';
 import { VerifyUseCase } from './use-cases/verify.use-case';
 import { RefreshSessionUseCase } from './use-cases/refresh-session.use-case';
@@ -252,6 +253,7 @@ export class AuthController {
     private readonly verifyContactChange: VerifyContactChangeUseCase,
     private readonly cancelContactChange: CancelContactChangeUseCase,
     private readonly linkWatch: AuthLinkWatchService,
+    private readonly passwordResetRateLimiter: PasswordResetRequestRateLimiter,
   ) {
     this.cookieName = config.get('session.cookieName', { infer: true });
     this.cookieSecure = config.get('session.cookieSecure', { infer: true });
@@ -793,8 +795,9 @@ export class AuthController {
   /**
    * Demande de reset — met en file un code à 6 chiffres si le compte existe.
    *
-   * **Anti-énumération stricte** : retourne TOUJOURS `{ ok: true }` (200),
-   * que le compte existe ou non.
+   * **Anti-énumération stricte** : retourne la même réponse `{ ok: true }`
+   * (200) pour les contacts inconnus et éligibles. Après cinq demandes
+   * par contact en dix minutes, le rate-limit répond 429 pendant dix minutes.
    */
   @Public()
   @Post('password-reset/request')
@@ -819,11 +822,17 @@ export class AuthController {
     description:
       'Le compte e-mail ne prend pas en charge la connexion par mot de passe (`auth.password_login_unavailable`).',
   })
+  @ApiResponse({
+    status: 429,
+    description:
+      'Cinq demandes de code atteintes ; réessayez après le délai indiqué.',
+  })
   async passwordResetRequestEndpoint(
     @Body(new ZodValidationPipe(PasswordResetRequestSchema))
     body: PasswordResetRequestBody,
   ): Promise<PasswordResetRequestResponse> {
     const ctx: TenantContext = { userId: null, organizationIds: [] };
+    await this.passwordResetRateLimiter.assertAllowed(body);
     return this.passwordReset.executeRequest(ctx, {
       email: body.email,
       phoneE164: body.phoneE164,
@@ -865,7 +874,8 @@ export class AuthController {
    *
    * **Anti-énumération STRICTE** — retourne TOUJOURS
    * `{ ok: true, challengeExpiresAt, resendAvailableAt }` (200), que le compte existe ou
-   * non ET qu'un challenge actif existe ou non. Cohérent avec
+   * non ET qu'un challenge actif existe ou non. Après cinq demandes par
+   * contact en dix minutes, répond 429 pendant dix minutes. Cohérent avec
    * `POST /password-reset/request` (même philosophie).
    *
    * ⚠️ **Le client NE DOIT PAS afficher « Code envoyé »** —
@@ -906,11 +916,17 @@ export class AuthController {
     status: 400,
     description: 'XOR `email` / `phoneE164` non respecté (validation Zod).',
   })
+  @ApiResponse({
+    status: 429,
+    description:
+      'Cinq demandes de code atteintes ; réessayez après le délai indiqué.',
+  })
   async passwordResetResendEndpoint(
     @Body(new ZodValidationPipe(PasswordResetResendSchema))
     body: PasswordResetResendBody,
   ): Promise<PasswordResetResendResponse> {
     const ctx: TenantContext = { userId: null, organizationIds: [] };
+    await this.passwordResetRateLimiter.assertAllowed(body);
     return this.passwordReset.executeResend(ctx, body);
   }
 

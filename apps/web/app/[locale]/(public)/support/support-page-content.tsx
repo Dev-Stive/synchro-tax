@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
@@ -115,7 +115,6 @@ export default function SupportPageContent() {
   const [category, setCategory] = useState<CategoryId>('all');
   const [fileName, setFileName] = useState('');
   const [fileError, setFileError] = useState('');
-  const [demoMessage, setDemoMessage] = useState('');
   const [appointmentMessage, setAppointmentMessage] = useState('');
 
   const visibleFaqs = useMemo(() => {
@@ -149,13 +148,6 @@ export default function SupportPageContent() {
     }
 
     setFileName(file.name);
-  }
-
-  function submitDemoRequest(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setDemoMessage(
-      'Mode démonstration : votre demande n’a pas été envoyée. Le formulaire sera connecté au service d’assistance officiel.',
-    );
   }
 
   function runQuickSearch(value: string) {
@@ -363,211 +355,219 @@ export default function SupportPageContent() {
               </p>
             </div>
 
+            <div className="text-muted-foreground mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+              <p>
+                La création de ticket en ligne n’est pas encore reliée à une route utilisateur. Le
+                formulaire est désactivé et ne transmettra aucune donnée.
+              </p>
+              <a
+                className="text-primary mt-2 inline-flex items-center gap-2 font-semibold hover:underline"
+                href="mailto:support@guc.cm"
+              >
+                Contacter le support par e-mail <ArrowRight className="size-4" aria-hidden="true" />
+              </a>
+            </div>
             <div className="grid items-start gap-8 lg:grid-cols-12">
               {/* Formulaire */}
-              <form
-                onSubmit={submitDemoRequest}
-                onChange={() => setDemoMessage('')}
-                className="border-border bg-card space-y-4 rounded-3xl border p-6 shadow-sm lg:col-span-7"
-              >
-                <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b pb-4">
-                  <div className="flex items-center gap-3">
-                    <span className="bg-secondary text-secondary-foreground shadow-2xs flex size-10 items-center justify-center rounded-xl">
-                      <MessageSquareText className="size-5" aria-hidden="true" />
+              <form className="border-border bg-card space-y-4 rounded-3xl border p-6 shadow-sm lg:col-span-7">
+                <fieldset disabled className="contents">
+                  <div className="border-border flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+                    <div className="flex items-center gap-3">
+                      <span className="bg-secondary text-secondary-foreground shadow-2xs flex size-10 items-center justify-center rounded-xl">
+                        <MessageSquareText className="size-5" aria-hidden="true" />
+                      </span>
+                      <h3 className="text-foreground text-sm font-bold">Formulaire d’assistance</h3>
+                    </div>
+                    <span className="bg-secondary text-secondary-foreground rounded-md px-2.5 py-1 text-[10px] font-semibold">
+                      Assistance GUC
                     </span>
-                    <h3 className="text-foreground text-sm font-bold">Formulaire d’assistance</h3>
                   </div>
-                  <span className="bg-secondary text-secondary-foreground rounded-md px-2.5 py-1 text-[10px] font-semibold">
-                    Assistance GUC
-                  </span>
-                </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="support-name" className="text-foreground text-xs font-semibold">
-                      Nom complet *
-                    </label>
-                    <input
-                      id="support-name"
-                      name="name"
-                      autoComplete="name"
-                      required
-                      maxLength={120}
-                      placeholder="Ex. Jean-Paul Mbarga"
-                      className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm outline-none transition focus:ring-2"
-                    />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="support-name"
+                        className="text-foreground text-xs font-semibold"
+                      >
+                        Nom complet *
+                      </label>
+                      <input
+                        id="support-name"
+                        name="name"
+                        autoComplete="name"
+                        required
+                        maxLength={120}
+                        placeholder="Ex. Jean-Paul Mbarga"
+                        className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm outline-none transition focus:ring-2"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="support-email"
+                        className="text-foreground text-xs font-semibold"
+                      >
+                        Adresse e-mail *
+                      </label>
+                      <input
+                        id="support-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        maxLength={254}
+                        placeholder="direction@entreprise.cm"
+                        className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm outline-none transition focus:ring-2"
+                      />
+                    </div>
                   </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="support-niu"
+                        className="text-foreground text-xs font-semibold"
+                      >
+                        NIU de l’entreprise *
+                      </label>
+                      <input
+                        id="support-niu"
+                        name="niu"
+                        required
+                        minLength={13}
+                        maxLength={15}
+                        pattern="[A-Za-z0-9]{13,15}"
+                        title="Saisissez un NIU de 13 à 15 caractères alphanumériques."
+                        placeholder="M012345678901A"
+                        className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm uppercase outline-none transition focus:ring-2"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="support-regime"
+                        className="text-foreground text-xs font-semibold"
+                      >
+                        Régime / statut fiscal *
+                      </label>
+                      <select
+                        id="support-regime"
+                        name="regime"
+                        required
+                        defaultValue=""
+                        className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm outline-none transition focus:ring-2"
+                      >
+                        <option value="" disabled>
+                          Choisir une option
+                        </option>
+                        <option value="dge">Direction des Grandes Entreprises (DGE)</option>
+                        <option value="cime">
+                          Centre des Impôts des Moyennes Entreprises (CIME)
+                        </option>
+                        <option value="cdi">Centre Déconcentré des Impôts (CDI)</option>
+                        <option value="onecca">Mandataire / Expert-comptable</option>
+                        <option value="other">Autre situation</option>
+                      </select>
+                    </div>
+                  </div>
+
                   <div>
                     <label
-                      htmlFor="support-email"
+                      htmlFor="support-subject"
                       className="text-foreground text-xs font-semibold"
                     >
-                      Adresse e-mail *
-                    </label>
-                    <input
-                      id="support-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      maxLength={254}
-                      placeholder="direction@entreprise.cm"
-                      className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm outline-none transition focus:ring-2"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="support-niu" className="text-foreground text-xs font-semibold">
-                      NIU de l’entreprise *
-                    </label>
-                    <input
-                      id="support-niu"
-                      name="niu"
-                      required
-                      minLength={13}
-                      maxLength={15}
-                      pattern="[A-Za-z0-9]{13,15}"
-                      title="Saisissez un NIU de 13 à 15 caractères alphanumériques."
-                      placeholder="M012345678901A"
-                      className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm uppercase outline-none transition focus:ring-2"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="support-regime"
-                      className="text-foreground text-xs font-semibold"
-                    >
-                      Régime / statut fiscal *
+                      Objet de la demande *
                     </label>
                     <select
-                      id="support-regime"
-                      name="regime"
+                      id="support-subject"
+                      name="subject"
                       required
                       defaultValue=""
                       className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm outline-none transition focus:ring-2"
                     >
                       <option value="" disabled>
-                        Choisir une option
+                        Choisir un sujet
                       </option>
-                      <option value="dge">Direction des Grandes Entreprises (DGE)</option>
-                      <option value="cime">
-                        Centre des Impôts des Moyennes Entreprises (CIME)
-                      </option>
-                      <option value="cdi">Centre Déconcentré des Impôts (CDI)</option>
-                      <option value="onecca">Mandataire / Expert-comptable</option>
-                      <option value="other">Autre situation</option>
+                      <option value="declarations">Déclaration (DSF, TVA, acomptes)</option>
+                      <option value="payment">Télépaiement ou quittance</option>
+                      <option value="sif">Facturation électronique SIF</option>
+                      <option value="marketplace">Marketplace et logiciels SaaS</option>
+                      <option value="anr">Attestation ANR ou quitus</option>
+                      <option value="other">Autre demande</option>
                     </select>
                   </div>
-                </div>
 
-                <div>
-                  <label
-                    htmlFor="support-subject"
-                    className="text-foreground text-xs font-semibold"
-                  >
-                    Objet de la demande *
-                  </label>
-                  <select
-                    id="support-subject"
-                    name="subject"
-                    required
-                    defaultValue=""
-                    className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 min-h-10 w-full rounded-xl border px-3 text-sm outline-none transition focus:ring-2"
-                  >
-                    <option value="" disabled>
-                      Choisir un sujet
-                    </option>
-                    <option value="declarations">Déclaration (DSF, TVA, acomptes)</option>
-                    <option value="payment">Télépaiement ou quittance</option>
-                    <option value="sif">Facturation électronique SIF</option>
-                    <option value="marketplace">Marketplace et logiciels SaaS</option>
-                    <option value="anr">Attestation ANR ou quitus</option>
-                    <option value="other">Autre demande</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="support-details"
-                    className="text-foreground text-xs font-semibold"
-                  >
-                    Détails de votre demande *
-                  </label>
-                  <textarea
-                    id="support-details"
-                    name="details"
-                    required
-                    minLength={10}
-                    maxLength={3000}
-                    rows={4}
-                    placeholder="Décrivez votre besoin sans inclure de mot de passe, code OTP ou donnée bancaire confidentielle."
-                    className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 w-full resize-y rounded-xl border px-3 py-2.5 text-sm leading-relaxed outline-none transition focus:ring-2"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="support-file" className="text-foreground text-xs font-semibold">
-                    Pièce jointe (facultative, 10 Mo max.)
-                  </label>
-                  <label
-                    htmlFor="support-file"
-                    className="border-border bg-muted/30 hover:bg-muted/50 mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-5 text-center transition"
-                  >
-                    <CloudUpload className="text-muted-foreground size-6" aria-hidden="true" />
-                    <span className="text-foreground mt-2 text-xs font-semibold">
-                      Cliquez pour choisir un fichier
-                    </span>
-                    <span className="text-muted-foreground mt-0.5 text-[10px]">
-                      PDF, PNG, JPG ou XML · 10 Mo max.
-                    </span>
-                    {fileName && (
-                      <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                        <Check className="size-3.5" aria-hidden="true" />
-                        {fileName}
-                      </span>
-                    )}
-                  </label>
-                  <input
-                    id="support-file"
-                    name="attachment"
-                    type="file"
-                    accept=".pdf,.png,.jpg,.jpeg,.xml,application/pdf,image/png,image/jpeg,text/xml,application/xml"
-                    onChange={chooseFile}
-                    className="sr-only"
-                  />
-                  {fileError && (
-                    <p role="alert" className="text-destructive mt-1.5 text-xs font-medium">
-                      {fileError}
-                    </p>
-                  )}
-                </div>
-
-                <div className="border-border flex flex-col items-start justify-between gap-3 border-t pt-4 sm:flex-row sm:items-center">
-                  <p className="text-muted-foreground flex items-start gap-2 text-[10px] leading-4">
-                    <ShieldCheck
-                      className="text-primary mt-0.5 size-4 shrink-0"
-                      aria-hidden="true"
+                  <div>
+                    <label
+                      htmlFor="support-details"
+                      className="text-foreground text-xs font-semibold"
+                    >
+                      Détails de votre demande *
+                    </label>
+                    <textarea
+                      id="support-details"
+                      name="details"
+                      required
+                      minLength={10}
+                      maxLength={3000}
+                      rows={4}
+                      placeholder="Décrivez votre besoin sans inclure de mot de passe, code OTP ou donnée bancaire confidentielle."
+                      className="border-border bg-background text-foreground focus:border-primary focus:ring-primary/20 mt-1.5 w-full resize-y rounded-xl border px-3 py-2.5 text-sm leading-relaxed outline-none transition focus:ring-2"
                     />
-                    Vos données sont traitées dans le respect du cadre de confiance national.
-                  </p>
-                  <button
-                    type="submit"
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-xs font-semibold shadow-sm transition-all sm:w-auto"
-                  >
-                    Envoyer ma demande <Send className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-                {demoMessage && (
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    className="border-border bg-muted/60 text-foreground rounded-xl border p-3.5 text-xs leading-relaxed"
-                  >
-                    {demoMessage}
-                  </p>
-                )}
+                  </div>
+
+                  <div>
+                    <label htmlFor="support-file" className="text-foreground text-xs font-semibold">
+                      Pièce jointe (facultative, 10 Mo max.)
+                    </label>
+                    <label
+                      htmlFor="support-file"
+                      className="border-border bg-muted/30 hover:bg-muted/50 mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-5 text-center transition"
+                    >
+                      <CloudUpload className="text-muted-foreground size-6" aria-hidden="true" />
+                      <span className="text-foreground mt-2 text-xs font-semibold">
+                        Cliquez pour choisir un fichier
+                      </span>
+                      <span className="text-muted-foreground mt-0.5 text-[10px]">
+                        PDF, PNG, JPG ou XML · 10 Mo max.
+                      </span>
+                      {fileName && (
+                        <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          <Check className="size-3.5" aria-hidden="true" />
+                          {fileName}
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      id="support-file"
+                      name="attachment"
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.xml,application/pdf,image/png,image/jpeg,text/xml,application/xml"
+                      onChange={chooseFile}
+                      className="sr-only"
+                    />
+                    {fileError && (
+                      <p role="alert" className="text-destructive mt-1.5 text-xs font-medium">
+                        {fileError}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="border-border flex flex-col items-start justify-between gap-3 border-t pt-4 sm:flex-row sm:items-center">
+                    <p className="text-muted-foreground flex items-start gap-2 text-[10px] leading-4">
+                      <ShieldCheck
+                        className="text-primary mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      Vos données sont traitées dans le respect du cadre de confiance national.
+                    </p>
+                    <button
+                      type="button"
+                      disabled
+                      className="bg-primary text-primary-foreground inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-xs font-semibold opacity-60 sm:w-auto"
+                    >
+                      Envoi en ligne indisponible <Send className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </fieldset>
               </form>
 
               {/* Aside Coordonnées */}

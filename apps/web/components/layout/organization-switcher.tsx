@@ -219,6 +219,11 @@ const KIND_LABEL: Record<MyOrganizationItemDtoKind, string> = {
   supplier: 'Espace fournisseur',
 };
 
+const ORGANIZATION_KIND_LABEL_KEY = {
+  individual: 'organizationKinds.individual',
+  legal_entity: 'organizationKinds.legal_entity',
+} as const;
+
 /**
  * Icône Hugeicons par `kind`, rendue par `HugeiconsIcon` dans le trigger.
  */
@@ -325,7 +330,9 @@ export function OrganizationSwitcher({
     for (const org of orgs) {
       if (org.kind === 'staff') staff.push(org);
       else client.push(org);
-      if (currentOrgId && org.id === currentOrgId) active = org;
+      if (currentOrgId && org.id === currentOrgId && (!active || org.kind === 'staff')) {
+        active = org;
+      }
     }
     return { staffOrgs: staff, clientOrgs: client, activeOrg: active };
   }, [orgs, currentOrgId]);
@@ -333,9 +340,19 @@ export function OrganizationSwitcher({
   const matchesSearch = (organization: MyOrganizationItemDto) =>
     !normalizedSearch ||
     organization.displayName.toLocaleLowerCase().includes(normalizedSearch) ||
-    organization.slug?.toLocaleLowerCase().includes(normalizedSearch) === true;
+    organization.slug?.toLocaleLowerCase().includes(normalizedSearch) === true ||
+    (organization.kind === 'staff' &&
+      t(ORGANIZATION_KIND_LABEL_KEY[organization.organizationKind])
+        .toLocaleLowerCase()
+        .includes(normalizedSearch));
   const filteredStaffOrgs = staffOrgs.filter(matchesSearch);
   const filteredClientOrgs = clientOrgs.filter(matchesSearch);
+  const individualStaffOrgs = filteredStaffOrgs.filter(
+    (organization) => organization.organizationKind === 'individual',
+  );
+  const businessStaffOrgs = filteredStaffOrgs.filter(
+    (organization) => organization.organizationKind === 'legal_entity',
+  );
 
   // ── Résolution logoUrl (prop > auto-detect > null) ────────────────
   const resolveLogoUrl = (org: MyOrganizationItemDto): string | null => {
@@ -355,7 +372,7 @@ export function OrganizationSwitcher({
     if (savingOrganizationId) return;
 
     const destination = resolveHref(organization);
-    if (destination === pathname) return;
+    if (destination === pathname && session?.currentOrganizationId === organization.id) return;
 
     navigationOrigin.current = pathname;
     setSavingOrganizationId(organization.id);
@@ -372,7 +389,14 @@ export function OrganizationSwitcher({
         if (session) {
           setSession({ ...session, currentOrganizationId: updatedSession.organizationId });
         }
-        router.push(destination);
+        if (destination === pathname) {
+          router.refresh();
+          navigationOrigin.current = null;
+          setSavingOrganizationId(null);
+          setSwitchingOrganizationName(null);
+        } else {
+          router.push(destination);
+        }
       });
     } catch (error) {
       navigationOrigin.current = null;
@@ -418,16 +442,30 @@ export function OrganizationSwitcher({
   // ── Fallback si aucune org ──────────────────────────────────────
   if (orgs.length === 0) {
     return (
-      <Link
-        href={dashboardPaths.newOrganization}
-        className={buttonVariants({
-          variant: 'outline',
-          className: cn('h-10 w-full justify-start gap-2 text-sm', className),
-        })}
-      >
-        <HugeiconsIcon icon={PlusSignIcon} className="size-4" aria-hidden />
-        Créer une organisation
-      </Link>
+      <div className="grid gap-2">
+        <Link
+          href={dashboardPaths.newOrganization}
+          className={buttonVariants({
+            variant: 'outline',
+            className: cn('h-10 w-full justify-start gap-2 text-sm', className),
+          })}
+        >
+          <HugeiconsIcon icon={PlusSignIcon} className="size-4" aria-hidden />
+          {t.has('createOrganization') ? t('createOrganization') : 'Créer une organisation'}
+        </Link>
+        <Link
+          href={dashboardPaths.newLegalEntityOrganization}
+          className={buttonVariants({
+            variant: 'outline',
+            className: cn('h-10 w-full justify-start gap-2 text-sm', className),
+          })}
+        >
+          <HugeiconsIcon icon={PlusSignIcon} className="size-4" aria-hidden />
+          {t.has('createBusinessOrganization')
+            ? t('createBusinessOrganization')
+            : 'Créer une entreprise'}
+        </Link>
+      </div>
     );
   }
 
@@ -436,29 +474,18 @@ export function OrganizationSwitcher({
     <>
       <span className="flex min-w-0 items-center gap-2">
         <Avatar className={cn('shrink-0', isMinimal ? 'size-6' : 'size-8')}>
-          {resolveLogoUrl(activeOrg ?? staffOrgs[0] ?? clientOrgs[0]!) ? (
-            <AvatarImage
-              src={resolveLogoUrl(activeOrg ?? staffOrgs[0] ?? clientOrgs[0]!)!}
-              alt={activeOrg?.displayName ?? 'Organisation'}
-            />
+          {activeOrg && resolveLogoUrl(activeOrg) ? (
+            <AvatarImage src={resolveLogoUrl(activeOrg)!} alt={activeOrg.displayName} />
           ) : (
             <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-xs font-bold">
-              {getInitials(
-                activeOrg?.displayName ??
-                  staffOrgs[0]?.displayName ??
-                  clientOrgs[0]?.displayName ??
-                  'O',
-              )}
+              {getInitials(activeOrg?.displayName ?? t('allOrganizations'))}
             </AvatarFallback>
           )}
         </Avatar>
         {!isMinimal && (
           <span className="grid min-w-0 flex-1 text-left leading-tight">
             <span className="truncate text-sm font-semibold">
-              {activeOrg?.displayName ??
-                staffOrgs[0]?.displayName ??
-                clientOrgs[0]?.displayName ??
-                'Organisation'}
+              {activeOrg?.displayName ?? t('allOrganizations')}
             </span>
             {activeOrg && (
               <span className="text-muted-foreground truncate text-xs">
@@ -467,7 +494,9 @@ export function OrganizationSwitcher({
                   className="me-1 inline size-3.5 align-[-2px]"
                   aria-hidden="true"
                 />
-                {KIND_LABEL[activeOrg.kind]}
+                {activeOrg.kind === 'staff'
+                  ? t(ORGANIZATION_KIND_LABEL_KEY[activeOrg.organizationKind])
+                  : KIND_LABEL[activeOrg.kind]}
               </span>
             )}
           </span>
@@ -517,7 +546,9 @@ export function OrganizationSwitcher({
         </Avatar>
         <div className="grid min-w-0 flex-1 leading-tight">
           <span className="truncate text-sm font-medium">{org.displayName}</span>
-          <span className="text-muted-foreground truncate text-xs">{org.slug}</span>
+          <span className="text-muted-foreground truncate text-xs">
+            {org.kind === 'staff' ? t(ORGANIZATION_KIND_LABEL_KEY[org.organizationKind]) : org.slug}
+          </span>
         </div>
         {isActive && (
           <HugeiconsIcon icon={CheckIcon} className="text-primary size-4 shrink-0" aria-hidden />
@@ -555,9 +586,11 @@ export function OrganizationSwitcher({
         <DropdownMenuTrigger
           type="button"
           className={triggerClassName}
-          title={isMinimal ? (activeOrg?.displayName ?? 'Organisation') : undefined}
+          title={isMinimal ? (activeOrg?.displayName ?? t('allOrganizations')) : undefined}
           aria-label={
-            isMinimal ? `Organisation : ${activeOrg?.displayName ?? 'aucune'}` : undefined
+            isMinimal
+              ? `Organisation : ${activeOrg?.displayName ?? t('allOrganizations')}`
+              : undefined
           }
         >
           {triggerInner}
@@ -597,7 +630,25 @@ export function OrganizationSwitcher({
                 <DropdownMenuLabel className="text-muted-foreground text-[11px] uppercase tracking-wider">
                   {t.has('workspaces') ? t('workspaces') : 'Espaces de travail'}
                 </DropdownMenuLabel>
-                {filteredStaffOrgs.map(renderOrg)}
+                {individualStaffOrgs.length > 0 && (
+                  <>
+                    <DropdownMenuLabel className="text-muted-foreground flex items-center justify-between py-1 text-[10px] font-normal normal-case tracking-normal">
+                      <span>{t(ORGANIZATION_KIND_LABEL_KEY.individual)}</span>
+                      <span>{individualStaffOrgs.length}</span>
+                    </DropdownMenuLabel>
+                    {individualStaffOrgs.map(renderOrg)}
+                  </>
+                )}
+                {businessStaffOrgs.length > 0 && (
+                  <>
+                    {individualStaffOrgs.length > 0 && <DropdownMenuSeparator className="my-1" />}
+                    <DropdownMenuLabel className="text-muted-foreground flex items-center justify-between py-1 text-[10px] font-normal normal-case tracking-normal">
+                      <span>{t(ORGANIZATION_KIND_LABEL_KEY.legal_entity)}</span>
+                      <span>{businessStaffOrgs.length}</span>
+                    </DropdownMenuLabel>
+                    {businessStaffOrgs.map(renderOrg)}
+                  </>
+                )}
               </DropdownMenuGroup>
             </>
           )}
@@ -627,6 +678,9 @@ export function OrganizationSwitcher({
           >
             <HugeiconsIcon icon={Building03Icon} className="size-4" aria-hidden />
             <span>{t('allOrganizations')}</span>
+            {!currentOrgId && (
+              <HugeiconsIcon icon={CheckIcon} className="text-primary ms-auto size-4" aria-hidden />
+            )}
           </DropdownMenuItem>
 
           {/* ── Créer une organisation ───────────────────────────── */}
@@ -642,6 +696,19 @@ export function OrganizationSwitcher({
                 </div>
                 <span>
                   {t.has('createOrganization') ? t('createOrganization') : 'Créer une organisation'}
+                </span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={<Link href={dashboardPaths.newLegalEntityOrganization} />}
+                className="text-muted-foreground gap-2 px-2 py-2 text-xs"
+              >
+                <div className="border-border flex size-6 items-center justify-center rounded-md border border-dashed">
+                  <HugeiconsIcon icon={PlusSignIcon} className="size-3.5" aria-hidden />
+                </div>
+                <span>
+                  {t.has('createBusinessOrganization')
+                    ? t('createBusinessOrganization')
+                    : 'Créer une entreprise'}
                 </span>
               </DropdownMenuItem>
             </>
