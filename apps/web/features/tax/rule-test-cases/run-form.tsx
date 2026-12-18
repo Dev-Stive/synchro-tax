@@ -228,14 +228,14 @@ export function TaxRuleTestCaseRunForm({
               <dd>
                 {currency ? (
                   <MoneyAmount
-                    amount={result.expectedAmount}
+                    amount={result.expectedAmount ?? '0'}
                     currency={currency}
                     locale={locale}
                     size="md"
                   />
                 ) : (
                   <data
-                    value={result.expectedAmount}
+                    value={result.expectedAmount ?? ''}
                     className="font-mono font-semibold tabular-nums"
                   >
                     {result.expectedAmount}
@@ -248,14 +248,14 @@ export function TaxRuleTestCaseRunForm({
               <dd>
                 {currency ? (
                   <MoneyAmount
-                    amount={result.actualAmount}
+                    amount={result.actualAmount ?? '0'}
                     currency={currency}
                     locale={locale}
                     size="md"
                   />
                 ) : (
                   <data
-                    value={result.actualAmount}
+                    value={result.actualAmount ?? ''}
                     className="font-mono font-semibold tabular-nums"
                   >
                     {result.actualAmount}

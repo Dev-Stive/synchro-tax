@@ -28,7 +28,6 @@ ParseUUIDPipe, jamais du body.
  * Migrations d'origine : 0008_payments_links
  */
 import {
-  BadRequestException,
   Controller,
   Get,
   Param,
@@ -37,11 +36,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import {
-  CurrentContext,
-  type RequestContext,
-} from '../../../common/decorators/current-context.decorator';
-import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 
 import { PaymentEventsService } from './payment-events.service';
 import { SessionGuard } from '../../../common/guards/session.guard';
@@ -53,39 +47,22 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('payments/payment-events')
-@Controller('organizations/:organizationId/payments/payment-events')
+@Controller('payments/payment-events')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class PaymentEventsController {
   constructor(private readonly svc: PaymentEventsService) {}
 
   /** Liste paginée. */
   @Get()
-  @RequirePermission('payments.read')
   @ApiOperation({ summary: 'Liste' })
-  async list(
-    @CurrentContext() ctx: RequestContext,
-    @Param('organizationId', ParseUUIDPipe) organizationId: string,
-    @Query('limit') limit?: string,
-  ) {
-    return this.svc.list(ctx, organizationId, Number(limit) || 50);
+  async list(@Query('limit') limit?: string) {
+    return this.svc.list({} as never, Number(limit) || 50);
   }
 
   /** Détail par ID. */
   @Get(':id')
-  @RequirePermission('payments.read')
   @ApiOperation({ summary: 'Détail' })
-  async get(
-    @CurrentContext() ctx: RequestContext,
-    @Param('organizationId', ParseUUIDPipe) organizationId: string,
-    @Param('id') id: string,
-  ) {
-    if (
-      !/^\d{1,19}$/.test(id) ||
-      BigInt(id) === 0n ||
-      BigInt(id) > 9223372036854775807n
-    ) {
-      throw new BadRequestException();
-    }
-    return this.svc.findById(ctx, id, organizationId);
+  async get(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.findById({} as never, id);
   }
 }

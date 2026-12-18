@@ -1,28 +1,25 @@
-import { PageContainer } from '@/components/layout/page-container';
-import { PageHeader } from '@/components/layout/page-header';
-import { Link } from '@/i18n/navigation';
-import { adminPaths } from '@/lib/constants/routes';
-
-export default function NewAppCredentialPage() {
+/**
+ * Rôle : Page de création de `app_credentials`. Monte le formulaire.
+ *
+ * Dépend de :
+ *   - apps/web/features/app-platform/app-credentials/app-credentials-form.tsx
+ *
+ * Ressources DB touchées : app_credentials
+ *
+ * À implémenter :
+ *   - export default function AppCredentialsNewPage()
+ *
+ * À respecter :
+ *   - Le formulaire valide côté client pour l'UX, mais le serveur reste l'autorité finale.
+ *
+ * Migrations d'origine : 0020_app_platform
+ */
+/** Page création — squelette à compléter avec le formulaire réel. */
+export default function NewPage() {
   return (
-    <PageContainer size="wide">
-      <PageHeader
-        eyebrow="App Platform"
-        title="Nouvel identifiant OAuth"
-        description="Création d’identifiant indisponible."
-      />
-      <section className="rounded-xl border border-dashed p-6">
-        <p className="text-muted-foreground text-sm">
-          Aucune route admin ne crée, ne fait tourner ou ne révoque les identifiants. Les secrets ne
-          peuvent pas être relus depuis la base.
-        </p>
-        <Link
-          className="text-primary mt-4 inline-block text-sm underline"
-          href={adminPaths.appPlatformCredentials}
-        >
-          Retour aux identifiants
-        </Link>
-      </section>
-    </PageContainer>
+    <main className="mx-auto max-w-2xl p-8">
+      <h1 className="text-2xl font-semibold">Nouveau — new</h1>
+      <p className="text-muted-foreground text-sm">Formulaire à implémenter.</p>
+    </main>
   );
 }

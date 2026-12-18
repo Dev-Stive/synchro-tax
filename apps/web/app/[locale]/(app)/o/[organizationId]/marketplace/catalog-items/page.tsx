@@ -1,12 +1,5 @@
-import { DemoCatalogItemsPage } from '@/components/marketplace/demo-catalog-items';
-import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
-
 export default async function Page({ params }: { params: Promise<{ organizationId: string }> }) {
   const { organizationId } = await params;
-
-  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
-    return <DemoCatalogItemsPage organizationId={organizationId} />;
-  }
 
   return (
     <main className="p-6">

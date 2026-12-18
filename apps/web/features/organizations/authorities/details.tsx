@@ -82,7 +82,7 @@ export function OrganizationAuthorityDetails({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{t(`kinds.${reference.kind}`)}</Badge>
+          <Badge variant="outline">{t(`kinds.${reference.kind}` as never)}</Badge>
           <StatusBadge status={authority.status} />
           {authority.isPrimary && <Badge>{t('primary')}</Badge>}
         </div>
@@ -91,7 +91,7 @@ export function OrganizationAuthorityDetails({
       <DetailFieldSet title={t('title')}>
         <dl className="grid gap-4">
           <DetailField label={t('columns.kind')}>
-            <Badge variant="outline">{t(`kinds.${reference.kind}`)}</Badge>
+            <Badge variant="outline">{t(`kinds.${reference.kind}` as never)}</Badge>
           </DetailField>
           <DetailField label={t('columns.primary')}>
             <BooleanBadge
@@ -201,7 +201,7 @@ export function OrganizationAuthorityDetails({
                       {assignment.regime.countryCode ? ` · ${assignment.regime.countryCode}` : ''}
                     </p>
                   </div>
-                  <Badge variant="outline">{t(`sources.${assignment.source}`)}</Badge>
+                  <Badge variant="outline">{t(`sources.${assignment.source}` as never)}</Badge>
                 </div>
                 <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                   <DetailField label={t('details.validity')}>

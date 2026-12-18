@@ -70,19 +70,10 @@ export const PreviewRuleTestCaseSchema = z
 /** Corps validé pour le calcul des résultats attendus. */
 export type PreviewRuleTestCaseDto = z.infer<typeof PreviewRuleTestCaseSchema>;
 
-/** Un résultat attendu peut inclure plusieurs montants de sortie détaillés. */
-const ExpectedTaxResultSchema = TaxJsonObjectSchema.superRefine(
-  (expected, context) => {
-    if (getExpectedTaxAmount(expected) === null) {
-      context.addIssue({
-        code: 'custom',
-        path: ['amount'],
-        message:
-          'Le résultat attendu doit contenir au moins un montant décimal reconnu.',
-      });
-    }
-  },
-);
+/** Identifiant de règle dont tous les scénarios doivent être exécutés. */
+export const RunRuleTestCasesSchema = z.object({ ruleId: z.uuid() }).strict();
+
+export type RunRuleTestCasesDto = z.infer<typeof RunRuleTestCasesSchema>;
 
 /** Champs requis pour créer un scénario de test de règle. */
 export const CreateRuleTestCaseSchema = z
@@ -90,20 +81,74 @@ export const CreateRuleTestCaseSchema = z
     ruleId: z.uuid(),
     name: z.string().trim().min(1).max(120),
     inputs: TaxJsonObjectSchema,
-    expected: ExpectedTaxResultSchema,
+    expected: TaxJsonObjectSchema,
+    isErrorTest: z.boolean().optional().default(false),
   })
-  .strict();
+  .strict()
+  .superRefine((testCase, context) => {
+    if (testCase.isErrorTest) {
+      if (
+        typeof testCase.expected.error !== 'string' ||
+        !/^[A-Z][A-Z0-9_]{0,79}$/.test(testCase.expected.error)
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['expected', 'error'],
+          message: 'Un test d’erreur doit définir un code d’erreur attendu.',
+        });
+      }
+    } else if (getExpectedTaxAmount(testCase.expected) === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['expected', 'amount'],
+        message:
+          'Le résultat attendu doit contenir au moins un montant décimal reconnu.',
+      });
+    }
+  });
 
 /** Champs modifiables d'un scénario tant que le jeu est en brouillon. */
 export const UpdateRuleTestCaseSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
     inputs: TaxJsonObjectSchema.optional(),
-    expected: ExpectedTaxResultSchema.optional(),
+    expected: TaxJsonObjectSchema.optional(),
+    isErrorTest: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Au moins un champ doit être fourni.',
+  })
+  .superRefine((testCase, context) => {
+    if (testCase.expected === undefined && testCase.isErrorTest === undefined) {
+      return;
+    }
+    if (testCase.expected === undefined || testCase.isErrorTest === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'expected et isErrorTest doivent être modifiés ensemble.',
+      });
+      return;
+    }
+    if (testCase.isErrorTest) {
+      if (
+        typeof testCase.expected.error !== 'string' ||
+        !/^[A-Z][A-Z0-9_]{0,79}$/.test(testCase.expected.error)
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['expected', 'error'],
+          message: 'Un test d’erreur doit définir un code d’erreur attendu.',
+        });
+      }
+    } else if (getExpectedTaxAmount(testCase.expected) === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['expected', 'amount'],
+        message:
+          'Le résultat attendu doit contenir au moins un montant décimal reconnu.',
+      });
+    }
   });
 
 /** Paramètres de liste des cas de test, incluant la pagination keyset. */
@@ -157,6 +202,12 @@ export class RuleTestCaseResponse {
   })
   expected!: Record<string, unknown>;
 
+  @ApiProperty({
+    description:
+      'Indique que le scénario doit produire le code d’erreur attendu.',
+  })
+  isErrorTest!: boolean;
+
   @ApiProperty({ format: 'date-time', description: 'Date de création UTC.' })
   createdAt!: string;
 }
@@ -178,25 +229,46 @@ export class RunRuleTestCaseResponse {
   @ApiProperty({ description: 'Nom du scénario exécuté.' })
   name!: string;
 
+  @ApiProperty({ description: 'Indique qu’un code d’erreur est attendu.' })
+  isErrorTest!: boolean;
+
   @ApiProperty({
     description:
       'Vrai si les montants calculé et attendu sont égaux après arrondi monétaire.',
   })
   passed!: boolean;
 
-  @ApiProperty({
-    description: 'Montant attendu, normalisé à deux décimales par le moteur.',
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Montant attendu; absent pour un scénario d’erreur.',
+    nullable: true,
   })
-  expectedAmount!: string;
+  expectedAmount!: string | null;
 
-  @ApiProperty({
-    description: 'Montant calculé, normalisé à deux décimales par le moteur.',
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Montant calculé; absent si le moteur a levé une erreur.',
+    nullable: true,
   })
-  actualAmount!: string;
+  actualAmount!: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Code d’erreur attendu pour un scénario négatif.',
+    nullable: true,
+  })
+  expectedError!: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Code d’erreur réellement renvoyé par le moteur.',
+    nullable: true,
+  })
+  actualError!: string | null;
 
   @ApiProperty({
     type: 'object',
-    additionalProperties: { type: 'string', pattern: '^-?\\d+(?:\\.\\d+)?$' },
+    additionalProperties: { type: 'string' },
     description:
       'Toutes les sorties déterministes du moteur, dans l’ordre défini par le type de formule.',
   })
@@ -205,9 +277,40 @@ export class RunRuleTestCaseResponse {
   @ApiProperty({
     type: 'array',
     items: { type: 'object', additionalProperties: { type: 'string' } },
-    description: 'Étapes explicatives émises par le moteur de calcul.',
+    description:
+      'Étapes émises par le moteur; chaque objet contient step, operation, description, formula, calculation et value.',
   })
   explanation!: Array<Record<string, string>>;
+}
+
+/** Résultat d'exécution de tous les scénarios d'une règle. */
+export class RunRuleTestCasesResponse {
+  @ApiProperty({ format: 'uuid' })
+  ruleId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  ruleSetId!: string;
+
+  @ApiProperty()
+  ruleVersion!: number;
+
+  @ApiProperty({ minimum: 1 })
+  total!: number;
+
+  @ApiProperty({ minimum: 0 })
+  passed!: number;
+
+  @ApiProperty({ type: [RunRuleTestCaseResponse] })
+  results!: RunRuleTestCaseResponse[];
+}
+
+/** Corps HTTP de la commande d'exécution groupée. */
+export class RunRuleTestCasesRequest {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Identifiant de la règle dont les scénarios sont exécutés.',
+  })
+  ruleId!: string;
 }
 
 /** Corps HTTP strict de la prévisualisation sans formule fournie par le client. */
@@ -247,7 +350,8 @@ export class PreviewRuleTestCaseResponse {
   @ApiProperty({
     type: 'array',
     items: { type: 'object', additionalProperties: { type: 'string' } },
-    description: 'Étapes explicatives émises par le moteur de calcul.',
+    description:
+      'Étapes émises par le moteur; chaque objet contient step, operation, description, formula, calculation et value.',
   })
   explanation!: Array<Record<string, string>>;
 }
@@ -270,6 +374,7 @@ export class CreateRuleTestCaseRequest extends OmitType(RuleTestCaseResponse, [
   'id',
   'ruleSetId',
   'createdAt',
+  'isErrorTest',
 ] as const) {
   @ApiProperty({ format: 'uuid' })
   override ruleId!: string;
@@ -282,6 +387,12 @@ export class CreateRuleTestCaseRequest extends OmitType(RuleTestCaseResponse, [
 
   @ApiProperty({ type: 'object', additionalProperties: true })
   override expected!: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description: 'Scénario qui vérifie un code d’erreur attendu.',
+    default: false,
+  })
+  isErrorTest?: boolean;
 }
 
 /** Corps HTTP partiel de modification d'un cas de test. */

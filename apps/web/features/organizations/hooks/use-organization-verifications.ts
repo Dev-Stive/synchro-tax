@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @module organizations/hooks/use-organization-verifications
+ * @module organizations/hooks/use-verifications
  * @description Hooks TanStack Query de l'historique append-only des vérifications.
  *
  * Les lignes ne sont jamais modifiées après création; elles sont listées,
@@ -27,7 +27,10 @@ import type {
 
 import * as organizationsApi from '@/features/organizations/api';
 import { organizationsKeys } from '@/lib/state/query-keys';
-import type { OrganizationMutationCallbacks, OrganizationQueryOptions } from './use-organizations';
+import type {
+  OrganizationMutationCallbacks,
+  OrganizationQueryOptions,
+} from './use-organizations.js';
 
 /** Liste l'historique append-only des vérifications. */
 export function useOrganizationVerifications(

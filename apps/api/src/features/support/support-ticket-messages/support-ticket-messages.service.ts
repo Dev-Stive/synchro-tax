@@ -24,13 +24,12 @@
  *
  * Migrations d'origine : 0009_platform
  */
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
-import { SupportTicketMessagesRepository } from './support-ticket-messages.repository';
+import {
+  SupportTicketMessagesRepository,
+  SupportTicketMessagesRow,
+} from './support-ticket-messages.repository';
 import type { TenantContext } from '../../../database/tenant-context';
 
 /**
@@ -44,22 +43,18 @@ export class SupportTicketMessagesService {
   /**
    * Retourne une ligne par ID, ou lance NotFoundException.
    */
-  async listForTicket(ctx: TenantContext, ticketId: string) {
-    const rows = await this.repo.listForTicket(ctx, ticketId);
-    return rows;
-  }
-
-  async reply(
+  async findById(
     ctx: TenantContext,
-    ticketId: string,
-    body: string,
-    isInternal = false,
-  ) {
-    if (body.trim().length < 1 || body.trim().length > 5000)
-      throw new BadRequestException();
-    const row = await this.repo.reply(ctx, ticketId, body, isInternal);
+    id: string,
+  ): Promise<SupportTicketMessagesRow> {
+    const row = await this.repo.findById(ctx, id);
     if (!row) throw new NotFoundException();
     return row;
+  }
+
+  /** Liste paginée. */
+  list(ctx: TenantContext, limit?: number) {
+    return this.repo.list(ctx, limit);
   }
 
   // TODO: create/update/delete si exposés

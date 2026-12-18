@@ -10,7 +10,7 @@
 
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
-import { getPublicOrganization } from '@/features/organizations/api/server-marketplace';
+import { getPublicOrganization } from '@/features/marketplace/api';
 import { PageContainer } from '@/components/layout/page-container';
 import { OrganizationNotFound } from '@/components/common/organization-not-found';
 import { PublicSiteHeader } from '@/components/layout/public-site-header';

@@ -15,7 +15,7 @@ import {
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { RouteLoadingState } from '@/components/layout/loading-state';
 import { useAccountingEntriesDashboard } from '@/features/accounting/hooks';
 import { currentDoualaDate } from '@/features/dashboard/types';
 
@@ -46,7 +46,7 @@ export function AccountingSummaryReport({ organizationId }: Props) {
   const today = currentDoualaDate();
   const [periodFrom, setPeriodFrom] = useState(`${today.slice(0, 4)}-01-01`);
   const [periodTo, setPeriodTo] = useState(today);
-  const query = useAccountingEntriesDashboard(organizationId, {
+  const query = useAccountingEntriesDashboard({
     periodFrom,
     periodTo,
   });

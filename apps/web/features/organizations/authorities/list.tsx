@@ -270,7 +270,7 @@ export function OrganizationAuthoritiesList({
           searchValue={search}
           searchPlaceholder={t('searchPlaceholder')}
           onSearchChange={(value) => {
-            setSearch(value);
+            setInternalSearch(value);
             setPageIndex(0);
           }}
           extraActions={<AuthorityViewToggle view={view} onChange={setView} />}

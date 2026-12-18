@@ -45,6 +45,7 @@ export interface RuleTestCaseRow {
   name: string;
   inputs: Record<string, unknown>;
   expected: Record<string, unknown>;
+  isErrorTest: boolean;
   createdAt: Date;
   cursorTimestamp?: string;
 }
@@ -57,6 +58,7 @@ const SELECT_COLUMNS = `
   tc.name,
   tc.inputs,
   tc.expected,
+  tc.is_error_test AS "isErrorTest",
   tc.created_at AS "createdAt",
   tc.created_at::text AS "cursorTimestamp"`;
 
@@ -173,14 +175,16 @@ export class RuleTestCasesRepository extends SqlRepository {
     return this.withTenant(ctx, async (q) => {
       if (!(await this.lockDraftRuleParent(q, input.ruleId))) return null;
       const inserted = await q.query<{ id: string }>(
-        `INSERT INTO tax_rule_test_cases (rule_id, name, inputs, expected)
-         VALUES ($1, $2, $3::jsonb, $4::jsonb)
+        `INSERT INTO tax_rule_test_cases
+           (rule_id, name, inputs, expected, is_error_test)
+         VALUES ($1, $2, $3::jsonb, $4::jsonb, $5)
          RETURNING id`,
         [
           input.ruleId,
           input.name,
           JSON.stringify(input.inputs),
           JSON.stringify(input.expected),
+          input.isErrorTest,
         ],
       );
       const id = inserted.rows[0]?.id;
@@ -222,6 +226,9 @@ export class RuleTestCasesRepository extends SqlRepository {
         assignments.push(
           `expected = ${addParam(JSON.stringify(input.expected))}::jsonb`,
         );
+      }
+      if (input.isErrorTest !== undefined) {
+        assignments.push(`is_error_test = ${addParam(input.isErrorTest)}`);
       }
       params.push(id);
       const updated = await q.query<{ id: string }>(
@@ -274,6 +281,28 @@ export class RuleTestCasesRepository extends SqlRepository {
         WHERE r.rule_set_id = $1
         ORDER BY tc.rule_id, tc.id`,
       [ruleSetId],
+    );
+  }
+
+  /**
+   * Charge tous les scénarios d'une règle pour une exécution groupée.
+   *
+   * @param ctx Contexte authentifié de l'opérateur plateforme.
+   * @param ruleId UUID de la règle.
+   * @returns Scénarios triés par UUID pour un résultat déterministe.
+   */
+  async listForRule(
+    ctx: TenantContext,
+    ruleId: string,
+  ): Promise<RuleTestCaseRow[]> {
+    return this.query<RuleTestCaseRow>(
+      ctx,
+      `SELECT ${SELECT_COLUMNS}
+         FROM tax_rule_test_cases tc
+         JOIN tax_rules r ON r.id = tc.rule_id
+        WHERE tc.rule_id = $1
+        ORDER BY tc.id`,
+      [ruleId],
     );
   }
 

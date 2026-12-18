@@ -1,33 +1,33 @@
-import Link from 'next/link';
-import { PageContainer } from '@/components/layout/page-container';
-import { PageHeader } from '@/components/layout/page-header';
-
-export default async function SupportMessagesPage({
-  params,
+/**
+ * Rôle : Page liste de `support_ticket_messages`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
+ *
+ * Dépend de :
+ *   - apps/web/features/support/support-ticket-messages/columns.tsx
+ *   - apps/web/features/support/support-ticket-messages/api.ts
+ *
+ * Ressources DB touchées : support_ticket_messages
+ *
+ * À implémenter :
+ *   - export default async function SupportTicketMessagesListPage({ params, searchParams })
+ *
+ * À respecter :
+ *   - Server Component — passe par features/{fk}/{k}/api.ts.
+ *   - Toute vérification d'autorisation réelle est côté serveur.
+ *   - PermissionGate côté client = UX uniquement, pas sécurité.
+ *
+ * Migrations d'origine : 0009_platform
+ */
+/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
+export default async function ListPage({
+  searchParams,
 }: {
-  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ limit?: string; cursor?: string }>;
 }) {
-  const { locale } = await params;
+  await searchParams;
   return (
-    <PageContainer size="default">
-      <PageHeader
-        eyebrow="Support · Agents"
-        title="Messages des tickets"
-        description="Les conversations sont chargées avec chaque ticket."
-      />
-      <div className="max-w-2xl rounded-xl border p-5">
-        <p className="text-muted-foreground text-sm">
-          L’API ne fournit pas de liste ou de détail indépendant des messages. Ouvrez un ticket pour
-          consulter ses messages et y répondre. L’accès agent est protégé par la permission
-          plateforme de gestion du support.
-        </p>
-        <Link
-          className="hover:bg-muted mt-4 inline-flex rounded-md border px-4 py-2 text-sm"
-          href={`/${locale}/admin/support/tickets`}
-        >
-          Ouvrir la file des tickets
-        </Link>
-      </div>
-    </PageContainer>
+    <main className="mx-auto max-w-6xl p-8">
+      <h1 className="text-2xl font-semibold">support-ticket-messages</h1>
+      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
+    </main>
   );
 }

@@ -49,9 +49,8 @@
 
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useLocale } from 'next-intl';
-import Link from 'next/link';
 
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 import { useTranslations } from 'next-intl';
@@ -61,7 +60,7 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { OrganizationAuthLogo } from '@/components/auth/organization-auth-logo';
 import { RegisterForm, type RegisterFormValues } from '@/components/auth/register-form';
 import { useRegister } from '@/features/auth/hooks/auth/use-register';
-import { isNetworkError, isTimeoutError, toApiError, type ApiError } from '@/lib/api/errors';
+import { toApiError, type ApiError } from '@/lib/api/errors';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -111,12 +110,6 @@ export function RegisterFlow({ organization, organizationSlug }: RegisterFlowPro
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const [pendingValues, setPendingValues] = useState<RegisterFormValues | null>(null);
-  const [uncertainContact, setUncertainContact] = useState<{
-    email: string;
-    phone: string;
-  } | null>(null);
-  const registrationContactRef = useRef<{ email: string; phone: string } | null>(null);
-  const recoveryT = useTranslations('auth.register');
   const organizationName =
     organization?.displayName ?? organizationSlug ?? confirmationT('organizationFallback');
   const scopedSlug = organization?.slug ?? organizationSlug;
@@ -129,23 +122,12 @@ export function RegisterFlow({ organization, organizationSlug }: RegisterFlowPro
     onSuccess: () => {
       setIsConfirmationOpen(false);
       setPendingValues(null);
-      registrationContactRef.current = null;
       setIsRedirecting(true);
     },
     onError: (err) => {
       const apiErr = toApiError(err);
       setIsConfirmationOpen(false);
       setPendingValues(null);
-      if (isTimeoutError(apiErr) || isNetworkError(apiErr)) {
-        // A client timeout does not prove that the API rolled back its
-        // work. Keep the contact and move to verification recovery instead
-        // of letting a second POST create another registration attempt.
-        setUncertainContact(registrationContactRef.current ?? { email: '', phone: '' });
-        registrationContactRef.current = null;
-        setError(null);
-        return;
-      }
-      registrationContactRef.current = null;
       setError(apiErr);
     },
   });
@@ -172,11 +154,6 @@ export function RegisterFlow({ organization, organizationSlug }: RegisterFlowPro
   const submitRegistration = useCallback(
     (values: RegisterFormValues) => {
       setError(null);
-      setUncertainContact(null);
-      registrationContactRef.current = {
-        email: values.email,
-        phone: values.phoneE164,
-      };
       register.mutate({
         fullName: values.fullName,
         email: values.email,
@@ -223,29 +200,6 @@ export function RegisterFlow({ organization, organizationSlug }: RegisterFlowPro
     <>
       {isRedirecting ? (
         <FormTransitionStatus label={transitionsT('accountCreated')} />
-      ) : uncertainContact ? (
-        <section
-          role="status"
-          className="space-y-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
-        >
-          <div>
-            <p className="font-semibold">{recoveryT('uncertain.title')}</p>
-            <p className="mt-1 text-sm leading-6">{recoveryT('uncertain.description')}</p>
-          </div>
-          <Link
-            href={(() => {
-              const params = new URLSearchParams();
-              if (uncertainContact.email) params.set('email', uncertainContact.email);
-              if (uncertainContact.phone) params.set('phone', uncertainContact.phone);
-              if (scopedSlug) params.set('org', scopedSlug);
-              params.set('delivery', 'queued');
-              return `/verify?${params.toString()}`;
-            })()}
-            className="inline-flex min-h-10 items-center justify-center rounded-md bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 dark:bg-amber-600 dark:hover:bg-amber-500"
-          >
-            {recoveryT('uncertain.action')}
-          </Link>
-        </section>
       ) : (
         <RegisterForm
           organization={organization}

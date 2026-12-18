@@ -106,7 +106,7 @@ function SessionsView({ userId }: { userId: string }) {
 
   const user = usePlatformUser(userId);
   const sessions = useUserSessions(userId, {
-    includeRevoked: String(includeRevoked),
+    includeRevoked: includeRevoked ? 'true' : 'false',
   });
 
   useEffect(() => {

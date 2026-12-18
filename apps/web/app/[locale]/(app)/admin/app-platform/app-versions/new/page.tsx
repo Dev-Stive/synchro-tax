@@ -1,28 +1,25 @@
-import { PageContainer } from '@/components/layout/page-container';
-import { PageHeader } from '@/components/layout/page-header';
-import { Link } from '@/i18n/navigation';
-import { adminPaths } from '@/lib/constants/routes';
-
-export default function NewAppVersionPage() {
+/**
+ * Rôle : Page de création de `app_versions`. Monte le formulaire.
+ *
+ * Dépend de :
+ *   - apps/web/features/app-platform/app-versions/app-versions-form.tsx
+ *
+ * Ressources DB touchées : app_versions
+ *
+ * À implémenter :
+ *   - export default function AppVersionsNewPage()
+ *
+ * À respecter :
+ *   - Le formulaire valide côté client pour l'UX, mais le serveur reste l'autorité finale.
+ *
+ * Migrations d'origine : 0020_app_platform
+ */
+/** Page création — squelette à compléter avec le formulaire réel. */
+export default function NewPage() {
   return (
-    <PageContainer size="wide">
-      <PageHeader
-        eyebrow="App Platform"
-        title="Nouvelle version"
-        description="Création et publication réservées au parcours éditeur actuellement disponible."
-      />
-      <section className="rounded-xl border border-dashed p-6">
-        <p className="text-muted-foreground text-sm">
-          Aucune route admin de création ou de modification de version n’est exposée. Les versions
-          existantes restent consultables.
-        </p>
-        <Link
-          className="text-primary mt-4 inline-block text-sm underline"
-          href={adminPaths.appPlatformVersions}
-        >
-          Retour aux versions
-        </Link>
-      </section>
-    </PageContainer>
+    <main className="mx-auto max-w-2xl p-8">
+      <h1 className="text-2xl font-semibold">Nouveau — new</h1>
+      <p className="text-muted-foreground text-sm">Formulaire à implémenter.</p>
+    </main>
   );
 }

@@ -71,13 +71,11 @@ export default function OrganizationAccessGrantsPage({
       ) : (
         <OrganizationGrantsTable
           scope="organization"
-          organizationId={organizationId}
           data={grants.data?.items ?? []}
           nextCursor={grants.data?.nextCursor ?? null}
           query={query}
           isLoading={grants.isFetching}
           onQueryChange={setQuery}
-          onCreateClick={() => router.push(`/o/${organizationId}/settings/access-grants/new`)}
           actions={{
             onViewDetails: (grant) =>
               router.push(`/o/${organizationId}/settings/access-grants/${grant.id}`),
@@ -105,10 +103,10 @@ export default function OrganizationAccessGrantsPage({
           );
         }}
         isPending={revokeGrant.isPending}
-        title={t('grants.revokeTitle')}
-        description={t('grants.revokeDescription')}
-        confirmLabel={t('grants.revoke')}
-        cancelLabel={t('grants.cancel')}
+        title={t('grants.form.revokeTitle')}
+        description={t('grants.form.revokeDescription')}
+        confirmLabel={t('grants.form.revoke')}
+        cancelLabel={t('grants.form.cancel')}
         variant="destructive"
       >
         {revokeGrant.isError && (

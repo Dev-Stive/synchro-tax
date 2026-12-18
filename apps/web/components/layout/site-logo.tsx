@@ -19,21 +19,19 @@
  *     variant). C'est le comportement « dégradé » quand aucun logo
  *     image n'est configuré.
  *
- * **3 variantes** (impactent le rendu UNIQUEMENT en mode texte, pas
- * en mode image) :
+ * **3 variantes** (source et conteneur de l'image, ou contenu du
+ * fallback textuel) :
  *
- *   1. **`variant="default"`** — marque + « GUC » + tag `MINFI / DGI`
- *      + sous-titre (masqué `< sm`). En mode image, conteneur wide
- *      `h-N w-N` (~4:1). Usage : header public, footer, page auth.
+ *   1. **`variant="default"`** — logo officiel complet. En mode texte
+ *      (image absente ou en erreur), affiche « GUC », le tag et le
+ *      sous-titre.
  *
  *   2. **`variant="compact"`** — marque + « GUC » uniquement (pas de
- *      tag ni sous-titre). En mode image, conteneur carré `size-N`
- *      (compact pour les marks). Usage : sidebar app, topbar dense,
- *      menu mobile.
+ *      tag ni sous-titre). En mode image, affiche l'icône carrée.
  *
  *   3. **`variant="mark-only"`** — marque seule (image ou carré
  *      navy + icône). Aucun texte, JAMAIS. Usage : sidebar repliée,
- *      favicon, icône seule. En mode image, conteneur carré `size-N`.
+ *     favicon, icône seule. En mode image, affiche l'icône carrée.
  *
  * **Sizing Next.js — `fill` + `sizes` + conteneur responsive** :
  *
@@ -41,13 +39,13 @@
  *     Tailwind (`size-11`, `h-11 w-44`, etc.) — c'est lui qui définit
  *     les dimensions finales.
  *   - L'`<Image>` utilise `fill` (pas de `width`/`height` props) —
- *     l'image est `position: absolute; inset: 0; width: 100%; height:
- *     100%` et `object-contain` la fait tenir dans le conteneur en
- *     préservant le ratio source.
+ *      l'image est `position: absolute; inset: 0; width: 100%; height:
+ *      100%`. Le logo complet utilise `object-contain`; l'icône carrée
+ *      utilise `object-cover` pour remplir son conteneur.
  *   - La prop `sizes` (string CSS) informe le navigateur de la taille
  *     de rendu finale pour qu'il choisisse le bon breakpoint srcset.
- *     Valeurs : carré `"36px"|"44px"|"56px"`, wide
- *     `"144px"|"176px"|"224px"`.
+ *     Valeurs : carré `"36px"|"44px"|"56px"`, logo complet
+ *     `"96px"|"128px"|"192px"`.
  *
  *   ⚠️ **Pas de `width`/`height` magiques** — l'ancienne version
  *      avait `width={1000} height={200}` (incompatible avec un logo
@@ -65,10 +63,9 @@
  *
  * **Marque (mark) — 2 modes de rendu** :
  *
- *   1. **`logoSrc` fourni + chargé** → `<Image fill>` + `object-contain`
- *      dans un conteneur à taille explicite (square ou wide selon
- *      variant). Support `darkLogoSrc` (2 `<Image fill>` superposés,
- *      l'un `dark:hidden`, l'autre `hidden dark:block`).
+ *   1. **Image fournie + chargée** → `<Image fill>` + `object-contain`
+ *      dans un conteneur à taille explicite. `logoSrc` sélectionne le
+ *      logo complet et `compactLogoSrc` l'icône carrée.
  *
  *   2. **`logoSrc` absent OU image en erreur** → fallback `<BankIcon />`
  *      sur fond `bg-sidebar-primary` (navy brand), taille carrée
@@ -80,20 +77,8 @@
  *    cassé visible. Pas de reset si `logoSrc` change dynamiquement
  *    (le caller doit passer une URL stable).
  *
- * ⚠️ **Dark mode — 2 `<Image>` superposés** — quand `darkLogoSrc` est
- *    fourni :
- *      - `<Image src={logoSrc} className="… dark:hidden" />` — visible
- *        en clair, caché en sombre ;
- *      - `<Image src={darkLogoSrc} className="… hidden dark:block" />`
- *        — visible en sombre, caché en clair.
- *    Ne PAS utiliser `<picture><source media="(prefers-color-scheme:
- *    dark)">` — Tailwind `dark:` utilise la classe `.dark` sur
- *    `<html>`, PAS la media query système. Les deux mécanismes sont
- *    indépendants.
- *
- *    ⚠️ **Les 2 images sont chargées** — `priority` s'applique aux
- *      deux. Coût : 1 preload supplémentaire, négligeable pour un
- *      logo (SVG ou PNG léger).
+ * ⚠️ **Même logo en clair et en sombre** — le logo officiel `logo.png`
+ *    est utilisé sans variante dépendant du thème.
  *
  * ⚠️ **`priority` (défaut `false`)** — active `loading="eager"` +
  *    `fetchPriority="high"` sur les `<Image>`. À activer dans le
@@ -167,12 +152,12 @@ import { cn } from '@workspace/ui/lib/utils';
 /**
  * Variante visuelle du logo.
  *
- *   - `'default'` — marque + wordmark « GUC » + tag + sous-titre
- *     (mode texte uniquement). En mode image : conteneur wide (~4:1).
+ *   - `'default'` — logo complet. En mode texte : marque + wordmark,
+ *     tag et sous-titre.
  *   - `'compact'` — marque + « GUC » (pas de tag ni sous-titre, mode
- *     texte uniquement). En mode image : conteneur carré.
+ *     texte uniquement). En mode image : icône carrée.
  *   - `'mark-only'` — marque seule, jamais de texte. En mode image :
- *     conteneur carré.
+ *     icône carrée.
  */
 export type SiteLogoVariant = 'default' | 'compact' | 'mark-only';
 
@@ -182,7 +167,7 @@ export type SiteLogoVariant = 'default' | 'compact' | 'mark-only';
  *
  *   - `'sm'` — marque 36px, wordmark `text-sm` ;
  *   - `'md'` — marque 44px, wordmark `text-base` (défaut) ;
- *   - `'lg'` — marque 56px, wordmark `text-lg`.
+ *   - `'lg'` — marque 56px, logo complet 192×72px.
  */
 export type SiteLogoSize = 'sm' | 'md' | 'lg';
 
@@ -195,7 +180,7 @@ export type SiteLogoSize = 'sm' | 'md' | 'lg';
  */
 export interface SiteLogoProps {
   /**
-   * Variante visuelle (défaut `'default'`).
+   * Variante visuelle (défaut `'mark-only'`).
    *
    * ⚠️ Utiliser `'compact'` dans une sidebar et `'mark-only'` en
    *    mode replié pour éviter les débordements.
@@ -231,11 +216,10 @@ export interface SiteLogoProps {
   authenticatedHome?: boolean;
 
   /**
-   * URL de l'image logo (light mode).
+   * URL du logo institutionnel complet, utilisé en clair comme en sombre.
    *
-   * ⚠️ **Format recommandé** : SVG ou PNG transparent. Ratio
-   *    typique : 4:1 (logo complet avec wordmark) ou 1:1 (mark
-   *    carré). L'`object-contain` s'adapte à n'importe quel ratio.
+   * ⚠️ **Format recommandé** : PNG transparent. L'`object-contain`
+   *    conserve son ratio dans le conteneur large.
    *
    * ⚠️ **Quand fourni ET chargé** — mode image : le wordmark
    *    « GUC », le tag `MINFI / DGI` et le sous-titre sont
@@ -246,28 +230,19 @@ export interface SiteLogoProps {
    *    le mode texte (wordmark, tag, sous-titre). Aucune erreur
    *    visible côté UI.
    *
-   * ⚠️ **Absent** → fallback immédiat sur `<BankIcon />` + mode
+   * ⚠️ **Chaîne vide** → fallback immédiat sur `<BankIcon />` + mode
    *    texte — comportement historique.
    */
   logoSrc?: string;
 
-  /**
-   * URL de l'image logo pour le mode sombre (optionnel).
-   *
-   * ⚠️ **Si fourni** — 2 `<Image>` superposés (un `dark:hidden`, un
-   *    `hidden dark:block`). Le dark mode utilise la classe `.dark`
-   *    sur `<html>` (Tailwind), PAS la media query système — ne PAS
-   *    utiliser `<picture><source media="(prefers-color-scheme: dark)">`.
-   *
-   * ⚠️ **Si absent** — l'image `logoSrc` s'affiche en clair ET en
-   *    sombre (le caller garantit la compatibilité, ex. logo
-   *    transparent qui fonctionne dans les deux modes).
-   *
-   * ⚠️ **Les 2 images sont chargées** — `priority` s'applique aux
-   *    deux. Coût : 1 preload supplémentaire, négligeable pour un
-   *    logo.
-   */
+  /** Logo alternatif pour le thème sombre; utilisé comme logo par défaut actuellement. */
   darkLogoSrc?: string;
+
+  /**
+   * URL de l'icône carrée utilisée par les variantes `compact` et
+   * `mark-only` (défaut `/icons/icon.png`).
+   */
+  compactLogoSrc?: string;
 
   /**
    * Texte alternatif de l'image logo.
@@ -290,6 +265,12 @@ export interface SiteLogoProps {
    *    pour ne pas polluer le preload de la page d'accueil.
    */
   priority?: boolean;
+
+  /**
+   * Contourne l'optimiseur Next.js pour afficher l'image source intacte.
+   * Utile lorsqu'un logo riche en détails doit rester net à sa taille CSS.
+   */
+  unoptimized?: boolean;
 
   /**
    * Afficher le tag `MINFI / DGI` (défaut `true`).
@@ -332,10 +313,10 @@ export interface SiteLogoProps {
    *      - `markClassName="w-32 h-auto"` ✗ (h-auto = 0px, image
    *        invisible car `fill` ne contribue pas à la hauteur)
    *
-   * ⚠️ **Cas d'usage — logo wide avec `compact`/`mark-only`** — par
+   * ⚠️ **Cas d'usage — image personnalisée avec `compact`/`mark-only`** — par
    *    défaut ces variants utilisent un conteneur carré `size-N`.
-   *    Pour un logo wide dans ces variants, forcer
-   *    `markClassName="!h-11 !w-44"`.
+   *    Pour une image de ratio différent, forcer les deux dimensions
+   *    via `markClassName`.
    *
    * ⚠️ **Cas d'usage — padding** : pour un logo qui a besoin de
    *    respirer, passer `markClassName="p-1"` (n'affecte PAS les
@@ -369,22 +350,12 @@ const SQUARE_SIZE_CLASSES: Record<SiteLogoSize, string> = {
 };
 
 /**
- * Conteneur **wide** — utilisé pour l'image en variant `default`
- * (typiquement un logo complet avec wordmark intégré, ratio ~4:1).
- *
- * ⚠️ **Ratio** : sm = 36×144 (1:4), md = 44×176 (1:4), lg = 56×224
- *    (1:4). Le conteneur laisse de l'espace horizontal pour que
- *    `object-contain` affiche le logo à son ratio naturel sans
- *    letterboxing vertical.
- *
- * ⚠️ **Si votre logo n'est PAS 4:1** — `object-contain` s'adapte
- *    quand même (letterboxing horizontal ou vertical). Pour un ratio
- *    différent, override via `markClassName="!h-11 !w-36"` par ex.
+ * Conteneur large ajusté au ratio panoramique du logo institutionnel.
  */
 const WIDE_SIZE_CLASSES: Record<SiteLogoSize, string> = {
-  sm: 'h-9 w-26',
-  md: 'h-10 w-30', // 44×176
-  lg: 'h-15 w-25', // 56×224
+  sm: 'h-9 w-24',
+  md: 'h-10 w-32',
+  lg: 'h-18 w-48',
 };
 
 /**
@@ -430,12 +401,12 @@ const SQUARE_IMAGE_SIZES: Record<SiteLogoSize, string> = {
 };
 
 /**
- * `sizes` hint pour next/image — conteneur wide (ratio ~4:1).
+ * `sizes` hint pour next/image — logo institutionnel complet.
  */
 const WIDE_IMAGE_SIZES: Record<SiteLogoSize, string> = {
-  sm: '144px',
-  md: '176px',
-  lg: '224px',
+  sm: '96px',
+  md: '128px',
+  lg: '192px',
 };
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -446,44 +417,38 @@ const WIDE_IMAGE_SIZES: Record<SiteLogoSize, string> = {
  * Logo identitaire GUC — image logo (avec fallback icon) + wordmark
  * + tag + sous-titre. **Image OU texte, jamais les deux.**
  *
- * @example Header public — logo image (light + dark), avec LCP prioritaire
+ * @example Header public — logo officiel, avec LCP prioritaire
  *   ```tsx
  *   <SiteLogo
  *     href="/"
  *     variant="default"
  *     size="md"
- *     logoSrc="/branding/guc-logo.svg"
- *     darkLogoSrc="/branding/guc-logo-dark.svg"
  *     priority
  *   />
- *   // → wide container 44×176, image seule, pas de texte
+ *   // → logo officiel, identique en clair et en sombre
  *   ```
  *
  * @example Sidebar app — logo compact (image mark carré)
  *   ```tsx
- *   <SiteLogo
- *     variant="compact"
- *     size="sm"
- *     logoSrc="/branding/guc-mark.svg"
- *   />
+ *   <SiteLogo variant="compact" size="sm" />
  *   // → container 36×36, image seule, pas de texte
  *   ```
  *
  * @example Mode replié — logo mark-only (image)
  *   ```tsx
- *   <SiteLogo variant="mark-only" logoSrc="/branding/guc-mark.svg" />
+ *   <SiteLogo variant="mark-only" />
  *   // → container 44×44, image seule, pas de texte
  *   ```
  *
  * @example Fallback icon (pas d'image fournie) — mode texte
  *   ```tsx
- *   <SiteLogo variant="compact" size="sm" logoSrc={undefined} />
+ *   <SiteLogo variant="compact" size="sm" compactLogoSrc="" />
  *   // → container 36×36, BankIcon + "GUC" (pas de tag ni sous-titre)
  *   ```
  *
  * @example Fallback icon default — mode texte complet
  *   ```tsx
- *   <SiteLogo variant="default" size="md" logoSrc={undefined} />
+ *   <SiteLogo variant="default" size="md" logoSrc="" />
  *   // → BankIcon + "GUC" + tag MINFI/DGI + sous-titre
  *   ```
  *
@@ -496,12 +461,11 @@ const WIDE_IMAGE_SIZES: Record<SiteLogoSize, string> = {
  *   />
  *   ```
  *
- * @example Logo wide custom en mode compact (override dimensions)
+ * @example Icône personnalisée en mode compact
  *   ```tsx
  *   <SiteLogo
  *     variant="compact"
- *     logoSrc="/branding/guc-wide.svg"
- *     markClassName="!h-11 !w-44"
+ *     compactLogoSrc="/branding/guc-mark.svg"
  *   />
  *   ```
  */
@@ -510,9 +474,10 @@ export function SiteLogo({
   size = 'md',
   href = '/',
   logoSrc = '/icons/logo.png',
-  darkLogoSrc = '/icons/logo-dark.png',
+  compactLogoSrc = '/icons/icon.png',
   alt,
   priority = false,
+  unoptimized = false,
   showGovernmentTag = true,
   showSubtitle = true,
   authenticatedHome = false,
@@ -534,6 +499,7 @@ export function SiteLogo({
 
   const isDefault = variant === 'default';
   const isMarkOnly = variant === 'mark-only';
+  const imageSrc = isDefault ? logoSrc : compactLogoSrc;
 
   // ── Décisions de rendu ─────────────────────────────────────────────
 
@@ -541,7 +507,7 @@ export function SiteLogo({
    * Faut-il afficher l'image logo (ou le fallback icon) ?
    * `true` = image affichée, `false` = fallback icon.
    */
-  const showImage = Boolean(logoSrc) && !imgError;
+  const showImage = Boolean(imageSrc) && !imgError;
 
   /**
    * Faut-il afficher le fond navy derrière la marque ?
@@ -573,7 +539,7 @@ export function SiteLogo({
    * Classes du conteneur — carré ou wide selon variant + présence
    * d'image.
    *
-   *   - `default` + image → wide (`h-N w-N`, ratio 4:1)
+   *   - `default` + image → large (`h-N w-N`, ratio 3:2)
    *   - `compact`/`mark-only` + image → carré (`size-N`)
    *   - fallback icon (tous variants) → carré (`size-N`)
    */
@@ -597,32 +563,17 @@ export function SiteLogo({
       data-slot="site-logo-mark"
     >
       {showImage ? (
-        <>
-          {/* Light mode — toujours rendu, caché en dark si darkLogoSrc fourni */}
-          <Image
-            src={logoSrc!}
-            alt={resolvedAlt}
-            fill
-            sizes={imageSizes}
-            className={cn('object-contain', darkLogoSrc && 'dark:hidden')}
-            onError={() => setImgError(true)}
-            preload={priority}
-            data-slot="site-logo-img"
-          />
-          {/* Dark mode — uniquement si darkLogoSrc fourni */}
-          {darkLogoSrc && (
-            <Image
-              src={darkLogoSrc}
-              alt={resolvedAlt}
-              fill
-              sizes={imageSizes}
-              className="hidden object-contain dark:block"
-              onError={() => setImgError(true)}
-              preload={priority}
-              data-slot="site-logo-img-dark"
-            />
-          )}
-        </>
+        <Image
+          src={imageSrc!}
+          alt={resolvedAlt}
+          fill
+          sizes={imageSizes}
+          className={isDefault ? 'object-contain' : 'object-cover'}
+          unoptimized={unoptimized}
+          onError={() => setImgError(true)}
+          preload={priority}
+          data-slot="site-logo-img"
+        />
       ) : (
         <HugeiconsIcon
           icon={BankIcon}

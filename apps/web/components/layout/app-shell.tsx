@@ -99,7 +99,6 @@ import { AppSidebar } from '@/components/layout/app-sidebar';
 import { CommandMenu } from '@/components/layout/command-menu';
 import { MarketplaceActivationDialog } from '@/components/layout/marketplace-activation-dialog';
 import { Link, usePathname } from '@/i18n/navigation';
-import { demoNotifications } from '@/features/notifications/demo-data';
 import {
   adminPaths,
   dashboardPaths,
@@ -112,6 +111,7 @@ import { PERMISSION } from '@/lib/constants/permissions';
 import { useTaxScope } from '@/features/tax/scope/hooks';
 import { getTaxScopeBasePath } from '@/features/tax/scope/routes';
 import { useTranslations } from 'next-intl';
+import { useNotificationsQuery } from '@/features/notifications/hooks';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -199,6 +199,8 @@ export function AppShell({
   className,
 }: AppShellProps) {
   const { session } = useAuth();
+  const notificationsQuery = useNotificationsQuery(session?.user.id ?? null);
+  const notifications = notificationsQuery.data ?? [];
   const pathname = usePathname();
   const commonT = useTranslations('common');
   const mainScrollRef = useRef<HTMLDivElement>(null);
@@ -214,48 +216,49 @@ export function AppShell({
     return <>{children}</>;
   }
 
-  const headerNotifications: NotificationItem[] =
-    session?.user.id === demoNotifications[0]?.userId
-      ? demoNotifications.slice(0, 4).map((notification) => {
-          const paths = orgPaths(notification.organizationId);
-          const href =
-            notification.relatedObjectType === 'organization_obligation'
-              ? `${paths.taxObligations}/${notification.relatedObjectId}`
-              : notification.relatedObjectType === 'declaration_case'
-                ? `${paths.declarationCases}/${notification.relatedObjectId}`
-                : notification.relatedObjectType === 'invoice'
-                  ? paths.invoiceDetail(notification.relatedObjectId)
-                  : notification.relatedObjectType === 'accounting_entry'
-                    ? `${paths.accountingEntries}/${notification.relatedObjectId}`
-                    : notification.relatedObjectType === 'document'
-                      ? `${paths.documents}/documents/${notification.relatedObjectId}`
-                      : paths.settings;
-          const titles: Record<string, string> = {
-            'tax.obligation_due': 'Echeance fiscale proche',
-            'declaration.correction_requested': 'Correction demandee',
-            'invoice.payment_received': 'Reglement de facture recu',
-            'accounting.receipt_missing': 'Justificatif manquant',
-            'organization.verification_action_required': 'Verification a completer',
-            'documents.scan_completed': 'Document analyse',
-          };
-          const descriptions: Record<string, string> = {
-            'tax.obligation_due': `${notification.params.name} - echeance le ${notification.params.dueDate}`,
-            'declaration.correction_requested': `${notification.params.reference} - ${notification.params.reason}`,
-            'invoice.payment_received': `${notification.params.amount} regles pour ${notification.params.reference}`,
-            'accounting.receipt_missing': `${notification.params.reference} - ${notification.params.description}`,
-            'organization.verification_action_required': `${notification.params.name} - ${notification.params.detail}`,
-            'documents.scan_completed': `Analyse terminee pour ${notification.params.name}`,
-          };
-          return {
-            id: notification.id,
-            title: titles[notification.type] ?? 'Nouvelle notification',
-            description: descriptions[notification.type],
-            href,
-            read: notification.readAt !== null,
-            createdAt: notification.createdAt,
-          };
-        })
-      : [];
+  const headerNotifications: NotificationItem[] = notifications
+    .filter((notification) => notification.user_id === session?.user.id)
+    .slice(0, 4)
+    .map((notification) => {
+      const paths = notification.organization_id ? orgPaths(notification.organization_id) : null;
+      const href = !paths
+        ? mePaths.notifications
+        : notification.related_object_type === 'organization_obligation'
+          ? `${paths.taxObligations}/${notification.related_object_id}`
+          : notification.related_object_type === 'declaration_case'
+            ? `${paths.declarationCases}/${notification.related_object_id}`
+            : notification.related_object_type === 'invoice'
+              ? paths.invoiceDetail(notification.related_object_id ?? '')
+              : notification.related_object_type === 'accounting_entry'
+                ? `${paths.accountingEntries}/${notification.related_object_id}`
+                : notification.related_object_type === 'document'
+                  ? `${paths.documents}/documents/${notification.related_object_id}`
+                  : paths.settings;
+      const titles: Record<string, string> = {
+        'tax.obligation_due': 'Echeance fiscale proche',
+        'declaration.correction_requested': 'Correction demandee',
+        'invoice.payment_received': 'Reglement de facture recu',
+        'accounting.receipt_missing': 'Justificatif manquant',
+        'organization.verification_action_required': 'Verification a completer',
+        'documents.scan_completed': 'Document analyse',
+      };
+      const descriptions: Record<string, string> = {
+        'tax.obligation_due': `${notification.params.name} - echeance le ${notification.params.dueDate}`,
+        'declaration.correction_requested': `${notification.params.reference} - ${notification.params.reason}`,
+        'invoice.payment_received': `${notification.params.amount} regles pour ${notification.params.reference}`,
+        'accounting.receipt_missing': `${notification.params.reference} - ${notification.params.description}`,
+        'organization.verification_action_required': `${notification.params.name} - ${notification.params.detail}`,
+        'documents.scan_completed': `Analyse terminee pour ${notification.params.name}`,
+      };
+      return {
+        id: notification.id,
+        title: titles[notification.type] ?? 'Nouvelle notification',
+        description: descriptions[notification.type],
+        href,
+        read: notification.read_at !== null,
+        createdAt: notification.created_at,
+      };
+    });
 
   // ── Le contenu du shell (sidebar + inset) ─────────────────────────
   const shell = (

@@ -215,6 +215,7 @@ export class RuleTestCasesService {
       name: row.name,
       inputs: row.inputs,
       expected: row.expected,
+      isErrorTest: row.isErrorTest,
       createdAt: row.createdAt.toISOString(),
     };
   }

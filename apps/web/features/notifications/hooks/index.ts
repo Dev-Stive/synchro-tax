@@ -1,17 +1,15 @@
-/**
- * Rôle : Hooks TanStack Query de notifications.
- *
- * Dépend de :
- *   - apps/web/features/notifications/api/api.ts
- *
- * À implémenter :
- *   - export const useNotificationsQuery
- *   - export const useNotificationsMutation
- */
-// index — squelette de module TS.
-// Voir le rôle ci-dessus pour les fonctions à implémenter.
+import { useQuery } from '@tanstack/react-query';
 
-/** Stub : à remplacer par l'implémentation réelle. */
-export function notImplemented(): never {
-  throw new Error('Not implemented: index');
+import { notificationsKeys } from '@/lib/state/query-keys';
+
+import { notificationsApi } from '../notifications/api';
+
+/** Loads the current user's notification preview with a short cache window. */
+export function useNotificationsQuery(userId: string | null, limit = 4) {
+  return useQuery({
+    queryKey: notificationsKeys.notifications.list({ userId, limit }),
+    queryFn: () => notificationsApi.list(limit),
+    enabled: Boolean(userId),
+    staleTime: 60_000,
+  });
 }

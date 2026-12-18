@@ -12,11 +12,10 @@
  *      est fourni ici puis agrégé dans le token `INTEGRATION_ADAPTERS`
  *      que `RouteExecutor` injecte (`@Optional()` → tableau vide par défaut).
  *
- *   3. **Providers CRUD** (Phase 3.6) : repositories + services + use-cases
- *      pour les 8 tables de la feature (integration_providers,
- *      integration_connections, integration_capability_types,
- *      integration_capabilities, integration_routes, integration_health,
- *      integration_inbound_events, integration_exchanges).
+ *   3. **Ressources API** : seuls les endpoints dont les contrats,
+ *      permissions et portées sont implémentés sont enregistrés. Le
+ *      référentiel `integration_capability_types` est exposé en lecture seule;
+ *      les autres ressources restent inactives jusqu'à leur implémentation.
  *
  * Dépend de :
  *   - `apps/api/src/integrations/route-executor.ts` (RouteExecutor)
@@ -57,7 +56,7 @@ import { RouteExecutor } from '../../integrations/route-executor.js';
 import {
   INTEGRATION_ADAPTERS,
   type IntegrationAdapter,
-} from '../../integrations/integration-adapter.js';
+} from '../../integrations/adapter.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PHASE 3.8 — IMPORTS DES ADAPTATEURS
@@ -109,18 +108,19 @@ import { SmsGatewayService } from '../../integrations/sms-gateway/sms-gateway.se
 // ── FX SERVICE ───────────────────────────────────────────
 import { FxRatesProviderService } from '../../integrations/fx-rates-provider/fx-rates-provider.service.js';
 
+// Ressource de référence activée : lecture du catalogue de capacités.
+import { CapabilityTypesController } from './capability-types/capability-types.controller.js';
+import { CapabilityTypesRepository } from './capability-types/capability-types.repository.js';
+import { CapabilityTypesService } from './capability-types/capability-types.service.js';
+
 // ════════════════════════════════════════════════════════════════════════════
-// PHASE 3.6 — IMPORTS CRUD (repositories, services, use-cases)
+// PHASE 3.6 — Autres ressources (désactivées jusqu'à implémentation complète)
 // ════════════════════════════════════════════════════════════════════════════
-// Décommenter à mesure que les squelettes générés sont implémentés.
-//
 // ── Repositories + services (8 tables) ────────────────────────────────
 // import { IntegrationProvidersRepository } from './integration-providers/integration-providers.repository.js';
 // import { IntegrationProvidersService }    from './integration-providers/integration-providers.service.js';
 // import { IntegrationConnectionsRepository } from './integration-connections/integration-connections.repository.js';
 // import { IntegrationConnectionsService }    from './integration-connections/integration-connections.service.js';
-// import { IntegrationCapabilityTypesRepository } from './integration-capability-types/integration-capability-types.repository.js';
-// import { IntegrationCapabilityTypesService }    from './integration-capability-types/integration-capability-types.service.js';
 // import { IntegrationCapabilitiesRepository } from './integration-capabilities/integration-capabilities.repository.js';
 // import { IntegrationCapabilitiesService }    from './integration-capabilities/integration-capabilities.service.js';
 // import { IntegrationRoutesRepository } from './integration-routes/integration-routes.repository.js';
@@ -135,7 +135,6 @@ import { FxRatesProviderService } from '../../integrations/fx-rates-provider/fx-
 // ── Controllers (8 tables) ────────────────────────────────────────────
 // import { IntegrationProvidersController }       from './integration-providers/integration-providers.controller.js';
 // import { IntegrationConnectionsController }     from './integration-connections/integration-connections.controller.js';
-// import { IntegrationCapabilityTypesController } from './integration-capability-types/integration-capability-types.controller.js';
 // import { IntegrationCapabilitiesController }    from './integration-capabilities/integration-capabilities.controller.js';
 // import { IntegrationRoutesController }          from './integration-routes/integration-routes.controller.js';
 // import { IntegrationHealthController }          from './integration-health/integration-health.controller.js';
@@ -151,9 +150,9 @@ import { FxRatesProviderService } from '../../integrations/fx-rates-provider/fx-
 /**
  * Module NestJS de la feature `integrations`.
  *
- * **Activation progressive** : démarre avec `RouteExecutor` seul.
- * Les sections commentées ci-dessous s'activent au fur et à mesure que
- * les composants (adaptateurs, CRUD providers, controllers) sont prêts.
+ * **Activation progressive** : fournit `RouteExecutor`, les adaptateurs
+ * serveur et les endpoints de lecture de `integration_capability_types`.
+ * Les autres ressources d'administration ne sont pas encore enregistrées.
  *
  * **Exports** : `RouteExecutor` (injectable par les workers de la Phase 3.7
  * et les use-cases des features consommatrices).
@@ -203,15 +202,13 @@ import { FxRatesProviderService } from '../../integrations/fx-rates-provider/fx-
      */
     EmailWebhookController,
 
-    // ══════════════════════════════════════════════════════════════════════
-    // PHASE 3.6 — Controllers CRUD (une fois implémentés)
-    // ══════════════════════════════════════════════════════════════════════
-    // ⚠️ Ne PAS décommenter tant que les services associés ne sont pas
-    // implémentés (les squelettes générés throw `NotImplemented`).
-    //
+    // Référentiel global en lecture seule, conformément aux privilèges SQL.
+    CapabilityTypesController,
+
+    // Les autres routes restent inactives tant que contrats, permissions et
+    // tests de portée ne sont pas implémentés.
     // IntegrationProvidersController,
     // IntegrationConnectionsController,
-    // IntegrationCapabilityTypesController,
     // IntegrationCapabilitiesController,
     // IntegrationRoutesController,
     // IntegrationHealthController,
@@ -234,16 +231,16 @@ import { FxRatesProviderService } from '../../integrations/fx-rates-provider/fx-
      */
     RouteExecutor,
 
+    CapabilityTypesRepository,
+    CapabilityTypesService,
+
     // ══════════════════════════════════════════════════════════════════════
-    // PHASE 3.6 — Repositories + services (décommenter quand implémentés)
+    // PHASE 3.6 — Autres repositories + services (non activés)
     // ══════════════════════════════════════════════════════════════════════
-    //
     // IntegrationProvidersRepository,
     // IntegrationProvidersService,
     // IntegrationConnectionsRepository,
     // IntegrationConnectionsService,
-    // IntegrationCapabilityTypesRepository,
-    // IntegrationCapabilityTypesService,
     // IntegrationCapabilitiesRepository,
     // IntegrationCapabilitiesService,
     // IntegrationRoutesRepository,

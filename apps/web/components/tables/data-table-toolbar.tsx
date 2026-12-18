@@ -233,16 +233,16 @@ export function DataTableToolbar<TData>({
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               {ViewOptions}
               {AddButton}
-              {extraActions}
             </div>
           </div>
         )}
-        {(hasFacetedFilters || ResetButton) && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        {(hasFacetedFilters || ResetButton || extraActions) && (
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {FacetedFilters}
               {ResetButton}
             </div>
+            {extraActions && <div className="flex flex-wrap items-end gap-2">{extraActions}</div>}
           </div>
         )}
       </div>
@@ -259,9 +259,11 @@ export function DataTableToolbar<TData>({
           {ViewOptions}
           {FilterOptionsButton}
           {!hasFacetedFilters && ResetButton}
-          {!hasFacetedFilters && extraActions}
           {AddButton}
         </div>
+        {extraActions && (
+          <div className="flex w-full flex-wrap items-end gap-2">{extraActions}</div>
+        )}
       </div>
 
       {/* Drawer principal pour les filtres (mobile) */}

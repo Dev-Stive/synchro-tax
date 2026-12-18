@@ -7,7 +7,8 @@
  *   - **Erreur initiale depuis l'URL** — si la page arrive avec
  *     `?error=<message>`, le flow affiche ce message immédiatement
  *     dans la bannière `<FormAlert variant="error">` du form (via la
- *     prop `initialError`). Cas typiques : session expirée
+ *     prop `initialError`), fermable manuellement et masquée après 8 s.
+ *     Cas typiques : session expirée
  *     (`?error=Session+expirée`), compte verrouillé, redirection
  *     depuis un BFF en échec, `?oauth_error=` remappé par la page, etc.
  *   - **Notice initiale depuis l'URL** — si la page arrive avec
@@ -83,6 +84,9 @@
  *    même flow est re-rendu sans changement de route, `initialError`
  *    ne doit PAS écraser l'erreur courante (sinon l'utilisateur qui
  *    tape du texte verrait son erreur précédente réapparaître).
+ *
+ * ⚠️ **Fermeture de l'erreur** — le bouton de fermeture ou l'auto-dismiss
+ *    après 8 s appelle `handleDismissError()`.
  *
  * ⚠️ **Nettoyage de l'URL au dismiss d'erreur** — `handleDismissError()`
  *    supprime `?error=` de l'URL (`history.replaceState`) APRÈS avoir
@@ -515,11 +519,7 @@ export function LoginFlow({
         const messageKey = getHttpErrorMessageKey(apiErr);
         setError(
           apiErrorsT(
-            messageKey === 'databaseUnavailable'
-              ? 'databaseUnavailable'
-              : messageKey === 'serviceUnavailable'
-                ? 'serviceUnavailable'
-                : 'unexpectedError',
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
           ),
         );
       } else if (apiErr.status === 400) {
@@ -629,11 +629,22 @@ export function LoginFlow({
     try {
       await joinOrganization.mutateAsync();
       setOnboarding(null);
-      let homePath = scopedLoginPath;
+      let homePath: string;
       try {
         homePath = (await fetchAuthenticatedHomePath(locale)) ?? scopedLoginPath;
       } catch (cause) {
         console.error('Unable to resolve the authenticated home after portal linking.', cause);
+        setAuthSuccessMode(false);
+        setSuccessStage(null);
+        setTransitionMessage(null);
+        const apiError = toApiError(cause);
+        const messageKey = getHttpErrorMessageKey(apiError);
+        setError(
+          apiErrorsT(
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+          ),
+        );
+        return;
       }
       setSuccessStage('redirecting');
       await waitForAuthSuccessRedirect();
@@ -665,11 +676,22 @@ export function LoginFlow({
       setOnboarding(null);
       setSuccessStage('confirming');
       setTransitionMessage(transitionsT('loginSuccess'));
-      let homePath = scopedLoginPath;
+      let homePath: string;
       try {
         homePath = (await fetchAuthenticatedHomePath(locale)) ?? scopedLoginPath;
       } catch (cause) {
         console.error('Unable to resolve the authenticated home after portal login.', cause);
+        setAuthSuccessMode(false);
+        setSuccessStage(null);
+        setTransitionMessage(null);
+        const apiError = toApiError(cause);
+        const messageKey = getHttpErrorMessageKey(apiError);
+        setError(
+          apiErrorsT(
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+          ),
+        );
+        return;
       }
       setSuccessStage('redirecting');
       await waitForAuthSuccessRedirect();
@@ -691,8 +713,8 @@ export function LoginFlow({
   // RENDU
   // ══════════════════════════════════════════════════════════════════════════
   //
-  // ⚠️ **Layout `gap-8`** — empile le formulaire et les boutons OAuth
-  //    avec le même espacement qu'avant leur regroupement dans ce flow.
+  // ⚠️ **Composition OAuth + formulaire** — OAuth suit le titre et sa
+  //    description, puis précède les champs d'identification.
   //
   // ⚠️ **Transition OU flows de login, jamais les deux** — pendant une
   //    transition (MFA, vérification ou succès), le formulaire et OAuth
@@ -724,6 +746,14 @@ export function LoginFlow({
               <LoginForm
                 organization={organization}
                 organizationSlug={resolvedOrganizationSlug}
+                headerAfterDescription={
+                  <OAuthFlow
+                    organization={organization}
+                    organizationSlug={resolvedOrganizationSlug}
+                    oauthError={oauthError}
+                    oauthProvider={oauthProvider}
+                  />
+                }
                 onSubmit={handleSubmit}
                 isPending={login.isPending}
                 error={error}
@@ -734,12 +764,6 @@ export function LoginFlow({
                 onForgotPassword={handleForgotPassword}
               />
             </div>
-            <OAuthFlow
-              organization={organization}
-              organizationSlug={resolvedOrganizationSlug}
-              oauthError={oauthError}
-              oauthProvider={oauthProvider}
-            />
           </>
         )}
       </AnimatePresence>

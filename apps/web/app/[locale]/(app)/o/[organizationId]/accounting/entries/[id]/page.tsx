@@ -18,21 +18,12 @@
  */
 import { notFound } from 'next/navigation';
 
-import { DemoAccountingEntryDetail } from '@/components/accounting/demo-entries';
-import { demoAccountingEntries } from '@/features/accounting/accounting-entries/demo-data';
-import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
-
 export default async function DetailPage({
   params,
 }: {
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
   const { id, organizationId } = await params;
-  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
-    const entry = demoAccountingEntries.find((item) => item.id === id);
-    if (!entry) notFound();
-    return <DemoAccountingEntryDetail entry={entry} organizationId={organizationId} />;
-  }
 
   return (
     <main className="mx-auto max-w-4xl p-8">

@@ -10,10 +10,9 @@
  *           `{ session }`; elle pose le cookie de session via le BFF.
  *        c. Suppression des caches d'identité éventuellement laissés
  *           par un autre compte, sans requête réseau.
- *        d. Navigation directe vers le dashboard. Son layout protégé
- *           charge la session complète (profil, organisations,
- *           expiration et permissions) côté serveur, après la courte
- *           timeline de confirmation.
+ *        d. Résolution de la destination authentifiée, puis navigation
+ *           directe vers celle-ci après la timeline de confirmation.
+ *           Son layout protégé charge la session complète côté serveur.
  *
  *   2. **Code invalide (401 `auth.mfa_invalid`)** :
  *        - **PAS de redirect** — l'utilisateur reste sur la page
@@ -35,10 +34,9 @@
  *          - `auth.user_locked` (10 échecs consécutifs sur 15 min) ;
  *          - `auth.user_disabled` (compte désactivé).
  *
- * ⚠️ **Pas de fetch de session dans le hook** — le layout de la route
- *    protégée la charge une seule fois après la navigation. Les
- *    permissions ne sont donc pas omises : elles sont récupérées par
- *    `getSession()` côté serveur avant le rendu de l'espace authentifié.
+ * ⚠️ **Résolution de destination ≠ chargement de session** — le hook appelle
+ *    le BFF uniquement pour connaître la route d'accueil; le layout protégé
+ *    charge la session complète et ses permissions côté serveur avant le rendu.
  *
  * ⚠️ **Pas de stockage du mot de passe** — le `challengeToken` (HMAC
  *    signé, TTL 5 min) prouve que l'étape 1 (password) a réussi.
@@ -56,6 +54,7 @@
  *   - `next/navigation` (`useRouter`)
  *   - `@workspace/contracts` (`MfaChallengeRequest`, `MfaChallengeResponse`)
  *   - `@/features/auth/api/api` (`authApi.mfaChallenge`)
+ *   - `@/features/auth/api/session-home` (`fetchAuthenticatedHomePath`)
  *   - `@/lib/api/errors` (`ErrorCode`, `getErrorCode`, `getErrorMessage`,
  *     `toApiError`)
  *   - `@/lib/state/query-keys` (`authKeys.me`, `meKeys.organizations`)
@@ -73,11 +72,13 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 
 import type { MfaChallengeRequest, MfaChallengeResponse } from '@workspace/contracts';
 
 import { authApi } from '@/features/auth/api/api';
+import { fetchAuthenticatedHomePath } from '@/features/auth/api/session-home';
 import { waitForAuthSuccessRedirect } from '@/lib/auth/auth-success-transition';
 import {
   ErrorCode,
@@ -141,6 +142,8 @@ export interface UseMfaChallengeOptions {
   onInvalidCode?: (error: ApiError) => void;
   /** Appelé sur succès, AVANT la redirection (utile pour instrumentation). */
   onSuccess?: (data: MfaChallengeResponse) => void;
+  /** Appelé si la session est créée mais que la route d'accueil ne peut pas être résolue. */
+  onError?: (error: ApiError) => void;
   /** Appelé avant une redirection vers `/login` après une erreur définitive. */
   onRedirecting?: () => void;
 }
@@ -218,6 +221,7 @@ export interface UseMfaChallengeOptions {
  */
 export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
   const router = useRouter();
+  const locale = useLocale();
   const queryClient = useQueryClient();
 
   return useMutation<MfaChallengeResponse, Error, MfaChallengeVariables>({
@@ -258,9 +262,18 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
       queryClient.removeQueries({ queryKey: authKeys.me() });
       queryClient.removeQueries({ queryKey: meKeys.organizations() });
 
+      let homePath: string = publicPaths.home;
+      try {
+        homePath = (await fetchAuthenticatedHomePath(locale)) ?? publicPaths.home;
+      } catch (error) {
+        console.error('Unable to resolve the authenticated home after MFA.', error);
+        options.onError?.(toApiError(error));
+        return;
+      }
+
       await waitForAuthSuccessRedirect();
 
-      router.push(publicPaths.home);
+      router.replace(homePath);
     },
 
     // ══════════════════════════════════════════════════════════════════════

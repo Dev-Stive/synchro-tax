@@ -218,11 +218,28 @@ export class RuleSetTestResultDto {
   @ApiProperty()
   passed!: boolean;
 
-  @ApiProperty({ pattern: '^-?\\d+(?:\\.\\d+)?$' })
-  expectedAmount!: string;
+  @ApiPropertyOptional({
+    type: String,
+    pattern: '^-?\\d+(?:\\.\\d+)?$',
+    nullable: true,
+  })
+  expectedAmount!: string | null;
 
-  @ApiProperty({ pattern: '^-?\\d+(?:\\.\\d+)?$' })
-  actualAmount!: string;
+  @ApiPropertyOptional({
+    type: String,
+    pattern: '^-?\\d+(?:\\.\\d+)?$',
+    nullable: true,
+  })
+  actualAmount!: string | null;
+
+  @ApiProperty()
+  isErrorTest!: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  expectedError!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  actualError!: string | null;
 }
 
 /** Compteurs et détails minimaux issus de la validation des scénarios. */

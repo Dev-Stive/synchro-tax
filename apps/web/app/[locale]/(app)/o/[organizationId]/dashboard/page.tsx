@@ -30,7 +30,6 @@
  */
 import { Suspense } from 'react';
 
-import { DemoDashboard } from '@/components/dashboard/demo-dashboard';
 import { KpiGrid } from '@/components/dashboard/kpi-grid';
 import { QuickActions } from '@/components/dashboard/quick-actions';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
@@ -48,7 +47,6 @@ import {
 } from '@/components/dashboard/skeleton';
 import { requireOrganization } from '@/lib/auth/session';
 import { PERMISSION } from '@/lib/constants/permissions';
-import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function DashboardPage({
   params,
@@ -56,9 +54,6 @@ export default async function DashboardPage({
   params: Promise<{ locale: string; organizationId: string }>;
 }) {
   const { locale, organizationId } = await params;
-  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
-    return <DemoDashboard organizationId={organizationId} />;
-  }
 
   const { organization, session } = await requireOrganization(organizationId, locale);
   const organizationPermissions = session.organizationPermissions[organizationId] ?? [];

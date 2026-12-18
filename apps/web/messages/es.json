@@ -51,6 +51,190 @@
     "visibleColumns": "Columnas visibles",
     "yes": "Sí"
   },
+  "integrations": {
+    "capabilities": {
+      "singular": "Capacidad",
+      "page": {
+        "eyebrow": "Administración · Integraciones",
+        "title": "Capacidades configuradas",
+        "description": "Consulta los modos, límites de resiliencia y activación de las capacidades en las conexiones de proveedores.",
+        "globalBadge": "Catálogo de plataforma",
+        "loading": "Cargando capacidades…",
+        "loadingDescription": "Recuperando la configuración de capacidades del catálogo de plataforma.",
+        "enabledCount": "{count, plural, one {# activa} other {# activas}}"
+      },
+      "actions": {
+        "create": "Añadir capacidad",
+        "edit": "Editar",
+        "save": "Guardar cambios",
+        "saving": "Guardando…",
+        "delete": "Eliminar",
+        "cancel": "Cancelar",
+        "retry": "Reintentar",
+        "refresh": "Actualizar",
+        "refreshing": "Actualizando…",
+        "previous": "Anterior",
+        "next": "Siguiente"
+      },
+      "table": {
+        "title": "Capacidades configuradas",
+        "count": "{count, plural, one {# capacidad} other {# capacidades}}",
+        "pagination": "Páginas de capacidades",
+        "columns": {
+          "type": "Tipo de capacidad",
+          "provider": "Proveedor",
+          "connection": "Conexión",
+          "mode": "Modo",
+          "status": "Estado",
+          "timeout": "Tiempo límite",
+          "retries": "Reintentos",
+          "verifiedAt": "Última verificación",
+          "actions": "Acciones"
+        },
+        "globalProvider": "Conexión global",
+        "notVerified": "Sin verificar",
+        "emptyTitle": "No hay capacidades configuradas",
+        "emptyDescription": "Aquí aparecerán las capacidades configuradas para las conexiones de proveedores.",
+        "searchPlaceholder": "Buscar tipos de capacidad…"
+      },
+      "modes": {
+        "live": "Producción",
+        "sandbox": "Pruebas",
+        "assisted": "Asistido",
+        "disabled": "Desactivado"
+      },
+      "status": {
+        "enabled": "Activada",
+        "disabled": "Desactivada",
+        "connectionEnabled": "Conexión activa",
+        "connectionDisabled": "Conexión inactiva",
+        "accessConfirmed": "Acceso confirmado",
+        "accessUnconfirmed": "Acceso sin confirmar"
+      },
+      "environments": {
+        "sandbox": "Entorno de pruebas",
+        "production": "Entorno de producción"
+      },
+      "units": {
+        "milliseconds": "{value} ms",
+        "seconds": "{value} segundos"
+      },
+      "fields": {
+        "provider": "Proveedor",
+        "connection": "Conexión",
+        "type": "Tipo de capacidad",
+        "mode": "Modo de ejecución",
+        "enabled": "Disponible para el enrutamiento",
+        "timeout": "Tiempo límite (milisegundos)",
+        "retries": "Número máximo de reintentos",
+        "breakerThreshold": "Umbral del disyuntor",
+        "breakerCooldown": "Espera del disyuntor"
+      },
+      "form": {
+        "createDescription": "Elige la conexión del proveedor y el tipo de capacidad; después configura su comportamiento.",
+        "editDescription": "La conexión y el tipo son fijos; solo se puede modificar la configuración de ejecución.",
+        "loadingReferences": "Cargando proveedores, conexiones y tipos…",
+        "referencesLoadError": "No se pudieron cargar las referencias de capacidad.",
+        "loadError": "No se pudo cargar esta capacidad.",
+        "submitError": "No se pudo guardar esta capacidad.",
+        "selectProvider": "Selecciona un proveedor",
+        "selectConnection": "Selecciona una conexión",
+        "selectType": "Selecciona un tipo de capacidad",
+        "providerRequired": "Selecciona un proveedor.",
+        "connectionRequired": "Selecciona una conexión.",
+        "typeRequired": "Selecciona un tipo de capacidad.",
+        "invalidMode": "Selecciona un modo de ejecución válido.",
+        "invalidTimeout": "El tiempo límite debe estar entre 500 y 120000 milisegundos.",
+        "invalidRetries": "Los reintentos deben ser un número entero de 0 a 10.",
+        "invalidThreshold": "El umbral debe ser un número entero positivo.",
+        "invalidCooldown": "La espera debe ser un número entero positivo.",
+        "enabledRequiresMode": "Una capacidad activa no puede usar el modo desactivado.",
+        "enabledDescription": "Si se activa, el motor de enrutamiento puede seleccionar esta capacidad.",
+        "timeoutDescription": "Duración máxima de una solicitud al proveedor.",
+        "cooldownDescription": "Espera antes de que el disyuntor vuelva a probar el proveedor.",
+        "sections": {
+          "relationships": "Relaciones de la capacidad",
+          "relationshipsDescription": "Cada capacidad pertenece a una conexión de proveedor y a un tipo del catálogo.",
+          "runtime": "Ejecución",
+          "runtimeDescription": "Elige el modo de funcionamiento y la disponibilidad para el enrutamiento.",
+          "resilience": "Límites de resiliencia",
+          "resilienceDescription": "Configura el tiempo límite, los reintentos y el disyuntor."
+        }
+      },
+      "detail": {
+        "loading": "Cargando capacidad…",
+        "loadingDescription": "Obteniendo la configuración y las relaciones de la capacidad.",
+        "notFound": "No se encontró la capacidad",
+        "globalProvider": "Sin proveedor (conexión global)",
+        "notVerified": "Sin verificaciones registradas",
+        "sections": {
+          "relationships": "Relaciones con proveedores",
+          "configuration": "Configuración de ejecución",
+          "relatedResources": "Recursos relacionados"
+        },
+        "fields": {
+          "connectionStatus": "Comprobaciones de conexión",
+          "lastVerified": "Última verificación"
+        },
+        "actions": {
+          "health": "Estado de salud",
+          "exchanges": "Intercambios de conexión"
+        }
+      },
+      "confirm": {
+        "deleteTitle": "¿Eliminar esta capacidad?",
+        "deleteDescription": "La capacidad «{code}» se eliminará de su conexión."
+      }
+    },
+    "capabilityTypes": {
+      "singular": "Tipo de capacidad",
+      "page": {
+        "eyebrow": "Administración · Integraciones",
+        "title": "Tipos de capacidad",
+        "description": "Catálogo de operaciones que los proveedores de integración pueden exponer.",
+        "count": "{count} tipos",
+        "loading": "Cargando tipos de capacidad…",
+        "loadingDescription": "Recuperando el catálogo de la plataforma."
+      },
+      "list": {
+        "title": "Catálogo de capacidades",
+        "count": "{count} resultados"
+      },
+      "actions": {
+        "refresh": "Actualizar",
+        "refreshing": "Actualizando…",
+        "retry": "Reintentar",
+        "view": "Ver detalles"
+      },
+      "detail": {
+        "loading": "Cargando el tipo de capacidad…",
+        "loadingDescription": "Recuperando su definición.",
+        "notFound": "Tipo de capacidad no encontrado.",
+        "sections": {
+          "definition": "Definición"
+        },
+        "fields": {
+          "code": "Código estable",
+          "category": "Categoría",
+          "description": "Descripción"
+        }
+      },
+      "table": {
+        "columns": {
+          "code": "Código",
+          "category": "Categoría",
+          "description": "Descripción",
+          "actions": "Acciones"
+        },
+        "filters": {
+          "category": "Categoría"
+        },
+        "searchPlaceholder": "Buscar por código o descripción…",
+        "emptyTitle": "Sin tipos de capacidad",
+        "emptyDescription": "Ningún elemento coincide con los filtros activos."
+      }
+    }
+  },
   "statuses": {
     "pending_verification": "Pendiente de verificación",
     "active": "Activo",
@@ -546,6 +730,11 @@
     "clientSpaces": "Espacios de clientes",
     "searchSwitcher": "Buscar un espacio…",
     "allOrganizations": "Todas las organizaciones",
+    "organizationKinds": {
+      "individual": "Persona física",
+      "legal_entity": "Persona jurídica"
+    },
+    "createBusinessOrganization": "Crear una organización empresarial",
     "createOrganization": "Crear una organización",
     "title": "Organizaciones",
     "loadingOrganization": "Cargando el espacio de {organization}…",
@@ -1009,10 +1198,19 @@
     "conflict": "No se puede completar esta acción en el estado actual.",
     "rateLimited": "Demasiadas solicitudes. Espere antes de volver a intentarlo.",
     "serviceUnavailable": "El servicio no está disponible temporalmente. Inténtelo más tarde.",
+    "databaseUnavailable": "La base de datos no está disponible temporalmente. Inténtelo de nuevo en unos instantes.",
     "unexpectedError": "Se ha producido un error. Inténtelo de nuevo en unos instantes.",
     "technicalDetails": "Detalles técnicos para soporte",
     "correlationHint": "Comparta esta referencia con soporte para localizar el error en los registros del servidor.",
-    "stackTrace": "Traza del error (solo en desarrollo)"
+    "stackTrace": "Traza del error (solo en desarrollo)",
+    "forbidden": "Acceso denegado.",
+    "forbiddenDescription": "No tienes permiso para acceder a este recurso.",
+    "platformRoleRequiredDescription": "Se requiere un rol activo en la plataforma para ver esta página.",
+    "platformForbiddenDescription": "Tu rol activo en la plataforma no permite acceder a esta página.",
+    "backToWorkspace": "Volver al espacio de trabajo.",
+    "backToOrganization": "Volver a la organización.",
+    "backToAdmin": "Volver a administración.",
+    "databaseUnavailableDescription": "Los servicios de datos no están disponibles temporalmente. Inténtalo más tarde."
   },
   "auth": {
     "sessionRecovery": {
@@ -1119,6 +1317,7 @@
             "permissions": "{count, plural, =0 {Ningún rol asignado} one {1 rol asignado} other {# roles asignados}}",
             "devices": "{count, plural, =0 {Ningún dispositivo activo} one {1 dispositivo activo} other {# dispositivos activos}}",
             "consents": "{count, plural, =0 {Ningún consentimiento} one {1 consentimiento} other {# consentimientos}}",
+            "consentTypes": "{count, plural, =0 {Ningún tipo de consentimiento} one {1 tipo de consentimiento} other {# tipos de consentimiento}}",
             "mfaFactors": "{count, plural, =0 {Ningún factor activo} one {1 factor activo} other {# factores activos}}",
             "oauthIdentities": "{count, plural, =0 {Ninguna identidad vinculada} one {1 identidad vinculada} other {# identidades vinculadas}}"
           }
@@ -1587,6 +1786,7 @@
         "description": "Estado actual e historial de consentimientos de esta cuenta.",
         "loadingUser": "Cuenta de usuario",
         "count": "{count, plural, one {# tipo de consentimiento} other {# tipos de consentimiento}}",
+        "acceptedCount": "{count, plural, =0 {Ninguna aceptación vigente} one {# aceptación vigente} other {# aceptaciones vigentes}}",
         "currentVersion": "Versión requerida actualmente: {version}",
         "latestAcceptedVersion": "Última versión aceptada",
         "latestAcceptedAt": "Fecha de la última aceptación",
@@ -1778,6 +1978,10 @@
       "backToLoginPrompt": "¿La recuerdas?",
       "backToLogin": "Volver al inicio de sesión",
       "securityNotice": "Si existe una cuenta asociada, recibirás un código. Nunca confirmamos si una cuenta existe.",
+      "rateLimitedCountdown": "Podrás intentarlo de nuevo en {minutes}:{seconds}.",
+      "rateLimitedNotice": "Demasiadas solicitudes. Espera antes de volver a intentarlo.",
+      "registerPrompt": "¿Aún no tienes una cuenta?",
+      "registerLink": "Crear una cuenta",
       "sent": {
         "eyebrow": "Solicitud recibida",
         "title": "Revisa tu contacto",
@@ -1997,7 +2201,7 @@
       }
     },
     "oauth": {
-      "orContinue": "o continúa con",
+      "orContinue": "o",
       "providers": {
         "google": "Google",
         "facebook": "Facebook",
@@ -2142,6 +2346,11 @@
       "alreadyAccount": "¿Ya tienes una cuenta?",
       "signIn": "Iniciar sesión",
       "securityNotice": "Tus datos están cifrados y nunca se compartirán sin tu consentimiento.",
+      "uncertain": {
+        "title": "Es posible que se haya creado tu cuenta",
+        "description": "No pudimos confirmar el envío del mensaje de verificación. Verifica tu contacto para completar el registro.",
+        "action": "Continuar con la verificación"
+      },
       "portalConfirmation": {
         "title": "¿Crear tu acceso al portal de {organization}?",
         "description": "Se creará tu cuenta de GUC y se vinculará al portal de clientes de esta organización.",
@@ -2329,6 +2538,22 @@
     "new": "Nuevo",
     "newOrganization": "Nueva organización",
     "mobileMenu": "Menú",
+    "breadcrumbMore": "Mostrar páginas anteriores",
+    "create": "Crear",
+    "edit": "Editar",
+    "details": "Detalles",
+    "view": "Ver",
+    "platform": "Plataforma",
+    "audit": "Auditoría",
+    "user": "Usuario",
+    "login": "Iniciar sesión",
+    "passwordReset": "Restablecer contraseña",
+    "verify": "Verificación",
+    "mfa": "Autenticación multifactor",
+    "authorities": "Administraciones",
+    "fiscalYears": "Ejercicios fiscales",
+    "invitations": "Invitaciones",
+    "regimeAssignments": "Historial de regímenes",
     "commandMenu": {
       "triggerPlaceholder": "Buscar una página…",
       "triggerAriaLabel": "Abrir el menú de comandos (Ctrl+K o Cmd+K)",
@@ -2396,6 +2621,7 @@
       "taxRuleSets": "Conjuntos de reglas fiscales",
       "taxObligationTypes": "Tipos de obligaciones fiscales",
       "taxRuleTestCases": "Pruebas de reglas fiscales",
+      "taxCalculators": "Calculadoras fiscales",
       "integrationProviders": "Proveedores de integración",
       "integrationCapabilityTypes": "Capacidades de integración",
       "integrationConnections": "Conexiones de la plataforma",
@@ -2820,6 +3046,7 @@
         "saving": "Cambiando el ámbito…",
         "loadError": "No se pudo cargar el ámbito fiscal.",
         "changeError": "No se pudo cambiar el ámbito fiscal.",
+        "navigationError": "El ámbito cambió, pero no se pudo abrir la página. Actualiza para continuar.",
         "countriesError": "No se pudieron cargar los países habilitados.",
         "retry": "Reintentar",
         "titleGlobal": "Administración fiscal supranacional",
@@ -2894,6 +3121,7 @@
         },
         "filters": {
           "country": "Jurisdicción",
+          "authorityKind": "Tipo de administración",
           "status": "Disponibilidad"
         },
         "values": {
@@ -2909,7 +3137,7 @@
           "countriesError": "No se pudieron cargar los países.",
           "loadingCountries": "Cargando países…",
           "selectCountry": "Seleccionar un país",
-          "authorityKind": "Tipo de administración aplicable",
+          "authorityKind": "Tipo de administración",
           "authorityKindOptions": {
             "tax": "Impuestos",
             "customs": "Aduanas",
@@ -2994,6 +3222,8 @@
           "refresh": "Actualizar",
           "refreshing": "Actualizando…",
           "view": "Ver detalles",
+          "viewTestCases": "Ver escenarios de prueba",
+          "runAllTests": "Probar todos los escenarios",
           "edit": "Editar borrador",
           "delete": "Eliminar regla",
           "close": "Cerrar detalles",
@@ -3002,6 +3232,41 @@
           "cardsView": "Tarjetas",
           "tableView": "Tabla",
           "viewMode": "Modo de visualización"
+        },
+        "bulkRun": {
+          "title": "Probar escenarios — {rule}",
+          "description": "Revise los escenarios antes de iniciar. Se ejecutarán uno por uno sin modificar la regla.",
+          "loading": "Cargando todos los escenarios…",
+          "loadError": "No se pudieron cargar los escenarios de esta regla.",
+          "paginationError": "La paginación de escenarios devolvió un cursor repetido.",
+          "noScenarios": "No hay escenarios guardados para esta regla.",
+          "start": "Ejecutar {count} pruebas",
+          "running": "Pruebas en curso…",
+          "cancel": "Cancelar",
+          "progressLabel": "Progreso de las pruebas",
+          "progress": "{completed} de {total} completados",
+          "summary": "{passed} correctos · {failed} fallidos · {total} en total",
+          "errorScenario": "Escenario de error esperado",
+          "ruleFormula": "Fórmula común de la regla",
+          "formulaLoading": "Cargando la fórmula de la regla…",
+          "details": "Entradas, resultados esperados y resultados reales",
+          "inputs": "Entradas del escenario",
+          "expected": "Resultado esperado",
+          "expectedAmount": "Importe esperado",
+          "actualAmount": "Importe obtenido",
+          "expectedError": "Error esperado",
+          "actualError": "Error obtenido",
+          "actualOutputs": "Salidas exactas del motor",
+          "explanation": "Detalles del cálculo",
+          "noExplanation": "El motor no proporcionó detalles.",
+          "executionErrorFallback": "No se pudo ejecutar el escenario.",
+          "status": {
+            "pending": "Pendiente",
+            "running": "En curso",
+            "passed": "Correcto",
+            "failed": "Fallido",
+            "error": "Error de ejecución"
+          }
         },
         "table": {
           "obligationType": "Tipo de obligación",
@@ -3014,6 +3279,7 @@
           "status": "Estado del conjunto",
           "applicability": "Aplicabilidad",
           "formula": "Fórmula de cálculo",
+          "calculator": "Calculadora y parámetros",
           "dueDate": "Fecha límite",
           "createdAt": "Creada",
           "actions": "Acciones",
@@ -3026,7 +3292,10 @@
         "filters": {
           "search": "Buscar",
           "ruleSet": "Conjunto de reglas",
-          "obligationType": "Tipo de obligación"
+          "obligationType": "Tipo de obligación",
+          "country": "País",
+          "calculator": "Calculadora",
+          "status": "Estado de validación"
         },
         "values": {
           "notSpecified": "No especificado",
@@ -3078,7 +3347,15 @@
         },
         "json": {
           "keys": {
+            "step": "Paso",
+            "operation": "Operación",
+            "description": "Descripción",
+            "formula": "Fórmula",
+            "calculation": "Cálculo",
+            "value": "Valor",
             "country_code": "País",
+            "sector": "Sector de actividad",
+            "risk_group": "Grupo de riesgo",
             "transaction_type": "Tipo de operación",
             "tax_type": "Categoría fiscal",
             "regimeCodes": "Regímenes fiscales",
@@ -3094,10 +3371,43 @@
             "rate_percent": "Tasa",
             "fixed": "Importe fijo",
             "total_rate": "Tasa total",
+            "standard_rate": "Tipo general",
             "employee_rate": "Tasa del empleado",
             "employer_rate": "Tasa del empleador",
+            "pension_employee_rate": "Tasa de pensión del empleado",
+            "pension_employer_rate": "Tasa de pensión del empleador",
+            "at_rate": "Tasa de accidentes laborales",
+            "at_rate_used": "Tasa de accidentes laborales aplicada",
+            "at_rate_source": "Fuente de la tasa de accidentes",
+            "at_no_ceiling": "Tasa de accidentes sin límite",
+            "pf_rates": "Tasas de prestaciones familiares",
+            "pf_rate_used": "Tasa de prestaciones familiares aplicada",
+            "general": "Tasa general",
+            "agricole": "Tasa agrícola",
+            "enseignement_prive": "Tasa de educación privada",
+            "round_input_to": "Unidad de redondeo de entrada",
+            "rounding_rule": "Regla de redondeo",
+            "minimum_amount": "Importe mínimo",
+            "minimum_rate": "Tasa mínima",
+            "minimum_base": "Base del mínimo",
+            "reduced_rate": "Tasa reducida",
+            "reduced_rate_condition": "Condición de tasa reducida",
+            "exemption_rules": "Reglas de exención",
+            "annualTurnoverInput": "Base del volumen de negocio anual",
+            "annualTurnoverThreshold": "Umbral del volumen de negocio anual",
             "ceiling_monthly": "Límite mensual",
             "ceiling_annual": "Límite anual",
+            "capped_salary": "Salario limitado",
+            "family_benefit_rate": "Tasa de prestaciones familiares",
+            "selected_rate": "Tasa seleccionada",
+            "configured_minimum_amount": "Importe mínimo configurado",
+            "bracket_lower": "Límite inferior del tramo",
+            "bracket_upper": "Límite superior del tramo",
+            "bracket_rate": "Tasa del tramo",
+            "bracket_fixed_amount": "Importe fijo del tramo",
+            "sum_of_bracket_amounts": "Suma de los importes de los tramos",
+            "formula_result": "Resultado de la fórmula",
+            "progressive_scale": "Escala progresiva",
             "note": "Nota",
             "demonstration": "Demostración",
             "month": "Mes",
@@ -3129,7 +3439,8 @@
               "progressive": "Escala progresiva",
               "percentage": "Tasa porcentual",
               "rate": "Tasa",
-              "rate_on_base": "Tasa aplicada a la base"
+              "rate_on_base": "Tasa aplicada a la base",
+              "composite_social": "Cotización social compuesta"
             },
             "periods": {
               "monthly": "Mensual",
@@ -3145,6 +3456,21 @@
             },
             "taxTypes": {
               "patente": "Impuesto comercial"
+            },
+            "atRateSources": {
+              "sectorLookup": "Búsqueda por sector"
+            },
+            "minimumBases": {
+              "turnover": "Volumen de negocio",
+              "annualTurnover": "Volumen de negocio anual"
+            },
+            "roundingRules": {
+              "floorToThousand": "Redondear hacia abajo al millar"
+            },
+            "notes": {
+              "exempt": "Exento",
+              "export": "Exportación",
+              "notRegistered": "No sujeto al IVA"
             },
             "currencies": {
               "XAF": "Franco CFA BEAC",
@@ -3170,6 +3496,84 @@
             "contributionParts": "Empleado: {employee} · Empleador: {employer}",
             "monthlyCeiling": "Límite mensual",
             "annualCeiling": "Límite anual"
+          },
+          "explanation": {
+            "operations": {
+              "percentage_with_regime": "Tasa del régimen",
+              "corporate_tax": "Impuesto sobre sociedades",
+              "minimum_tax": "Impuesto mínimo",
+              "tax_due": "Impuesto exigible",
+              "vat_standard": "Cálculo del IVA",
+              "vat_total": "Total con IVA",
+              "employee_pension": "Pensión del empleado",
+              "employer_pension": "Pensión del empleador",
+              "family_benefits": "Prestaciones familiares",
+              "work_accidents": "Accidentes laborales",
+              "employee_amount": "Aportación del empleado",
+              "employer_amount": "Aportación del empleador",
+              "total_amount": "Importe total",
+              "percentage": "Porcentaje",
+              "progressive_bracket": "Tramo progresivo",
+              "progressive": "Escala progresiva",
+              "rate": "Tasa",
+              "add": "Suma",
+              "subtract": "Resta",
+              "multiply": "Multiplicación",
+              "divide": "División",
+              "min": "Mínimo",
+              "max": "Máximo",
+              "round": "Redondeo",
+              "input_rounding": "Redondeo de la base",
+              "result": "Resultado final"
+            },
+            "descriptions": {
+              "percentage_with_regime": "Aplicar a la base imponible la tasa correspondiente al régimen seleccionado.",
+              "corporate_tax": "Calcular el impuesto sobre el beneficio imponible con la tasa seleccionada.",
+              "minimum_tax": "Calcular el impuesto mínimo aplicable.",
+              "tax_due": "Elegir el mayor importe entre el impuesto calculado y el impuesto mínimo.",
+              "vat_standard": "Calcular el IVA con la tasa aplicable tras comprobar las exenciones.",
+              "vat_total": "Sumar el IVA al importe antes de impuestos.",
+              "employee_pension": "Aplicar la tasa de pensión del empleado al salario limitado.",
+              "employer_pension": "Aplicar la tasa de pensión del empleador al salario limitado.",
+              "family_benefits": "Aplicar la tasa de prestaciones familiares al salario limitado.",
+              "work_accidents": "Aplicar la tasa de accidentes laborales al salario completo.",
+              "employee_amount": "Calcular la aportación del empleado sobre la base de cálculo.",
+              "employer_amount": "Sumar las aportaciones del empleador.",
+              "total_amount": "Sumar las aportaciones del empleado y del empleador.",
+              "percentage": "Aplicar la tasa total a la base de cálculo.",
+              "progressive_bracket": "Calcular la parte imponible correspondiente a este tramo.",
+              "progressiveStep": "Sumar los importes calculados para los tramos aplicados.",
+              "rateStep": "Aplicar la tasa configurada a la base de cálculo.",
+              "add": "Sumar los valores indicados.",
+              "subtract": "Restar los valores indicados.",
+              "multiply": "Multiplicar los valores indicados.",
+              "divide": "Dividir los valores indicados.",
+              "min": "Elegir el menor valor indicado.",
+              "max": "Elegir el mayor valor indicado.",
+              "roundStep": "Redondear el valor al número de decimales indicado.",
+              "input_rounding": "Aplicar a la base de entrada la regla de redondeo configurada.",
+              "result": "Redondear el importe final a dos decimales usando redondeo de mitad hacia arriba.",
+              "contributionRate": "Aplicar la tasa de cotización a la entrada «{base}».",
+              "totalContributionRate": "Aplicar la tasa total de cotización a la entrada «{base}».",
+              "progressiveBracket": "Aplicar el tramo {index} a la entrada «{base}».",
+              "progressive": "Aplicar la escala progresiva a la entrada «{base}».",
+              "rate": "Aplicar el {rate}% a la entrada «{base}».",
+              "arithmetic": "Aplicar la operación «{operation}» a {count, plural, one {# operando} other {# operandos}}.",
+              "round": "Redondear a {places, plural, one {# decimal} other {# decimales}}, usando el redondeo de mitad hacia arriba.",
+              "roundFinal": "Redondear el importe final a dos decimales, usando el redondeo de mitad hacia arriba."
+            },
+            "formulaFunctions": {
+              "floor": "redondeo hacia abajo",
+              "max": "máximo",
+              "min": "mínimo",
+              "progressive_scale": "escala progresiva",
+              "round": "redondeo",
+              "sum": "suma"
+            },
+            "stepLabel": "Paso {step}",
+            "formula": "Fórmula",
+            "substitution": "Valores sustituidos",
+            "unknownOperation": "Paso de cálculo"
           }
         },
         "form": {
@@ -3207,19 +3611,24 @@
           "obligationType": "Tipo de obligación",
           "applicability": "Condiciones de aplicabilidad",
           "formula": "Fórmula de cálculo",
+          "calculator": "Calculadora fiscal",
+          "calculatorDescription": "Parámetros de negocio que el motor utiliza además de la fórmula.",
+          "editCalculator": "Editar calculadora",
+          "calculatorInvalid": "Revise el tipo de calculadora, sus parámetros y las condiciones asociadas.",
           "editApplicability": "Editar condiciones",
           "editFormula": "Editar fórmula",
           "countryFromRuleSet": "La jurisdicción la define el conjunto seleccionado ({country}) y no se puede cambiar aquí.",
           "selectedRuleSet": "Conjunto seleccionado: {name} · {country}",
           "selectedObligationType": "Obligación seleccionada: {name} · {code}",
           "dueDateDay": "Día del mes siguiente",
-          "dueDateDescription": "Regla compatible: day_of_next_month, del día 1 al 28.",
+          "dueDateDescription": "Plazo admitido: del día 1 al 28 del mes siguiente.",
           "help": {
             "authority": "Elija primero la administración. Después solo se ofrecerán los conjuntos en borrador y los tipos de obligaciones asociados.",
             "ruleSet": "Solo se pueden añadir reglas a un conjunto en borrador. Su administración y país determinan la jurisdicción.",
             "obligationType": "Elija un tipo de obligación asociado a la misma administración.",
             "applicability": "El país lo fija el conjunto seleccionado. Añada tipos de transacción, categorías fiscales, regímenes u otras condiciones compatibles como valores JSON anidados.",
             "formula": "Construya un objeto JSON que interprete el motor fiscal. Son datos declarativos: no introduzca JavaScript, expresiones ni código ejecutable.",
+            "calculator": "La calculadora aplica reglas integradas (impuesto mínimo, IVA, cotizaciones sociales o régimen). Deje el objeto vacío si basta la fórmula. Los tipos y condiciones complementarios deben definirse juntos.",
             "dueDateDay": "El vencimiento compatible es un día del 1 al 28 del mes siguiente al período de la obligación."
           },
           "validation": {
@@ -3236,12 +3645,14 @@
           "notFound": "No se encontró esta regla fiscal.",
           "obligationFrequency": "Frecuencia de la obligación",
           "applicabilityExpression": "Expresión de aplicabilidad",
+          "testCasesDescription": "Consulte y gestione los escenarios que validan esta regla antes de publicar su conjunto.",
           "sections": {
             "identity": "Identidad y referencias de la regla",
             "jurisdiction": "Jurisdicción y administración",
             "periodicity": "Periodicidad de la obligación",
             "applicability": "Condiciones de aplicabilidad",
-            "calculation": "Fórmula de cálculo y vencimiento"
+            "calculation": "Fórmula de cálculo y vencimiento",
+            "testCases": "Escenarios de validación"
           }
         },
         "confirmations": {
@@ -3253,6 +3664,118 @@
         "pagination": {
           "limit": "Reglas por página",
           "page": "Página {current}"
+        }
+      },
+      "calculators": {
+        "singular": "calculadora fiscal",
+        "page": {
+          "eyebrow": "Referencia fiscal",
+          "title": "Calculadoras fiscales",
+          "description": "Consulte los motores de cálculo disponibles para las reglas fiscales versionadas.",
+          "count": "{count} calculadora(s)"
+        },
+        "actions": {
+          "view": "Ver calculadora",
+          "retry": "Reintentar",
+          "cardsView": "Tarjetas",
+          "tableView": "Tabla",
+          "refresh": "Actualizar",
+          "refreshing": "Actualizando…",
+          "clearFilters": "Borrar filtros"
+        },
+        "list": {
+          "loading": "Cargando calculadoras…",
+          "search": "Buscar calculadoras…",
+          "allKinds": "Todos los tipos de calculadora",
+          "rulesCount": "Usada por {count} regla(s)",
+          "emptyTitle": "No se encontraron calculadoras",
+          "emptyDescription": "Pruebe otra búsqueda o tipo de calculadora.",
+          "emptySearchTitle": "No hay calculadoras coincidentes",
+          "emptySearchDescription": "Ajuste la búsqueda o los filtros e inténtelo de nuevo.",
+          "exceptionCount": "{count, plural, one {# excepción} other {# excepciones}}"
+        },
+        "table": {
+          "code": "Código",
+          "name": "Nombre",
+          "kind": "Tipo de calculadora",
+          "rulesCount": "Reglas que usan la calculadora",
+          "createdAt": "Añadida",
+          "actions": "Acciones",
+          "description": "Descripción"
+        },
+        "pagination": {
+          "limit": "Filas por página",
+          "page": "Página {current}"
+        },
+        "kinds": {
+          "progressive": "Progresiva",
+          "percentage": "Porcentaje",
+          "composite": "Compuesta",
+          "threshold": "Umbral",
+          "special": "Especial"
+        },
+        "values": {
+          "notSpecified": "No especificado",
+          "minimumBase": {
+            "turnover": "Volumen de negocio",
+            "monthly_turnover": "Volumen de negocio mensual",
+            "annual_turnover": "Volumen de negocio anual",
+            "taxable_profit": "Beneficio imponible"
+          }
+        },
+        "detail": {
+          "loading": "Cargando calculadora…",
+          "notFound": "No se pudo cargar la calculadora.",
+          "sections": {
+            "metadata": "Metadatos del catálogo",
+            "configuration": "Configuración del motor",
+            "parameters": "Parámetros específicos de la regla"
+          }
+        },
+        "form": {
+          "calculator": "Motor de cálculo",
+          "selectCalculator": "Seleccione una calculadora",
+          "selectValue": "Seleccione una base",
+          "fields": {
+            "standardRate": "Tipo general",
+            "minimumAmount": "Importe mínimo del impuesto",
+            "minimumRate": "Tipo impositivo mínimo",
+            "minimumBase": "Base del impuesto mínimo",
+            "atRate": "Tipo de cotización por accidentes laborales",
+            "reducedRate": "Tipo reducido",
+            "reducedRateCondition": "Condiciones del tipo reducido",
+            "exemptionRules": "Reglas de exención"
+          }
+        },
+        "catalog": {
+          "corporate_tax": {
+            "name": "Impuesto sobre sociedades",
+            "description": "Aplica el tipo general por defecto, el tipo reducido si se cumple su condición y el mínimo de imposición."
+          },
+          "percentage_with_regime": {
+            "name": "Porcentaje según el régimen fiscal",
+            "description": "Aplica el tipo general por defecto y el tipo reducido cuando se cumple su condición."
+          },
+          "progressive_standard": {
+            "name": "Impuesto progresivo sobre la renta",
+            "description": "Aplica los tramos progresivos a la renta imponible."
+          },
+          "progressive_with_fixed": {
+            "name": "Impuesto progresivo con importe fijo",
+            "description": "Calcula los tramos progresivos y añade un importe fijo."
+          },
+          "simple_percentage": {
+            "name": "Porcentaje simple",
+            "description": "Aplica un único tipo porcentual a la base declarada."
+          },
+          "social_contribution": {
+            "name": "Cotizaciones sociales",
+            "description": "Calcula las cotizaciones sociales de empleados y empleadores, incluidos los límites."
+          },
+          "vat_standard": {
+            "name": "IVA estándar",
+            "description": "Calcula el impuesto sobre el valor añadido con reglas de exención configurables."
+          }
         }
       }
     },
@@ -3272,6 +3795,7 @@
         "noSearchResultsDescription": "Prueba con otro nombre de administración, centro, identificador o régimen.",
         "searchPlaceholder": "Buscar administración, centro, identificador o régimen",
         "clearSearch": "Borrar búsqueda",
+        "clearFilters": "Borrar filtros",
         "viewLabel": "Modo de visualización",
         "pagination": {
           "label": "Paginación de administraciones",
@@ -3991,6 +4515,9 @@
           "loading": "Cargando opciones…",
           "editUnavailable": "La edición de concesiones no está disponible.",
           "organizationUnavailable": "Falta el contexto de la organización.",
+          "revoke": "Revocar acceso",
+          "revokeTitle": "¿Revocar esta concesión de acceso?",
+          "revokeDescription": "El miembro perderá el acceso concedido por este rol.",
           "membershipsLoadError": "No se pudieron cargar las membresías activas.",
           "rolesLoadError": "No se pudieron cargar los roles de la organización.",
           "membership": "ID de membresía",

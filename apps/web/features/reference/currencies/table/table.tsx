@@ -274,7 +274,12 @@ export function CurrenciesTable(props: CurrenciesTableProps): React.JSX.Element 
   const handleFiltersChange = React.useCallback(
     (filters: Record<string, string[]>) => {
       emitQueryChange({
-        isEnabled: filters.isEnabled?.[0],
+        isEnabled:
+          filters.isEnabled?.[0] === 'true'
+            ? 'true'
+            : filters.isEnabled?.[0] === 'false'
+              ? 'false'
+              : undefined,
       });
     },
     [emitQueryChange],

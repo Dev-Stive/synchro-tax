@@ -23,9 +23,91 @@ import {
   PartialType,
 } from '@nestjs/swagger';
 import { z } from 'zod';
+import { RULE_SET_STATUSES } from '../rule-sets/rule-sets.dto';
 
 /** JSON objet transmis au moteur fiscal; les fonctions et valeurs non JSON sont interdites. */
 export const TaxJsonObjectSchema = z.record(z.string(), z.unknown());
+
+const CALCULATOR_CODES = [
+  'progressive_standard',
+  'progressive_with_fixed',
+  'social_contribution',
+  'corporate_tax',
+  'vat_standard',
+  'percentage_with_regime',
+  'simple_percentage',
+] as const;
+
+const CalculatorNumberSchema = z.union([
+  z.number().finite(),
+  z.string().regex(/^-?\d+(?:\.\d+)?$/),
+]);
+
+/** Règle de calcul et paramètres d'exception persistés sur une règle. */
+export const TaxRuleCalculatorSchema = z
+  .object({
+    code: z.enum(CALCULATOR_CODES),
+    standardRate: CalculatorNumberSchema.nullable().optional(),
+    minimumAmount: CalculatorNumberSchema.nullable().optional(),
+    minimumRate: CalculatorNumberSchema.nullable().optional(),
+    minimumBase: z
+      .enum([
+        'turnover',
+        'monthly_turnover',
+        'annual_turnover',
+        'taxable_profit',
+      ])
+      .nullable()
+      .optional(),
+    atRate: CalculatorNumberSchema.nullable().optional(),
+    reducedRate: CalculatorNumberSchema.nullable().optional(),
+    reducedRateCondition: TaxJsonObjectSchema.nullable().optional(),
+    exemptionRules: TaxJsonObjectSchema.nullable().optional(),
+  })
+  .strict()
+  .superRefine((calculator, context) => {
+    const hasStandardRate =
+      calculator.standardRate !== undefined && calculator.standardRate !== null;
+    const requiresStandardRate = [
+      'corporate_tax',
+      'percentage_with_regime',
+    ].includes(calculator.code);
+    if (requiresStandardRate !== hasStandardRate) {
+      context.addIssue({
+        code: 'custom',
+        path: ['standardRate'],
+        message: requiresStandardRate
+          ? 'standardRate est requis pour ce calculateur.'
+          : 'standardRate ne s’applique pas à ce calculateur.',
+      });
+    }
+    const hasMinimumRate =
+      calculator.minimumRate !== undefined && calculator.minimumRate !== null;
+    const hasMinimumBase =
+      calculator.minimumBase !== undefined && calculator.minimumBase !== null;
+    if (hasMinimumRate !== hasMinimumBase) {
+      context.addIssue({
+        code: 'custom',
+        path: ['minimumBase'],
+        message: 'minimumRate et minimumBase doivent être définis ensemble.',
+      });
+    }
+    const hasReducedRate =
+      calculator.reducedRate !== undefined && calculator.reducedRate !== null;
+    const hasReducedCondition =
+      calculator.reducedRateCondition !== undefined &&
+      calculator.reducedRateCondition !== null;
+    if (hasReducedRate !== hasReducedCondition) {
+      context.addIssue({
+        code: 'custom',
+        path: ['reducedRateCondition'],
+        message:
+          'reducedRate et reducedRateCondition doivent être définis ensemble.',
+      });
+    }
+  });
+
+export type TaxRuleCalculatorInput = z.infer<typeof TaxRuleCalculatorSchema>;
 
 /**
  * Portée déclarative d'une règle fiscale.
@@ -100,6 +182,7 @@ export const CreateRuleSchema = z
     obligationTypeId: z.uuid(),
     applicability: TaxRuleApplicabilitySchema.optional().default({}),
     formula: TaxJsonObjectSchema,
+    calculator: TaxRuleCalculatorSchema.nullable().optional(),
     dueDateRule: TaxDueDateRuleSchema,
   })
   .strict();
@@ -109,6 +192,7 @@ export const UpdateRuleSchema = z
   .object({
     applicability: TaxRuleApplicabilitySchema.optional(),
     formula: TaxJsonObjectSchema.optional(),
+    calculator: TaxRuleCalculatorSchema.nullable().optional(),
     dueDateRule: TaxDueDateRuleSchema.optional(),
   })
   .strict()
@@ -120,6 +204,12 @@ export const UpdateRuleSchema = z
 export const ListRulesQuerySchema = PageQuerySchema.extend({
   ruleSetId: z.uuid().optional(),
   obligationTypeId: z.uuid().optional(),
+  countryCode: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .optional(),
+  calculatorCode: z.enum(CALCULATOR_CODES).optional(),
+  ruleSetStatus: z.enum(RULE_SET_STATUSES).optional(),
   q: z.string().trim().min(1).max(120).optional(),
 }).strict();
 
@@ -170,6 +260,14 @@ export class RuleResponse {
   })
   formula!: Record<string, unknown>;
 
+  @ApiPropertyOptional({
+    type: () => RuleCalculatorResponse,
+    nullable: true,
+    description:
+      'Calculateur associé et ses exceptions de taux, seuil ou exonération.',
+  })
+  calculator!: RuleCalculatorResponse | null;
+
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
@@ -179,6 +277,107 @@ export class RuleResponse {
 
   @ApiProperty({ format: 'date-time', description: 'Date de création UTC.' })
   createdAt!: string;
+}
+
+/** Projection OpenAPI des métadonnées de calculateur d'une règle. */
+export class RuleCalculatorResponse {
+  @ApiProperty({ enum: CALCULATOR_CODES })
+  code!: (typeof CALCULATOR_CODES)[number];
+
+  @ApiProperty({ type: 'object', additionalProperties: true })
+  config!: Record<string, unknown>;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Taux normal du calculateur; utilisé comme repli lorsque la condition de taux réduit ne correspond pas.',
+  })
+  standardRate!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  minimumAmount!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  minimumRate!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  minimumBase!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  atRate!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  reducedRate!: string | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    nullable: true,
+    additionalProperties: true,
+  })
+  reducedRateCondition!: Record<string, unknown> | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    nullable: true,
+    additionalProperties: true,
+  })
+  exemptionRules!: Record<string, unknown> | null;
+}
+
+/** Corps OpenAPI du calculateur modifiable sur un brouillon. */
+export class TaxRuleCalculatorRequest {
+  @ApiProperty({ enum: CALCULATOR_CODES })
+  code!: (typeof CALCULATOR_CODES)[number];
+
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'number' }, { type: 'string' }],
+    nullable: true,
+    description:
+      'Obligatoire pour corporate_tax et percentage_with_regime. Taux normal appliqué lorsqu’aucune condition de taux réduit ne correspond.',
+  })
+  standardRate?: number | string | null;
+
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'number' }, { type: 'string' }],
+    nullable: true,
+  })
+  minimumAmount?: number | string | null;
+
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'number' }, { type: 'string' }],
+    nullable: true,
+  })
+  minimumRate?: number | string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  minimumBase?: string | null;
+
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'number' }, { type: 'string' }],
+    nullable: true,
+  })
+  atRate?: number | string | null;
+
+  @ApiPropertyOptional({
+    oneOf: [{ type: 'number' }, { type: 'string' }],
+    nullable: true,
+  })
+  reducedRate?: number | string | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    nullable: true,
+    additionalProperties: true,
+  })
+  reducedRateCondition?: Record<string, unknown> | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    nullable: true,
+    additionalProperties: true,
+  })
+  exemptionRules?: Record<string, unknown> | null;
 }
 
 /** Réponse paginée de recherche des règles. */
@@ -200,6 +399,7 @@ export class CreateRuleRequest extends OmitType(RuleResponse, [
   'obligationCode',
   'obligationLabel',
   'createdAt',
+  'calculator',
 ] as const) {
   @ApiProperty({ format: 'uuid' })
   override ruleSetId!: string;
@@ -224,6 +424,9 @@ export class CreateRuleRequest extends OmitType(RuleResponse, [
   })
   override formula!: Record<string, unknown>;
 
+  @ApiPropertyOptional({ type: TaxRuleCalculatorRequest, nullable: true })
+  calculator?: TaxRuleCalculatorInput | null;
+
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
@@ -241,8 +444,12 @@ export class UpdateRuleRequest extends PartialType(
     'obligationCode',
     'obligationLabel',
     'createdAt',
+    'calculator',
   ] as const),
 ) {
+  @ApiPropertyOptional({ type: TaxRuleCalculatorRequest, nullable: true })
+  calculator?: TaxRuleCalculatorInput | null;
+
   @ApiPropertyOptional({
     type: 'object',
     properties: TAX_RULE_APPLICABILITY_OPENAPI_PROPERTIES,
@@ -268,6 +475,24 @@ export class ListRulesQueryDto {
 
   @ApiPropertyOptional({ format: 'uuid' })
   obligationTypeId?: string;
+
+  @ApiPropertyOptional({
+    pattern: '^[A-Z]{2}$',
+    description: 'Code ISO alpha-2 du pays du jeu de règles.',
+  })
+  countryCode?: string;
+
+  @ApiPropertyOptional({
+    enum: CALCULATOR_CODES,
+    description: 'Code stable du calculateur associé à la règle.',
+  })
+  calculatorCode?: (typeof CALCULATOR_CODES)[number];
+
+  @ApiPropertyOptional({
+    enum: RULE_SET_STATUSES,
+    description: 'Statut de validation du jeu parent.',
+  })
+  ruleSetStatus?: (typeof RULE_SET_STATUSES)[number];
 
   @ApiPropertyOptional({
     maxLength: 120,

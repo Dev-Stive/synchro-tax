@@ -1,5 +1,5 @@
 /**
- * Rôle : Types et compatibilité pour les messages imbriqués dans le détail d’un ticket support.
+ * Rôle : Appels API pour `support_ticket_messages` : liste, détail, création, modification.
  *
  * Dépend de :
  *   - apps/web/lib/api/client.ts
@@ -7,8 +7,10 @@
  * Ressources DB touchées : support_ticket_messages
  *
  * À implémenter :
- *   - Il n’existe pas de route autonome de lecture ou de création de message.
- *   - Les réponses passent par supportTicketsApi.reply() sur la ressource ticket parent.
+ *   - export async function listSupportTicketMessages()
+ *   - export async function getSupportTicketMessages(id: string)
+ *   - export async function createSupportTicketMessages(dto)
+ *   - export async function updateSupportTicketMessages(id, dto)
  *
  * À respecter :
  *   - Utiliser fetch typé depuis lib/api/client.ts.
@@ -16,5 +18,10 @@
  *
  * Migrations d'origine : 0009_platform
  */
-export { supportTicketsApi } from '../support-tickets/api';
-export type { SupportTicketMessage } from '../support-tickets/api';
+// api — squelette de module TS.
+// Voir le rôle ci-dessus pour les fonctions à implémenter.
+
+/** Stub : à remplacer par l'implémentation réelle. */
+export function notImplemented(): never {
+  throw new Error('Not implemented: api');
+}

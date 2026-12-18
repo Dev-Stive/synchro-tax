@@ -69,7 +69,7 @@
 
 ### 3.5 Intégrations — contrat + exécuteur (avant les features qui les consomment)
 
-37. `apps/api/src/integrations/integration-adapter.ts`
+37. `apps/api/src/integrations/adapter.ts`
 38. `apps/api/src/integrations/route-executor.ts`
 
 ### 3.6 Features — dans cet ordre strict (respect des dépendances métier)
@@ -121,18 +121,21 @@ Ordre des features :
 
 ### 3.8 Adaptateurs d'intégration (dépendent du `route-executor`)
 
-Pour **chaque** prestataire (8 au total), 5 fichiers dans l'ordre :
+Les fournisseurs de paiement partagent un seul module et ne possèdent pas de
+dossiers fournisseurs séparés. Les contrats HTTP, mappings et webhooks
+communs vivent dans `payment-gateway`; les fournisseurs sans protocole vérifié
+restent explicitement inertes jusqu'à validation.
 
-- `{slug}.mapper.ts` → `{slug}.client.ts` → `{slug}.module.ts` → `{slug}.webhook.controller.ts` → `{slug}.spec.ts`
+65-70. `payment-gateway` (NotchPay, MTN MoMo, Orange Money)
 
-65-69. `notchpay` (payment.collect, payment.status, payment.disburse)
-70-74. `mtn-momo-cm` (payment.collect, payment.status, payment.refund)
-75-79. `orange-money-webpay` (payment.collect, payment.status)
-80-84. `cm-dgi-atom` (tax.declaration.submit, tax.declaration.status, tax.attestation.fetch)
-85-89. `sms-gateway` (messaging.sms.send)
-90-94. `email-gateway` (messaging.email.send)
-95-99. `whatsapp-gateway` (messaging.whatsapp.send)
-100-104. `fx-rates-provider` (fx.rates.fetch)
+- `payment-gateway.mapper.ts` → `payment-gateway.client.ts`
+- `payment-gateway.service.ts` → `payment-gateway.module.ts`
+- `payment-gateway.webhook.controller.ts` → specs
+  71-75. `cm-dgi-atom` (tax.declaration.submit, tax.declaration.status, tax.attestation.fetch)
+  76-80. `sms-gateway` (messaging.sms.send)
+  81-85. `email-gateway` (messaging.email.send)
+  86-90. `whatsapp-gateway` (messaging.whatsapp.send)
+  91-95. `fx-rates-provider` (fx.rates.fetch)
 
 ### 3.9 Module Auth transverse + bootstrap
 

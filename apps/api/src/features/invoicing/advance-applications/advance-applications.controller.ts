@@ -36,11 +36,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import {
-  CurrentContext,
-  type RequestContext,
-} from '../../../common/decorators/current-context.decorator';
-import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 
 import { AdvanceApplicationsService } from './advance-applications.service';
 import { SessionGuard } from '../../../common/guards/session.guard';
@@ -52,29 +47,22 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
  * Permissions vérifiées côté serveur (jamais l'UI).
  */
 @ApiTags('invoicing/advance-applications')
-@Controller('organizations/:organizationId/invoicing/advance-applications')
+@Controller('invoicing/advance-applications')
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
-@RequirePermission('invoices.read')
 export class AdvanceApplicationsController {
   constructor(private readonly svc: AdvanceApplicationsService) {}
 
   /** Liste paginée. */
   @Get()
   @ApiOperation({ summary: 'Liste' })
-  async list(
-    @CurrentContext() ctx: RequestContext,
-    @Query('limit') limit?: string,
-  ) {
-    return this.svc.list(ctx, Number(limit) || 50);
+  async list(@Query('limit') limit?: string) {
+    return this.svc.list({} as never, Number(limit) || 50);
   }
 
   /** Détail par ID. */
   @Get(':id')
   @ApiOperation({ summary: 'Détail' })
-  async get(
-    @CurrentContext() ctx: RequestContext,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    return this.svc.findById(ctx, id);
+  async get(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.findById({} as never, id);
   }
 }

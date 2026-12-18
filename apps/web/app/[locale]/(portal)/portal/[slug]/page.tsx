@@ -10,7 +10,7 @@
  */
 
 import Link from 'next/link';
-import { getPublicOrganization } from '@/features/organizations/api/server-marketplace';
+import { getPublicOrganization } from '@/features/marketplace/api';
 
 interface Props {
   params: Promise<{ locale: string; slug: string }>;

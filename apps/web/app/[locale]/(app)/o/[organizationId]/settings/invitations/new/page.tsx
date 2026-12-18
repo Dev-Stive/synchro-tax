@@ -1,32 +1,25 @@
-import { getTranslations } from 'next-intl/server';
-import { Link } from '@/i18n/navigation';
-import { PageContainer } from '@/components/layout/page-container';
-import { PageHeader } from '@/components/layout/page-header';
-import { InvitationCreateForm } from '@/features/organizations/invitations/invitation-create-form';
-
-export default async function NewOrganizationInvitationPage({
-  params,
-}: {
-  params: Promise<{ organizationId: string }>;
-}) {
-  const { organizationId } = await params;
-  const t = await getTranslations('admin.organizationAudits.invitations');
-
+/**
+ * Rôle : Page de création de `invitations`. Monte le formulaire.
+ *
+ * Dépend de :
+ *   - apps/web/features/organizations/invitations/invitations-form.tsx
+ *
+ * Ressources DB touchées : invitations
+ *
+ * À implémenter :
+ *   - export default function InvitationsNewPage()
+ *
+ * À respecter :
+ *   - Le formulaire valide côté client pour l'UX, mais le serveur reste l'autorité finale.
+ *
+ * Migrations d'origine : 0003_organizations_access
+ */
+/** Page création — squelette à compléter avec le formulaire réel. */
+export default function NewPage() {
   return (
-    <PageContainer as="main" size="default">
-      <PageHeader
-        title="Créer une invitation"
-        description={t('description')}
-        actions={
-          <Link
-            className="inline-flex h-10 items-center rounded-md border px-4 text-sm"
-            href={`/o/${organizationId}/settings/invitations`}
-          >
-            Retour aux invitations
-          </Link>
-        }
-      />
-      <InvitationCreateForm organizationId={organizationId} />
-    </PageContainer>
+    <main className="mx-auto max-w-2xl p-8">
+      <h1 className="text-2xl font-semibold">Nouveau — new</h1>
+      <p className="text-muted-foreground text-sm">Formulaire à implémenter.</p>
+    </main>
   );
 }

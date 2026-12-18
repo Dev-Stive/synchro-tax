@@ -296,7 +296,7 @@ ON CONFLICT DO NOTHING;
 -- platform_admin
 INSERT INTO role_permissions (role_id, permission_code)
 SELECT r.id, v.code FROM roles r
-JOIN (VALUES ('platform.manage_users'), ('platform.manage_references'), ('platform.manage_integrations'), ('platform.read_audit'), ('platform.manage_anomalies'), ('platform.review_apps'), ('platform.manage_marketplace'), ('platform.validate_rules'), ('platform.handle_support')) AS v(code) ON true
+JOIN (VALUES ('platform.manage_users'), ('platform.manage_references'), ('platform.manage_integrations'), ('platform.read_audit'), ('platform.manage_anomalies'), ('platform.review_apps'), ('platform.manage_marketplace')) AS v(code) ON true
 WHERE r.code = 'platform_admin' AND r.organization_id IS NULL
 ON CONFLICT DO NOTHING;
 
@@ -509,25 +509,18 @@ INSERT INTO integration_capabilities (
   timeout_ms, max_retries, breaker_threshold, breaker_cooldown_seconds
 )
 SELECT
-  c.id, v.capability_code, v.mode::integration_mode, v.is_enabled,
+  c.id, v.capability_code, 'live'::integration_mode, true,
   v.timeout_ms, v.max_retries, v.breaker_threshold, v.breaker_cooldown_seconds
 FROM (VALUES
-  ('sendgrid_production',         'messaging.email.send', 'live', true,  10000, 2, 5, 60),
-  ('resend_production',           'messaging.email.send', 'disabled', false, 10000, 2, 5, 60),
-  ('mailgun_production',          'messaging.email.send', 'disabled', false, 10000, 2, 5, 60),
-  ('africas_talking_production',  'messaging.sms.send',   'live', true,  10000, 2, 5, 60),
-  ('twilio_production',           'messaging.sms.send',   'live', true,  10000, 2, 5, 60),
-  ('ecb_production',              'fx.rates.fetch',       'live', true,  15000, 2, 5, 300),
-  ('openexchange_production',     'fx.rates.fetch',       'live', true,  15000, 2, 5, 300)
-) AS v(connection_code, capability_code, mode, is_enabled, timeout_ms, max_retries, breaker_threshold, breaker_cooldown_seconds)
-JOIN integration_connections c ON c.code = v.connection_code
-ON CONFLICT (connection_id, capability_code) DO UPDATE SET
-  mode = EXCLUDED.mode,
-  is_enabled = EXCLUDED.is_enabled,
-  timeout_ms = EXCLUDED.timeout_ms,
-  max_retries = EXCLUDED.max_retries,
-  breaker_threshold = EXCLUDED.breaker_threshold,
-  breaker_cooldown_seconds = EXCLUDED.breaker_cooldown_seconds;
+  ('sendgrid_production',         'messaging.email.send', 10000, 2, 5, 60),
+  ('resend_production',           'messaging.email.send', 10000, 2, 5, 60),
+  ('mailgun_production',          'messaging.email.send', 10000, 2, 5, 60),
+  ('africas_talking_production',  'messaging.sms.send',   10000, 2, 5, 60),
+  ('twilio_production',           'messaging.sms.send',   10000, 2, 5, 60),
+  ('ecb_production',              'fx.rates.fetch',       15000, 2, 5, 300),
+  ('openexchange_production',     'fx.rates.fetch',       15000, 2, 5, 300)
+) AS v(connection_code, capability_code, timeout_ms, max_retries, breaker_threshold, breaker_cooldown_seconds)
+JOIN integration_connections c ON c.code = v.connection_code;
 
 
 
@@ -608,7 +601,7 @@ WHERE c.code IN (
 )
 ORDER BY c.code, ic.capability_code;
 
--- 7c. Routes (SendGrid + repli email, 2 fournisseurs SMS + repli, 2 FX + repli)
+-- 7c. Routes (doit retourner 11 lignes : 3+1 email, 2+1 sms, 2+1 fx)
 SELECT r.capability_code, r.priority, c.code AS connection_code,
        r.fallback_kind, r.route_scope
 FROM integration_routes r

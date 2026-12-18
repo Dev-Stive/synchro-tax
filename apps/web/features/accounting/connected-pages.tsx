@@ -17,7 +17,7 @@ import { DateDisplay } from '@/components/common/date-display';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/route-loading-state';
+import { RouteLoadingState } from '@/components/layout/loading-state';
 import { StatusBadge } from '@/components/common/status-badge';
 import { PERMISSION } from '@/lib/constants/permissions';
 import { hasPermission } from '@/lib/auth/permissions';

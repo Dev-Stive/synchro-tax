@@ -103,9 +103,6 @@ import { API } from '@/lib/constants/config';
 import { ApiError, parseRetryAfterMs, type ProblemDetail, toApiError } from './errors';
 import { notifyBackendRecoveryConfirmed, notifyIfBackendUnavailable } from './backend-availability';
 import { newIdempotencyKey } from '@/lib/utils/id';
-import { buildApiUrl, type QueryValue } from './query';
-
-export type { ApiPage, CursorPage } from './pagination';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -115,7 +112,8 @@ export type { ApiPage, CursorPage } from './pagination';
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Valeur acceptée dans `query`; les tableaux sont sérialisés en paramètres répétés. */
-export type { QueryValue } from './query';
+export type QueryValue =
+  string | number | boolean | (string | number | boolean)[] | undefined | null;
 
 /**
  * Options de `httpRequest()`.
@@ -139,8 +137,6 @@ export interface HttpRequestOptions extends Omit<RequestInit, 'body' | 'method' 
   idempotencyKey?: string;
   /** Timeout en ms (défaut : 15 000). Ignoré si `signal` fourni. */
   timeoutMs?: number;
-  /** Empêche l'alerte globale backend indisponible pour les parcours avec récupération dédiée. */
-  suppressBackendUnavailableNotification?: boolean;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -177,7 +173,28 @@ const MUTATION_METHODS: ReadonlySet<HttpMethod> = new Set(['POST', 'PUT', 'PATCH
  *    (`?foo=bar`), les query params sont ajoutés avec `&`.
  */
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
-  return buildApiUrl(path, API.url, query);
+  let base: string;
+  if (path.startsWith('http')) {
+    base = path;
+  } else if (path.startsWith('/api/')) {
+    base = path;
+  } else {
+    base = `${API.url}${path}`;
+  }
+
+  if (!query) return base;
+
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null) continue;
+    const values = Array.isArray(value) ? value : [value];
+    for (const item of values) {
+      search.append(key, String(item));
+    }
+  }
+  const qs = search.toString();
+  if (!qs) return base;
+  return base.includes('?') ? `${base}&${qs}` : `${base}?${qs}`;
 }
 
 /**
@@ -213,7 +230,7 @@ function isRawBody(body: unknown): body is BodyInit {
 function prepareRequest(
   path: string,
   options: HttpRequestOptions,
-): { url: string; init: RequestInit; suppressBackendUnavailableNotification: boolean } {
+): { url: string; init: RequestInit } {
   const method: HttpMethod = options.method ?? 'GET';
   const isMutation = MUTATION_METHODS.has(method);
   const url = buildUrl(path, options.query);
@@ -257,12 +274,10 @@ function prepareRequest(
   const cache = options.cache ?? (isMutation ? 'no-store' : undefined);
 
   // ── RequestInit final ──────────────────────────────────────────────────
-  const { suppressBackendUnavailableNotification = false, ...fetchOptions } = options;
   return {
     url,
-    suppressBackendUnavailableNotification,
     init: {
-      ...fetchOptions,
+      ...options,
       method,
       headers,
       body,
@@ -282,15 +297,13 @@ function prepareRequest(
  *    et parser le body d'erreur.
  */
 async function executeRequest(path: string, options: HttpRequestOptions): Promise<Response> {
-  const { url, init, suppressBackendUnavailableNotification } = prepareRequest(path, options);
+  const { url, init } = prepareRequest(path, options);
   try {
     return await fetch(url, init);
   } catch (raw) {
     // AbortError / TimeoutError / TypeError réseau → ApiError uniforme.
     const error = toApiError(raw);
-    if (!suppressBackendUnavailableNotification && !options.signal?.aborted) {
-      notifyIfBackendUnavailable(error);
-    }
+    if (!options.signal?.aborted) notifyIfBackendUnavailable(error);
     throw error;
   }
 }
@@ -302,10 +315,7 @@ async function executeRequest(path: string, options: HttpRequestOptions): Promis
  *    problem+json backend (code, detail, correlationId, errors[]).
  *    Un `throw` sans parse perdrait toutes les infos utiles.
  */
-async function throwIfNotOk(
-  response: Response,
-  suppressBackendUnavailableNotification = false,
-): Promise<void> {
+async function throwIfNotOk(response: Response): Promise<void> {
   if (response.ok) return;
 
   const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
@@ -335,7 +345,7 @@ async function throwIfNotOk(
     'status' in data
   ) {
     const error = new ApiError(data as ProblemDetail, retryAfterMs);
-    if (!suppressBackendUnavailableNotification) notifyIfBackendUnavailable(error);
+    notifyIfBackendUnavailable(error);
     throw error;
   }
 
@@ -348,7 +358,7 @@ async function throwIfNotOk(
     },
     retryAfterMs,
   );
-  if (!suppressBackendUnavailableNotification) notifyIfBackendUnavailable(error);
+  notifyIfBackendUnavailable(error);
   throw error;
 }
 
@@ -488,7 +498,7 @@ export async function httpRequest<T>(path: string, options: HttpRequestOptions =
       'status' in data
     ) {
       const error = new ApiError(data as ProblemDetail, retryAfterMs);
-      if (!options.suppressBackendUnavailableNotification) notifyIfBackendUnavailable(error);
+      notifyIfBackendUnavailable(error);
       throw error;
     }
     const error = new ApiError(
@@ -499,7 +509,7 @@ export async function httpRequest<T>(path: string, options: HttpRequestOptions =
       },
       retryAfterMs,
     );
-    if (!options.suppressBackendUnavailableNotification) notifyIfBackendUnavailable(error);
+    notifyIfBackendUnavailable(error);
     throw error;
   }
 
@@ -544,7 +554,7 @@ export async function httpFetchRaw(
 ): Promise<Response> {
   const response = await executeRequest(path, options);
   if (!response.ok) {
-    await throwIfNotOk(response, options.suppressBackendUnavailableNotification);
+    await throwIfNotOk(response);
   }
   notifyBackendRecoveryConfirmed();
   return response;

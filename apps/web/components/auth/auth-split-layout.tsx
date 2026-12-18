@@ -419,7 +419,6 @@ function OrganizationAuthMobileSummary({
  *   ```tsx
  *   <AuthSplitLayout variant="login">
  *     <LoginFlow />
- *     <OAuthFlow />
  *   </AuthSplitLayout>
  *   ```
  *
@@ -431,7 +430,6 @@ function OrganizationAuthMobileSummary({
  *     backHref="/login"
  *   >
  *     <LoginFlow organization={org} />
- *     <OAuthFlow organization={org} />
  *   </AuthSplitLayout>
  *   ```
  *
@@ -442,7 +440,10 @@ function OrganizationAuthMobileSummary({
  *     orientation="reverse"
  *     backHref="/login"
  *   >
- *     <RegisterFlow />
+ *     <div className="space-y-8">
+ *       <OAuthFlow />
+ *       <RegisterFlow />
+ *     </div>
  *   </AuthSplitLayout>
  *   ```
  */
@@ -572,7 +573,7 @@ export function AuthSplitLayout({
           {(showVisibleLogo || showLocale || showTheme) && (
             <div className="flex items-center justify-between gap-2">
               {showVisibleLogo ? (
-                <SiteLogo variant="default" size="lg" href="/" />
+                <SiteLogo variant="default" size="lg" href="/" unoptimized className="shrink-0" />
               ) : (
                 <span aria-hidden />
               )}

@@ -1,6 +1,3 @@
-import { DemoDocumentLinksPage } from '@/components/documents/demo-document-links';
-import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
-
 export default async function DocumentLinksPage({
   params,
   searchParams,
@@ -9,10 +6,6 @@ export default async function DocumentLinksPage({
   searchParams: Promise<{ q?: string | string[]; target?: string | string[] }>;
 }) {
   const [{ organizationId }, query] = await Promise.all([params, searchParams]);
-
-  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
-    return <DemoDocumentLinksPage organizationId={organizationId} query={query} />;
-  }
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6">

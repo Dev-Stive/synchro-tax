@@ -87,8 +87,8 @@ import type {
   PlatformOrganizationsControllerFindGrantResponse,
   PlatformOrganizationsControllerListRolesQuery,
   PlatformOrganizationsControllerListRolesResponse,
-  PlatformOrganizationsControllerListAuthoritiesResponse,
-  PlatformOrganizationsControllerFindAuthorityResponse,
+  PlatformOrganizationAuthoritiesControllerListAuthoritiesResponse,
+  PlatformOrganizationAuthoritiesControllerFindAuthorityResponse,
 } from '@workspace/contracts';
 
 import { http } from '@/lib/api/client';
@@ -580,8 +580,8 @@ export const platformOrganizationsApi = {
       isPrimary?: 'true' | 'false';
       q?: string;
     } = {},
-  ): Promise<PlatformOrganizationsControllerListAuthoritiesResponse> =>
-    http.get<PlatformOrganizationsControllerListAuthoritiesResponse>(
+  ): Promise<PlatformOrganizationAuthoritiesControllerListAuthoritiesResponse> =>
+    http.get<PlatformOrganizationAuthoritiesControllerListAuthoritiesResponse>(
       PLATFORM_ORGS_BACKEND.authorities(organizationId),
       { query },
     ),
@@ -599,8 +599,8 @@ export const platformOrganizationsApi = {
   findAuthority: (
     organizationId: string,
     authorityId: string,
-  ): Promise<PlatformOrganizationsControllerFindAuthorityResponse> =>
-    http.get<PlatformOrganizationsControllerFindAuthorityResponse>(
+  ): Promise<PlatformOrganizationAuthoritiesControllerFindAuthorityResponse> =>
+    http.get<PlatformOrganizationAuthoritiesControllerFindAuthorityResponse>(
       PLATFORM_ORGS_BACKEND.authorityById(organizationId, authorityId),
     ),
 

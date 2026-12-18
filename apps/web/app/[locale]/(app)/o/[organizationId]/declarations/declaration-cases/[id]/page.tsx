@@ -18,21 +18,12 @@
  */
 import { notFound } from 'next/navigation';
 
-import { DemoDeclarationDetail } from '@/components/declarations/demo-declarations';
-import { demoDeclarations } from '@/features/declarations/demo-data';
-import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
-
 export default async function DetailPage({
   params,
 }: {
   params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
   const { id, organizationId } = await params;
-  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
-    const declaration = demoDeclarations.find((item) => item.id === id);
-    if (!declaration) notFound();
-    return <DemoDeclarationDetail declaration={declaration} organizationId={organizationId} />;
-  }
 
   return (
     <main className="mx-auto max-w-4xl p-8">

@@ -490,6 +490,7 @@ export type VerifyResendResponse = S['VerifyResendResponse'];
  * - `userId` (obligatoire) : UUID de l’utilisateur vérifié.; format: uuid; type: string
  * - `alreadyActive` (obligatoire) : Vrai si l’utilisateur était déjà `active` avant l’appel (idempotence — un re-verify ne casse pas).; type: boolean
  * - `channel` (obligatoire) : Canal utilisé pour la vérification.; type: string; values: email, phone
+ * - `passwordSetup` (facultative) : Présent pour un lien signup prévu pour la définition du premier mot de passe.
  */
 export type VerifyResponse = S['VerifyResponse'];
 
@@ -549,6 +550,16 @@ export type UssdWebhookResponseBody = S['UssdWebhookResponseBody'];
  * - `regimes` (facultative) : Régimes et périodes à déclarer atomiquement sous ce rattachement.; type: array
  */
 export type CreateOrganizationAuthorityRequest = S['CreateOrganizationAuthorityRequest'];
+/**
+ * Propriétés :
+ * - `capabilityCode` (obligatoire) : Code existant du catalogue des types de capacité.; type: string
+ * - `priority` (obligatoire) : Priorité de cette étape dans la portée de l’organisation.; type: number
+ * - `capabilityId` (facultative) : UUID d’une capacité existante; à omettre ou mettre à null pour une étape de repli.; format: uuid; type: string; nullable
+ * - `fallbackKind` (facultative) : Mode de repli; à omettre ou mettre à null lorsqu’une capacité est sélectionnée.; type: string; nullable; values: manual, queue
+ * - `isEnabled` (facultative) : Indique si le moteur peut sélectionner cette route.; type: boolean
+ */
+export type CreateOrganizationIntegrationRouteRequest =
+  S['CreateOrganizationIntegrationRouteRequest'];
 /**
  * Propriétés :
  * - `number` (obligatoire) : type: string
@@ -785,6 +796,16 @@ export type UpdateOrganizationAuthorityRequest = S['UpdateOrganizationAuthorityR
  * - `theme` (facultative) : Thème JSONB. `null` pour réinitialiser au thème par défaut.; type: object; nullable
  */
 export type UpdateOrganizationBrandingRequest = S['UpdateOrganizationBrandingRequest'];
+/**
+ * Propriétés :
+ * - `capabilityCode` (facultative) : Code existant du catalogue des types de capacité.; type: string
+ * - `priority` (facultative) : Nouvelle priorité, comprise entre 1 et 32 767.; type: number
+ * - `capabilityId` (facultative) : UUID de la capacité de remplacement, ou null.; format: uuid; type: string; nullable
+ * - `fallbackKind` (facultative) : Type de repli de remplacement, ou null.; type: string; nullable; values: manual, queue
+ * - `isEnabled` (facultative) : Nouvel état d’activation de la route.; type: boolean
+ */
+export type UpdateOrganizationIntegrationRouteRequest =
+  S['UpdateOrganizationIntegrationRouteRequest'];
 /**
  * Propriétés :
  * - `legalName` (facultative) : Nouvelle dénomination légale (2–250 caractères).; type: string
@@ -1127,6 +1148,7 @@ export type MyOrganizationInvitationCountsDto = S['MyOrganizationInvitationCount
 /**
  * Propriétés :
  * - `id` (obligatoire) : UUID de l'organisation. **Non unique dans la liste** — un même user peut avoir deux entrées (staff + client) pour la même org.; format: uuid; type: string
+ * - `organizationKind` (obligatoire) : Nature juridique de l'organisation, indépendante du type d'adhésion `kind` et des rôles d'accès. `individual` désigne une personne physique; `legal_entity` une personne morale.; type: string; values: individual, legal_entity
  * - `slug` (facultative) : Slug URL-safe de l'organisation. `null` si l'org n'a jamais été publiée sur la marketplace (obligatoire pour construire un lien `/portal/<slug>` côté customer/supplier).; type: string; nullable
  * - `displayName` (obligatoire) : Nom d'affichage (`tradeName` si présent, sinon `legalName`).; type: string
  * - `logoUrl` (facultative) : URL HTTPS du logo de l'organisation (branding 0024). `null` si l'organisation n'a pas téléversé de logo.; format: uri; type: string; nullable
@@ -1484,6 +1506,13 @@ export type ListTaxCalculationEntriesResponseDto = S['ListTaxCalculationEntriesR
 export type ListTaxCalculationsResponseDto = S['ListTaxCalculationsResponseDto'];
 /**
  * Propriétés :
+ * - `items` (obligatoire) : type: array
+ * - `total` (obligatoire) : type: number
+ * - `nextCursor` (obligatoire) : Curseur opaque de la page suivante, ou null en fin de liste.; type: string; nullable
+ */
+export type ListTaxCalculatorsResponse = S['ListTaxCalculatorsResponse'];
+/**
+ * Propriétés :
  * - `items` (obligatoire) : Types correspondant aux filtres, dans l’ordre du plus récent.; type: array
  * - `nextCursor` (obligatoire) : Curseur opaque de la page suivante.; type: string; nullable
  */
@@ -1595,6 +1624,19 @@ export type TaxObligationTypeResponse = S['TaxObligationTypeResponse'];
  * - `updatedAt` (obligatoire) : Horodatage de la dernière modification au format ISO 8601.; format: date-time; type: string
  */
 export type TaxRegimeResponse = S['TaxRegimeResponse'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : type: string; values: progressive_standard, progressive_with_fixed, social_contribution, corporate_tax, vat_standard, percentage_with_regime, simple_percentage
+ * - `standardRate` (facultative) : Obligatoire pour corporate_tax et percentage_with_regime. Taux normal appliqué lorsqu’aucune condition de taux réduit ne correspond.; nullable
+ * - `minimumAmount` (facultative) : nullable
+ * - `minimumRate` (facultative) : nullable
+ * - `minimumBase` (facultative) : type: string; nullable
+ * - `atRate` (facultative) : nullable
+ * - `reducedRate` (facultative) : nullable
+ * - `reducedRateCondition` (facultative) : type: object; nullable
+ * - `exemptionRules` (facultative) : type: object; nullable
+ */
+export type TaxRuleCalculatorRequest = S['TaxRuleCalculatorRequest'];
 /**
  * Propriétés :
  * - `label` (facultative) : Nouveau libellé affiché aux organisations.; type: string
@@ -2625,6 +2667,35 @@ export type CancelContactChangeRequest = S['CancelContactChangeRequest'];
 export type CancelContactChangeResponse = S['CancelContactChangeResponse'];
 /**
  * Propriétés :
+ * - `id` (obligatoire) : Identifiant UUID global de la capacité.; format: uuid; type: string
+ * - `providerId` (obligatoire) : Identifiant du fournisseur parent de la connexion, ou null.; format: uuid; type: string; nullable
+ * - `providerCode` (obligatoire) : Code du fournisseur parent, ou null.; type: string; nullable
+ * - `connectionId` (obligatoire) : Identifiant UUID de la connexion parent.; format: uuid; type: string
+ * - `connectionCode` (obligatoire) : Code de la connexion utilisée par le moteur.; type: string
+ * - `connectionEnvironment` (obligatoire) : Environnement de la connexion parent.; type: string; values: sandbox, production
+ * - `connectionEnabled` (obligatoire) : Indique si la connexion parent est activée.; type: boolean
+ * - `accessConfirmed` (obligatoire) : Indique si l’accès à l’API du fournisseur a été confirmé.; type: boolean
+ * - `capabilityCode` (obligatoire) : Code du type de capacité référencé dans le catalogue global.; type: string
+ * - `category` (obligatoire) : Catégorie du type de capacité.; type: string
+ * - `description` (obligatoire) : Description catalogue du type de capacité.; type: string
+ * - `mode` (obligatoire) : Mode d’exploitation sélectionné.; type: string; values: live, sandbox, assisted, disabled
+ * - `isEnabled` (obligatoire) : Indique si le routeur peut utiliser cette capacité.; type: boolean
+ * - `timeoutMs` (obligatoire) : Délai maximal d’appel en millisecondes.; type: number
+ * - `maxRetries` (obligatoire) : Nombre maximal de reprises configuré.; type: number
+ * - `breakerThreshold` (obligatoire) : Seuil d’échecs consécutifs du disjoncteur.; type: number
+ * - `breakerCooldownSeconds` (obligatoire) : Délai du disjoncteur avant une sonde, en secondes.; type: number
+ * - `lastVerifiedAt` (obligatoire) : Date de la dernière vérification système; ce champ est en lecture seule.; format: date-time; type: string; nullable
+ */
+export type CapabilityResponse = S['CapabilityResponse'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code stable utilisé par les capacités et les routes.; type: string
+ * - `category` (obligatoire) : Domaine fonctionnel de la capacité.; type: string
+ * - `description` (obligatoire) : Description destinée à l’administration et aux formulaires.; type: string
+ */
+export type CapabilityTypeResponse = S['CapabilityTypeResponse'];
+/**
+ * Propriétés :
  * - `currentPassword` (facultative) : Mot de passe actuel. **Requis** si le compte a déjà un mot de passe (mode CHANGE). **Omettre** pour définir un mot de passe sur un compte OAuth-only (mode SET).; type: string
  * - `newPassword` (obligatoire) : Nouveau mot de passe. Politique GUC appliquée (12+ chars, uppercase, lowercase, digit, special). Violation → 400 `auth.password_weak` avec la liste exhaustive des règles non respectées.; type: string
  */
@@ -2638,6 +2709,28 @@ export type ChangePasswordRequest = S['ChangePasswordRequest'];
 export type ChangePasswordResponse = S['ChangePasswordResponse'];
 /**
  * Propriétés :
+ * - `id` (obligatoire) : Identifiant UUID global de la connexion.; format: uuid; type: string
+ * - `providerId` (obligatoire) : UUID du fournisseur parent, ou null.; format: uuid; type: string; nullable
+ * - `code` (obligatoire) : Code stable utilisé par les adaptateurs.; type: string
+ * - `kind` (obligatoire) : Domaine d’intégration de la connexion.; type: string; values: tax_administration, taxpayer_identity, payment, sms, email, push, accounting_import, ussd, reference
+ * - `environment` (obligatoire) : Environnement cible de la connexion.; type: string; values: sandbox, production
+ * - `label` (obligatoire) : Nom lisible de la configuration.; type: string
+ * - `isEnabled` (obligatoire) : Indique si le moteur de routage peut utiliser la connexion.; type: boolean
+ * - `isPrimary` (obligatoire) : Indique si la connexion active est marquée comme principale.; type: boolean
+ * - `baseUrl` (obligatoire) : URL HTTPS de base configurée, ou null.; format: uri; type: string; nullable
+ * - `hasSecret` (obligatoire) : Indique seulement si un secret est configuré; aucune valeur ni référence Vault n’est renvoyée.; type: boolean
+ * - `accessConfirmed` (obligatoire) : Indique si l’accès à l’API a été confirmé.; type: boolean
+ * - `evidenceReference` (obligatoire) : Référence documentaire non secrète, ou null.; type: string; nullable
+ * - `countryCode` (obligatoire) : Code pays ISO alpha-2, ou null.; type: string; nullable
+ * - `secretRotatedAt` (obligatoire) : Horodatage ISO de la dernière rotation du secret; null si aucun secret n’a été enregistré.; format: date-time; type: string; nullable
+ * - `secretExpiresAt` (obligatoire) : Date d’expiration ISO du secret, ou null.; format: date-time; type: string; nullable
+ * - `sortOrder` (obligatoire) : Valeur de tri persistée.; type: number
+ * - `createdAt` (obligatoire) : Horodatage UTC de création.; format: date-time; type: string
+ * - `updatedAt` (obligatoire) : Horodatage UTC de la dernière modification.; format: date-time; type: string
+ */
+export type ConnectionResponse = S['ConnectionResponse'];
+/**
+ * Propriétés :
  * - `code` (obligatoire) : Code stable du plan; unique avec la version.; type: string
  * - `version` (obligatoire) : Version stable du référentiel, de 1 à 20 caractères.; type: string
  * - `name` (obligatoire) : Nom lisible du plan comptable.; type: string
@@ -2646,6 +2739,39 @@ export type ChangePasswordResponse = S['ChangePasswordResponse'];
  * - `sourceUrl` (facultative) : Lien HTTPS officiel; facultatif en brouillon et obligatoire avant validation.; format: uri; type: string; nullable
  */
 export type CreateAccountPlanRequest = S['CreateAccountPlanRequest'];
+/**
+ * Propriétés :
+ * - `capabilityCode` (obligatoire) : Code stable existant dans le catalogue `integration_capability_types`.; type: string
+ * - `mode` (facultative) : Mode de fonctionnement de la capacité; `live` exige une connexion production confirmée.; type: string; values: live, sandbox, assisted, disabled
+ * - `isEnabled` (facultative) : Indique si le routeur peut sélectionner la capacité; false par défaut.; type: boolean
+ * - `timeoutMs` (facultative) : Timeout maximal d’appel, exprimé en millisecondes.; type: number
+ * - `maxRetries` (facultative) : Nombre maximal de reprises après un échec transitoire.; type: number
+ * - `breakerThreshold` (facultative) : Nombre d’échecs consécutifs avant ouverture du disjoncteur.; type: number
+ * - `breakerCooldownSeconds` (facultative) : Délai avant la prochaine sonde après ouverture du disjoncteur, en secondes.; type: number
+ */
+export type CreateCapabilityRequest = S['CreateCapabilityRequest'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code unique de la connexion, composé de minuscules, chiffres, tirets ou underscores.; type: string
+ * - `kind` (obligatoire) : Domaine d’intégration de la connexion.; type: string; values: tax_administration, taxpayer_identity, payment, sms, email, push, accounting_import, ussd, reference
+ * - `environment` (obligatoire) : Environnement cible de la connexion.; type: string; values: sandbox, production
+ * - `label` (obligatoire) : Nom court affiché pour identifier cette configuration.; type: string
+ * - `isEnabled` (facultative) : Indique si le moteur peut sélectionner cette connexion; false par défaut.; type: boolean
+ * - `isPrimary` (facultative) : Marque la connexion comme principale parmi les connexions actives de cet environnement.; type: boolean
+ * - `baseUrl` (facultative) : URL HTTPS de base utilisée par l’adaptateur; les identifiants intégrés sont interdits.; format: uri; type: string; nullable
+ * - `secret` (facultative) : Credential en clair à stocker dans Vault; jamais renvoyé par l’API ni inclus dans les journaux.; type: string
+ * - `accessConfirmed` (facultative) : Confirme qu’un test d’accès a été réalisé; requis pour activer une connexion production.; type: boolean
+ * - `evidenceReference` (facultative) : Référence non secrète vers la preuve d’accès; requise pour une connexion production activée.; type: string; nullable
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2; null signifie qu’aucun pays n’est associé.; type: string; nullable
+ * - `secretExpiresAt` (facultative) : Échéance du secret en date-heure ISO 8601 avec fuseau; null pour supprimer l’échéance.; format: date-time; type: string; nullable
+ * - `sortOrder` (facultative) : Ordre numérique de présentation; les valeurs les plus petites apparaissent en premier.; type: number
+ */
+export type CreateConnectionRequest = S['CreateConnectionRequest'];
+/**
+ * Propriétés :
+ * - `planId` (obligatoire) : Plan tarifaire actif; le fournisseur, le prix et la devise sont résolus côté serveur.; format: uuid; type: string
+ */
+export type CreateIntegrationSubscriptionDto = S['CreateIntegrationSubscriptionDto'];
 /**
  * Propriétés :
  * - `journalId` (obligatoire) : UUID du journal destinataire de l’écriture.; format: uuid; type: string
@@ -2664,6 +2790,20 @@ export type CreateJournalEntryRequest = S['CreateJournalEntryRequest'];
 export type CreateJournalRequest = S['CreateJournalRequest'];
 /**
  * Propriétés :
+ * - `code` (obligatoire) : Code stable et unique au sein du fournisseur, en minuscules avec chiffres, tirets ou underscores.; type: string
+ * - `name` (obligatoire) : Nom lisible du plan tarifaire.; type: string
+ * - `description` (facultative) : Description fonctionnelle du plan; omettre pour ne rien définir ou transmettre null pour l’effacer.; type: string; nullable
+ * - `priceAmount` (facultative) : Montant décimal non négatif sous forme de chaîne, avec au plus deux décimales; défaut 0.; type: string
+ * - `priceCurrency` (obligatoire) : Code devise ISO 4217 en majuscules; la devise doit exister dans le référentiel.; type: string
+ * - `billingInterval` (obligatoire) : Périodicité de facturation appliquée à ce plan.; type: string; values: one_time, monthly, annual, usage
+ * - `trialDays` (facultative) : Durée d’essai gratuite en jours.; type: number
+ * - `includedCapabilities` (facultative) : Codes uniques des types de capacité inclus; chaque code suit le format du référentiel de capacités.; type: array
+ * - `isActive` (facultative) : Indique si ce plan est actuellement disponible.; type: boolean
+ * - `sortOrder` (facultative) : Ordre d’affichage dans les listes du fournisseur.; type: number
+ */
+export type CreatePlanRequest = S['CreatePlanRequest'];
+/**
+ * Propriétés :
  * - `kind` (obligatoire) : Nature : `income` (recette) ou `expense` (dépense).; type: string; values: income, expense
  * - `code` (obligatoire) : Code technique (snake_case, unique pour cette nature dans sa portée).; type: string
  * - `label` (obligatoire) : Libellé affiché (1–120 caractères).; type: string
@@ -2675,6 +2815,17 @@ export type CreateJournalRequest = S['CreateJournalRequest'];
  * - `isActive` (facultative) : Catégorie active dès la création (défaut : `true`). Une catégorie inactive n’est pas proposée dans le formulaire d’écriture.; type: boolean
  */
 export type CreatePlatformAccountingCategoryRequest = S['CreatePlatformAccountingCategoryRequest'];
+/**
+ * Propriétés :
+ * - `capabilityCode` (obligatoire) : Code existant du catalogue des types de capacité.; type: string
+ * - `priority` (obligatoire) : Priorité de cette étape dans sa portée.; type: number
+ * - `capabilityId` (facultative) : UUID d’une capacité existante; à omettre ou mettre à null pour une étape de repli.; format: uuid; type: string; nullable
+ * - `fallbackKind` (facultative) : Mode de repli; à omettre ou mettre à null lorsqu’une capacité est sélectionnée.; type: string; nullable; values: manual, queue
+ * - `routeScope` (obligatoire) : Portée de la route; `country` exige un code pays et `platform` l’interdit.; type: string; values: platform, country
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2; obligatoire si la portée vaut `country`.; type: string; nullable
+ * - `isEnabled` (facultative) : Indique si le moteur peut sélectionner cette route.; type: boolean
+ */
+export type CreatePlatformIntegrationRouteRequest = S['CreatePlatformIntegrationRouteRequest'];
 /**
  * Propriétés :
  * - `number` (obligatoire) : type: string
@@ -2697,11 +2848,35 @@ export type CreatePlatformLedgerAccountRequest = S['CreatePlatformLedgerAccountR
 export type CreateProductTypeBodyDto = S['CreateProductTypeBodyDto'];
 /**
  * Propriétés :
+ * - `code` (obligatoire) : Code stable du fournisseur, composé de minuscules, chiffres et underscores.; type: string
+ * - `name` (obligatoire) : Nom lisible du fournisseur d’intégration.; type: string
+ * - `kind` (obligatoire) : Famille fonctionnelle à laquelle appartient le fournisseur.; type: string; values: tax_administration, taxpayer_identity, payment, sms, email, push, accounting_import, ussd, reference
+ * - `countryCodes` (facultative) : Codes pays ISO 3166-1 alpha-2 pris en charge.; type: array
+ * - `apiAvailability` (facultative) : Niveau de disponibilité de l’API confirmé par les éléments de preuve.; type: string; values: public_documented, access_on_request, vendor_advertised, reported_unconfirmed, portal_only, unknown
+ * - `docsUrl` (facultative) : URL HTTPS de la documentation technique officielle.; format: uri; type: string; nullable
+ * - `portalUrl` (facultative) : URL HTTPS du portail métier du fournisseur.; format: uri; type: string; nullable
+ * - `evidenceNote` (obligatoire) : Note non vide expliquant l’évaluation actuelle de disponibilité API.; type: string
+ * - `evidenceUrls` (facultative) : URLs HTTPS des sources justifiant l’état API; au moins une hors état unknown.; type: array
+ * - `verifiedOn` (obligatoire) : Date de la dernière vérification des preuves, au format ISO 8601.; format: date; type: string
+ * - `shortSummary` (facultative) : Résumé facultatif affiché sur les cartes du catalogue.; type: string; nullable
+ * - `description` (facultative) : Description éditoriale détaillée du fournisseur.; type: string; nullable
+ * - `logoUrl` (facultative) : URL HTTPS de l’image du logo.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : URL HTTPS de l’image de couverture.; format: uri; type: string; nullable
+ * - `contactEmail` (facultative) : Adresse de contact du fournisseur.; format: email; type: string; nullable
+ * - `contactUrl` (facultative) : URL HTTPS de contact ou d’assistance.; format: uri; type: string; nullable
+ * - `isPublic` (facultative) : Indique si le fournisseur est visible dans le catalogue public.; type: boolean
+ * - `isFeatured` (facultative) : Indique si le fournisseur doit être mis en avant.; type: boolean
+ * - `sortOrder` (facultative) : Ordre de tri croissant utilisé dans les listes du catalogue.; type: number
+ */
+export type CreateProviderRequest = S['CreateProviderRequest'];
+/**
+ * Propriétés :
  * - `ruleSetId` (obligatoire) : Jeu de règles contenant cette règle.; format: uuid; type: string
  * - `obligationTypeId` (obligatoire) : Type d’obligation ciblé.; format: uuid; type: string
  * - `applicability` (facultative) : Critères d’applicabilité explicitement pris en charge par le générateur.; type: object
  * - `formula` (obligatoire) : Formule déclarative sans code exécutable.; type: object
  * - `dueDateRule` (obligatoire) : Règle déclarative de calcul de l’échéance.; type: object
+ * - `calculator` (facultative) : type: object; nullable
  */
 export type CreateRuleRequest = S['CreateRuleRequest'];
 /**
@@ -2724,6 +2899,7 @@ export type CreateRuleSetRequest = S['CreateRuleSetRequest'];
  * - `name` (obligatoire) : Nom unique parmi les scénarios de la règle.; type: string
  * - `inputs` (obligatoire) : Entrées métier fournies au moteur de test.; type: object
  * - `expected` (obligatoire) : Résultats et invariants attendus du moteur.; type: object
+ * - `isErrorTest` (facultative) : Scénario qui vérifie un code d’erreur attendu.; type: boolean
  */
 export type CreateRuleTestCaseRequest = S['CreateRuleTestCaseRequest'];
 /**
@@ -2786,11 +2962,105 @@ export type DuplicateEntryRefResponse = S['DuplicateEntryRefResponse'];
  */
 export type DuplicateGroupResponse = S['DuplicateGroupResponse'];
 /**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant bigint décimal de l’échange, transmis comme chaîne pour préserver sa précision.; format: int64; type: string
+ * - `connectionId` (obligatoire) : Identifiant de la connexion d’intégration concernée.; format: uuid; type: string
+ * - `connectionCode` (obligatoire) : Code stable de la connexion concernée.; type: string
+ * - `connectionEnvironment` (obligatoire) : Environnement de la connexion ayant traité l’échange.; type: string; values: sandbox, production
+ * - `providerId` (obligatoire) : Identifiant du fournisseur parent, ou null.; format: uuid; type: string; nullable
+ * - `providerCode` (obligatoire) : Code stable du fournisseur parent, ou null.; type: string; nullable
+ * - `direction` (obligatoire) : Indique si l’échange est sortant ou entrant.; type: string; values: outbound, inbound
+ * - `operation` (obligatoire) : Nom technique de l’opération exécutée.; type: string
+ * - `correlationId` (obligatoire) : Identifiant de corrélation de l’appel, ou null.; format: uuid; type: string; nullable
+ * - `relatedObjectType` (obligatoire) : Type de l’objet métier associé, ou null.; type: string; nullable
+ * - `relatedObjectId` (obligatoire) : Identifiant de l’objet métier associé, ou null.; format: uuid; type: string; nullable
+ * - `capabilityCode` (obligatoire) : Code du type de capacité concerné, ou null.; type: string; nullable
+ * - `routeStep` (obligatoire) : Rang de la route essayée, ou null si non applicable.; type: number; nullable
+ * - `attemptNo` (obligatoire) : Rang de la tentative consignée dans le journal.; type: number
+ * - `httpStatus` (obligatoire) : Statut HTTP reçu du système distant, ou null.; type: number; nullable
+ * - `errorCode` (obligatoire) : Code d’erreur stable, expurgé du message distant, ou null.; type: string; nullable
+ * - `durationMs` (obligatoire) : Durée de l’échange en millisecondes, ou null.; type: number; nullable
+ * - `occurredAt` (obligatoire) : Date et heure UTC auxquelles l’échange a été enregistré.; format: date-time; type: string
+ */
+export type ExchangeResponse = S['ExchangeResponse'];
+/**
  * Résultat du dernier contrôle de l’identifiant.
  *
  * Schéma OpenAPI IdentifierVerificationResult.
  */
 export type IdentifierVerificationResult = S['IdentifierVerificationResult'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant bigint décimal de l’événement, transmis comme chaîne pour préserver sa précision.; format: int64; type: string
+ * - `connectionId` (obligatoire) : Identifiant de la connexion d’intégration concernée.; format: uuid; type: string
+ * - `connectionCode` (obligatoire) : Code stable de la connexion ayant reçu l’événement.; type: string
+ * - `connectionEnvironment` (obligatoire) : Environnement de la connexion ayant reçu l’événement.; type: string; values: sandbox, production
+ * - `providerId` (obligatoire) : Identifiant du fournisseur parent, ou null.; format: uuid; type: string; nullable
+ * - `providerCode` (obligatoire) : Code stable du fournisseur parent, ou null.; type: string; nullable
+ * - `providerEventId` (obligatoire) : Identifiant externe utilisé pour dédupliquer le webhook.; type: string
+ * - `eventType` (obligatoire) : Nom normalisé du type d’événement reçu.; type: string
+ * - `signatureVerified` (obligatoire) : Indique si la signature du webhook a été vérifiée.; type: boolean
+ * - `receivedAt` (obligatoire) : Date et heure UTC de réception du webhook.; format: date-time; type: string
+ * - `processedAt` (obligatoire) : Date de fin de traitement, ou null si non traité.; format: date-time; type: string; nullable
+ * - `processingStatus` (obligatoire) : État calculé : en attente, terminé sans erreur ou en échec; le message interne reste masqué.; type: string; values: pending, processed, failed
+ */
+export type InboundEventResponse = S['InboundEventResponse'];
+/**
+ * Propriétés :
+ * - `capabilityId` (obligatoire) : UUID de la capacité dont l’état du disjoncteur est exposé.; format: uuid; type: string
+ * - `capabilityCode` (obligatoire) : Code métier du type de capacité.; type: string
+ * - `state` (obligatoire) : État courant du disjoncteur.; type: string; values: closed, open, half_open
+ * - `consecutiveFailures` (obligatoire) : Nombre d’échecs consécutifs enregistrés.; type: number
+ * - `lastSuccessAt` (obligatoire) : Date du dernier succès, ou null si aucun succès n’est connu.; format: date-time; type: string; nullable
+ * - `lastFailureAt` (obligatoire) : Date du dernier échec, ou null si aucun échec n’est connu.; format: date-time; type: string; nullable
+ * - `lastErrorCode` (obligatoire) : Code d’erreur normalisé reçu lors du dernier échec; aucun détail brut n’est exposé.; type: string; nullable
+ * - `openedAt` (obligatoire) : Date d’ouverture du disjoncteur, ou null.; format: date-time; type: string; nullable
+ * - `nextProbeAt` (obligatoire) : Prochaine date de sonde autorisée, ou null.; format: date-time; type: string; nullable
+ * - `updatedAt` (obligatoire) : Date de la dernière mise à jour de cet état.; format: date-time; type: string
+ * - `connectionId` (obligatoire) : UUID de la connexion à laquelle appartient la capacité.; format: uuid; type: string
+ * - `connectionCode` (obligatoire) : Code stable de la connexion.; type: string
+ * - `connectionEnvironment` (obligatoire) : Environnement de la connexion.; type: string; values: sandbox, production
+ * - `providerId` (obligatoire) : UUID du fournisseur associé, ou null pour une connexion système.; format: uuid; type: string; nullable
+ * - `providerCode` (obligatoire) : Code du fournisseur associé, ou null pour une connexion système.; type: string; nullable
+ * - `capabilityMode` (obligatoire) : Mode d’exécution configuré pour la capacité.; type: string; values: live, sandbox, assisted, disabled
+ * - `capabilityEnabled` (obligatoire) : Indique si le routeur peut sélectionner cette capacité.; type: boolean
+ */
+export type IntegrationHealthResponse = S['IntegrationHealthResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant unique de la route.; format: uuid; type: string
+ * - `capabilityCode` (obligatoire) : Code catalogue de capacité associé à cette route.; type: string
+ * - `routeScope` (obligatoire) : Portée de routage enregistrée pour cette route.; type: string; values: platform, organization, country
+ * - `countryCode` (obligatoire) : Code pays de la portée, ou null pour les autres portées.; type: string; nullable
+ * - `priority` (obligatoire) : Ordre de résolution; les valeurs inférieures sont prioritaires.; type: number
+ * - `capabilityId` (obligatoire) : UUID de la capacité sélectionnée, ou null pour un repli.; format: uuid; type: string; nullable
+ * - `fallbackKind` (obligatoire) : Type de repli configuré, ou null pour une capacité concrète.; type: string; nullable; values: manual, queue
+ * - `isEnabled` (obligatoire) : Indique si la route est activée.; type: boolean
+ */
+export type IntegrationRouteResponse = S['IntegrationRouteResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant UUID de la souscription.; format: uuid; type: string
+ * - `organizationId` (obligatoire) : Identifiant UUID de l’organisation propriétaire; la portée tenant ne retourne que son organisation active.; format: uuid; type: string
+ * - `providerId` (obligatoire) : Identifiant UUID du fournisseur d’intégration.; format: uuid; type: string
+ * - `providerCode` (obligatoire) : Code stable du fournisseur d’intégration.; type: string
+ * - `providerName` (obligatoire) : Nom affiché du fournisseur.; type: string
+ * - `planId` (obligatoire) : Identifiant UUID du plan tarifaire.; format: uuid; type: string
+ * - `planCode` (obligatoire) : Code stable du plan tarifaire.; type: string
+ * - `planName` (obligatoire) : Nom affiché du plan tarifaire.; type: string
+ * - `priceAmount` (obligatoire) : Montant exact du plan, sérialisé sous forme décimale textuelle.; type: string
+ * - `priceCurrency` (obligatoire) : Code devise ISO 4217 du plan.; type: string
+ * - `billingInterval` (obligatoire) : Périodicité de facturation du plan.; type: string; values: one_time, monthly, annual, usage
+ * - `includedCapabilities` (obligatoire) : Codes des capacités d’intégration comprises dans le plan.; type: array
+ * - `status` (obligatoire) : État courant du cycle de vie de la souscription.; type: string; values: pending, trialing, active, suspended, cancelled, expired
+ * - `subscribedAt` (obligatoire) : Date de création de la souscription.; format: date-time; type: string
+ * - `activatedAt` (obligatoire) : Date d’activation, ou null si la souscription n’est pas activée.; format: date-time; type: string; nullable
+ * - `trialEndsAt` (obligatoire) : Fin de la période d’essai, ou null si elle ne s’applique pas.; format: date-time; type: string; nullable
+ * - `currentPeriodEnd` (obligatoire) : Fin de la période courante, ou null si elle ne s’applique pas.; format: date-time; type: string; nullable
+ * - `cancelledAt` (obligatoire) : Date d’annulation, ou null si la souscription n’est pas annulée.; format: date-time; type: string; nullable
+ * - `createdAt` (obligatoire) : Date de création, utilisée pour le tri stable de la liste.; format: date-time; type: string
+ */
+export type IntegrationSubscriptionResponse = S['IntegrationSubscriptionResponse'];
 /**
  * Propriétés :
  * - `organizationId` (obligatoire) : UUID de l’organisation associée à la session courante.; format: uuid; type: string
@@ -2882,6 +3152,54 @@ export type LedgerAccountResponse = S['LedgerAccountResponse'];
 export type ListAccountPlansResponseDto = S['ListAccountPlansResponseDto'];
 /**
  * Propriétés :
+ * - `items` (obligatoire) : Capacités de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur à transmettre pour lire la page suivante, ou null.; type: string; nullable
+ */
+export type ListCapabilitiesResponse = S['ListCapabilitiesResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Types de capacité de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Code à transmettre comme `cursor`, ou null en fin de liste.; type: string; nullable
+ */
+export type ListCapabilityTypesResponseDto = S['ListCapabilityTypesResponseDto'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Connexions de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur à transmettre au paramètre `cursor` pour lire la page suivante, ou null.; type: string; nullable
+ */
+export type ListConnectionsResponse = S['ListConnectionsResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Éléments publics de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur de continuation opaque, ou null si la liste est terminée.; type: string; nullable
+ */
+export type ListExchangesResponse = S['ListExchangesResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Éléments publics de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque de continuation, ou null si la liste est terminée.; type: string; nullable
+ */
+export type ListInboundEventsResponse = S['ListInboundEventsResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : États de santé de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur de continuation à transmettre, ou null en fin de liste.; type: string; nullable
+ */
+export type ListIntegrationHealthResponse = S['ListIntegrationHealthResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Routes correspondant aux filtres de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur à transmettre pour la page suivante, ou null.; type: string; nullable
+ */
+export type ListIntegrationRoutesResponse = S['ListIntegrationRoutesResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Souscriptions de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur à transmettre pour lire la page suivante, ou null.; type: string; nullable
+ */
+export type ListIntegrationSubscriptionsResponse = S['ListIntegrationSubscriptionsResponse'];
+/**
+ * Propriétés :
  * - `items` (obligatoire) : type: array
  * - `nextCursor` (obligatoire) : type: string; nullable
  */
@@ -2901,6 +3219,7 @@ export type ListJournalsResponse = S['ListJournalsResponse'];
 /**
  * Propriétés :
  * - `items` (obligatoire) : Rattachements actifs et historiques de l’organisation.; type: array
+ * - `nextCursor` (facultative) : Curseur opaque de la page suivante, ou null sur la dernière page.; type: string; nullable
  */
 export type ListOrganizationAuthoritiesResponse = S['ListOrganizationAuthoritiesResponse'];
 /**
@@ -2916,6 +3235,12 @@ export type ListOrganizationObligationsResponseDto = S['ListOrganizationObligati
  */
 export type ListOrganizationRegimeAssignmentsResponse =
   S['ListOrganizationRegimeAssignmentsResponse'];
+/**
+ * Propriétés :
+ * - `items` (obligatoire) : Plans correspondant à la page et au filtre courant.; type: array
+ * - `nextCursor` (obligatoire) : Curseur opaque à transmettre à la requête suivante, ou null en fin de liste.; type: string; nullable
+ */
+export type ListPlansResponse = S['ListPlansResponse'];
 /**
  * Propriétés :
  * - `items` (obligatoire) : type: array
@@ -2936,6 +3261,12 @@ export type ListProductTypeAttributeLinksResponseDto =
   S['ListProductTypeAttributeLinksResponseDto'];
 /**
  * Propriétés :
+ * - `items` (obligatoire) : Fournisseurs de la page courante.; type: array
+ * - `nextCursor` (obligatoire) : Curseur à envoyer comme `cursor`, ou null en fin de liste.; type: string; nullable
+ */
+export type ListProvidersResponseDto = S['ListProvidersResponseDto'];
+/**
+ * Propriétés :
  * - `items` (obligatoire) : type: array
  * - `nextCursor` (facultative) : Curseur opaque de la page suivante, ou null en fin de liste.; type: string; nullable
  */
@@ -2952,6 +3283,13 @@ export type ListRulesResponseDto = S['ListRulesResponseDto'];
  * - `nextCursor` (facultative) : Curseur opaque de la page suivante, ou null en fin de liste.; type: string; nullable
  */
 export type ListRuleTestCasesResponseDto = S['ListRuleTestCasesResponseDto'];
+/**
+ * Propriétés :
+ * - `received` (obligatoire) : Vrai si le webhook a été authentifié et pris en charge.; type: boolean
+ * - `duplicate` (obligatoire) : Vrai si cet événement signé avait déjà été traité.; type: boolean
+ * - `status` (obligatoire) : État interne résultant du traitement idempotent.; type: string; values: created, pending, succeeded, failed, expired, cancelled, refund_required, refunded
+ */
+export type NotchPaySubscriptionWebhookResponse = S['NotchPaySubscriptionWebhookResponse'];
 /**
  * Propriétés :
  * - `accountPlan` (obligatoire) : Plan actuellement lié, ou null avant la sélection initiale.; type: object; nullable
@@ -3044,6 +3382,30 @@ export type OrganizationAuthoritySummary = S['OrganizationAuthoritySummary'];
  * - `planName` (obligatoire) : type: string
  */
 export type OrganizationLedgerAccountsResponseDto = S['OrganizationLedgerAccountsResponseDto'];
+/**
+ * Propriétés :
+ * - `resetToken` (obligatoire) : Jeton signé à utiliser pour définir le premier mot de passe.; type: string
+ * - `expiresAt` (obligatoire) : Date d’expiration du jeton.; format: date-time; type: string
+ * - `email` (obligatoire) : Adresse e-mail à préremplir sur la page de connexion.; format: email; type: string
+ */
+export type PasswordSetupTokenResponse = S['PasswordSetupTokenResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant UUID du plan.; format: uuid; type: string
+ * - `providerId` (obligatoire) : Identifiant UUID du fournisseur parent.; format: uuid; type: string
+ * - `code` (obligatoire) : Code stable unique dans le fournisseur.; type: string
+ * - `name` (obligatoire) : Nom lisible du plan.; type: string
+ * - `description` (obligatoire) : Description du plan, ou null si aucune n’est configurée.; type: string; nullable
+ * - `priceAmount` (obligatoire) : Montant exact stocké en numeric(18,2), sérialisé comme chaîne.; type: string
+ * - `priceCurrency` (obligatoire) : Devise ISO 4217 du montant.; type: string
+ * - `billingInterval` (obligatoire) : Périodicité de facturation.; type: string; values: one_time, monthly, annual, usage
+ * - `trialDays` (obligatoire) : Durée de l’essai gratuit en jours.; type: number
+ * - `includedCapabilities` (obligatoire) : Codes des capacités incluses dans le plan.; type: array
+ * - `isActive` (obligatoire) : Indique si le plan est disponible à la souscription.; type: boolean
+ * - `sortOrder` (obligatoire) : Ordre d’affichage relatif aux autres plans du fournisseur.; type: number
+ * - `createdAt` (obligatoire) : Horodatage UTC de création.; format: date-time; type: string
+ */
+export type PlanResponse = S['PlanResponse'];
 /**
  * Propriétés :
  * - `id` (obligatoire) : UUID du grant.; format: uuid; type: string
@@ -3397,8 +3759,8 @@ export type PreviewRuleTestCaseRequest = S['PreviewRuleTestCaseRequest'];
  * Propriétés :
  * - `ruleId` (obligatoire) : Règle canonique évaluée.; format: uuid; type: string
  * - `ruleVersion` (obligatoire) : Version du jeu de règles en brouillon.; type: number
- * - `expected` (obligatoire) : Montants et métriques attendus calculés par tax-engine. Clés prises en charge : tax_amount, total_amount, amount, total_ttc, employee_amount, employer_amount, acompte, rate, effective_rate.; type: object
- * - `explanation` (obligatoire) : Étapes explicatives émises par le moteur de calcul.; type: array
+ * - `expected` (obligatoire) : Montants et métriques attendus calculés par tax-engine. Clés prises en charge : tax_amount, total_amount, amount, total_ttc, employee_amount, employer_amount, acompte, minimum_amount, rate, effective_rate, at_rate_used, pf_rate_used, note.; type: object
+ * - `explanation` (obligatoire) : Étapes émises par le moteur; chaque objet contient step, operation, description, formula, calculation et value.; type: array
  */
 export type PreviewRuleTestCaseResponse = S['PreviewRuleTestCaseResponse'];
 /**
@@ -3420,6 +3782,31 @@ export type ProblemDetailsResponse = S['ProblemDetailsResponse'];
  * - `message` (obligatoire) : Message de validation traduit dans la langue demandée.; type: string
  */
 export type ProblemFieldErrorResponse = S['ProblemFieldErrorResponse'];
+/**
+ * Propriétés :
+ * - `id` (obligatoire) : Identifiant UUID du fournisseur.; format: uuid; type: string
+ * - `code` (obligatoire) : Code stable utilisé par les intégrations.; type: string
+ * - `name` (obligatoire) : Nom lisible du fournisseur.; type: string
+ * - `kind` (obligatoire) : Famille fonctionnelle du fournisseur.; type: string; values: tax_administration, taxpayer_identity, payment, sms, email, push, accounting_import, ussd, reference
+ * - `countryCodes` (obligatoire) : Codes pays ISO 3166-1 alpha-2 pris en charge.; type: array
+ * - `apiAvailability` (obligatoire) : Niveau de disponibilité API établi par les éléments de preuve.; type: string; values: public_documented, access_on_request, vendor_advertised, reported_unconfirmed, portal_only, unknown
+ * - `docsUrl` (obligatoire) : URL HTTPS de documentation; null si non renseignée.; format: uri; type: string; nullable
+ * - `portalUrl` (obligatoire) : URL HTTPS du portail fournisseur; null si non renseignée.; format: uri; type: string; nullable
+ * - `evidenceNote` (obligatoire) : Justification éditoriale de l’état de disponibilité API.; type: string
+ * - `evidenceUrls` (obligatoire) : URLs HTTPS des sources de vérification.; type: array
+ * - `verifiedOn` (obligatoire) : Date de vérification au format ISO 8601.; format: date; type: string
+ * - `shortSummary` (obligatoire) : Résumé court du catalogue; null si non renseigné.; type: string; nullable
+ * - `description` (obligatoire) : Description éditoriale du fournisseur; null si non renseignée.; type: string; nullable
+ * - `logoUrl` (obligatoire) : URL HTTPS du logo; null si non renseignée.; format: uri; type: string; nullable
+ * - `coverUrl` (obligatoire) : URL HTTPS de couverture; null si non renseignée.; format: uri; type: string; nullable
+ * - `contactEmail` (obligatoire) : Adresse électronique de contact; null si non renseignée.; format: email; type: string; nullable
+ * - `contactUrl` (obligatoire) : URL HTTPS de contact; null si non renseignée.; format: uri; type: string; nullable
+ * - `isPublic` (obligatoire) : Indique si le fournisseur est visible dans le catalogue public.; type: boolean
+ * - `isFeatured` (obligatoire) : Indique si le fournisseur est mis en avant.; type: boolean
+ * - `sortOrder` (obligatoire) : Ordre de tri croissant du fournisseur.; type: number
+ * - `createdAt` (obligatoire) : Horodatage UTC de création au format ISO 8601.; format: date-time; type: string
+ */
+export type ProviderResponse = S['ProviderResponse'];
 /**
  * Propriétés :
  * - `ruleSet` (obligatoire)
@@ -3459,6 +3846,20 @@ export type RequestContactChangeResponse = S['RequestContactChangeResponse'];
 export type ReverseJournalEntryRequest = S['ReverseJournalEntryRequest'];
 /**
  * Propriétés :
+ * - `code` (obligatoire) : type: string; values: progressive_standard, progressive_with_fixed, social_contribution, corporate_tax, vat_standard, percentage_with_regime, simple_percentage
+ * - `config` (obligatoire) : type: object
+ * - `standardRate` (obligatoire) : Taux normal du calculateur; utilisé comme repli lorsque la condition de taux réduit ne correspond pas.; type: string; nullable
+ * - `minimumAmount` (facultative) : type: string; nullable
+ * - `minimumRate` (facultative) : type: string; nullable
+ * - `minimumBase` (facultative) : type: string; nullable
+ * - `atRate` (facultative) : type: string; nullable
+ * - `reducedRate` (facultative) : type: string; nullable
+ * - `reducedRateCondition` (facultative) : type: object; nullable
+ * - `exemptionRules` (facultative) : type: object; nullable
+ */
+export type RuleCalculatorResponse = S['RuleCalculatorResponse'];
+/**
+ * Propriétés :
  * - `id` (obligatoire) : Identifiant unique de la règle.; format: uuid; type: string
  * - `ruleSetId` (obligatoire) : Jeu de règles contenant cette règle.; format: uuid; type: string
  * - `obligationTypeId` (obligatoire) : Type d’obligation ciblé.; format: uuid; type: string
@@ -3466,6 +3867,7 @@ export type ReverseJournalEntryRequest = S['ReverseJournalEntryRequest'];
  * - `obligationLabel` (obligatoire) : Libellé du type d’obligation.; type: string
  * - `applicability` (obligatoire) : Critères déclaratifs reconnus. Une réponse peut aussi conserver des champs historiques présents en base.; type: object
  * - `formula` (obligatoire) : Expression de calcul interprétée par tax-engine; aucun code arbitraire.; type: object
+ * - `calculator` (facultative) : Calculateur associé et ses exceptions de taux, seuil ou exonération.; type: object; nullable
  * - `dueDateRule` (obligatoire) : Expression structurée déterminant la date d’échéance.; type: object
  * - `createdAt` (obligatoire) : Date de création UTC.; format: date-time; type: string
  */
@@ -3498,8 +3900,11 @@ export type RuleSetResponse = S['RuleSetResponse'];
  * - `testCaseId` (obligatoire) : format: uuid; type: string
  * - `name` (obligatoire) : type: string
  * - `passed` (obligatoire) : type: boolean
- * - `expectedAmount` (obligatoire) : type: string
- * - `actualAmount` (obligatoire) : type: string
+ * - `expectedAmount` (facultative) : type: string; nullable
+ * - `actualAmount` (facultative) : type: string; nullable
+ * - `isErrorTest` (obligatoire) : type: boolean
+ * - `expectedError` (facultative) : type: string; nullable
+ * - `actualError` (facultative) : type: string; nullable
  */
 export type RuleSetTestResultDto = S['RuleSetTestResultDto'];
 /**
@@ -3518,6 +3923,7 @@ export type RuleSetValidationSummaryDto = S['RuleSetValidationSummaryDto'];
  * - `name` (obligatoire) : Nom unique parmi les scénarios de la règle.; type: string
  * - `inputs` (obligatoire) : Entrées métier fournies au moteur de test.; type: object
  * - `expected` (obligatoire) : Résultats et invariants attendus du moteur.; type: object
+ * - `isErrorTest` (obligatoire) : Indique que le scénario doit produire le code d’erreur attendu.; type: boolean
  * - `createdAt` (obligatoire) : Date de création UTC.; format: date-time; type: string
  */
 export type RuleTestCaseResponse = S['RuleTestCaseResponse'];
@@ -3528,13 +3934,31 @@ export type RuleTestCaseResponse = S['RuleTestCaseResponse'];
  * - `ruleSetId` (obligatoire) : Jeu contenant la règle.; format: uuid; type: string
  * - `ruleVersion` (obligatoire) : Version de formule envoyée au moteur.; type: number
  * - `name` (obligatoire) : Nom du scénario exécuté.; type: string
+ * - `isErrorTest` (obligatoire) : Indique qu’un code d’erreur est attendu.; type: boolean
  * - `passed` (obligatoire) : Vrai si les montants calculé et attendu sont égaux après arrondi monétaire.; type: boolean
- * - `expectedAmount` (obligatoire) : Montant attendu, normalisé à deux décimales par le moteur.; type: string
- * - `actualAmount` (obligatoire) : Montant calculé, normalisé à deux décimales par le moteur.; type: string
+ * - `expectedAmount` (facultative) : Montant attendu; absent pour un scénario d’erreur.; type: string; nullable
+ * - `actualAmount` (facultative) : Montant calculé; absent si le moteur a levé une erreur.; type: string; nullable
+ * - `expectedError` (facultative) : Code d’erreur attendu pour un scénario négatif.; type: string; nullable
+ * - `actualError` (facultative) : Code d’erreur réellement renvoyé par le moteur.; type: string; nullable
  * - `actualOutputs` (obligatoire) : Toutes les sorties déterministes du moteur, dans l’ordre défini par le type de formule.; type: object
- * - `explanation` (obligatoire) : Étapes explicatives émises par le moteur de calcul.; type: array
+ * - `explanation` (obligatoire) : Étapes émises par le moteur; chaque objet contient step, operation, description, formula, calculation et value.; type: array
  */
 export type RunRuleTestCaseResponse = S['RunRuleTestCaseResponse'];
+/**
+ * Propriétés :
+ * - `ruleId` (obligatoire) : Identifiant de la règle dont les scénarios sont exécutés.; format: uuid; type: string
+ */
+export type RunRuleTestCasesRequest = S['RunRuleTestCasesRequest'];
+/**
+ * Propriétés :
+ * - `ruleId` (obligatoire) : format: uuid; type: string
+ * - `ruleSetId` (obligatoire) : format: uuid; type: string
+ * - `ruleVersion` (obligatoire) : type: number
+ * - `total` (obligatoire) : type: number
+ * - `passed` (obligatoire) : type: number
+ * - `results` (obligatoire) : type: array
+ */
+export type RunRuleTestCasesResponse = S['RunRuleTestCasesResponse'];
 /**
  * Propriétés :
  * - `ledgerAccountId` (obligatoire) : Compte du grand livre à associer; doit appartenir au plan de l’organisation et être actif et imputable.; format: uuid; type: string
@@ -3556,6 +3980,31 @@ export type SetPlatformTaxScopeRequest = S['SetPlatformTaxScopeRequest'];
  * - `sortOrder` (facultative) : Ordre d'affichage propre à ce type.; type: number
  */
 export type SetProductTypeAttributeLinkRequest = S['SetProductTypeAttributeLinkRequest'];
+/**
+ * Propriétés :
+ * - `paymentMethod` (obligatoire) : Canal de paiement accepté; les autres fournisseurs restent désactivés.; type: string; values: mobile_money
+ * - `payerEmail` (facultative) : Courriel de reçu transmis uniquement au prestataire; à défaut, le courriel de la session est utilisé.; format: email; type: string
+ * - `payerPhone` (facultative) : Téléphone E.164 mobile du payeur, non persisté par GUC.; type: string
+ */
+export type StartSubscriptionCheckoutDto = S['StartSubscriptionCheckoutDto'];
+/**
+ * Propriétés :
+ * - `subscription` (obligatoire)
+ * - `chargeId` (obligatoire) : Identifiant de charge interne, sans identifiant de coffre.; format: uuid; type: string; nullable
+ * - `checkoutUrl` (obligatoire) : URL HTTPS du paiement hébergé par le prestataire; null pour un plan sans frais.; format: uri; type: string; nullable
+ */
+export type SubscriptionCheckoutResponse = S['SubscriptionCheckoutResponse'];
+/**
+ * Propriétés :
+ * - `code` (obligatoire) : Code stable utilisé par les règles fiscales.; type: string
+ * - `name` (obligatoire) : Nom du calculateur dans le catalogue de référence.; type: string
+ * - `description` (facultative) : Description technique du comportement pris en charge.; type: string; nullable
+ * - `kind` (obligatoire) : type: string; values: progressive, percentage, composite, threshold, special
+ * - `config` (obligatoire) : Configuration statique fournie au moteur fiscal.; type: object
+ * - `rulesCount` (obligatoire) : Nombre de règles qui utilisent ce calculateur.; type: number
+ * - `createdAt` (obligatoire) : Date d’ajout au catalogue.; format: date-time; type: string
+ */
+export type TaxCalculatorCatalogResponse = S['TaxCalculatorCatalogResponse'];
 /**
  * Propriétés :
  * - `accountId` (obligatoire) : Identifiant du compte.; format: uuid; type: string
@@ -3594,6 +4043,38 @@ export type TrialBalanceTotalsResponse = S['TrialBalanceTotalsResponse'];
 export type UpdateAccountPlanRequest = S['UpdateAccountPlanRequest'];
 /**
  * Propriétés :
+ * - `mode` (facultative) : Nouveau mode d’exploitation; `live` exige une connexion production confirmée.; type: string; values: live, sandbox, assisted, disabled
+ * - `isEnabled` (facultative) : Active ou désactive la capacité.; type: boolean
+ * - `timeoutMs` (facultative) : Timeout maximal d’appel, exprimé en millisecondes.; type: number
+ * - `maxRetries` (facultative) : Nombre maximal de reprises après un échec transitoire.; type: number
+ * - `breakerThreshold` (facultative) : Nombre d’échecs consécutifs avant ouverture du disjoncteur.; type: number
+ * - `breakerCooldownSeconds` (facultative) : Délai avant la prochaine sonde après ouverture du disjoncteur, en secondes.; type: number
+ */
+export type UpdateCapabilityRequest = S['UpdateCapabilityRequest'];
+/**
+ * Propriétés :
+ * - `code` (facultative) : Code unique de la connexion, composé de minuscules, chiffres, tirets ou underscores.; type: string
+ * - `kind` (facultative) : Domaine d’intégration de la connexion.; type: string; values: tax_administration, taxpayer_identity, payment, sms, email, push, accounting_import, ussd, reference
+ * - `environment` (facultative) : Environnement cible de la connexion.; type: string; values: sandbox, production
+ * - `label` (facultative) : Nom court affiché pour identifier cette configuration.; type: string
+ * - `isEnabled` (facultative) : Indique si le moteur peut sélectionner cette connexion; false par défaut.; type: boolean
+ * - `isPrimary` (facultative) : Marque la connexion comme principale parmi les connexions actives de cet environnement.; type: boolean
+ * - `baseUrl` (facultative) : URL HTTPS de base utilisée par l’adaptateur; les identifiants intégrés sont interdits.; format: uri; type: string; nullable
+ * - `secret` (facultative) : Credential en clair à stocker dans Vault; jamais renvoyé par l’API ni inclus dans les journaux.; type: string
+ * - `accessConfirmed` (facultative) : Confirme qu’un test d’accès a été réalisé; requis pour activer une connexion production.; type: boolean
+ * - `evidenceReference` (facultative) : Référence non secrète vers la preuve d’accès; requise pour une connexion production activée.; type: string; nullable
+ * - `countryCode` (facultative) : Code pays ISO 3166-1 alpha-2; null signifie qu’aucun pays n’est associé.; type: string; nullable
+ * - `secretExpiresAt` (facultative) : Échéance du secret en date-heure ISO 8601 avec fuseau; null pour supprimer l’échéance.; format: date-time; type: string; nullable
+ * - `sortOrder` (facultative) : Ordre numérique de présentation; les valeurs les plus petites apparaissent en premier.; type: number
+ */
+export type UpdateConnectionRequest = S['UpdateConnectionRequest'];
+/**
+ * Propriétés :
+ * - `planId` (obligatoire) : Nouveau plan actif du même fournisseur; seuls les plans en attente sans charge ouverte sont modifiables.; format: uuid; type: string
+ */
+export type UpdateIntegrationSubscriptionDto = S['UpdateIntegrationSubscriptionDto'];
+/**
+ * Propriétés :
  * - `code` (facultative) : type: string
  * - `label` (facultative) : type: string
  * - `kind` (facultative) : type: string; values: sales, purchases, bank, cash, mobile_money, general, opening, closing
@@ -3607,6 +4088,30 @@ export type UpdateJournalRequest = S['UpdateJournalRequest'];
  * - `isActive` (facultative) : type: boolean
  */
 export type UpdateLedgerAccountRequest = S['UpdateLedgerAccountRequest'];
+/**
+ * Propriétés :
+ * - `code` (facultative) : Nouveau code stable unique au sein du fournisseur.; type: string
+ * - `name` (facultative) : Nouveau nom lisible du plan.; type: string
+ * - `description` (facultative) : Nouvelle description; null efface la description actuelle.; type: string; nullable
+ * - `priceAmount` (facultative) : Nouveau montant décimal exact, exprimé sous forme de chaîne.; type: string
+ * - `priceCurrency` (facultative) : Nouveau code devise ISO 4217 existant dans le référentiel.; type: string
+ * - `billingInterval` (facultative) : Nouvelle périodicité de facturation.; type: string; values: one_time, monthly, annual, usage
+ * - `trialDays` (facultative) : Nouvelle durée d’essai gratuite en jours.; type: number
+ * - `includedCapabilities` (facultative) : Nouvelle liste de codes de capacités inclus.; type: array
+ * - `isActive` (facultative) : Active ou désactive ce plan.; type: boolean
+ * - `sortOrder` (facultative) : Nouvel ordre d’affichage.; type: number
+ */
+export type UpdatePlanRequest = S['UpdatePlanRequest'];
+/**
+ * Propriétés :
+ * - `capabilityCode` (facultative) : Code existant du catalogue des types de capacité.; type: string
+ * - `priority` (facultative) : Nouvelle priorité, comprise entre 1 et 32 767.; type: number
+ * - `capabilityId` (facultative) : UUID de la capacité de remplacement, ou null.; format: uuid; type: string; nullable
+ * - `fallbackKind` (facultative) : Type de repli de remplacement, ou null.; type: string; nullable; values: manual, queue
+ * - `countryCode` (facultative) : Code ISO du pays; requis pour une portée pays et interdit pour une portée globale.; type: string; nullable
+ * - `isEnabled` (facultative) : Nouvel état d’activation de la route.; type: boolean
+ */
+export type UpdatePlatformIntegrationRouteRequest = S['UpdatePlatformIntegrationRouteRequest'];
 /**
  * Propriétés :
  * - `number` (facultative) : type: string
@@ -3628,9 +4133,33 @@ export type UpdatePlatformLedgerAccountRequest = S['UpdatePlatformLedgerAccountR
 export type UpdateProductTypeBodyDto = S['UpdateProductTypeBodyDto'];
 /**
  * Propriétés :
+ * - `code` (facultative) : Nouveau code stable, composé de minuscules, chiffres et underscores.; type: string
+ * - `name` (facultative) : Nouveau nom lisible du fournisseur.; type: string
+ * - `kind` (facultative) : Nouvelle famille fonctionnelle du fournisseur.; type: string; values: tax_administration, taxpayer_identity, payment, sms, email, push, accounting_import, ussd, reference
+ * - `countryCodes` (facultative) : Nouvelle liste de codes pays ISO 3166-1 alpha-2.; type: array
+ * - `apiAvailability` (facultative) : Nouvel état de disponibilité de l’API.; type: string; values: public_documented, access_on_request, vendor_advertised, reported_unconfirmed, portal_only, unknown
+ * - `docsUrl` (facultative) : Nouvelle URL HTTPS de documentation, ou null pour l’effacer.; format: uri; type: string; nullable
+ * - `portalUrl` (facultative) : Nouvelle URL HTTPS du portail, ou null pour l’effacer.; format: uri; type: string; nullable
+ * - `evidenceNote` (facultative) : Nouvelle justification non vide de l’évaluation API.; type: string
+ * - `evidenceUrls` (facultative) : Nouvelles URLs HTTPS des sources de preuve.; type: array
+ * - `verifiedOn` (facultative) : Date de vérification au format ISO 8601 `YYYY-MM-DD`.; format: date; type: string
+ * - `shortSummary` (facultative) : Résumé court, limité à 140 caractères, ou null pour l’effacer.; type: string; nullable
+ * - `description` (facultative) : Description éditoriale détaillée, ou null pour l’effacer.; type: string; nullable
+ * - `logoUrl` (facultative) : Nouvelle URL HTTPS du logo, ou null pour l’effacer.; format: uri; type: string; nullable
+ * - `coverUrl` (facultative) : Nouvelle URL HTTPS de couverture, ou null pour l’effacer.; format: uri; type: string; nullable
+ * - `contactEmail` (facultative) : Nouvelle adresse électronique de contact, ou null pour l’effacer.; format: email; type: string; nullable
+ * - `contactUrl` (facultative) : Nouvelle URL HTTPS de contact, ou null pour l’effacer.; format: uri; type: string; nullable
+ * - `isPublic` (facultative) : Nouvelle visibilité dans le catalogue public.; type: boolean
+ * - `isFeatured` (facultative) : Nouvel état de mise en avant du fournisseur.; type: boolean
+ * - `sortOrder` (facultative) : Nouvelle position de tri croissant.; type: number
+ */
+export type UpdateProviderRequest = S['UpdateProviderRequest'];
+/**
+ * Propriétés :
  * - `applicability` (facultative) : Critères d’applicabilité explicitement pris en charge par le générateur.; type: object
  * - `formula` (facultative) : Expression de calcul interprétée par tax-engine; aucun code arbitraire.; type: object
  * - `dueDateRule` (facultative) : Expression structurée déterminant la date d’échéance.; type: object
+ * - `calculator` (facultative) : type: object; nullable
  */
 export type UpdateRuleRequest = S['UpdateRuleRequest'];
 /**
@@ -3648,6 +4177,7 @@ export type UpdateRuleSetRequest = S['UpdateRuleSetRequest'];
  * - `name` (facultative) : Nom unique parmi les scénarios de la règle.; type: string
  * - `inputs` (facultative) : Entrées métier fournies au moteur de test.; type: object
  * - `expected` (facultative) : Résultats et invariants attendus du moteur.; type: object
+ * - `isErrorTest` (facultative) : Indique que le scénario doit produire le code d’erreur attendu.; type: boolean
  */
 export type UpdateRuleTestCaseRequest = S['UpdateRuleTestCaseRequest'];
 /**
@@ -3759,6 +4289,14 @@ export type AttributeDefinitionResponseValueType =
 export type BusinessPartyResponseSignupSource =
   'landing' | 'marketplace' | 'invitation' | 'manual' | 'import';
 /**
+ * Environnement de la connexion parent.
+ */
+export type CapabilityResponseConnectionEnvironment = 'sandbox' | 'production';
+/**
+ * Mode d’exploitation sélectionné.
+ */
+export type CapabilityResponseMode = 'live' | 'sandbox' | 'assisted' | 'disabled';
+/**
  * Nature : `product` (bien physique) ou `service` (prestation). **Immuable** après création.
  */
 export type CatalogItemResponseKind = 'product' | 'service';
@@ -3766,6 +4304,23 @@ export type CatalogItemResponseKind = 'product' | 'service';
  * Statut cible. Les transitions sont validées par le service (`active` ↔ `locked`/`disabled`, pas de retour depuis `anonymized`).
  */
 export type ChangeUserStatusRequestStatus = 'active' | 'locked' | 'disabled';
+/**
+ * Environnement cible de la connexion.
+ */
+export type ConnectionResponseEnvironment = 'sandbox' | 'production';
+/**
+ * Domaine d’intégration de la connexion.
+ */
+export type ConnectionResponseKind =
+  | 'tax_administration'
+  | 'taxpayer_identity'
+  | 'payment'
+  | 'sms'
+  | 'email'
+  | 'push'
+  | 'accounting_import'
+  | 'ussd'
+  | 'reference';
 export type ConsentStatusItemDtoConsent = 'terms_of_use' | 'personal_data_processing';
 /**
  * Statut calculé : `up_to_date` (à jour), `pending_renewal` (version antérieure acceptée), `never_accepted` (aucune acceptation).
@@ -3800,9 +4355,30 @@ export type CreateAccountingEntryRequestPaymentMethod =
 export type CreateAttributeDefinitionRequestValueType =
   'text' | 'number' | 'color' | 'select' | 'multiselect' | 'boolean';
 /**
+ * Mode de fonctionnement de la capacité; `live` exige une connexion production confirmée.
+ */
+export type CreateCapabilityRequestMode = 'live' | 'sandbox' | 'assisted' | 'disabled';
+/**
  * Nature : `product` (bien physique) ou `service`.
  */
 export type CreateCatalogItemRequestKind = 'product' | 'service';
+/**
+ * Environnement cible de la connexion.
+ */
+export type CreateConnectionRequestEnvironment = 'sandbox' | 'production';
+/**
+ * Domaine d’intégration de la connexion.
+ */
+export type CreateConnectionRequestKind =
+  | 'tax_administration'
+  | 'taxpayer_identity'
+  | 'payment'
+  | 'sms'
+  | 'email'
+  | 'push'
+  | 'accounting_import'
+  | 'ussd'
+  | 'reference';
 /**
  * Nature du compte de trésorerie.
  */
@@ -3822,6 +4398,10 @@ export type CreateInvitationResponseKind = 'staff' | 'customer' | 'supplier';
  */
 export type CreateJournalRequestKind =
   'sales' | 'purchases' | 'bank' | 'cash' | 'mobile_money' | 'general' | 'opening' | 'closing';
+/**
+ * Mode de repli; à omettre ou mettre à null lorsqu’une capacité est sélectionnée.
+ */
+export type CreateOrganizationIntegrationRouteRequestFallbackKind = 'manual' | 'queue';
 export type CreateOrganizationLedgerAccountRequestKind =
   'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 /**
@@ -3833,6 +4413,10 @@ export type CreateOrganizationRequestKind = 'individual' | 'legal_entity';
  */
 export type CreatePermissionRequestScopeKind = 'organization' | 'platform';
 /**
+ * Périodicité de facturation appliquée à ce plan.
+ */
+export type CreatePlanRequestBillingInterval = 'one_time' | 'monthly' | 'annual' | 'usage';
+/**
  * Nature : `income` (recette) ou `expense` (dépense).
  */
 export type CreatePlatformAccountingCategoryRequestKind = 'income' | 'expense';
@@ -3841,6 +4425,14 @@ export type CreatePlatformAccountingCategoryRequestKind = 'income' | 'expense';
  */
 export type CreatePlatformAccountingCategoryRequestLedgerKind =
   'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
+/**
+ * Mode de repli; à omettre ou mettre à null lorsqu’une capacité est sélectionnée.
+ */
+export type CreatePlatformIntegrationRouteRequestFallbackKind = 'manual' | 'queue';
+/**
+ * Portée de la route; `country` exige un code pays et `platform` l’interdit.
+ */
+export type CreatePlatformIntegrationRouteRequestRouteScope = 'platform' | 'country';
 export type CreatePlatformLedgerAccountRequestKind =
   'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 /**
@@ -3856,6 +4448,29 @@ export type CreateProductTypeBodyDtoScope =
   | 'service'
   | 'digital'
   | 'other';
+/**
+ * Niveau de disponibilité de l’API confirmé par les éléments de preuve.
+ */
+export type CreateProviderRequestApiAvailability =
+  | 'public_documented'
+  | 'access_on_request'
+  | 'vendor_advertised'
+  | 'reported_unconfirmed'
+  | 'portal_only'
+  | 'unknown';
+/**
+ * Famille fonctionnelle à laquelle appartient le fournisseur.
+ */
+export type CreateProviderRequestKind =
+  | 'tax_administration'
+  | 'taxpayer_identity'
+  | 'payment'
+  | 'sms'
+  | 'email'
+  | 'push'
+  | 'accounting_import'
+  | 'ussd'
+  | 'reference';
 export type CreateTaxAuthorityRequestKind =
   'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
 /**
@@ -3886,6 +4501,14 @@ export type CreateVerificationRequestSource = 'manual_review' | 'integration';
 export type DeviceResponseDtoPlatform = 'web' | 'android' | 'ios' | 'desktop';
 export type DuplicateGroupResponseKind = 'income' | 'expense';
 export type ExchangeRateResponseSource = 'fixed_parity' | 'central_bank' | 'provider' | 'manual';
+/**
+ * Environnement de la connexion ayant traité l’échange.
+ */
+export type ExchangeResponseConnectionEnvironment = 'sandbox' | 'production';
+/**
+ * Indique si l’échange est sortant ou entrant.
+ */
+export type ExchangeResponseDirection = 'outbound' | 'inbound';
 /**
  * Nature du compte financier.
  */
@@ -3922,6 +4545,44 @@ export type ImportBatchResponseDtoStatus =
  * État de validation ou déduplication de la proposition.
  */
 export type ImportRowResponseDtoStatus = 'accepted' | 'rejected' | 'duplicate';
+/**
+ * Environnement de la connexion ayant reçu l’événement.
+ */
+export type InboundEventResponseConnectionEnvironment = 'sandbox' | 'production';
+/**
+ * État calculé : en attente, terminé sans erreur ou en échec; le message interne reste masqué.
+ */
+export type InboundEventResponseProcessingStatus = 'pending' | 'processed' | 'failed';
+/**
+ * Mode d’exécution configuré pour la capacité.
+ */
+export type IntegrationHealthResponseCapabilityMode = 'live' | 'sandbox' | 'assisted' | 'disabled';
+/**
+ * Environnement de la connexion.
+ */
+export type IntegrationHealthResponseConnectionEnvironment = 'sandbox' | 'production';
+/**
+ * État courant du disjoncteur.
+ */
+export type IntegrationHealthResponseState = 'closed' | 'open' | 'half_open';
+/**
+ * Type de repli configuré, ou null pour une capacité concrète.
+ */
+export type IntegrationRouteResponseFallbackKind = 'manual' | 'queue';
+/**
+ * Portée de routage enregistrée pour cette route.
+ */
+export type IntegrationRouteResponseRouteScope = 'platform' | 'organization' | 'country';
+/**
+ * Périodicité de facturation du plan.
+ */
+export type IntegrationSubscriptionResponseBillingInterval =
+  'one_time' | 'monthly' | 'annual' | 'usage';
+/**
+ * État courant du cycle de vie de la souscription.
+ */
+export type IntegrationSubscriptionResponseStatus =
+  'pending' | 'trialing' | 'active' | 'suspended' | 'cancelled' | 'expired';
 /**
  * Nature de l'invitation. Détermine ce qui est créé à l'acceptation : `staff` → membership + grant, `customer`/`supplier` → business_party.
  */
@@ -3960,6 +4621,22 @@ export type MyOrganizationDetailsDtoVerificationStatus =
  * Nature de l'appartenance. Détermine vers quelle interface router : `staff` → `/o/<orgId>/dashboard`, `customer`/`supplier` → `/portal/<slug>`.
  */
 export type MyOrganizationItemDtoKind = 'staff' | 'customer' | 'supplier';
+/**
+ * Nature juridique de l'organisation, indépendante du type d'adhésion `kind` et des rôles d'accès. `individual` désigne une personne physique; `legal_entity` une personne morale.
+ */
+export type MyOrganizationItemDtoOrganizationKind = 'individual' | 'legal_entity';
+/**
+ * État interne résultant du traitement idempotent.
+ */
+export type NotchPaySubscriptionWebhookResponseStatus =
+  | 'created'
+  | 'pending'
+  | 'succeeded'
+  | 'failed'
+  | 'expired'
+  | 'cancelled'
+  | 'refund_required'
+  | 'refunded';
 /**
  * Nom canonique du provider lié.
  */
@@ -4028,6 +4705,10 @@ export type PasswordResetRequestResponseNextStep = 'verify_contact' | 'reset_pas
  * Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.
  */
 export type PermissionResponseScopeKind = 'organization' | 'platform';
+/**
+ * Périodicité de facturation.
+ */
+export type PlanResponseBillingInterval = 'one_time' | 'monthly' | 'annual' | 'usage';
 /**
  * Statut du grant (terminal = `revoked`).
  */
@@ -4118,6 +4799,29 @@ export type ProductTypeResponseScope =
   | 'digital'
   | 'other';
 /**
+ * Niveau de disponibilité API établi par les éléments de preuve.
+ */
+export type ProviderResponseApiAvailability =
+  | 'public_documented'
+  | 'access_on_request'
+  | 'vendor_advertised'
+  | 'reported_unconfirmed'
+  | 'portal_only'
+  | 'unknown';
+/**
+ * Famille fonctionnelle du fournisseur.
+ */
+export type ProviderResponseKind =
+  | 'tax_administration'
+  | 'taxpayer_identity'
+  | 'payment'
+  | 'sms'
+  | 'email'
+  | 'push'
+  | 'accounting_import'
+  | 'ussd'
+  | 'reference';
+/**
  * Nature : `product` (bien physique) ou `service`.
  */
 export type PublicCatalogItemDetailsKind = 'product' | 'service';
@@ -4152,11 +4856,21 @@ export type RequestContactChangeResponseChannel = 'email' | 'phone';
  * Portée : `organization` (rôle org-scoped) ou `platform` (rôle plateforme). Immuable après création.
  */
 export type RoleResponseScopeKind = 'organization' | 'platform';
+export type RuleCalculatorResponseCode =
+  | 'progressive_standard'
+  | 'progressive_with_fixed'
+  | 'social_contribution'
+  | 'corporate_tax'
+  | 'vat_standard'
+  | 'percentage_with_regime'
+  | 'simple_percentage';
 export type RuleSetResponseStatus = 'draft' | 'in_validation' | 'validated' | 'retired';
 /**
  * Type d’administration. `tax` = impôts, `customs` = douanes, `social_security` = sécurité sociale, `treasury` = trésor, `other` = autre.
  */
 export type TaxAuthorityResponseKind = 'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+export type TaxCalculatorCatalogResponseKind =
+  'progressive' | 'percentage' | 'composite' | 'threshold' | 'special';
 /**
  * Nature administrative normalisée.
  */
@@ -4171,6 +4885,14 @@ export type TaxObligationTypeResponseFrequency = 'monthly' | 'quarterly' | 'annu
  */
 export type TaxRegimeResponseAuthorityKind =
   'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
+export type TaxRuleCalculatorRequestCode =
+  | 'progressive_standard'
+  | 'progressive_with_fixed'
+  | 'social_contribution'
+  | 'corporate_tax'
+  | 'vat_standard'
+  | 'percentage_with_regime'
+  | 'simple_percentage';
 /**
  * Valeur d'arrondi des coins.
  */
@@ -4184,6 +4906,27 @@ export type ThemeRequestFontFamily = 'inter' | 'manrope' | 'geist' | 'system-ui'
  */
 export type UpdateAccountingCategoryRequestLedgerKind =
   'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
+/**
+ * Nouveau mode d’exploitation; `live` exige une connexion production confirmée.
+ */
+export type UpdateCapabilityRequestMode = 'live' | 'sandbox' | 'assisted' | 'disabled';
+/**
+ * Environnement cible de la connexion.
+ */
+export type UpdateConnectionRequestEnvironment = 'sandbox' | 'production';
+/**
+ * Domaine d’intégration de la connexion.
+ */
+export type UpdateConnectionRequestKind =
+  | 'tax_administration'
+  | 'taxpayer_identity'
+  | 'payment'
+  | 'sms'
+  | 'email'
+  | 'push'
+  | 'accounting_import'
+  | 'ussd'
+  | 'reference';
 export type UpdateIdentifierSchemeRequestKind =
   'tax_id' | 'company_registry' | 'national_id' | 'social_security' | 'other';
 export type UpdateJournalRequestKind =
@@ -4196,6 +4939,18 @@ export type UpdateMembershipStatusRequestStatus = 'active' | 'suspended' | 'revo
  * État du rattachement. `deregistered` conserve les identifiants et régimes historiques.
  */
 export type UpdateOrganizationAuthorityRequestStatus = 'active' | 'suspended' | 'deregistered';
+/**
+ * Type de repli de remplacement, ou null.
+ */
+export type UpdateOrganizationIntegrationRouteRequestFallbackKind = 'manual' | 'queue';
+/**
+ * Nouvelle périodicité de facturation.
+ */
+export type UpdatePlanRequestBillingInterval = 'one_time' | 'monthly' | 'annual' | 'usage';
+/**
+ * Type de repli de remplacement, ou null.
+ */
+export type UpdatePlatformIntegrationRouteRequestFallbackKind = 'manual' | 'queue';
 export type UpdatePlatformLedgerAccountRequestKind =
   'asset' | 'liability' | 'equity' | 'income' | 'expense' | 'other';
 /**
@@ -4211,6 +4966,29 @@ export type UpdateProductTypeBodyDtoScope =
   | 'service'
   | 'digital'
   | 'other';
+/**
+ * Nouvel état de disponibilité de l’API.
+ */
+export type UpdateProviderRequestApiAvailability =
+  | 'public_documented'
+  | 'access_on_request'
+  | 'vendor_advertised'
+  | 'reported_unconfirmed'
+  | 'portal_only'
+  | 'unknown';
+/**
+ * Nouvelle famille fonctionnelle du fournisseur.
+ */
+export type UpdateProviderRequestKind =
+  | 'tax_administration'
+  | 'taxpayer_identity'
+  | 'payment'
+  | 'sms'
+  | 'email'
+  | 'push'
+  | 'accounting_import'
+  | 'ussd'
+  | 'reference';
 export type UpdateTaxAuthorityRequestKind =
   'tax' | 'customs' | 'social_security' | 'treasury' | 'other';
 /**
@@ -5135,6 +5913,269 @@ export type AccountTransactionsControllerSuggestMatchesResponse =
   O['AccountTransactionsController_suggestMatches']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// AdvanceApplicationsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/invoicing/advance-applications/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invoicing/advance-applications/{id}.
+ *
+ * Détail
+ */
+export type AdvanceApplicationsControllerGetPathParams = NonNullable<
+  O['AdvanceApplicationsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/invoicing/advance-applications
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invoicing/advance-applications.
+ *
+ * Liste
+ */
+export type AdvanceApplicationsControllerListQuery = NonNullable<
+  O['AdvanceApplicationsController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// AppPartnerActivityController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/me/app-partner/activity
+
+// ─────────────────────────────────────────────────────────────
+// AppPartnerAppsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/me/app-partner/apps
+
+// GET /v1/me/app-partner/apps/{id}
+/**
+ * Paramètres de chemin de GET /v1/me/app-partner/apps/{id}.
+ *
+ * Consulter une application éditeur et ses versions
+ */
+export type AppPartnerAppsControllerGetPathParams = NonNullable<
+  O['AppPartnerAppsController_get']['parameters']['path']
+>;
+
+// GET /v1/me/app-partner/apps
+/**
+ * Paramètres de requête de GET /v1/me/app-partner/apps.
+ *
+ * Lister les applications appartenant au partenaire éditeur connecté
+ */
+export type AppPartnerAppsControllerListQuery = NonNullable<
+  O['AppPartnerAppsController_list']['parameters']['query']
+>;
+
+// POST /v1/me/app-partner/apps/{id}/submit-review
+/**
+ * Paramètres de chemin de POST /v1/me/app-partner/apps/{id}/submit-review.
+ *
+ * Soumettre une fiche SaaS complète à la revue de la plateforme
+ */
+export type AppPartnerAppsControllerSubmitForReviewPathParams = NonNullable<
+  O['AppPartnerAppsController_submitForReview']['parameters']['path']
+>;
+
+// PATCH /v1/me/app-partner/apps/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/me/app-partner/apps/{id}.
+ *
+ * Modifier une fiche SaaS brouillon appartenant à l’éditeur courant
+ */
+export type AppPartnerAppsControllerUpdatePathParams = NonNullable<
+  O['AppPartnerAppsController_update']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// AppPartnerIntegrationsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/me/app-partner/integrations
+
+// ─────────────────────────────────────────────────────────────
+// AppPartnerProfileController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/me/app-partner
+
+// PATCH /v1/me/app-partner
+
+// ─────────────────────────────────────────────────────────────
+// AppPartnersController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/app-partners/{id}/activate
+/**
+ * Paramètres de chemin de POST /v1/platform/app-partners/{id}/activate.
+ *
+ * Associe le compte vérifié du contact et active le partenaire
+ */
+export type AppPartnersControllerActivatePathParams = NonNullable<
+  O['AppPartnersController_activate']['parameters']['path']
+>;
+
+// POST /v1/platform/app-partners
+
+// DELETE /v1/platform/app-partners/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/app-partners/{id}.
+ *
+ * Supprime un profil partenaire en attente et son compte d’invitation non revendiqué
+ */
+export type AppPartnersControllerDeletePendingPathParams = NonNullable<
+  O['AppPartnersController_deletePending']['parameters']['path']
+>;
+
+// GET /v1/platform/app-partners/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/app-partners/{id}.
+ *
+ * Consulter la fiche détaillée d’un partenaire éditeur
+ */
+export type AppPartnersControllerGetPathParams = NonNullable<
+  O['AppPartnersController_get']['parameters']['path']
+>;
+
+// GET /v1/platform/app-partners/{id}/invitation-delivery
+/**
+ * Paramètres de chemin de GET /v1/platform/app-partners/{id}/invitation-delivery.
+ *
+ * Consulter le statut sans contenu sensible du dernier email d’invitation
+ */
+export type AppPartnersControllerInvitationDeliveryPathParams = NonNullable<
+  O['AppPartnersController_invitationDelivery']['parameters']['path']
+>;
+
+// POST /v1/platform/app-partners/{id}/invite
+/**
+ * Paramètres de chemin de POST /v1/platform/app-partners/{id}/invite.
+ *
+ * Lie le compte éditeur et envoie un lien sécurisé de vérification et de définition du mot de passe
+ */
+export type AppPartnersControllerInvitePathParams = NonNullable<
+  O['AppPartnersController_invite']['parameters']['path']
+>;
+
+// GET /v1/platform/app-partners
+/**
+ * Paramètres de requête de GET /v1/platform/app-partners.
+ *
+ * Liste les profils partenaires éditeurs SaaS
+ */
+export type AppPartnersControllerListQuery = NonNullable<
+  O['AppPartnersController_list']['parameters']['query']
+>;
+
+// GET /v1/platform/app-partners/{id}/apps
+/**
+ * Paramètres de chemin de GET /v1/platform/app-partners/{id}/apps.
+ *
+ * Lister les fiches et versions d’un partenaire éditeur
+ */
+export type AppPartnersControllerListAppsPathParams = NonNullable<
+  O['AppPartnersController_listApps']['parameters']['path']
+>;
+
+// POST /v1/platform/app-partners/{id}/apps/{appId}/review
+/**
+ * Paramètres de chemin de POST /v1/platform/app-partners/{id}/apps/{appId}/review.
+ *
+ * Approuver et publier une fiche en revue ou la renvoyer au brouillon
+ */
+export type AppPartnersControllerReviewAppPathParams = NonNullable<
+  O['AppPartnersController_reviewApp']['parameters']['path']
+>;
+
+// POST /v1/platform/app-partners/{id}/suspend
+/**
+ * Paramètres de chemin de POST /v1/platform/app-partners/{id}/suspend.
+ *
+ * Suspend un partenaire actif
+ */
+export type AppPartnersControllerSuspendPathParams = NonNullable<
+  O['AppPartnersController_suspend']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// AppPlatformAdminController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/platform/app-platform/app-credentials/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/app-platform/app-credentials/{id}.
+ *
+ * Consulter les métadonnées d’un identifiant sans relire son secret
+ */
+export type AppPlatformAdminControllerGetCredentialPathParams = NonNullable<
+  O['AppPlatformAdminController_getCredential']['parameters']['path']
+>;
+
+// GET /v1/platform/app-platform/app-listings/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/app-platform/app-listings/{id}.
+ *
+ * Consulter une fiche et ses versions et identifiants non secrets
+ */
+export type AppPlatformAdminControllerGetListingPathParams = NonNullable<
+  O['AppPlatformAdminController_getListing']['parameters']['path']
+>;
+
+// GET /v1/platform/app-platform/app-versions/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/app-platform/app-versions/{id}.
+ *
+ * Consulter les détails d’une version
+ */
+export type AppPlatformAdminControllerGetVersionPathParams = NonNullable<
+  O['AppPlatformAdminController_getVersion']['parameters']['path']
+>;
+
+// GET /v1/platform/app-platform/app-credentials
+/**
+ * Paramètres de requête de GET /v1/platform/app-platform/app-credentials.
+ *
+ * Lister les identifiants OAuth sans leurs secrets
+ */
+export type AppPlatformAdminControllerListCredentialsQuery = NonNullable<
+  O['AppPlatformAdminController_listCredentials']['parameters']['query']
+>;
+
+// GET /v1/platform/app-platform/app-listings
+/**
+ * Paramètres de requête de GET /v1/platform/app-platform/app-listings.
+ *
+ * Lister les fiches d’applications de la plateforme
+ */
+export type AppPlatformAdminControllerListListingsQuery = NonNullable<
+  O['AppPlatformAdminController_listListings']['parameters']['query']
+>;
+
+// GET /v1/platform/app-platform/app-versions
+/**
+ * Paramètres de requête de GET /v1/platform/app-platform/app-versions.
+ *
+ * Lister les versions enregistrées des applications
+ */
+export type AppPlatformAdminControllerListVersionsQuery = NonNullable<
+  O['AppPlatformAdminController_listVersions']['parameters']['query']
+>;
+
+// POST /v1/platform/app-platform/app-listings/{id}/review
+/**
+ * Paramètres de chemin de POST /v1/platform/app-platform/app-listings/{id}/review.
+ *
+ * Approuver et publier une fiche en revue ou la renvoyer au brouillon
+ */
+export type AppPlatformAdminControllerReviewPathParams = NonNullable<
+  O['AppPlatformAdminController_review']['parameters']['path']
+>;
+
+// POST /v1/platform/app-platform/app-listings/{id}/suspend
+/**
+ * Paramètres de chemin de POST /v1/platform/app-platform/app-listings/{id}/suspend.
+ *
+ * Suspendre une fiche publique actuellement publiée
+ */
+export type AppPlatformAdminControllerSuspendPathParams = NonNullable<
+  O['AppPlatformAdminController_suspend']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
 // AttributesController
 // ─────────────────────────────────────────────────────────────
 // DELETE /v1/marketplace/catalog-items/{itemId}/attributes/{definitionId}
@@ -5785,6 +6826,268 @@ export type BusinessPartiesControllerUpdateResponse =
   O['BusinessPartiesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// CapabilitiesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities
+/**
+ * Paramètres de chemin de POST /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities.
+ *
+ * Créer une capacité pour une connexion
+ *
+ * Configure une capacité de catalogue pour la connexion. Le mode, l’environnement et la confirmation de connexion sont validés avant insertion et par le trigger SQL.
+ */
+export type CapabilitiesControllerCreatePathParams = NonNullable<
+  O['CapabilitiesController_create']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities.
+ *
+ * Créer une capacité pour une connexion
+ *
+ * Configure une capacité de catalogue pour la connexion. Le mode, l’environnement et la confirmation de connexion sont validés avant insertion et par le trigger SQL.
+ */
+export type CapabilitiesControllerCreateHeader = NonNullable<
+  O['CapabilitiesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities.
+ *
+ * Créer une capacité pour une connexion
+ *
+ * Configure une capacité de catalogue pour la connexion. Le mode, l’environnement et la confirmation de connexion sont validés avant insertion et par le trigger SQL.
+ *
+ * Type de capacité et paramètres d’exécution.
+ */
+export type CapabilitiesControllerCreateBody = NonNullable<
+  O['CapabilitiesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities.
+ *
+ * Créer une capacité pour une connexion
+ *
+ * Configure une capacité de catalogue pour la connexion. Le mode, l’environnement et la confirmation de connexion sont validés avant insertion et par le trigger SQL.
+ *
+ * Capacité créée.
+ */
+export type CapabilitiesControllerCreateResponse =
+  O['CapabilitiesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Supprimer une capacité inutilisée
+ *
+ * Refuse les capacités actives et les capacités référencées par une route; les contraintes FK demeurent la dernière protection.
+ */
+export type CapabilitiesControllerDeletePathParams = NonNullable<
+  O['CapabilitiesController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Supprimer une capacité inutilisée
+ *
+ * Refuse les capacités actives et les capacités référencées par une route; les contraintes FK demeurent la dernière protection.
+ */
+export type CapabilitiesControllerDeleteHeader = NonNullable<
+  O['CapabilitiesController_delete']['parameters']['header']
+>;
+
+// GET /v1/integrations/capabilities/{capabilityId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/capabilities/{capabilityId}.
+ *
+ * Consulter une capacité
+ *
+ * Retourne les paramètres de la capacité et les métadonnées non secrètes de sa connexion et de son fournisseur.
+ */
+export type CapabilitiesControllerFindByIdPathParams = NonNullable<
+  O['CapabilitiesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/capabilities/{capabilityId}.
+ *
+ * Consulter une capacité
+ *
+ * Retourne les paramètres de la capacité et les métadonnées non secrètes de sa connexion et de son fournisseur.
+ *
+ * Détail de la capacité.
+ */
+export type CapabilitiesControllerFindByIdResponse =
+  O['CapabilitiesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Consulter une capacité de connexion
+ *
+ * Retourne une capacité uniquement si elle appartient à la connexion et au fournisseur du chemin.
+ */
+export type CapabilitiesControllerFindForConnectionPathParams = NonNullable<
+  O['CapabilitiesController_findForConnection']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Consulter une capacité de connexion
+ *
+ * Retourne une capacité uniquement si elle appartient à la connexion et au fournisseur du chemin.
+ *
+ * Détail de la capacité imbriquée.
+ */
+export type CapabilitiesControllerFindForConnectionResponse =
+  O['CapabilitiesController_findForConnection']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/capabilities
+/**
+ * Paramètres de requête de GET /v1/integrations/capabilities.
+ *
+ * Lister les capacités d’intégration
+ *
+ * Recherche les capacités par connexion, fournisseur, type, mode ou état. La pagination keyset utilise un curseur UUID opaque, car la table ne possède pas de date de création.
+ */
+export type CapabilitiesControllerListQuery = NonNullable<
+  O['CapabilitiesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/capabilities.
+ *
+ * Lister les capacités d’intégration
+ *
+ * Recherche les capacités par connexion, fournisseur, type, mode ou état. La pagination keyset utilise un curseur UUID opaque, car la table ne possède pas de date de création.
+ *
+ * Page de capacités.
+ */
+export type CapabilitiesControllerListResponse =
+  O['CapabilitiesController_list']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities
+/**
+ * Paramètres de requête de GET /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities.
+ *
+ * Lister les capacités d’une connexion
+ *
+ * Retourne les capacités de la connexion seulement si elle appartient au fournisseur du chemin.
+ */
+export type CapabilitiesControllerListForConnectionQuery = NonNullable<
+  O['CapabilitiesController_listForConnection']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities.
+ *
+ * Lister les capacités d’une connexion
+ *
+ * Retourne les capacités de la connexion seulement si elle appartient au fournisseur du chemin.
+ */
+export type CapabilitiesControllerListForConnectionPathParams = NonNullable<
+  O['CapabilitiesController_listForConnection']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities.
+ *
+ * Lister les capacités d’une connexion
+ *
+ * Retourne les capacités de la connexion seulement si elle appartient au fournisseur du chemin.
+ *
+ * Page des capacités de la connexion.
+ */
+export type CapabilitiesControllerListForConnectionResponse =
+  O['CapabilitiesController_listForConnection']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}
+/**
+ * Paramètres de chemin de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Modifier une capacité de connexion
+ *
+ * Met à jour les paramètres d’exécution; le code de capacité est immuable afin de conserver la cohérence des routes qui y font référence.
+ */
+export type CapabilitiesControllerUpdatePathParams = NonNullable<
+  O['CapabilitiesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Modifier une capacité de connexion
+ *
+ * Met à jour les paramètres d’exécution; le code de capacité est immuable afin de conserver la cohérence des routes qui y font référence.
+ */
+export type CapabilitiesControllerUpdateHeader = NonNullable<
+  O['CapabilitiesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Modifier une capacité de connexion
+ *
+ * Met à jour les paramètres d’exécution; le code de capacité est immuable afin de conserver la cohérence des routes qui y font référence.
+ *
+ * Un ou plusieurs paramètres modifiables.
+ */
+export type CapabilitiesControllerUpdateBody = NonNullable<
+  O['CapabilitiesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}.
+ *
+ * Modifier une capacité de connexion
+ *
+ * Met à jour les paramètres d’exécution; le code de capacité est immuable afin de conserver la cohérence des routes qui y font référence.
+ *
+ * Capacité mise à jour.
+ */
+export type CapabilitiesControllerUpdateResponse =
+  O['CapabilitiesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// CapabilityTypesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/integrations/capability-types/{code}
+/**
+ * Paramètres de chemin de GET /v1/integrations/capability-types/{code}.
+ *
+ * Consulter un type de capacité
+ *
+ * Retourne la définition du type identifié par son code, par exemple `payment.collect`.
+ */
+export type CapabilityTypesControllerFindByCodePathParams = NonNullable<
+  O['CapabilityTypesController_findByCode']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/capability-types/{code}.
+ *
+ * Consulter un type de capacité
+ *
+ * Retourne la définition du type identifié par son code, par exemple `payment.collect`.
+ */
+export type CapabilityTypesControllerFindByCodeResponse =
+  O['CapabilityTypesController_findByCode']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/capability-types
+/**
+ * Paramètres de requête de GET /v1/integrations/capability-types.
+ *
+ * Lister les types de capacité
+ *
+ * Recherche le référentiel global, filtrable par catégorie et par texte. La pagination keyset suit `code ASC`; transmettre `nextCursor` comme `cursor` pour obtenir la page suivante.
+ */
+export type CapabilityTypesControllerListQuery = NonNullable<
+  O['CapabilityTypesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/capability-types.
+ *
+ * Lister les types de capacité
+ *
+ * Recherche le référentiel global, filtrable par catégorie et par texte. La pagination keyset suit `code ASC`; transmettre `nextCursor` comme `cursor` pour obtenir la page suivante.
+ */
+export type CapabilityTypesControllerListResponse =
+  O['CapabilityTypesController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
 // CatalogItemsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/marketplace/catalog-items
@@ -6236,6 +7539,245 @@ export type CategoriesControllerUpdateResponse =
   O['CategoriesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// ConnectionsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/integrations/providers/{providerId}/connections
+/**
+ * Paramètres de chemin de POST /v1/integrations/providers/{providerId}/connections.
+ *
+ * Créer une connexion pour un fournisseur
+ *
+ * Crée une connexion désactivée par défaut. Un secret fourni est stocké dans Vault avant la persistance; son plaintext et sa référence ne sont jamais renvoyés.
+ */
+export type ConnectionsControllerCreatePathParams = NonNullable<
+  O['ConnectionsController_create']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/integrations/providers/{providerId}/connections.
+ *
+ * Créer une connexion pour un fournisseur
+ *
+ * Crée une connexion désactivée par défaut. Un secret fourni est stocké dans Vault avant la persistance; son plaintext et sa référence ne sont jamais renvoyés.
+ */
+export type ConnectionsControllerCreateHeader = NonNullable<
+  O['ConnectionsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/providers/{providerId}/connections.
+ *
+ * Créer une connexion pour un fournisseur
+ *
+ * Crée une connexion désactivée par défaut. Un secret fourni est stocké dans Vault avant la persistance; son plaintext et sa référence ne sont jamais renvoyés.
+ *
+ * Paramètres non secrets et credential facultatif.
+ */
+export type ConnectionsControllerCreateBody = NonNullable<
+  O['ConnectionsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/providers/{providerId}/connections.
+ *
+ * Créer une connexion pour un fournisseur
+ *
+ * Crée une connexion désactivée par défaut. Un secret fourni est stocké dans Vault avant la persistance; son plaintext et sa référence ne sont jamais renvoyés.
+ *
+ * Connexion créée.
+ */
+export type ConnectionsControllerCreateResponse =
+  O['ConnectionsController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Supprimer une connexion inutilisée
+ *
+ * La connexion doit être désactivée et sans secret; les clés étrangères préservent les ressources dépendantes.
+ */
+export type ConnectionsControllerDeletePathParams = NonNullable<
+  O['ConnectionsController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Supprimer une connexion inutilisée
+ *
+ * La connexion doit être désactivée et sans secret; les clés étrangères préservent les ressources dépendantes.
+ */
+export type ConnectionsControllerDeleteHeader = NonNullable<
+  O['ConnectionsController_delete']['parameters']['header']
+>;
+
+// GET /v1/integrations/connections/{connectionId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/connections/{connectionId}.
+ *
+ * Consulter une connexion
+ *
+ * Retourne les paramètres non sensibles d’une connexion et un indicateur de présence du secret, jamais le secret ou sa référence Vault.
+ */
+export type ConnectionsControllerFindByIdPathParams = NonNullable<
+  O['ConnectionsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/connections/{connectionId}.
+ *
+ * Consulter une connexion
+ *
+ * Retourne les paramètres non sensibles d’une connexion et un indicateur de présence du secret, jamais le secret ou sa référence Vault.
+ *
+ * Détail de la connexion.
+ */
+export type ConnectionsControllerFindByIdResponse =
+  O['ConnectionsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/providers/{providerId}/connections/{connectionId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Consulter une connexion d’un fournisseur
+ *
+ * Retourne une connexion seulement si elle appartient au fournisseur du chemin; les références Vault restent privées.
+ */
+export type ConnectionsControllerFindForProviderPathParams = NonNullable<
+  O['ConnectionsController_findForProvider']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Consulter une connexion d’un fournisseur
+ *
+ * Retourne une connexion seulement si elle appartient au fournisseur du chemin; les références Vault restent privées.
+ *
+ * Détail de la connexion du fournisseur.
+ */
+export type ConnectionsControllerFindForProviderResponse =
+  O['ConnectionsController_findForProvider']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/connections
+/**
+ * Paramètres de requête de GET /v1/integrations/connections.
+ *
+ * Lister les connexions d’intégration
+ *
+ * Recherche les connexions globales par fournisseur, code ou libellé, avec filtres et pagination keyset. Aucun secret ni identifiant Vault n’est exposé.
+ */
+export type ConnectionsControllerListQuery = NonNullable<
+  O['ConnectionsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/connections.
+ *
+ * Lister les connexions d’intégration
+ *
+ * Recherche les connexions globales par fournisseur, code ou libellé, avec filtres et pagination keyset. Aucun secret ni identifiant Vault n’est exposé.
+ *
+ * Page de connexions.
+ */
+export type ConnectionsControllerListResponse =
+  O['ConnectionsController_list']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/providers/{providerId}/connections
+/**
+ * Paramètres de requête de GET /v1/integrations/providers/{providerId}/connections.
+ *
+ * Lister les connexions d’un fournisseur
+ *
+ * Retourne uniquement les connexions du fournisseur parent, avec les mêmes filtres et curseurs que l’index transversal.
+ */
+export type ConnectionsControllerListForProviderQuery = NonNullable<
+  O['ConnectionsController_listForProvider']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/integrations/providers/{providerId}/connections.
+ *
+ * Lister les connexions d’un fournisseur
+ *
+ * Retourne uniquement les connexions du fournisseur parent, avec les mêmes filtres et curseurs que l’index transversal.
+ */
+export type ConnectionsControllerListForProviderPathParams = NonNullable<
+  O['ConnectionsController_listForProvider']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers/{providerId}/connections.
+ *
+ * Lister les connexions d’un fournisseur
+ *
+ * Retourne uniquement les connexions du fournisseur parent, avec les mêmes filtres et curseurs que l’index transversal.
+ *
+ * Page des connexions du fournisseur.
+ */
+export type ConnectionsControllerListForProviderResponse =
+  O['ConnectionsController_listForProvider']['responses']['200']['content']['application/json'];
+
+// DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}/secret
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}/secret.
+ *
+ * Révoquer le credential d’une connexion désactivée
+ *
+ * Supprime le secret de Vault et efface sa référence après désactivation; la valeur en clair n’est jamais retournée.
+ */
+export type ConnectionsControllerRemoveSecretPathParams = NonNullable<
+  O['ConnectionsController_removeSecret']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/providers/{providerId}/connections/{connectionId}/secret.
+ *
+ * Révoquer le credential d’une connexion désactivée
+ *
+ * Supprime le secret de Vault et efface sa référence après désactivation; la valeur en clair n’est jamais retournée.
+ */
+export type ConnectionsControllerRemoveSecretHeader = NonNullable<
+  O['ConnectionsController_removeSecret']['parameters']['header']
+>;
+
+// PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}
+/**
+ * Paramètres de chemin de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Modifier une connexion
+ *
+ * Applique un patch partiel. Un nouveau secret fait tourner le credential; l’omission conserve le secret actuel. La suppression passe par la route dédiée.
+ */
+export type ConnectionsControllerUpdatePathParams = NonNullable<
+  O['ConnectionsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Modifier une connexion
+ *
+ * Applique un patch partiel. Un nouveau secret fait tourner le credential; l’omission conserve le secret actuel. La suppression passe par la route dédiée.
+ */
+export type ConnectionsControllerUpdateHeader = NonNullable<
+  O['ConnectionsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Modifier une connexion
+ *
+ * Applique un patch partiel. Un nouveau secret fait tourner le credential; l’omission conserve le secret actuel. La suppression passe par la route dédiée.
+ *
+ * Un ou plusieurs champs mutables de la connexion.
+ */
+export type ConnectionsControllerUpdateBody = NonNullable<
+  O['ConnectionsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/integrations/providers/{providerId}/connections/{connectionId}.
+ *
+ * Modifier une connexion
+ *
+ * Applique un patch partiel. Un nouveau secret fait tourner le credential; l’omission conserve le secret actuel. La suppression passe par la route dédiée.
+ *
+ * Connexion mise à jour.
+ */
+export type ConnectionsControllerUpdateResponse =
+  O['ConnectionsController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
 // CountriesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/countries
@@ -6371,6 +7913,29 @@ export type CountriesControllerUpdateResponse =
   O['CountriesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// CreditNoteApplicationsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/invoicing/credit-note-applications/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invoicing/credit-note-applications/{id}.
+ *
+ * Détail
+ */
+export type CreditNoteApplicationsControllerGetPathParams = NonNullable<
+  O['CreditNoteApplicationsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/invoicing/credit-note-applications
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invoicing/credit-note-applications.
+ *
+ * Liste
+ */
+export type CreditNoteApplicationsControllerListQuery = NonNullable<
+  O['CreditNoteApplicationsController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
 // CurrenciesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/currencies
@@ -6491,6 +8056,183 @@ export type CurrenciesControllerUpdateBody = NonNullable<
  */
 export type CurrenciesControllerUpdateResponse =
   O['CurrenciesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// CustomerAdvancesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/invoicing/customer-advances/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invoicing/customer-advances/{id}.
+ *
+ * Détail
+ */
+export type CustomerAdvancesControllerGetPathParams = NonNullable<
+  O['CustomerAdvancesController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/invoicing/customer-advances
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invoicing/customer-advances.
+ *
+ * Liste
+ */
+export type CustomerAdvancesControllerListQuery = NonNullable<
+  O['CustomerAdvancesController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// DeclarationCasesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/amend
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/amend.
+ *
+ * Crée un brouillon rectificatif pour une déclaration déposée
+ */
+export type DeclarationCasesControllerAmendPathParams = NonNullable<
+  O['DeclarationCasesController_amend']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/approve
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/approve.
+ */
+export type DeclarationCasesControllerApprovePathParams = NonNullable<
+  O['DeclarationCasesController_approve']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/confirm
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/confirm.
+ *
+ * Enregistre une confirmation manuelle avec preuve jointe
+ */
+export type DeclarationCasesControllerConfirmPathParams = NonNullable<
+  O['DeclarationCasesController_confirm']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/declaration-cases
+
+// GET /v1/organizations/{organizationId}/declaration-cases/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/declaration-cases/{id}.
+ *
+ * Retourne un dossier de déclaration
+ */
+export type DeclarationCasesControllerGetPathParams = NonNullable<
+  O['DeclarationCasesController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/declaration-cases
+
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/prepare
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/prepare.
+ */
+export type DeclarationCasesControllerPreparePathParams = NonNullable<
+  O['DeclarationCasesController_prepare']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/record-submission
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/record-submission.
+ */
+export type DeclarationCasesControllerRecordSubmissionPathParams = NonNullable<
+  O['DeclarationCasesController_recordSubmission']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/reject
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/reject.
+ */
+export type DeclarationCasesControllerRejectPathParams = NonNullable<
+  O['DeclarationCasesController_reject']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/request-review
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/request-review.
+ */
+export type DeclarationCasesControllerRequestReviewPathParams = NonNullable<
+  O['DeclarationCasesController_requestReview']['parameters']['path']
+>;
+
+// POST /v1/organizations/{organizationId}/declaration-cases/{id}/submit
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-cases/{id}/submit.
+ *
+ * Démarre le suivi d’un dépôt manuel
+ */
+export type DeclarationCasesControllerSubmitPathParams = NonNullable<
+  O['DeclarationCasesController_submit']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/organizations/{organizationId}/declaration-cases/{id}/submit.
+ *
+ * Démarre le suivi d’un dépôt manuel
+ */
+export type DeclarationCasesControllerSubmitHeader = NonNullable<
+  O['DeclarationCasesController_submit']['parameters']['header']
+>;
+
+// PATCH /v1/organizations/{organizationId}/declaration-cases/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/organizations/{organizationId}/declaration-cases/{id}.
+ *
+ * Modifie un brouillon de déclaration
+ */
+export type DeclarationCasesControllerUpdatePathParams = NonNullable<
+  O['DeclarationCasesController_update']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// DeclarationEventsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/declaration-events/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/declaration-events/{id}.
+ */
+export type DeclarationEventsControllerGetPathParams = NonNullable<
+  O['DeclarationEventsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/declaration-events
+
+// ─────────────────────────────────────────────────────────────
+// DeclarationReviewFlagsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/declaration-review-flags/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/declaration-review-flags/{id}.
+ */
+export type DeclarationReviewFlagsControllerGetPathParams = NonNullable<
+  O['DeclarationReviewFlagsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/declaration-review-flags
+
+// POST /v1/organizations/{organizationId}/declaration-review-flags/{id}/resolve
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/declaration-review-flags/{id}/resolve.
+ *
+ * Résout une alerte de revue par note ou déclaration rectificative
+ */
+export type DeclarationReviewFlagsControllerResolvePathParams = NonNullable<
+  O['DeclarationReviewFlagsController_resolve']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// DeclarationsPlatformController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/platform/organizations/{organizationId}/declarations
+/**
+ * Paramètres de chemin de GET /v1/platform/organizations/{organizationId}/declarations.
+ *
+ * Lecture plateforme des dossiers, événements et alertes de déclarations
+ */
+export type DeclarationsPlatformControllerReadOrganizationDeclarationsPathParams = NonNullable<
+  O['DeclarationsPlatformController_readOrganizationDeclarations']['parameters']['path']
+>;
 
 // ─────────────────────────────────────────────────────────────
 // DevicesController
@@ -6879,6 +8621,29 @@ export type EmailWebhookControllerHandlePathParams = NonNullable<
 >;
 
 // ─────────────────────────────────────────────────────────────
+// EmployeesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/payroll/employees/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/payroll/employees/{id}.
+ *
+ * Détail
+ */
+export type EmployeesControllerGetPathParams = NonNullable<
+  O['EmployeesController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/payroll/employees
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/payroll/employees.
+ *
+ * Liste
+ */
+export type EmployeesControllerListQuery = NonNullable<
+  O['EmployeesController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
 // ExchangeRatesController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/reference/exchange-rates/convert
@@ -6987,6 +8752,111 @@ export type ExchangeRatesControllerListAvailablePairsQuery = NonNullable<
  */
 export type ExchangeRatesControllerListAvailablePairsResponse =
   O['ExchangeRatesController_listAvailablePairs']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// ExchangesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/integrations/exchanges/{exchangeId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/exchanges/{exchangeId}.
+ *
+ * Consulter un échange
+ *
+ * Retourne les champs d’audit non sensibles; les métadonnées JSON et les données brutes échangées restent masquées.
+ */
+export type ExchangesControllerFindByIdPathParams = NonNullable<
+  O['ExchangesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/exchanges/{exchangeId}.
+ *
+ * Consulter un échange
+ *
+ * Retourne les champs d’audit non sensibles; les métadonnées JSON et les données brutes échangées restent masquées.
+ *
+ * Détail expurgé de l’échange.
+ */
+export type ExchangesControllerFindByIdResponse =
+  O['ExchangesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/connections/{connectionId}/exchanges/{exchangeId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/connections/{connectionId}/exchanges/{exchangeId}.
+ *
+ * Consulter un échange d’une connexion
+ *
+ * Retourne un échange uniquement s’il est rattaché à la connexion parent indiquée dans le chemin.
+ */
+export type ExchangesControllerFindForConnectionPathParams = NonNullable<
+  O['ExchangesController_findForConnection']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/connections/{connectionId}/exchanges/{exchangeId}.
+ *
+ * Consulter un échange d’une connexion
+ *
+ * Retourne un échange uniquement s’il est rattaché à la connexion parent indiquée dans le chemin.
+ *
+ * Détail expurgé de l’échange.
+ */
+export type ExchangesControllerFindForConnectionResponse =
+  O['ExchangesController_findForConnection']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/exchanges
+/**
+ * Paramètres de requête de GET /v1/integrations/exchanges.
+ *
+ * Lister les échanges d’intégration
+ *
+ * Retourne une page bornée des échanges, filtrable par connexion, direction, capacité, corrélation, statut et période. Les métadonnées brutes et les raisons de repli ne sont pas exposées.
+ */
+export type ExchangesControllerListQuery = NonNullable<
+  O['ExchangesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/exchanges.
+ *
+ * Lister les échanges d’intégration
+ *
+ * Retourne une page bornée des échanges, filtrable par connexion, direction, capacité, corrélation, statut et période. Les métadonnées brutes et les raisons de repli ne sont pas exposées.
+ *
+ * Page publique des échanges.
+ */
+export type ExchangesControllerListResponse =
+  O['ExchangesController_list']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/connections/{connectionId}/exchanges
+/**
+ * Paramètres de requête de GET /v1/integrations/connections/{connectionId}/exchanges.
+ *
+ * Lister les échanges d’une connexion
+ *
+ * Conserve la connexion parente dans l’URL et applique une pagination bornée au journal de cette seule connexion.
+ */
+export type ExchangesControllerListForConnectionQuery = NonNullable<
+  O['ExchangesController_listForConnection']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/integrations/connections/{connectionId}/exchanges.
+ *
+ * Lister les échanges d’une connexion
+ *
+ * Conserve la connexion parente dans l’URL et applique une pagination bornée au journal de cette seule connexion.
+ */
+export type ExchangesControllerListForConnectionPathParams = NonNullable<
+  O['ExchangesController_listForConnection']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/connections/{connectionId}/exchanges.
+ *
+ * Lister les échanges d’une connexion
+ *
+ * Conserve la connexion parente dans l’URL et applique une pagination bornée au journal de cette seule connexion.
+ *
+ * Page des échanges de la connexion.
+ */
+export type ExchangesControllerListForConnectionResponse =
+  O['ExchangesController_listForConnection']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // FinancialAccountsController
@@ -7677,6 +9547,160 @@ export type ImportRowsControllerListResponse =
   O['ImportRowsController_list']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// InboundEventsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/integrations/inbound-events/{eventId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/inbound-events/{eventId}.
+ *
+ * Consulter un événement entrant
+ *
+ * Retourne les métadonnées d’audit nécessaires à l’administration sans exposer le payload ni le texte libre d’erreur.
+ */
+export type InboundEventsControllerFindByIdPathParams = NonNullable<
+  O['InboundEventsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/inbound-events/{eventId}.
+ *
+ * Consulter un événement entrant
+ *
+ * Retourne les métadonnées d’audit nécessaires à l’administration sans exposer le payload ni le texte libre d’erreur.
+ *
+ * Détail minimisé de l’événement.
+ */
+export type InboundEventsControllerFindByIdResponse =
+  O['InboundEventsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/connections/{connectionId}/inbound-events/{eventId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/connections/{connectionId}/inbound-events/{eventId}.
+ *
+ * Consulter un événement entrant d’une connexion
+ *
+ * Vérifie que l’événement appartient à la connexion indiquée dans le chemin avant de retourner sa projection minimisée.
+ */
+export type InboundEventsControllerFindForConnectionPathParams = NonNullable<
+  O['InboundEventsController_findForConnection']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/connections/{connectionId}/inbound-events/{eventId}.
+ *
+ * Consulter un événement entrant d’une connexion
+ *
+ * Vérifie que l’événement appartient à la connexion indiquée dans le chemin avant de retourner sa projection minimisée.
+ *
+ * Détail minimisé de l’événement.
+ */
+export type InboundEventsControllerFindForConnectionResponse =
+  O['InboundEventsController_findForConnection']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/inbound-events
+/**
+ * Paramètres de requête de GET /v1/integrations/inbound-events.
+ *
+ * Lister les événements entrants
+ *
+ * Retourne une page bornée filtrable par connexion, type, état de signature, résultat de traitement et période. Le payload et le texte des erreurs restent masqués.
+ */
+export type InboundEventsControllerListQuery = NonNullable<
+  O['InboundEventsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/inbound-events.
+ *
+ * Lister les événements entrants
+ *
+ * Retourne une page bornée filtrable par connexion, type, état de signature, résultat de traitement et période. Le payload et le texte des erreurs restent masqués.
+ *
+ * Page publique des événements entrants.
+ */
+export type InboundEventsControllerListResponse =
+  O['InboundEventsController_list']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/connections/{connectionId}/inbound-events
+/**
+ * Paramètres de requête de GET /v1/integrations/connections/{connectionId}/inbound-events.
+ *
+ * Lister les événements entrants d’une connexion
+ *
+ * Limite le journal à la connexion parent tout en conservant les filtres et la pagination bornée.
+ */
+export type InboundEventsControllerListForConnectionQuery = NonNullable<
+  O['InboundEventsController_listForConnection']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/integrations/connections/{connectionId}/inbound-events.
+ *
+ * Lister les événements entrants d’une connexion
+ *
+ * Limite le journal à la connexion parent tout en conservant les filtres et la pagination bornée.
+ */
+export type InboundEventsControllerListForConnectionPathParams = NonNullable<
+  O['InboundEventsController_listForConnection']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/connections/{connectionId}/inbound-events.
+ *
+ * Lister les événements entrants d’une connexion
+ *
+ * Limite le journal à la connexion parent tout en conservant les filtres et la pagination bornée.
+ *
+ * Page des événements de la connexion.
+ */
+export type InboundEventsControllerListForConnectionResponse =
+  O['InboundEventsController_listForConnection']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// IntegrationHealthController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/integrations/health/{capabilityId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/health/{capabilityId}.
+ *
+ * Consulter l’état de santé d’une capacité
+ *
+ * Retourne le dernier état de disjoncteur persisté pour la capacité indiquée. Aucun état n’est créé à la lecture.
+ */
+export type IntegrationHealthControllerFindByCapabilityIdPathParams = NonNullable<
+  O['IntegrationHealthController_findByCapabilityId']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/health/{capabilityId}.
+ *
+ * Consulter l’état de santé d’une capacité
+ *
+ * Retourne le dernier état de disjoncteur persisté pour la capacité indiquée. Aucun état n’est créé à la lecture.
+ *
+ * État de santé de la capacité.
+ */
+export type IntegrationHealthControllerFindByCapabilityIdResponse =
+  O['IntegrationHealthController_findByCapabilityId']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/health
+/**
+ * Paramètres de requête de GET /v1/integrations/health.
+ *
+ * Lister les états de santé des intégrations
+ *
+ * Retourne les résultats de santé déjà persistés, avec filtres exacts et pagination keyset par UUID de capacité. Une capacité sans résultat persisté n’est pas synthétisée en état fermé.
+ */
+export type IntegrationHealthControllerListQuery = NonNullable<
+  O['IntegrationHealthController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/health.
+ *
+ * Lister les états de santé des intégrations
+ *
+ * Retourne les résultats de santé déjà persistés, avec filtres exacts et pagination keyset par UUID de capacité. Une capacité sans résultat persisté n’est pas synthétisée en état fermé.
+ *
+ * Page des états du disjoncteur.
+ */
+export type IntegrationHealthControllerListResponse =
+  O['IntegrationHealthController_list']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
 // InternalDocumentsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/documents/{documentId}/scan-result
@@ -7891,6 +9915,98 @@ export type InvitationsPublicControllerPreviewPathParams = NonNullable<
  */
 export type InvitationsPublicControllerPreviewResponse =
   O['InvitationsPublicController_preview']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// InvoiceDeliveriesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/invoicing/invoice-deliveries/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invoicing/invoice-deliveries/{id}.
+ *
+ * Détail
+ */
+export type InvoiceDeliveriesControllerGetPathParams = NonNullable<
+  O['InvoiceDeliveriesController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/invoicing/invoice-deliveries
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invoicing/invoice-deliveries.
+ *
+ * Liste
+ */
+export type InvoiceDeliveriesControllerListQuery = NonNullable<
+  O['InvoiceDeliveriesController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// InvoiceLinesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/invoicing/invoice-lines/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invoicing/invoice-lines/{id}.
+ *
+ * Détail
+ */
+export type InvoiceLinesControllerGetPathParams = NonNullable<
+  O['InvoiceLinesController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/invoicing/invoice-lines
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invoicing/invoice-lines.
+ *
+ * Liste
+ */
+export type InvoiceLinesControllerListQuery = NonNullable<
+  O['InvoiceLinesController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// InvoicePaymentsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/invoicing/invoice-payments/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invoicing/invoice-payments/{id}.
+ *
+ * Détail
+ */
+export type InvoicePaymentsControllerGetPathParams = NonNullable<
+  O['InvoicePaymentsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/invoicing/invoice-payments
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invoicing/invoice-payments.
+ *
+ * Liste
+ */
+export type InvoicePaymentsControllerListQuery = NonNullable<
+  O['InvoicePaymentsController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// InvoicesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/invoicing/invoices/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/invoicing/invoices/{id}.
+ *
+ * Détail
+ */
+export type InvoicesControllerGetPathParams = NonNullable<
+  O['InvoicesController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/invoicing/invoices
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/invoicing/invoices.
+ *
+ * Liste
+ */
+export type InvoicesControllerListQuery = NonNullable<
+  O['InvoicesController_list']['parameters']['query']
+>;
 
 // ─────────────────────────────────────────────────────────────
 // JournalEntriesController
@@ -8969,6 +11085,98 @@ export type MyOrganizationsControllerListResponse =
   O['MyOrganizationsController_list']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// NotchPaySubscriptionsWebhookController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/webhooks/payments/notchpay
+/**
+ * En-têtes de requête de POST /v1/webhooks/payments/notchpay.
+ *
+ * Recevoir un événement de paiement NotchPay
+ *
+ * Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
+ */
+export type NotchPaySubscriptionsWebhookControllerHandleHeader = NonNullable<
+  O['NotchPaySubscriptionsWebhookController_handle']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/webhooks/payments/notchpay.
+ *
+ * Recevoir un événement de paiement NotchPay
+ *
+ * Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
+ */
+export type NotchPaySubscriptionsWebhookControllerHandleBody = NonNullable<
+  O['NotchPaySubscriptionsWebhookController_handle']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 202 de POST /v1/webhooks/payments/notchpay.
+ *
+ * Recevoir un événement de paiement NotchPay
+ *
+ * Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
+ *
+ * Webhook authentifié et traité ou déjà dédupliqué.
+ */
+export type NotchPaySubscriptionsWebhookControllerHandleResponse =
+  O['NotchPaySubscriptionsWebhookController_handle']['responses']['202']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// NotificationPreferencesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/me/notification-preferences
+/**
+ * Paramètres de requête de GET /v1/me/notification-preferences.
+ *
+ * List notification preferences for the authenticated user
+ */
+export type NotificationPreferencesControllerListQuery = NonNullable<
+  O['NotificationPreferencesController_list']['parameters']['query']
+>;
+
+// PATCH /v1/me/notification-preferences/{eventType}/{channel}
+/**
+ * Paramètres de chemin de PATCH /v1/me/notification-preferences/{eventType}/{channel}.
+ *
+ * Set a notification channel preference for the authenticated user
+ */
+export type NotificationPreferencesControllerSetEnabledPathParams = NonNullable<
+  O['NotificationPreferencesController_setEnabled']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// NotificationsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/me/notifications/{id}
+/**
+ * Paramètres de chemin de GET /v1/me/notifications/{id}.
+ *
+ * Get one notification belonging to the authenticated user
+ */
+export type NotificationsControllerGetPathParams = NonNullable<
+  O['NotificationsController_get']['parameters']['path']
+>;
+
+// GET /v1/me/notifications
+/**
+ * Paramètres de requête de GET /v1/me/notifications.
+ *
+ * List notifications for the authenticated user
+ */
+export type NotificationsControllerListQuery = NonNullable<
+  O['NotificationsController_list']['parameters']['query']
+>;
+
+// PATCH /v1/me/notifications/{id}/read
+/**
+ * Paramètres de chemin de PATCH /v1/me/notifications/{id}/read.
+ *
+ * Mark one owned notification as read
+ */
+export type NotificationsControllerMarkReadPathParams = NonNullable<
+  O['NotificationsController_markRead']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
 // OAuthController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/auth/oauth/{provider}
@@ -9280,6 +11488,16 @@ export type OrganizationAuthoritiesControllerFindByIdResponse =
 
 // GET /v1/organizations/{organizationId}/authorities
 /**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/authorities.
+ *
+ * Lister les administrations d’une organisation
+ *
+ * Retourne les rattachements actifs et historiques, leurs centres, identifiants officiels et affectations de régime.
+ */
+export type OrganizationAuthoritiesControllerListQuery = NonNullable<
+  O['OrganizationAuthoritiesController_list']['parameters']['query']
+>;
+/**
  * Paramètres de chemin de GET /v1/organizations/{organizationId}/authorities.
  *
  * Lister les administrations d’une organisation
@@ -9500,6 +11718,153 @@ export type OrganizationIdentifiersControllerVerifyBody = NonNullable<
  */
 export type OrganizationIdentifiersControllerVerifyResponse =
   O['OrganizationIdentifiersController_verify']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// OrganizationIntegrationRoutesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/integrations/organization/routes
+/**
+ * En-têtes de requête de POST /v1/integrations/organization/routes.
+ *
+ * Créer une route pour l’organisation active
+ *
+ * Le serveur fixe `route_scope=organization` et l’organisation depuis le contexte authentifié; le client ne fournit ni l’un ni l’autre.
+ */
+export type OrganizationIntegrationRoutesControllerCreateHeader = NonNullable<
+  O['OrganizationIntegrationRoutesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/organization/routes.
+ *
+ * Créer une route pour l’organisation active
+ *
+ * Le serveur fixe `route_scope=organization` et l’organisation depuis le contexte authentifié; le client ne fournit ni l’un ni l’autre.
+ */
+export type OrganizationIntegrationRoutesControllerCreateBody = NonNullable<
+  O['OrganizationIntegrationRoutesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/organization/routes.
+ *
+ * Créer une route pour l’organisation active
+ *
+ * Le serveur fixe `route_scope=organization` et l’organisation depuis le contexte authentifié; le client ne fournit ni l’un ni l’autre.
+ *
+ * Route créée.
+ */
+export type OrganizationIntegrationRoutesControllerCreateResponse =
+  O['OrganizationIntegrationRoutesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/integrations/organization/routes/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/organization/routes/{id}.
+ *
+ * Supprimer une route de l’organisation active
+ *
+ * Supprime uniquement une route appartenant à l’organisation liée à la session, sans contourner les références étrangères.
+ */
+export type OrganizationIntegrationRoutesControllerDeletePathParams = NonNullable<
+  O['OrganizationIntegrationRoutesController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/organization/routes/{id}.
+ *
+ * Supprimer une route de l’organisation active
+ *
+ * Supprime uniquement une route appartenant à l’organisation liée à la session, sans contourner les références étrangères.
+ */
+export type OrganizationIntegrationRoutesControllerDeleteHeader = NonNullable<
+  O['OrganizationIntegrationRoutesController_delete']['parameters']['header']
+>;
+
+// GET /v1/integrations/organization/routes/{id}
+/**
+ * Paramètres de chemin de GET /v1/integrations/organization/routes/{id}.
+ *
+ * Consulter une route organisationnelle
+ *
+ * Retourne une route uniquement si elle appartient à l’organisation active; une route d’une autre organisation est introuvable.
+ */
+export type OrganizationIntegrationRoutesControllerFindByIdPathParams = NonNullable<
+  O['OrganizationIntegrationRoutesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/organization/routes/{id}.
+ *
+ * Consulter une route organisationnelle
+ *
+ * Retourne une route uniquement si elle appartient à l’organisation active; une route d’une autre organisation est introuvable.
+ *
+ * Détail de la route.
+ */
+export type OrganizationIntegrationRoutesControllerFindByIdResponse =
+  O['OrganizationIntegrationRoutesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/organization/routes
+/**
+ * Paramètres de requête de GET /v1/integrations/organization/routes.
+ *
+ * Lister les routes de l’organisation active
+ *
+ * La propriété est dérivée de la session authentifiée; aucun identifiant d’organisation n’est accepté dans le chemin ou les filtres.
+ */
+export type OrganizationIntegrationRoutesControllerListQuery = NonNullable<
+  O['OrganizationIntegrationRoutesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/organization/routes.
+ *
+ * Lister les routes de l’organisation active
+ *
+ * La propriété est dérivée de la session authentifiée; aucun identifiant d’organisation n’est accepté dans le chemin ou les filtres.
+ *
+ * Page de routes organisationnelles.
+ */
+export type OrganizationIntegrationRoutesControllerListResponse =
+  O['OrganizationIntegrationRoutesController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/integrations/organization/routes/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/integrations/organization/routes/{id}.
+ *
+ * Modifier une route de l’organisation active
+ *
+ * Applique un patch partiel non vide, sans autoriser de changement de propriété ni de portée.
+ */
+export type OrganizationIntegrationRoutesControllerUpdatePathParams = NonNullable<
+  O['OrganizationIntegrationRoutesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/integrations/organization/routes/{id}.
+ *
+ * Modifier une route de l’organisation active
+ *
+ * Applique un patch partiel non vide, sans autoriser de changement de propriété ni de portée.
+ */
+export type OrganizationIntegrationRoutesControllerUpdateHeader = NonNullable<
+  O['OrganizationIntegrationRoutesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/integrations/organization/routes/{id}.
+ *
+ * Modifier une route de l’organisation active
+ *
+ * Applique un patch partiel non vide, sans autoriser de changement de propriété ni de portée.
+ */
+export type OrganizationIntegrationRoutesControllerUpdateBody = NonNullable<
+  O['OrganizationIntegrationRoutesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/integrations/organization/routes/{id}.
+ *
+ * Modifier une route de l’organisation active
+ *
+ * Applique un patch partiel non vide, sans autoriser de changement de propriété ni de portée.
+ *
+ * Route modifiée.
+ */
+export type OrganizationIntegrationRoutesControllerUpdateResponse =
+  O['OrganizationIntegrationRoutesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // OrganizationMembershipsController
@@ -10230,6 +12595,162 @@ export type OrganizationVerificationsControllerListResponse =
   O['OrganizationVerificationsController_list']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// PaymentAttemptsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/payments/payment-attempts/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/payments/payment-attempts/{id}.
+ *
+ * Détail
+ */
+export type PaymentAttemptsControllerGetPathParams = NonNullable<
+  O['PaymentAttemptsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/payments/payment-attempts
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/payments/payment-attempts.
+ *
+ * Liste
+ */
+export type PaymentAttemptsControllerListQuery = NonNullable<
+  O['PaymentAttemptsController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// PaymentEventsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/payments/payment-events/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/payments/payment-events/{id}.
+ *
+ * Détail
+ */
+export type PaymentEventsControllerGetPathParams = NonNullable<
+  O['PaymentEventsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/payments/payment-events
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/payments/payment-events.
+ *
+ * Liste
+ */
+export type PaymentEventsControllerListQuery = NonNullable<
+  O['PaymentEventsController_list']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/payments/payment-events.
+ *
+ * Liste
+ */
+export type PaymentEventsControllerListPathParams = NonNullable<
+  O['PaymentEventsController_list']['parameters']['path']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// PaymentProvidersController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/platform/payments/payment-providers/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/payments/payment-providers/{id}.
+ *
+ * Détail
+ */
+export type PaymentProvidersControllerGetPathParams = NonNullable<
+  O['PaymentProvidersController_get']['parameters']['path']
+>;
+
+// GET /v1/platform/payments/payment-providers
+/**
+ * Paramètres de requête de GET /v1/platform/payments/payment-providers.
+ *
+ * Liste
+ */
+export type PaymentProvidersControllerListQuery = NonNullable<
+  O['PaymentProvidersController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// PaymentReceiptsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/payments/payment-receipts/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/payments/payment-receipts/{id}.
+ *
+ * Détail
+ */
+export type PaymentReceiptsControllerGetPathParams = NonNullable<
+  O['PaymentReceiptsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/payments/payment-receipts
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/payments/payment-receipts.
+ *
+ * Liste
+ */
+export type PaymentReceiptsControllerListQuery = NonNullable<
+  O['PaymentReceiptsController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// PayrollLinesController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/organizations/{organizationId}/payroll/payroll-lines/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/payroll/payroll-lines/{id}.
+ *
+ * Détail
+ */
+export type PayrollLinesControllerGetPathParams = NonNullable<
+  O['PayrollLinesController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/payroll/payroll-lines
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/payroll/payroll-lines.
+ *
+ * Liste
+ */
+export type PayrollLinesControllerListQuery = NonNullable<
+  O['PayrollLinesController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
+// PayrollRunsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/organizations/{organizationId}/payroll/payroll-runs/{id}/finalize
+/**
+ * Paramètres de chemin de POST /v1/organizations/{organizationId}/payroll/payroll-runs/{id}/finalize.
+ *
+ * Finalize a calculated payroll run
+ */
+export type PayrollRunsControllerFinalizePathParams = NonNullable<
+  O['PayrollRunsController_finalize']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/payroll/payroll-runs/{id}
+/**
+ * Paramètres de chemin de GET /v1/organizations/{organizationId}/payroll/payroll-runs/{id}.
+ *
+ * Détail
+ */
+export type PayrollRunsControllerGetPathParams = NonNullable<
+  O['PayrollRunsController_get']['parameters']['path']
+>;
+
+// GET /v1/organizations/{organizationId}/payroll/payroll-runs
+/**
+ * Paramètres de requête de GET /v1/organizations/{organizationId}/payroll/payroll-runs.
+ *
+ * Liste
+ */
+export type PayrollRunsControllerListQuery = NonNullable<
+  O['PayrollRunsController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
 // PermissionsController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/access/permissions/catalog
@@ -10350,6 +12871,200 @@ export type PermissionsControllerUpdateBody = NonNullable<
  */
 export type PermissionsControllerUpdateResponse =
   O['PermissionsController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlansController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/integrations/providers/{providerId}/plans
+/**
+ * Paramètres de chemin de POST /v1/integrations/providers/{providerId}/plans.
+ *
+ * Créer un plan de fournisseur
+ *
+ * Ajoute un plan au catalogue du fournisseur. Les codes sont uniques dans ce fournisseur et la devise doit exister dans le référentiel.
+ */
+export type PlansControllerCreatePathParams = NonNullable<
+  O['PlansController_create']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/integrations/providers/{providerId}/plans.
+ *
+ * Créer un plan de fournisseur
+ *
+ * Ajoute un plan au catalogue du fournisseur. Les codes sont uniques dans ce fournisseur et la devise doit exister dans le référentiel.
+ */
+export type PlansControllerCreateHeader = NonNullable<
+  O['PlansController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/providers/{providerId}/plans.
+ *
+ * Créer un plan de fournisseur
+ *
+ * Ajoute un plan au catalogue du fournisseur. Les codes sont uniques dans ce fournisseur et la devise doit exister dans le référentiel.
+ *
+ * Données tarifaires et capacités incluses.
+ */
+export type PlansControllerCreateBody = NonNullable<
+  O['PlansController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/providers/{providerId}/plans.
+ *
+ * Créer un plan de fournisseur
+ *
+ * Ajoute un plan au catalogue du fournisseur. Les codes sont uniques dans ce fournisseur et la devise doit exister dans le référentiel.
+ *
+ * Plan créé.
+ */
+export type PlansControllerCreateResponse =
+  O['PlansController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/integrations/providers/{providerId}/plans/{planId}
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Supprimer un plan inutilisé
+ *
+ * Supprime seulement la ligne du plan. Toute souscription qui la référence empêche l’opération et produit un conflit explicite sans supprimer d’enfant.
+ */
+export type PlansControllerDeletePathParams = NonNullable<
+  O['PlansController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Supprimer un plan inutilisé
+ *
+ * Supprime seulement la ligne du plan. Toute souscription qui la référence empêche l’opération et produit un conflit explicite sans supprimer d’enfant.
+ */
+export type PlansControllerDeleteHeader = NonNullable<
+  O['PlansController_delete']['parameters']['header']
+>;
+
+// GET /v1/integrations/providers/{providerId}/plans/{planId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Consulter un plan de fournisseur
+ *
+ * Retourne le détail d’un plan uniquement s’il appartient au fournisseur du chemin; les plans inactifs sont accessibles aux administrateurs.
+ */
+export type PlansControllerFindForProviderPathParams = NonNullable<
+  O['PlansController_findForProvider']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Consulter un plan de fournisseur
+ *
+ * Retourne le détail d’un plan uniquement s’il appartient au fournisseur du chemin; les plans inactifs sont accessibles aux administrateurs.
+ *
+ * Détail du plan.
+ */
+export type PlansControllerFindForProviderResponse =
+  O['PlansController_findForProvider']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/plans
+/**
+ * Paramètres de requête de GET /v1/integrations/plans.
+ *
+ * Lister les plans d’intégration
+ *
+ * Retourne les plans actifs et inactifs visibles par la plateforme, avec filtre facultatif par fournisseur et pagination keyset.
+ */
+export type PlansControllerListQuery = NonNullable<
+  O['PlansController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/plans.
+ *
+ * Lister les plans d’intégration
+ *
+ * Retourne les plans actifs et inactifs visibles par la plateforme, avec filtre facultatif par fournisseur et pagination keyset.
+ *
+ * Page des plans.
+ */
+export type PlansControllerListResponse =
+  O['PlansController_list']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/providers/{providerId}/plans
+/**
+ * Paramètres de requête de GET /v1/integrations/providers/{providerId}/plans.
+ *
+ * Lister les plans d’un fournisseur
+ *
+ * Retourne les plans du fournisseur indiqué, avec pagination keyset; le filtre du chemin prévaut sur tout autre filtre.
+ */
+export type PlansControllerListForProviderQuery = NonNullable<
+  O['PlansController_listForProvider']['parameters']['query']
+>;
+/**
+ * Paramètres de chemin de GET /v1/integrations/providers/{providerId}/plans.
+ *
+ * Lister les plans d’un fournisseur
+ *
+ * Retourne les plans du fournisseur indiqué, avec pagination keyset; le filtre du chemin prévaut sur tout autre filtre.
+ */
+export type PlansControllerListForProviderPathParams = NonNullable<
+  O['PlansController_listForProvider']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers/{providerId}/plans.
+ *
+ * Lister les plans d’un fournisseur
+ *
+ * Retourne les plans du fournisseur indiqué, avec pagination keyset; le filtre du chemin prévaut sur tout autre filtre.
+ *
+ * Page des plans du fournisseur.
+ */
+export type PlansControllerListForProviderResponse =
+  O['PlansController_listForProvider']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/integrations/providers/{providerId}/plans/{planId}
+/**
+ * Paramètres de chemin de PATCH /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Modifier un plan de fournisseur
+ *
+ * Applique un patch partiel non vide; le fournisseur parent, l’identifiant et l’horodatage de création restent gérés par le serveur.
+ */
+export type PlansControllerUpdatePathParams = NonNullable<
+  O['PlansController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Modifier un plan de fournisseur
+ *
+ * Applique un patch partiel non vide; le fournisseur parent, l’identifiant et l’horodatage de création restent gérés par le serveur.
+ */
+export type PlansControllerUpdateHeader = NonNullable<
+  O['PlansController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Modifier un plan de fournisseur
+ *
+ * Applique un patch partiel non vide; le fournisseur parent, l’identifiant et l’horodatage de création restent gérés par le serveur.
+ *
+ * Un ou plusieurs champs modifiables du plan.
+ */
+export type PlansControllerUpdateBody = NonNullable<
+  O['PlansController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/integrations/providers/{providerId}/plans/{planId}.
+ *
+ * Modifier un plan de fournisseur
+ *
+ * Applique un patch partiel non vide; le fournisseur parent, l’identifiant et l’horodatage de création restent gérés par le serveur.
+ *
+ * Plan mis à jour.
+ */
+export type PlansControllerUpdateResponse =
+  O['PlansController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // PlatformAccountingCategoriesController
@@ -10627,6 +13342,202 @@ export type PlatformAccountPlansControllerValidateHeader = NonNullable<
  */
 export type PlatformAccountPlansControllerValidateResponse =
   O['PlatformAccountPlansController_validate']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformIntegrationRoutesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/integrations/routes
+/**
+ * En-têtes de requête de POST /v1/integrations/routes.
+ *
+ * Créer une route de plateforme
+ *
+ * Crée une route globale ou pays. La portée organisation est exclue; le pays est obligatoire uniquement pour une portée pays.
+ */
+export type PlatformIntegrationRoutesControllerCreateHeader = NonNullable<
+  O['PlatformIntegrationRoutesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/routes.
+ *
+ * Créer une route de plateforme
+ *
+ * Crée une route globale ou pays. La portée organisation est exclue; le pays est obligatoire uniquement pour une portée pays.
+ */
+export type PlatformIntegrationRoutesControllerCreateBody = NonNullable<
+  O['PlatformIntegrationRoutesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/routes.
+ *
+ * Créer une route de plateforme
+ *
+ * Crée une route globale ou pays. La portée organisation est exclue; le pays est obligatoire uniquement pour une portée pays.
+ *
+ * Route créée.
+ */
+export type PlatformIntegrationRoutesControllerCreateResponse =
+  O['PlatformIntegrationRoutesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/integrations/routes/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/routes/{id}.
+ *
+ * Supprimer une route de plateforme
+ *
+ * Supprime uniquement une route globale ou pays et ne contourne aucune référence étrangère existante.
+ */
+export type PlatformIntegrationRoutesControllerDeletePathParams = NonNullable<
+  O['PlatformIntegrationRoutesController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/routes/{id}.
+ *
+ * Supprimer une route de plateforme
+ *
+ * Supprime uniquement une route globale ou pays et ne contourne aucune référence étrangère existante.
+ */
+export type PlatformIntegrationRoutesControllerDeleteHeader = NonNullable<
+  O['PlatformIntegrationRoutesController_delete']['parameters']['header']
+>;
+
+// GET /v1/integrations/routes/{id}
+/**
+ * Paramètres de chemin de GET /v1/integrations/routes/{id}.
+ *
+ * Consulter une route de plateforme
+ *
+ * Retourne une route globale ou par pays. Une route d’organisation est traitée comme introuvable.
+ */
+export type PlatformIntegrationRoutesControllerFindByIdPathParams = NonNullable<
+  O['PlatformIntegrationRoutesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/routes/{id}.
+ *
+ * Consulter une route de plateforme
+ *
+ * Retourne une route globale ou par pays. Une route d’organisation est traitée comme introuvable.
+ *
+ * Détail de la route.
+ */
+export type PlatformIntegrationRoutesControllerFindByIdResponse =
+  O['PlatformIntegrationRoutesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/routes
+/**
+ * Paramètres de requête de GET /v1/integrations/routes.
+ *
+ * Lister les routes d’intégration de la plateforme
+ *
+ * Retourne exclusivement les routes globales et par pays; les routes appartenant à une organisation ne sont pas incluses.
+ */
+export type PlatformIntegrationRoutesControllerListQuery = NonNullable<
+  O['PlatformIntegrationRoutesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/routes.
+ *
+ * Lister les routes d’intégration de la plateforme
+ *
+ * Retourne exclusivement les routes globales et par pays; les routes appartenant à une organisation ne sont pas incluses.
+ *
+ * Page de routes de plateforme.
+ */
+export type PlatformIntegrationRoutesControllerListResponse =
+  O['PlatformIntegrationRoutesController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/integrations/routes/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/integrations/routes/{id}.
+ *
+ * Modifier une route de plateforme
+ *
+ * Applique un patch non vide. La portée ne peut pas devenir une route organisationnelle; les références restent soumises aux contraintes DB.
+ */
+export type PlatformIntegrationRoutesControllerUpdatePathParams = NonNullable<
+  O['PlatformIntegrationRoutesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/integrations/routes/{id}.
+ *
+ * Modifier une route de plateforme
+ *
+ * Applique un patch non vide. La portée ne peut pas devenir une route organisationnelle; les références restent soumises aux contraintes DB.
+ */
+export type PlatformIntegrationRoutesControllerUpdateHeader = NonNullable<
+  O['PlatformIntegrationRoutesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/integrations/routes/{id}.
+ *
+ * Modifier une route de plateforme
+ *
+ * Applique un patch non vide. La portée ne peut pas devenir une route organisationnelle; les références restent soumises aux contraintes DB.
+ */
+export type PlatformIntegrationRoutesControllerUpdateBody = NonNullable<
+  O['PlatformIntegrationRoutesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/integrations/routes/{id}.
+ *
+ * Modifier une route de plateforme
+ *
+ * Applique un patch non vide. La portée ne peut pas devenir une route organisationnelle; les références restent soumises aux contraintes DB.
+ *
+ * Route modifiée.
+ */
+export type PlatformIntegrationRoutesControllerUpdateResponse =
+  O['PlatformIntegrationRoutesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformIntegrationSubscriptionsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/integrations/subscriptions/{id}
+/**
+ * Paramètres de chemin de GET /v1/integrations/subscriptions/{id}.
+ *
+ * Consulter une souscription d’intégration
+ *
+ * Retourne la souscription et son plan sans exposer de référence de facturation.
+ */
+export type PlatformIntegrationSubscriptionsControllerFindByIdPathParams = NonNullable<
+  O['PlatformIntegrationSubscriptionsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/subscriptions/{id}.
+ *
+ * Consulter une souscription d’intégration
+ *
+ * Retourne la souscription et son plan sans exposer de référence de facturation.
+ *
+ * Détail plateforme de la souscription.
+ */
+export type PlatformIntegrationSubscriptionsControllerFindByIdResponse =
+  O['PlatformIntegrationSubscriptionsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/subscriptions
+/**
+ * Paramètres de requête de GET /v1/integrations/subscriptions.
+ *
+ * Lister les souscriptions d’intégration
+ *
+ * Retourne les souscriptions visibles par la plateforme; un filtre par organisation peut limiter la liste à un tenant précis.
+ */
+export type PlatformIntegrationSubscriptionsControllerListQuery = NonNullable<
+  O['PlatformIntegrationSubscriptionsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/subscriptions.
+ *
+ * Lister les souscriptions d’intégration
+ *
+ * Retourne les souscriptions visibles par la plateforme; un filtre par organisation peut limiter la liste à un tenant précis.
+ *
+ * Page plateforme des souscriptions.
+ */
+export type PlatformIntegrationSubscriptionsControllerListResponse =
+  O['PlatformIntegrationSubscriptionsController_list']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // PlatformLedgerAccountsController
@@ -10939,6 +13850,16 @@ export type PlatformOrganizationAuthoritiesControllerFindAuthorityResponse =
   O['PlatformOrganizationAuthoritiesController_findAuthority']['responses']['200']['content']['application/json'];
 
 // GET /v1/platform/organizations/{organizationId}/authorities
+/**
+ * Paramètres de requête de GET /v1/platform/organizations/{organizationId}/authorities.
+ *
+ * Lister les administrations rattachées d’une organisation
+ *
+ * Lecture plateforme des rattachements administratifs et de leurs centres, identifiants officiels et affectations de régime.
+ */
+export type PlatformOrganizationAuthoritiesControllerListAuthoritiesQuery = NonNullable<
+  O['PlatformOrganizationAuthoritiesController_listAuthorities']['parameters']['query']
+>;
 /**
  * Paramètres de chemin de GET /v1/platform/organizations/{organizationId}/authorities.
  *
@@ -12003,7 +14924,7 @@ export type PlatformRulesControllerFindByIdResponse =
  *
  * Lister les règles fiscales
  *
- * Recherche paginée des règles de toutes les versions. Les filtres `ruleSetId`, `obligationTypeId` et `q` sont facultatifs.
+ * Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
  */
 export type PlatformRulesControllerListQuery = NonNullable<
   O['PlatformRulesController_list']['parameters']['query']
@@ -12013,7 +14934,7 @@ export type PlatformRulesControllerListQuery = NonNullable<
  *
  * Lister les règles fiscales
  *
- * Recherche paginée des règles de toutes les versions. Les filtres `ruleSetId`, `obligationTypeId` et `q` sont facultatifs.
+ * Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
  */
 export type PlatformRulesControllerListResponse =
   O['PlatformRulesController_list']['responses']['200']['content']['application/json'];
@@ -12429,6 +15350,27 @@ export type PlatformRuleTestCasesControllerPreviewBody = NonNullable<
 export type PlatformRuleTestCasesControllerPreviewResponse =
   O['PlatformRuleTestCasesController_preview']['responses']['200']['content']['application/json'];
 
+// POST /v1/platform/tax/rule-test-cases/run-all
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/rule-test-cases/run-all.
+ *
+ * Exécuter tous les scénarios d’une règle fiscale
+ *
+ * Charge la règle, son jeu de règles et tous ses scénarios, puis les évalue ensemble dans tax-engine. Cette opération est en lecture seule et retourne chaque résultat ainsi que le nombre de scénarios réussis.
+ */
+export type PlatformRuleTestCasesControllerRunAllBody = NonNullable<
+  O['PlatformRuleTestCasesController_runAll']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de POST /v1/platform/tax/rule-test-cases/run-all.
+ *
+ * Exécuter tous les scénarios d’une règle fiscale
+ *
+ * Charge la règle, son jeu de règles et tous ses scénarios, puis les évalue ensemble dans tax-engine. Cette opération est en lecture seule et retourne chaque résultat ainsi que le nombre de scénarios réussis.
+ */
+export type PlatformRuleTestCasesControllerRunAllResponse =
+  O['PlatformRuleTestCasesController_runAll']['responses']['200']['content']['application/json'];
+
 // POST /v1/platform/tax/rule-test-cases/{id}/run
 /**
  * Paramètres de chemin de POST /v1/platform/tax/rule-test-cases/{id}/run.
@@ -12490,6 +15432,47 @@ export type PlatformRuleTestCasesControllerUpdateBody = NonNullable<
  */
 export type PlatformRuleTestCasesControllerUpdateResponse =
   O['PlatformRuleTestCasesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformTaxCalculatorsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/platform/tax/calculators/{code}
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/calculators/{code}.
+ *
+ * Consulter un calculateur fiscal
+ */
+export type PlatformTaxCalculatorsControllerFindByCodePathParams = NonNullable<
+  O['PlatformTaxCalculatorsController_findByCode']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/calculators/{code}.
+ *
+ * Consulter un calculateur fiscal
+ */
+export type PlatformTaxCalculatorsControllerFindByCodeResponse =
+  O['PlatformTaxCalculatorsController_findByCode']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/calculators
+/**
+ * Paramètres de requête de GET /v1/platform/tax/calculators.
+ *
+ * Lister les calculateurs fiscaux
+ *
+ * Consulte le registre technique non modifiable avec recherche, filtres et pagination par curseur.
+ */
+export type PlatformTaxCalculatorsControllerListQuery = NonNullable<
+  O['PlatformTaxCalculatorsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/calculators.
+ *
+ * Lister les calculateurs fiscaux
+ *
+ * Consulte le registre technique non modifiable avec recherche, filtres et pagination par curseur.
+ */
+export type PlatformTaxCalculatorsControllerListResponse =
+  O['PlatformTaxCalculatorsController_list']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // PlatformTaxScopeController
@@ -12966,6 +15949,170 @@ export type ProductTypesControllerUpdateResponse =
   O['ProductTypesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// ProvidersController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/integrations/providers
+/**
+ * En-têtes de requête de POST /v1/integrations/providers.
+ *
+ * Créer un fournisseur d’intégration
+ *
+ * Ajoute une entrée globale au catalogue. Une disponibilité API connue doit être appuyée par au moins une URL de preuve HTTPS.
+ */
+export type ProvidersControllerCreateHeader = NonNullable<
+  O['ProvidersController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/providers.
+ *
+ * Créer un fournisseur d’intégration
+ *
+ * Ajoute une entrée globale au catalogue. Une disponibilité API connue doit être appuyée par au moins une URL de preuve HTTPS.
+ *
+ * Champs du fournisseur à créer.
+ */
+export type ProvidersControllerCreateBody = NonNullable<
+  O['ProvidersController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/providers.
+ *
+ * Créer un fournisseur d’intégration
+ *
+ * Ajoute une entrée globale au catalogue. Une disponibilité API connue doit être appuyée par au moins une URL de preuve HTTPS.
+ *
+ * Fournisseur créé.
+ */
+export type ProvidersControllerCreateResponse =
+  O['ProvidersController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/integrations/providers/{providerId}
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/providers/{providerId}.
+ *
+ * Supprimer un fournisseur inutilisé
+ *
+ * Supprime uniquement la ligne fournisseur. Les clés étrangères empêchent la suppression si une connexion, un plan ou une autre ressource la référence; les enfants ne sont jamais supprimés en cascade.
+ */
+export type ProvidersControllerDeletePathParams = NonNullable<
+  O['ProvidersController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/providers/{providerId}.
+ *
+ * Supprimer un fournisseur inutilisé
+ *
+ * Supprime uniquement la ligne fournisseur. Les clés étrangères empêchent la suppression si une connexion, un plan ou une autre ressource la référence; les enfants ne sont jamais supprimés en cascade.
+ */
+export type ProvidersControllerDeleteHeader = NonNullable<
+  O['ProvidersController_delete']['parameters']['header']
+>;
+
+// GET /v1/integrations/providers/{providerId}
+/**
+ * Paramètres de chemin de GET /v1/integrations/providers/{providerId}.
+ *
+ * Consulter un fournisseur d’intégration
+ *
+ * Retourne les métadonnées du fournisseur, son état de preuve API et les informations de catalogue. Aucun secret de connexion n’est exposé.
+ */
+export type ProvidersControllerFindByIdPathParams = NonNullable<
+  O['ProvidersController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers/{providerId}.
+ *
+ * Consulter un fournisseur d’intégration
+ *
+ * Retourne les métadonnées du fournisseur, son état de preuve API et les informations de catalogue. Aucun secret de connexion n’est exposé.
+ *
+ * Fiche du fournisseur.
+ */
+export type ProvidersControllerFindByIdResponse =
+  O['ProvidersController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/providers
+/**
+ * Paramètres de requête de GET /v1/integrations/providers.
+ *
+ * Lister les fournisseurs d’intégration
+ *
+ * Recherche le catalogue plateforme par code ou nom, avec filtres et pagination keyset. Les résultats incluent les fournisseurs publics et privés visibles par l’administration.
+ */
+export type ProvidersControllerListQuery = NonNullable<
+  O['ProvidersController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/providers.
+ *
+ * Lister les fournisseurs d’intégration
+ *
+ * Recherche le catalogue plateforme par code ou nom, avec filtres et pagination keyset. Les résultats incluent les fournisseurs publics et privés visibles par l’administration.
+ *
+ * Page du catalogue fournisseur.
+ */
+export type ProvidersControllerListResponse =
+  O['ProvidersController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/integrations/providers/{providerId}
+/**
+ * Paramètres de chemin de PATCH /v1/integrations/providers/{providerId}.
+ *
+ * Modifier un fournisseur d’intégration
+ *
+ * Applique un patch partiel non vide. Les champs nullables peuvent être effacés en transmettant explicitement null.
+ */
+export type ProvidersControllerUpdatePathParams = NonNullable<
+  O['ProvidersController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/integrations/providers/{providerId}.
+ *
+ * Modifier un fournisseur d’intégration
+ *
+ * Applique un patch partiel non vide. Les champs nullables peuvent être effacés en transmettant explicitement null.
+ */
+export type ProvidersControllerUpdateHeader = NonNullable<
+  O['ProvidersController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/integrations/providers/{providerId}.
+ *
+ * Modifier un fournisseur d’intégration
+ *
+ * Applique un patch partiel non vide. Les champs nullables peuvent être effacés en transmettant explicitement null.
+ *
+ * Champs fournisseur à remplacer.
+ */
+export type ProvidersControllerUpdateBody = NonNullable<
+  O['ProvidersController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/integrations/providers/{providerId}.
+ *
+ * Modifier un fournisseur d’intégration
+ *
+ * Applique un patch partiel non vide. Les champs nullables peuvent être effacés en transmettant explicitement null.
+ *
+ * Fournisseur mis à jour.
+ */
+export type ProvidersControllerUpdateResponse =
+  O['ProvidersController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PublicAppMarketplaceController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/app-platform/marketplace/apps
+/**
+ * Paramètres de requête de GET /v1/app-platform/marketplace/apps.
+ *
+ * Lister les applications SaaS partenaires approuvées et publiées
+ */
+export type PublicAppMarketplaceControllerListQuery = NonNullable<
+  O['PublicAppMarketplaceController_list']['parameters']['query']
+>;
+
+// ─────────────────────────────────────────────────────────────
 // ReferenceAssetsController
 // ─────────────────────────────────────────────────────────────
 // DELETE /v1/reference/assets/{resource}/{assetId}
@@ -13367,6 +16514,207 @@ export type StatementImportControllerExecuteResponse =
   O['StatementImportController_execute']['responses']['201']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
+// SubscriptionsController
+// ─────────────────────────────────────────────────────────────
+// DELETE /v1/integrations/organization/subscriptions/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Annuler une souscription
+ *
+ * Annule la souscription et neutralise les charges encore ouvertes; un paiement confirmé tardivement n’active pas l’accès.
+ */
+export type SubscriptionsControllerCancelPathParams = NonNullable<
+  O['SubscriptionsController_cancel']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Annuler une souscription
+ *
+ * Annule la souscription et neutralise les charges encore ouvertes; un paiement confirmé tardivement n’active pas l’accès.
+ */
+export type SubscriptionsControllerCancelHeader = NonNullable<
+  O['SubscriptionsController_cancel']['parameters']['header']
+>;
+/**
+ * Réponse JSON HTTP 200 de DELETE /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Annuler une souscription
+ *
+ * Annule la souscription et neutralise les charges encore ouvertes; un paiement confirmé tardivement n’active pas l’accès.
+ *
+ * Souscription annulée.
+ */
+export type SubscriptionsControllerCancelResponse =
+  O['SubscriptionsController_cancel']['responses']['200']['content']['application/json'];
+
+// POST /v1/integrations/organization/subscriptions
+/**
+ * En-têtes de requête de POST /v1/integrations/organization/subscriptions.
+ *
+ * Souscrire à un plan d’intégration
+ *
+ * Crée une demande en attente; le fournisseur, le tarif et la devise sont résolus côté serveur.
+ */
+export type SubscriptionsControllerCreateHeader = NonNullable<
+  O['SubscriptionsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/organization/subscriptions.
+ *
+ * Souscrire à un plan d’intégration
+ *
+ * Crée une demande en attente; le fournisseur, le tarif et la devise sont résolus côté serveur.
+ */
+export type SubscriptionsControllerCreateBody = NonNullable<
+  O['SubscriptionsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/organization/subscriptions.
+ *
+ * Souscrire à un plan d’intégration
+ *
+ * Crée une demande en attente; le fournisseur, le tarif et la devise sont résolus côté serveur.
+ *
+ * Demande de souscription créée.
+ */
+export type SubscriptionsControllerCreateResponse =
+  O['SubscriptionsController_create']['responses']['201']['content']['application/json'];
+
+// GET /v1/integrations/organization/subscriptions/{id}
+/**
+ * Paramètres de chemin de GET /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Consulter une souscription de l’organisation active
+ *
+ * Une souscription appartenant à un autre tenant est traitée comme introuvable.
+ */
+export type SubscriptionsControllerFindByIdPathParams = NonNullable<
+  O['SubscriptionsController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Consulter une souscription de l’organisation active
+ *
+ * Une souscription appartenant à un autre tenant est traitée comme introuvable.
+ *
+ * Détail de la souscription.
+ */
+export type SubscriptionsControllerFindByIdResponse =
+  O['SubscriptionsController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/integrations/organization/subscriptions
+/**
+ * Paramètres de requête de GET /v1/integrations/organization/subscriptions.
+ *
+ * Lister les souscriptions de l’organisation active
+ *
+ * Retourne les souscriptions associées à l’organisation définie par la session. Aucun identifiant d’organisation n’est accepté par cette route.
+ */
+export type SubscriptionsControllerListQuery = NonNullable<
+  O['SubscriptionsController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/integrations/organization/subscriptions.
+ *
+ * Lister les souscriptions de l’organisation active
+ *
+ * Retourne les souscriptions associées à l’organisation définie par la session. Aucun identifiant d’organisation n’est accepté par cette route.
+ *
+ * Page des souscriptions de l’organisation.
+ */
+export type SubscriptionsControllerListResponse =
+  O['SubscriptionsController_list']['responses']['200']['content']['application/json'];
+
+// POST /v1/integrations/organization/subscriptions/{id}/checkout
+/**
+ * Paramètres de chemin de POST /v1/integrations/organization/subscriptions/{id}/checkout.
+ *
+ * Démarrer le paiement d’une souscription
+ *
+ * Crée une charge au tarif figé côté serveur; la souscription reste pending jusqu’à la vérification d’un webhook signé et du statut distant.
+ */
+export type SubscriptionsControllerStartCheckoutPathParams = NonNullable<
+  O['SubscriptionsController_startCheckout']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de POST /v1/integrations/organization/subscriptions/{id}/checkout.
+ *
+ * Démarrer le paiement d’une souscription
+ *
+ * Crée une charge au tarif figé côté serveur; la souscription reste pending jusqu’à la vérification d’un webhook signé et du statut distant.
+ */
+export type SubscriptionsControllerStartCheckoutHeader = NonNullable<
+  O['SubscriptionsController_startCheckout']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/integrations/organization/subscriptions/{id}/checkout.
+ *
+ * Démarrer le paiement d’une souscription
+ *
+ * Crée une charge au tarif figé côté serveur; la souscription reste pending jusqu’à la vérification d’un webhook signé et du statut distant.
+ */
+export type SubscriptionsControllerStartCheckoutBody = NonNullable<
+  O['SubscriptionsController_startCheckout']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/integrations/organization/subscriptions/{id}/checkout.
+ *
+ * Démarrer le paiement d’une souscription
+ *
+ * Crée une charge au tarif figé côté serveur; la souscription reste pending jusqu’à la vérification d’un webhook signé et du statut distant.
+ *
+ * URL de paiement créée ou plan gratuit sans charge.
+ */
+export type SubscriptionsControllerStartCheckoutResponse =
+  O['SubscriptionsController_startCheckout']['responses']['201']['content']['application/json'];
+
+// PATCH /v1/integrations/organization/subscriptions/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Modifier le plan d’une souscription en attente
+ *
+ * Le changement est refusé après le début du premier checkout; le nouveau plan doit appartenir au même fournisseur.
+ */
+export type SubscriptionsControllerUpdatePathParams = NonNullable<
+  O['SubscriptionsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Modifier le plan d’une souscription en attente
+ *
+ * Le changement est refusé après le début du premier checkout; le nouveau plan doit appartenir au même fournisseur.
+ */
+export type SubscriptionsControllerUpdateHeader = NonNullable<
+  O['SubscriptionsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Modifier le plan d’une souscription en attente
+ *
+ * Le changement est refusé après le début du premier checkout; le nouveau plan doit appartenir au même fournisseur.
+ */
+export type SubscriptionsControllerUpdateBody = NonNullable<
+  O['SubscriptionsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/integrations/organization/subscriptions/{id}.
+ *
+ * Modifier le plan d’une souscription en attente
+ *
+ * Le changement est refusé après le début du premier checkout; le nouveau plan doit appartenir au même fournisseur.
+ *
+ * Souscription après changement de plan.
+ */
+export type SubscriptionsControllerUpdateResponse =
+  O['SubscriptionsController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
 // SuggestionsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/marketplace/suggestions/{id}/accept
@@ -13480,6 +16828,39 @@ export type SuggestionsControllerSuggestBody = NonNullable<
  */
 export type SuggestionsControllerSuggestResponse =
   O['SuggestionsController_suggest']['responses']['201']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// SupportTicketsController
+// ─────────────────────────────────────────────────────────────
+// GET /v1/platform/support/tickets/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/support/tickets/{id}.
+ *
+ * Détail
+ */
+export type SupportTicketsControllerGetPathParams = NonNullable<
+  O['SupportTicketsController_get']['parameters']['path']
+>;
+
+// GET /v1/platform/support/tickets
+/**
+ * Paramètres de requête de GET /v1/platform/support/tickets.
+ *
+ * Liste
+ */
+export type SupportTicketsControllerListQuery = NonNullable<
+  O['SupportTicketsController_list']['parameters']['query']
+>;
+
+// POST /v1/platform/support/tickets/{id}/messages
+/**
+ * Paramètres de chemin de POST /v1/platform/support/tickets/{id}/messages.
+ *
+ * Reply to a support ticket or add an internal note
+ */
+export type SupportTicketsControllerReplyPathParams = NonNullable<
+  O['SupportTicketsController_reply']['parameters']['path']
+>;
 
 // ─────────────────────────────────────────────────────────────
 // TaxAuthoritiesController

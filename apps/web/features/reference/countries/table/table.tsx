@@ -307,9 +307,24 @@ export function CountriesTable(props: CountriesTableProps): React.JSX.Element {
   const handleFiltersChange = React.useCallback(
     (filters: Record<string, string[]>) => {
       emitQueryChange({
-        isCemac: filters.isCemac?.[0],
-        isOhada: filters.isOhada?.[0],
-        isEnabled: filters.isEnabled?.[0],
+        isCemac:
+          filters.isCemac?.[0] === 'true'
+            ? 'true'
+            : filters.isCemac?.[0] === 'false'
+              ? 'false'
+              : undefined,
+        isOhada:
+          filters.isOhada?.[0] === 'true'
+            ? 'true'
+            : filters.isOhada?.[0] === 'false'
+              ? 'false'
+              : undefined,
+        isEnabled:
+          filters.isEnabled?.[0] === 'true'
+            ? 'true'
+            : filters.isEnabled?.[0] === 'false'
+              ? 'false'
+              : undefined,
       });
     },
     [emitQueryChange],

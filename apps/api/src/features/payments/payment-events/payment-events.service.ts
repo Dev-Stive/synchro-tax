@@ -43,19 +43,15 @@ export class PaymentEventsService {
   /**
    * Retourne une ligne par ID, ou lance NotFoundException.
    */
-  async findById(
-    ctx: TenantContext,
-    id: string,
-    organizationId: string,
-  ): Promise<PaymentEventsRow> {
-    const row = await this.repo.findById(ctx, id, organizationId);
+  async findById(ctx: TenantContext, id: string): Promise<PaymentEventsRow> {
+    const row = await this.repo.findById(ctx, id);
     if (!row) throw new NotFoundException();
     return row;
   }
 
   /** Liste paginée. */
-  list(ctx: TenantContext, organizationId: string, limit?: number) {
-    return this.repo.list(ctx, organizationId, limit);
+  list(ctx: TenantContext, limit?: number) {
+    return this.repo.list(ctx, limit);
   }
 
   // TODO: create/update/delete si exposés

@@ -64,14 +64,11 @@ export class PaymentEventsRepository extends SqlRepository {
   async findById(
     ctx: TenantContext,
     id: string,
-    organizationId: string,
   ): Promise<PaymentEventsRow | null> {
     return this.queryOne<PaymentEventsRow>(
       ctx,
-      `SELECT pe.* FROM payment_events pe
-       JOIN payment_attempts pa ON pa.id = pe.payment_attempt_id
-       WHERE pe.id = $1 AND pa.organization_id = $2`,
-      [id, organizationId],
+      'SELECT * FROM payment_events WHERE id = $1',
+      [id],
     );
   }
 
@@ -81,18 +78,11 @@ export class PaymentEventsRepository extends SqlRepository {
    * @param ctx Contexte tenant
    * @param limit Nombre max (défaut 50, max 200)
    */
-  async list(
-    ctx: TenantContext,
-    organizationId: string,
-    limit = 50,
-  ): Promise<PaymentEventsRow[]> {
+  async list(ctx: TenantContext, limit = 50): Promise<PaymentEventsRow[]> {
     return this.query<PaymentEventsRow>(
       ctx,
-      `SELECT pe.* FROM payment_events pe
-       JOIN payment_attempts pa ON pa.id = pe.payment_attempt_id
-       WHERE pa.organization_id = $1
-       ORDER BY pe.received_at DESC, pe.id DESC LIMIT $2`,
-      [organizationId, Math.min(Math.max(limit, 1), 200)],
+      'SELECT * FROM payment_events ORDER BY created_at DESC, id DESC LIMIT $1',
+      [Math.min(Math.max(limit, 1), 200)],
     );
   }
 

@@ -30,7 +30,7 @@
 import { Controller, Get, Logger, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { createHash, createHmac } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import type { Response } from 'express';
 
 import type { AppConfiguration } from '../../config/configuration';
@@ -271,9 +271,8 @@ export class HealthController {
     const secret = this.config.get('fastapi.hmacSecret', { infer: true });
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const path = '/health';
-    const bodyHash = createHash('sha256').update('').digest('hex');
     const signature = createHmac('sha256', secret)
-      .update(`GET|${path}|${timestamp}|${bodyHash}`)
+      .update(`GET|${path}|${timestamp}`)
       .digest('hex');
 
     try {

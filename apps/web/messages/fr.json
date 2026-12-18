@@ -52,6 +52,190 @@
     "visibleColumns": "Colonnes visibles",
     "yes": "Oui"
   },
+  "integrations": {
+    "capabilities": {
+      "singular": "Capacité",
+      "page": {
+        "eyebrow": "Administration · Intégrations",
+        "title": "Capacités configurées",
+        "description": "Consultez les modes, les limites de résilience et l’activation des capacités sur les connexions fournisseurs.",
+        "globalBadge": "Catalogue plateforme",
+        "loading": "Chargement des capacités…",
+        "loadingDescription": "Récupération des paramètres de capacité depuis le catalogue plateforme.",
+        "enabledCount": "{count, plural, one {# activée} other {# activées}}"
+      },
+      "actions": {
+        "create": "Ajouter une capacité",
+        "edit": "Modifier",
+        "save": "Enregistrer",
+        "saving": "Enregistrement…",
+        "delete": "Supprimer",
+        "cancel": "Annuler",
+        "retry": "Réessayer",
+        "refresh": "Actualiser",
+        "refreshing": "Actualisation…",
+        "previous": "Précédent",
+        "next": "Suivant"
+      },
+      "table": {
+        "title": "Capacités configurées",
+        "count": "{count, plural, one {# capacité} other {# capacités}}",
+        "pagination": "Pages des capacités",
+        "columns": {
+          "type": "Type de capacité",
+          "provider": "Fournisseur",
+          "connection": "Connexion",
+          "mode": "Mode",
+          "status": "État",
+          "timeout": "Délai",
+          "retries": "Reprises",
+          "verifiedAt": "Dernière vérification",
+          "actions": "Actions"
+        },
+        "globalProvider": "Connexion globale",
+        "notVerified": "Non vérifiée",
+        "emptyTitle": "Aucune capacité configurée",
+        "emptyDescription": "Les capacités configurées pour les connexions fournisseurs apparaîtront ici.",
+        "searchPlaceholder": "Rechercher un type de capacité…"
+      },
+      "modes": {
+        "live": "Production",
+        "sandbox": "Bac à sable",
+        "assisted": "Assisté",
+        "disabled": "Désactivé"
+      },
+      "status": {
+        "enabled": "Activée",
+        "disabled": "Désactivée",
+        "connectionEnabled": "Connexion activée",
+        "connectionDisabled": "Connexion désactivée",
+        "accessConfirmed": "Accès confirmé",
+        "accessUnconfirmed": "Accès non confirmé"
+      },
+      "environments": {
+        "sandbox": "Environnement bac à sable",
+        "production": "Environnement de production"
+      },
+      "units": {
+        "milliseconds": "{value} ms",
+        "seconds": "{value} secondes"
+      },
+      "fields": {
+        "provider": "Fournisseur",
+        "connection": "Connexion",
+        "type": "Type de capacité",
+        "mode": "Mode d’exécution",
+        "enabled": "Disponible pour le routage",
+        "timeout": "Délai (millisecondes)",
+        "retries": "Nombre maximal de reprises",
+        "breakerThreshold": "Seuil du disjoncteur",
+        "breakerCooldown": "Délai de refroidissement"
+      },
+      "form": {
+        "createDescription": "Choisissez la connexion fournisseur et le type de capacité, puis configurez son fonctionnement.",
+        "editDescription": "La connexion et le type sont fixes; seuls les paramètres d’exécution sont modifiables.",
+        "loadingReferences": "Chargement des fournisseurs, connexions et types…",
+        "referencesLoadError": "Impossible de charger les références de capacité.",
+        "loadError": "Impossible de charger cette capacité.",
+        "submitError": "Impossible d’enregistrer cette capacité.",
+        "selectProvider": "Sélectionner un fournisseur",
+        "selectConnection": "Sélectionner une connexion",
+        "selectType": "Sélectionner un type de capacité",
+        "providerRequired": "Sélectionnez un fournisseur.",
+        "connectionRequired": "Sélectionnez une connexion.",
+        "typeRequired": "Sélectionnez un type de capacité.",
+        "invalidMode": "Choisissez un mode d’exécution valide.",
+        "invalidTimeout": "Le délai doit être compris entre 500 et 120000 millisecondes.",
+        "invalidRetries": "Le nombre de reprises doit être un entier de 0 à 10.",
+        "invalidThreshold": "Le seuil doit être un entier positif.",
+        "invalidCooldown": "Le délai doit être un entier positif.",
+        "enabledRequiresMode": "Une capacité activée ne peut pas utiliser le mode désactivé.",
+        "enabledDescription": "Si cette option est activée, le moteur de routage peut sélectionner cette capacité.",
+        "timeoutDescription": "Durée maximale d’une requête fournisseur.",
+        "cooldownDescription": "Délai avant que le disjoncteur ne teste à nouveau le fournisseur.",
+        "sections": {
+          "relationships": "Relations de la capacité",
+          "relationshipsDescription": "Une capacité appartient à une connexion fournisseur et à un type du catalogue.",
+          "runtime": "Exécution",
+          "runtimeDescription": "Choisissez le mode et la disponibilité pour le routage.",
+          "resilience": "Limites de résilience",
+          "resilienceDescription": "Configurez le délai, les reprises et le disjoncteur."
+        }
+      },
+      "detail": {
+        "loading": "Chargement de la capacité…",
+        "loadingDescription": "Récupération de la configuration et des relations.",
+        "notFound": "Capacité introuvable",
+        "globalProvider": "Aucun fournisseur (connexion globale)",
+        "notVerified": "Aucune vérification enregistrée",
+        "sections": {
+          "relationships": "Relations fournisseurs",
+          "configuration": "Configuration d’exécution",
+          "relatedResources": "Ressources associées"
+        },
+        "fields": {
+          "connectionStatus": "Contrôles de connexion",
+          "lastVerified": "Dernière vérification"
+        },
+        "actions": {
+          "health": "État de santé",
+          "exchanges": "Échanges de la connexion"
+        }
+      },
+      "confirm": {
+        "deleteTitle": "Supprimer cette capacité ?",
+        "deleteDescription": "La capacité « {code} » sera retirée de sa connexion."
+      }
+    },
+    "capabilityTypes": {
+      "singular": "Type de capacité",
+      "page": {
+        "eyebrow": "Administration · Intégrations",
+        "title": "Types de capacités",
+        "description": "Catalogue des opérations que les fournisseurs d’intégration peuvent exposer.",
+        "count": "{count} types",
+        "loading": "Chargement des types de capacité…",
+        "loadingDescription": "Récupération du référentiel plateforme."
+      },
+      "list": {
+        "title": "Référentiel des capacités",
+        "count": "{count} résultats"
+      },
+      "actions": {
+        "refresh": "Actualiser",
+        "refreshing": "Actualisation…",
+        "retry": "Réessayer",
+        "view": "Voir les détails"
+      },
+      "detail": {
+        "loading": "Chargement du type de capacité…",
+        "loadingDescription": "Récupération de sa définition.",
+        "notFound": "Type de capacité introuvable.",
+        "sections": {
+          "definition": "Définition"
+        },
+        "fields": {
+          "code": "Code stable",
+          "category": "Catégorie",
+          "description": "Description"
+        }
+      },
+      "table": {
+        "columns": {
+          "code": "Code",
+          "category": "Catégorie",
+          "description": "Description",
+          "actions": "Actions"
+        },
+        "filters": {
+          "category": "Catégorie"
+        },
+        "searchPlaceholder": "Rechercher un code ou une description…",
+        "emptyTitle": "Aucun type de capacité",
+        "emptyDescription": "Aucun élément ne correspond aux filtres actifs."
+      }
+    }
+  },
   "statuses": {
     "pending_verification": "En attente de vérification",
     "active": "Actif",
@@ -324,10 +508,19 @@
     "conflict": "Cette action ne peut pas être effectuée dans l’état actuel.",
     "rateLimited": "Trop de demandes. Patientez avant de réessayer.",
     "serviceUnavailable": "Le service est momentanément indisponible. Réessayez plus tard.",
+    "databaseUnavailable": "La base de données est momentanément indisponible. Réessayez dans quelques instants.",
     "unexpectedError": "Une erreur est survenue. Réessayez dans quelques instants.",
     "technicalDetails": "Détails techniques pour le support",
     "correlationHint": "Communiquez cette référence au support pour retrouver l’erreur dans les journaux serveur.",
-    "stackTrace": "Trace de l’erreur (visible uniquement en développement)"
+    "stackTrace": "Trace de l’erreur (visible uniquement en développement)",
+    "forbidden": "Accès refusé.",
+    "forbiddenDescription": "Vous ne disposez pas des autorisations nécessaires pour consulter cette ressource.",
+    "platformRoleRequiredDescription": "Un rôle actif sur la plateforme est requis pour consulter cette page.",
+    "platformForbiddenDescription": "Votre rôle actif sur la plateforme ne vous autorise pas à accéder à cette page.",
+    "backToWorkspace": "Retour à l’espace de travail.",
+    "backToOrganization": "Retour à l’organisation.",
+    "backToAdmin": "Retour à l’administration.",
+    "databaseUnavailableDescription": "Les services de données sont momentanément indisponibles. Réessayez plus tard."
   },
   "navigation": {
     "home": "Accueil",
@@ -345,6 +538,22 @@
     "new": "Nouveau",
     "newOrganization": "Nouvelle organisation",
     "mobileMenu": "Menu",
+    "breadcrumbMore": "Afficher les pages précédentes",
+    "create": "Créer",
+    "edit": "Modifier",
+    "details": "Détails",
+    "view": "Consulter",
+    "platform": "Plateforme",
+    "audit": "Audit",
+    "user": "Utilisateur",
+    "login": "Connexion",
+    "passwordReset": "Réinitialiser le mot de passe",
+    "verify": "Vérification",
+    "mfa": "Authentification multifacteur",
+    "authorities": "Administrations",
+    "fiscalYears": "Exercices fiscaux",
+    "invitations": "Invitations",
+    "regimeAssignments": "Historique des régimes",
     "commandMenu": {
       "triggerPlaceholder": "Rechercher une page…",
       "triggerAriaLabel": "Ouvrir le menu de commandes (Ctrl+K ou Cmd+K)",
@@ -447,6 +656,8 @@
       "taxRuleSetsDescription": "Versionnez et publiez des ensembles cohérents de règles.",
       "taxObligationTypesDescription": "Définissez les obligations applicables aux contribuables.",
       "taxRuleTestCasesDescription": "Validez les règles avec des cas de test reproductibles.",
+      "taxCalculators": "Calculateurs fiscaux",
+      "taxCalculatorsDescription": "Consultez les moteurs de calcul disponibles pour les règles fiscales.",
       "integrationProvidersDescription": "Consultez les prestataires et systèmes externes référencés.",
       "integrationCapabilityTypesDescription": "Définissez les capacités prises en charge par les intégrations.",
       "integrationConnectionsDescription": "Configurez les connexions globales rattachées à un fournisseur.",
@@ -843,6 +1054,7 @@
         "saving": "Changement du périmètre…",
         "loadError": "Impossible de charger le périmètre fiscal.",
         "changeError": "Impossible de modifier le périmètre fiscal.",
+        "navigationError": "Le périmètre a été modifié, mais la page n’a pas pu être ouverte. Actualisez pour continuer.",
         "countriesError": "Impossible de charger la liste des pays activés.",
         "retry": "Réessayer",
         "titleGlobal": "Administration fiscale supranationale",
@@ -896,6 +1108,7 @@
           "refresh": "Actualiser",
           "refreshing": "Actualisation…",
           "view": "Voir la fiche",
+          "viewTestCases": "Voir les scénarios de test",
           "edit": "Modifier le brouillon",
           "submit": "Soumettre à validation",
           "returnToDraft": "Renvoyer en brouillon",
@@ -1097,6 +1310,7 @@
         },
         "filters": {
           "country": "Juridiction",
+          "authorityKind": "Type d’administration",
           "status": "Disponibilité"
         },
         "values": {
@@ -1112,7 +1326,7 @@
           "countriesError": "La liste des pays n’a pas pu être chargée.",
           "loadingCountries": "Chargement des pays…",
           "selectCountry": "Sélectionner un pays",
-          "authorityKind": "Type d’administration concernée",
+          "authorityKind": "Type d’administration",
           "authorityKindOptions": {
             "tax": "Impôts",
             "customs": "Douanes",
@@ -1197,6 +1411,8 @@
           "refresh": "Actualiser",
           "refreshing": "Actualisation…",
           "view": "Voir la fiche",
+          "viewTestCases": "Voir les scénarios de test",
+          "runAllTests": "Tester tous les scénarios",
           "edit": "Modifier le brouillon",
           "delete": "Supprimer la règle",
           "close": "Fermer la fiche",
@@ -1205,6 +1421,41 @@
           "cardsView": "Cartes",
           "tableView": "Tableau",
           "viewMode": "Mode d’affichage"
+        },
+        "bulkRun": {
+          "title": "Tester les scénarios — {rule}",
+          "description": "Examinez les scénarios avant le lancement. Ils seront exécutés un par un, sans modifier la règle.",
+          "loading": "Chargement de tous les scénarios…",
+          "loadError": "Impossible de charger les scénarios de cette règle.",
+          "paginationError": "La pagination des scénarios a renvoyé un curseur répété.",
+          "noScenarios": "Aucun scénario enregistré pour cette règle.",
+          "start": "Lancer les {count} tests",
+          "running": "Tests en cours…",
+          "cancel": "Annuler",
+          "progressLabel": "Progression des tests",
+          "progress": "{completed} sur {total} terminés",
+          "summary": "{passed} réussis · {failed} en échec · {total} au total",
+          "errorScenario": "Scénario d’erreur attendu",
+          "ruleFormula": "Formule commune de la règle",
+          "formulaLoading": "Chargement de la formule de la règle…",
+          "details": "Entrées, attendus et résultats",
+          "inputs": "Entrées du scénario",
+          "expected": "Résultat attendu",
+          "expectedAmount": "Montant attendu",
+          "actualAmount": "Montant obtenu",
+          "expectedError": "Erreur attendue",
+          "actualError": "Erreur obtenue",
+          "actualOutputs": "Sorties exactes du moteur",
+          "explanation": "Détail du calcul",
+          "noExplanation": "Le moteur n’a fourni aucun détail.",
+          "executionErrorFallback": "L’exécution du scénario a échoué.",
+          "status": {
+            "pending": "À tester",
+            "running": "En cours",
+            "passed": "Réussi",
+            "failed": "Échec",
+            "error": "Erreur d’exécution"
+          }
         },
         "table": {
           "obligationType": "Type d’obligation",
@@ -1217,6 +1468,7 @@
           "status": "État du jeu",
           "applicability": "Applicabilité",
           "formula": "Formule de calcul",
+          "calculator": "Calculateur et paramètres",
           "dueDate": "Échéance",
           "createdAt": "Créée le",
           "actions": "Actions",
@@ -1229,7 +1481,10 @@
         "filters": {
           "search": "Rechercher",
           "ruleSet": "Jeu de règles",
-          "obligationType": "Type d’obligation"
+          "obligationType": "Type d’obligation",
+          "country": "Pays",
+          "calculator": "Calculateur",
+          "status": "Statut de validation"
         },
         "values": {
           "notSpecified": "Non renseigné",
@@ -1281,7 +1536,15 @@
         },
         "json": {
           "keys": {
+            "step": "Étape",
+            "operation": "Opération",
+            "description": "Description",
+            "formula": "Formule",
+            "calculation": "Calcul",
+            "value": "Valeur",
             "country_code": "Pays",
+            "sector": "Secteur d’activité",
+            "risk_group": "Groupe de risque",
             "transaction_type": "Type d’opération",
             "tax_type": "Nature fiscale",
             "regimeCodes": "Régimes fiscaux",
@@ -1297,10 +1560,43 @@
             "rate_percent": "Taux",
             "fixed": "Part fixe",
             "total_rate": "Taux total",
+            "standard_rate": "Taux normal",
             "employee_rate": "Taux salarial",
             "employer_rate": "Taux patronal",
+            "pension_employee_rate": "Taux de pension salariale",
+            "pension_employer_rate": "Taux de pension patronale",
+            "at_rate": "Taux d’accidents du travail",
+            "at_rate_used": "Taux AT appliqué",
+            "at_rate_source": "Source du taux AT",
+            "at_no_ceiling": "Taux AT sans plafond",
+            "pf_rates": "Taux des prestations familiales",
+            "pf_rate_used": "Taux des prestations familiales appliqué",
+            "general": "Taux général",
+            "agricole": "Taux agricole",
+            "enseignement_prive": "Taux de l’enseignement privé",
+            "round_input_to": "Unité d’arrondi de l’entrée",
+            "rounding_rule": "Règle d’arrondi",
+            "minimum_amount": "Montant minimum",
+            "minimum_rate": "Taux minimum",
+            "minimum_base": "Base du minimum",
+            "reduced_rate": "Taux réduit",
+            "reduced_rate_condition": "Condition du taux réduit",
+            "exemption_rules": "Règles d’exonération",
+            "annualTurnoverInput": "Base du chiffre d’affaires annuel",
+            "annualTurnoverThreshold": "Seuil de chiffre d’affaires annuel",
             "ceiling_monthly": "Plafond mensuel",
             "ceiling_annual": "Plafond annuel",
+            "capped_salary": "Salaire plafonné",
+            "family_benefit_rate": "Taux des prestations familiales",
+            "selected_rate": "Taux retenu",
+            "configured_minimum_amount": "Montant minimum configuré",
+            "bracket_lower": "Seuil inférieur de la tranche",
+            "bracket_upper": "Seuil supérieur de la tranche",
+            "bracket_rate": "Taux de la tranche",
+            "bracket_fixed_amount": "Montant fixe de la tranche",
+            "sum_of_bracket_amounts": "Somme des montants des tranches",
+            "formula_result": "Résultat de la formule",
+            "progressive_scale": "Barème progressif",
             "note": "Note",
             "demonstration": "Démonstration",
             "month": "Mois",
@@ -1332,7 +1628,8 @@
               "progressive": "Barème progressif",
               "percentage": "Taux proportionnel",
               "rate": "Taux",
-              "rate_on_base": "Taux appliqué à la base"
+              "rate_on_base": "Taux appliqué à la base",
+              "composite_social": "Cotisation sociale composite"
             },
             "periods": {
               "monthly": "Mensuelle",
@@ -1348,6 +1645,21 @@
             },
             "taxTypes": {
               "patente": "Patente"
+            },
+            "atRateSources": {
+              "sectorLookup": "Correspondance par secteur"
+            },
+            "minimumBases": {
+              "turnover": "Chiffre d’affaires",
+              "annualTurnover": "Chiffre d’affaires annuel"
+            },
+            "roundingRules": {
+              "floorToThousand": "Arrondi inférieur au millier"
+            },
+            "notes": {
+              "exempt": "Exonération",
+              "export": "Exportation",
+              "notRegistered": "Non assujetti à la TVA"
             },
             "currencies": {
               "XAF": "Franc CFA BEAC",
@@ -1372,6 +1684,84 @@
             "contributionParts": "Salarié : {employee} · Employeur : {employer}",
             "monthlyCeiling": "Plafond mensuel",
             "annualCeiling": "Plafond annuel"
+          },
+          "explanation": {
+            "operations": {
+              "percentage_with_regime": "Taux du régime",
+              "corporate_tax": "Impôt sur les sociétés",
+              "minimum_tax": "Impôt minimum",
+              "tax_due": "Impôt exigible",
+              "vat_standard": "TVA calculée",
+              "vat_total": "Total toutes taxes comprises",
+              "employee_pension": "Pension salariale",
+              "employer_pension": "Pension patronale",
+              "family_benefits": "Prestations familiales",
+              "work_accidents": "Accidents du travail",
+              "employee_amount": "Part salariale",
+              "employer_amount": "Part patronale",
+              "total_amount": "Montant total",
+              "percentage": "Pourcentage",
+              "progressive_bracket": "Tranche progressive",
+              "progressive": "Barème progressif",
+              "rate": "Taux",
+              "add": "Addition",
+              "subtract": "Soustraction",
+              "multiply": "Multiplication",
+              "divide": "Division",
+              "min": "Minimum",
+              "max": "Maximum",
+              "round": "Arrondi",
+              "input_rounding": "Arrondi de la base",
+              "result": "Résultat final"
+            },
+            "descriptions": {
+              "percentage_with_regime": "Appliquer au montant imposable le taux correspondant au régime retenu.",
+              "corporate_tax": "Calculer l’impôt sur le bénéfice imposable au taux retenu.",
+              "minimum_tax": "Calculer le montant minimum d’impôt applicable.",
+              "tax_due": "Retenir le montant le plus élevé entre l’impôt calculé et l’impôt minimum.",
+              "vat_standard": "Calculer la TVA au taux applicable après vérification des exonérations.",
+              "vat_total": "Ajouter la TVA au montant hors taxe.",
+              "employee_pension": "Appliquer le taux de pension salariale au salaire plafonné.",
+              "employer_pension": "Appliquer le taux de pension patronale au salaire plafonné.",
+              "family_benefits": "Appliquer le taux des prestations familiales au salaire plafonné.",
+              "work_accidents": "Appliquer le taux d’accidents du travail au salaire complet.",
+              "employee_amount": "Calculer la part salariale sur la base de cotisation.",
+              "employer_amount": "Additionner les cotisations patronales.",
+              "total_amount": "Additionner les parts salariale et patronale.",
+              "percentage": "Appliquer le taux total à la base de calcul.",
+              "progressive_bracket": "Calculer la part imposable comprise dans cette tranche.",
+              "progressiveStep": "Additionner les montants calculés pour les tranches appliquées.",
+              "rateStep": "Appliquer le taux configuré à la base de calcul.",
+              "add": "Additionner les valeurs indiquées.",
+              "subtract": "Soustraire les valeurs indiquées.",
+              "multiply": "Multiplier les valeurs indiquées.",
+              "divide": "Diviser les valeurs indiquées.",
+              "min": "Retenir la plus petite valeur indiquée.",
+              "max": "Retenir la plus grande valeur indiquée.",
+              "roundStep": "Arrondir la valeur au nombre de décimales indiqué.",
+              "input_rounding": "Appliquer la règle d’arrondi configurée à la base d’entrée.",
+              "result": "Arrondir le montant final à deux décimales, selon la règle de l’arrondi au supérieur.",
+              "contributionRate": "Appliquer le taux de cotisation à l’entrée « {base} ».",
+              "totalContributionRate": "Appliquer le taux total de cotisation à l’entrée « {base} ».",
+              "progressiveBracket": "Appliquer la tranche {index} à l’entrée « {base} ».",
+              "progressive": "Appliquer le barème progressif à l’entrée « {base} ».",
+              "rate": "Appliquer {rate} % à l’entrée « {base} ».",
+              "arithmetic": "Appliquer l’opération « {operation} » à {count, plural, one {# opérande} other {# opérandes}}.",
+              "round": "Arrondir à {places, plural, one {# décimale} other {# décimales}}, selon la règle de l’arrondi au supérieur.",
+              "roundFinal": "Arrondir le montant final à deux décimales, selon la règle de l’arrondi au supérieur."
+            },
+            "formulaFunctions": {
+              "floor": "partie entière inférieure",
+              "max": "maximum",
+              "min": "minimum",
+              "progressive_scale": "barème progressif",
+              "round": "arrondi",
+              "sum": "somme"
+            },
+            "stepLabel": "Étape {step}",
+            "formula": "Formule",
+            "substitution": "Valeurs remplacées dans la formule",
+            "unknownOperation": "Étape de calcul"
           }
         },
         "form": {
@@ -1409,19 +1799,24 @@
           "obligationType": "Type d’obligation",
           "applicability": "Conditions d’applicabilité",
           "formula": "Formule de calcul",
+          "calculator": "Calculateur fiscal",
+          "calculatorDescription": "Paramètres métier utilisés par le moteur en complément de la formule.",
+          "editCalculator": "Modifier le calculateur",
+          "calculatorInvalid": "Vérifiez le type de calculateur, ses paramètres et les conditions associées.",
           "editApplicability": "Modifier les conditions",
           "editFormula": "Modifier la formule",
           "countryFromRuleSet": "La juridiction est définie par le jeu sélectionné ({country}) et ne peut pas être modifiée ici.",
           "selectedRuleSet": "Jeu sélectionné : {name} · {country}",
           "selectedObligationType": "Obligation sélectionnée : {name} · {code}",
           "dueDateDay": "Jour du mois suivant",
-          "dueDateDescription": "Règle prise en charge : day_of_next_month, du jour 1 au jour 28.",
+          "dueDateDescription": "Échéance prise en charge : du 1er au 28 du mois suivant.",
           "help": {
             "authority": "Choisissez d’abord l’administration. Seuls les jeux en brouillon et types d’obligation qui lui sont rattachés seront ensuite proposés.",
             "ruleSet": "Les règles ne peuvent être ajoutées qu’à un jeu en brouillon. Son administration et son pays définissent la juridiction.",
             "obligationType": "Choisissez un type d’obligation rattaché à la même administration.",
             "applicability": "Le pays est fixé par le jeu sélectionné. Ajoutez les types de transaction, natures fiscales, régimes ou autres conditions prises en charge sous forme de JSON imbriqué.",
             "formula": "Construisez un objet JSON interprété par le moteur fiscal. Il s’agit de données déclaratives : n’ajoutez ni JavaScript, ni expression, ni code exécutable.",
+            "calculator": "Le calculateur applique les règles intégrées (minimum fiscal, TVA, cotisations sociales ou régime). Laissez l’objet vide si la formule suffit. Les taux et conditions complémentaires doivent être définis ensemble.",
             "dueDateDay": "L’échéance prise en charge est un jour compris entre 1 et 28 du mois suivant la période de l’obligation."
           },
           "validation": {
@@ -1438,12 +1833,14 @@
           "notFound": "Cette règle fiscale est introuvable.",
           "obligationFrequency": "Périodicité de l’obligation",
           "applicabilityExpression": "Expression d’applicabilité",
+          "testCasesDescription": "Consultez et gérez les scénarios qui valident cette règle avant la publication de son jeu.",
           "sections": {
             "identity": "Identité et références de la règle",
             "jurisdiction": "Juridiction et administration",
             "periodicity": "Périodicité de l’obligation",
             "applicability": "Conditions d’applicabilité",
-            "calculation": "Formule de calcul et échéance"
+            "calculation": "Formule de calcul et échéance",
+            "testCases": "Scénarios de validation"
           }
         },
         "confirmations": {
@@ -1455,6 +1852,118 @@
         "pagination": {
           "limit": "Règles par page",
           "page": "Page {current}"
+        }
+      },
+      "calculators": {
+        "singular": "calculateur fiscal",
+        "page": {
+          "eyebrow": "Référentiel fiscal",
+          "title": "Calculateurs fiscaux",
+          "description": "Consultez les moteurs de calcul disponibles pour les règles fiscales versionnées.",
+          "count": "{count} calculateur(s)"
+        },
+        "actions": {
+          "view": "Voir le calculateur",
+          "retry": "Réessayer",
+          "cardsView": "Cartes",
+          "tableView": "Tableau",
+          "refresh": "Actualiser",
+          "refreshing": "Actualisation…",
+          "clearFilters": "Effacer les filtres"
+        },
+        "list": {
+          "loading": "Chargement des calculateurs…",
+          "search": "Rechercher un calculateur…",
+          "allKinds": "Tous les types de calculateur",
+          "rulesCount": "Utilisé par {count} règle(s)",
+          "emptyTitle": "Aucun calculateur trouvé",
+          "emptyDescription": "Essayez une autre recherche ou un autre type de calculateur.",
+          "emptySearchTitle": "Aucun calculateur correspondant",
+          "emptySearchDescription": "Modifiez la recherche ou les filtres, puis réessayez.",
+          "exceptionCount": "{count, plural, one {# exception} other {# exceptions}}"
+        },
+        "table": {
+          "code": "Code",
+          "name": "Nom",
+          "kind": "Type de calculateur",
+          "rulesCount": "Règles utilisant le calculateur",
+          "createdAt": "Ajouté le",
+          "actions": "Actions",
+          "description": "Description"
+        },
+        "pagination": {
+          "limit": "Résultats par page",
+          "page": "Page {current}"
+        },
+        "kinds": {
+          "progressive": "Progressif",
+          "percentage": "Pourcentage",
+          "composite": "Composite",
+          "threshold": "Seuil",
+          "special": "Spécial"
+        },
+        "values": {
+          "notSpecified": "Non renseigné",
+          "minimumBase": {
+            "turnover": "Chiffre d’affaires",
+            "monthly_turnover": "Chiffre d’affaires mensuel",
+            "annual_turnover": "Chiffre d’affaires annuel",
+            "taxable_profit": "Bénéfice imposable"
+          }
+        },
+        "detail": {
+          "loading": "Chargement du calculateur…",
+          "notFound": "Le calculateur n’a pas pu être chargé.",
+          "sections": {
+            "metadata": "Métadonnées du catalogue",
+            "configuration": "Configuration du moteur",
+            "parameters": "Paramètres propres à la règle"
+          }
+        },
+        "form": {
+          "calculator": "Moteur de calcul",
+          "selectCalculator": "Sélectionner un calculateur",
+          "selectValue": "Sélectionner une base",
+          "fields": {
+            "standardRate": "Taux normal",
+            "minimumAmount": "Montant minimum d’impôt",
+            "minimumRate": "Taux minimum d’imposition",
+            "minimumBase": "Base de l’impôt minimum",
+            "atRate": "Taux de cotisation aux accidents du travail",
+            "reducedRate": "Taux réduit",
+            "reducedRateCondition": "Conditions du taux réduit",
+            "exemptionRules": "Règles d’exonération"
+          }
+        },
+        "catalog": {
+          "corporate_tax": {
+            "name": "Impôt sur les sociétés",
+            "description": "Applique le taux normal par défaut, le taux réduit si sa condition est vérifiée, puis le minimum d’imposition."
+          },
+          "percentage_with_regime": {
+            "name": "Pourcentage selon le régime fiscal",
+            "description": "Applique le taux normal par défaut et le taux réduit lorsque sa condition est vérifiée."
+          },
+          "progressive_standard": {
+            "name": "Impôt progressif sur le revenu",
+            "description": "Applique les tranches progressives au revenu imposable."
+          },
+          "progressive_with_fixed": {
+            "name": "Impôt progressif avec montant fixe",
+            "description": "Calcule les tranches progressives et ajoute un montant fixe."
+          },
+          "simple_percentage": {
+            "name": "Pourcentage simple",
+            "description": "Applique un taux unique à la base déclarée."
+          },
+          "social_contribution": {
+            "name": "Cotisations sociales",
+            "description": "Calcule les cotisations salariales et patronales, y compris les plafonds."
+          },
+          "vat_standard": {
+            "name": "TVA standard",
+            "description": "Calcule la taxe sur la valeur ajoutée avec des règles d’exonération configurables."
+          }
         }
       },
       "ruleTestCases": {
@@ -1469,10 +1978,13 @@
           "rulesError": "Les références des règles n’ont pas pu être chargées.",
           "ruleSetsError": "Les références des jeux de règles n’ont pas pu être chargées.",
           "countriesError": "Les références des pays n’ont pas pu être chargées.",
-          "currentPageCount": "{count} scénario(s) sur cette page"
+          "currentPageCount": "{count} scénario(s) sur cette page",
+          "ruleTitle": "Scénarios de test · {rule}",
+          "ruleDescription": "Consultez et gérez les scénarios de validation associés à {rule}."
         },
         "actions": {
           "create": "Créer un scénario",
+          "backToRules": "Retour aux règles",
           "save": "Enregistrer le scénario",
           "saving": "Enregistrement…",
           "cancel": "Annuler",
@@ -1553,6 +2065,11 @@
           "selectedRule": "Règle sélectionnée",
           "rule": "Règle fiscale en brouillon",
           "name": "Nom du scénario",
+          "errorTest": "Scénario d’erreur attendu",
+          "expectedError": "Code d’erreur attendu",
+          "errorInputs": "Entrées du scénario négatif",
+          "editErrorInputs": "Modifier les entrées du scénario négatif",
+          "expectedErrorDescription": "Le code d’erreur est comparé à celui retourné par le moteur fiscal.",
           "inputs": "Entrées numériques de la formule",
           "editInputs": "Entrées numériques de la formule",
           "expected": "Résultat calculé",
@@ -1581,6 +2098,12 @@
             "explanation": "Explication du moteur fiscal",
             "noExplanation": "Le moteur n’a fourni aucune étape explicative.",
             "running": "Exécution…",
+            "runAll": "Tester tous les scénarios",
+            "runningAll": "Exécution de tous les scénarios…",
+            "allResult": "Résultat de la validation complète",
+            "allSummary": "{passed} scénario(s) réussi(s) sur {total}",
+            "expectedError": "Erreur attendue",
+            "actualError": "Erreur réelle",
             "referenceError": "Certaines références ne sont pas disponibles; le scénario peut tout de même être exécuté.",
             "fullValidation": "La réussite de ce scénario ne publie pas le jeu. Tous les scénarios doivent réussir pendant la validation complète.",
             "openRuleSet": "Ouvrir le jeu de règles"
@@ -1589,7 +2112,12 @@
             "rule": "Choisissez une règle dont le jeu parent est toujours en brouillon. La règle associée ne peut plus être modifiée après la création.",
             "name": "Choisissez un nom explicite, unique pour la règle associée et limité à 120 caractères.",
             "inputs": "Les champs numériques sont générés depuis la formule de la règle. Le pays, lorsqu’il s’applique, est défini automatiquement.",
-            "expected": "Le moteur calcule automatiquement le montant et les métriques disponibles. Ces résultats sont en lecture seule et seront enregistrés avec le scénario."
+            "numericInput": "Saisissez la valeur numérique utilisée par la formule de la règle sélectionnée.",
+            "countryInput": "Ce pays est déterminé par la règle sélectionnée et ne peut pas être modifié ici.",
+            "expected": "Le moteur calcule automatiquement le montant et les métriques disponibles. Ces résultats sont en lecture seule et seront enregistrés avec le scénario.",
+            "errorTest": "Activez cette option pour vérifier qu’une entrée invalide produit le code d’erreur prévu.",
+            "expectedError": "Saisissez le code stable attendu, par exemple UNKNOWN_SECTOR.",
+            "errorInputs": "Modifiez les entrées structurées pour provoquer le cas d’erreur. Le pays reste défini automatiquement."
           },
           "validation": {
             "nameRequired": "Saisissez le nom du scénario.",
@@ -1601,7 +2129,8 @@
             "expectedRequired": "Calculez le résultat attendu avant l’enregistrement.",
             "expectedJson": "Le résultat attendu doit être calculé par le moteur fiscal.",
             "expectedObject": "Le résultat attendu doit être fourni par le moteur fiscal.",
-            "expectedAmount": "Le résultat calculé doit inclure un montant numérique reconnu."
+            "expectedAmount": "Le résultat calculé doit inclure un montant numérique reconnu.",
+            "expectedError": "Saisissez un code d’erreur valide en majuscules, chiffres et traits de soulignement."
           }
         },
         "detail": {
@@ -1789,6 +2318,7 @@
         "noSearchResultsDescription": "Essayez un autre nom d’administration, de centre, d’identifiant ou de régime.",
         "searchPlaceholder": "Rechercher une administration, un centre, un identifiant ou un régime",
         "clearSearch": "Effacer la recherche",
+        "clearFilters": "Effacer les filtres",
         "viewLabel": "Mode d’affichage",
         "pagination": {
           "label": "Pagination des administrations",
@@ -2508,6 +3038,9 @@
           "loading": "Chargement des options…",
           "editUnavailable": "La modification d’une attribution n’est pas disponible.",
           "organizationUnavailable": "Le contexte de l’organisation est manquant.",
+          "revoke": "Révoquer l’attribution",
+          "revokeTitle": "Révoquer cette attribution d’accès ?",
+          "revokeDescription": "Le membre perdra les accès accordés par ce rôle.",
           "membershipsLoadError": "Impossible de charger les adhésions actives.",
           "rolesLoadError": "Impossible de charger les rôles de l’organisation.",
           "membership": "ID de l’adhésion",
@@ -4616,6 +5149,7 @@
             "permissions": "{count, plural, =0 {Aucun rôle attribué} one {1 rôle attribué} other {# rôles attribués}}",
             "devices": "{count, plural, =0 {Aucun appareil actif} one {1 appareil actif} other {# appareils actifs}}",
             "consents": "{count, plural, =0 {Aucun consentement} one {1 consentement} other {# consentements}}",
+            "consentTypes": "{count, plural, =0 {Aucun type de consentement} one {1 type de consentement} other {# types de consentement}}",
             "mfaFactors": "{count, plural, =0 {Aucun facteur actif} one {1 facteur actif} other {# facteurs actifs}}",
             "oauthIdentities": "{count, plural, =0 {Aucune identité liée} one {1 identité liée} other {# identités liées}}"
           }
@@ -5085,6 +5619,7 @@
         "description": "État courant et historique append-only des consentements de ce compte.",
         "loadingUser": "Compte utilisateur",
         "count": "{count, plural, one {# type de consentement} other {# types de consentement}}",
+        "acceptedCount": "{count, plural, =0 {Aucune acceptation à jour} one {# acceptation à jour} other {# acceptations à jour}}",
         "currentVersion": "Version actuellement requise : {version}",
         "latestAcceptedVersion": "Dernière version acceptée",
         "latestAcceptedAt": "Dernière date d’acceptation",
@@ -5292,6 +5827,11 @@
       "alreadyAccount": "Vous avez déjà un compte ?",
       "signIn": "Se connecter",
       "securityNotice": "Vos données sont chiffrées et ne seront jamais partagées sans consentement.",
+      "uncertain": {
+        "title": "Votre compte a peut-être été créé",
+        "description": "Nous n’avons pas pu confirmer l’envoi du message de vérification. Vérifiez votre contact pour terminer l’inscription.",
+        "action": "Continuer la vérification"
+      },
       "portalConfirmation": {
         "title": "Créer votre accès au portail de {organization} ?",
         "description": "Votre compte GUC sera créé et associé au portail client de cette organisation.",
@@ -5401,7 +5941,7 @@
       }
     },
     "oauth": {
-      "orContinue": "ou continuer avec",
+      "orContinue": "ou",
       "providers": {
         "google": "Google",
         "facebook": "Facebook",
@@ -5456,6 +5996,10 @@
       "backToLoginPrompt": "Vous vous souvenez ?",
       "backToLogin": "Retour à la connexion",
       "securityNotice": "Si un compte correspond, vous recevrez un code. Nous ne confirmons jamais si un compte existe.",
+      "rateLimitedCountdown": "Nouvelle tentative possible dans {minutes}:{seconds}.",
+      "rateLimitedNotice": "Trop de demandes. Patientez avant de réessayer.",
+      "registerPrompt": "Vous n’avez pas encore de compte ?",
+      "registerLink": "Créer un compte",
       "sent": {
         "eyebrow": "Demande reçue",
         "title": "Vérifiez votre contact",
@@ -6082,6 +6626,11 @@
     "clientSpaces": "Espaces clients",
     "searchSwitcher": "Rechercher un espace…",
     "allOrganizations": "Toutes les organisations",
+    "organizationKinds": {
+      "individual": "Personne physique",
+      "legal_entity": "Personne morale"
+    },
+    "createBusinessOrganization": "Créer une organisation professionnelle",
     "createOrganization": "Créer une organisation",
     "members": "Membres",
     "invitations": "Invitations",

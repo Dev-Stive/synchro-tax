@@ -23,13 +23,7 @@
  *
  * Migrations d'origine : 0018_commerce_payroll
  */
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import { SqlRepository } from '../../../database/sql-repository';
 import { TenantContextRunner } from '../../../database/tenant-context';
@@ -40,16 +34,9 @@ export interface PayrollRunsRow {
   id: string;
   organization_id: string;
   created_at: string;
-  period_start: string;
-  period_end: string;
-  status: string;
-  currency: string;
-  employee_count: number;
-  gross_total: string;
-  deductions_total: string;
-  created_by: string;
-  finalized_at: string | null;
-  finalized_by: string | null;
+  updated_at: string;
+  row_version: number;
+  // TODO: colonnes métier
 }
 
 /**
@@ -97,34 +84,6 @@ export class PayrollRunsRepository extends SqlRepository {
       'SELECT * FROM payroll_runs ORDER BY created_at DESC, id DESC LIMIT $1',
       [Math.min(Math.max(limit, 1), 200)],
     );
-  }
-
-  async finalize(ctx: TenantContext, id: string): Promise<PayrollRunsRow> {
-    if (!ctx.userId) throw new UnauthorizedException();
-    return this.withTenant(ctx, async (q) => {
-      const { rows } = await q.query<PayrollRunsRow>(
-        `SELECT id, organization_id, period_start, period_end, status, currency,
-                employee_count, gross_total, deductions_total, created_by, created_at,
-                finalized_at, finalized_by
-           FROM payroll_runs WHERE id = $1 FOR UPDATE`,
-        [id],
-      );
-      const run = rows[0];
-      if (!run) throw new NotFoundException();
-      if (run.status === 'finalized') return run;
-      if (run.status !== 'draft') throw new ConflictException();
-      if (run.employee_count < 1) throw new BadRequestException();
-      const { rows: updated } = await q.query<PayrollRunsRow>(
-        `UPDATE payroll_runs SET status = 'finalized', finalized_at = now(), finalized_by = $2
-          WHERE id = $1
-          RETURNING id, organization_id, period_start, period_end, status, currency,
-                    employee_count, gross_total, deductions_total, created_by, created_at,
-                    finalized_at, finalized_by`,
-        [id, ctx.userId],
-      );
-      if (!updated[0]) throw new ConflictException();
-      return updated[0];
-    });
   }
 
   // TODO: create/update/delete selon caps de la feature

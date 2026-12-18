@@ -116,6 +116,8 @@ export const dashboardPaths = {
   home: '/dashboard',
   /** Création d'une nouvelle organisation. */
   newOrganization: '/dashboard/new',
+  /** Création d'une organisation personne morale. Le flow choisit déjà ce type par défaut. */
+  newLegalEntityOrganization: '/dashboard/new',
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -273,6 +275,13 @@ export function orgPaths(organizationId: string) {
     services: `${base}/services`,
     servicePriorities: `${base}/services/priorities`,
     serviceSubscriptions: `${base}/services/subscriptions`,
+    integrations: `${base}/integrations`,
+    integrationRoutes: `${base}/integrations/routes`,
+    integrationRouteDetail: (routeId: string) =>
+      `${base}/integrations/routes/${encodeURIComponent(routeId)}`,
+    integrationSubscriptions: `${base}/integrations/subscriptions`,
+    integrationSubscriptionDetail: (subscriptionId: string) =>
+      `${base}/integrations/subscriptions/${encodeURIComponent(subscriptionId)}`,
 
     // ── App Platform (add-ons) ─────────────────────────────────────────
     appPlatform: `${base}/app-platform`,
@@ -431,10 +440,20 @@ export const adminPaths = {
   /** Intégrations plateforme. Les ressources enfants gardent les identifiants de leurs parents. */
   integrations: '/admin/integrations',
   integrationProviders: '/admin/integrations/providers',
+  integrationProviderDetail: (providerId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}`,
   integrationProviderConnections: (providerId: string) =>
     `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections`,
+  integrationProviderConnectionDetail: (providerId: string, connectionId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}`,
   integrationConnectionCapabilities: (providerId: string, connectionId: string) =>
     `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/capabilities`,
+  integrationProviderCapabilityDetail: (
+    providerId: string,
+    connectionId: string,
+    capabilityId: string,
+  ) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/capabilities/${encodeURIComponent(capabilityId)}`,
   integrationCapabilityHealth: (providerId: string, connectionId: string, capabilityId: string) =>
     `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/capabilities/${encodeURIComponent(capabilityId)}/health`,
   integrationConnectionExchanges: (providerId: string, connectionId: string) =>
@@ -443,6 +462,20 @@ export const adminPaths = {
     `/admin/integrations/providers/${encodeURIComponent(providerId)}/connections/${encodeURIComponent(connectionId)}/inbound-events`,
   integrationProviderPlans: (providerId: string) =>
     `/admin/integrations/providers/${encodeURIComponent(providerId)}/plans`,
+  integrationProviderPlanDetail: (providerId: string, planId: string) =>
+    `/admin/integrations/providers/${encodeURIComponent(providerId)}/plans/${encodeURIComponent(planId)}`,
+  integrationConnectionDetail: (connectionId: string) =>
+    `/admin/integrations/connections/${encodeURIComponent(connectionId)}`,
+  integrationCapabilityDetail: (capabilityId: string) =>
+    `/admin/integrations/capabilities/${encodeURIComponent(capabilityId)}`,
+  integrationCapabilityTypeDetail: (code: string) =>
+    `/admin/integrations/capability-types/${encodeURIComponent(code)}`,
+  integrationHealthDetail: (capabilityId: string) =>
+    `/admin/integrations/health/${encodeURIComponent(capabilityId)}`,
+  integrationExchangeDetail: (exchangeId: string) =>
+    `/admin/integrations/exchanges/${encodeURIComponent(exchangeId)}`,
+  integrationInboundEventDetail: (eventId: string) =>
+    `/admin/integrations/inbound-events/${encodeURIComponent(eventId)}`,
   integrationConnections: '/admin/integrations/connections',
   integrationCapabilities: '/admin/integrations/capabilities',
   integrationHealth: '/admin/integrations/health',
@@ -450,17 +483,35 @@ export const adminPaths = {
   integrationInboundEvents: '/admin/integrations/inbound-events',
   integrationPlans: '/admin/integrations/plans',
   integrationCapabilityTypes: '/admin/integrations/capability-types',
+  integrationRoutes: '/admin/integrations/routes',
+  integrationRouteDetail: (routeId: string) =>
+    `/admin/integrations/routes/${encodeURIComponent(routeId)}`,
+  integrationSubscriptions: '/admin/integrations/subscriptions',
+  integrationSubscriptionDetail: (subscriptionId: string) =>
+    `/admin/integrations/subscriptions/${encodeURIComponent(subscriptionId)}`,
   /** Notifications plateforme (templates, deliveries). */
   messageTemplates: '/admin/notifications/message-templates',
   /** App Platform (apps, installations, webhooks). */
   appListings: '/admin/app-platform/app-listings',
+  /** Alias des fiches de l’App Platform, conservé pour les vues de catalogue. */
+  appPlatform: '/admin/app-platform/app-listings',
+  appPlatformDetail: (id: string) => `/admin/app-platform/app-listings/${encodeURIComponent(id)}`,
   extensionPoints: '/admin/app-platform/extension-points',
   appPlans: '/admin/app-platform/app-plans',
   appVersions: '/admin/app-platform/app-versions',
+  appPlatformVersions: '/admin/app-platform/app-versions',
+  appPlatformVersionDetail: (id: string) =>
+    `/admin/app-platform/app-versions/${encodeURIComponent(id)}`,
   appCredentials: '/admin/app-platform/app-credentials',
+  appPlatformCredentials: '/admin/app-platform/app-credentials',
+  appPlatformCredentialDetail: (id: string) =>
+    `/admin/app-platform/app-credentials/${encodeURIComponent(id)}`,
   apiScopes: '/admin/app-platform/api-scopes',
   webhookTopics: '/admin/app-platform/webhook-topics',
   apiRateLimitPolicies: '/admin/app-platform/api-rate-limit-policies',
+  /** Partenaires référencés par les fiches de l’App Platform. */
+  appPartners: '/admin/partners',
+  appPartnerDetail: (id: string) => `/admin/partners/${encodeURIComponent(id)}`,
   /** Ressources comptables administrées par la plateforme. */
   accounting: '/admin/accounting',
   accountPlans: '/admin/accounting/plans',
@@ -699,6 +750,20 @@ export function setOverlayTarget(target: OverlayTarget | null, replace = false):
 }
 
 export type AdminPath = (typeof adminPaths)[keyof typeof adminPaths];
+
+/**
+ * Routes de l’espace partenaire dans le groupe `[locale]/(app)/partner/*`.
+ */
+export const partnerPaths = {
+  /** Tableau de bord éditeur. */
+  home: '/partner',
+  /** Liste des applications SaaS rattachées au compte. */
+  apps: '/partner/apps',
+  /** Paramètres d’intégration de l’espace partenaire. */
+  integrations: '/partner/integrations',
+  /** Suivi des demandes de publication et de revue. */
+  publicationRequests: '/partner/publication-requests',
+} as const;
 
 // ════════════════════════════════════════════════════════════════════════════
 // PUBLIC — pages accessibles SANS session (`[locale]/(public)/*` + `(portal)`)

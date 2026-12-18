@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { CreateRuleSchema, TaxRuleApplicabilitySchema } from './rules.dto';
+import {
+  CreateRuleSchema,
+  TaxRuleApplicabilitySchema,
+  TaxRuleCalculatorSchema,
+} from './rules.dto';
 
 const ruleReferences = {
   ruleSetId: '00000000-0000-4000-8000-000000000001',
@@ -37,6 +41,27 @@ describe('TaxRuleApplicabilitySchema', () => {
     expect(
       TaxRuleApplicabilitySchema.safeParse({ countryCodes: ['CM'] }).success,
     ).toBe(false);
+  });
+
+  describe('TaxRuleCalculatorSchema', () => {
+    it.each(['corporate_tax', 'percentage_with_regime'] as const)(
+      'requires a standard rate for %s',
+      (code) => {
+        expect(TaxRuleCalculatorSchema.safeParse({ code }).success).toBe(false);
+        expect(
+          TaxRuleCalculatorSchema.parse({ code, standardRate: '0.33' }),
+        ).toMatchObject({ code, standardRate: '0.33' });
+      },
+    );
+
+    it('rejects a standard rate for calculators that do not use one', () => {
+      expect(
+        TaxRuleCalculatorSchema.safeParse({
+          code: 'simple_percentage',
+          standardRate: '0.33',
+        }).success,
+      ).toBe(false);
+    });
   });
 
   it('accepts the imported applicability shape in rule creation requests', () => {

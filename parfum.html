@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAISON ÉLIXIR — Parfums de Luxe</title>
+  <meta name="description" content="Maison Élixir — Parfumerie de niche. Découvrez nos fragrances d'exception, créées par des maîtres parfumeurs." />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Configuration Tailwind -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            noir:    '#0a0a0a',
+            cream:   '#faf7f2',
+            gold:    '#c9a961',
+            goldlt:  '#e0c68a',
+            sand:    '#e8e0d5',
+            muted:   '#8b8478',
+          },
+          fontFamily: {
+            display: ['"Playfair Display"', 'serif'],
+            sans:    ['Inter', 'sans-serif'],
+          },
+          animation: {
+            'marquee': 'marquee 28s linear infinite',
+            'fade-up': 'fadeUp 0.8s ease forwards',
+            'float':   'float 6s ease-in-out infinite',
+          },
+          keyframes: {
+            marquee: {
+              '0%':   { transform: 'translateX(0)' },
+              '100%': { transform: 'translateX(-50%)' },
+            },
+            fadeUp: {
+              '0%':   { opacity: '0', transform: 'translateY(30px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            float: {
+              '0%,100%': { transform: 'translateY(0)' },
+              '50%':     { transform: 'translateY(-14px)' },
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* -------- Styles personnalisés -------- */
+    body { -webkit-font-smoothing: antialiased; }
+
+    /* Scrollbar élégante */
+    ::-webkit-scrollbar { width: 10px; }
+    ::-webkit-scrollbar-track { background: #faf7f2; }
+    ::-webkit-scrollbar-thumb { background: #c9a961; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #b08f4d; }
+
+    /* Révélation au scroll */
+    .reveal {
+      opacity: 0;
+      transform: translateY(40px);
+      transition: opacity 0.9s cubic-bezier(.16,1,.3,1),
+                  transform 0.9s cubic-bezier(.16,1,.3,1);
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* Effet de dégradé du hero */
+    .hero-gradient {
+      background: linear-gradient(120deg, rgba(10,10,10,0.92) 0%, rgba(10,10,10,0.55) 45%, rgba(10,10,10,0.15) 100%);
+    }
+
+    /* Ligne décorative dorée */
+    .gold-line::after {
+      content: '';
+      display: block;
+      width: 60px;
+      height: 2px;
+      background: #c9a961;
+      margin-top: 16px;
+    }
+
+    /* Text gradient doré */
+    .text-gold-gradient {
+      background: linear-gradient(90deg, #e0c68a, #c9a961, #e0c68a);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* Hover image produit */
+    .product-card img { transition: transform 0.8s cubic-bezier(.16,1,.3,1); }
+    .product-card:hover img { transform: scale(1.08); }
+
+    /* Bouton doré animé */
+    .btn-gold {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.4s ease;
+    }
+    .btn-gold::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, #e0c68a, #c9a961);
+      transform: translateX(-100%);
+      transition: transform 0.5s cubic-bezier(.16,1,.3,1);
+      z-index: -1;
+    }
+    .btn-gold:hover::before { transform: translateX(0); }
+  </style>
+</head>
+
+<body class="bg-cream text-noir font-sans antialiased selection:bg-gold selection:text-white">
+
+<!-- ============================================================
+     BARRE D'ANNONCE
+============================================================ -->
+<div class="bg-noir text-cream text-center text-[11px] tracking-[0.25em] py-3 font-light uppercase">
+  Livraison offerte dès 120€ &nbsp;·&nbsp; Échantillons gratuits à chaque commande
+</div>
+
+<!-- ============================================================
+     HEADER / NAVIGATION
+============================================================ -->
+<header id="navbar" class="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-sand transition-all duration-300">
+  <nav class="max-w-7xl mx-auto px-6 lg:px-10">
+    <div class="flex items-center justify-between h-20">
+
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-3">
+        <i class="fa-solid fa-droplet text-gold text-xl"></i>
+        <div class="leading-none">
+          <span class="font-display text-2xl font-bold tracking-tight">MAISON</span>
+          <span class="font-display text-2xl font-light italic text-gold">Élixir</span>
+        </div>
+      </a>
+
+      <!-- Liens desktop -->
+      <ul class="hidden lg:flex items-center gap-9 text-[13px] uppercase tracking-widest font-medium">
+        <li><a href="#collections" class="hover:text-gold transition-colors">Collections</a></li>
+        <li><a href="#produits"    class="hover:text-gold transition-colors">Boutique</a></li>
+        <li><a href="#histoire"    class="hover:text-gold transition-colors">Notre Histoire</a></li>
+        <li><a href="#avis"        class="hover:text-gold transition-colors">Avis</a></li>
+        <li><a href="#contact"     class="hover:text-gold transition-colors">Contact</a></li>
+      </ul>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-5">
+        <button aria-label="Recherche" class="hidden sm:block text-lg hover:text-gold transition-colors">
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+        <button aria-label="Compte" class="hidden sm:block text-lg hover:text-gold transition-colors">
+          <i class="fa-regular fa-user"></i>
+        </button>
+        <button id="cartBtn" aria-label="Panier" class="relative text-lg hover:text-gold transition-colors">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span id="cartCount" class="absolute -top-2 -right-3 bg-gold text-noir text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center scale-0 transition-transform duration-300">0</span>
+        </button>
+
+        <!-- Burger mobile -->
+        <button id="menuBtn" aria-label="Menu" class="lg:hidden text-xl">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Menu mobile -->
+  <div id="mobileMenu" class="lg:hidden hidden border-t border-sand bg-cream">
+    <ul class="flex flex-col px-6 py-5 gap-4 text-sm uppercase tracking-widest font-medium">
+      <li><a href="#collections" class="block py-2">Collections</a></li>
+      <li><a href="#produits"    class="block py-2">Boutique</a></li>
+      <li><a href="#histoire"    class="block py-2">Notre Histoire</a></li>
+      <li><a href="#avis"        class="block py-2">Avis</a></li>
+      <li><a href="#contact"     class="block py-2">Contact</a></li>
+    </ul>
+  </div>
+</header>
+
+<!-- ============================================================
+     HERO
+============================================================ -->
+<section class="relative h-[92vh] min-h-[620px] overflow-hidden bg-noir">
+  <img src="https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1920&q=80"
+       alt="Flacon de parfum de luxe"
+       class="absolute inset-0 w-full h-full object-cover opacity-80" />
+  <div class="absolute inset-0 hero-gradient"></div>
+
+  <div class="relative h-full max-w-7xl mx-auto px-6 lg:px-10 flex items-center">
+    <div class="max-w-2xl text-cream">
+      <p class="text-gold tracking-[0.4em] text-xs uppercase mb-6 animate-[fadeUp_1s_ease_forwards]">
+        Parfumerie de niche · Depuis 1987
+      </p>
+      <h1 class="font-display text-5xl sm:text-6xl lg:text-7xl font-bold leading-[1.05] mb-7">
+        L'art du parfum <br />
+        <span class="italic font-light text-gold-gradient">réinventé</span>
+      </h1>
+      <p class="text-cream/80 text-lg font-light leading-relaxed mb-10 max-w-lg">
+        Des fragrances rares, composées à Grasse par nos maîtres parfumeurs.
+        Chaque flacon raconte une histoire, chaque note éveille une émotion.
+      </p>
+      <div class="flex flex-wrap gap-4">
+        <a href="#produits" class="btn-gold bg-gold text-noir px-9 py-4 text-xs uppercase tracking-[0.2em] font-semibold">
+          Découvrir la collection
+        </a>
+        <a href="#histoire" class="border border-cream/40 text-cream px-9 py-4 text-xs uppercase tracking-[0.2em] font-medium hover:bg-cream hover:text-noir transition-all duration-300">
+          Notre maison
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Indicateur de scroll -->
+  <div class="absolute bottom-8 left-1/2 -translate-x-1/2 text-cream/70 flex flex-col items-center gap-2 animate-bounce">
+    <span class="text-[10px] uppercase tracking-[0.3em]">Scroll</span>
+    <i class="fa-solid fa-arrow-down text-sm"></i>
+  </div>
+</section>
+
+<!-- ============================================================
+     BANDEAU DÉFILANT
+============================================================ -->
+<div class="bg-noir text-cream/80 py-5 overflow-hidden border-y border-gold/20">
+  <div class="flex whitespace-nowrap animate-marquee w-max">
+    <div class="flex items-center gap-14 px-7 text-xs uppercase tracking-[0.3em] font-light">
+      <span>✦ Ingredients naturels</span>
+      <span>✦ Fabriqué en France</span>
+      <span>✦ Cruelty free</span>
+      <span>✦ Packaging recyclable</span>
+      <span>✦ Maîtres parfumeurs</span>
+      <span>✦ Édition limitée</span>
+    </div>
+    <div class="flex items-center gap-14 px-7 text-xs uppercase tracking-[0.3em] font-light">
+      <span>✦ Ingredients naturels</span>
+      <span>✦ Fabriqué en France</span>
+      <span>✦ Cruelty free</span>
+      <span>✦ Packaging recyclable</span>
+      <span>✦ Maîtres parfumeurs</span>
+      <span>✦ Édition limitée</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     COLLECTIONS
+============================================================ -->
+<section id="collections" class="py-24 lg:py-32 max-w-7xl mx-auto px-6 lg:px-10">
+  <div class="text-center mb-16 reveal">
+    <p class="text-gold tracking-[0.35em] text-xs uppercase mb-4">Nos univers olfactifs</p>
+    <h2 class="font-display text-4xl sm:text-5xl font-bold">Collections signature</h2>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-6">
+    <!-- Collection 1 -->
+    <a href="#produits" class="reveal group relative h-[420px] overflow-hidden rounded-sm bg-noir">
+      <img src="https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=80"
+           alt="Collection Boisée"
+           class="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:opacity-90 group-hover:scale-105 transition-all duration-700" />
+      <div class="absolute inset-0 bg-gradient-to-t from-noir via-noir/30 to-transparent"></div>
+      <div class="absolute bottom-0 p-8 text-cream">
+        <span class="text-gold text-xs uppercase tracking-[0.3em]">01</span>
+        <h3 class="font-display text-3xl font-semibold mt-2">Boisés Ambrés</h3>
+        <p class="text-cream/70 text-sm font-light mt-2">Chaleur et profondeur</p>
+      </div>
+    </a>
+
+    <!-- Collection 2 -->
+    <a href="#produits" class="reveal group relative h-[420px] overflow-hidden rounded-sm bg-noir" style="transition-delay:.1s">
+      <img src="https://images.unsplash.com/photo-1587017539504-67cfbddac569?auto=format&fit=crop&w=900&q=80"
+           alt="Collection Florale"
+           class="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:opacity-90 group-hover:scale-105 transition-all duration-700" />
+      <div class="absolute inset-0 bg-gradient-to-t from-noir via-noir/30 to-transparent"></div>
+      <div class="absolute bottom-0 p-8 text-cream">
+        <span class="text-gold text-xs uppercase tracking-[0.3em]">02</span>
+        <h3 class="font-display text-3xl font-semibold mt-2">Floraux Élégants</h3>
+        <p class="text-cream/70 text-sm font-light mt-2">Douceur et raffinement</p>
+      </div>
+    </a>
+
+    <!-- Collection 3 -->
+    <a href="#produits" class="reveal group relative h-[420px] overflow-hidden rounded-sm bg-noir" style="transition-delay:.2s">
+      <img src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=80"
+           alt="Collection Fraîche"
+           class="absolute inset-0 w-full h-full object-cover opacity-70 group-hover:opacity-90 group-hover:scale-105 transition-all duration-700" />
+      <div class="absolute inset-0 bg-gradient-to-t from-noir via-noir/30 to-transparent"></div>
+      <div class="absolute bottom-0 p-8 text-cream">
+        <span class="text-gold text-xs uppercase tracking-[0.3em]">03</span>
+        <h3 class="font-display text-3xl font-semibold mt-2">Frais Hespéridés</h3>
+        <p class="text-cream/70 text-sm font-light mt-2">Lumière et fraîcheur</p>
+      </div>
+    </a>
+  </div>
+</section>
+
+<!-- ============================================================
+     PRODUITS — BEST SELLERS
+============================================================ -->
+<section id="produits" class="py-24 lg:py-32 bg-white">
+  <div class="max-w-7xl mx-auto px-6 lg:px-10">
+
+    <!-- En-tête -->
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14 reveal">
+      <div>
+        <p class="text-gold tracking-[0.35em] text-xs uppercase mb-4">Les plus aimés</p>
+        <h2 class="font-display text-4xl sm:text-5xl font-bold">Nos best-sellers</h2>
+      </div>
+      <a href="#" class="text-xs uppercase tracking-[0.2em] font-medium border-b border-noir pb-1 hover:text-gold hover:border-gold transition-colors self-start md:self-auto">
+        Voir toute la boutique
+      </a>
+    </div>
+
+    <!-- Grille produits -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-8" id="productGrid">
+
+      <!-- Produit 1 -->
+      <article class="product-card reveal group" data-id="p1" data-name="Nuit d'Ambre" data-price="145" data-img="https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=700&q=80">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=700&q=80" alt="Nuit d'Ambre" class="w-full h-full object-cover" />
+          <span class="absolute top-4 left-4 bg-noir text-cream text-[10px] uppercase tracking-widest px-3 py-1">Best-seller</span>
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Boisé · Ambré</p>
+          <h3 class="font-display text-xl font-semibold">Nuit d'Ambre</h3>
+          <p class="text-gold font-medium mt-2">145 €</p>
+        </div>
+      </article>
+
+      <!-- Produit 2 -->
+      <article class="product-card reveal group" data-id="p2" data-name="Rose Impériale" data-price="165" data-img="https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=700&q=80" style="transition-delay:.1s">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=700&q=80" alt="Rose Impériale" class="w-full h-full object-cover" />
+          <span class="absolute top-4 left-4 bg-gold text-noir text-[10px] uppercase tracking-widest px-3 py-1">Nouveauté</span>
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Floral · Fruité</p>
+          <h3 class="font-display text-xl font-semibold">Rose Impériale</h3>
+          <p class="text-gold font-medium mt-2">165 €</p>
+        </div>
+      </article>
+
+      <!-- Produit 3 -->
+      <article class="product-card reveal group" data-id="p3" data-name="Oud Royal" data-price="220" data-img="https://images.unsplash.com/photo-1587017539504-67cfbddac569?auto=format&fit=crop&w=700&q=80" style="transition-delay:.2s">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1587017539504-67cfbddac569?auto=format&fit=crop&w=700&q=80" alt="Oud Royal" class="w-full h-full object-cover" />
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Oriental · Boisé</p>
+          <h3 class="font-display text-xl font-semibold">Oud Royal</h3>
+          <p class="text-gold font-medium mt-2">220 €</p>
+        </div>
+      </article>
+
+      <!-- Produit 4 -->
+      <article class="product-card reveal group" data-id="p4" data-name="Brume Marine" data-price="125" data-img="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=700&q=80" style="transition-delay:.3s">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=700&q=80" alt="Brume Marine" class="w-full h-full object-cover" />
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Frais · Aquatique</p>
+          <h3 class="font-display text-xl font-semibold">Brume Marine</h3>
+          <p class="text-gold font-medium mt-2">125 €</p>
+        </div>
+      </article>
+
+      <!-- Produit 5 -->
+      <article class="product-card reveal group" data-id="p5" data-name="Vanille Noire" data-price="155" data-img="https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=700&q=80">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=700&q=80" alt="Vanille Noire" class="w-full h-full object-cover" />
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Gourmand · Oriental</p>
+          <h3 class="font-display text-xl font-semibold">Vanille Noire</h3>
+          <p class="text-gold font-medium mt-2">155 €</p>
+        </div>
+      </article>
+
+      <!-- Produit 6 -->
+      <article class="product-card reveal group" data-id="p6" data-name="Jasmin d'Orient" data-price="175" data-img="https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=700&q=80" style="transition-delay:.1s">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=700&q=80" alt="Jasmin d'Orient" class="w-full h-full object-cover" />
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Floral · Blanc</p>
+          <h3 class="font-display text-xl font-semibold">Jasmin d'Orient</h3>
+          <p class="text-gold font-medium mt-2">175 €</p>
+        </div>
+      </article>
+
+      <!-- Produit 7 -->
+      <article class="product-card reveal group" data-id="p7" data-name="Cèdre Fumé" data-price="135" data-img="https://images.unsplash.com/photo-1585386959984-a4155224a1ad?auto=format&fit=crop&w=700&q=80" style="transition-delay:.2s">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1585386959984-a4155224a1ad?auto=format&fit=crop&w=700&q=80" alt="Cèdre Fumé" class="w-full h-full object-cover" />
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Boisé · Fumé</p>
+          <h3 class="font-display text-xl font-semibold">Cèdre Fumé</h3>
+          <p class="text-gold font-medium mt-2">135 €</p>
+        </div>
+      </article>
+
+      <!-- Produit 8 -->
+      <article class="product-card reveal group" data-id="p8" data-name="Élixir Blanc" data-price="190" data-img="https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=700&q=80" style="transition-delay:.3s">
+        <div class="relative overflow-hidden bg-sand aspect-[4/5] rounded-sm">
+          <img src="https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=700&q=80" alt="Élixir Blanc" class="w-full h-full object-cover" />
+          <span class="absolute top-4 left-4 bg-noir text-cream text-[10px] uppercase tracking-widest px-3 py-1">Édition limitée</span>
+          <button class="add-to-cart absolute inset-x-4 bottom-4 bg-noir text-cream text-xs uppercase tracking-[0.2em] py-3 opacity-0 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400 hover:bg-gold hover:text-noir">
+            Ajouter au panier
+          </button>
+        </div>
+        <div class="pt-5 text-center">
+          <p class="text-[11px] uppercase tracking-[0.25em] text-muted mb-2">Musqué · Poudré</p>
+          <h3 class="font-display text-xl font-semibold">Élixir Blanc</h3>
+          <p class="text-gold font-medium mt-2">190 €</p>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     HISTOIRE / À PROPOS
+============================================================ -->
+<section id="histoire" class="py-24 lg:py-32 bg-noir text-cream overflow-hidden">
+  <div class="max-w-7xl mx-auto px-6 lg:px-10 grid lg:grid-cols-2 gap-16 items-center">
+
+    <!-- Image -->
+    <div class="reveal relative">
+      <div class="relative aspect-[4/5] overflow-hidden rounded-sm">
+        <img src="https://images.unsplash.com/photo-1595425964272-fc6e3d1e5b1e?auto=format&fit=crop&w=900&q=80"
+             alt="Atelier de parfumerie"
+             class="w-full h-full object-cover" />
+      </div>
+      <!-- Cadre décoratif -->
+      <div class="absolute -bottom-6 -right-6 w-40 h-40 border border-gold hidden sm:block"></div>
+    </div>
+
+    <!-- Texte -->
+    <div class="reveal" style="transition-delay:.15s">
+      <p class="text-gold tracking-[0.35em] text-xs uppercase mb-5">Notre maison</p>
+      <h2 class="font-display text-4xl sm:text-5xl font-bold leading-tight mb-7">
+        Un savoir-faire <br /><span class="italic font-light text-gold-gradient">d'exception</span>
+      </h2>
+      <p class="text-cream/75 font-light leading-relaxed mb-6">
+        Fondée en 1987 à Grasse, berceau mondial de la parfumerie, Maison Élixir
+        perpétue un art de vivre olfactif unique. Nos créations naissent de la
+        rencontre entre des matières premières rares et le geste précis de nos
+        maîtres parfumeurs.
+      </p>
+      <p class="text-cream/75 font-light leading-relaxed mb-10">
+        Chaque flacon est une œuvre : composé à la main, macéré lentement,
+        et sublimé par un packaging éco-conçu.
+      </p>
+
+      <!-- Statistiques -->
+      <div class="grid grid-cols-3 gap-6 border-t border-cream/15 pt-8">
+        <div>
+          <p class="font-display text-4xl font-bold text-gold">37</p>
+          <p class="text-[11px] uppercase tracking-[0.2em] text-cream/60 mt-2">Ans d'héritage</p>
+        </div>
+        <div>
+          <p class="font-display text-4xl font-bold text-gold">120+</p>
+          <p class="text-[11px] uppercase tracking-[0.2em] text-cream/60 mt-2">Fragrances créées</p>
+        </div>
+        <div>
+          <p class="font-display text-4xl font-bold text-gold">50k</p>
+          <p class="text-[11px] uppercase tracking-[0.2em] text-cream/60 mt-2">Clients conquis</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     AVIS CLIENTS
+============================================================ -->
+<section id="avis" class="py-24 lg:py-32 max-w-7xl mx-auto px-6 lg:px-10">
+  <div class="text-center mb-16 reveal">
+    <p class="text-gold tracking-[0.35em] text-xs uppercase mb-4">Témoignages</p>
+    <h2 class="font-display text-4xl sm:text-5xl font-bold">Ce que disent nos clients</h2>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-8">
+    <!-- Avis 1 -->
+    <div class="reveal bg-white p-9 rounded-sm border border-sand">
+      <div class="flex gap-1 text-gold mb-5">
+        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+        <i class="fa-solid fa-star"></i>
+      </div>
+      <p class="font-light leading-relaxed text-noir/80 italic mb-7">
+        « Une fragrance sublime qui tient toute la journée. Le sillage de
+        Nuit d'Ambre est tout simplement hypnotique. »
+      </p>
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-gold/20 flex items-center justify-center text-gold font-semibold">C</div>
+        <div>
+          <p class="font-medium text-sm">Camille L.</p>
+          <p class="text-xs text-muted">Paris</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Avis 2 -->
+    <div class="reveal bg-white p-9 rounded-sm border border-sand" style="transition-delay:.1s">
+      <div class="flex gap-1 text-gold mb-5">
+        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+        <i class="fa-solid fa-star"></i>
+      </div>
+      <p class="font-light leading-relaxed text-noir/80 italic mb-7">
+        « Emballage magnifique, livraison rapide et un parfum d'une finesse
+        rare. J'ai trouvé ma signature. »
+      </p>
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-gold/20 flex items-center justify-center text-gold font-semibold">T</div>
+        <div>
+          <p class="font-medium text-sm">Thomas R.</p>
+          <p class="text-xs text-muted">Lyon</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Avis 3 -->
+    <div class="reveal bg-white p-9 rounded-sm border border-sand" style="transition-delay:.2s">
+      <div class="flex gap-1 text-gold mb-5">
+        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+        <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+        <i class="fa-solid fa-star"></i>
+      </div>
+      <p class="font-light leading-relaxed text-noir/80 italic mb-7">
+        « Le service client est exceptionnel et les échantillons offerts
+        m'ont permis de découvrir des merveilles. »
+      </p>
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-full bg-gold/20 flex items-center justify-center text-gold font-semibold">S</div>
+        <div>
+          <p class="font-medium text-sm">Sophie M.</p>
+          <p class="text-xs text-muted">Bordeaux</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     NEWSLETTER
+============================================================ -->
+<section id="contact" class="py-24 bg-sand">
+  <div class="max-w-3xl mx-auto px-6 text-center reveal">
+    <p class="text-gold tracking-[0.35em] text-xs uppercase mb-4">Rejoignez le cercle</p>
+    <h2 class="font-display text-4xl sm:text-5xl font-bold mb-5">
+      Recevez nos créations en avant-première
+    </h2>
+    <p class="text-muted font-light mb-10 max-w-xl mx-auto">
+      Inscrivez-vous à notre newsletter et bénéficiez de 10% sur votre première commande.
+    </p>
+
+    <form id="newsletterForm" class="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto">
+      <input
+        type="email"
+        required
+        placeholder="Votre adresse e-mail"
+        class="flex-1 bg-white border border-sand px-6 py-4 text-sm focus:outline-none focus:border-gold transition-colors"
+      />
+      <button
+        type="submit"
+        class="btn-gold bg-noir text-cream px-9 py-4 text-xs uppercase tracking-[0.2em] font-semibold hover:text-noir">
+        S'inscrire
+      </button>
+    </form>
+    <p id="newsletterMsg" class="text-gold text-sm mt-5 opacity-0 transition-opacity duration-500">
+      ✦ Merci ! Vérifiez votre boîte mail.
+    </p>
+  </div>
+</section>
+
+<!-- ============================================================
+     FOOTER
+============================================================ -->
+<footer class="bg-noir text-cream/70 pt-20 pb-10">
+  <div class="max-w-7xl mx-auto px-6 lg:px-10">
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-12 pb-14 border-b border-cream/10">
+
+      <!-- Marque -->
+      <div>
+        <div class="flex items-center gap-3 mb-5">
+          <i class="fa-solid fa-droplet text-gold text-xl"></i>
+          <div class="leading-none">
+            <span class="font-display text-xl font-bold text-cream">MAISON</span>
+            <span class="font-display text-xl font-light italic text-gold">Élixir</span>
+          </div>
+        </div>
+        <p class="text-sm font-light leading-relaxed mb-6">
+          Parfumerie de niche française. Créations rares et intemporelles
+          depuis 1987.
+        </p>
+        <div class="flex gap-4">
+          <a href="#" aria-label="Instagram" class="w-10 h-10 border border-cream/20 flex items-center justify-center hover:bg-gold hover:text-noir hover:border-gold transition-all">
+            <i class="fa-brands fa-instagram"></i>
+          </a>
+          <a href="#" aria-label="Facebook" class="w-10 h-10 border border-cream/20 flex items-center justify-center hover:bg-gold hover:text-noir hover:border-gold transition-all">
+            <i class="fa-brands fa-facebook-f"></i>
+          </a>
+          <a href="#" aria-label="Pinterest" class="w-10 h-10 border border-cream/20 flex items-center justify-center hover:bg-gold hover:text-noir hover:border-gold transition-all">
+            <i class="fa-brands fa-pinterest-p"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Boutique -->
+      <div>
+        <h4 class="text-cream text-xs uppercase tracking-[0.25em] font-semibold mb-6">Boutique</h4>
+        <ul class="space-y-3 text-sm font-light">
+          <li><a href="#" class="hover:text-gold transition-colors">Nouveautés</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">Best-sellers</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">Coffrets</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">Échantillons</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">Cartes cadeaux</a></li>
+        </ul>
+      </div>
+
+      <!-- Aide -->
+      <div>
+        <h4 class="text-cream text-xs uppercase tracking-[0.25em] font-semibold mb-6">Aide</h4>
+        <ul class="space-y-3 text-sm font-light">
+          <li><a href="#" class="hover:text-gold transition-colors">Livraison</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">Retours</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">FAQ</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">Nous contacter</a></li>
+          <li><a href="#" class="hover:text-gold transition-colors">Suivi de commande</a></li>
+        </ul>
+      </div>
+
+      <!-- Contact -->
+      <div>
+        <h4 class="text-cream text-xs uppercase tracking-[0.25em] font-semibold mb-6">Contact</h4>
+        <ul class="space-y-4 text-sm font-light">
+          <li class="flex gap-3"><i class="fa-solid fa-location-dot text-gold mt-1"></i> 12 Rue des Parfumeurs, 06130 Grasse</li>
+          <li class="flex gap-3"><i class="fa-solid fa-envelope text-gold mt-1"></i> contact@maison-elixir.fr</li>
+          <li class="flex gap-3"><i class="fa-solid fa-phone text-gold mt-1"></i> +33 4 93 00 00 00</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-8 text-xs text-cream/40">
+      <p>© 2025 Maison Élixir. Tous droits réservés.</p>
+      <div class="flex gap-6">
+        <a href="#" class="hover:text-gold transition-colors">Mentions légales</a>
+        <a href="#" class="hover:text-gold transition-colors">CGV</a>
+        <a href="#" class="hover:text-gold transition-colors">Confidentialité</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- ============================================================
+     PANIER LATÉRAL (DRAWER)
+============================================================ -->
+<div id="cartOverlay" class="fixed inset-0 bg-noir/60 backdrop-blur-sm z-50 opacity-0 pointer-events-none transition-opacity duration-400"></div>
+
+<aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-cream z-50 translate-x-full transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] flex flex-col shadow-2xl">
+  <!-- En-tête -->
+  <div class="flex items-center justify-between px-7 py-6 border-b border-sand">
+    <h3 class="font-display text-2xl font-semibold">Votre panier</h3>
+    <button id="closeCart" aria-label="Fermer le panier" class="text-xl hover:text-gold transition-colors">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- Articles -->
+  <div id="cartItems" class="flex-1 overflow-y-auto px-7 py-6 space-y-5">
+    <p id="cartEmpty" class="text-center text-muted font-light py-16">
+      Votre panier est vide.
+    </p>
+  </div>
+
+  <!-- Pied -->
+  <div class="border-t border-sand px-7 py-6">
+    <div class="flex items-center justify-between mb-5">
+      <span class="text-sm uppercase tracking-widest text-muted">Total</span>
+      <span id="cartTotal" class="font-display text-2xl font-bold text-gold">0 €</span>
+    </div>
+    <button class="btn-gold w-full bg-noir text-cream py-4 text-xs uppercase tracking-[0.2em] font-semibold hover:text-noir">
+      Passer commande
+    </button>
+    <p class="text-center text-[11px] text-muted mt-4 font-light">
+      Paiement sécurisé · Livraison offerte dès 120€
+    </p>
+  </div>
+</aside>
+
+<!-- ============================================================
+     SCRIPTS
+============================================================ -->
+<script>
+  /* ---------- Menu mobile ---------- */
+  const menuBtn   = document.getElementById('menuBtn');
+  const mobileMenu = document.getElementById('mobileMenu');
+  menuBtn.addEventListener('click', () => {
+    mobileMenu.classList.toggle('hidden');
+    menuBtn.innerHTML = mobileMenu.classList.contains('hidden')
+      ? '<i class="fa-solid fa-bars"></i>'
+      : '<i class="fa-solid fa-xmark"></i>';
+  });
+  // Fermer le menu au clic sur un lien
+  mobileMenu.querySelectorAll('a').forEach(a =>
+    a.addEventListener('click', () => {
+      mobileMenu.classList.add('hidden');
+      menuBtn.innerHTML = '<i class="fa-solid fa-bars"></i>';
+    })
+  );
+
+  /* ---------- Navbar au scroll ---------- */
+  const navbar = document.getElementById('navbar');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 40) {
+      navbar.classList.add('shadow-md');
+    } else {
+      navbar.classList.remove('shadow-md');
+    }
+  });
+
+  /* ---------- Révélation au scroll ---------- */
+  const revealEls = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  revealEls.forEach(el => io.observe(el));
+
+  /* ---------- Newsletter ---------- */
+  const newsletterForm = document.getElementById('newsletterForm');
+  const newsletterMsg  = document.getElementById('newsletterMsg');
+  newsletterForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    newsletterMsg.style.opacity = '1';
+    newsletterForm.reset();
+  });
+
+  /* ==========================================================
+     PANIER
+  ========================================================== */
+  const cartBtn    = document.getElementById('cartBtn');
+  const cartDrawer = document.getElementById('cartDrawer');
+  const cartOverlay = document.getElementById('cartOverlay');
+  const closeCart  = document.getElementById('closeCart');
+  const cartItems  = document.getElementById('cartItems');
+  const cartEmpty  = document.getElementById('cartEmpty');
+  const cartTotal  = document.getElementById('cartTotal');
+  const cartCount  = document.getElementById('cartCount');
+
+  let cart = []; // { id, name, price, img, qty }
+
+  /* --- Ouvrir / fermer --- */
+  function openCart() {
+    cartDrawer.classList.remove('translate-x-full');
+    cartOverlay.classList.remove('opacity-0', 'pointer-events-none');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeCartFn() {
+    cartDrawer.classList.add('translate-x-full');
+    cartOverlay.classList.add('opacity-0', 'pointer-events-none');
+    document.body.style.overflow = '';
+  }
+  cartBtn.addEventListener('click', openCart);
+  closeCart.addEventListener('click', closeCartFn);
+  cartOverlay.addEventListener('click', closeCartFn);
+
+  /* --- Ajouter au panier --- */
+  document.querySelectorAll('.add-to-cart').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const card = btn.closest('.product-card');
+      const id    = card.dataset.id;
+      const name  = card.dataset.name;
+      const price = parseFloat(card.dataset.price);
+      const img   = card.dataset.img;
+
+      const existing = cart.find(item => item.id === id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id, name, price, img, qty: 1 });
+      }
+      renderCart();
+      openCart();
+    });
+  });
+
+  /* --- Afficher le panier --- */
+  function renderCart() {
+    // Vider
+    cartItems.querySelectorAll('.cart-item').forEach(el => el.remove());
+
+    const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+    const total = cart.reduce((s, i) => s + i.qty * i.price, 0);
+
+    // Compteur badge
+    cartCount.textContent = totalQty;
+    cartCount.classList.toggle('scale-0', totalQty === 0);
+    cartCount.classList.toggle('scale-100', totalQty > 0);
+
+    // État vide
+    cartEmpty.style.display = cart.length === 0 ? 'block' : 'none';
+
+    // Total
+    cartTotal.textContent = total.toFixed(0) + ' €';
+
+    // Lignes
+    cart.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'cart-item flex gap-4 pb-5 border-b border-sand';
+      row.innerHTML = `
+        <div class="w-20 h-24 bg-sand overflow-hidden rounded-sm shrink-0">
+          <img src="${item.img}" alt="${item.name}" class="w-full h-full object-cover" />
+        </div>
+        <div class="flex-1 flex flex-col">
+          <div class="flex justify-between gap-3">
+            <h4 class="font-display text-lg font-semibold leading-tight">${item.name}</h4>
+            <button class="remove-item text-muted hover:text-gold transition-colors" data-id="${item.id}" aria-label="Retirer">
+              <i class="fa-solid fa-trash-can text-sm"></i>
+            </button>
+          </div>
+          <p class="text-gold font-medium mt-1">${item.price} €</p>
+          <div class="mt-auto flex items-center gap-3">
+            <button class="qty-btn w-8 h-8 border border-sand hover:border-gold transition-colors" data-id="${item.id}" data-delta="-1">−</button>
+            <span class="text-sm font-medium w-5 text-center">${item.qty}</span>
+            <button class="qty-btn w-8 h-8 border border-sand hover:border-gold transition-colors" data-id="${item.id}" data-delta="1">+</button>
+          </div>
+        </div>
+      `;
+      cartItems.appendChild(row);
+    });
+
+    // Écouteurs
+    cartItems.querySelectorAll('.remove-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cart = cart.filter(i => i.id !== btn.dataset.id);
+        renderCart();
+      });
+    });
+    cartItems.querySelectorAll('.qty-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = cart.find(i => i.id === btn.dataset.id);
+        if (!item) return;
+        item.qty += parseInt(btn.dataset.delta, 10);
+        if (item.qty <= 0) cart = cart.filter(i => i.id !== item.id);
+        renderCart();
+      });
+    });
+  }
+</script>
+
+</body>
+</html>

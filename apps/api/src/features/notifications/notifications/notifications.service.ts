@@ -54,11 +54,5 @@ export class NotificationsService {
     return this.repo.list(ctx, limit);
   }
 
-  async markRead(ctx: TenantContext, id: string): Promise<NotificationsRow> {
-    const row = await this.repo.markRead(ctx, id);
-    if (!row) throw new NotFoundException();
-    return row;
-  }
-
   // TODO: create/update/delete si exposés
 }

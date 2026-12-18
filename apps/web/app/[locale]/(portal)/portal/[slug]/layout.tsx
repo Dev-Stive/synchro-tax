@@ -15,7 +15,7 @@
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import Image from 'next/image';
-import { getPublicOrganization } from '@/features/organizations/api/server-marketplace';
+import { getPublicOrganization } from '@/features/marketplace/api';
 import { dashboardPaths } from '@/lib/constants/routes';
 import { OrganizationThemeScope } from '@/components/layout/organization-theme-scope';
 

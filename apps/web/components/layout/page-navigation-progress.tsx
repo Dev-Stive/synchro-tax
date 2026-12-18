@@ -100,10 +100,10 @@ export function PageNavigationProgress() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-0.5 bg-sky-400/20"
+      className="z-100 bg-primary/10 pointer-events-none fixed inset-x-0 top-0 h-0.5"
     >
       <div
-        className="h-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.8)] transition-[width] duration-200 ease-out motion-reduce:transition-none"
+        className="bg-primary h-full transition-[width] duration-200 ease-out motion-reduce:transition-none"
         style={{ width: `${progress}%` }}
       />
     </div>

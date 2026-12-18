@@ -192,8 +192,18 @@ export function LocalesTable(props: LocalesTableProps): React.JSX.Element {
   const handleFiltersChange = React.useCallback(
     (filters: Record<string, string[]>) => {
       emitQueryChange({
-        isEnabled: filters.isEnabled?.[0],
-        isRtl: filters.isRtl?.[0],
+        isEnabled:
+          filters.isEnabled?.[0] === 'true'
+            ? 'true'
+            : filters.isEnabled?.[0] === 'false'
+              ? 'false'
+              : undefined,
+        isRtl:
+          filters.isRtl?.[0] === 'true'
+            ? 'true'
+            : filters.isRtl?.[0] === 'false'
+              ? 'false'
+              : undefined,
       });
     },
     [emitQueryChange],

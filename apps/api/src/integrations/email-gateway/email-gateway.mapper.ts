@@ -806,11 +806,10 @@ export function toSendGridBody(payload: EmailPayload): SendGridMailBody {
 
   const content: Array<{ type: string; value: string }> = [];
   if (!payload.templateId) {
+    content.push({ type: 'text/html', value: payload.html });
     if (payload.text) {
       content.push({ type: 'text/plain', value: payload.text });
     }
-    // SendGrid expects MIME parts from least to most specific.
-    content.push({ type: 'text/html', value: payload.html });
   }
 
   const trackingSettings =

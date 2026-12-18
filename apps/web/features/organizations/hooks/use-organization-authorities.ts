@@ -14,8 +14,8 @@ import type {
   OrganizationAuthoritiesControllerDeregisterResponse,
   OrganizationAuthoritiesControllerUpdateBody,
   OrganizationAuthoritiesControllerUpdateResponse,
-  PlatformOrganizationsControllerFindAuthorityResponse,
-  PlatformOrganizationsControllerListAuthoritiesResponse,
+  PlatformOrganizationAuthoritiesControllerFindAuthorityResponse,
+  PlatformOrganizationAuthoritiesControllerListAuthoritiesResponse,
 } from '@workspace/contracts';
 
 import * as organizationsApi from '@/features/organizations/api';
@@ -50,7 +50,7 @@ export function useOrganizationAuthorities(
     isPrimary?: 'true' | 'false';
     q?: string;
   } = {},
-  options: QueryOptions<PlatformOrganizationsControllerListAuthoritiesResponse> = {},
+  options: QueryOptions<PlatformOrganizationAuthoritiesControllerListAuthoritiesResponse> = {},
 ) {
   return useQuery({
     ...options,
@@ -64,7 +64,7 @@ export function useOrganizationAuthorities(
 export function useOrganizationAuthority(
   organizationId: string,
   organizationAuthorityId: string,
-  options: QueryOptions<PlatformOrganizationsControllerFindAuthorityResponse> = {},
+  options: QueryOptions<PlatformOrganizationAuthoritiesControllerFindAuthorityResponse> = {},
 ) {
   return useQuery({
     ...options,

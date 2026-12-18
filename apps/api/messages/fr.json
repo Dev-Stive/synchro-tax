@@ -59,12 +59,6 @@
       "title": "Service temporairement indisponible",
       "detail": "Le service est momentanément indisponible (maintenance ou surcharge). Réessayez dans quelques instants."
     },
-    "db": {
-      "unavailable": {
-        "title": "Base de données inaccessible",
-        "detail": "L’API n’arrive pas à joindre Supabase. Votre demande n’a peut-être pas été enregistrée. Vérifiez la connexion Internet, actualisez la page avant de réessayer et communiquez la référence de l’erreur au support si le problème persiste."
-      }
-    },
     "unknown-error": {
       "title": "Erreur inattendue",
       "detail": "Une erreur non identifiée s'est produite. L'incident a été enregistré. Réessayez, et si le problème persiste, contactez le support en précisant l'heure de l'erreur."
@@ -383,12 +377,12 @@
       },
       "templates": {
         "verify-code": {
-          "subject": "Votre invitation partenaire GUC · Vérifiez votre adresse",
-          "preheader": "Confirmez votre adresse pour activer votre espace partenaire GUC.",
+          "subject": "Vérifiez votre adresse email · GUC",
+          "preheader": "Votre code GUC : {code} — expire dans {minutes} minutes",
           "badgeVerify": "Confirmation",
           "title": "Vérifiez votre adresse email",
           "greeting": "Bonjour {firstName},",
-          "bodyLine1": "Vous avez été invité comme partenaire GUC. Saisissez ce code pour confirmer votre adresse. Vous pourrez ensuite définir votre mot de passe et accéder à votre espace partenaire.",
+          "bodyLine1": "Pour confirmer votre adresse email et activer votre compte GUC, saisissez le code ci-dessous :",
           "codeLabel": "Votre code de vérification",
           "expiresLabel": "Expire dans {minutes} minutes",
           "maxAttemptsLabel": "{count} tentatives maximum",

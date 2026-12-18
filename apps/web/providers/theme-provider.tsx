@@ -80,7 +80,7 @@ function ThemeHotkey() {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       // Touche `D` (insensible à la casse)
-      if (typeof event.key !== 'string' || event.key.toLowerCase() !== 'd') return;
+      if (event.key.toLowerCase() !== 'd') return;
 
       // Ne pas interférer avec la saisie
       if (isTypingTarget(event.target)) return;

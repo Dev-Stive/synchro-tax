@@ -20,22 +20,12 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
 import { CommonModule } from '../../common/common.module';
-import { SupportTicketsController } from './support-tickets/support-tickets.controller';
-import { SupportTicketsRepository } from './support-tickets/support-tickets.repository';
-import { SupportTicketsService } from './support-tickets/support-tickets.service';
-import { SupportTicketMessagesRepository } from './support-ticket-messages/support-ticket-messages.repository';
-import { SupportTicketMessagesService } from './support-ticket-messages/support-ticket-messages.service';
 
 /** Module Support — providers/controllers à déclarer. */
 @Module({
   imports: [DatabaseModule, CommonModule],
-  providers: [
-    SupportTicketsRepository,
-    SupportTicketsService,
-    SupportTicketMessagesRepository,
-    SupportTicketMessagesService,
-  ],
-  controllers: [SupportTicketsController],
+  providers: [],
+  controllers: [],
   exports: [],
 })
 export class SupportModule {}

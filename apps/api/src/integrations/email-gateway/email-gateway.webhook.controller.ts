@@ -83,7 +83,7 @@
  *   - `../../database/tenant-context.js` (`TenantContextRunner`,
  *     `TenantContext`)
  *   - `../../common/decorators/public.decorator.js` (`Public`)
- *   - `../integration-adapter.js` (`INTEGRATION_ADAPTERS`,
+ *   - `../adapter.js` (`INTEGRATION_ADAPTERS`,
  *     `IntegrationAdapter`)
  *   - `./email-gateway.mapper.js` (`mapInboundEvent`,
  *     `NormalizedEmailEvent`)
@@ -131,10 +131,7 @@ import {
   SECRET_RESOLVER,
   type SecretResolver,
 } from '../../common/secrets/secret-resolver.js';
-import {
-  INTEGRATION_ADAPTERS,
-  type IntegrationAdapter,
-} from '../integration-adapter.js';
+import { INTEGRATION_ADAPTERS, type IntegrationAdapter } from '../adapter.js';
 import {
   mapInboundEvent,
   type NormalizedEmailEvent,

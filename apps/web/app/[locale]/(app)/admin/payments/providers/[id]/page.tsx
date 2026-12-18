@@ -1,27 +1,35 @@
-import { notFound } from 'next/navigation';
-import type { Locale } from '@/i18n/routing';
-import { requireSession } from '@/lib/auth/session';
-import { serverHttp } from '@/lib/api/server';
-import { ReadOnlyRecordDetail, type ReadOnlyRecord } from '@/features/admin/read-only-records';
-
-export default async function PaymentProviderDetailPage({
+/**
+ * Rôle : Page détail de `payment_providers`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
+ *
+ * Dépend de :
+ *   - apps/web/features/payments/payment-providers/api.ts
+ *   - apps/web/components/common/audit-timeline.tsx
+ *
+ * Ressources DB touchées : payment_providers
+ *
+ * À implémenter :
+ *   - export default async function PaymentProvidersDetailPage({ params })
+ *
+ * À respecter :
+ *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
+ *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
+ *
+ * Migrations d'origine : 0008_payments_links
+ */
+/**
+ * Page détail — squelette.
+ * À compléter avec les sections réelles + audit timeline.
+ */
+export default async function DetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; id: string }>;
+  params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
-  const { locale, id } = await params;
-  await requireSession(locale);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
-    notFound();
-  const row = await serverHttp.get<ReadOnlyRecord>(
-    `/v1/platform/payments/payment-providers/${encodeURIComponent(id)}`,
-    { locale: locale as Locale },
-  );
+  const { id } = await params;
   return (
-    <ReadOnlyRecordDetail
-      title="Détail du fournisseur de paiement"
-      record={row}
-      listPath={`/${locale}/admin/payments/providers`}
-    />
+    <main className="mx-auto max-w-4xl p-8">
+      <h1 className="text-2xl font-semibold">Détail</h1>
+      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
+    </main>
   );
 }

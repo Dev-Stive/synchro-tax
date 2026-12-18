@@ -3,7 +3,7 @@
     "add": "إضافة",
     "booleanField": "القيمة",
     "cancel": "إلغاء",
-    "clearFilters": "مسح عوامل التصفية",
+    "clearFilters": "مسح المرشحات",
     "clearSearch": "مسح البحث",
     "close": "إغلاق",
     "columns": "الأعمدة",
@@ -50,6 +50,190 @@
     "validationError": "خطأ في التحقق من صحة البيانات",
     "visibleColumns": "الأعمدة الظاهرة",
     "yes": "نعم"
+  },
+  "integrations": {
+    "capabilities": {
+      "singular": "إمكانية",
+      "page": {
+        "eyebrow": "الإدارة · التكاملات",
+        "title": "الإمكانيات المهيأة",
+        "description": "راجع الأوضاع وحدود المرونة وحالة التفعيل للإمكانيات ضمن اتصالات المزوّدين.",
+        "globalBadge": "كتالوج المنصة",
+        "loading": "جارٍ تحميل الإمكانيات…",
+        "loadingDescription": "جارٍ استرداد إعدادات الإمكانيات من كتالوج المنصة.",
+        "enabledCount": "{count, plural, zero {لا توجد مفعّلة} one {إمكانية واحدة مفعّلة} two {إمكانيّتان مفعّلتان} few {# إمكانيات مفعّلة} many {# إمكانية مفعّلة} other {# إمكانية مفعّلة}}"
+      },
+      "actions": {
+        "create": "إضافة إمكانية",
+        "edit": "تعديل",
+        "save": "حفظ التغييرات",
+        "saving": "جارٍ الحفظ…",
+        "delete": "حذف",
+        "cancel": "إلغاء",
+        "retry": "إعادة المحاولة",
+        "refresh": "تحديث",
+        "refreshing": "جارٍ التحديث…",
+        "previous": "السابق",
+        "next": "التالي"
+      },
+      "table": {
+        "title": "الإمكانيات المهيأة",
+        "count": "{count, plural, zero {لا توجد إمكانيات} one {إمكانية واحدة} two {إمكانيّتان} few {# إمكانيات} many {# إمكانية} other {# إمكانية}}",
+        "pagination": "صفحات الإمكانيات",
+        "columns": {
+          "type": "نوع الإمكانية",
+          "provider": "المزوّد",
+          "connection": "الاتصال",
+          "mode": "الوضع",
+          "status": "الحالة",
+          "timeout": "المهلة",
+          "retries": "إعادة المحاولة",
+          "verifiedAt": "آخر تحقق",
+          "actions": "الإجراءات"
+        },
+        "globalProvider": "اتصال عام",
+        "notVerified": "لم يتم التحقق",
+        "emptyTitle": "لا توجد إمكانيات مهيأة",
+        "emptyDescription": "ستظهر هنا الإمكانيات المهيأة لاتصالات المزوّدين.",
+        "searchPlaceholder": "ابحث عن أنواع الإمكانيات…"
+      },
+      "modes": {
+        "live": "مباشر",
+        "sandbox": "اختبار",
+        "assisted": "بمساعدة",
+        "disabled": "معطّل"
+      },
+      "status": {
+        "enabled": "مفعّل",
+        "disabled": "معطّل",
+        "connectionEnabled": "الاتصال مفعّل",
+        "connectionDisabled": "الاتصال معطّل",
+        "accessConfirmed": "تم تأكيد الوصول",
+        "accessUnconfirmed": "لم يتم تأكيد الوصول"
+      },
+      "environments": {
+        "sandbox": "بيئة الاختبار",
+        "production": "بيئة الإنتاج"
+      },
+      "units": {
+        "milliseconds": "{value} مللي ثانية",
+        "seconds": "{value} ثانية"
+      },
+      "fields": {
+        "provider": "المزوّد",
+        "connection": "الاتصال",
+        "type": "نوع الإمكانية",
+        "mode": "وضع التنفيذ",
+        "enabled": "متاح للتوجيه",
+        "timeout": "المهلة (مللي ثانية)",
+        "retries": "الحد الأقصى للمحاولات",
+        "breakerThreshold": "حد قاطع الدائرة",
+        "breakerCooldown": "فترة تهدئة قاطع الدائرة"
+      },
+      "form": {
+        "createDescription": "اختر اتصال المزوّد ونوع الإمكانية، ثم اضبط سلوك التنفيذ.",
+        "editDescription": "الاتصال والنوع ثابتان؛ يمكنك تعديل إعدادات التنفيذ فقط.",
+        "loadingReferences": "جارٍ تحميل المزوّدين والاتصالات والأنواع…",
+        "referencesLoadError": "تعذّر تحميل مراجع الإمكانية.",
+        "loadError": "تعذّر تحميل هذه الإمكانية.",
+        "submitError": "تعذّر حفظ هذه الإمكانية.",
+        "selectProvider": "اختر مزوّداً",
+        "selectConnection": "اختر اتصالاً",
+        "selectType": "اختر نوع الإمكانية",
+        "providerRequired": "اختر مزوّداً.",
+        "connectionRequired": "اختر اتصالاً.",
+        "typeRequired": "اختر نوع الإمكانية.",
+        "invalidMode": "اختر وضع تنفيذ صالحاً.",
+        "invalidTimeout": "يجب أن تتراوح المهلة بين 500 و120000 مللي ثانية.",
+        "invalidRetries": "يجب أن يكون عدد المحاولات عدداً صحيحاً من 0 إلى 10.",
+        "invalidThreshold": "يجب أن يكون الحد عدداً صحيحاً موجباً.",
+        "invalidCooldown": "يجب أن تكون فترة التهدئة عدداً صحيحاً موجباً.",
+        "enabledRequiresMode": "لا يمكن تفعيل إمكانية في الوضع المعطّل.",
+        "enabledDescription": "عند التفعيل، يمكن لمحرك التوجيه اختيار هذه الإمكانية.",
+        "timeoutDescription": "المدة القصوى لطلب واحد إلى المزوّد.",
+        "cooldownDescription": "مدة الانتظار قبل اختبار المزوّد مجدداً.",
+        "sections": {
+          "relationships": "ارتباطات الإمكانية",
+          "relationshipsDescription": "ترتبط الإمكانية باتصال مزوّد ونوع من الكتالوج.",
+          "runtime": "التنفيذ",
+          "runtimeDescription": "اختر الوضع وإمكانية الاستخدام في التوجيه.",
+          "resilience": "حدود المرونة",
+          "resilienceDescription": "اضبط المهلة والمحاولات وسلوك قاطع الدائرة."
+        }
+      },
+      "detail": {
+        "loading": "جارٍ تحميل الإمكانية…",
+        "loadingDescription": "جارٍ جلب إعدادات الإمكانية وارتباطاتها.",
+        "notFound": "الإمكانية غير موجودة",
+        "globalProvider": "لا يوجد مزوّد (اتصال عام)",
+        "notVerified": "لم يُسجّل أي تحقق",
+        "sections": {
+          "relationships": "ارتباطات المزوّد",
+          "configuration": "إعدادات التنفيذ",
+          "relatedResources": "موارد ذات صلة"
+        },
+        "fields": {
+          "connectionStatus": "فحوصات الاتصال",
+          "lastVerified": "آخر تحقق"
+        },
+        "actions": {
+          "health": "حالة الإمكانية",
+          "exchanges": "تبادلات الاتصال"
+        }
+      },
+      "confirm": {
+        "deleteTitle": "هل تريد حذف هذه الإمكانية؟",
+        "deleteDescription": "ستُحذف الإمكانية «{code}» من اتصالها."
+      }
+    },
+    "capabilityTypes": {
+      "singular": "نوع الإمكانية",
+      "page": {
+        "eyebrow": "الإدارة · التكاملات",
+        "title": "أنواع الإمكانات",
+        "description": "كتالوج العمليات التي يمكن لمزوّدي التكامل تقديمها.",
+        "count": "{count} أنواع",
+        "loading": "جارٍ تحميل أنواع الإمكانات…",
+        "loadingDescription": "جارٍ استرجاع كتالوج المنصة."
+      },
+      "list": {
+        "title": "كتالوج الإمكانات",
+        "count": "{count} نتائج"
+      },
+      "actions": {
+        "refresh": "تحديث",
+        "refreshing": "جارٍ التحديث…",
+        "retry": "إعادة المحاولة",
+        "view": "عرض التفاصيل"
+      },
+      "detail": {
+        "loading": "جارٍ تحميل نوع الإمكانية…",
+        "loadingDescription": "جارٍ استرجاع تعريفه.",
+        "notFound": "نوع الإمكانية غير موجود.",
+        "sections": {
+          "definition": "التعريف"
+        },
+        "fields": {
+          "code": "الرمز الثابت",
+          "category": "الفئة",
+          "description": "الوصف"
+        }
+      },
+      "table": {
+        "columns": {
+          "code": "الرمز",
+          "category": "الفئة",
+          "description": "الوصف",
+          "actions": "الإجراءات"
+        },
+        "filters": {
+          "category": "الفئة"
+        },
+        "searchPlaceholder": "البحث بالرمز أو الوصف…",
+        "emptyTitle": "لا توجد أنواع إمكانات",
+        "emptyDescription": "لا توجد عناصر تطابق عوامل التصفية النشطة."
+      }
+    }
   },
   "statuses": {
     "pending_verification": "قيد التحقق",
@@ -544,6 +728,11 @@
     "clientSpaces": "مساحات العملاء",
     "searchSwitcher": "ابحث عن مساحة…",
     "allOrganizations": "كل المؤسسات",
+    "organizationKinds": {
+      "individual": "شخص طبيعي",
+      "legal_entity": "شخص اعتباري"
+    },
+    "createBusinessOrganization": "إنشاء مؤسسة تجارية",
     "createOrganization": "إنشاء مؤسسة",
     "title": "المؤسسات",
     "loadingOrganization": "جارٍ تحميل مساحة {organization}…",
@@ -1007,10 +1196,19 @@
     "conflict": "لا يمكن إكمال هذا الإجراء في الحالة الحالية.",
     "rateLimited": "طلبات كثيرة جدًا. يُرجى الانتظار قبل إعادة المحاولة.",
     "serviceUnavailable": "الخدمة غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا.",
+    "databaseUnavailable": "قاعدة البيانات غير متاحة مؤقتًا. يُرجى المحاولة مرة أخرى بعد قليل.",
     "unexpectedError": "حدث خطأ. يُرجى المحاولة مرة أخرى بعد قليل.",
     "technicalDetails": "تفاصيل تقنية للدعم",
     "correlationHint": "شارك هذا المرجع مع الدعم للعثور على الخطأ في سجلات الخادم.",
-    "stackTrace": "تتبّع الخطأ (للتطوير فقط)"
+    "stackTrace": "تتبّع الخطأ (للتطوير فقط)",
+    "forbidden": "تم رفض الوصول.",
+    "forbiddenDescription": "ليس لديك الإذن للوصول إلى هذا المورد.",
+    "platformRoleRequiredDescription": "يلزم وجود دور نشط على المنصة لعرض هذه الصفحة.",
+    "platformForbiddenDescription": "لا يسمح دورك النشط على المنصة بالوصول إلى هذه الصفحة.",
+    "backToWorkspace": "العودة إلى مساحة العمل.",
+    "backToOrganization": "العودة إلى المؤسسة.",
+    "backToAdmin": "العودة إلى الإدارة.",
+    "databaseUnavailableDescription": "خدمات البيانات غير متاحة مؤقتًا. أعد المحاولة لاحقًا."
   },
   "auth": {
     "sessionRecovery": {
@@ -1117,6 +1315,7 @@
             "permissions": "{count, plural, zero {لا أدوار معينة} one {دور واحد معين} two {دوران معينان} few {# أدوار معينة} many {# دورًا معينًا} other {# دور معين}}",
             "devices": "{count, plural, zero {لا أجهزة نشطة} one {جهاز نشط واحد} two {جهازان نشطان} few {# أجهزة نشطة} many {# جهازًا نشطًا} other {# جهاز نشط}}",
             "consents": "{count, plural, zero {لا موافقات} one {موافقة واحدة} two {موافقتان} few {# موافقات} many {# موافقة} other {# موافقة}}",
+            "consentTypes": "{count, plural, zero {لا أنواع موافقة} one {نوع موافقة واحد} two {نوعا موافقة} few {# أنواع موافقة} many {# نوع موافقة} other {# نوع موافقة}}",
             "mfaFactors": "{count, plural, zero {لا عوامل نشطة} one {عامل نشط واحد} two {عاملان نشطان} few {# عوامل نشطة} many {# عاملًا نشطًا} other {# عامل نشط}}",
             "oauthIdentities": "{count, plural, zero {لا هويات مرتبطة} one {هوية مرتبطة واحدة} two {هويتان مرتبطتان} few {# هويات مرتبطة} many {# هوية مرتبطة} other {# هوية مرتبطة}}"
           }
@@ -1584,6 +1783,7 @@
         "description": "الحالة الحالية والسجل الدائم لموافقات هذا الحساب.",
         "loadingUser": "حساب المستخدم",
         "count": "{count, plural, zero {لا أنواع} one {نوع واحد} two {نوعان} few {# أنواع} many {# نوعًا} other {# نوع}}",
+        "acceptedCount": "{count, plural, zero {لا موافقات سارية} one {موافقة سارية واحدة} two {موافقتان ساريتان} few {# موافقات سارية} many {# موافقة سارية} other {# موافقة سارية}}",
         "currentVersion": "الإصدار المطلوب حاليًا: {version}",
         "latestAcceptedVersion": "أحدث إصدار تمت الموافقة عليه",
         "latestAcceptedAt": "تاريخ آخر موافقة",
@@ -1775,6 +1975,10 @@
       "backToLoginPrompt": "هل تذكرت كلمة المرور؟",
       "backToLogin": "العودة إلى تسجيل الدخول",
       "securityNotice": "إذا كان هناك حساب مطابق، فستتلقى رمزًا. لا نؤكد مطلقًا وجود الحساب.",
+      "rateLimitedCountdown": "يمكنك إعادة المحاولة خلال {minutes}:{seconds}.",
+      "rateLimitedNotice": "طلبات كثيرة جدًا. انتظر قليلًا قبل إعادة المحاولة.",
+      "registerPrompt": "ليس لديك حساب بعد؟",
+      "registerLink": "إنشاء حساب",
       "sent": {
         "eyebrow": "تم استلام الطلب",
         "title": "تحقق من جهة الاتصال",
@@ -1994,7 +2198,7 @@
       }
     },
     "oauth": {
-      "orContinue": "أو تابع باستخدام",
+      "orContinue": "أو",
       "providers": {
         "google": "Google",
         "facebook": "Facebook",
@@ -2139,6 +2343,11 @@
       "alreadyAccount": "لديك حساب بالفعل؟",
       "signIn": "تسجيل الدخول",
       "securityNotice": "بياناتك مشفّرة ولن تُشارك مطلقًا دون موافقتك.",
+      "uncertain": {
+        "title": "قد يكون قد تم إنشاء حسابك",
+        "description": "تعذر تأكيد إرسال رسالة التحقق. تحقق من وسيلة الاتصال لإكمال التسجيل.",
+        "action": "متابعة التحقق"
+      },
       "portalConfirmation": {
         "title": "هل تريد إنشاء وصولك إلى بوابة {organization}؟",
         "description": "سيتم إنشاء حساب GUC الخاص بك وربطه ببوابة عملاء هذه المؤسسة.",
@@ -2326,6 +2535,22 @@
     "new": "جديد",
     "newOrganization": "مؤسسة جديدة",
     "mobileMenu": "القائمة",
+    "breadcrumbMore": "إظهار الصفحات السابقة",
+    "create": "إنشاء",
+    "edit": "تعديل",
+    "details": "التفاصيل",
+    "view": "عرض",
+    "platform": "المنصة",
+    "audit": "التدقيق",
+    "user": "مستخدم",
+    "login": "تسجيل الدخول",
+    "passwordReset": "إعادة تعيين كلمة المرور",
+    "verify": "التحقق",
+    "mfa": "المصادقة متعددة العوامل",
+    "authorities": "الإدارات",
+    "fiscalYears": "السنوات المالية",
+    "invitations": "الدعوات",
+    "regimeAssignments": "سجل الأنظمة الضريبية",
     "commandMenu": {
       "triggerPlaceholder": "ابحث عن صفحة…",
       "triggerAriaLabel": "فتح قائمة الأوامر (Ctrl+K أو Cmd+K)",
@@ -2393,6 +2618,7 @@
       "taxRuleSets": "مجموعات القواعد الضريبية",
       "taxObligationTypes": "أنواع الالتزامات الضريبية",
       "taxRuleTestCases": "حالات اختبار القواعد الضريبية",
+      "taxCalculators": "آلات الحساب الضريبية",
       "integrationProviders": "موفرو التكامل",
       "integrationCapabilityTypes": "أنواع قدرات التكامل",
       "integrationConnections": "اتصالات المنصة",
@@ -2817,6 +3043,7 @@
         "saving": "جارٍ تغيير النطاق…",
         "loadError": "تعذّر تحميل النطاق الضريبي.",
         "changeError": "تعذّر تغيير النطاق الضريبي.",
+        "navigationError": "تم تغيير النطاق، ولكن تعذّر فتح الصفحة. حدّث الصفحة للمتابعة.",
         "countriesError": "تعذّر تحميل البلدان المفعّلة.",
         "retry": "إعادة المحاولة",
         "titleGlobal": "الإدارة الضريبية فوق الوطنية",
@@ -2891,6 +3118,7 @@
         },
         "filters": {
           "country": "الولاية القضائية",
+          "authorityKind": "نوع الإدارة",
           "status": "التوفر"
         },
         "values": {
@@ -2906,7 +3134,7 @@
           "countriesError": "تعذر تحميل البلدان.",
           "loadingCountries": "جارٍ تحميل البلدان…",
           "selectCountry": "اختر بلدًا",
-          "authorityKind": "نوع الإدارة المعنية",
+          "authorityKind": "نوع الإدارة",
           "authorityKindOptions": {
             "tax": "الضرائب",
             "customs": "الجمارك",
@@ -2991,6 +3219,8 @@
           "refresh": "تحديث",
           "refreshing": "جارٍ التحديث…",
           "view": "عرض التفاصيل",
+          "viewTestCases": "عرض حالات الاختبار",
+          "runAllTests": "اختبار جميع السيناريوهات",
           "edit": "تعديل المسودة",
           "delete": "حذف القاعدة",
           "close": "إغلاق التفاصيل",
@@ -2999,6 +3229,41 @@
           "cardsView": "بطاقات",
           "tableView": "جدول",
           "viewMode": "طريقة العرض"
+        },
+        "bulkRun": {
+          "title": "اختبار السيناريوهات — {rule}",
+          "description": "راجع السيناريوهات قبل البدء. ستُنفّذ واحدًا تلو الآخر دون تغيير القاعدة.",
+          "loading": "جارٍ تحميل جميع السيناريوهات…",
+          "loadError": "تعذّر تحميل سيناريوهات هذه القاعدة.",
+          "paginationError": "أعاد ترقيم السيناريوهات مؤشرًا مكررًا.",
+          "noScenarios": "لا توجد سيناريوهات محفوظة لهذه القاعدة.",
+          "start": "تشغيل {count} اختبار",
+          "running": "الاختبارات قيد التنفيذ…",
+          "cancel": "إلغاء",
+          "progressLabel": "تقدم الاختبارات",
+          "progress": "اكتمل {completed} من {total}",
+          "summary": "نجح {passed} · فشل {failed} · الإجمالي {total}",
+          "errorScenario": "سيناريو يتوقع خطأ",
+          "ruleFormula": "صيغة القاعدة المشتركة",
+          "formulaLoading": "جارٍ تحميل صيغة القاعدة…",
+          "details": "المدخلات والنتائج المتوقعة والفعلية",
+          "inputs": "مدخلات السيناريو",
+          "expected": "النتيجة المتوقعة",
+          "expectedAmount": "المبلغ المتوقع",
+          "actualAmount": "المبلغ الفعلي",
+          "expectedError": "الخطأ المتوقع",
+          "actualError": "الخطأ الفعلي",
+          "actualOutputs": "مخرجات المحرك الدقيقة",
+          "explanation": "تفاصيل الحساب",
+          "noExplanation": "لم يقدم المحرك تفاصيل.",
+          "executionErrorFallback": "تعذّر تنفيذ السيناريو.",
+          "status": {
+            "pending": "قيد الانتظار",
+            "running": "جارٍ التنفيذ",
+            "passed": "نجح",
+            "failed": "فشل",
+            "error": "خطأ في التنفيذ"
+          }
         },
         "table": {
           "obligationType": "نوع الالتزام",
@@ -3011,6 +3276,7 @@
           "status": "حالة مجموعة القواعد",
           "applicability": "نطاق التطبيق",
           "formula": "صيغة الحساب",
+          "calculator": "آلة الحساب والمعلمات",
           "dueDate": "الموعد النهائي",
           "createdAt": "تاريخ الإنشاء",
           "actions": "الإجراءات",
@@ -3023,7 +3289,10 @@
         "filters": {
           "search": "بحث",
           "ruleSet": "مجموعة القواعد",
-          "obligationType": "نوع الالتزام"
+          "obligationType": "نوع الالتزام",
+          "country": "الدولة",
+          "calculator": "آلة الحساب",
+          "status": "حالة التحقق"
         },
         "values": {
           "notSpecified": "غير محدد",
@@ -3075,7 +3344,15 @@
         },
         "json": {
           "keys": {
+            "step": "الخطوة",
+            "operation": "العملية",
+            "description": "الوصف",
+            "formula": "الصيغة",
+            "calculation": "الحساب",
+            "value": "القيمة",
             "country_code": "البلد",
+            "sector": "قطاع النشاط",
+            "risk_group": "مجموعة المخاطر",
             "transaction_type": "نوع المعاملة",
             "tax_type": "الفئة الضريبية",
             "regimeCodes": "الأنظمة الضريبية",
@@ -3091,10 +3368,43 @@
             "rate_percent": "النسبة",
             "fixed": "المبلغ الثابت",
             "total_rate": "النسبة الإجمالية",
+            "standard_rate": "النسبة العادية",
             "employee_rate": "نسبة الموظف",
             "employer_rate": "نسبة صاحب العمل",
+            "pension_employee_rate": "نسبة تقاعد الموظف",
+            "pension_employer_rate": "نسبة تقاعد صاحب العمل",
+            "at_rate": "نسبة حوادث العمل",
+            "at_rate_used": "نسبة حوادث العمل المطبقة",
+            "at_rate_source": "مصدر نسبة حوادث العمل",
+            "at_no_ceiling": "نسبة حوادث العمل بلا سقف",
+            "pf_rates": "نسب المنافع العائلية",
+            "pf_rate_used": "نسبة المنافع العائلية المطبقة",
+            "general": "النسبة العامة",
+            "agricole": "النسبة الزراعية",
+            "enseignement_prive": "نسبة التعليم الخاص",
+            "round_input_to": "وحدة تقريب الإدخال",
+            "rounding_rule": "قاعدة التقريب",
+            "minimum_amount": "الحد الأدنى للمبلغ",
+            "minimum_rate": "الحد الأدنى للنسبة",
+            "minimum_base": "أساس الحد الأدنى",
+            "reduced_rate": "النسبة المخفضة",
+            "reduced_rate_condition": "شرط النسبة المخفضة",
+            "exemption_rules": "قواعد الإعفاء",
+            "annualTurnoverInput": "أساس رقم الأعمال السنوي",
+            "annualTurnoverThreshold": "حد رقم الأعمال السنوي",
             "ceiling_monthly": "السقف الشهري",
             "ceiling_annual": "السقف السنوي",
+            "capped_salary": "الراتب بعد تطبيق السقف",
+            "family_benefit_rate": "نسبة المنافع العائلية",
+            "selected_rate": "النسبة المحددة",
+            "configured_minimum_amount": "الحد الأدنى للمبلغ المحدد",
+            "bracket_lower": "الحد الأدنى للشريحة",
+            "bracket_upper": "الحد الأعلى للشريحة",
+            "bracket_rate": "نسبة الشريحة",
+            "bracket_fixed_amount": "المبلغ الثابت للشريحة",
+            "sum_of_bracket_amounts": "مجموع مبالغ الشرائح",
+            "formula_result": "نتيجة الصيغة",
+            "progressive_scale": "المقياس التصاعدي",
             "note": "ملاحظة",
             "demonstration": "توضيحي",
             "month": "الشهر",
@@ -3126,7 +3436,8 @@
               "progressive": "شرائح ضريبية تصاعدية",
               "percentage": "نسبة مئوية",
               "rate": "نسبة",
-              "rate_on_base": "نسبة مطبقة على الوعاء"
+              "rate_on_base": "نسبة مطبقة على الوعاء",
+              "composite_social": "اشتراك اجتماعي مركب"
             },
             "periods": {
               "monthly": "شهري",
@@ -3142,6 +3453,21 @@
             },
             "taxTypes": {
               "patente": "ضريبة الأعمال"
+            },
+            "atRateSources": {
+              "sectorLookup": "بحث حسب القطاع"
+            },
+            "minimumBases": {
+              "turnover": "رقم الأعمال",
+              "annualTurnover": "رقم الأعمال السنوي"
+            },
+            "roundingRules": {
+              "floorToThousand": "التقريب إلى الأسفل لأقرب ألف"
+            },
+            "notes": {
+              "exempt": "معفى",
+              "export": "تصدير",
+              "notRegistered": "غير خاضع لضريبة القيمة المضافة"
             },
             "currencies": {
               "XAF": "فرنك وسط أفريقيا CFA (BEAC)",
@@ -3167,6 +3493,84 @@
             "contributionParts": "الموظف: {employee} · صاحب العمل: {employer}",
             "monthlyCeiling": "السقف الشهري",
             "annualCeiling": "السقف السنوي"
+          },
+          "explanation": {
+            "operations": {
+              "percentage_with_regime": "نسبة النظام الضريبي",
+              "corporate_tax": "ضريبة الشركات",
+              "minimum_tax": "الحد الأدنى للضريبة",
+              "tax_due": "الضريبة المستحقة",
+              "vat_standard": "حساب ضريبة القيمة المضافة",
+              "vat_total": "الإجمالي شامل الضريبة",
+              "employee_pension": "تقاعد الموظف",
+              "employer_pension": "تقاعد صاحب العمل",
+              "family_benefits": "المنافع العائلية",
+              "work_accidents": "حوادث العمل",
+              "employee_amount": "اشتراك الموظف",
+              "employer_amount": "اشتراك صاحب العمل",
+              "total_amount": "المبلغ الإجمالي",
+              "percentage": "نسبة مئوية",
+              "progressive_bracket": "شريحة تصاعدية",
+              "progressive": "مقياس تصاعدي",
+              "rate": "النسبة",
+              "add": "جمع",
+              "subtract": "طرح",
+              "multiply": "ضرب",
+              "divide": "قسمة",
+              "min": "الحد الأدنى",
+              "max": "الحد الأقصى",
+              "round": "تقريب",
+              "input_rounding": "تقريب الأساس",
+              "result": "النتيجة النهائية"
+            },
+            "descriptions": {
+              "percentage_with_regime": "تطبيق النسبة المرتبطة بالنظام المحدد على الأساس الخاضع للضريبة.",
+              "corporate_tax": "حساب الضريبة على الربح الخاضع للضريبة باستخدام النسبة المحددة.",
+              "minimum_tax": "حساب الحد الأدنى المطبق للضريبة.",
+              "tax_due": "اختيار القيمة الأكبر بين الضريبة المحسوبة والحد الأدنى للضريبة.",
+              "vat_standard": "حساب ضريبة القيمة المضافة بالنسبة المطبقة بعد التحقق من الإعفاءات.",
+              "vat_total": "إضافة ضريبة القيمة المضافة إلى المبلغ قبل الضريبة.",
+              "employee_pension": "تطبيق نسبة تقاعد الموظف على الراتب بعد تطبيق السقف.",
+              "employer_pension": "تطبيق نسبة تقاعد صاحب العمل على الراتب بعد تطبيق السقف.",
+              "family_benefits": "تطبيق نسبة المنافع العائلية على الراتب بعد تطبيق السقف.",
+              "work_accidents": "تطبيق نسبة حوادث العمل على كامل الراتب.",
+              "employee_amount": "حساب حصة الموظف على أساس الحساب.",
+              "employer_amount": "جمع اشتراكات صاحب العمل.",
+              "total_amount": "جمع حصة الموظف وحصة صاحب العمل.",
+              "percentage": "تطبيق النسبة الإجمالية على أساس الحساب.",
+              "progressive_bracket": "حساب الجزء الخاضع للضريبة ضمن هذه الشريحة.",
+              "progressiveStep": "جمع المبالغ المحسوبة للشرائح المطبقة.",
+              "rateStep": "تطبيق النسبة المحددة على أساس الحساب.",
+              "add": "جمع القيم المعروضة.",
+              "subtract": "طرح القيم المعروضة.",
+              "multiply": "ضرب القيم المعروضة.",
+              "divide": "قسمة القيم المعروضة.",
+              "min": "اختيار أصغر قيمة معروضة.",
+              "max": "اختيار أكبر قيمة معروضة.",
+              "roundStep": "تقريب القيمة إلى عدد المنازل العشرية المحدد.",
+              "input_rounding": "تطبيق قاعدة التقريب المحددة على أساس الإدخال.",
+              "result": "تقريب المبلغ النهائي إلى منزلتين عشريتين مع تقريب النصف للأعلى.",
+              "contributionRate": "تطبيق معدل الاشتراك على قيمة الإدخال «{base}».",
+              "totalContributionRate": "تطبيق إجمالي معدل الاشتراك على قيمة الإدخال «{base}».",
+              "progressiveBracket": "تطبيق الشريحة {index} على قيمة الإدخال «{base}».",
+              "progressive": "تطبيق المقياس التصاعدي على قيمة الإدخال «{base}».",
+              "rate": "تطبيق نسبة {rate}% على قيمة الإدخال «{base}».",
+              "arithmetic": "تطبيق عملية «{operation}» على {count, plural, zero {لا معاملات} one {معامل واحد} two {معاملين} few {# معاملات} many {# معاملًا} other {# معامل}}.",
+              "round": "التقريب إلى {places, plural, zero {صفر منازل عشرية} one {منزلة عشرية واحدة} two {منزلتين عشريتين} few {# منازل عشرية} many {# منزلة عشرية} other {# منازل عشرية}}، مع تقريب النصف للأعلى.",
+              "roundFinal": "تقريب المبلغ النهائي إلى منزلتين عشريتين، مع تقريب النصف للأعلى."
+            },
+            "formulaFunctions": {
+              "floor": "الجزء الصحيح الأدنى",
+              "max": "الأكبر",
+              "min": "الأصغر",
+              "progressive_scale": "المقياس التصاعدي",
+              "round": "تقريب",
+              "sum": "مجموع"
+            },
+            "stepLabel": "الخطوة {step}",
+            "formula": "الصيغة",
+            "substitution": "القيم بعد التعويض",
+            "unknownOperation": "خطوة حساب"
           }
         },
         "form": {
@@ -3204,19 +3608,24 @@
           "obligationType": "نوع الالتزام",
           "applicability": "شروط نطاق التطبيق",
           "formula": "صيغة الحساب",
+          "calculator": "آلة الحساب الضريبي",
+          "calculatorDescription": "معلمات الأعمال التي يستخدمها المحرك إلى جانب الصيغة.",
+          "editCalculator": "تعديل آلة الحساب",
+          "calculatorInvalid": "تحقق من نوع آلة الحساب ومعلماتها والشروط المرتبطة بها.",
           "editApplicability": "تعديل الشروط",
           "editFormula": "تعديل الصيغة",
           "countryFromRuleSet": "تحدد مجموعة القواعد المختارة الولاية القضائية ({country}) ولا يمكن تغييرها هنا.",
           "selectedRuleSet": "المجموعة المحددة: {name} · {country}",
           "selectedObligationType": "الالتزام المحدد: {name} · {code}",
           "dueDateDay": "يوم الشهر التالي",
-          "dueDateDescription": "القاعدة المدعومة: day_of_next_month، من اليوم 1 إلى اليوم 28.",
+          "dueDateDescription": "الموعد المدعوم: من اليوم 1 إلى 28 من الشهر التالي.",
           "help": {
             "authority": "اختر الإدارة أولًا. ستُعرض بعد ذلك مجموعات المسودات وأنواع الالتزامات المرتبطة بها فقط.",
             "ruleSet": "لا يمكن إضافة القواعد إلا إلى مجموعة مسودة. تحدد إدارتها وبلدها الولاية القضائية.",
             "obligationType": "اختر نوع التزام مرتبطًا بالإدارة نفسها.",
             "applicability": "يحدد البلد من خلال مجموعة القواعد المختارة. أضف أنواع المعاملات والأنواع الضريبية والأنظمة أو الشروط الأخرى المدعومة كقيم JSON متداخلة.",
             "formula": "أنشئ كائن JSON يفسره محرك الضرائب. هذه بيانات وصفية فقط؛ لا تدخل JavaScript أو تعبيرات أو تعليمات برمجية قابلة للتنفيذ.",
+            "calculator": "تطبق آلة الحساب قواعد مدمجة مثل الحد الأدنى للضريبة وضريبة القيمة المضافة والاشتراكات الاجتماعية أو النظام الضريبي. اترك الكائن فارغًا إذا كانت الصيغة كافية. يجب تعريف المعدلات والشروط الإضافية معًا.",
             "dueDateDay": "الموعد المدعوم يوم بين 1 و28 من الشهر التالي لفترة الالتزام."
           },
           "validation": {
@@ -3233,12 +3642,14 @@
           "notFound": "لم يتم العثور على هذه القاعدة الضريبية.",
           "obligationFrequency": "دورية الالتزام",
           "applicabilityExpression": "تعبير نطاق التطبيق",
+          "testCasesDescription": "راجع السيناريوهات التي تتحقق من هذه القاعدة وأدرها قبل نشر مجموعة القواعد.",
           "sections": {
             "identity": "هوية القاعدة ومراجعها",
             "jurisdiction": "الولاية القضائية والإدارة",
             "periodicity": "دورية الالتزام",
             "applicability": "شروط نطاق التطبيق",
-            "calculation": "صيغة الحساب والموعد النهائي"
+            "calculation": "صيغة الحساب والموعد النهائي",
+            "testCases": "سيناريوهات التحقق"
           }
         },
         "confirmations": {
@@ -3250,6 +3661,118 @@
         "pagination": {
           "limit": "قواعد لكل صفحة",
           "page": "الصفحة {current}"
+        }
+      },
+      "calculators": {
+        "singular": "آلة حساب ضريبية",
+        "page": {
+          "eyebrow": "المرجع الضريبي",
+          "title": "آلات الحساب الضريبية",
+          "description": "استعرض محركات الحساب المتاحة للقواعد الضريبية ذات الإصدارات.",
+          "count": "{count} آلة حساب"
+        },
+        "actions": {
+          "view": "عرض آلة الحساب",
+          "retry": "إعادة المحاولة",
+          "cardsView": "بطاقات",
+          "tableView": "جدول",
+          "refresh": "تحديث",
+          "refreshing": "جارٍ التحديث…",
+          "clearFilters": "مسح عوامل التصفية"
+        },
+        "list": {
+          "loading": "جارٍ تحميل آلات الحساب…",
+          "search": "ابحث عن آلات الحساب…",
+          "allKinds": "جميع أنواع آلات الحساب",
+          "rulesCount": "تستخدمها {count} قاعدة",
+          "emptyTitle": "لم يتم العثور على آلات حساب",
+          "emptyDescription": "جرّب بحثًا أو نوعًا آخر من آلات الحساب.",
+          "emptySearchTitle": "لا توجد آلات حساب مطابقة",
+          "emptySearchDescription": "عدّل البحث أو عوامل التصفية ثم أعد المحاولة.",
+          "exceptionCount": "{count, plural, zero {لا استثناءات} one {استثناء واحد} two {استثناءان} few {# استثناءات} many {# استثناءً} other {# استثناء}}"
+        },
+        "table": {
+          "code": "الرمز",
+          "name": "الاسم",
+          "kind": "نوع آلة الحساب",
+          "rulesCount": "القواعد التي تستخدم آلة الحساب",
+          "createdAt": "تاريخ الإضافة",
+          "actions": "الإجراءات",
+          "description": "الوصف"
+        },
+        "pagination": {
+          "limit": "الصفوف لكل صفحة",
+          "page": "الصفحة {current}"
+        },
+        "kinds": {
+          "progressive": "تصاعدية",
+          "percentage": "نسبة مئوية",
+          "composite": "مركبة",
+          "threshold": "حد",
+          "special": "خاصة"
+        },
+        "values": {
+          "notSpecified": "غير محدد",
+          "minimumBase": {
+            "turnover": "حجم الأعمال",
+            "monthly_turnover": "حجم الأعمال الشهري",
+            "annual_turnover": "حجم الأعمال السنوي",
+            "taxable_profit": "الربح الخاضع للضريبة"
+          }
+        },
+        "detail": {
+          "loading": "جارٍ تحميل آلة الحساب…",
+          "notFound": "تعذر تحميل آلة الحساب.",
+          "sections": {
+            "metadata": "بيانات الفهرس",
+            "configuration": "إعدادات المحرك",
+            "parameters": "معلمات خاصة بالقاعدة"
+          }
+        },
+        "form": {
+          "calculator": "محرك الحساب",
+          "selectCalculator": "اختر حاسبة",
+          "selectValue": "اختر أساسًا",
+          "fields": {
+            "standardRate": "النسبة العادية",
+            "minimumAmount": "الحد الأدنى لمبلغ الضريبة",
+            "minimumRate": "الحد الأدنى لمعدل الضريبة",
+            "minimumBase": "أساس الحد الأدنى للضريبة",
+            "atRate": "معدل الاشتراك في حوادث العمل",
+            "reducedRate": "المعدل المخفض",
+            "reducedRateCondition": "شروط المعدل المخفض",
+            "exemptionRules": "قواعد الإعفاء"
+          }
+        },
+        "catalog": {
+          "corporate_tax": {
+            "name": "ضريبة دخل الشركات",
+            "description": "تطبق النسبة العادية افتراضيًا، والنسبة المخفضة عند تحقق شرطها، ثم حد الضريبة الأدنى."
+          },
+          "percentage_with_regime": {
+            "name": "نسبة حسب النظام الضريبي",
+            "description": "تطبق النسبة العادية افتراضيًا والنسبة المخفضة عند تحقق شرطها."
+          },
+          "progressive_standard": {
+            "name": "ضريبة دخل تصاعدية",
+            "description": "تطبق الشرائح الضريبية التصاعدية على الدخل الخاضع للضريبة."
+          },
+          "progressive_with_fixed": {
+            "name": "ضريبة تصاعدية مع مبلغ ثابت",
+            "description": "تحسب الشرائح التصاعدية وتضيف مبلغًا ثابتًا."
+          },
+          "simple_percentage": {
+            "name": "نسبة بسيطة",
+            "description": "تطبق معدل نسبة واحدًا على الأساس المصرح به."
+          },
+          "social_contribution": {
+            "name": "اشتراكات اجتماعية",
+            "description": "تحسب اشتراكات الموظف وصاحب العمل، بما في ذلك الحدود القصوى."
+          },
+          "vat_standard": {
+            "name": "ضريبة قيمة مضافة قياسية",
+            "description": "تحسب ضريبة القيمة المضافة مع قواعد إعفاء قابلة للتهيئة."
+          }
         }
       }
     },
@@ -3269,10 +3792,10 @@
         "noSearchResultsDescription": "جرّب اسم إدارة أو مركز أو معرّف أو نظامًا آخر.",
         "searchPlaceholder": "ابحث عن إدارة أو مركز أو معرّف أو نظام",
         "clearSearch": "مسح البحث",
+        "clearFilters": "مسح المرشحات",
         "viewLabel": "طريقة العرض",
         "pagination": {
           "label": "صفحات الإدارات",
-          "limit": "النتائج لكل صفحة",
           "limit": "النتائج لكل صفحة",
           "previous": "السابق",
           "page": "الصفحة {current} من {total}",
@@ -3989,6 +4512,9 @@
           "loading": "جارٍ تحميل الخيارات…",
           "editUnavailable": "تعديل المنح غير متاح.",
           "organizationUnavailable": "سياق المؤسسة غير متوفر.",
+          "revoke": "إلغاء الوصول",
+          "revokeTitle": "هل تريد إلغاء هذا المنح؟",
+          "revokeDescription": "سيفقد العضو صلاحيات الوصول التي يمنحها هذا الدور.",
           "membershipsLoadError": "تعذّر تحميل العضويات النشطة.",
           "rolesLoadError": "تعذّر تحميل أدوار المؤسسة.",
           "membership": "معرّف العضوية",

@@ -46,19 +46,19 @@ import { ReferenceModule } from './features/reference/reference.module.js';
 import { AccessControlModule } from './features/access/access-control.module.js';
 import { AccountingModule } from './features/accounting/accounting.module.js';
 import { DocumentsModule } from './features/documents/documents.module.js';
-import { InvoicingModule } from './features/invoicing/invoicing.module.js';
+// import { InvoicingModule } from './features/invoicing/invoicing.module.js';
 import { TaxModule } from './features/tax/tax.module.js';
-import { DeclarationsModule } from './features/declarations/declarations.module.js';
-import { PaymentsModule } from './features/payments/payments.module.js';
+// import { DeclarationsModule } from './features/declarations/declarations.module.js';
+// import { PaymentsModule } from './features/payments/payments.module.js';
 import { LedgerModule } from './features/ledger/ledger.module.js';
 import { TreasuryModule } from './features/treasury/treasury.module.js';
-import { PayrollModule } from './features/payroll/payroll.module.js';
+// import { PayrollModule } from './features/payroll/payroll.module.js';
 import { IntegrationsModule } from './features/integrations/integrations.module.js';
 import { MarketplaceModule } from './features/marketplace/marketplace.module.js';
-import { NotificationsModule } from './features/notifications/notifications.module.js';
-import { SupportModule } from './features/support/support.module.js';
 import { CronModule } from './cron/cron.module.js';
-import { AppPlatformModule } from './features/app-platform/app-platform.module.js';
+// import { AppPlatformModule } from './features/app-platform/app-platform.module.js';
+// import { NotificationsModule } from './features/notifications/notifications.module.js';
+// import { SupportModule } from './features/support/support.module.js';
 // import { ComplianceModule } from './features/compliance/compliance.module.js';
 
 /**
@@ -154,20 +154,20 @@ import { AppPlatformModule } from './features/app-platform/app-platform.module.j
     AccessControlModule,
     AccountingModule,
     DocumentsModule,
-    InvoicingModule,
+    // InvoicingModule,
     TaxModule,
-    DeclarationsModule,
-    PaymentsModule,
+    // DeclarationsModule,
+    // PaymentsModule,
     LedgerModule,
     TreasuryModule,
-    PayrollModule,
+    // PayrollModule,
 
     IntegrationsModule,
     MarketplaceModule,
-    NotificationsModule,
-    SupportModule,
 
-    AppPlatformModule,
+    // AppPlatformModule,
+    // NotificationsModule,
+    // SupportModule,
     // ComplianceModule,
 
     // ══════════════════════════════════════════════════════════════════════

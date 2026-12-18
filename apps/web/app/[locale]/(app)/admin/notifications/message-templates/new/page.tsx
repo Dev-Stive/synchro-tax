@@ -1,15 +1,19 @@
-import { ReadOnlyWriteUnavailable } from '@/features/admin/read-only-records';
-
-export default async function NewMessageTemplatePage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale } = await params;
+/**
+ * Rôle : Page de création de `message_templates`.
+ *
+ * Ressources DB touchées : message_templates
+ *
+ * À respecter :
+ *   - Le serveur reste l'autorité finale.
+ *
+ * Migrations d'origine : 0019_channels_security
+ */
+/** Page création — squelette à compléter avec le formulaire réel. */
+export default function NewPage() {
   return (
-    <ReadOnlyWriteUnavailable
-      title="Créer un modèle de notification"
-      listPath={`/${locale}/admin/notifications/message-templates`}
-    />
+    <main className="mx-auto max-w-2xl p-8">
+      <h1 className="text-2xl font-semibold">Nouveau — new</h1>
+      <p className="text-muted-foreground text-sm">Formulaire à implémenter.</p>
+    </main>
   );
 }

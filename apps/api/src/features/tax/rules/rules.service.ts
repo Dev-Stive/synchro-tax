@@ -229,6 +229,7 @@ export class RulesService {
       obligationLabel: row.obligationLabel,
       applicability: row.applicability,
       formula: row.formula,
+      calculator: row.calculator,
       dueDateRule: row.dueDateRule,
       createdAt: row.createdAt.toISOString(),
     };

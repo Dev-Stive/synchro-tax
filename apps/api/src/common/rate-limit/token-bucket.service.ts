@@ -22,9 +22,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service';
 
-/** A missing Redis instance must not hold an authenticated HTTP request open. */
-const TOKEN_BUCKET_TIMEOUT_MS = 250;
-
 /** Résultat d'une demande de token. */
 export interface TokenBucketResult {
   /** `true` si un token a été consommé (requête autorisée). */
@@ -112,37 +109,14 @@ export class TokenBucketService {
     const nowSeconds = Date.now() / 1000;
     const client = this.redis.getClient();
 
-    // ioredis queues commands while reconnecting by default. In local/dev
-    // environments without Redis, that makes the global rate-limit
-    // interceptor wait forever before its existing fail-open handler runs.
-    // Reject immediately while disconnected; the interceptor then continues
-    // the request without rate limiting, as designed.
-    if (client.status !== 'ready') {
-      throw new Error('Redis is not ready');
-    }
-
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    let raw: [number, number, number];
-    try {
-      raw = (await Promise.race([
-        client.eval(
-          LUA_TOKEN_BUCKET,
-          1,
-          key,
-          policy.capacity,
-          policy.leak_rate_per_second,
-          nowSeconds,
-        ) as Promise<[number, number, number]>,
-        new Promise<never>((_, reject) => {
-          timeout = setTimeout(
-            () => reject(new Error('Redis token bucket timed out')),
-            TOKEN_BUCKET_TIMEOUT_MS,
-          );
-        }),
-      ])) as [number, number, number];
-    } finally {
-      if (timeout !== undefined) clearTimeout(timeout);
-    }
+    const raw = (await client.eval(
+      LUA_TOKEN_BUCKET,
+      1,
+      key,
+      policy.capacity,
+      policy.leak_rate_per_second,
+      nowSeconds,
+    )) as [number, number, number];
 
     return {
       allowed: raw[0] === 1,

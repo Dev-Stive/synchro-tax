@@ -57,14 +57,5 @@ export class NotificationPreferencesService {
     return this.repo.list(ctx, limit);
   }
 
-  setEnabled(
-    ctx: TenantContext,
-    eventType: string,
-    channel: 'in_app' | 'email' | 'sms' | 'push',
-    isEnabled: boolean,
-  ) {
-    return this.repo.setEnabled(ctx, eventType, channel, isEnabled);
-  }
-
   // TODO: create/update/delete si exposés
 }

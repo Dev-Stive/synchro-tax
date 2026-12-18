@@ -17,8 +17,6 @@
  *
  * Migrations d'origine : 0007_tax_declarations
  */
-import { DemoObligationsPage } from '@/components/tax/demo-obligations';
-import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function ListPage({
   params,
@@ -32,16 +30,6 @@ export default async function ListPage({
   }>;
 }) {
   const [{ organizationId }, query] = await Promise.all([params, searchParams]);
-  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
-    return (
-      <DemoObligationsPage
-        organizationId={organizationId}
-        search={firstValue(query.search)}
-        status={firstValue(query.status)}
-        type={firstValue(query.type)}
-      />
-    );
-  }
 
   return (
     <main className="mx-auto max-w-6xl p-8">

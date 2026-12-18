@@ -30,6 +30,7 @@
  * `0013_cemac_multicountry`.
  */
 import {
+  BadGatewayException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -170,6 +171,7 @@ export class PublishRuleSetUseCase {
         obligationTypeId: rule.obligationTypeId,
         applicability: rule.applicability,
         formula: rule.formula,
+        calculator: rule.calculator,
         dueDateRule: rule.dueDateRule,
       })),
       testCases: cases.map((testCase) => ({
@@ -178,6 +180,7 @@ export class PublishRuleSetUseCase {
         name: testCase.name,
         inputs: testCase.inputs,
         expected: testCase.expected,
+        isErrorTest: testCase.isErrorTest,
       })),
     };
     const expectedFingerprint = fingerprintRuleSetSnapshot(snapshot);
@@ -185,37 +188,60 @@ export class PublishRuleSetUseCase {
       ruleId: string;
       testCaseId: string;
       name: string;
+      isErrorTest: boolean;
       passed: boolean;
-      expectedAmount: string;
-      actualAmount: string;
+      expectedAmount: string | null;
+      actualAmount?: string | null;
+      expectedError?: string | null;
+      actualError?: string | null;
       explanation: Array<Record<string, string>>;
     }[] = [];
 
     for (const rule of rules) {
       const ruleCases = casesByRule.get(rule.id) ?? [];
+      const calculator = await this.rules.getTaxEngineCalculatorContext(
+        ctx,
+        rule,
+        ruleSet.countryCode,
+      );
       for (let offset = 0; offset < ruleCases.length; offset += 100) {
         const batch = ruleCases.slice(offset, offset + 100);
-        const testCases = batch.map(({ name, inputs, expected }) => {
-          const expectedAmount = getExpectedTaxAmountEntry(expected);
-          if (expectedAmount === null) {
-            throw this.notPublishable(
-              `Le scénario « ${name} » doit définir un montant attendu décimal reconnu.`,
-            );
-          }
-          return {
-            name,
-            inputs,
-            expected: {
-              ...expected,
-              amount: expectedAmount.amount,
-              _primaryAmountKey: expectedAmount.key,
-            },
-          };
-        });
+        const testCases = batch.map(
+          ({ name, inputs, expected, isErrorTest }) => {
+            if (isErrorTest) {
+              if (
+                typeof expected.error !== 'string' ||
+                !/^[A-Z][A-Z0-9_]{0,79}$/.test(expected.error)
+              ) {
+                throw this.notPublishable(
+                  `Le scénario d’erreur « ${name} » doit définir un code d’erreur valide.`,
+                );
+              }
+              return { name, inputs, expected, isErrorTest };
+            }
+            const expectedAmount = getExpectedTaxAmountEntry(expected);
+            if (expectedAmount === null) {
+              throw this.notPublishable(
+                `Le scénario « ${name} » doit définir un montant attendu décimal reconnu.`,
+              );
+            }
+            return {
+              name,
+              inputs,
+              isErrorTest,
+              expected: {
+                ...expected,
+                amount: expectedAmount.amount,
+                _primaryAmountKey: expectedAmount.key,
+              },
+            };
+          },
+        );
         const result = await this.taxEngine.runTestCases(
           {
             ruleVersion: ruleSet.version,
             formula: rule.formula,
+            ...(calculator ? { calculator } : {}),
             testCases,
           },
           ctx.correlationId,
@@ -225,14 +251,36 @@ export class PublishRuleSetUseCase {
                 .digest('hex')
             : randomUUID(),
         );
+        if (result.results.length !== batch.length) {
+          throw new BadGatewayException({
+            type: 'https://guc.cm/errors/tax-engine-result-count-mismatch',
+            title: 'Résultats de test incomplets',
+            detail:
+              'Le moteur n’a pas retourné un résultat pour chaque scénario demandé.',
+            code: 'tax_engine.result_count_mismatch',
+          });
+        }
         engineResults.push(
-          ...result.results.map((caseResult) => ({
-            ruleId: rule.id,
-            testCaseId:
-              batch.find((testCase) => testCase.name === caseResult.name)?.id ??
-              '',
-            ...caseResult,
-          })),
+          ...result.results.map((caseResult) => {
+            const testCase = batch.find(
+              (candidate) => candidate.name === caseResult.name,
+            );
+            if (!testCase) {
+              throw new BadGatewayException({
+                type: 'https://guc.cm/errors/tax-engine-result-mapping-invalid',
+                title: 'Résultat de test invalide',
+                detail:
+                  'Le moteur a retourné un résultat qui ne correspond à aucun scénario demandé.',
+                code: 'tax_engine.result_mapping_invalid',
+              });
+            }
+            return {
+              ruleId: rule.id,
+              testCaseId: testCase.id,
+              isErrorTest: testCase.isErrorTest,
+              ...caseResult,
+            };
+          }),
         );
       }
     }
@@ -291,9 +339,12 @@ export class PublishRuleSetUseCase {
               ruleId: result.ruleId,
               testCaseId: result.testCaseId,
               name: result.name,
+              isErrorTest: result.isErrorTest,
               passed: result.passed,
               expectedAmount: result.expectedAmount,
-              actualAmount: result.actualAmount,
+              actualAmount: result.actualAmount ?? null,
+              expectedError: result.expectedError ?? null,
+              actualError: result.actualError ?? null,
             })),
           },
         };

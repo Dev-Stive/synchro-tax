@@ -166,14 +166,6 @@ import { BFF } from '@/lib/constants/routes';
 /** Organisation accessible au compte authentifié. */
 export type MyOrganization = MyOrganizationItemDto;
 
-export interface VerifyLinkResponse extends VerifyResponse {
-  passwordSetup?: {
-    resetToken: string;
-    expiresAt: string;
-    email: string;
-  };
-}
-
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
 // ════════════════════════════════════════════════════════════════════════════
@@ -886,10 +878,7 @@ export const authApi = {
    *         422 (`auth.consent_required`, `auth.password_weak`).
    */
   register: (body: RegisterRequest): Promise<RegisterResponse> =>
-    http.post<RegisterResponse>(AUTH_BACKEND.register, body, {
-      timeoutMs: 60_000,
-      suppressBackendUnavailableNotification: true,
-    }),
+    http.post<RegisterResponse>(AUTH_BACKEND.register, body),
 
   /**
    * `POST /v1/auth/register/:slug` (direct) — inscription org-scoped.
@@ -907,10 +896,7 @@ export const authApi = {
    *         409, 422.
    */
   registerByOrg: (slug: string, body: RegisterRequest): Promise<RegisterForOrgResponse> =>
-    http.post<RegisterForOrgResponse>(AUTH_BACKEND.registerByOrg(slug), body, {
-      timeoutMs: 60_000,
-      suppressBackendUnavailableNotification: true,
-    }),
+    http.post<RegisterForOrgResponse>(AUTH_BACKEND.registerByOrg(slug), body),
 
   // ══════════════════════════════════════════════════════════════════════════
   // MFA FACTORS (direct backend — session requise)
@@ -1116,12 +1102,11 @@ export const authApi = {
    *    pendant 10 minutes.
    *
    * @param body — `{ token: string }` extrait de `?token=…`.
-   * @returns `VerifyLinkResponse` — le résultat de vérification, avec
-   *   `passwordSetup` si le lien sert à définir le premier mot de passe.
+   * @returns `VerifyResponse` — `{ verified, userId, alreadyActive, channel }`.
    * @throws `ApiError` — 400 (`auth.challenge_invalid`).
    */
-  VerifyLink: (body: AuthVerificationLinkRequest): Promise<VerifyLinkResponse> =>
-    http.post<VerifyLinkResponse>(AUTH_BACKEND.VerifyLink, body),
+  VerifyLink: (body: AuthVerificationLinkRequest): Promise<VerifyResponse> =>
+    http.post<VerifyResponse>(AUTH_BACKEND.VerifyLink, body),
 
   /**
    * `POST /v1/auth/verify/resend` — renvoie un nouveau code

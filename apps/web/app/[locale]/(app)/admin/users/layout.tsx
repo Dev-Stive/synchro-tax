@@ -1,11 +1,12 @@
 import { Suspense, type ReactNode } from 'react';
 
-import { ResourceOverlay } from '@/components/layout/resource-overlay';
 import { PlatformPermissionLayout } from '@/components/layout/platform-permission-layout';
-import { authRegistry } from '@/features/auth/overlay/registry';
+import { ResourceOverlay } from '@/components/layout/resource-overlay';
 import { PERMISSION } from '@/lib/constants/permissions';
+import { capabilityTypesRegistry } from '@/features/integrations/capability-types/registry';
+import { adminPaths } from '@/lib/constants/routes';
 
-export default function UsersLayout({
+export default function IntegrationsLayout({
   children,
   params,
 }: {
@@ -13,13 +14,13 @@ export default function UsersLayout({
   params: Promise<{ locale: string }>;
 }) {
   return (
-    <PlatformPermissionLayout permission={PERMISSION.PLATFORM_MANAGE_USERS} params={params}>
+    <PlatformPermissionLayout permission={PERMISSION.PLATFORM_MANAGE_INTEGRATIONS} params={params}>
       {children}
       <Suspense fallback={null}>
         <ResourceOverlay
-          registry={authRegistry}
-          basePath="/admin/users"
-          resourceAtBasePath="users"
+          registry={capabilityTypesRegistry}
+          basePath={adminPaths.integrationCapabilityTypes.replace(/\/[^/]+$/, '')}
+          strictResourceMatch
         />
       </Suspense>
     </PlatformPermissionLayout>

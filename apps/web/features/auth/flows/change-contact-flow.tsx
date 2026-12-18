@@ -252,11 +252,7 @@ export function ChangeContactFlow({
         const messageKey = getHttpErrorMessageKey(apiErr);
         setError(
           apiErrorsT(
-            messageKey === 'databaseUnavailable'
-              ? 'databaseUnavailable'
-              : messageKey === 'serviceUnavailable'
-                ? 'serviceUnavailable'
-                : 'unexpectedError',
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
           ),
         );
         return;
@@ -290,11 +286,7 @@ export function ChangeContactFlow({
         const messageKey = getHttpErrorMessageKey(apiErr);
         setError(
           apiErrorsT(
-            messageKey === 'databaseUnavailable'
-              ? 'databaseUnavailable'
-              : messageKey === 'serviceUnavailable'
-                ? 'serviceUnavailable'
-                : 'unexpectedError',
+            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
           ),
         );
         return;

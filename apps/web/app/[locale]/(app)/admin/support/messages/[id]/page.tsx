@@ -1,32 +1,35 @@
-import Link from 'next/link';
-import { PageContainer } from '@/components/layout/page-container';
-import { PageHeader } from '@/components/layout/page-header';
-
-export default async function SupportMessageDetailPage({
+/**
+ * Rôle : Page détail de `support_ticket_messages`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
+ *
+ * Dépend de :
+ *   - apps/web/features/support/support-ticket-messages/api.ts
+ *   - apps/web/components/common/audit-timeline.tsx
+ *
+ * Ressources DB touchées : support_ticket_messages
+ *
+ * À implémenter :
+ *   - export default async function SupportTicketMessagesDetailPage({ params })
+ *
+ * À respecter :
+ *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
+ *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
+ *
+ * Migrations d'origine : 0009_platform
+ */
+/**
+ * Page détail — squelette.
+ * À compléter avec les sections réelles + audit timeline.
+ */
+export default async function DetailPage({
   params,
 }: {
-  params: Promise<{ locale: string }>;
+  params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
-  const { locale } = await params;
+  const { id } = await params;
   return (
-    <PageContainer size="default">
-      <PageHeader
-        eyebrow="Support · Agents"
-        title="Message intégré au ticket"
-        description="Aucun endpoint ne permet de charger un message par son identifiant."
-      />
-      <div className="max-w-2xl rounded-xl border p-5">
-        <p className="text-muted-foreground text-sm">
-          Le détail des messages est renvoyé avec le ticket parent. Consultez la file puis ouvrez le
-          ticket concerné.
-        </p>
-        <Link
-          className="hover:bg-muted mt-4 inline-flex rounded-md border px-4 py-2 text-sm"
-          href={`/${locale}/admin/support/tickets`}
-        >
-          Ouvrir la file des tickets
-        </Link>
-      </div>
-    </PageContainer>
+    <main className="mx-auto max-w-4xl p-8">
+      <h1 className="text-2xl font-semibold">Détail</h1>
+      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
+    </main>
   );
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { RefreshIcon, UserMultiple02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
@@ -27,7 +26,6 @@ export default function OrganizationMembershipsPage({
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = use(params);
-  const router = useRouter();
   const t = useTranslations('admin.organizationAudits');
   const tOrganizations = useTranslations('admin.organizations.table');
   const [query, setQuery] = useState<MembershipsTableQuery>({ limit: 50 });
@@ -77,9 +75,7 @@ export default function OrganizationMembershipsPage({
           actions={{}}
           columnConfig={{ showOrganization: false, showRoles: false }}
           hiddenColumns={[]}
-          onRowClick={(membership) =>
-            router.push(`/o/${organizationId}/settings/memberships/${membership.id}`)
-          }
+          onRowClick={undefined}
           className="w-full"
           emptyTitle={t('emptyTitle')}
           emptyDescription={t('emptyDescription')}

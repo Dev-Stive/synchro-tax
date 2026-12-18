@@ -474,6 +474,7 @@ function TaxRuleTestCaseFormBody({
           name: result.data.name,
           inputs: previewInputs,
           expected,
+          isErrorTest: false,
         };
         await create.mutateAsync({ body, idempotencyKey: crypto.randomUUID() });
       }

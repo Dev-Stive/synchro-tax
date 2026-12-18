@@ -1,55 +1,35 @@
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { PageContainer } from '@/components/layout/page-container';
-import { PageHeader } from '@/components/layout/page-header';
-import { requireSession } from '@/lib/auth/session';
-import { serverHttp } from '@/lib/api/server';
-import { isNotFound } from '@/lib/api/errors';
-import type { Locale } from '@/i18n/routing';
-import type { SupportTicketDetail } from '@/features/support/support-tickets/api';
-import { SupportTicketReply } from '@/features/support/support-tickets/support-ticket-reply';
-
-export default async function SupportTicketPage({
+/**
+ * Rôle : Page détail de `support_tickets`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
+ *
+ * Dépend de :
+ *   - apps/web/features/support/support-tickets/api.ts
+ *   - apps/web/components/common/audit-timeline.tsx
+ *
+ * Ressources DB touchées : support_tickets
+ *
+ * À implémenter :
+ *   - export default async function SupportTicketsDetailPage({ params })
+ *
+ * À respecter :
+ *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
+ *   - Afficher Not Found si la ressource n'existe pas OU n'est pas accessible (ne jamais révéler l'existence).
+ *
+ * Migrations d'origine : 0009_platform
+ */
+/**
+ * Page détail — squelette.
+ * À compléter avec les sections réelles + audit timeline.
+ */
+export default async function DetailPage({
   params,
 }: {
-  params: Promise<{ locale: string; id: string }>;
+  params: Promise<{ locale: string; organizationId?: string; id: string }>;
 }) {
-  const { locale, id } = await params;
-  await requireSession(locale);
-  let ticket: SupportTicketDetail;
-  try {
-    ticket = await serverHttp.get<SupportTicketDetail>(`/v1/platform/support/tickets/${id}`, {
-      locale: locale as Locale,
-    });
-  } catch (error) {
-    if (isNotFound(error)) notFound();
-    throw error;
-  }
+  const { id } = await params;
   return (
-    <PageContainer size="default">
-      <Link
-        href={`/${locale}/admin/support/tickets`}
-        className="text-primary text-sm hover:underline"
-      >
-        ← Retour à la file support
-      </Link>
-      <PageHeader
-        eyebrow={ticket.ticket_number}
-        title={ticket.subject}
-        description={`${ticket.requester_label} · ${ticket.contact_masked ?? 'Contact masqué'} · ${ticket.status}`}
-      />
-      <section className="space-y-3" aria-label="Messages du ticket">
-        {ticket.messages.map((message) => (
-          <article key={message.id} className="bg-card rounded-xl border p-5">
-            <div className="text-muted-foreground mb-2 flex justify-between gap-3 text-xs">
-              <span>{message.is_internal ? 'Note interne' : 'Message'}</span>
-              <time>{new Date(message.created_at).toLocaleString(locale)}</time>
-            </div>
-            <p className="whitespace-pre-wrap">{message.body}</p>
-          </article>
-        ))}
-      </section>
-      <SupportTicketReply ticketId={id} />
-    </PageContainer>
+    <main className="mx-auto max-w-4xl p-8">
+      <h1 className="text-2xl font-semibold">Détail</h1>
+      <p className="text-muted-foreground text-sm">ID : {id} — À implémenter.</p>
+    </main>
   );
 }

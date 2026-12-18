@@ -42,7 +42,7 @@
  *   - `./sms-gateway.client.js` (3 adaptateurs)
  *   - `./sms-gateway.mapper.js` (fonctions pures)
  *   - `./sms-gateway.webhook.controller.js` (`isIpInATRanges`)
- *   - `../integration-adapter.js` (`CollectInput`, `IntegrationContext`)
+ *   - `../adapter.js` (`CollectInput`, `IntegrationContext`)
  *   - `node:crypto` (`createHmac`)
  *   - `vitest`
  *
@@ -53,10 +53,7 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  CollectInput,
-  IntegrationContext,
-} from '../integration-adapter.js';
+import type { CollectInput, IntegrationContext } from '../adapter.js';
 import {
   AfricasTalkingAdapter,
   OrangeSmsAdapter,

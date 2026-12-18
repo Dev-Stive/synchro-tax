@@ -26,7 +26,6 @@
 
 import '@workspace/ui/globals.css';
 import type { ReactNode } from 'react';
-import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { Manrope } from 'next/font/google';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
@@ -34,7 +33,6 @@ import { getMessages } from 'next-intl/server';
 
 import { routing } from '@/i18n/routing';
 import { AppProviders } from '@/providers/app-providers';
-import { PageNavigationProgress } from '@/components/layout/page-navigation-progress';
 
 const manrope = Manrope({
   subsets: ['latin'],
@@ -65,12 +63,7 @@ export default async function LocaleLayout({
     <html lang={locale} dir={dir} className={manrope.variable} suppressHydrationWarning>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <AppProviders initialSession={null}>
-            <Suspense fallback={null}>
-              <PageNavigationProgress />
-            </Suspense>
-            {children}
-          </AppProviders>
+          <AppProviders initialSession={null}>{children}</AppProviders>
         </NextIntlClientProvider>
       </body>
     </html>

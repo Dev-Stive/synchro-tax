@@ -124,7 +124,7 @@
 
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
 import { Login03FreeIcons, Mail01Icon, SmartPhone01Icon } from '@hugeicons/core-free-icons';
@@ -186,6 +186,8 @@ export interface LoginFormValues {
  * Props du `<LoginForm>`.
  */
 export interface LoginFormProps {
+  /** Contenu optionnel placé dans l’en-tête après la description. */
+  headerAfterDescription?: ReactNode;
   /**
    * Organisation cible — `PublicOrganizationLookup` du backend
    * (`GET /v1/organizations/marketplace/:slug/lookup`). Si fourni :
@@ -382,6 +384,7 @@ const LOGIN_ERROR_TRANSLATION_KEYS: Record<
 export function LoginForm({
   organization,
   organizationSlug,
+  headerAfterDescription,
   onSubmit,
   isPending = false,
   error,
@@ -555,6 +558,7 @@ export function LoginForm({
             </p>
             <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
             <p className="text-muted-foreground max-w-sm text-sm">{t('description')}</p>
+            {headerAfterDescription}
           </>
         )}
       </header>

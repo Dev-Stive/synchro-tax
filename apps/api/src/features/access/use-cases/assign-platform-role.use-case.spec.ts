@@ -139,6 +139,7 @@ function makeAssignmentRow(
     roleId: ROLE_PLATFORM_ADMIN_ID,
     reason: 'Support technique — astreinte semaine 12',
     grantedBy: ADMIN_USER_ID,
+    taxScopeCountryCode: null,
     grantedAt: new Date('2026-01-15T08:00:00Z'),
     revokedAt: null,
     revokedBy: null,

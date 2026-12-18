@@ -127,6 +127,7 @@ export function pgErrorToHttp(err: unknown): ProblemDetail {
       503,
       'service-unavailable',
       'Service indisponible',
+      'Le service est momentanément indisponible. Réessayez plus tard.',
     );
     problem.code = 'db.unavailable';
     return problem;

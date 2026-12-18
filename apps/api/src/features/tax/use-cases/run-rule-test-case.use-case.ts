@@ -72,8 +72,10 @@ export class RunRuleTestCaseUseCase {
     const ruleSet = await this.ruleSets.findById(ctx, testCase.ruleSetId);
     if (!ruleSet) throw this.notFound('Jeu de règles du scénario introuvable.');
 
-    const expectedAmount = getExpectedTaxAmountEntry(testCase.expected);
-    if (expectedAmount === null) {
+    const expectedAmount = testCase.isErrorTest
+      ? null
+      : getExpectedTaxAmountEntry(testCase.expected);
+    if (!testCase.isErrorTest && expectedAmount === null) {
       throw new UnprocessableEntityException({
         type: 'https://guc.cm/errors/tax-rule-test-case-expected-amount-invalid',
         title: 'Montant attendu invalide',
@@ -83,20 +85,43 @@ export class RunRuleTestCaseUseCase {
         code: 'tax_rule_test_cases.expected_amount_invalid',
       });
     }
+    if (
+      testCase.isErrorTest &&
+      (typeof testCase.expected.error !== 'string' ||
+        !/^[A-Z][A-Z0-9_]{0,79}$/.test(testCase.expected.error))
+    ) {
+      throw new UnprocessableEntityException({
+        type: 'https://guc.cm/errors/tax-rule-test-case-expected-error-invalid',
+        title: 'Code d’erreur attendu invalide',
+        status: 422,
+        detail:
+          'Un scénario d’erreur doit définir un code d’erreur attendu valide.',
+        code: 'tax_rule_test_cases.expected_error_invalid',
+      });
+    }
+
+    const expected = { ...testCase.expected };
+    if (expectedAmount) {
+      expected.amount = expectedAmount.amount;
+      expected._primaryAmountKey = expectedAmount.key;
+    }
+    const calculator = await this.rules.getTaxEngineCalculatorContext(
+      ctx,
+      rule,
+      ruleSet.countryCode,
+    );
 
     const result = await this.taxEngine.runTestCases(
       {
         ruleVersion: ruleSet.version,
         formula: rule.formula,
+        ...(calculator ? { calculator } : {}),
         testCases: [
           {
             name: testCase.name,
             inputs: testCase.inputs,
-            expected: {
-              ...testCase.expected,
-              amount: expectedAmount.amount,
-              _primaryAmountKey: expectedAmount.key,
-            },
+            isErrorTest: testCase.isErrorTest,
+            expected,
           },
         ],
       },
@@ -120,8 +145,11 @@ export class RunRuleTestCaseUseCase {
       ruleVersion: result.ruleVersion,
       name: caseResult.name,
       passed: caseResult.passed,
-      expectedAmount: caseResult.expectedAmount,
-      actualAmount: caseResult.actualAmount,
+      expectedAmount: caseResult.expectedAmount ?? null,
+      actualAmount: caseResult.actualAmount ?? null,
+      expectedError: caseResult.expectedError ?? null,
+      actualError: caseResult.actualError ?? null,
+      isErrorTest: testCase.isErrorTest,
       actualOutputs: caseResult.actualOutputs,
       explanation: caseResult.explanation,
     };

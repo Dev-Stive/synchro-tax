@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @module organizations/hooks/use-organization-identifiers
+ * @module organizations/hooks/use-identifiers
  * @description Hooks TanStack Query des identifiants officiels d'une organisation.
  *
  * Couvre la liste paginée, le détail, la création, la modification, la
@@ -33,7 +33,10 @@ import type {
 
 import * as organizationsApi from '@/features/organizations/api';
 import { organizationsKeys } from '@/lib/state/query-keys';
-import type { OrganizationMutationCallbacks, OrganizationQueryOptions } from './use-organizations';
+import type {
+  OrganizationMutationCallbacks,
+  OrganizationQueryOptions,
+} from './use-organizations.js';
 
 /** Liste les identifiants officiels org-scoped avec filtres et curseur. */
 export function useOrganizationIdentifiers(

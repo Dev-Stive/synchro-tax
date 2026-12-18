@@ -3,7 +3,10 @@
  * d'idempotence/corrélation et le rejet d'une réponse incompatible.
  * Aucun service FastAPI réel n'est contacté.
  */
-import { BadGatewayException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,6 +60,7 @@ describe('TaxEngineClient', () => {
         {
           name: 'case-1',
           inputs: { income: '100.00' },
+          isErrorTest: false,
           expected: { amount: '2.00' },
         },
       ],
@@ -113,6 +117,7 @@ describe('TaxEngineClient', () => {
             {
               name: 'case-1',
               inputs: {},
+              isErrorTest: false,
               expected: { amount: '1.00' },
             },
           ],
@@ -121,6 +126,68 @@ describe('TaxEngineClient', () => {
         'stable-test-key',
       ),
     ).rejects.toBeInstanceOf(BadGatewayException);
+  });
+
+  it('preserves the tax-engine validation detail for rejected scenarios', async () => {
+    const detail = "Unknown CNPS sector 'commerce'.";
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(
+        async () =>
+          new Response(JSON.stringify({ detail }), {
+            status: 422,
+          }),
+      ),
+    );
+
+    await expect(
+      makeClient().runTestCases(
+        {
+          ruleVersion: 1,
+          formula: { type: 'composite_social' },
+          calculator: {
+            code: 'social_contribution',
+            config: {},
+            countryCode: 'CM',
+            minimumAmount: null,
+            minimumRate: null,
+            minimumBase: null,
+            atRate: null,
+            reducedRate: null,
+            reducedRateCondition: null,
+            exemptionRules: null,
+            sectorRiskGroups: {
+              commerce: { riskGroup: 'A', atRate: '0.0175' },
+            },
+          },
+          testCases: [
+            {
+              name: 'CNPS commerce at minimum wage',
+              inputs: {
+                country_code: 'CM',
+                gross_salary: 60000,
+                sector: 'commerce',
+                risk_group: 'A',
+              },
+              expected: {
+                amount: '10290.00',
+                _primaryAmountKey: 'total_amount',
+                total_amount: 10290,
+                employee_amount: 2520,
+                employer_amount: 7770,
+                at_rate_used: 0.0175,
+                pf_rate_used: 0.07,
+              },
+              isErrorTest: false,
+            },
+          ],
+        },
+        correlationId,
+        'stable-test-key',
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ detail }),
+    });
   });
 
   it('signs the calculation request and verifies the returned rule version', async () => {

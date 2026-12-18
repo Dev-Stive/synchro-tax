@@ -29,10 +29,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  CollectInput,
-  IntegrationContext,
-} from '../integration-adapter.js';
+import type { CollectInput, IntegrationContext } from '../adapter.js';
 import {
   BeacAdapter,
   EcbAdapter,

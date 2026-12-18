@@ -1,16 +1,16 @@
-Phase 3.5 — integration-adapter.ts + route-executor.ts complets
+Phase 3.5 — adapter.ts + route-executor.ts complets
 
 Ces deux fichiers forment le socle du système d'intégration (paiements, DGI, SMS, email, WhatsApp, FX). Ils ne sont importés par aucun module pour l'instant — l'API continue de démarrer sans eux. Ils seront câblés en Phase 3.8 (adaptateurs) et consommés par les features payments, tax, notifications, reference.
 
 
 
-# Phase 3.5 — `integration-adapter.ts` + `route-executor.ts` complets
+# Phase 3.5 — `adapter.ts` + `route-executor.ts` complets
 
 Ces deux fichiers forment le **socle du système d'intégration** (paiements, DGI, SMS, email, WhatsApp, FX). Ils ne sont importés par **aucun module** pour l'instant — l'API continue de démarrer sans eux. Ils seront câblés en **Phase 3.8** (adaptateurs) et consommés par les features **payments**, **tax**, **notifications**, **reference**.
 
 ---
 
-## 1. `apps/api/src/integrations/integration-adapter.ts`
+## 1. `apps/api/src/integrations/adapter.ts`
 
 ```typescript
 /**
@@ -400,7 +400,7 @@ export class IntegrationTimeoutError extends Error {
  *
  * Dépend de :
  *   - `apps/api/src/database/tenant-context.ts` (TenantContextRunner)
- *   - `apps/api/src/integrations/integration-adapter.ts` (types + tokens)
+ *   - `apps/api/src/integrations/adapter.ts` (types + tokens)
  *   - `@nestjs/common` (Injectable, Inject, Optional, Logger)
  *
  * Ressources DB touchées :
@@ -454,7 +454,7 @@ import {
   type IntegrationError,
   type IntegrationResult,
   type IntegrationStatus,
-} from './integration-adapter.js';
+} from './adapter.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES D'ENTRÉE / SORTIE
@@ -1317,15 +1317,15 @@ export class RouteExecutor {
 | **reference** | `sync-exchange-rates` | `fx.rates.fetch` | FX rates provider |
 | **invoicing** | `send-invoice` | `messaging.email.send` / `messaging.whatsapp.send` | Email / WhatsApp |
 
-### 3.8 — Adaptateurs qui implémenteront `IntegrationAdapter`
+### 3.8 — Adaptateurs qui implémentent `IntegrationAdapter`
 
-Chaque adaptateur (5 fichiers dans `apps/api/src/integrations/{slug}/`) :
+Les fournisseurs de paiement partagent le dossier `payment-gateway`; les
+protocoles non vérifiés restent inertes jusqu'à validation. Les autres
+adaptateurs gardent leur dossier dédié.
 
 | Slug | `providerCode` | Capacités | Fichier d'implémentation |
 |---|---|---|---|
-| `notchpay` | `notchpay` | `payment.collect`, `payment.status`, `payment.disburse` | `notchpay.client.ts` |
-| `mtn-momo-cm` | `mtn_momo_cm` | `payment.collect`, `payment.status`, `payment.refund` | `mtn-momo-cm.client.ts` |
-| `orange-money-webpay` | `orange_money_cm` | `payment.collect`, `payment.status` | `orange-money-webpay.client.ts` |
+| `payment-gateway` | `notchpay`, `mtn_momo_cm`, `orange_money_cm` | Paiements; capacités activées par la configuration SQL et chaque adaptateur | `payment-gateway.client.ts` |
 | `cm-dgi-atom` | `cm_dgi_atom` | `tax.declaration.submit`, `tax.declaration.status`, `tax.attestation.fetch` | `cm-dgi-atom.client.ts` |
 | `sms-gateway` | `africas_talking` / `twilio` | `messaging.sms.send` | `sms-gateway.client.ts` |
 | `email-gateway` | `sendgrid` | `messaging.email.send` | `email-gateway.client.ts` |
@@ -1394,7 +1394,7 @@ export class AppModule {}
 
 | Composant | Fichier | Statut |
 |---|---|---|
-| Contrat adaptateur | `integration-adapter.ts` | ✅ compilé, non utilisé |
+| Contrat adaptateur | `adapter.ts` | ✅ compilé, non utilisé |
 | Executor | `route-executor.ts` | ✅ compilé, non instancié (`@Optional()` sur `INTEGRATION_ADAPTERS`) |
 | Adaptateurs concrets | `integrations/{slug}/*` | ⏳ **Phase 3.8** |
 | `IntegrationsModule` | `features/integrations/integrations.module.ts` | ⏳ **Phase 3.8** |

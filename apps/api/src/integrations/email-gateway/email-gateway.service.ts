@@ -161,13 +161,11 @@
  *   ```
  */
 
-import { Injectable, Logger, Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Injectable, Logger } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 
-import type { AppConfiguration } from '../../config/configuration.js';
 import {
   RouteExecutor,
   SYSTEM_ORGANIZATION_ID,
@@ -365,9 +363,6 @@ export class EmailGatewayService {
    */
   private readonly logger = new Logger(EmailGatewayService.name);
 
-  /** Drapeau global chargé depuis EMAIL_ENABLED. */
-  private readonly emailEnabled: boolean;
-
   /**
    * Cache `templateCode → { content, loadedAt }` — contenu BRUT des
    * fichiers template (avant interpolation).
@@ -392,13 +387,7 @@ export class EmailGatewayService {
    */
   private readonly templatesDir: string;
 
-  constructor(
-    private readonly routeExecutor: RouteExecutor,
-    @Optional() config?: ConfigService<AppConfiguration, true>,
-  ) {
-    // Le ConfigService est présent dans l'application Nest. Le défaut `true`
-    // ne concerne que les constructions directes utilisées hors conteneur DI.
-    this.emailEnabled = config?.get('email.enabled', { infer: true }) ?? true;
+  constructor(private readonly routeExecutor: RouteExecutor) {
     const envTtl = Number(process.env.EMAIL_TEMPLATE_CACHE_TTL_MS ?? '0');
     this.cacheTtlMs = Number.isFinite(envTtl) && envTtl >= 0 ? envTtl : 0;
 
@@ -431,18 +420,6 @@ export class EmailGatewayService {
    * @returns `SendEmailResult` — ne throw jamais.
    */
   async send(input: SendEmailInput): Promise<SendEmailResult> {
-    if (!this.emailEnabled) {
-      return {
-        status: 'rejected',
-        error: {
-          code: 'email_disabled',
-          message: 'Transactional email delivery is disabled',
-        },
-        correlationId: crypto.randomUUID(),
-        outcome: 'failed',
-      };
-    }
-
     // ── 1. Validation early (évite un appel réseau inutile) ──────────
     const validation = this.validate(input);
     if (!validation.ok) {
@@ -469,9 +446,7 @@ export class EmailGatewayService {
     const vars = input.vars ?? {};
     const subject = this.interpolate(input.subject, vars);
     const html = this.interpolate(resolved.html, vars);
-    const text = input.text
-      ? this.interpolate(input.text, vars)
-      : htmlToPlainText(html);
+    const text = input.text ? this.interpolate(input.text, vars) : undefined;
 
     // ── 4. Résolution du contexte org ────────────────────────────────
     const isSystemMode = input.organizationId == null;
@@ -794,31 +769,4 @@ function parseEmailAddress(value: string): {
     email: email.trim(),
     ...(name ? { name } : {}),
   };
-}
-
-/** Produit une version texte compacte pour les clients email sans HTML. */
-function htmlToPlainText(html: string): string {
-  return html
-    .replace(/<(script|style|head)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(br|hr)\b[^>]*>/gi, '\n')
-    .replace(/<\/(p|div|tr|li|h[1-6]|table)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;|&#160;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&copy;/gi, '©')
-    .replace(/&mdash;/gi, '—')
-    .replace(/&ndash;/gi, '–')
-    .replace(/&#(\d+);/g, (_match, code: string) => {
-      const value = Number(code);
-      return Number.isFinite(value) ? String.fromCodePoint(value) : '';
-    })
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
 }

@@ -193,6 +193,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { OrganizationSwitcher } from '@/components/layout/organization-switcher';
 import { SiteLogo } from '@/components/layout/site-logo';
 import { UserMenu } from '@/components/layout/user-menu';
+import { Skeleton } from '@/components/common/skeleton';
 import { AccountingSidebarNav } from '@/features/accounting/admin-sidebar-nav';
 import { AccessControlSidebarNav } from '@/features/access/sidebar-nav';
 import { IntegrationsSidebarNav } from '@/features/integrations/sidebar-nav';
@@ -232,13 +233,10 @@ const TaxScopeSidebarSwitcher = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center px-3 group-data-[collapsible=icon]:justify-center">
-        <SiteLogo
-          href={null}
-          variant="default"
-          size="sm"
-          logoSrc="/icons/logo.png"
-          darkLogoSrc="/icons/logo-dark.png"
+      <div className="flex h-full w-full items-center px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <Skeleton
+          className="h-8 w-full rounded-md opacity-50 group-data-[collapsible=icon]:size-8"
+          aria-hidden="true"
         />
       </div>
     ),
@@ -2021,11 +2019,13 @@ export function AppSidebar({
   );
   const adminCountryCode = getAdminCountryCodeFromPathname(pathname);
   const taxScope = useTaxScope({
-    enabled: hasTaxValidationPermission && (isAdminRoute || isMeRoute),
+    enabled: hasTaxValidationPermission && isAdminRoute,
   });
-  const isTaxValidator =
-    hasTaxValidationPermission && taxScope.data?.roleCode === 'rules_validator';
-  const validatorHomeHref = isTaxValidator
+  const isTaxValidatorNavigation =
+    isAdminRoute &&
+    hasTaxValidationPermission &&
+    (taxScope.data?.roleCode === 'rules_validator' || (taxScope.isPending && !taxScope.data));
+  const validatorHomeHref = isTaxValidatorNavigation
     ? getTaxScopeBasePath(taxScope.data ? taxScope.data.countryCode : adminCountryCode)
     : undefined;
   const isOrganizationDirectory =
@@ -2045,7 +2045,7 @@ export function AppSidebar({
   const showBrandLogo = isAdminRoute || showSiteLogo || isOrganizationDirectory;
   const showSidebarHeader =
     showBrandLogo || isAdminRoute || isMeRoute || (showOrgSwitcher && !isAdminRoute && !isMeRoute);
-  const personalDashboardHref = isTaxValidator
+  const personalDashboardHref = isTaxValidatorNavigation
     ? (validatorHomeHref ?? adminPaths.tax)
     : personalOrganizationId
       ? orgPaths(personalOrganizationId).dashboard
@@ -2077,11 +2077,11 @@ export function AppSidebar({
 
   // ── Pre-filter des sections et items ────────────────────────────
   const navigationPermissions = useMemo(() => {
-    if (!isAdminRoute || isTaxValidator) return perms;
+    if (!isAdminRoute || isTaxValidatorNavigation) return perms;
     const filteredPermissions = new Set(perms);
     filteredPermissions.delete(PERMISSION.PLATFORM_VALIDATE_RULES);
     return filteredPermissions;
-  }, [isAdminRoute, isTaxValidator, perms]);
+  }, [isAdminRoute, isTaxValidatorNavigation, perms]);
   const sections = useMemo(() => {
     const visibleNavigation =
       navSections ??
@@ -2119,7 +2119,7 @@ export function AppSidebar({
   const subnavPanelWidth = '15.5rem';
   const animationDuration = prefersReducedMotion ? 0 : 0.2;
   const desktopSubnavOpen =
-    !isTaxValidator && !isMobile && state !== 'collapsed' && Boolean(activeGroup);
+    !isTaxValidatorNavigation && !isMobile && state !== 'collapsed' && Boolean(activeGroup);
   const subnavTopOffset =
     showSidebarHeader || showContentHeader
       ? showSidebarHeader
@@ -2312,7 +2312,7 @@ export function AppSidebar({
                         </span>
                         <span className="text-muted-foreground block truncate text-xs">
                           {tSidebar(
-                            isTaxValidator
+                            isTaxValidatorNavigation
                               ? 'backToDashboardDescription'
                               : personalOrganizationId
                                 ? 'backToOrganizationDashboardDescription'
@@ -2326,7 +2326,7 @@ export function AppSidebar({
                   </SidebarMenuItem>
                 </SidebarMenu>
               ) : isAdminRoute ? (
-                isTaxValidator ? (
+                isTaxValidatorNavigation ? (
                   <TaxScopeSidebarSwitcher collapsed={!isMobile && state === 'collapsed'} />
                 ) : (
                   <Link
@@ -2335,20 +2335,10 @@ export function AppSidebar({
                     className="flex h-full w-full items-center px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
                   >
                     <span className="group-data-[collapsible=icon]:hidden">
-                      <SiteLogo
-                        href={null}
-                        variant="default"
-                        size="sm"
-                        logoSrc="/icons/logo.png"
-                        darkLogoSrc="/icons/logo-dark.png"
-                        markClassName="group-data-[collapsible=icon]:!size-9"
-                      />
+                      <SiteLogo href={null} variant="default" size="md" logoSrc="/icons/logo.png" />
                     </span>
-                    <span
-                      className="text-sidebar-foreground hidden size-9 items-center justify-center rounded-md group-data-[collapsible=icon]:flex"
-                      aria-hidden
-                    >
-                      <HugeiconsIcon icon={Building03Icon} className="size-5" />
+                    <span className="hidden group-data-[collapsible=icon]:flex">
+                      <SiteLogo href={null} variant="mark-only" size="sm" />
                     </span>
                   </Link>
                 )
@@ -2367,17 +2357,12 @@ export function AppSidebar({
                         <SiteLogo
                           href={null}
                           variant="default"
-                          size="sm"
+                          size="md"
                           logoSrc="/icons/logo.png"
-                          darkLogoSrc="/icons/logo-dark.png"
-                          markClassName="group-data-[collapsible=icon]:!size-9"
                         />
                       </span>
-                      <span
-                        className="text-sidebar-foreground hidden size-9 items-center justify-center rounded-md group-data-[collapsible=icon]:flex"
-                        aria-hidden
-                      >
-                        <HugeiconsIcon icon={Building03Icon} className="size-5" />
+                      <span className="hidden group-data-[collapsible=icon]:flex">
+                        <SiteLogo href={null} variant="mark-only" size="sm" />
                       </span>
                     </Link>
                   )}
@@ -2405,7 +2390,7 @@ export function AppSidebar({
           <div className="flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <SidebarScrollContent>
-                {isMobile && activeGroup && !isTaxValidator ? (
+                {isMobile && activeGroup && !isTaxValidatorNavigation ? (
                   <>
                     <header className="border-sidebar-border bg-sidebar sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b px-2.5">
                       <button
@@ -2430,7 +2415,7 @@ export function AppSidebar({
                       <SidebarGroupContent>{activeGroupContent}</SidebarGroupContent>
                     </SidebarGroup>
                   </>
-                ) : isTaxValidator ? (
+                ) : isTaxValidatorNavigation ? (
                   <>
                     {sections.map((section, i) => {
                       const regularItems = section.items.filter(
@@ -2496,7 +2481,7 @@ export function AppSidebar({
               {showSecondaryNav &&
                 secondary.length > 0 &&
                 !desktopSubnavOpen &&
-                !(isMobile && activeGroup && !isTaxValidator) && (
+                !(isMobile && activeGroup && !isTaxValidatorNavigation) && (
                   <SidebarGroup className="mt-auto px-0 py-0.5">
                     <SidebarGroupContent>
                       <NavigationMenu
@@ -2518,13 +2503,13 @@ export function AppSidebar({
             </SidebarFooter>
           )}
         </div>
-        {!isTaxValidator && !isMobile && state !== 'collapsed' && (
+        {!isTaxValidatorNavigation && !isMobile && state !== 'collapsed' && (
           <AnimatePresence initial={false}>
             {activeGroup && (
               <motion.aside
                 key="sidebar-subnavigation"
                 aria-label={activeGroupTitle}
-                className="bg-sidebar border-l! rounded-none! text-sidebar-foreground -z-1000 pointer-events-auto relative mt-14 flex min-h-0 w-0 min-w-0 shrink-0 flex-col overflow-hidden"
+                className="bg-sidebar border-l! rounded-none! text-sidebar-foreground pointer-events-auto relative z-10 mt-14 flex min-h-0 w-0 min-w-0 shrink-0 flex-col overflow-hidden"
                 style={{
                   marginTop: subnavTopOffset,
                   height: `calc(100% - ${subnavTopOffset})`,

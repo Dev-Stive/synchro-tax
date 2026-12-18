@@ -13,9 +13,8 @@
  */
 /** Catalogue des permissions de la feature invoicing. */
 export const INVOICING_PERMISSIONS = {
-  READ: 'invoices.read',
-  WRITE: 'invoices.write',
-  ISSUE: 'invoices.issue',
+  READ: 'invoicing.read',
+  WRITE: 'invoicing.write',
 } as const;
 
 export type InvoicingPermission =

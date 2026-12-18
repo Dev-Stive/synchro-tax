@@ -31,7 +31,7 @@
  *     MailgunAdapter)
  *   - `./email-gateway.mapper.js` (toSendGridBody, fromSendGridEvents,
  *     normalizeHttpStatus, extractIntegrationError)
- *   - `../integration-adapter.js` (CollectInput, IntegrationContext)
+ *   - `../adapter.js` (CollectInput, IntegrationContext)
  *   - `node:crypto` (`generateKeyPairSync`, `sign`, `createHmac`)
  *   - `vitest`
  *
@@ -54,10 +54,7 @@ import {
   type Mock,
 } from 'vitest';
 
-import type {
-  CollectInput,
-  IntegrationContext,
-} from '../integration-adapter.js';
+import type { CollectInput, IntegrationContext } from '../adapter.js';
 import type { SecretResolver } from '../../common/secrets/secret-resolver.js';
 import {
   MailgunAdapter,

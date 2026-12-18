@@ -16,29 +16,10 @@
  *
  * Migrations d'origine : 0008_payments_links
  */
-import { http } from '@/lib/api/client';
+// api — squelette de module TS.
+// Voir le rôle ci-dessus pour les fonctions à implémenter.
 
-export type PaymentEventRecord = {
-  id: string;
-  payment_attempt_id: string;
-  provider_id: string;
-  provider_event_id: string;
-  event_type: string;
-  reported_status: string | null;
-  raw_status: string | null;
-  signature_verified: boolean;
-  received_at: string;
-  processed_at: string | null;
-  processing_error: string | null;
-};
-
-export const paymentEventsApi = {
-  list: (organizationId: string, limit = 50) =>
-    http.get<PaymentEventRecord[]>(`/v1/organizations/${organizationId}/payments/payment-events`, {
-      query: { limit },
-    }),
-  get: (organizationId: string, id: string) =>
-    http.get<PaymentEventRecord>(
-      `/v1/organizations/${organizationId}/payments/payment-events/${id}`,
-    ),
-};
+/** Stub : à remplacer par l'implémentation réelle. */
+export function notImplemented(): never {
+  throw new Error('Not implemented: api');
+}

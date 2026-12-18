@@ -67,8 +67,11 @@
  *     une sonde unique.
  *   - **Timeout** : `capabilities.timeout_ms` (500–120 000 ms). Utilise
  *     `AbortSignal` + `Promise.race` pour borner le temps.
- *   - **Retries** : `capabilities.max_retries` (0–10). Backoff
- *     exponentiel : `min(200 × 2^attempt, 5000)` ms.
+ *   - **Retries** : `capabilities.max_retries` (0–10) pour les opérations
+ *     rejouables. Les opérations de paiement autres que `payment.status`
+ *     ne sont jamais rejouées : un timeout de collecte peut survenir après
+ *     acceptation distante et provoquer un double débit.
+ *     Backoff exponentiel : `min(200 × 2^attempt, 5000)` ms.
  *   - **Secrets** : l'adaptateur résout `connection.secretReference` via
  *     `SecretResolver` (Phase 3.8). Aucun secret n'apparaît dans les logs.
  *   - **Append-only** : `integration_exchanges` est append-only (trigger
@@ -81,7 +84,7 @@
  *
  * Dépend de :
  *   - `apps/api/src/database/tenant-context.ts` (`TenantContextRunner`)
- *   - `apps/api/src/integrations/integration-adapter.ts` (types + tokens)
+ *   - `apps/api/src/integrations/adapter.ts` (types + tokens)
  *   - `@nestjs/common` (`Injectable`, `Inject`, `Optional`, `Logger`)
  *
  * Ressources DB touchées :
@@ -103,6 +106,8 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { TenantContextRunner } from '../database/tenant-context.js';
+import { ExchangesService } from '../features/integrations/exchanges/exchanges.service.js';
+import type { CreateExchangeInput } from '../features/integrations/exchanges/exchanges.repository.js';
 import {
   INTEGRATION_ADAPTERS,
   IntegrationAccessNotConfirmedError,
@@ -111,9 +116,8 @@ import {
   type IntegrationConnectionInfo,
   type IntegrationContext,
   type IntegrationError,
-  type IntegrationResult,
   type IntegrationStatus,
-} from './integration-adapter.js';
+} from './adapter.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // UTILITAIRES PARTAGÉS — System mode + Normalisation des résultats
@@ -280,6 +284,13 @@ export interface ExecuteInput {
   readonly payload: Readonly<Record<string, unknown>>;
 
   /**
+   * Connexion exacte à utiliser quand un workflow doit reprendre une opération
+   * auprès du même fournisseur (par exemple vérifier une charge existante).
+   * Ce sélecteur est interne et ne doit jamais provenir d’une requête client.
+   */
+  readonly preferredConnectionId?: string;
+
+  /**
    * Objet métier concerné (facultatif) — pour `integration_exchanges`.
    * Ex. `{ type: 'payment_attempt', id: '<uuid>' }`.
    */
@@ -331,6 +342,10 @@ export interface RouteAttempt {
   readonly routeStep: number;
   /** Code de l'adaptateur appelé (`notchpay`, `mtn_momo_cm`…). */
   readonly providerCode: string;
+  /** UUID du fournisseur résolu depuis la route. */
+  readonly providerId: string | null;
+  /** UUID de la connexion utilisée, ou null pour une étape sans connexion. */
+  readonly connectionId: string | null;
   /** Mode (`live`, `sandbox`, …). */
   readonly mode: string;
   /** Durée de l'essai complet (avec retries) en ms. */
@@ -384,6 +399,14 @@ export interface ExecuteResult {
   readonly outcome: ExecuteOutcome;
   /** Référence externe si `outcome='confirmed'` ou `'pending'`. */
   readonly providerReference?: string;
+  /** Métadonnées normalisées et nettoyées retournées par l’adaptateur. */
+  readonly metadata?: Readonly<Record<string, unknown>>;
+  /** Fournisseur ayant terminé l’appel avec succès ou en attente. */
+  readonly providerCode?: string;
+  /** UUID du fournisseur utilisé. */
+  readonly providerId?: string;
+  /** UUID de la connexion utilisée. */
+  readonly connectionId?: string;
   /** Détail de la fallback si `outcome='fallback'`. */
   readonly fallback?: {
     readonly kind: 'manual' | 'queue';
@@ -449,6 +472,22 @@ interface ResolvedRouteRow {
   capability_code: string | null;
 }
 
+/** Identité minimale d’une route validée avant un effet externe. */
+export interface SelectedIntegrationRoute {
+  /** UUID du fournisseur plateforme. */
+  readonly providerId: string;
+  /** Code stable du fournisseur, identique à `IntegrationAdapter.providerCode`. */
+  readonly providerCode: string;
+  /** UUID de la connexion plateforme à épingler pour l’exécution. */
+  readonly connectionId: string;
+  /** Code public de la connexion. */
+  readonly connectionCode: string;
+  /** Environnement configuré. */
+  readonly environment: 'sandbox' | 'production';
+  /** Base URL configurée, sans secret. */
+  readonly baseUrl: string | null;
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // EXECUTOR
 // ════════════════════════════════════════════════════════════════════════════
@@ -459,6 +498,7 @@ export class RouteExecutor {
 
   constructor(
     private readonly runner: TenantContextRunner,
+    private readonly exchanges: ExchangesService,
     @Optional()
     @Inject(INTEGRATION_ADAPTERS)
     private readonly adapters: readonly IntegrationAdapter[] = [],
@@ -631,15 +671,39 @@ export class RouteExecutor {
       }
 
       // ── 3c. Résout l'adaptateur ───────────────────────────────────
-      const adapter = this.resolveAdapter(
-        route.provider_code,
-        input.capability,
-      );
+      const adapter = this.resolveAdapter(route.provider_code);
       if (!adapter) {
         this.logger.warn(
           `Aucun adaptateur pour provider="${route.provider_code}" ` +
             `capability="${input.capability}" — skip`,
         );
+        attempts.push({
+          routeStep,
+          providerCode: route.provider_code,
+          providerId: route.provider_id,
+          connectionId: route.connection_id,
+          mode: route.mode ?? 'disabled',
+          durationMs: 0,
+          status: 'skipped',
+          attempts: 0,
+          error: 'adapter_not_registered',
+        });
+        await this.logExchange({
+          connectionId: route.connection_id,
+          direction: 'outbound',
+          operation: input.capability,
+          correlationId,
+          relatedObject: input.relatedObject,
+          requestMeta: { capability: input.capability, route_step: routeStep },
+          responseMeta: { status: 'skipped' },
+          httpStatus: null,
+          errorCode: 'adapter_not_registered',
+          durationMs: 0,
+          capabilityCode: route.capability_code ?? input.capability,
+          routeStep,
+          attemptNo: 1,
+          fallbackReason: null,
+        });
         continue;
       }
 
@@ -657,11 +721,29 @@ export class RouteExecutor {
         attempts.push({
           routeStep,
           providerCode: route.provider_code,
+          providerId: route.provider_id,
+          connectionId: route.connection_id,
           mode: route.mode ?? 'disabled',
           durationMs: 0,
           status: 'skipped',
           attempts: 0,
           error: 'access_not_confirmed',
+        });
+        await this.logExchange({
+          connectionId: route.connection_id,
+          direction: 'outbound',
+          operation: input.capability,
+          correlationId,
+          relatedObject: input.relatedObject,
+          requestMeta: { capability: input.capability, route_step: routeStep },
+          responseMeta: { status: 'skipped' },
+          httpStatus: null,
+          errorCode: 'access_not_confirmed',
+          durationMs: 0,
+          capabilityCode: route.capability_code ?? input.capability,
+          routeStep,
+          attemptNo: 1,
+          fallbackReason: null,
         });
         continue;
       }
@@ -706,6 +788,8 @@ export class RouteExecutor {
       attempts.push({
         routeStep,
         providerCode: route.provider_code,
+        providerId: route.provider_id,
+        connectionId: route.connection_id,
         mode: route.mode ?? 'live',
         durationMs: result.durationMs,
         status: result.status,
@@ -713,11 +797,35 @@ export class RouteExecutor {
         error: result.error?.message,
       });
 
+      if (input.capability === 'payment.status') {
+        return {
+          outcome:
+            result.status === 'confirmed' || result.status === 'pending'
+              ? result.status
+              : 'failed',
+          providerReference: result.providerReference,
+          metadata: result.metadata,
+          providerCode: route.provider_code,
+          providerId: route.provider_id ?? undefined,
+          connectionId: route.connection_id ?? undefined,
+          reason:
+            result.status === 'confirmed' || result.status === 'pending'
+              ? undefined
+              : 'all_routes_failed',
+          attempts,
+          correlationId,
+        };
+      }
+
       // ── 3g. Succès ou pending → on retourne ──────────────────────
       if (result.status === 'confirmed' || result.status === 'pending') {
         return {
           outcome: result.status,
           providerReference: result.providerReference,
+          metadata: result.metadata,
+          providerCode: route.provider_code,
+          providerId: route.provider_id ?? undefined,
+          connectionId: route.connection_id ?? undefined,
           attempts,
           correlationId,
         };
@@ -728,6 +836,19 @@ export class RouteExecutor {
         `Route ${routeStep} (${route.provider_code}) échouée : ` +
           `${result.error?.message ?? 'unknown'}`,
       );
+      if (input.capability.startsWith('payment.')) {
+        return {
+          outcome: 'failed',
+          reason: 'all_routes_failed',
+          providerReference: result.providerReference,
+          metadata: result.metadata,
+          providerCode: route.provider_code,
+          providerId: route.provider_id ?? undefined,
+          connectionId: route.connection_id ?? undefined,
+          attempts,
+          correlationId,
+        };
+      }
     }
 
     // ── 4. Aucune route n'a réussi, pas de fallback configurée ────────
@@ -737,6 +858,63 @@ export class RouteExecutor {
       attempts,
       correlationId,
     };
+  }
+
+  /**
+   * Sélectionne une route plateforme pour préparer un workflow de paiement.
+   *
+   * Cette méthode ne réalise aucun appel externe et ne contourne pas le
+   * catalogue SQL : la fonction `resolve_integration_route` applique toujours
+   * les capacités activées, les priorités, le pays et l’état du breaker.
+   * Elle ne retourne que la première route avec adaptateur enregistré,
+   * connexion complète et accès confirmé. Le résultat sert à enregistrer
+   * l’identité du fournisseur avant la collecte, puis à épingler l’exécution
+   * sur cette même connexion.
+   *
+   * Elle est volontairement réservée aux workflows serveur qui créent une
+   * première souscription; les contrôleurs ne doivent pas l’exposer comme une
+   * sélection arbitraire de fournisseur.
+   *
+   * @param input Capacité à préparer, organisation et pays de routage.
+   * @returns Route plateforme prête à être épinglée, ou null si aucune route n’est sûre.
+   */
+  async selectPlatformRoute(input: {
+    capability: string;
+    organizationId: string;
+    countryCode?: string;
+  }): Promise<SelectedIntegrationRoute | null> {
+    const routes = await this.resolveRoutes(
+      {
+        ...input,
+        organizationId: SYSTEM_ORGANIZATION_ID,
+        payload: {},
+        skipSubscriptionCheck: true,
+      },
+      null,
+    );
+    for (const route of routes) {
+      if (
+        route.capability_id === null ||
+        !route.provider_id ||
+        !route.provider_code ||
+        !route.connection_id ||
+        !route.connection_code ||
+        !route.access_confirmed ||
+        route.environment !== 'production' ||
+        !this.resolveAdapter(route.provider_code)
+      ) {
+        continue;
+      }
+      return {
+        providerId: route.provider_id,
+        providerCode: route.provider_code,
+        connectionId: route.connection_id,
+        connectionCode: route.connection_code,
+        environment: 'production',
+        baseUrl: route.base_url,
+      };
+    }
+    return null;
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -828,19 +1006,27 @@ export class RouteExecutor {
     input: ExecuteInput,
     providerIds: readonly string[] | null,
   ): Promise<ResolvedRouteRow[]> {
+    const routeOrganizationId =
+      input.preferredConnectionId || input.skipSubscriptionCheck
+        ? SYSTEM_ORGANIZATION_ID
+        : input.organizationId;
     return this.runner.run(
-      { userId: null, organizationIds: [input.organizationId] },
+      { userId: null, organizationIds: [routeOrganizationId] },
       async (q) => {
         const { rows } = await q.query<ResolvedRouteRow>(
           `SELECT * FROM resolve_integration_route($1, $2, $3, $4)`,
           [
-            input.organizationId,
+            routeOrganizationId,
             input.capability,
             false, // p_allow_sandbox
             providerIds,
           ],
         );
-        return rows;
+        return input.preferredConnectionId
+          ? rows.filter(
+              (route) => route.connection_id === input.preferredConnectionId,
+            )
+          : rows;
       },
     );
   }
@@ -850,7 +1036,9 @@ export class RouteExecutor {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Exécute une route avec retries bornés et timeout.
+   * Exécute une route avec timeout et retries bornés pour les opérations
+   * rejouables. Les opérations de paiement avec effet de bord ont une seule
+   * tentative afin qu'une réponse ambiguë ne crée pas un paiement en double.
    *
    * ⚠️ **Logique identique dans les deux modes** (user et system) — seule
    *    la sélection des routes (et donc les `route` passées ici) diffère.
@@ -881,15 +1069,20 @@ export class RouteExecutor {
   ): Promise<{
     status: IntegrationStatus;
     providerReference?: string;
+    metadata?: Readonly<Record<string, unknown>>;
     error?: IntegrationError;
     durationMs: number;
     attempts: number;
   }> {
     const timeoutMs = route.timeout_ms ?? 10_000;
-    const maxRetries = route.max_retries ?? 3;
+    const configuredRetries = route.max_retries ?? 3;
+    const maxRetries =
+      context.capability === 'payment.status' ? configuredRetries : 0;
 
     const startedAt = Date.now();
     let lastError: IntegrationError | undefined;
+    let lastMetadata: Readonly<Record<string, unknown>> | undefined;
+    let lastProviderReference: string | undefined;
 
     // ── Retries (0 à maxRetries inclus) ──────────────────────────────
     const totalAttempts = maxRetries + 1;
@@ -898,16 +1091,28 @@ export class RouteExecutor {
 
       try {
         const result = await this.withTimeout(
-          (signal) => adapter.collect({ payload, context, signal }),
+          (signal) =>
+            context.capability.endsWith('.status')
+              ? adapter.status({
+                  providerReference:
+                    typeof payload.providerReference === 'string'
+                      ? payload.providerReference
+                      : '',
+                  context,
+                  signal,
+                })
+              : adapter.collect({ payload, context, signal }),
           timeoutMs,
         );
 
         const durationMs = Date.now() - attemptStart;
+        lastMetadata = result.metadata;
+        lastProviderReference = result.providerReference;
 
         const exchangeLog = this.logExchange({
           connectionId: context.connection.id,
           direction: 'outbound',
-          operation: 'collect',
+          operation: context.capability,
           correlationId: context.correlationId,
           relatedObject: context.relatedObject,
           requestMeta: {
@@ -919,7 +1124,6 @@ export class RouteExecutor {
           responseMeta: {
             status: result.status,
             provider_reference: result.providerReference,
-            ...(result.metadata ?? {}),
           },
           httpStatus: result.error?.httpStatus ?? null,
           errorCode: result.error?.code ?? null,
@@ -939,6 +1143,7 @@ export class RouteExecutor {
           return {
             status: result.status,
             providerReference: result.providerReference,
+            metadata: result.metadata,
             durationMs: Date.now() - startedAt,
             attempts: attempt,
           };
@@ -958,6 +1163,8 @@ export class RouteExecutor {
           ]);
           return {
             status: 'rejected',
+            providerReference: result.providerReference,
+            metadata: result.metadata,
             error: lastError,
             durationMs: Date.now() - startedAt,
             attempts: attempt,
@@ -978,7 +1185,7 @@ export class RouteExecutor {
         await this.logExchange({
           connectionId: context.connection.id,
           direction: 'outbound',
-          operation: 'collect',
+          operation: context.capability,
           correlationId: context.correlationId,
           relatedObject: context.relatedObject,
           requestMeta: {
@@ -987,7 +1194,7 @@ export class RouteExecutor {
             route_step: routeStep,
             provider: adapter.providerCode,
           },
-          responseMeta: { error: (err as Error).message },
+          responseMeta: { error_code: errorCode },
           httpStatus: null,
           errorCode,
           durationMs,
@@ -1019,6 +1226,8 @@ export class RouteExecutor {
 
     return {
       status: 'failed',
+      providerReference: lastProviderReference,
+      metadata: lastMetadata,
       error: lastError ?? {
         code: 'unknown',
         message: 'All retry attempts failed',
@@ -1127,68 +1336,13 @@ export class RouteExecutor {
    *
    * @internal
    */
-  private async logExchange(input: {
-    connectionId: string | null;
-    direction: 'outbound' | 'inbound';
-    operation: string;
-    correlationId: string;
-    relatedObject?: { type: string; id: string };
-    requestMeta: Record<string, unknown>;
-    responseMeta: Record<string, unknown>;
-    httpStatus: number | null;
-    errorCode: string | null;
-    durationMs: number;
-    capabilityCode: string;
-    routeStep: number;
-    attemptNo: number;
-    fallbackReason: string | null;
-  }): Promise<void> {
-    if (input.connectionId === null) {
-      // Fallback step — pas de connection associée, on skip l'INSERT
-      return;
-    }
-
+  private async logExchange(input: CreateExchangeInput): Promise<void> {
     try {
-      await this.runner.run(
-        { userId: null, organizationIds: [] },
-        async (q) => {
-          await q.query(
-            `INSERT INTO integration_exchanges
-               (connection_id, direction, operation, correlation_id,
-                related_object_type, related_object_id,
-                request_meta, response_meta, http_status, error_code,
-                duration_ms, capability_code, route_step, attempt_no,
-                fallback_reason)
-             VALUES
-               ($1, $2::exchange_direction, $3, $4,
-                $5, $6,
-                $7::jsonb, $8::jsonb, $9, $10,
-                $11, $12, $13, $14,
-                $15)`,
-            [
-              input.connectionId,
-              input.direction,
-              input.operation,
-              input.correlationId,
-              input.relatedObject?.type ?? null,
-              input.relatedObject?.id ?? null,
-              JSON.stringify(input.requestMeta),
-              JSON.stringify(input.responseMeta),
-              input.httpStatus,
-              input.errorCode,
-              input.durationMs,
-              input.capabilityCode,
-              input.routeStep,
-              input.attemptNo,
-              input.fallbackReason,
-            ],
-          );
-        },
-      );
+      await this.exchanges.create(input);
     } catch (err) {
       this.logger.warn(
         `Exchange log échoué (correlation=${input.correlationId}) : ` +
-          `${(err as Error).message}`,
+          `${err instanceof Error ? err.message : 'erreur inconnue'}`,
       );
     }
   }
@@ -1198,21 +1352,17 @@ export class RouteExecutor {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Trouve l'adaptateur enregistré pour un `(providerCode, capability)`.
+   * Trouve l'adaptateur enregistré pour le fournisseur de la route.
    *
-   * Vérifie que l'adaptateur déclare la capacité en mode non `disabled`.
+   * La capacité et son mode sont déjà validés par la route résolue depuis
+   * `integration_capabilities`; aucune déclaration en doublon côté adaptateur
+   * ne peut autoriser ou interdire un appel.
    *
    * @internal
    */
-  private resolveAdapter(
-    providerCode: string,
-    capability: string,
-  ): IntegrationAdapter | null {
+  private resolveAdapter(providerCode: string): IntegrationAdapter | null {
     for (const adapter of this.adapters) {
       if (adapter.providerCode !== providerCode) continue;
-      const cap = adapter.capabilities.find((c) => c.code === capability);
-      if (!cap) continue;
-      if (cap.mode === 'disabled') continue;
       return adapter;
     }
     return null;

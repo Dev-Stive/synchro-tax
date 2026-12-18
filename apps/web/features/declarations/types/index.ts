@@ -65,5 +65,3 @@ export interface DeclarationReviewFlag {
   resolved_by_declaration_id: string | null;
   note: string | null;
 }
-
-export type { CursorPage } from '@/lib/api/pagination';

@@ -40,25 +40,101 @@ export const TAX_ENGINE_MAX_REQUEST_BYTES = 512 * 1024;
 /** Durée maximale d'un lot synchrone de scénarios de validation. */
 export const TAX_ENGINE_TIMEOUT_MS = 20_000;
 
+const TaxEngineCalculatorContextSchema = z
+  .object({
+    code: z.enum([
+      'progressive_standard',
+      'progressive_with_fixed',
+      'social_contribution',
+      'corporate_tax',
+      'vat_standard',
+      'percentage_with_regime',
+      'simple_percentage',
+    ]),
+    config: z.record(z.string(), z.unknown()),
+    countryCode: z.string().regex(/^[A-Z]{2}$/),
+    minimumAmount: z.union([z.string(), z.number().finite()]).nullable(),
+    minimumRate: z.union([z.string(), z.number().finite()]).nullable(),
+    minimumBase: z.string().nullable(),
+    atRate: z.union([z.string(), z.number().finite()]).nullable(),
+    reducedRate: z.union([z.string(), z.number().finite()]).nullable(),
+    reducedRateCondition: z.record(z.string(), z.unknown()).nullable(),
+    exemptionRules: z.record(z.string(), z.unknown()).nullable(),
+    sectorRiskGroups: z.record(
+      z.string(),
+      z.object({
+        riskGroup: z.enum(['A', 'B', 'C']),
+        atRate: z.union([z.string(), z.number().finite()]),
+      }),
+    ),
+  })
+  .strict();
+
+/** Contexte de calcul chargé depuis la règle et ses références en base. */
+export type TaxEngineCalculatorContext = z.infer<
+  typeof TaxEngineCalculatorContextSchema
+>;
+
 /** Entrée JSON strictement compatible avec les schémas de calcul du moteur. */
 const TaxEngineTestCaseInputSchema = z
   .object({
     name: z.string().min(1).max(120),
     inputs: z.record(z.string(), z.unknown()),
+    isErrorTest: z.boolean().optional().default(false),
     expected: z
       .object({
-        amount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
+        amount: z
+          .string()
+          .regex(/^-?\d+(?:\.\d+)?$/)
+          .optional(),
+        error: z
+          .string()
+          .regex(/^[A-Z][A-Z0-9_]{0,79}$/)
+          .optional(),
         _primaryAmountKey: z.enum(EXPECTED_TAX_AMOUNT_KEYS).optional(),
       })
-      .passthrough(),
+      .passthrough()
+      .superRefine((expected, context) => {
+        if (expected.amount === undefined && expected.error === undefined) {
+          context.addIssue({
+            code: 'custom',
+            message: 'Aucun résultat ou code d’erreur attendu.',
+          });
+        }
+      }),
   })
-  .strict();
+  .strict()
+  .superRefine((testCase, context) => {
+    if (testCase.isErrorTest !== (testCase.expected.error !== undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['expected', 'error'],
+        message:
+          'Les cas d’erreur doivent définir error et les cas normaux doivent l’omettre.',
+      });
+    }
+    if (testCase.isErrorTest && testCase.expected.amount !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['expected', 'amount'],
+        message: 'Un cas d’erreur ne peut pas définir de montant attendu.',
+      });
+    }
+    if (!testCase.isErrorTest && testCase.expected.amount === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['expected', 'amount'],
+        message: 'Un cas normal doit définir un montant attendu.',
+      });
+    }
+  });
 
 /** Requête transmise au moteur; aucune propriété supplémentaire n'est admise. */
 export const RunTaxRuleTestCasesRequestSchema = z
   .object({
     ruleVersion: z.number().int().min(1),
     formula: z.record(z.string(), z.unknown()),
+    calculator: TaxEngineCalculatorContextSchema.optional(),
     testCases: z.array(TaxEngineTestCaseInputSchema).min(1).max(100),
   })
   .strict();
@@ -72,11 +148,7 @@ export type RunTaxRuleTestCasesRequest = z.infer<
 const TaxEngineCalculationInputsSchema = z
   .record(
     z.string().min(1).max(128),
-    z.union([
-      z.string().regex(/^-?\d+(?:\.\d+)?$/),
-      z.string().regex(/^[A-Z]{2}$/),
-      z.number().finite(),
-    ]),
+    z.union([z.string().min(1).max(128), z.number().finite(), z.boolean()]),
   )
   .superRefine((inputs, context) => {
     for (const [key, value] of Object.entries(inputs)) {
@@ -85,6 +157,22 @@ const TaxEngineCalculationInputsSchema = z
           context.addIssue({
             code: 'custom',
             message: 'country_code doit être un code ISO alpha-2 majuscule.',
+            path: [key],
+          });
+        }
+      } else if (['sector', 'risk_group', 'regime'].includes(key)) {
+        if (typeof value !== 'string' || !/^[a-z0-9_]{1,128}$/.test(value)) {
+          context.addIssue({
+            code: 'custom',
+            message: `L'entrée ${key} doit être un code textuel.`,
+            path: [key],
+          });
+        }
+      } else if (['exempt', 'export'].includes(key)) {
+        if (typeof value !== 'boolean') {
+          context.addIssue({
+            code: 'custom',
+            message: `L'entrée ${key} doit être booléenne.`,
             path: [key],
           });
         }
@@ -106,6 +194,7 @@ export const CalculateTaxRequestSchema = z
   .object({
     ruleVersion: z.number().int().min(1),
     formula: z.record(z.string(), z.unknown()),
+    calculator: TaxEngineCalculatorContextSchema.optional(),
     inputs: TaxEngineCalculationInputsSchema,
   })
   .strict();
@@ -117,7 +206,7 @@ export type CalculateTaxRequest = z.infer<typeof CalculateTaxRequestSchema>;
 export const CalculateTaxResponseSchema = z
   .object({
     amount: z.string().regex(/^\d{1,16}\.\d{2}$/),
-    outputs: z.record(z.string(), z.string().regex(/^-?\d+(?:\.\d+)?$/)),
+    outputs: z.record(z.string(), z.string()),
     explanation: z.array(z.record(z.string(), z.string())).max(256),
     ruleVersion: z.number().int().min(1),
   })
@@ -131,9 +220,18 @@ const TaxEngineTestCaseResultSchema = z
   .object({
     name: z.string(),
     passed: z.boolean(),
-    expectedAmount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
-    actualAmount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
-    actualOutputs: z.record(z.string(), z.string().regex(/^-?\d+(?:\.\d+)?$/)),
+    expectedAmount: z
+      .string()
+      .regex(/^-?\d+(?:\.\d+)?$/)
+      .nullable(),
+    actualAmount: z
+      .string()
+      .regex(/^-?\d+(?:\.\d+)?$/)
+      .nullable()
+      .optional(),
+    expectedError: z.string().nullable().optional(),
+    actualError: z.string().nullable().optional(),
+    actualOutputs: z.record(z.string(), z.string()),
     explanation: z.array(z.record(z.string(), z.string())),
   })
   .strict();
@@ -171,6 +269,44 @@ export const RunTaxRuleTestCasesResponseSchema = z
 export type RunTaxRuleTestCasesResponse = z.infer<
   typeof RunTaxRuleTestCasesResponseSchema
 >;
+
+function extractTaxEngineErrorDetail(payload: unknown): string | undefined {
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('detail' in payload)
+  ) {
+    return undefined;
+  }
+
+  const detail = payload.detail;
+  if (typeof detail === 'string') return detail;
+  if (!Array.isArray(detail)) return undefined;
+
+  const messages = detail.flatMap((issue) => {
+    if (
+      typeof issue !== 'object' ||
+      issue === null ||
+      !('msg' in issue) ||
+      typeof issue.msg !== 'string'
+    ) {
+      return [];
+    }
+
+    const location =
+      'loc' in issue && Array.isArray(issue.loc)
+        ? issue.loc
+            .filter(
+              (part: unknown): part is string | number =>
+                typeof part === 'string' || typeof part === 'number',
+            )
+            .join('.')
+        : '';
+    return [location ? `${location}: ${issue.msg}` : issue.msg];
+  });
+
+  return messages.length > 0 ? messages.join('; ') : undefined;
+}
 
 /** Client NestJS injectable vers l'évaluateur fiscal stateless. */
 @Injectable()
@@ -296,11 +432,20 @@ export class TaxEngineClient {
         );
       }
       if (response.status === 422) {
+        let engineDetail: string | undefined;
+        try {
+          engineDetail = extractTaxEngineErrorDetail(await response.json());
+        } catch (error) {
+          this.logger.warn(
+            `FastAPI tax-engine returned an unreadable 422 body (correlation=${correlationId}, cause=${error instanceof Error ? error.name : 'UnknownError'}).`,
+          );
+        }
         throw new UnprocessableEntityException({
           type: 'https://guc.cm/errors/tax-engine-rule-invalid',
           title: 'Règle ou scénarios non évaluables',
           status: 422,
           detail:
+            engineDetail ??
             'Le moteur refuse la formule ou les entrées de ce jeu de règles.',
           code: 'tax_engine.rule_invalid',
         });
@@ -329,7 +474,14 @@ export class TaxEngineClient {
         const expected = validatedInput.data.testCases.find(
           (testCase) => testCase.name === result.name,
         );
-        return !expected || expected.expected.amount !== result.expectedAmount;
+        if (!expected) return true;
+        if (expected.isErrorTest) {
+          return (
+            result.expectedError !== expected.expected.error ||
+            (result.passed && result.actualError !== expected.expected.error)
+          );
+        }
+        return expected.expected.amount !== result.expectedAmount;
       }) ||
       new Set(parsed.data.results.map((result) => result.name)).size !==
         parsed.data.results.length

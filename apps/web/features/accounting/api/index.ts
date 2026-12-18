@@ -29,7 +29,7 @@
  *
  *   - `entries` — écritures métier de recettes et dépenses.
  *      - `GET    /v1/accounting/entries` — liste paginée.
- *      - `GET    /v1/organizations/:organizationId/accounting/entries/dashboard` — agrégations.
+ *      - `GET    /v1/accounting/entries/dashboard` — agrégations.
  *      - `GET    /v1/accounting/entries/duplicates` — détection doublons.
  *      - `GET    /v1/accounting/entries/:id` — détail.
  *      - `POST   /v1/accounting/entries` — création (draft).
@@ -218,9 +218,8 @@ export const ACCOUNTING_BACKEND = {
     collection: '/v1/accounting/entries',
     /** `GET` (détail) par UUID. */
     byId: (id: string) => `/v1/accounting/entries/${encodeURIComponent(id)}`,
-    /** `GET` — agrégations avec contexte d’organisation explicite. */
-    organizationDashboard: (organizationId: string) =>
-      `/v1/organizations/${encodeURIComponent(organizationId)}/accounting/entries/dashboard`,
+    /** `GET` — agrégations mensuelles (cashflow + balance). */
+    dashboard: '/v1/accounting/entries/dashboard',
     /** `GET` — détection des écritures potentiellement dupliquées. */
     duplicates: '/v1/accounting/entries/duplicates',
     /** `POST` — draft → validated. */
@@ -536,7 +535,7 @@ export const accountingApi = {
       }),
 
     /**
-     * `GET /v1/organizations/:organizationId/accounting/entries/dashboard` — agrégations pour le
+     * `GET /v1/accounting/entries/dashboard` — agrégations pour le
      * tableau de bord (cashflow + balance).
      *
      * ⚠️ **Endpoint d'agrégation** — retourne des totaux et séries
@@ -547,19 +546,16 @@ export const accountingApi = {
      *   - `periodFrom`, `periodTo` — bornes inclusives (ISO date) ;
      *   - `categoryIds` — filtre facultatif par catégories.
      *
-     * @param organizationId UUID de l’organisation ciblée par la route.
      * @param query `AccountingEntriesControllerDashboardQuery`.
      * @returns `AccountingEntriesControllerDashboardResponse`.
      * @throws `ApiError` — 400 ; 401 ; 403.
      */
     dashboard: (
-      organizationId: string,
       query: AccountingEntriesControllerDashboardQuery,
     ): Promise<AccountingEntriesControllerDashboardResponse> =>
-      http.get<AccountingEntriesControllerDashboardResponse>(
-        ACCOUNTING_BACKEND.entries.organizationDashboard(organizationId),
-        { query },
-      ),
+      http.get<AccountingEntriesControllerDashboardResponse>(ACCOUNTING_BACKEND.entries.dashboard, {
+        query,
+      }),
 
     /**
      * `GET /v1/accounting/entries/duplicates` — détecte les écritures

@@ -2919,6 +2919,810 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/capability-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les types de capacité
+         * @description Recherche le référentiel global, filtrable par catégorie et par texte. La pagination keyset suit `code ASC`; transmettre `nextCursor` comme `cursor` pour obtenir la page suivante.
+         */
+        get: operations["CapabilityTypesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/capability-types/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un type de capacité
+         * @description Retourne la définition du type identifié par son code, par exemple `payment.collect`.
+         */
+        get: operations["CapabilityTypesController_findByCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les fournisseurs d’intégration
+         * @description Recherche le catalogue plateforme par code ou nom, avec filtres et pagination keyset. Les résultats incluent les fournisseurs publics et privés visibles par l’administration.
+         */
+        get: operations["ProvidersController_list"];
+        put?: never;
+        /**
+         * Créer un fournisseur d’intégration
+         * @description Ajoute une entrée globale au catalogue. Une disponibilité API connue doit être appuyée par au moins une URL de preuve HTTPS.
+         */
+        post: operations["ProvidersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un fournisseur d’intégration
+         * @description Retourne les métadonnées du fournisseur, son état de preuve API et les informations de catalogue. Aucun secret de connexion n’est exposé.
+         */
+        get: operations["ProvidersController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un fournisseur inutilisé
+         * @description Supprime uniquement la ligne fournisseur. Les clés étrangères empêchent la suppression si une connexion, un plan ou une autre ressource la référence; les enfants ne sont jamais supprimés en cascade.
+         */
+        delete: operations["ProvidersController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un fournisseur d’intégration
+         * @description Applique un patch partiel non vide. Les champs nullables peuvent être effacés en transmettant explicitement null.
+         */
+        patch: operations["ProvidersController_update"];
+        trace?: never;
+    };
+    "/v1/integrations/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les connexions d’intégration
+         * @description Recherche les connexions globales par fournisseur, code ou libellé, avec filtres et pagination keyset. Aucun secret ni identifiant Vault n’est exposé.
+         */
+        get: operations["ConnectionsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/connections/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une connexion
+         * @description Retourne les paramètres non sensibles d’une connexion et un indicateur de présence du secret, jamais le secret ou sa référence Vault.
+         */
+        get: operations["ConnectionsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les connexions d’un fournisseur
+         * @description Retourne uniquement les connexions du fournisseur parent, avec les mêmes filtres et curseurs que l’index transversal.
+         */
+        get: operations["ConnectionsController_listForProvider"];
+        put?: never;
+        /**
+         * Créer une connexion pour un fournisseur
+         * @description Crée une connexion désactivée par défaut. Un secret fourni est stocké dans Vault avant la persistance; son plaintext et sa référence ne sont jamais renvoyés.
+         */
+        post: operations["ConnectionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}/connections/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une connexion d’un fournisseur
+         * @description Retourne une connexion seulement si elle appartient au fournisseur du chemin; les références Vault restent privées.
+         */
+        get: operations["ConnectionsController_findForProvider"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer une connexion inutilisée
+         * @description La connexion doit être désactivée et sans secret; les clés étrangères préservent les ressources dépendantes.
+         */
+        delete: operations["ConnectionsController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier une connexion
+         * @description Applique un patch partiel. Un nouveau secret fait tourner le credential; l’omission conserve le secret actuel. La suppression passe par la route dédiée.
+         */
+        patch: operations["ConnectionsController_update"];
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}/connections/{connectionId}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Révoquer le credential d’une connexion désactivée
+         * @description Supprime le secret de Vault et efface sa référence après désactivation; la valeur en clair n’est jamais retournée.
+         */
+        delete: operations["ConnectionsController_removeSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les capacités d’intégration
+         * @description Recherche les capacités par connexion, fournisseur, type, mode ou état. La pagination keyset utilise un curseur UUID opaque, car la table ne possède pas de date de création.
+         */
+        get: operations["CapabilitiesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/capabilities/{capabilityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une capacité
+         * @description Retourne les paramètres de la capacité et les métadonnées non secrètes de sa connexion et de son fournisseur.
+         */
+        get: operations["CapabilitiesController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les capacités d’une connexion
+         * @description Retourne les capacités de la connexion seulement si elle appartient au fournisseur du chemin.
+         */
+        get: operations["CapabilitiesController_listForConnection"];
+        put?: never;
+        /**
+         * Créer une capacité pour une connexion
+         * @description Configure une capacité de catalogue pour la connexion. Le mode, l’environnement et la confirmation de connexion sont validés avant insertion et par le trigger SQL.
+         */
+        post: operations["CapabilitiesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}/connections/{connectionId}/capabilities/{capabilityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une capacité de connexion
+         * @description Retourne une capacité uniquement si elle appartient à la connexion et au fournisseur du chemin.
+         */
+        get: operations["CapabilitiesController_findForConnection"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer une capacité inutilisée
+         * @description Refuse les capacités actives et les capacités référencées par une route; les contraintes FK demeurent la dernière protection.
+         */
+        delete: operations["CapabilitiesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier une capacité de connexion
+         * @description Met à jour les paramètres d’exécution; le code de capacité est immuable afin de conserver la cohérence des routes qui y font référence.
+         */
+        patch: operations["CapabilitiesController_update"];
+        trace?: never;
+    };
+    "/v1/integrations/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les plans d’intégration
+         * @description Retourne les plans actifs et inactifs visibles par la plateforme, avec filtre facultatif par fournisseur et pagination keyset.
+         */
+        get: operations["PlansController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les plans d’un fournisseur
+         * @description Retourne les plans du fournisseur indiqué, avec pagination keyset; le filtre du chemin prévaut sur tout autre filtre.
+         */
+        get: operations["PlansController_listForProvider"];
+        put?: never;
+        /**
+         * Créer un plan de fournisseur
+         * @description Ajoute un plan au catalogue du fournisseur. Les codes sont uniques dans ce fournisseur et la devise doit exister dans le référentiel.
+         */
+        post: operations["PlansController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/providers/{providerId}/plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un plan de fournisseur
+         * @description Retourne le détail d’un plan uniquement s’il appartient au fournisseur du chemin; les plans inactifs sont accessibles aux administrateurs.
+         */
+        get: operations["PlansController_findForProvider"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer un plan inutilisé
+         * @description Supprime seulement la ligne du plan. Toute souscription qui la référence empêche l’opération et produit un conflit explicite sans supprimer d’enfant.
+         */
+        delete: operations["PlansController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un plan de fournisseur
+         * @description Applique un patch partiel non vide; le fournisseur parent, l’identifiant et l’horodatage de création restent gérés par le serveur.
+         */
+        patch: operations["PlansController_update"];
+        trace?: never;
+    };
+    "/v1/integrations/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les routes d’intégration de la plateforme
+         * @description Retourne exclusivement les routes globales et par pays; les routes appartenant à une organisation ne sont pas incluses.
+         */
+        get: operations["PlatformIntegrationRoutesController_list"];
+        put?: never;
+        /**
+         * Créer une route de plateforme
+         * @description Crée une route globale ou pays. La portée organisation est exclue; le pays est obligatoire uniquement pour une portée pays.
+         */
+        post: operations["PlatformIntegrationRoutesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une route de plateforme
+         * @description Retourne une route globale ou par pays. Une route d’organisation est traitée comme introuvable.
+         */
+        get: operations["PlatformIntegrationRoutesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer une route de plateforme
+         * @description Supprime uniquement une route globale ou pays et ne contourne aucune référence étrangère existante.
+         */
+        delete: operations["PlatformIntegrationRoutesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier une route de plateforme
+         * @description Applique un patch non vide. La portée ne peut pas devenir une route organisationnelle; les références restent soumises aux contraintes DB.
+         */
+        patch: operations["PlatformIntegrationRoutesController_update"];
+        trace?: never;
+    };
+    "/v1/integrations/organization/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les routes de l’organisation active
+         * @description La propriété est dérivée de la session authentifiée; aucun identifiant d’organisation n’est accepté dans le chemin ou les filtres.
+         */
+        get: operations["OrganizationIntegrationRoutesController_list"];
+        put?: never;
+        /**
+         * Créer une route pour l’organisation active
+         * @description Le serveur fixe `route_scope=organization` et l’organisation depuis le contexte authentifié; le client ne fournit ni l’un ni l’autre.
+         */
+        post: operations["OrganizationIntegrationRoutesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/organization/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une route organisationnelle
+         * @description Retourne une route uniquement si elle appartient à l’organisation active; une route d’une autre organisation est introuvable.
+         */
+        get: operations["OrganizationIntegrationRoutesController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprimer une route de l’organisation active
+         * @description Supprime uniquement une route appartenant à l’organisation liée à la session, sans contourner les références étrangères.
+         */
+        delete: operations["OrganizationIntegrationRoutesController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier une route de l’organisation active
+         * @description Applique un patch partiel non vide, sans autoriser de changement de propriété ni de portée.
+         */
+        patch: operations["OrganizationIntegrationRoutesController_update"];
+        trace?: never;
+    };
+    "/v1/integrations/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les souscriptions d’intégration
+         * @description Retourne les souscriptions visibles par la plateforme; un filtre par organisation peut limiter la liste à un tenant précis.
+         */
+        get: operations["PlatformIntegrationSubscriptionsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une souscription d’intégration
+         * @description Retourne la souscription et son plan sans exposer de référence de facturation.
+         */
+        get: operations["PlatformIntegrationSubscriptionsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/organization/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les souscriptions de l’organisation active
+         * @description Retourne les souscriptions associées à l’organisation définie par la session. Aucun identifiant d’organisation n’est accepté par cette route.
+         */
+        get: operations["SubscriptionsController_list"];
+        put?: never;
+        /**
+         * Souscrire à un plan d’intégration
+         * @description Crée une demande en attente; le fournisseur, le tarif et la devise sont résolus côté serveur.
+         */
+        post: operations["SubscriptionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/organization/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter une souscription de l’organisation active
+         * @description Une souscription appartenant à un autre tenant est traitée comme introuvable.
+         */
+        get: operations["SubscriptionsController_findById"];
+        put?: never;
+        post?: never;
+        /**
+         * Annuler une souscription
+         * @description Annule la souscription et neutralise les charges encore ouvertes; un paiement confirmé tardivement n’active pas l’accès.
+         */
+        delete: operations["SubscriptionsController_cancel"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier le plan d’une souscription en attente
+         * @description Le changement est refusé après le début du premier checkout; le nouveau plan doit appartenir au même fournisseur.
+         */
+        patch: operations["SubscriptionsController_update"];
+        trace?: never;
+    };
+    "/v1/integrations/organization/subscriptions/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Démarrer le paiement d’une souscription
+         * @description Crée une charge au tarif figé côté serveur; la souscription reste pending jusqu’à la vérification d’un webhook signé et du statut distant.
+         */
+        post: operations["SubscriptionsController_startCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/payments/notchpay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recevoir un événement de paiement NotchPay
+         * @description Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
+         */
+        post: operations["NotchPaySubscriptionsWebhookController_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les états de santé des intégrations
+         * @description Retourne les résultats de santé déjà persistés, avec filtres exacts et pagination keyset par UUID de capacité. Une capacité sans résultat persisté n’est pas synthétisée en état fermé.
+         */
+        get: operations["IntegrationHealthController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/health/{capabilityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter l’état de santé d’une capacité
+         * @description Retourne le dernier état de disjoncteur persisté pour la capacité indiquée. Aucun état n’est créé à la lecture.
+         */
+        get: operations["IntegrationHealthController_findByCapabilityId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/exchanges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les échanges d’intégration
+         * @description Retourne une page bornée des échanges, filtrable par connexion, direction, capacité, corrélation, statut et période. Les métadonnées brutes et les raisons de repli ne sont pas exposées.
+         */
+        get: operations["ExchangesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/exchanges/{exchangeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un échange
+         * @description Retourne les champs d’audit non sensibles; les métadonnées JSON et les données brutes échangées restent masquées.
+         */
+        get: operations["ExchangesController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/connections/{connectionId}/exchanges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les échanges d’une connexion
+         * @description Conserve la connexion parente dans l’URL et applique une pagination bornée au journal de cette seule connexion.
+         */
+        get: operations["ExchangesController_listForConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/connections/{connectionId}/exchanges/{exchangeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un échange d’une connexion
+         * @description Retourne un échange uniquement s’il est rattaché à la connexion parent indiquée dans le chemin.
+         */
+        get: operations["ExchangesController_findForConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/inbound-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les événements entrants
+         * @description Retourne une page bornée filtrable par connexion, type, état de signature, résultat de traitement et période. Le payload et le texte des erreurs restent masqués.
+         */
+        get: operations["InboundEventsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/inbound-events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un événement entrant
+         * @description Retourne les métadonnées d’audit nécessaires à l’administration sans exposer le payload ni le texte libre d’erreur.
+         */
+        get: operations["InboundEventsController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/connections/{connectionId}/inbound-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les événements entrants d’une connexion
+         * @description Limite le journal à la connexion parent tout en conservant les filtres et la pagination bornée.
+         */
+        get: operations["InboundEventsController_listForConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/connections/{connectionId}/inbound-events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consulter un événement entrant d’une connexion
+         * @description Vérifie que l’événement appartient à la connexion indiquée dans le chemin avant de retourner sa projection minimisée.
+         */
+        get: operations["InboundEventsController_findForConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/sms/{provider}": {
         parameters: {
             query?: never;
@@ -4247,6 +5051,244 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/invoicing/advance-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["AdvanceApplicationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/advance-applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["AdvanceApplicationsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/credit-note-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["CreditNoteApplicationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/credit-note-applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["CreditNoteApplicationsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/customer-advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["CustomerAdvancesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/customer-advances/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["CustomerAdvancesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoice-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["InvoiceDeliveriesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoice-deliveries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["InvoiceDeliveriesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoice-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["InvoiceLinesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoice-lines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["InvoiceLinesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoice-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["InvoicePaymentsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoice-payments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["InvoicePaymentsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["InvoicesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/invoicing/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["InvoicesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/tax/obligation-types": {
         parameters: {
             query?: never;
@@ -4297,6 +5339,43 @@ export interface paths {
          * @description Met à jour les champs modifiables sans changer le code stable. Une désactivation conserve les références historiques et masque l’entrée des lectures organisationnelles.
          */
         patch: operations["PlatformObligationTypesController_update"];
+        trace?: never;
+    };
+    "/v1/platform/tax/calculators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les calculateurs fiscaux
+         * @description Consulte le registre technique non modifiable avec recherche, filtres et pagination par curseur.
+         */
+        get: operations["PlatformTaxCalculatorsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/calculators/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter un calculateur fiscal */
+        get: operations["PlatformTaxCalculatorsController_findByCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/tax/obligation-types": {
@@ -4629,7 +5708,7 @@ export interface paths {
         };
         /**
          * Lister les règles fiscales
-         * @description Recherche paginée des règles de toutes les versions. Les filtres `ruleSetId`, `obligationTypeId` et `q` sont facultatifs.
+         * @description Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
          */
         get: operations["PlatformRulesController_list"];
         put?: never;
@@ -4729,6 +5808,26 @@ export interface paths {
          * @description Le corps fournit uniquement une règle et ses entrées. Le serveur relit la formule et la version canoniques puis retourne les montants et métriques calculés par tax-engine. Aucune donnée n’est persistée.
          */
         post: operations["PlatformRuleTestCasesController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/rule-test-cases/run-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exécuter tous les scénarios d’une règle fiscale
+         * @description Charge la règle, son jeu de règles et tous ses scénarios, puis les évalue ensemble dans tax-engine. Cette opération est en lecture seule et retourne chaque résultat ainsi que le nombre de scénarios réussis.
+         */
+        post: operations["PlatformRuleTestCasesController_runAll"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4935,6 +6034,409 @@ export interface paths {
          * @description La pièce n’est visible que si le calcul et la source appartiennent au tenant courant. Les deux identifiants forment la clé de lecture.
          */
         get: operations["TaxCalculationEntriesController_findById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les dossiers de déclaration de l’organisation */
+        get: operations["DeclarationCasesController_list"];
+        put?: never;
+        /** Crée un brouillon de déclaration */
+        post: operations["DeclarationCasesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retourne un dossier de déclaration */
+        get: operations["DeclarationCasesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifie un brouillon de déclaration */
+        patch: operations["DeclarationCasesController_update"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclarationCasesController_prepare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/request-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclarationCasesController_requestReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclarationCasesController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Démarre le suivi d’un dépôt manuel */
+        post: operations["DeclarationCasesController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/record-submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclarationCasesController_recordSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enregistre une confirmation manuelle avec preuve jointe */
+        post: operations["DeclarationCasesController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeclarationCasesController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-cases/{id}/amend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crée un brouillon rectificatif pour une déclaration déposée */
+        post: operations["DeclarationCasesController_amend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historique d’un dossier de déclaration */
+        get: operations["DeclarationEventsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DeclarationEventsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-review-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les alertes de revue des déclarations */
+        get: operations["DeclarationReviewFlagsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-review-flags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DeclarationReviewFlagsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/declaration-review-flags/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Résout une alerte de revue par note ou déclaration rectificative */
+        post: operations["DeclarationReviewFlagsController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/organizations/{organizationId}/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lecture plateforme des dossiers, événements et alertes de déclarations */
+        get: operations["DeclarationsPlatformController_readOrganizationDeclarations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments/payment-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["PaymentAttemptsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments/payment-attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["PaymentAttemptsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments/payment-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["PaymentEventsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments/payment-events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["PaymentEventsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments/payment-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["PaymentReceiptsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments/payment-receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["PaymentReceiptsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/payments/payment-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["PaymentProvidersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/payments/payment-providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["PaymentProvidersController_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5235,6 +6737,125 @@ export interface paths {
         get: operations["TreasuryBalanceController_getBalances"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payroll/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["EmployeesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payroll/employees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["EmployeesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payroll/payroll-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["PayrollLinesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payroll/payroll-lines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["PayrollLinesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payroll/payroll-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["PayrollRunsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payroll/payroll-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["PayrollRunsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payroll/payroll-runs/{id}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize a calculated payroll run */
+        post: operations["PayrollRunsController_finalize"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5887,6 +7508,538 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List notifications for the authenticated user */
+        get: operations["NotificationsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one notification belonging to the authenticated user */
+        get: operations["NotificationsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mark one owned notification as read */
+        patch: operations["NotificationsController_markRead"];
+        trace?: never;
+    };
+    "/v1/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List notification preferences for the authenticated user */
+        get: operations["NotificationPreferencesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notification-preferences/{eventType}/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set a notification channel preference for the authenticated user */
+        patch: operations["NotificationPreferencesController_setEnabled"];
+        trace?: never;
+    };
+    "/v1/platform/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste */
+        get: operations["SupportTicketsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/support/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail */
+        get: operations["SupportTicketsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/support/tickets/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reply to a support ticket or add an internal note */
+        post: operations["SupportTicketsController_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liste les profils partenaires éditeurs SaaS */
+        get: operations["AppPartnersController_list"];
+        put?: never;
+        /** Crée un profil partenaire en attente d’activation */
+        post: operations["AppPartnersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter la fiche détaillée d’un partenaire éditeur */
+        get: operations["AppPartnersController_get"];
+        put?: never;
+        post?: never;
+        /** Supprime un profil partenaire en attente et son compte d’invitation non revendiqué */
+        delete: operations["AppPartnersController_deletePending"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les fiches et versions d’un partenaire éditeur */
+        get: operations["AppPartnersController_listApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners/{id}/apps/{appId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approuver et publier une fiche en revue ou la renvoyer au brouillon */
+        post: operations["AppPartnersController_reviewApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lie le compte éditeur et envoie un lien sécurisé de vérification et de définition du mot de passe */
+        post: operations["AppPartnersController_invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners/{id}/invitation-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter le statut sans contenu sensible du dernier email d’invitation */
+        get: operations["AppPartnersController_invitationDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Associe le compte vérifié du contact et active le partenaire */
+        post: operations["AppPartnersController_activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-partners/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend un partenaire actif */
+        post: operations["AppPartnersController_suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/app-partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter le profil éditeur lié au compte courant */
+        get: operations["AppPartnerProfileController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifier les informations de base du profil éditeur */
+        patch: operations["AppPartnerProfileController_update"];
+        trace?: never;
+    };
+    "/v1/me/app-partner/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les applications appartenant au partenaire éditeur connecté */
+        get: operations["AppPartnerAppsController_list"];
+        put?: never;
+        /** Créer une fiche SaaS publique et sa première version brouillon */
+        post: operations["AppPartnerAppsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/app-partner/apps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter une application éditeur et ses versions */
+        get: operations["AppPartnerAppsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifier une fiche SaaS brouillon appartenant à l’éditeur courant */
+        patch: operations["AppPartnerAppsController_update"];
+        trace?: never;
+    };
+    "/v1/me/app-partner/apps/{id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Soumettre une fiche SaaS complète à la revue de la plateforme */
+        post: operations["AppPartnerAppsController_submitForReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/app-partner/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lire les intégrations configurées pour les applications de l’éditeur connecté */
+        get: operations["AppPartnerIntegrationsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/app-partner/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter les agrégats d’installations, abonnements et activité de l’éditeur connecté */
+        get: operations["AppPartnerActivityController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/app-platform/marketplace/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les applications SaaS partenaires approuvées et publiées */
+        get: operations["PublicAppMarketplaceController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les fiches d’applications de la plateforme */
+        get: operations["AppPlatformAdminController_listListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-listings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter une fiche et ses versions et identifiants non secrets */
+        get: operations["AppPlatformAdminController_getListing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-listings/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approuver et publier une fiche en revue ou la renvoyer au brouillon */
+        post: operations["AppPlatformAdminController_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-listings/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspendre une fiche publique actuellement publiée */
+        post: operations["AppPlatformAdminController_suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les versions enregistrées des applications */
+        get: operations["AppPlatformAdminController_listVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter les détails d’une version */
+        get: operations["AppPlatformAdminController_getVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister les identifiants OAuth sans leurs secrets */
+        get: operations["AppPlatformAdminController_listCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/app-platform/app-credentials/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulter les métadonnées d’un identifiant sans relire son secret */
+        get: operations["AppPlatformAdminController_getCredential"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6358,6 +8511,20 @@ export interface components {
              */
             code: string;
         };
+        PasswordSetupTokenResponse: {
+            /** @description Jeton signé à utiliser pour définir le premier mot de passe. */
+            resetToken: string;
+            /**
+             * Format: date-time
+             * @description Date d’expiration du jeton.
+             */
+            expiresAt: string;
+            /**
+             * Format: email
+             * @description Adresse e-mail à préremplir sur la page de connexion.
+             */
+            email: string;
+        };
         VerifyResponse: {
             /**
              * @description Vrai si la vérification a réussi.
@@ -6381,6 +8548,8 @@ export interface components {
              * @enum {string}
              */
             channel: "email" | "phone";
+            /** @description Présent pour un lien signup prévu pour la définition du premier mot de passe. */
+            passwordSetup?: components["schemas"]["PasswordSetupTokenResponse"];
         };
         AuthVerificationLinkRequest: {
             /** @description Jeton HMAC de vérification, à usage unique. */
@@ -8696,6 +10865,8 @@ export interface components {
         ListOrganizationAuthoritiesResponse: {
             /** @description Rattachements actifs et historiques de l’organisation. */
             items: components["schemas"]["OrganizationAuthorityResponse"][];
+            /** @description Curseur opaque de la page suivante, ou null sur la dernière page. */
+            nextCursor?: string | null;
         };
         UpdateOrganizationAuthorityRequest: {
             /**
@@ -9690,16 +11861,17 @@ export interface components {
         };
         MyOrganizationItemDto: {
             /**
-             * @description Nature juridique de l'organisation, indépendante du type d'adhésion `kind` et des rôles d'accès. `individual` désigne une personne physique; `legal_entity` une personne morale.
-             * @enum {string}
-             */
-            organizationKind: "individual" | "legal_entity";
-            /**
              * Format: uuid
              * @description UUID de l'organisation. **Non unique dans la liste** — un même user peut avoir deux entrées (staff + client) pour la même org.
              * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
              */
             id: string;
+            /**
+             * @description Nature juridique de l'organisation, indépendante du type d'adhésion `kind` et des rôles d'accès. `individual` désigne une personne physique; `legal_entity` une personne morale.
+             * @example legal_entity
+             * @enum {string}
+             */
+            organizationKind: "individual" | "legal_entity";
             /**
              * @description Slug URL-safe de l'organisation. `null` si l'org n'a jamais été publiée sur la marketplace (obligatoire pour construire un lien `/portal/<slug>` côté customer/supplier).
              * @example acme-cm
@@ -11153,6 +13325,1665 @@ export interface components {
             isFixed: boolean;
         };
         ReferenceAssetResponseDto: Record<string, never>;
+        CapabilityTypeResponse: {
+            /**
+             * @description Code stable utilisé par les capacités et les routes.
+             * @example payment.collect
+             */
+            code: string;
+            /**
+             * @description Domaine fonctionnel de la capacité.
+             * @example payment
+             */
+            category: string;
+            /**
+             * @description Description destinée à l’administration et aux formulaires.
+             * @example Encaisser un paiement auprès d’un prestataire
+             */
+            description: string;
+        };
+        ListCapabilityTypesResponseDto: {
+            /**
+             * @description Types de capacité de la page courante.
+             * @example [
+             *       {
+             *         "code": "payment.collect",
+             *         "category": "payment",
+             *         "description": "Encaisser un paiement auprès d’un prestataire"
+             *       }
+             *     ]
+             */
+            items: components["schemas"]["CapabilityTypeResponse"][];
+            /**
+             * @description Code à transmettre comme `cursor`, ou null en fin de liste.
+             * @example payment.collect
+             */
+            nextCursor: string | null;
+        };
+        ProviderResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant UUID du fournisseur.
+             * @example 7d521471-34ae-43bf-8ccf-2ad0d8459084
+             */
+            id: string;
+            /**
+             * @description Code stable utilisé par les intégrations.
+             * @example tax_portal_cm
+             */
+            code: string;
+            /**
+             * @description Nom lisible du fournisseur.
+             * @example Portail fiscal du Cameroun
+             */
+            name: string;
+            /**
+             * @description Famille fonctionnelle du fournisseur.
+             * @example tax_administration
+             * @enum {string}
+             */
+            kind: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+            /**
+             * @description Codes pays ISO 3166-1 alpha-2 pris en charge.
+             * @example [
+             *       "CM"
+             *     ]
+             */
+            countryCodes: string[];
+            /**
+             * @description Niveau de disponibilité API établi par les éléments de preuve.
+             * @example public_documented
+             * @enum {string}
+             */
+            apiAvailability: "public_documented" | "access_on_request" | "vendor_advertised" | "reported_unconfirmed" | "portal_only" | "unknown";
+            /**
+             * Format: uri
+             * @description URL HTTPS de documentation; null si non renseignée.
+             * @example https://example.test/docs
+             */
+            docsUrl: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du portail fournisseur; null si non renseignée.
+             * @example https://example.test/portal
+             */
+            portalUrl: string | null;
+            /**
+             * @description Justification éditoriale de l’état de disponibilité API.
+             * @example La documentation publique a été vérifiée.
+             */
+            evidenceNote: string;
+            /**
+             * @description URLs HTTPS des sources de vérification.
+             * @example [
+             *       "https://example.test/docs"
+             *     ]
+             */
+            evidenceUrls: string[];
+            /**
+             * Format: date
+             * @description Date de vérification au format ISO 8601.
+             * @example 2026-01-15
+             */
+            verifiedOn: string;
+            /**
+             * @description Résumé court du catalogue; null si non renseigné.
+             * @example Déclarations fiscales en ligne.
+             */
+            shortSummary: string | null;
+            /** @description Description éditoriale du fournisseur; null si non renseignée. */
+            description: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du logo; null si non renseignée.
+             */
+            logoUrl: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de couverture; null si non renseignée.
+             */
+            coverUrl: string | null;
+            /**
+             * Format: email
+             * @description Adresse électronique de contact; null si non renseignée.
+             */
+            contactEmail: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de contact; null si non renseignée.
+             */
+            contactUrl: string | null;
+            /**
+             * @description Indique si le fournisseur est visible dans le catalogue public.
+             * @example false
+             */
+            isPublic: boolean;
+            /**
+             * @description Indique si le fournisseur est mis en avant.
+             * @example false
+             */
+            isFeatured: boolean;
+            /**
+             * @description Ordre de tri croissant du fournisseur.
+             * @example 0
+             */
+            sortOrder: number;
+            /**
+             * Format: date-time
+             * @description Horodatage UTC de création au format ISO 8601.
+             * @example 2026-01-15T12:30:00.000Z
+             */
+            createdAt: string;
+        };
+        ListProvidersResponseDto: {
+            /** @description Fournisseurs de la page courante. */
+            items: components["schemas"]["ProviderResponse"][];
+            /**
+             * @description Curseur à envoyer comme `cursor`, ou null en fin de liste.
+             * @example eyJjcmVhdGVkQXQiOiIyMDI2LTAxLTE1VDAwOjAwOjAwLjAwMFoiLCJpZCI6IjdkNTIxNDcxLTM0YWUtNDNiZi04Y2NmLTJhZDBkODQ1OTA4NCJ9
+             */
+            nextCursor: string | null;
+        };
+        CreateProviderRequest: {
+            /**
+             * @description Code stable du fournisseur, composé de minuscules, chiffres et underscores.
+             * @example tax_portal_cm
+             */
+            code: string;
+            /**
+             * @description Nom lisible du fournisseur d’intégration.
+             * @example Portail fiscal du Cameroun
+             */
+            name: string;
+            /**
+             * @description Famille fonctionnelle à laquelle appartient le fournisseur.
+             * @example tax_administration
+             * @enum {string}
+             */
+            kind: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+            /**
+             * @description Codes pays ISO 3166-1 alpha-2 pris en charge.
+             * @default []
+             * @example [
+             *       "CM"
+             *     ]
+             */
+            countryCodes: string[];
+            /**
+             * @description Niveau de disponibilité de l’API confirmé par les éléments de preuve.
+             * @default unknown
+             * @example public_documented
+             * @enum {string}
+             */
+            apiAvailability: "public_documented" | "access_on_request" | "vendor_advertised" | "reported_unconfirmed" | "portal_only" | "unknown";
+            /**
+             * Format: uri
+             * @description URL HTTPS de la documentation technique officielle.
+             * @example https://example.test/docs
+             */
+            docsUrl?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du portail métier du fournisseur.
+             * @example https://example.test/portal
+             */
+            portalUrl?: string | null;
+            /**
+             * @description Note non vide expliquant l’évaluation actuelle de disponibilité API.
+             * @example La documentation publique a été vérifiée par l’équipe intégrations.
+             */
+            evidenceNote: string;
+            /**
+             * @description URLs HTTPS des sources justifiant l’état API; au moins une hors état unknown.
+             * @default []
+             * @example [
+             *       "https://example.test/docs"
+             *     ]
+             */
+            evidenceUrls: string[];
+            /**
+             * Format: date
+             * @description Date de la dernière vérification des preuves, au format ISO 8601.
+             * @example 2026-01-15
+             */
+            verifiedOn: string;
+            /**
+             * @description Résumé facultatif affiché sur les cartes du catalogue.
+             * @example Déclarations fiscales en ligne.
+             */
+            shortSummary?: string | null;
+            /** @description Description éditoriale détaillée du fournisseur. */
+            description?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de l’image du logo.
+             */
+            logoUrl?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de l’image de couverture.
+             */
+            coverUrl?: string | null;
+            /**
+             * Format: email
+             * @description Adresse de contact du fournisseur.
+             * @example support@example.test
+             */
+            contactEmail?: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS de contact ou d’assistance.
+             */
+            contactUrl?: string | null;
+            /**
+             * @description Indique si le fournisseur est visible dans le catalogue public.
+             * @default false
+             * @example false
+             */
+            isPublic: boolean;
+            /**
+             * @description Indique si le fournisseur doit être mis en avant.
+             * @default false
+             * @example false
+             */
+            isFeatured: boolean;
+            /**
+             * @description Ordre de tri croissant utilisé dans les listes du catalogue.
+             * @default 0
+             * @example 10
+             */
+            sortOrder: number;
+        };
+        UpdateProviderRequest: {
+            /**
+             * @description Nouveau code stable, composé de minuscules, chiffres et underscores.
+             * @example tax_portal_cm
+             */
+            code?: string;
+            /**
+             * @description Nouveau nom lisible du fournisseur.
+             * @example Portail fiscal du Cameroun
+             */
+            name?: string;
+            /**
+             * @description Nouvelle famille fonctionnelle du fournisseur.
+             * @enum {string}
+             */
+            kind?: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+            /**
+             * @description Nouvelle liste de codes pays ISO 3166-1 alpha-2.
+             * @example [
+             *       "CM",
+             *       "CG"
+             *     ]
+             */
+            countryCodes?: string[];
+            /**
+             * @description Nouvel état de disponibilité de l’API.
+             * @enum {string}
+             */
+            apiAvailability?: "public_documented" | "access_on_request" | "vendor_advertised" | "reported_unconfirmed" | "portal_only" | "unknown";
+            /**
+             * Format: uri
+             * @description Nouvelle URL HTTPS de documentation, ou null pour l’effacer.
+             */
+            docsUrl?: string | null;
+            /**
+             * Format: uri
+             * @description Nouvelle URL HTTPS du portail, ou null pour l’effacer.
+             */
+            portalUrl?: string | null;
+            /** @description Nouvelle justification non vide de l’évaluation API. */
+            evidenceNote?: string;
+            /** @description Nouvelles URLs HTTPS des sources de preuve. */
+            evidenceUrls?: string[];
+            /**
+             * Format: date
+             * @description Date de vérification au format ISO 8601 `YYYY-MM-DD`.
+             * @example 2026-01-15
+             */
+            verifiedOn?: string;
+            /** @description Résumé court, limité à 140 caractères, ou null pour l’effacer. */
+            shortSummary?: string | null;
+            /** @description Description éditoriale détaillée, ou null pour l’effacer. */
+            description?: string | null;
+            /**
+             * Format: uri
+             * @description Nouvelle URL HTTPS du logo, ou null pour l’effacer.
+             */
+            logoUrl?: string | null;
+            /**
+             * Format: uri
+             * @description Nouvelle URL HTTPS de couverture, ou null pour l’effacer.
+             */
+            coverUrl?: string | null;
+            /**
+             * Format: email
+             * @description Nouvelle adresse électronique de contact, ou null pour l’effacer.
+             */
+            contactEmail?: string | null;
+            /**
+             * Format: uri
+             * @description Nouvelle URL HTTPS de contact, ou null pour l’effacer.
+             */
+            contactUrl?: string | null;
+            /** @description Nouvelle visibilité dans le catalogue public. */
+            isPublic?: boolean;
+            /** @description Nouvel état de mise en avant du fournisseur. */
+            isFeatured?: boolean;
+            /** @description Nouvelle position de tri croissant. */
+            sortOrder?: number;
+        };
+        ConnectionResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant UUID global de la connexion.
+             * @example f145b72a-08e1-4de5-964d-313be5b57ac0
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description UUID du fournisseur parent, ou null.
+             * @example ad0c5d42-ecaf-4f16-95f8-7708ee6f0175
+             */
+            providerId: string | null;
+            /**
+             * @description Code stable utilisé par les adaptateurs.
+             * @example dgi-cm-production
+             */
+            code: string;
+            /**
+             * @description Domaine d’intégration de la connexion.
+             * @example tax_administration
+             * @enum {string}
+             */
+            kind: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+            /**
+             * @description Environnement cible de la connexion.
+             * @example production
+             * @enum {string}
+             */
+            environment: "sandbox" | "production";
+            /**
+             * @description Nom lisible de la configuration.
+             * @example DGI Cameroon production
+             */
+            label: string;
+            /**
+             * @description Indique si le moteur de routage peut utiliser la connexion.
+             * @example true
+             */
+            isEnabled: boolean;
+            /**
+             * @description Indique si la connexion active est marquée comme principale.
+             * @example false
+             */
+            isPrimary: boolean;
+            /**
+             * Format: uri
+             * @description URL HTTPS de base configurée, ou null.
+             * @example https://api.example.test/v1
+             */
+            baseUrl: string | null;
+            /**
+             * @description Indique seulement si un secret est configuré; aucune valeur ni référence Vault n’est renvoyée.
+             * @example true
+             */
+            hasSecret: boolean;
+            /**
+             * @description Indique si l’accès à l’API a été confirmé.
+             * @example true
+             */
+            accessConfirmed: boolean;
+            /**
+             * @description Référence documentaire non secrète, ou null.
+             * @example ticket-ops-2026-041
+             */
+            evidenceReference: string | null;
+            /**
+             * @description Code pays ISO alpha-2, ou null.
+             * @example CM
+             */
+            countryCode: string | null;
+            /**
+             * Format: date-time
+             * @description Horodatage ISO de la dernière rotation du secret; null si aucun secret n’a été enregistré.
+             * @example 2026-09-10T08:30:00.000Z
+             */
+            secretRotatedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Date d’expiration ISO du secret, ou null.
+             * @example 2027-01-15T12:00:00.000Z
+             */
+            secretExpiresAt: string | null;
+            /**
+             * @description Valeur de tri persistée.
+             * @example 10
+             */
+            sortOrder: number;
+            /**
+             * Format: date-time
+             * @description Horodatage UTC de création.
+             * @example 2026-09-10T08:30:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Horodatage UTC de la dernière modification.
+             * @example 2026-09-10T08:30:00.000Z
+             */
+            updatedAt: string;
+        };
+        ListConnectionsResponse: {
+            /** @description Connexions de la page courante. */
+            items: components["schemas"]["ConnectionResponse"][];
+            /**
+             * @description Curseur à transmettre au paramètre `cursor` pour lire la page suivante, ou null.
+             * @example null
+             */
+            nextCursor: string | null;
+        };
+        CreateConnectionRequest: {
+            /**
+             * @description Code unique de la connexion, composé de minuscules, chiffres, tirets ou underscores.
+             * @example dgi-cm-production
+             */
+            code: string;
+            /**
+             * @description Domaine d’intégration de la connexion.
+             * @example tax_administration
+             * @enum {string}
+             */
+            kind: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+            /**
+             * @description Environnement cible de la connexion.
+             * @example production
+             * @enum {string}
+             */
+            environment: "sandbox" | "production";
+            /**
+             * @description Nom court affiché pour identifier cette configuration.
+             * @example DGI Cameroon production
+             */
+            label: string;
+            /**
+             * @description Indique si le moteur peut sélectionner cette connexion; false par défaut.
+             * @default false
+             * @example true
+             */
+            isEnabled: boolean;
+            /**
+             * @description Marque la connexion comme principale parmi les connexions actives de cet environnement.
+             * @default false
+             * @example false
+             */
+            isPrimary: boolean;
+            /**
+             * Format: uri
+             * @description URL HTTPS de base utilisée par l’adaptateur; les identifiants intégrés sont interdits.
+             * @example https://api.example.test/v1
+             */
+            baseUrl?: string | null;
+            /**
+             * @description Credential en clair à stocker dans Vault; jamais renvoyé par l’API ni inclus dans les journaux.
+             * @example ••••••••••••
+             */
+            secret?: string;
+            /**
+             * @description Confirme qu’un test d’accès a été réalisé; requis pour activer une connexion production.
+             * @default false
+             * @example true
+             */
+            accessConfirmed: boolean;
+            /**
+             * @description Référence non secrète vers la preuve d’accès; requise pour une connexion production activée.
+             * @example ticket-ops-2026-041
+             */
+            evidenceReference?: string | null;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2; null signifie qu’aucun pays n’est associé.
+             * @example CM
+             */
+            countryCode?: string | null;
+            /**
+             * Format: date-time
+             * @description Échéance du secret en date-heure ISO 8601 avec fuseau; null pour supprimer l’échéance.
+             * @example 2027-01-15T12:00:00.000Z
+             */
+            secretExpiresAt?: string | null;
+            /**
+             * @description Ordre numérique de présentation; les valeurs les plus petites apparaissent en premier.
+             * @default 0
+             * @example 10
+             */
+            sortOrder: number;
+        };
+        UpdateConnectionRequest: {
+            /**
+             * @description Code unique de la connexion, composé de minuscules, chiffres, tirets ou underscores.
+             * @example dgi-cm-production
+             */
+            code?: string;
+            /**
+             * @description Domaine d’intégration de la connexion.
+             * @example tax_administration
+             * @enum {string}
+             */
+            kind?: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+            /**
+             * @description Environnement cible de la connexion.
+             * @example production
+             * @enum {string}
+             */
+            environment?: "sandbox" | "production";
+            /**
+             * @description Nom court affiché pour identifier cette configuration.
+             * @example DGI Cameroon production
+             */
+            label?: string;
+            /**
+             * @description Indique si le moteur peut sélectionner cette connexion; false par défaut.
+             * @default false
+             * @example true
+             */
+            isEnabled: boolean;
+            /**
+             * @description Marque la connexion comme principale parmi les connexions actives de cet environnement.
+             * @default false
+             * @example false
+             */
+            isPrimary: boolean;
+            /**
+             * Format: uri
+             * @description URL HTTPS de base utilisée par l’adaptateur; les identifiants intégrés sont interdits.
+             * @example https://api.example.test/v1
+             */
+            baseUrl?: string | null;
+            /**
+             * @description Credential en clair à stocker dans Vault; jamais renvoyé par l’API ni inclus dans les journaux.
+             * @example ••••••••••••
+             */
+            secret?: string;
+            /**
+             * @description Confirme qu’un test d’accès a été réalisé; requis pour activer une connexion production.
+             * @default false
+             * @example true
+             */
+            accessConfirmed: boolean;
+            /**
+             * @description Référence non secrète vers la preuve d’accès; requise pour une connexion production activée.
+             * @example ticket-ops-2026-041
+             */
+            evidenceReference?: string | null;
+            /**
+             * @description Code pays ISO 3166-1 alpha-2; null signifie qu’aucun pays n’est associé.
+             * @example CM
+             */
+            countryCode?: string | null;
+            /**
+             * Format: date-time
+             * @description Échéance du secret en date-heure ISO 8601 avec fuseau; null pour supprimer l’échéance.
+             * @example 2027-01-15T12:00:00.000Z
+             */
+            secretExpiresAt?: string | null;
+            /**
+             * @description Ordre numérique de présentation; les valeurs les plus petites apparaissent en premier.
+             * @default 0
+             * @example 10
+             */
+            sortOrder: number;
+        };
+        CapabilityResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant UUID global de la capacité.
+             * @example f145b72a-08e1-4de5-964d-313be5b57ac0
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Identifiant du fournisseur parent de la connexion, ou null.
+             */
+            providerId: string | null;
+            /**
+             * @description Code du fournisseur parent, ou null.
+             * @example dgi_cm
+             */
+            providerCode: string | null;
+            /**
+             * Format: uuid
+             * @description Identifiant UUID de la connexion parent.
+             */
+            connectionId: string;
+            /**
+             * @description Code de la connexion utilisée par le moteur.
+             * @example dgi-cm-production
+             */
+            connectionCode: string;
+            /**
+             * @description Environnement de la connexion parent.
+             * @example production
+             * @enum {string}
+             */
+            connectionEnvironment: "sandbox" | "production";
+            /**
+             * @description Indique si la connexion parent est activée.
+             * @example true
+             */
+            connectionEnabled: boolean;
+            /**
+             * @description Indique si l’accès à l’API du fournisseur a été confirmé.
+             * @example true
+             */
+            accessConfirmed: boolean;
+            /**
+             * @description Code du type de capacité référencé dans le catalogue global.
+             * @example payment.collect
+             */
+            capabilityCode: string;
+            /**
+             * @description Catégorie du type de capacité.
+             * @example payment
+             */
+            category: string;
+            /**
+             * @description Description catalogue du type de capacité.
+             * @example Encaisser un paiement auprès d’un prestataire
+             */
+            description: string;
+            /**
+             * @description Mode d’exploitation sélectionné.
+             * @example live
+             * @enum {string}
+             */
+            mode: "live" | "sandbox" | "assisted" | "disabled";
+            /**
+             * @description Indique si le routeur peut utiliser cette capacité.
+             * @example true
+             */
+            isEnabled: boolean;
+            /**
+             * @description Délai maximal d’appel en millisecondes.
+             * @example 10000
+             */
+            timeoutMs: number;
+            /**
+             * @description Nombre maximal de reprises configuré.
+             * @example 3
+             */
+            maxRetries: number;
+            /**
+             * @description Seuil d’échecs consécutifs du disjoncteur.
+             * @example 5
+             */
+            breakerThreshold: number;
+            /**
+             * @description Délai du disjoncteur avant une sonde, en secondes.
+             * @example 60
+             */
+            breakerCooldownSeconds: number;
+            /**
+             * Format: date-time
+             * @description Date de la dernière vérification système; ce champ est en lecture seule.
+             * @example 2026-10-12T10:15:00.000Z
+             */
+            lastVerifiedAt: string | null;
+        };
+        ListCapabilitiesResponse: {
+            /** @description Capacités de la page courante. */
+            items: components["schemas"]["CapabilityResponse"][];
+            /** @description Curseur à transmettre pour lire la page suivante, ou null. */
+            nextCursor: string | null;
+        };
+        CreateCapabilityRequest: {
+            /**
+             * @description Code stable existant dans le catalogue `integration_capability_types`.
+             * @example payment.collect
+             */
+            capabilityCode: string;
+            /**
+             * @description Mode de fonctionnement de la capacité; `live` exige une connexion production confirmée.
+             * @default disabled
+             * @example sandbox
+             * @enum {string}
+             */
+            mode: "live" | "sandbox" | "assisted" | "disabled";
+            /**
+             * @description Indique si le routeur peut sélectionner la capacité; false par défaut.
+             * @default false
+             * @example true
+             */
+            isEnabled: boolean;
+            /**
+             * @description Timeout maximal d’appel, exprimé en millisecondes.
+             * @default 10000
+             * @example 15000
+             */
+            timeoutMs: number;
+            /**
+             * @description Nombre maximal de reprises après un échec transitoire.
+             * @default 3
+             * @example 4
+             */
+            maxRetries: number;
+            /**
+             * @description Nombre d’échecs consécutifs avant ouverture du disjoncteur.
+             * @default 5
+             * @example 5
+             */
+            breakerThreshold: number;
+            /**
+             * @description Délai avant la prochaine sonde après ouverture du disjoncteur, en secondes.
+             * @default 60
+             * @example 120
+             */
+            breakerCooldownSeconds: number;
+        };
+        UpdateCapabilityRequest: {
+            /**
+             * @description Nouveau mode d’exploitation; `live` exige une connexion production confirmée.
+             * @example live
+             * @enum {string}
+             */
+            mode?: "live" | "sandbox" | "assisted" | "disabled";
+            /**
+             * @description Active ou désactive la capacité.
+             * @example true
+             */
+            isEnabled?: boolean;
+            /**
+             * @description Timeout maximal d’appel, exprimé en millisecondes.
+             * @example 15000
+             */
+            timeoutMs?: number;
+            /**
+             * @description Nombre maximal de reprises après un échec transitoire.
+             * @example 4
+             */
+            maxRetries?: number;
+            /**
+             * @description Nombre d’échecs consécutifs avant ouverture du disjoncteur.
+             * @example 5
+             */
+            breakerThreshold?: number;
+            /**
+             * @description Délai avant la prochaine sonde après ouverture du disjoncteur, en secondes.
+             * @example 120
+             */
+            breakerCooldownSeconds?: number;
+        };
+        PlanResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant UUID du plan.
+             * @example b6f4a1f7-8b2f-4bfe-bcc9-720fd186910b
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Identifiant UUID du fournisseur parent.
+             * @example 4a7e4f29-70bf-4f70-ae40-b600a63c6177
+             */
+            providerId: string;
+            /**
+             * @description Code stable unique dans le fournisseur.
+             * @example standard-monthly
+             */
+            code: string;
+            /**
+             * @description Nom lisible du plan.
+             * @example Standard mensuel
+             */
+            name: string;
+            /**
+             * @description Description du plan, ou null si aucune n’est configurée.
+             * @example Accès aux déclarations et paiements courants.
+             */
+            description: string | null;
+            /**
+             * @description Montant exact stocké en numeric(18,2), sérialisé comme chaîne.
+             * @example 12500.00
+             */
+            priceAmount: string;
+            /**
+             * @description Devise ISO 4217 du montant.
+             * @example XAF
+             */
+            priceCurrency: string;
+            /**
+             * @description Périodicité de facturation.
+             * @example monthly
+             * @enum {string}
+             */
+            billingInterval: "one_time" | "monthly" | "annual" | "usage";
+            /**
+             * @description Durée de l’essai gratuit en jours.
+             * @example 14
+             */
+            trialDays: number;
+            /**
+             * @description Codes des capacités incluses dans le plan.
+             * @example [
+             *       "tax.declare",
+             *       "payment.collect"
+             *     ]
+             */
+            includedCapabilities: string[];
+            /**
+             * @description Indique si le plan est disponible à la souscription.
+             * @example true
+             */
+            isActive: boolean;
+            /**
+             * @description Ordre d’affichage relatif aux autres plans du fournisseur.
+             * @example 10
+             */
+            sortOrder: number;
+            /**
+             * Format: date-time
+             * @description Horodatage UTC de création.
+             * @example 2026-09-10T08:30:00.000Z
+             */
+            createdAt: string;
+        };
+        ListPlansResponse: {
+            /** @description Plans correspondant à la page et au filtre courant. */
+            items: components["schemas"]["PlanResponse"][];
+            /**
+             * @description Curseur opaque à transmettre à la requête suivante, ou null en fin de liste.
+             * @example null
+             */
+            nextCursor: string | null;
+        };
+        CreatePlanRequest: {
+            /**
+             * @description Code stable et unique au sein du fournisseur, en minuscules avec chiffres, tirets ou underscores.
+             * @example standard-monthly
+             */
+            code: string;
+            /**
+             * @description Nom lisible du plan tarifaire.
+             * @example Standard mensuel
+             */
+            name: string;
+            /**
+             * @description Description fonctionnelle du plan; omettre pour ne rien définir ou transmettre null pour l’effacer.
+             * @example Accès aux déclarations et paiements courants.
+             */
+            description?: string | null;
+            /**
+             * @description Montant décimal non négatif sous forme de chaîne, avec au plus deux décimales; défaut 0.
+             * @default 0
+             * @example 12500.00
+             */
+            priceAmount: string;
+            /**
+             * @description Code devise ISO 4217 en majuscules; la devise doit exister dans le référentiel.
+             * @example XAF
+             */
+            priceCurrency: string;
+            /**
+             * @description Périodicité de facturation appliquée à ce plan.
+             * @example monthly
+             * @enum {string}
+             */
+            billingInterval: "one_time" | "monthly" | "annual" | "usage";
+            /**
+             * @description Durée d’essai gratuite en jours.
+             * @default 0
+             * @example 14
+             */
+            trialDays: number;
+            /**
+             * @description Codes uniques des types de capacité inclus; chaque code suit le format du référentiel de capacités.
+             * @example [
+             *       "tax.declare",
+             *       "payment.collect"
+             *     ]
+             */
+            includedCapabilities?: string[];
+            /**
+             * @description Indique si ce plan est actuellement disponible.
+             * @default true
+             * @example true
+             */
+            isActive: boolean;
+            /**
+             * @description Ordre d’affichage dans les listes du fournisseur.
+             * @default 0
+             * @example 10
+             */
+            sortOrder: number;
+        };
+        UpdatePlanRequest: {
+            /**
+             * @description Nouveau code stable unique au sein du fournisseur.
+             * @example standard-monthly
+             */
+            code?: string;
+            /**
+             * @description Nouveau nom lisible du plan.
+             * @example Standard mensuel
+             */
+            name?: string;
+            /**
+             * @description Nouvelle description; null efface la description actuelle.
+             * @example Accès aux déclarations et paiements courants.
+             */
+            description?: string | null;
+            /**
+             * @description Nouveau montant décimal exact, exprimé sous forme de chaîne.
+             * @example 12500.00
+             */
+            priceAmount?: string;
+            /**
+             * @description Nouveau code devise ISO 4217 existant dans le référentiel.
+             * @example XAF
+             */
+            priceCurrency?: string;
+            /**
+             * @description Nouvelle périodicité de facturation.
+             * @example annual
+             * @enum {string}
+             */
+            billingInterval?: "one_time" | "monthly" | "annual" | "usage";
+            /**
+             * @description Nouvelle durée d’essai gratuite en jours.
+             * @example 14
+             */
+            trialDays?: number;
+            /**
+             * @description Nouvelle liste de codes de capacités inclus.
+             * @example [
+             *       "tax.declare",
+             *       "payment.collect"
+             *     ]
+             */
+            includedCapabilities?: string[];
+            /**
+             * @description Active ou désactive ce plan.
+             * @example false
+             */
+            isActive?: boolean;
+            /**
+             * @description Nouvel ordre d’affichage.
+             * @example 10
+             */
+            sortOrder?: number;
+        };
+        IntegrationRouteResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant unique de la route.
+             * @example 86f4a16d-f7df-48ef-a3a1-a62903ebda21
+             */
+            id: string;
+            /**
+             * @description Code catalogue de capacité associé à cette route.
+             * @example tax.declaration.submit
+             */
+            capabilityCode: string;
+            /**
+             * @description Portée de routage enregistrée pour cette route.
+             * @example country
+             * @enum {string}
+             */
+            routeScope: "platform" | "organization" | "country";
+            /**
+             * @description Code pays de la portée, ou null pour les autres portées.
+             * @example CM
+             */
+            countryCode: string | null;
+            /**
+             * @description Ordre de résolution; les valeurs inférieures sont prioritaires.
+             * @example 10
+             */
+            priority: number;
+            /**
+             * Format: uuid
+             * @description UUID de la capacité sélectionnée, ou null pour un repli.
+             * @example 469e5527-99b3-4fea-88a0-368a83d00d80
+             */
+            capabilityId: string | null;
+            /**
+             * @description Type de repli configuré, ou null pour une capacité concrète.
+             * @example queue
+             * @enum {string|null}
+             */
+            fallbackKind: "manual" | "queue" | null;
+            /**
+             * @description Indique si la route est activée.
+             * @example true
+             */
+            isEnabled: boolean;
+        };
+        ListIntegrationRoutesResponse: {
+            /** @description Routes correspondant aux filtres de la page courante. */
+            items: components["schemas"]["IntegrationRouteResponse"][];
+            /**
+             * @description Curseur à transmettre pour la page suivante, ou null.
+             * @example null
+             */
+            nextCursor: string | null;
+        };
+        CreatePlatformIntegrationRouteRequest: {
+            /**
+             * @description Code existant du catalogue des types de capacité.
+             * @example tax.declaration.submit
+             */
+            capabilityCode: string;
+            /**
+             * @description Priorité de cette étape dans sa portée.
+             * @example 10
+             */
+            priority: number;
+            /**
+             * Format: uuid
+             * @description UUID d’une capacité existante; à omettre ou mettre à null pour une étape de repli.
+             * @example 469e5527-99b3-4fea-88a0-368a83d00d80
+             */
+            capabilityId?: string | null;
+            /**
+             * @description Mode de repli; à omettre ou mettre à null lorsqu’une capacité est sélectionnée.
+             * @example queue
+             * @enum {string|null}
+             */
+            fallbackKind?: "manual" | "queue" | null;
+            /**
+             * @description Portée de la route; `country` exige un code pays et `platform` l’interdit.
+             * @example country
+             * @enum {string}
+             */
+            routeScope: "platform" | "country";
+            /**
+             * @description Code pays ISO 3166-1 alpha-2; obligatoire si la portée vaut `country`.
+             * @example CM
+             */
+            countryCode?: string | null;
+            /**
+             * @description Indique si le moteur peut sélectionner cette route.
+             * @default true
+             * @example true
+             */
+            isEnabled: boolean;
+        };
+        UpdatePlatformIntegrationRouteRequest: {
+            /**
+             * @description Code existant du catalogue des types de capacité.
+             * @example tax.declaration.submit
+             */
+            capabilityCode?: string;
+            /**
+             * @description Nouvelle priorité, comprise entre 1 et 32 767.
+             * @example 20
+             */
+            priority?: number;
+            /**
+             * Format: uuid
+             * @description UUID de la capacité de remplacement, ou null.
+             * @example 469e5527-99b3-4fea-88a0-368a83d00d80
+             */
+            capabilityId?: string | null;
+            /**
+             * @description Type de repli de remplacement, ou null.
+             * @example manual
+             * @enum {string|null}
+             */
+            fallbackKind?: "manual" | "queue" | null;
+            /**
+             * @description Code ISO du pays; requis pour une portée pays et interdit pour une portée globale.
+             * @example CM
+             */
+            countryCode?: string | null;
+            /**
+             * @description Nouvel état d’activation de la route.
+             * @example false
+             */
+            isEnabled?: boolean;
+        };
+        CreateOrganizationIntegrationRouteRequest: {
+            /**
+             * @description Code existant du catalogue des types de capacité.
+             * @example tax.declaration.submit
+             */
+            capabilityCode: string;
+            /**
+             * @description Priorité de cette étape dans la portée de l’organisation.
+             * @example 10
+             */
+            priority: number;
+            /**
+             * Format: uuid
+             * @description UUID d’une capacité existante; à omettre ou mettre à null pour une étape de repli.
+             * @example 469e5527-99b3-4fea-88a0-368a83d00d80
+             */
+            capabilityId?: string | null;
+            /**
+             * @description Mode de repli; à omettre ou mettre à null lorsqu’une capacité est sélectionnée.
+             * @example queue
+             * @enum {string|null}
+             */
+            fallbackKind?: "manual" | "queue" | null;
+            /**
+             * @description Indique si le moteur peut sélectionner cette route.
+             * @default true
+             * @example true
+             */
+            isEnabled: boolean;
+        };
+        UpdateOrganizationIntegrationRouteRequest: {
+            /**
+             * @description Code existant du catalogue des types de capacité.
+             * @example tax.declaration.submit
+             */
+            capabilityCode?: string;
+            /**
+             * @description Nouvelle priorité, comprise entre 1 et 32 767.
+             * @example 20
+             */
+            priority?: number;
+            /**
+             * Format: uuid
+             * @description UUID de la capacité de remplacement, ou null.
+             * @example 469e5527-99b3-4fea-88a0-368a83d00d80
+             */
+            capabilityId?: string | null;
+            /**
+             * @description Type de repli de remplacement, ou null.
+             * @example manual
+             * @enum {string|null}
+             */
+            fallbackKind?: "manual" | "queue" | null;
+            /**
+             * @description Nouvel état d’activation de la route.
+             * @example false
+             */
+            isEnabled?: boolean;
+        };
+        IntegrationSubscriptionResponse: {
+            /**
+             * Format: uuid
+             * @description Identifiant UUID de la souscription.
+             * @example be977535-5957-40ba-9f52-2b4d7f0a3ff3
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Identifiant UUID de l’organisation propriétaire; la portée tenant ne retourne que son organisation active.
+             * @example c2b97f0b-9d99-485e-aac9-b6f4a61d52bb
+             */
+            organizationId: string;
+            /**
+             * Format: uuid
+             * @description Identifiant UUID du fournisseur d’intégration.
+             * @example 8cbb15e0-34d2-48fd-9dcf-773c609a908f
+             */
+            providerId: string;
+            /**
+             * @description Code stable du fournisseur d’intégration.
+             * @example cm_dgi_atom
+             */
+            providerCode: string;
+            /**
+             * @description Nom affiché du fournisseur.
+             * @example DGI AToM
+             */
+            providerName: string;
+            /**
+             * Format: uuid
+             * @description Identifiant UUID du plan tarifaire.
+             * @example 7c093ade-b4de-4e31-a8d2-73ed7c76dadd
+             */
+            planId: string;
+            /**
+             * @description Code stable du plan tarifaire.
+             * @example standard-monthly
+             */
+            planCode: string;
+            /**
+             * @description Nom affiché du plan tarifaire.
+             * @example Standard mensuel
+             */
+            planName: string;
+            /**
+             * @description Montant exact du plan, sérialisé sous forme décimale textuelle.
+             * @example 12500.00
+             */
+            priceAmount: string;
+            /**
+             * @description Code devise ISO 4217 du plan.
+             * @example XAF
+             */
+            priceCurrency: string;
+            /**
+             * @description Périodicité de facturation du plan.
+             * @example monthly
+             * @enum {string}
+             */
+            billingInterval: "one_time" | "monthly" | "annual" | "usage";
+            /**
+             * @description Codes des capacités d’intégration comprises dans le plan.
+             * @example [
+             *       "tax.declaration.submit",
+             *       "payment.collect"
+             *     ]
+             */
+            includedCapabilities: string[];
+            /**
+             * @description État courant du cycle de vie de la souscription.
+             * @example active
+             * @enum {string}
+             */
+            status: "pending" | "trialing" | "active" | "suspended" | "cancelled" | "expired";
+            /**
+             * Format: date-time
+             * @description Date de création de la souscription.
+             * @example 2026-12-01T10:15:00.000Z
+             */
+            subscribedAt: string;
+            /**
+             * Format: date-time
+             * @description Date d’activation, ou null si la souscription n’est pas activée.
+             * @example 2026-12-02T10:15:00.000Z
+             */
+            activatedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Fin de la période d’essai, ou null si elle ne s’applique pas.
+             * @example null
+             */
+            trialEndsAt: string | null;
+            /**
+             * Format: date-time
+             * @description Fin de la période courante, ou null si elle ne s’applique pas.
+             * @example 2027-01-01T10:15:00.000Z
+             */
+            currentPeriodEnd: string | null;
+            /**
+             * Format: date-time
+             * @description Date d’annulation, ou null si la souscription n’est pas annulée.
+             * @example null
+             */
+            cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Date de création, utilisée pour le tri stable de la liste.
+             * @example 2026-12-01T10:15:00.000Z
+             */
+            createdAt: string;
+        };
+        ListIntegrationSubscriptionsResponse: {
+            /** @description Souscriptions de la page courante. */
+            items: components["schemas"]["IntegrationSubscriptionResponse"][];
+            /**
+             * @description Curseur à transmettre pour lire la page suivante, ou null.
+             * @example null
+             */
+            nextCursor: string | null;
+        };
+        CreateIntegrationSubscriptionDto: {
+            /**
+             * Format: uuid
+             * @description Plan tarifaire actif; le fournisseur, le prix et la devise sont résolus côté serveur.
+             * @example 7c093ade-b4de-4e31-a8d2-73ed7c76dadd
+             */
+            planId: string;
+        };
+        UpdateIntegrationSubscriptionDto: {
+            /**
+             * Format: uuid
+             * @description Nouveau plan actif du même fournisseur; seuls les plans en attente sans charge ouverte sont modifiables.
+             * @example 7c093ade-b4de-4e31-a8d2-73ed7c76dadd
+             */
+            planId: string;
+        };
+        StartSubscriptionCheckoutDto: {
+            /**
+             * @description Canal de paiement accepté; les autres fournisseurs restent désactivés.
+             * @example mobile_money
+             * @enum {string}
+             */
+            paymentMethod: "mobile_money";
+            /**
+             * Format: email
+             * @description Courriel de reçu transmis uniquement au prestataire; à défaut, le courriel de la session est utilisé.
+             * @example comptabilite@example.cm
+             */
+            payerEmail?: string;
+            /**
+             * @description Téléphone E.164 mobile du payeur, non persisté par GUC.
+             * @example +237690000000
+             */
+            payerPhone?: string;
+        };
+        SubscriptionCheckoutResponse: {
+            subscription: components["schemas"]["IntegrationSubscriptionResponse"];
+            /**
+             * Format: uuid
+             * @description Identifiant de charge interne, sans identifiant de coffre.
+             * @example null
+             */
+            chargeId: string | null;
+            /**
+             * Format: uri
+             * @description URL HTTPS du paiement hébergé par le prestataire; null pour un plan sans frais.
+             * @example https://pay.notchpay.co/checkout/opaque-reference
+             */
+            checkoutUrl: string | null;
+        };
+        NotchPaySubscriptionWebhookResponse: {
+            /**
+             * @description Vrai si le webhook a été authentifié et pris en charge.
+             * @example true
+             */
+            received: boolean;
+            /**
+             * @description Vrai si cet événement signé avait déjà été traité.
+             * @example false
+             */
+            duplicate: boolean;
+            /**
+             * @description État interne résultant du traitement idempotent.
+             * @example succeeded
+             * @enum {string}
+             */
+            status: "created" | "pending" | "succeeded" | "failed" | "expired" | "cancelled" | "refund_required" | "refunded";
+        };
+        IntegrationHealthResponse: {
+            /**
+             * Format: uuid
+             * @description UUID de la capacité dont l’état du disjoncteur est exposé.
+             * @example 469e5527-99b3-4fea-88a0-368a83d00d80
+             */
+            capabilityId: string;
+            /**
+             * @description Code métier du type de capacité.
+             * @example payment.collect
+             */
+            capabilityCode: string;
+            /**
+             * @description État courant du disjoncteur.
+             * @example open
+             * @enum {string}
+             */
+            state: "closed" | "open" | "half_open";
+            /**
+             * @description Nombre d’échecs consécutifs enregistrés.
+             * @example 5
+             */
+            consecutiveFailures: number;
+            /**
+             * Format: date-time
+             * @description Date du dernier succès, ou null si aucun succès n’est connu.
+             * @example 2026-10-12T10:15:00.000Z
+             */
+            lastSuccessAt: string | null;
+            /**
+             * Format: date-time
+             * @description Date du dernier échec, ou null si aucun échec n’est connu.
+             * @example 2026-10-12T10:14:00.000Z
+             */
+            lastFailureAt: string | null;
+            /**
+             * @description Code d’erreur normalisé reçu lors du dernier échec; aucun détail brut n’est exposé.
+             * @example provider_timeout
+             */
+            lastErrorCode: string | null;
+            /**
+             * Format: date-time
+             * @description Date d’ouverture du disjoncteur, ou null.
+             * @example 2026-10-12T10:14:00.000Z
+             */
+            openedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Prochaine date de sonde autorisée, ou null.
+             * @example 2026-10-12T10:15:00.000Z
+             */
+            nextProbeAt: string | null;
+            /**
+             * Format: date-time
+             * @description Date de la dernière mise à jour de cet état.
+             * @example 2026-10-12T10:14:00.000Z
+             */
+            updatedAt: string;
+            /**
+             * Format: uuid
+             * @description UUID de la connexion à laquelle appartient la capacité.
+             * @example 1d2b04c7-8fa9-4be3-a2d5-0d8c88ea118a
+             */
+            connectionId: string;
+            /**
+             * @description Code stable de la connexion.
+             * @example notchpay-production
+             */
+            connectionCode: string;
+            /**
+             * @description Environnement de la connexion.
+             * @example production
+             * @enum {string}
+             */
+            connectionEnvironment: "sandbox" | "production";
+            /**
+             * Format: uuid
+             * @description UUID du fournisseur associé, ou null pour une connexion système.
+             * @example c2b97f0b-9d99-485e-aac9-b6f4a61d52bb
+             */
+            providerId: string | null;
+            /**
+             * @description Code du fournisseur associé, ou null pour une connexion système.
+             * @example notchpay
+             */
+            providerCode: string | null;
+            /**
+             * @description Mode d’exécution configuré pour la capacité.
+             * @example live
+             * @enum {string}
+             */
+            capabilityMode: "live" | "sandbox" | "assisted" | "disabled";
+            /**
+             * @description Indique si le routeur peut sélectionner cette capacité.
+             * @example true
+             */
+            capabilityEnabled: boolean;
+        };
+        ListIntegrationHealthResponse: {
+            /** @description États de santé de la page courante. */
+            items: components["schemas"]["IntegrationHealthResponse"][];
+            /**
+             * @description Curseur de continuation à transmettre, ou null en fin de liste.
+             * @example null
+             */
+            nextCursor: string | null;
+        };
+        ExchangeResponse: {
+            /**
+             * Format: int64
+             * @description Identifiant bigint décimal de l’échange, transmis comme chaîne pour préserver sa précision.
+             * @example 1842
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Identifiant de la connexion d’intégration concernée.
+             * @example 1d2b04c7-8fa9-4be3-a2d5-0d8c88ea118a
+             */
+            connectionId: string;
+            /**
+             * @description Code stable de la connexion concernée.
+             * @example notchpay-production
+             */
+            connectionCode: string;
+            /**
+             * @description Environnement de la connexion ayant traité l’échange.
+             * @example production
+             * @enum {string}
+             */
+            connectionEnvironment: "sandbox" | "production";
+            /**
+             * Format: uuid
+             * @description Identifiant du fournisseur parent, ou null.
+             * @example c2b97f0b-9d99-485e-aac9-b6f4a61d52bb
+             */
+            providerId: string | null;
+            /**
+             * @description Code stable du fournisseur parent, ou null.
+             * @example notchpay
+             */
+            providerCode: string | null;
+            /**
+             * @description Indique si l’échange est sortant ou entrant.
+             * @example outbound
+             * @enum {string}
+             */
+            direction: "outbound" | "inbound";
+            /**
+             * @description Nom technique de l’opération exécutée.
+             * @example payment.collect
+             */
+            operation: string;
+            /**
+             * Format: uuid
+             * @description Identifiant de corrélation de l’appel, ou null.
+             * @example a43b1d5e-7e56-4ba7-9c2e-79f8bd523456
+             */
+            correlationId: string | null;
+            /**
+             * @description Type de l’objet métier associé, ou null.
+             * @example payment_attempt
+             */
+            relatedObjectType: string | null;
+            /**
+             * Format: uuid
+             * @description Identifiant de l’objet métier associé, ou null.
+             * @example 469e5527-99b3-4fea-88a0-368a83d00d80
+             */
+            relatedObjectId: string | null;
+            /**
+             * @description Code du type de capacité concerné, ou null.
+             * @example payment.collect
+             */
+            capabilityCode: string | null;
+            /**
+             * @description Rang de la route essayée, ou null si non applicable.
+             * @example 1
+             */
+            routeStep: number | null;
+            /**
+             * @description Rang de la tentative consignée dans le journal.
+             * @example 1
+             */
+            attemptNo: number;
+            /**
+             * @description Statut HTTP reçu du système distant, ou null.
+             * @example 200
+             */
+            httpStatus: number | null;
+            /**
+             * @description Code d’erreur stable, expurgé du message distant, ou null.
+             * @example provider_timeout
+             */
+            errorCode: string | null;
+            /**
+             * @description Durée de l’échange en millisecondes, ou null.
+             * @example 385
+             */
+            durationMs: number | null;
+            /**
+             * Format: date-time
+             * @description Date et heure UTC auxquelles l’échange a été enregistré.
+             * @example 2026-12-16T21:16:54.550000Z
+             */
+            occurredAt: string;
+        };
+        ListExchangesResponse: {
+            /** @description Éléments publics de la page courante. */
+            items: components["schemas"]["ExchangeResponse"][];
+            /**
+             * @description Curseur de continuation opaque, ou null si la liste est terminée.
+             * @example eyJvY2N1cnJlZEF0IjoiMjAyNi0xMi0xNlQyMToxNjo1NC41NTAwMDBaIiwiaWQiOiIxODQyIn0
+             */
+            nextCursor: string | null;
+        };
+        InboundEventResponse: {
+            /**
+             * Format: int64
+             * @description Identifiant bigint décimal de l’événement, transmis comme chaîne pour préserver sa précision.
+             * @example 9274
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Identifiant de la connexion d’intégration concernée.
+             * @example 1d2b04c7-8fa9-4be3-a2d5-0d8c88ea118a
+             */
+            connectionId: string;
+            /**
+             * @description Code stable de la connexion ayant reçu l’événement.
+             * @example notchpay-production
+             */
+            connectionCode: string;
+            /**
+             * @description Environnement de la connexion ayant reçu l’événement.
+             * @example production
+             * @enum {string}
+             */
+            connectionEnvironment: "sandbox" | "production";
+            /**
+             * Format: uuid
+             * @description Identifiant du fournisseur parent, ou null.
+             * @example c2b97f0b-9d99-485e-aac9-b6f4a61d52bb
+             */
+            providerId: string | null;
+            /**
+             * @description Code stable du fournisseur parent, ou null.
+             * @example notchpay
+             */
+            providerCode: string | null;
+            /**
+             * @description Identifiant externe utilisé pour dédupliquer le webhook.
+             * @example evt_01JH7D1KQ2M7
+             */
+            providerEventId: string;
+            /**
+             * @description Nom normalisé du type d’événement reçu.
+             * @example payment.succeeded
+             */
+            eventType: string;
+            /**
+             * @description Indique si la signature du webhook a été vérifiée.
+             * @example true
+             */
+            signatureVerified: boolean;
+            /**
+             * Format: date-time
+             * @description Date et heure UTC de réception du webhook.
+             * @example 2026-12-16T21:16:54.550000Z
+             */
+            receivedAt: string;
+            /**
+             * Format: date-time
+             * @description Date de fin de traitement, ou null si non traité.
+             * @example 2026-12-16T21:16:55.010000Z
+             */
+            processedAt: string | null;
+            /**
+             * @description État calculé : en attente, terminé sans erreur ou en échec; le message interne reste masqué.
+             * @example processed
+             * @enum {string}
+             */
+            processingStatus: "pending" | "processed" | "failed";
+        };
+        ListInboundEventsResponse: {
+            /** @description Éléments publics de la page courante. */
+            items: components["schemas"]["InboundEventResponse"][];
+            /**
+             * @description Curseur opaque de continuation, ou null si la liste est terminée.
+             * @example eyJyZWNlaXZlZEF0IjoiMjAyNi0xMi0xNlQyMToxNjo1NC41NTAwMDBaIiwiaWQiOiI5Mjc0In0
+             */
+            nextCursor: string | null;
+        };
         PermissionResponse: {
             /**
              * @description Code unique de la permission (format `domaine.verbe`). Immuable après création.
@@ -12919,6 +16750,33 @@ export interface components {
             /** @description Désactive ou réactive le type sans supprimer son historique. */
             isActive?: boolean;
         };
+        TaxCalculatorCatalogResponse: {
+            /** @description Code stable utilisé par les règles fiscales. */
+            code: string;
+            /** @description Nom du calculateur dans le catalogue de référence. */
+            name: string;
+            /** @description Description technique du comportement pris en charge. */
+            description?: string | null;
+            /** @enum {string} */
+            kind: "progressive" | "percentage" | "composite" | "threshold" | "special";
+            /** @description Configuration statique fournie au moteur fiscal. */
+            config: {
+                [key: string]: unknown;
+            };
+            /** @description Nombre de règles qui utilisent ce calculateur. */
+            rulesCount: number;
+            /**
+             * Format: date-time
+             * @description Date d’ajout au catalogue.
+             */
+            createdAt: string;
+        };
+        ListTaxCalculatorsResponse: {
+            items: components["schemas"]["TaxCalculatorCatalogResponse"][];
+            total: number;
+            /** @description Curseur opaque de la page suivante, ou null en fin de liste. */
+            nextCursor: string | null;
+        };
         TaxRegimeResponse: {
             /**
              * Format: uuid
@@ -13154,8 +17012,11 @@ export interface components {
             testCaseId: string;
             name: string;
             passed: boolean;
-            expectedAmount: string;
-            actualAmount: string;
+            expectedAmount?: string | null;
+            actualAmount?: string | null;
+            isErrorTest: boolean;
+            expectedError?: string | null;
+            actualError?: string | null;
         };
         RuleSetValidationSummaryDto: {
             total: number;
@@ -13166,6 +17027,26 @@ export interface components {
         PublishRuleSetResultDto: {
             ruleSet: components["schemas"]["RuleSetResponse"];
             validation: components["schemas"]["RuleSetValidationSummaryDto"];
+        };
+        RuleCalculatorResponse: {
+            /** @enum {string} */
+            code: "progressive_standard" | "progressive_with_fixed" | "social_contribution" | "corporate_tax" | "vat_standard" | "percentage_with_regime" | "simple_percentage";
+            config: {
+                [key: string]: unknown;
+            };
+            /** @description Taux normal du calculateur; utilisé comme repli lorsque la condition de taux réduit ne correspond pas. */
+            standardRate: string | null;
+            minimumAmount?: string | null;
+            minimumRate?: string | null;
+            minimumBase?: string | null;
+            atRate?: string | null;
+            reducedRate?: string | null;
+            reducedRateCondition?: {
+                [key: string]: unknown;
+            } | null;
+            exemptionRules?: {
+                [key: string]: unknown;
+            } | null;
         };
         RuleResponse: {
             /**
@@ -13204,6 +17085,8 @@ export interface components {
             formula: {
                 [key: string]: unknown;
             };
+            /** @description Calculateur associé et ses exceptions de taux, seuil ou exonération. */
+            calculator?: components["schemas"]["RuleCalculatorResponse"] | null;
             /** @description Expression structurée déterminant la date d’échéance. */
             dueDateRule: {
                 [key: string]: unknown;
@@ -13218,6 +17101,23 @@ export interface components {
             items: components["schemas"]["RuleResponse"][];
             /** @description Curseur opaque de la page suivante, ou null en fin de liste. */
             nextCursor?: string | null;
+        };
+        TaxRuleCalculatorRequest: {
+            /** @enum {string} */
+            code: "progressive_standard" | "progressive_with_fixed" | "social_contribution" | "corporate_tax" | "vat_standard" | "percentage_with_regime" | "simple_percentage";
+            /** @description Obligatoire pour corporate_tax et percentage_with_regime. Taux normal appliqué lorsqu’aucune condition de taux réduit ne correspond. */
+            standardRate?: (number | string) | null;
+            minimumAmount?: (number | string) | null;
+            minimumRate?: (number | string) | null;
+            minimumBase?: string | null;
+            atRate?: (number | string) | null;
+            reducedRate?: (number | string) | null;
+            reducedRateCondition?: {
+                [key: string]: unknown;
+            } | null;
+            exemptionRules?: {
+                [key: string]: unknown;
+            } | null;
         };
         CreateRuleRequest: {
             /**
@@ -13252,6 +17152,7 @@ export interface components {
             dueDateRule: {
                 [key: string]: unknown;
             };
+            calculator?: components["schemas"]["TaxRuleCalculatorRequest"] | null;
         };
         UpdateRuleRequest: {
             /** @description Critères d’applicabilité explicitement pris en charge par le générateur. */
@@ -13273,6 +17174,7 @@ export interface components {
             dueDateRule?: {
                 [key: string]: unknown;
             };
+            calculator?: components["schemas"]["TaxRuleCalculatorRequest"] | null;
         };
         RuleTestCaseResponse: {
             /**
@@ -13300,6 +17202,8 @@ export interface components {
             expected: {
                 [key: string]: unknown;
             };
+            /** @description Indique que le scénario doit produire le code d’erreur attendu. */
+            isErrorTest: boolean;
             /**
              * Format: date-time
              * @description Date de création UTC.
@@ -13330,14 +17234,21 @@ export interface components {
             ruleId: string;
             /** @description Version du jeu de règles en brouillon. */
             ruleVersion: number;
-            /** @description Montants et métriques attendus calculés par tax-engine. Clés prises en charge : tax_amount, total_amount, amount, total_ttc, employee_amount, employer_amount, acompte, rate, effective_rate. */
+            /** @description Montants et métriques attendus calculés par tax-engine. Clés prises en charge : tax_amount, total_amount, amount, total_ttc, employee_amount, employer_amount, acompte, minimum_amount, rate, effective_rate, at_rate_used, pf_rate_used, note. */
             expected: {
                 [key: string]: string;
             };
-            /** @description Étapes explicatives émises par le moteur de calcul. */
+            /** @description Étapes émises par le moteur; chaque objet contient step, operation, description, formula, calculation et value. */
             explanation: {
                 [key: string]: string;
             }[];
+        };
+        RunRuleTestCasesRequest: {
+            /**
+             * Format: uuid
+             * @description Identifiant de la règle dont les scénarios sont exécutés.
+             */
+            ruleId: string;
         };
         RunRuleTestCaseResponse: {
             /**
@@ -13359,20 +17270,36 @@ export interface components {
             ruleVersion: number;
             /** @description Nom du scénario exécuté. */
             name: string;
+            /** @description Indique qu’un code d’erreur est attendu. */
+            isErrorTest: boolean;
             /** @description Vrai si les montants calculé et attendu sont égaux après arrondi monétaire. */
             passed: boolean;
-            /** @description Montant attendu, normalisé à deux décimales par le moteur. */
-            expectedAmount: string;
-            /** @description Montant calculé, normalisé à deux décimales par le moteur. */
-            actualAmount: string;
+            /** @description Montant attendu; absent pour un scénario d’erreur. */
+            expectedAmount?: string | null;
+            /** @description Montant calculé; absent si le moteur a levé une erreur. */
+            actualAmount?: string | null;
+            /** @description Code d’erreur attendu pour un scénario négatif. */
+            expectedError?: string | null;
+            /** @description Code d’erreur réellement renvoyé par le moteur. */
+            actualError?: string | null;
             /** @description Toutes les sorties déterministes du moteur, dans l’ordre défini par le type de formule. */
             actualOutputs: {
                 [key: string]: string;
             };
-            /** @description Étapes explicatives émises par le moteur de calcul. */
+            /** @description Étapes émises par le moteur; chaque objet contient step, operation, description, formula, calculation et value. */
             explanation: {
                 [key: string]: string;
             }[];
+        };
+        RunRuleTestCasesResponse: {
+            /** Format: uuid */
+            ruleId: string;
+            /** Format: uuid */
+            ruleSetId: string;
+            ruleVersion: number;
+            total: number;
+            passed: number;
+            results: components["schemas"]["RunRuleTestCaseResponse"][];
         };
         CreateRuleTestCaseRequest: {
             /**
@@ -13390,6 +17317,11 @@ export interface components {
             expected: {
                 [key: string]: unknown;
             };
+            /**
+             * @description Scénario qui vérifie un code d’erreur attendu.
+             * @default false
+             */
+            isErrorTest: boolean;
         };
         UpdateRuleTestCaseRequest: {
             /** @description Nom unique parmi les scénarios de la règle. */
@@ -13402,6 +17334,8 @@ export interface components {
             expected?: {
                 [key: string]: unknown;
             };
+            /** @description Indique que le scénario doit produire le code d’erreur attendu. */
+            isErrorTest?: boolean;
         };
         OrganizationObligationResponse: {
             /**
@@ -15630,6 +19564,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Cinq demandes de code atteintes ; réessayez après le délai indiqué. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     AuthController_verificationLinkStatusEndpoint: {
@@ -15679,6 +19620,13 @@ export interface operations {
             };
             /** @description XOR `email` / `phoneE164` non respecté (validation Zod). */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cinq demandes de code atteintes ; réessayez après le délai indiqué. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18264,7 +22212,16 @@ export interface operations {
     };
     OrganizationAuthoritiesController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                /** @description Curseur opaque de pagination keyset. */
+                cursor?: string;
+                status?: "active" | "suspended" | "deregistered";
+                kind?: "tax" | "customs" | "social_security" | "treasury" | "other";
+                isPrimary?: "true" | "false";
+                /** @description Recherche sur l'administration, son code, son centre, ses identifiants et ses régimes. */
+                q?: string;
+            };
             header?: never;
             path: {
                 organizationId: unknown;
@@ -21211,7 +25168,16 @@ export interface operations {
     };
     PlatformOrganizationAuthoritiesController_listAuthorities: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                /** @description Curseur opaque de pagination keyset. */
+                cursor?: string;
+                status?: "active" | "suspended" | "deregistered";
+                kind?: "tax" | "customs" | "social_security" | "treasury" | "other";
+                isPrimary?: "true" | "false";
+                /** @description Recherche sur l'administration, son code, son centre, ses identifiants et ses régimes. */
+                q?: string;
+            };
             header?: never;
             path: {
                 organizationId: string;
@@ -23198,6 +27164,3379 @@ export interface operations {
         requestBody?: never;
         responses: {
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilityTypesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de lignes retournées. */
+                limit?: number;
+                /** @description Code stable du dernier élément reçu; sa valeur exclusive démarre la page suivante. */
+                cursor?: string;
+                /** @description Filtre exact par catégorie fonctionnelle. */
+                category?: string;
+                /** @description Recherche partielle insensible à la casse dans le code, la catégorie et la description. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCapabilityTypesResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un rôle plateforme actif et platform.manage_integrations sont requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilityTypesController_findByCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code stable au format domaine.action. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityTypeResponse"];
+                };
+            };
+            /** @description Code de capacité invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un rôle plateforme actif et platform.manage_integrations sont requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type de capacité introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProvidersController_list: {
+        parameters: {
+            query?: {
+                /** @description Taille de la page; comprise entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque de la page précédente; omettre pour la première page. */
+                cursor?: string;
+                /** @description Recherche partielle dans le code stable et le nom. */
+                q?: string;
+                /** @description Famille fonctionnelle à inclure dans les résultats. */
+                kind?: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+                /** @description État de disponibilité API à inclure dans les résultats. */
+                apiAvailability?: "public_documented" | "access_on_request" | "vendor_advertised" | "reported_unconfirmed" | "portal_only" | "unknown";
+                /** @description Filtre les fournisseurs visibles dans le catalogue public. */
+                isPublic?: "true" | "false";
+                /** @description Filtre les fournisseurs mis en avant. */
+                isFeatured?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page du catalogue fournisseur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListProvidersResponseDto"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProvidersController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Champs du fournisseur à créer. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description Fournisseur créé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderResponse"];
+                };
+            };
+            /** @description Données ou preuves invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le code fournisseur est déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProvidersController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID du fournisseur. */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fiche du fournisseur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProvidersController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur. */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fournisseur supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le fournisseur est référencé par une connexion, un plan ou une autre ressource. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProvidersController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur. */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Champs fournisseur à remplacer. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description Fournisseur mis à jour. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderResponse"];
+                };
+            };
+            /** @description Patch ou preuves invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Le nouveau code fournisseur est déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une contrainte de cohérence du fournisseur est violée. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de connexions à retourner. */
+                limit?: number;
+                /** @description Curseur de pagination retourné par la page précédente. */
+                cursor?: string;
+                /** @description Recherche insensible à la casse dans le code et le libellé. */
+                q?: string;
+                /** @description Restreint les résultats à un fournisseur. */
+                providerId?: string;
+                /** @description Restreint les résultats à une famille d’intégration. */
+                kind?: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+                /** @description Restreint les résultats à un environnement. */
+                environment?: "sandbox" | "production";
+                /** @description Filtre les connexions activées ou désactivées. */
+                isEnabled?: "true" | "false";
+                /** @description Code pays ISO 3166-1 alpha-2. */
+                countryCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de connexions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListConnectionsResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la connexion. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail de la connexion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_listForProvider: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de connexions à retourner. */
+                limit?: number;
+                /** @description Curseur de pagination retourné par la page précédente. */
+                cursor?: string;
+                /** @description Recherche insensible à la casse dans le code et le libellé. */
+                q?: string;
+                /** @description Restreint les résultats à un fournisseur. */
+                providerId?: string;
+                /** @description Restreint les résultats à une famille d’intégration. */
+                kind?: "tax_administration" | "taxpayer_identity" | "payment" | "sms" | "email" | "push" | "accounting_import" | "ussd" | "reference";
+                /** @description Restreint les résultats à un environnement. */
+                environment?: "sandbox" | "production";
+                /** @description Filtre les connexions activées ou désactivées. */
+                isEnabled?: "true" | "false";
+                /** @description Code pays ISO 3166-1 alpha-2. */
+                countryCode?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des connexions du fournisseur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListConnectionsResponse"];
+                };
+            };
+            /** @description Identifiant ou filtre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Paramètres non secrets et credential facultatif. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Connexion créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Données invalides ou preuve de production manquante. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code ou connexion principale déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vault est indisponible ou le nettoyage compensatoire a échoué. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_findForProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion enfant. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail de la connexion du fournisseur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion ou parent introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connexion supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion activée, secret présent ou ressources dépendantes existantes. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Un ou plusieurs champs mutables de la connexion. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Connexion mise à jour. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResponse"];
+                };
+            };
+            /** @description Patch invalide ou preuve de production manquante. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code ou connexion principale déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vault est indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConnectionsController_removeSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Credential révoqué. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La connexion est active ou son secret a changé simultanément. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vault est indisponible ou la compensation a échoué. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilitiesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de capacités à retourner. */
+                limit?: number;
+                /** @description Curseur de pagination de la page précédente. */
+                cursor?: string;
+                /** @description Restreint les résultats à une connexion. */
+                connectionId?: string;
+                /** @description Restreint les résultats aux connexions d’un fournisseur. */
+                providerId?: string;
+                /** @description Code exact du type de capacité. */
+                capabilityCode?: string;
+                /** @description Mode d’exécution configuré. */
+                mode?: "live" | "sandbox" | "assisted" | "disabled";
+                /** @description Filtre les capacités actives ou désactivées. */
+                isEnabled?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de capacités. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCapabilitiesResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Parent de filtre introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilitiesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la capacité. */
+                capabilityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail de la capacité. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Capacité introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilitiesController_listForConnection: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de capacités à retourner. */
+                limit?: number;
+                /** @description Curseur de pagination de la page précédente. */
+                cursor?: string;
+                /** @description Restreint les résultats à une connexion. */
+                connectionId?: string;
+                /** @description Restreint les résultats aux connexions d’un fournisseur. */
+                providerId?: string;
+                /** @description Code exact du type de capacité. */
+                capabilityCode?: string;
+                /** @description Mode d’exécution configuré. */
+                mode?: "live" | "sandbox" | "assisted" | "disabled";
+                /** @description Filtre les capacités actives ou désactivées. */
+                isEnabled?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion parent. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des capacités de la connexion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCapabilitiesResponse"];
+                };
+            };
+            /** @description Identifiant ou filtre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur ou connexion introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilitiesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion parent. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Type de capacité et paramètres d’exécution. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCapabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Capacité créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityResponse"];
+                };
+            };
+            /** @description Données ou mode incompatibles. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur, connexion ou type de capacité introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une capacité existe déjà pour ce type et cette connexion. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilitiesController_findForConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion parent. */
+                connectionId: string;
+                /** @description Identifiant UUID de la capacité. */
+                capabilityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail de la capacité imbriquée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Capacité ou parent introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilitiesController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion parent. */
+                connectionId: string;
+                /** @description Identifiant UUID de la capacité. */
+                capabilityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capacité supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Capacité ou parent introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La capacité est active ou référencée par une route. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CapabilitiesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID de la connexion parent. */
+                connectionId: string;
+                /** @description Identifiant UUID de la capacité. */
+                capabilityId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Un ou plusieurs paramètres modifiables. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCapabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Capacité mise à jour. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityResponse"];
+                };
+            };
+            /** @description Données ou mode incompatibles. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Capacité ou parent introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de plans retournés (défaut 50, maximum 200). */
+                limit?: number;
+                /** @description Curseur opaque retourné par la page précédente. */
+                cursor?: string;
+                /** @description Filtre exact par UUID fournisseur sur l’index transversal des plans. */
+                providerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPlansResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_listForProvider: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de plans retournés (défaut 50, maximum 200). */
+                limit?: number;
+                /** @description Curseur opaque retourné par la page précédente. */
+                cursor?: string;
+                /** @description Filtre exact par UUID fournisseur sur l’index transversal des plans. */
+                providerId?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des plans du fournisseur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPlansResponse"];
+                };
+            };
+            /** @description Identifiant ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Données tarifaires et capacités incluses. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan créé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Données ou devise invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code de plan déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_findForProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID du plan enfant. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail du plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan ou fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID du plan enfant. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plan supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan ou fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une ou plusieurs souscriptions référencent encore ce plan. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID du fournisseur parent. */
+                providerId: string;
+                /** @description Identifiant UUID du plan enfant. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Un ou plusieurs champs modifiables du plan. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan mis à jour. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Patch ou devise invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme ou permission d’administration requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan ou fournisseur introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Code de plan déjà utilisé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformIntegrationRoutesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de routes à retourner, de 1 à 200. */
+                limit?: number;
+                /** @description Curseur UUID opaque retourné par la page précédente. */
+                cursor?: string;
+                /** @description Code catalogue exact de la capacité recherchée. */
+                capabilityCode?: string;
+                /** @description Restreint les résultats aux routes globales ou pays. */
+                routeScope?: "platform" | "country";
+                /** @description Code ISO 3166-1 alpha-2 du pays. */
+                countryCode?: string;
+                /** @description Filtre d’état : true pour actives, false pour désactivées. */
+                isEnabled?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de routes de plateforme. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListIntegrationRoutesResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme et permission de gestion requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformIntegrationRoutesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global d’idempotence. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlatformIntegrationRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Route créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRouteResponse"];
+                };
+            };
+            /** @description Données ou portée invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une route de même priorité existe dans cette portée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Référence de capacité invalide. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformIntegrationRoutesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la route plateforme ou pays. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail de la route. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRouteResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Route introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformIntegrationRoutesController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global d’idempotence. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID de la route plateforme ou pays. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Route introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une ressource référence cette route. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformIntegrationRoutesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global d’idempotence. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID de la route plateforme ou pays. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformIntegrationRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Route modifiée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRouteResponse"];
+                };
+            };
+            /** @description Patch ou portée invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Route introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Priorité de route déjà utilisée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Référence de capacité invalide. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIntegrationRoutesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de routes à retourner, de 1 à 200. */
+                limit?: number;
+                /** @description Curseur UUID opaque retourné par la page précédente. */
+                cursor?: string;
+                /** @description Code catalogue exact de la capacité recherchée. */
+                capabilityCode?: string;
+                /** @description Filtre d’état : true pour actives, false pour désactivées. */
+                isEnabled?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de routes organisationnelles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListIntegrationRoutesResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Appartenance active et permission organisation requises. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIntegrationRoutesController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global d’idempotence. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganizationIntegrationRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Route créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRouteResponse"];
+                };
+            };
+            /** @description Données de route invalides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Priorité déjà utilisée pour cette capacité. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Référence de capacité invalide. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIntegrationRoutesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID d’une route organisationnelle. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail de la route. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRouteResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Route introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIntegrationRoutesController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global d’idempotence. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID d’une route organisationnelle. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Route introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une ressource référence cette route. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizationIntegrationRoutesController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise par l’intercepteur global d’idempotence. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID d’une route organisationnelle. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrganizationIntegrationRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Route modifiée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRouteResponse"];
+                };
+            };
+            /** @description Patch ou étape invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Route introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Priorité déjà utilisée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Référence de capacité invalide. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformIntegrationSubscriptionsController_list: {
+        parameters: {
+            query?: {
+                /** @description Taille de page; la valeur par défaut est 50. */
+                limit?: number;
+                /** @description Curseur keyset de la page précédente. */
+                cursor?: string;
+                /** @description Limite les résultats à un état du cycle de vie. */
+                status?: "pending" | "trialing" | "active" | "suspended" | "cancelled" | "expired";
+                /** @description Limite les résultats à un fournisseur. */
+                providerId?: string;
+                /** @description Limite les résultats à une organisation. */
+                organizationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page plateforme des souscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListIntegrationSubscriptionsResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme et permission platform.manage_integrations requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformIntegrationSubscriptionsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la souscription. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail plateforme de la souscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscriptionResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubscriptionsController_list: {
+        parameters: {
+            query?: {
+                /** @description Taille de page; la valeur par défaut est 50. */
+                limit?: number;
+                /** @description Curseur keyset de la page précédente. */
+                cursor?: string;
+                /** @description Limite les résultats à un état du cycle de vie. */
+                status?: "pending" | "trialing" | "active" | "suspended" | "cancelled" | "expired";
+                /** @description Limite les résultats à un fournisseur. */
+                providerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des souscriptions de l’organisation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListIntegrationSubscriptionsResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Appartenance active et permission intégrations.manage requises. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubscriptionsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé idempotente obligatoire pour toute mutation. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateIntegrationSubscriptionDto"];
+            };
+        };
+        responses: {
+            /** @description Demande de souscription créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscriptionResponse"];
+                };
+            };
+            /** @description Plan invalide ou clé absente. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Plan actif introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Une souscription existe déjà. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubscriptionsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la souscription. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail de la souscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscriptionResponse"];
+                };
+            };
+            /** @description Identifiant UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription absente ou non visible par cette organisation. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubscriptionsController_cancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé idempotente obligatoire pour toute mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID de la souscription. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Souscription annulée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscriptionResponse"];
+                };
+            };
+            /** @description Identifiant invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription déjà terminale. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubscriptionsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé idempotente obligatoire pour toute mutation. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID de la souscription. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIntegrationSubscriptionDto"];
+            };
+        };
+        responses: {
+            /** @description Souscription après changement de plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscriptionResponse"];
+                };
+            };
+            /** @description Identifiant ou corps invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription ou plan introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription non modifiable ou paiement déjà commencé. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SubscriptionsController_startCheckout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé stable obligatoire pour éviter les doubles charges. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant UUID de la souscription à régler. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSubscriptionCheckoutDto"];
+            };
+        };
+        responses: {
+            /** @description URL de paiement créée ou plan gratuit sans charge. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionCheckoutResponse"];
+                };
+            };
+            /** @description Coordonnée ou clé invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission organisation requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Souscription ou charge non modifiable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Réponse de paiement invalide. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Accès de paiement indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotchPaySubscriptionsWebhookController_handle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Signature HMAC-SHA256 hexadécimale du corps brut. */
+                "X-Notch-Signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Webhook authentifié et traité ou déjà dédupliqué. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotchPaySubscriptionWebhookResponse"];
+                };
+            };
+            /** @description Corps JSON ou événement invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Signature HMAC invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Charge correspondante introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vérification distante temporairement indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    IntegrationHealthController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal d’états de santé à retourner. */
+                limit?: number;
+                /** @description Curseur opaque de la page précédente. */
+                cursor?: string;
+                /** @description État du disjoncteur à rechercher. */
+                state?: "closed" | "open" | "half_open";
+                /** @description Code exact du type de capacité. */
+                capabilityCode?: string;
+                /** @description UUID de la connexion à filtrer. */
+                connectionId?: string;
+                /** @description UUID du fournisseur à filtrer. */
+                providerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des états du disjoncteur. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListIntegrationHealthResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un rôle plateforme et la permission platform.manage_integrations sont requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    IntegrationHealthController_findByCapabilityId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUID de la capacité (clé primaire de l’état de santé). */
+                capabilityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description État de santé de la capacité. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationHealthResponse"];
+                };
+            };
+            /** @description UUID invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Un rôle plateforme et la permission platform.manage_integrations sont requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aucun état de santé persisté pour cette capacité. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExchangesController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque de continuation reçu de la réponse précédente. */
+                cursor?: string;
+                /** @description Limite la recherche à une connexion précise. */
+                connectionId?: string;
+                /** @description Filtre exact par sens entrant ou sortant. */
+                direction?: "outbound" | "inbound";
+                /** @description Filtre exact par nom d’opération. */
+                operation?: string;
+                /** @description Filtre exact par identifiant de corrélation. */
+                correlationId?: string;
+                /** @description Filtre exact par type d’objet métier associé. */
+                relatedObjectType?: string;
+                /** @description Filtre exact par identifiant de l’objet métier associé. */
+                relatedObjectId?: string;
+                /** @description Filtre exact par code du catalogue des capacités. */
+                capabilityCode?: string;
+                /** @description Filtre exact par code d’erreur stable. */
+                errorCode?: string;
+                /** @description Borne minimale inclusive de la date de l’échange. */
+                from?: string;
+                /** @description Borne maximale inclusive de la date de l’échange. */
+                to?: string;
+                /** @description Filtre exact par statut HTTP distant. */
+                httpStatus?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page publique des échanges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListExchangesResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme et permission de gestion requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExchangesController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant bigint décimal de l’échange. */
+                exchangeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail expurgé de l’échange. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeResponse"];
+                };
+            };
+            /** @description Identifiant bigint invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Échange introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExchangesController_listForConnection: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque de continuation reçu de la réponse précédente. */
+                cursor?: string;
+                /** @description Filtre exact par sens entrant ou sortant. */
+                direction?: "outbound" | "inbound";
+                /** @description Filtre exact par nom d’opération. */
+                operation?: string;
+                /** @description Filtre exact par identifiant de corrélation. */
+                correlationId?: string;
+                /** @description Filtre exact par type d’objet métier associé. */
+                relatedObjectType?: string;
+                /** @description Filtre exact par identifiant de l’objet métier associé. */
+                relatedObjectId?: string;
+                /** @description Filtre exact par code du catalogue des capacités. */
+                capabilityCode?: string;
+                /** @description Filtre exact par code d’erreur stable. */
+                errorCode?: string;
+                /** @description Borne minimale inclusive de la date de l’échange. */
+                from?: string;
+                /** @description Borne maximale inclusive de la date de l’échange. */
+                to?: string;
+                /** @description Filtre exact par statut HTTP distant. */
+                httpStatus?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la connexion parente. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des échanges de la connexion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListExchangesResponse"];
+                };
+            };
+            /** @description Identifiant ou filtre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExchangesController_findForConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la connexion parente. */
+                connectionId: string;
+                /** @description Identifiant bigint décimal de l’échange. */
+                exchangeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail expurgé de l’échange. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeResponse"];
+                };
+            };
+            /** @description Identifiant invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Échange introuvable sous ce parent. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InboundEventsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque de continuation reçu de la réponse précédente. */
+                cursor?: string;
+                /** @description Limite la recherche à une connexion précise. */
+                connectionId?: string;
+                /** @description Filtre exact par type d’événement normalisé. */
+                eventType?: string;
+                /** @description Filtre selon la vérification de la signature du webhook. */
+                signatureVerified?: "true" | "false";
+                /** @description État du traitement : en attente, terminé sans erreur ou en échec. */
+                processingStatus?: "pending" | "processed" | "failed";
+                /** @description Borne minimale inclusive de réception. */
+                from?: string;
+                /** @description Borne maximale inclusive de réception. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page publique des événements entrants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInboundEventsResponse"];
+                };
+            };
+            /** @description Filtre ou curseur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle plateforme et permission de gestion requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InboundEventsController_findById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant bigint décimal de l’événement. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail minimisé de l’événement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundEventResponse"];
+                };
+            };
+            /** @description Identifiant bigint invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Événement introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InboundEventsController_listForConnection: {
+        parameters: {
+            query?: {
+                /** @description Nombre d’éléments de la page, entre 1 et 200. */
+                limit?: number;
+                /** @description Curseur opaque de continuation reçu de la réponse précédente. */
+                cursor?: string;
+                /** @description Filtre exact par type d’événement normalisé. */
+                eventType?: string;
+                /** @description Filtre selon la vérification de la signature du webhook. */
+                signatureVerified?: "true" | "false";
+                /** @description État du traitement : en attente, terminé sans erreur ou en échec. */
+                processingStatus?: "pending" | "processed" | "failed";
+                /** @description Borne minimale inclusive de réception. */
+                from?: string;
+                /** @description Borne maximale inclusive de réception. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la connexion parente. */
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page des événements de la connexion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInboundEventsResponse"];
+                };
+            };
+            /** @description Identifiant ou filtre invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InboundEventsController_findForConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identifiant UUID de la connexion parente. */
+                connectionId: string;
+                /** @description Identifiant bigint décimal de l’événement. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail minimisé de l’événement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundEventResponse"];
+                };
+            };
+            /** @description Identifiant invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Événement introuvable sous cette connexion. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27663,6 +35002,272 @@ export interface operations {
             };
         };
     };
+    AdvanceApplicationsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdvanceApplicationsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreditNoteApplicationsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreditNoteApplicationsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerAdvancesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerAdvancesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoiceDeliveriesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoiceDeliveriesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoiceLinesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoiceLinesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoicePaymentsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoicePaymentsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoicesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvoicesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PlatformObligationTypesController_list: {
         parameters: {
             query?: {
@@ -27984,6 +35589,83 @@ export interface operations {
             };
             /** @description Erreur interne inattendue, traitée par le filtre commun. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformTaxCalculatorsController_list: {
+        parameters: {
+            query?: {
+                /** @description Nombre maximal de calculateurs retournés. */
+                limit?: number;
+                /** @description Curseur opaque reçu dans nextCursor sur une page précédente. */
+                cursor?: string;
+                kind?: "progressive" | "percentage" | "composite" | "threshold" | "special";
+                /** @description Recherche dans le code, le nom ou la description du calculateur. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTaxCalculatorsResponse"];
+                };
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission plateforme requise. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformTaxCalculatorsController_findByCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Code technique stable du calculateur. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCalculatorCatalogResponse"];
+                };
+            };
+            /** @description Code de calculateur invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Calculateur introuvable. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29034,6 +36716,12 @@ export interface operations {
                 cursor?: string;
                 ruleSetId?: string;
                 obligationTypeId?: string;
+                /** @description Code ISO alpha-2 du pays du jeu de règles. */
+                countryCode?: string;
+                /** @description Code stable du calculateur associé à la règle. */
+                calculatorCode?: "progressive_standard" | "progressive_with_fixed" | "social_contribution" | "corporate_tax" | "vat_standard" | "percentage_with_regime" | "simple_percentage";
+                /** @description Statut de validation du jeu parent. */
+                ruleSetStatus?: "draft" | "in_validation" | "validated" | "retired";
                 /** @description Recherche dans le code ou le libellé de l’obligation. */
                 q?: string;
             };
@@ -29448,6 +37136,57 @@ export interface operations {
             };
             /** @description Entrées ou formule non évaluables. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Moteur fiscal temporairement indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformRuleTestCasesController_runAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRuleTestCasesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRuleTestCasesResponse"];
+                };
+            };
+            /** @description Règle ou jeu introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aucun scénario ou attendu invalide. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Réponse de tax-engine incompatible. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30072,6 +37811,497 @@ export interface operations {
             };
             /** @description Calcul ou pièce absent de l’organisation active. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_prepare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_requestReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_submit: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_recordSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationCasesController_amend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationEventsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationEventsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationReviewFlagsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationReviewFlagsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationReviewFlagsController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DeclarationsPlatformController_readOrganizationDeclarations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentAttemptsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentAttemptsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentEventsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentEventsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentReceiptsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentReceiptsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentProvidersController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentProvidersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31111,6 +39341,139 @@ export interface operations {
             };
             /** @description Organisation ou permission absente */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EmployeesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollLinesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollLinesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollRunsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollRunsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayrollRunsController_finalize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33242,6 +41605,680 @@ export interface operations {
             };
             /** @description Permission `marketplace.read` absente */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationPreferencesController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationPreferencesController_setEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventType: string;
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportTicketsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportTicketsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupportTicketsController_reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_deletePending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_listApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_reviewApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_invitationDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnersController_suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerProfileController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerProfileController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerAppsController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerAppsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerAppsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerAppsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerAppsController_submitForReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerIntegrationsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPartnerActivityController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicAppMarketplaceController_list: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_listListings: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_getListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_listVersions: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_getVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_listCredentials: {
+        parameters: {
+            query: {
+                limit: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppPlatformAdminController_getCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

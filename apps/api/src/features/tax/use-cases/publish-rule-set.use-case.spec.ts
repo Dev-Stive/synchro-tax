@@ -64,6 +64,7 @@ const rule: RuleRow = {
   obligationLabel: 'TVA mensuelle',
   applicability: {},
   formula: { type: 'rate_on_base', base: 'income', rate_percent: '2' },
+  calculator: null,
   dueDateRule: { type: 'day_of_next_month', day: 15 },
   createdAt: new Date('2025-01-01T00:00:00.000Z'),
 };
@@ -75,6 +76,7 @@ const testCase: RuleTestCaseRow = {
   name: 'revenu taxable positif',
   inputs: { income: '100.00' },
   expected: { amount: '2.00' },
+  isErrorTest: false,
   createdAt: new Date('2025-01-02T00:00:00.000Z'),
 };
 
@@ -90,7 +92,10 @@ describe('PublishRuleSetUseCase', () => {
     findById: vi.fn(),
     publishIfUnchanged: vi.fn(),
   };
-  const rules = { listForRuleSet: vi.fn() };
+  const rules = {
+    listForRuleSet: vi.fn(),
+    getTaxEngineCalculatorContext: vi.fn().mockResolvedValue(undefined),
+  };
   const testCases = { listForRuleSet: vi.fn() };
   const taxEngine = { runTestCases: vi.fn() };
   const useCase = new PublishRuleSetUseCase(
@@ -104,6 +109,7 @@ describe('PublishRuleSetUseCase', () => {
     vi.resetAllMocks();
     ruleSets.findById.mockResolvedValue(ruleSet);
     rules.listForRuleSet.mockResolvedValue([rule]);
+    rules.getTaxEngineCalculatorContext.mockResolvedValue(undefined);
     testCases.listForRuleSet.mockResolvedValue([testCase]);
     taxEngine.runTestCases.mockResolvedValue({
       ruleVersion: ruleSet.version,
@@ -140,6 +146,7 @@ describe('PublishRuleSetUseCase', () => {
           {
             name: testCase.name,
             inputs: testCase.inputs,
+            isErrorTest: false,
             expected: {
               ...testCase.expected,
               amount: '2.00',
@@ -196,6 +203,18 @@ describe('PublishRuleSetUseCase', () => {
     await expect(
       useCase.execute(ctx, { ruleSetId: ruleSet.id }),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(ruleSets.publishIfUnchanged).not.toHaveBeenCalled();
+  });
+
+  it('does not publish when tax-engine rejects a test batch', async () => {
+    taxEngine.runTestCases.mockRejectedValue(
+      new Error('tax-engine unavailable'),
+    );
+
+    await expect(
+      useCase.execute(ctx, { ruleSetId: ruleSet.id }),
+    ).rejects.toThrow('tax-engine unavailable');
+    expect(taxEngine.runTestCases).toHaveBeenCalledOnce();
     expect(ruleSets.publishIfUnchanged).not.toHaveBeenCalled();
   });
 

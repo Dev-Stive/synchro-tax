@@ -209,6 +209,15 @@ const TAGS: Array<{ name: string; description: string }> = [
       '/convert` est idempotent et non-audité (lecture pure).',
   },
 
+  {
+    name: 'integrations/capability-types',
+    description:
+      'Catalogue global des types de capacité d’intégration. Lecture ' +
+      'réservée aux administrateurs plateforme disposant de la permission ' +
+      '`platform.manage_integrations`. Référentiel immuable par l’API, ' +
+      'maintenu par migrations et seeds; liste filtrable et détail par code.',
+  },
+
   // ═══════════════════════════════════════════════════════════════════
   // AUTH SELF-SERVICE
   // ═══════════════════════════════════════════════════════════════════
@@ -1259,7 +1268,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       'bearerApp',
     );
 
-  // Déclare les 42 tags dans l'ordre (détermine l'ordre d'affichage UI).
+  // Déclare les 43 tags dans l'ordre (détermine l'ordre d'affichage UI).
   for (const tag of TAGS) {
     builder.addTag(tag.name, tag.description);
   }
