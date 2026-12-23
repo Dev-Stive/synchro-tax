@@ -21,16 +21,19 @@
  *
  * Dépend de :
  *   - framer-motion (`motion`, `useReducedMotion`)
+ *   - `@tanstack/react-query` (`useQueryClient`)
  *   - Hugeicons (`@hugeicons/core-free-icons`, `@hugeicons/react`)
  *   - `@/components/common/loading` (`Spinner`)
  *   - `next-intl` (`useTranslations`)
  *   - `useLogout()` pour relancer la révocation si nécessaire
+ *   - `useAuth()` pour réinitialiser la session après navigation
  *   - le routeur localisé pour rejoindre la page de connexion
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert02Icon,
   ArrowRight01Icon,
@@ -54,6 +57,7 @@ import {
 } from '@/features/auth/lib/logout-transition';
 import { useRouter } from '@/i18n/navigation';
 import { authPaths } from '@/lib/constants/routes';
+import { useAuth } from '@/providers/auth-provider';
 
 /** Identifiants ordonnés de la frise de déconnexion. */
 const LOGOUT_STEPS = ['session', 'local', 'redirect'] as const;
@@ -67,6 +71,8 @@ export function LogoutRedirect() {
   const t = useTranslations('auth.logout');
   const isRtl = useLocale() === 'ar';
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { clearSession } = useAuth();
   const prefersReducedMotion = useReducedMotion();
   const { logoutAsync, isPending } = useLogout();
   const [transition, setTransition] = useState<LogoutTransitionState | null>(null);
@@ -104,12 +110,15 @@ export function LogoutRedirect() {
 
     const initialTransition = transitionRef.current;
     setTransition(initialTransition);
-    if (!initialTransition) {
+    if (initialTransition) {
+      queryClient.clear();
+      clearSession();
+    } else {
       router.replace(authPaths.login);
     }
 
     return unsubscribe;
-  }, [router]);
+  }, [clearSession, queryClient, router]);
 
   useEffect(() => {
     if (!transition || failed || pending) return;

@@ -52,190 +52,6 @@
     "visibleColumns": "Colonnes visibles",
     "yes": "Oui"
   },
-  "integrations": {
-    "capabilities": {
-      "singular": "Capacité",
-      "page": {
-        "eyebrow": "Administration · Intégrations",
-        "title": "Capacités configurées",
-        "description": "Consultez les modes, les limites de résilience et l’activation des capacités sur les connexions fournisseurs.",
-        "globalBadge": "Catalogue plateforme",
-        "loading": "Chargement des capacités…",
-        "loadingDescription": "Récupération des paramètres de capacité depuis le catalogue plateforme.",
-        "enabledCount": "{count, plural, one {# activée} other {# activées}}"
-      },
-      "actions": {
-        "create": "Ajouter une capacité",
-        "edit": "Modifier",
-        "save": "Enregistrer",
-        "saving": "Enregistrement…",
-        "delete": "Supprimer",
-        "cancel": "Annuler",
-        "retry": "Réessayer",
-        "refresh": "Actualiser",
-        "refreshing": "Actualisation…",
-        "previous": "Précédent",
-        "next": "Suivant"
-      },
-      "table": {
-        "title": "Capacités configurées",
-        "count": "{count, plural, one {# capacité} other {# capacités}}",
-        "pagination": "Pages des capacités",
-        "columns": {
-          "type": "Type de capacité",
-          "provider": "Fournisseur",
-          "connection": "Connexion",
-          "mode": "Mode",
-          "status": "État",
-          "timeout": "Délai",
-          "retries": "Reprises",
-          "verifiedAt": "Dernière vérification",
-          "actions": "Actions"
-        },
-        "globalProvider": "Connexion globale",
-        "notVerified": "Non vérifiée",
-        "emptyTitle": "Aucune capacité configurée",
-        "emptyDescription": "Les capacités configurées pour les connexions fournisseurs apparaîtront ici.",
-        "searchPlaceholder": "Rechercher un type de capacité…"
-      },
-      "modes": {
-        "live": "Production",
-        "sandbox": "Bac à sable",
-        "assisted": "Assisté",
-        "disabled": "Désactivé"
-      },
-      "status": {
-        "enabled": "Activée",
-        "disabled": "Désactivée",
-        "connectionEnabled": "Connexion activée",
-        "connectionDisabled": "Connexion désactivée",
-        "accessConfirmed": "Accès confirmé",
-        "accessUnconfirmed": "Accès non confirmé"
-      },
-      "environments": {
-        "sandbox": "Environnement bac à sable",
-        "production": "Environnement de production"
-      },
-      "units": {
-        "milliseconds": "{value} ms",
-        "seconds": "{value} secondes"
-      },
-      "fields": {
-        "provider": "Fournisseur",
-        "connection": "Connexion",
-        "type": "Type de capacité",
-        "mode": "Mode d’exécution",
-        "enabled": "Disponible pour le routage",
-        "timeout": "Délai (millisecondes)",
-        "retries": "Nombre maximal de reprises",
-        "breakerThreshold": "Seuil du disjoncteur",
-        "breakerCooldown": "Délai de refroidissement"
-      },
-      "form": {
-        "createDescription": "Choisissez la connexion fournisseur et le type de capacité, puis configurez son fonctionnement.",
-        "editDescription": "La connexion et le type sont fixes; seuls les paramètres d’exécution sont modifiables.",
-        "loadingReferences": "Chargement des fournisseurs, connexions et types…",
-        "referencesLoadError": "Impossible de charger les références de capacité.",
-        "loadError": "Impossible de charger cette capacité.",
-        "submitError": "Impossible d’enregistrer cette capacité.",
-        "selectProvider": "Sélectionner un fournisseur",
-        "selectConnection": "Sélectionner une connexion",
-        "selectType": "Sélectionner un type de capacité",
-        "providerRequired": "Sélectionnez un fournisseur.",
-        "connectionRequired": "Sélectionnez une connexion.",
-        "typeRequired": "Sélectionnez un type de capacité.",
-        "invalidMode": "Choisissez un mode d’exécution valide.",
-        "invalidTimeout": "Le délai doit être compris entre 500 et 120000 millisecondes.",
-        "invalidRetries": "Le nombre de reprises doit être un entier de 0 à 10.",
-        "invalidThreshold": "Le seuil doit être un entier positif.",
-        "invalidCooldown": "Le délai doit être un entier positif.",
-        "enabledRequiresMode": "Une capacité activée ne peut pas utiliser le mode désactivé.",
-        "enabledDescription": "Si cette option est activée, le moteur de routage peut sélectionner cette capacité.",
-        "timeoutDescription": "Durée maximale d’une requête fournisseur.",
-        "cooldownDescription": "Délai avant que le disjoncteur ne teste à nouveau le fournisseur.",
-        "sections": {
-          "relationships": "Relations de la capacité",
-          "relationshipsDescription": "Une capacité appartient à une connexion fournisseur et à un type du catalogue.",
-          "runtime": "Exécution",
-          "runtimeDescription": "Choisissez le mode et la disponibilité pour le routage.",
-          "resilience": "Limites de résilience",
-          "resilienceDescription": "Configurez le délai, les reprises et le disjoncteur."
-        }
-      },
-      "detail": {
-        "loading": "Chargement de la capacité…",
-        "loadingDescription": "Récupération de la configuration et des relations.",
-        "notFound": "Capacité introuvable",
-        "globalProvider": "Aucun fournisseur (connexion globale)",
-        "notVerified": "Aucune vérification enregistrée",
-        "sections": {
-          "relationships": "Relations fournisseurs",
-          "configuration": "Configuration d’exécution",
-          "relatedResources": "Ressources associées"
-        },
-        "fields": {
-          "connectionStatus": "Contrôles de connexion",
-          "lastVerified": "Dernière vérification"
-        },
-        "actions": {
-          "health": "État de santé",
-          "exchanges": "Échanges de la connexion"
-        }
-      },
-      "confirm": {
-        "deleteTitle": "Supprimer cette capacité ?",
-        "deleteDescription": "La capacité « {code} » sera retirée de sa connexion."
-      }
-    },
-    "capabilityTypes": {
-      "singular": "Type de capacité",
-      "page": {
-        "eyebrow": "Administration · Intégrations",
-        "title": "Types de capacités",
-        "description": "Catalogue des opérations que les fournisseurs d’intégration peuvent exposer.",
-        "count": "{count} types",
-        "loading": "Chargement des types de capacité…",
-        "loadingDescription": "Récupération du référentiel plateforme."
-      },
-      "list": {
-        "title": "Référentiel des capacités",
-        "count": "{count} résultats"
-      },
-      "actions": {
-        "refresh": "Actualiser",
-        "refreshing": "Actualisation…",
-        "retry": "Réessayer",
-        "view": "Voir les détails"
-      },
-      "detail": {
-        "loading": "Chargement du type de capacité…",
-        "loadingDescription": "Récupération de sa définition.",
-        "notFound": "Type de capacité introuvable.",
-        "sections": {
-          "definition": "Définition"
-        },
-        "fields": {
-          "code": "Code stable",
-          "category": "Catégorie",
-          "description": "Description"
-        }
-      },
-      "table": {
-        "columns": {
-          "code": "Code",
-          "category": "Catégorie",
-          "description": "Description",
-          "actions": "Actions"
-        },
-        "filters": {
-          "category": "Catégorie"
-        },
-        "searchPlaceholder": "Rechercher un code ou une description…",
-        "emptyTitle": "Aucun type de capacité",
-        "emptyDescription": "Aucun élément ne correspond aux filtres actifs."
-      }
-    }
-  },
   "statuses": {
     "pending_verification": "En attente de vérification",
     "active": "Actif",
@@ -658,6 +474,8 @@
       "taxRuleTestCasesDescription": "Validez les règles avec des cas de test reproductibles.",
       "taxCalculators": "Calculateurs fiscaux",
       "taxCalculatorsDescription": "Consultez les moteurs de calcul disponibles pour les règles fiscales.",
+      "taxCnpsSectorRiskGroups": "Secteurs CNPS",
+      "taxCnpsSectorRiskGroupsDescription": "Gérez les secteurs, groupes de risque et taux CNPS du Cameroun.",
       "integrationProvidersDescription": "Consultez les prestataires et systèmes externes référencés.",
       "integrationCapabilityTypesDescription": "Définissez les capacités prises en charge par les intégrations.",
       "integrationConnectionsDescription": "Configurez les connexions globales rattachées à un fournisseur.",
@@ -1084,7 +902,95 @@
         "resourceRegimes": "Régimes fiscaux",
         "resourceRuleSets": "Jeux de règles",
         "resourceObligationTypes": "Types d’obligations",
+        "resourceCnpsSectorRiskGroups": "Secteurs et groupes de risque CNPS",
         "resourceRuleTestCases": "Scénarios de validation"
+      },
+      "cnpsSectorRiskGroups": {
+        "singular": "secteur CNPS",
+        "title": "Secteurs et groupes de risque CNPS",
+        "eyebrow": "Cameroun · CNPS",
+        "description": "Gérez les secteurs, groupes de risque professionnel et taux d’accident du travail utilisés par les calculs CNPS.",
+        "scope": {
+          "loading": "Chargement du périmètre fiscal…",
+          "required": "Sélectionnez le Cameroun (CM) comme pays fiscal actif pour gérer les secteurs CNPS."
+        },
+        "list": {
+          "search": "Rechercher un secteur…",
+          "emptyTitle": "Aucun secteur CNPS trouvé",
+          "emptyDescription": "Ajoutez un secteur pour le rendre disponible aux calculs CNPS du Cameroun."
+        },
+        "table": {
+          "sectorCode": "Code du secteur",
+          "sectorLabel": "Secteur",
+          "riskGroup": "Groupe de risque",
+          "atRate": "Taux accident du travail",
+          "createdAt": "Ajouté le",
+          "searchPlaceholder": "Rechercher par secteur ou code…",
+          "emptyTitle": "Aucun secteur CNPS trouvé",
+          "emptyDescription": "Ajoutez un secteur pour le rendre disponible aux calculs CNPS du Cameroun.",
+          "emptySearchTitle": "Aucun secteur CNPS correspondant",
+          "emptySearchDescription": "Modifiez la recherche ou le groupe de risque, ou réinitialisez les filtres.",
+          "actions": "Actions"
+        },
+        "riskGroups": {
+          "A": "A · Risque faible",
+          "B": "B · Risque moyen",
+          "C": "C · Risque élevé"
+        },
+        "rates": {
+          "rate_0175": "1,75 %",
+          "rate_025": "2,5 %",
+          "rate_05": "5 %"
+        },
+        "form": {
+          "createTitle": "Ajouter un secteur CNPS",
+          "editTitle": "Modifier un secteur CNPS",
+          "description": "Définissez le groupe de risque professionnel et le taux accident du travail du secteur.",
+          "sectorCode": "Code du secteur",
+          "codeDescription": "Utilisez un identifiant stable en minuscules, par exemple commerce.",
+          "codeImmutable": "Le code du secteur ne peut plus être modifié après sa création.",
+          "sectorLabel": "Libellé du secteur",
+          "riskGroup": "Groupe de risque",
+          "atRate": "Taux accident du travail",
+          "loading": "Chargement du secteur CNPS…",
+          "validation": {
+            "sectorCode": "Utilisez 2 à 64 lettres minuscules, chiffres ou traits de soulignement, en commençant par une lettre.",
+            "sectorLabel": "Saisissez un libellé de secteur de 160 caractères maximum."
+          }
+        },
+        "detail": {
+          "loading": "Chargement du secteur CNPS…",
+          "notFound": "Secteur CNPS introuvable.",
+          "sections": {
+            "sector": "Détails du secteur"
+          }
+        },
+        "pagination": {
+          "limit": "Secteurs par page",
+          "page": "Page {current}"
+        },
+        "delete": {
+          "title": "Supprimer ce secteur CNPS ?",
+          "description": "{sector} ne sera plus disponible pour les calculs CNPS."
+        },
+        "actions": {
+          "create": "Ajouter un secteur",
+          "edit": "Modifier",
+          "save": "Enregistrer les modifications",
+          "cancel": "Annuler",
+          "delete": "Supprimer",
+          "retry": "Réessayer",
+          "saving": "Enregistrement…",
+          "view": "Voir les détails"
+        },
+        "feedback": {
+          "created": "Secteur CNPS ajouté.",
+          "updated": "Secteur CNPS mis à jour.",
+          "deleted": "Secteur CNPS supprimé."
+        },
+        "errors": {
+          "loadTitle": "Impossible de charger les secteurs CNPS."
+        }
       },
       "ruleSets": {
         "singular": "jeu de règles",
@@ -2470,6 +2376,14 @@
             "description": "Catalogue, catégories et suggestions."
           },
           "integrations": {
+            "providers": { "singular": "Fournisseur d’intégration" },
+            "connections": { "singular": "Connexion d’intégration" },
+            "routes": { "singular": "Route d’intégration" },
+            "plans": { "singular": "Forfait d’intégration" },
+            "subscriptions": { "singular": "Souscription d’intégration" },
+            "health": { "singular": "État de santé d’intégration" },
+            "exchanges": { "singular": "Échange d’intégration" },
+            "inboundEvents": { "singular": "Événement entrant d’intégration" },
             "title": "Intégrations",
             "description": "Routage et abonnements aux intégrations."
           },
@@ -7704,5 +7618,189 @@
     "audit": "Journal d’audit",
     "platformSettings": "Paramètres de la plateforme",
     "accessDenied": "Vous ne disposez pas des droits nécessaires pour accéder à cette page."
+  },
+  "integrations": {
+    "providers": { "singular": "Fournisseur d’intégration" },
+    "connections": { "singular": "Connexion d’intégration" },
+    "routes": { "singular": "Route d’intégration" },
+    "plans": { "singular": "Forfait d’intégration" },
+    "subscriptions": { "singular": "Souscription d’intégration" },
+    "health": { "singular": "État de santé d’intégration" },
+    "exchanges": { "singular": "Échange d’intégration" },
+    "inboundEvents": { "singular": "Événement entrant d’intégration" },
+    "capabilityTypes": {
+      "singular": "Type de capacité",
+      "page": {
+        "eyebrow": "Administration · Intégrations",
+        "title": "Types de capacités",
+        "description": "Catalogue des opérations que les fournisseurs d’intégration peuvent exposer.",
+        "count": "{count} types",
+        "loading": "Chargement des types de capacité…",
+        "loadingDescription": "Récupération du référentiel plateforme."
+      },
+      "list": { "title": "Référentiel des capacités", "count": "{count} résultats" },
+      "actions": {
+        "refresh": "Actualiser",
+        "refreshing": "Actualisation…",
+        "retry": "Réessayer",
+        "view": "Voir les détails"
+      },
+      "detail": {
+        "loading": "Chargement du type de capacité…",
+        "loadingDescription": "Récupération de sa définition.",
+        "notFound": "Type de capacité introuvable.",
+        "sections": { "definition": "Définition" },
+        "fields": { "code": "Code stable", "category": "Catégorie", "description": "Description" }
+      },
+      "table": {
+        "columns": {
+          "code": "Code",
+          "category": "Catégorie",
+          "description": "Description",
+          "actions": "Actions"
+        },
+        "filters": { "category": "Catégorie" },
+        "searchPlaceholder": "Rechercher un code ou une description…",
+        "emptyTitle": "Aucun type de capacité",
+        "emptyDescription": "Aucun élément ne correspond aux filtres actifs."
+      }
+    },
+    "capabilities": {
+      "singular": "Capacité",
+      "page": {
+        "eyebrow": "Administration · Intégrations",
+        "title": "Capacités configurées",
+        "description": "Consultez les modes, les limites de résilience et l’activation des capacités sur les connexions fournisseurs.",
+        "globalBadge": "Catalogue plateforme",
+        "loading": "Chargement des capacités…",
+        "loadingDescription": "Récupération des paramètres de capacité depuis le catalogue plateforme.",
+        "enabledCount": "{count, plural, one {# activée} other {# activées}}"
+      },
+      "actions": {
+        "create": "Ajouter une capacité",
+        "edit": "Modifier",
+        "save": "Enregistrer",
+        "saving": "Enregistrement…",
+        "delete": "Supprimer",
+        "cancel": "Annuler",
+        "retry": "Réessayer",
+        "refresh": "Actualiser",
+        "refreshing": "Actualisation…",
+        "previous": "Précédent",
+        "next": "Suivant"
+      },
+      "table": {
+        "title": "Capacités configurées",
+        "count": "{count, plural, one {# capacité} other {# capacités}}",
+        "pagination": "Pages des capacités",
+        "columns": {
+          "type": "Type de capacité",
+          "provider": "Fournisseur",
+          "connection": "Connexion",
+          "mode": "Mode",
+          "status": "État",
+          "timeout": "Délai",
+          "retries": "Reprises",
+          "verifiedAt": "Dernière vérification",
+          "actions": "Actions"
+        },
+        "globalProvider": "Connexion globale",
+        "notVerified": "Non vérifiée",
+        "emptyTitle": "Aucune capacité configurée",
+        "emptyDescription": "Les capacités configurées pour les connexions fournisseurs apparaîtront ici.",
+        "searchPlaceholder": "Rechercher un type de capacité…"
+      },
+      "modes": {
+        "live": "Production",
+        "sandbox": "Bac à sable",
+        "assisted": "Assisté",
+        "disabled": "Désactivé"
+      },
+      "status": {
+        "enabled": "Activée",
+        "disabled": "Désactivée",
+        "connectionEnabled": "Connexion activée",
+        "connectionDisabled": "Connexion désactivée",
+        "accessConfirmed": "Accès confirmé",
+        "accessUnconfirmed": "Accès non confirmé"
+      },
+      "environments": {
+        "sandbox": "Environnement bac à sable",
+        "production": "Environnement de production"
+      },
+      "units": {
+        "milliseconds": "{value} ms",
+        "seconds": "{value} secondes"
+      },
+      "fields": {
+        "provider": "Fournisseur",
+        "connection": "Connexion",
+        "type": "Type de capacité",
+        "mode": "Mode d’exécution",
+        "enabled": "Disponible pour le routage",
+        "timeout": "Délai (millisecondes)",
+        "retries": "Nombre maximal de reprises",
+        "breakerThreshold": "Seuil du disjoncteur",
+        "breakerCooldown": "Délai de refroidissement"
+      },
+      "form": {
+        "createDescription": "Choisissez la connexion fournisseur et le type de capacité, puis configurez son fonctionnement.",
+        "editDescription": "La connexion et le type sont fixes; seuls les paramètres d’exécution sont modifiables.",
+        "loadingReferences": "Chargement des fournisseurs, connexions et types…",
+        "referencesLoadError": "Impossible de charger les références de capacité.",
+        "loadError": "Impossible de charger cette capacité.",
+        "submitError": "Impossible d’enregistrer cette capacité.",
+        "selectProvider": "Sélectionner un fournisseur",
+        "selectConnection": "Sélectionner une connexion",
+        "selectType": "Sélectionner un type de capacité",
+        "providerRequired": "Sélectionnez un fournisseur.",
+        "connectionRequired": "Sélectionnez une connexion.",
+        "typeRequired": "Sélectionnez un type de capacité.",
+        "invalidMode": "Choisissez un mode d’exécution valide.",
+        "invalidTimeout": "Le délai doit être compris entre 500 et 120000 millisecondes.",
+        "invalidRetries": "Le nombre de reprises doit être un entier de 0 à 10.",
+        "invalidThreshold": "Le seuil doit être un entier positif.",
+        "invalidCooldown": "Le délai doit être un entier positif.",
+        "enabledRequiresMode": "Une capacité activée ne peut pas utiliser le mode désactivé.",
+        "enabledDescription": "Si cette option est activée, le moteur de routage peut sélectionner cette capacité.",
+        "timeoutDescription": "Durée maximale d’une requête fournisseur.",
+        "cooldownDescription": "Délai avant que le disjoncteur ne teste à nouveau le fournisseur.",
+        "sections": {
+          "relationships": "Relations de la capacité",
+          "relationshipsDescription": "Une capacité appartient à une connexion fournisseur et à un type du catalogue.",
+          "runtime": "Exécution",
+          "runtimeDescription": "Choisissez le mode et la disponibilité pour le routage.",
+          "resilience": "Limites de résilience",
+          "resilienceDescription": "Configurez le délai, les reprises et le disjoncteur."
+        }
+      },
+      "detail": {
+        "loading": "Chargement de la capacité…",
+        "loadingDescription": "Récupération de la configuration et des relations.",
+        "notFound": "Capacité introuvable",
+        "globalProvider": "Aucun fournisseur (connexion globale)",
+        "notVerified": "Aucune vérification enregistrée",
+        "sections": {
+          "relationships": "Relations fournisseurs",
+          "configuration": "Configuration d’exécution",
+          "relatedResources": "Ressources associées"
+        },
+        "fields": {
+          "connectionStatus": "Contrôles de connexion",
+          "lastVerified": "Dernière vérification",
+          "id": "Identifiant de capacité",
+          "providerId": "Identifiant du fournisseur",
+          "connectionId": "Identifiant de connexion"
+        },
+        "actions": {
+          "health": "État de santé",
+          "exchanges": "Échanges de la connexion"
+        }
+      },
+      "confirm": {
+        "deleteTitle": "Supprimer cette capacité ?",
+        "deleteDescription": "La capacité « {code} » sera retirée de sa connexion."
+      }
+    }
   }
 }

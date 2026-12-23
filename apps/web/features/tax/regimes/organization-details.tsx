@@ -24,6 +24,7 @@ import { LoadingState } from '@/components/layout/loading-state';
 import { CountryCodeDisplay } from '@/components/tables/factory/country-display';
 import { useCountry } from '@/features/reference/hooks';
 import { useOrganizationTaxRegime } from '@/features/tax/hooks';
+import { TaxAuthorityKindBadge } from '@/features/reference/tax-authorities/kind-badge';
 import { orgPaths } from '@/lib/constants/routes';
 import { useRouter } from '@/i18n/navigation';
 
@@ -41,6 +42,7 @@ export function OrganizationTaxRegimeDetails({
   id: string;
 }) {
   const t = useTranslations('tax.regimes');
+  const tAdmin = useTranslations('admin.tax.regimes');
   const locale = useLocale();
   const router = useRouter();
   const query = useOrganizationTaxRegime(organizationId, id);
@@ -101,6 +103,12 @@ export function OrganizationTaxRegimeDetails({
         <dl className="grid gap-4">
           <DetailField label={t('table.code')} mono value={regime.code} />
           <DetailField label={t('table.label')} value={regime.label} />
+          <DetailField label={tAdmin('form.authorityKind')}>
+            <TaxAuthorityKindBadge
+              kind={regime.authorityKind}
+              label={tAdmin(`form.authorityKindOptions.${regime.authorityKind}`)}
+            />
+          </DetailField>
           <DetailField label={t('table.description')}>
             {regime.description || (
               <span className="text-muted-foreground">{t('values.noDescription')}</span>

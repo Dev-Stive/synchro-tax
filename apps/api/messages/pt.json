@@ -59,6 +59,12 @@
       "title": "Serviço temporariamente indisponível",
       "detail": "O serviço está momentaneamente indisponível (manutenção ou sobrecarga). Tente novamente dentro de instantes."
     },
+    "db": {
+      "unavailable": {
+        "title": "Base de dados inacessível",
+        "detail": "A API não consegue ligar-se ao Supabase. O pedido pode não ter sido guardado. Verifique a ligação à Internet e atualize a página antes de tentar novamente."
+      }
+    },
     "unknown-error": {
       "title": "Erro inesperado",
       "detail": "Ocorreu um erro não identificado. O incidente foi registado. Tente novamente e, se o problema persistir, contacte o suporte indicando a hora do erro."
@@ -213,12 +219,13 @@
           "disclaimerBody": "Pode ignorar este email. Nunca partilhe este código. A GUC nunca lhe pedirá o código por telefone ou email."
         },
         "password-reset-code": {
-          "subject": "Reponha a sua palavra-passe · GUC",
-          "preheader": "O seu código de reposição GUC: {code} — expira em {minutes} minutos",
+          "subject": "O seu código de segurança GUC: {code}",
+          "preheader": "O seu código de verificação é {code}. Expira em {minutes} minutos.",
+          "plainText": "O seu código de verificação GUC é:\n{code}\n\nIntroduza este código para repor a sua palavra-passe. Expira em {minutes} minutos.\n\nSe não pediu a reposição da palavra-passe, ignore este email. A sua palavra-passe não foi alterada.",
           "title": "Reposição da palavra-passe",
           "greeting": "Olá, {firstName},",
           "bodyLine1": "Pediu para repor a palavra-passe da sua conta GUC. Introduza o código abaixo para continuar.",
-          "codeLabel": "O seu código de reposição",
+          "codeLabel": "O seu código de verificação",
           "expiresLabel": "Expira em {minutes} minutos",
           "maxAttemptsLabel": "Máximo de {count} tentativas",
           "orLabel": "ou",

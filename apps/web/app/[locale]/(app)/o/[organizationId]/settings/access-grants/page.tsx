@@ -43,22 +43,30 @@ export default function OrganizationAccessGrantsPage({
         title={t('grants.title')}
         description={t('grants.description')}
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void grants.refetch()}
-            disabled={grants.isFetching}
-            className="h-10 w-full gap-2 rounded-lg sm:w-auto"
-          >
-            <HugeiconsIcon
-              icon={RefreshIcon}
-              className={grants.isFetching ? 'size-4 animate-spin' : 'size-4'}
-              aria-hidden
-            />
-            {grants.isFetching
-              ? tOrganizations('actions.refreshing')
-              : tOrganizations('actions.refresh')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={() => router.push(`/o/${organizationId}/settings/access-grants/new`)}
+            >
+              {t('grants.form.create')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void grants.refetch()}
+              disabled={grants.isFetching}
+              className="h-10 gap-2 rounded-lg"
+            >
+              <HugeiconsIcon
+                icon={RefreshIcon}
+                className={grants.isFetching ? 'size-4 animate-spin' : 'size-4'}
+                aria-hidden
+              />
+              {grants.isFetching
+                ? tOrganizations('actions.refreshing')
+                : tOrganizations('actions.refresh')}
+            </Button>
+          </div>
         }
       />
       {grants.isError ? (

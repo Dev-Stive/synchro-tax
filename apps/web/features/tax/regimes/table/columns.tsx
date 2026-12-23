@@ -11,6 +11,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import {
   Calendar03Icon,
   CheckmarkCircle02Icon,
+  Building03Icon,
   EyeIcon,
   File02Icon,
   Flag02Icon,
@@ -29,6 +30,7 @@ import { DataTableRowActions } from '@/components/tables/data-table-row-actions'
 import type { CustomRowAction } from '@/components/tables/types';
 import { CountryCodeDisplay } from '@/components/tables/factory/country-display';
 import { useCountry } from '@/features/reference/hooks';
+import { TaxAuthorityKindBadge } from '@/features/reference/tax-authorities/kind-badge';
 
 import type { RegimeTableActions } from './types';
 
@@ -72,6 +74,25 @@ export function useRegimeColumns(
       enableSorting: false,
       size: 260,
       meta: { skeletonKind: 'text' },
+    },
+    {
+      accessorKey: 'authorityKind',
+      header: ({ column }) => (
+        <DataTableColumnHeader
+          column={column}
+          title={t('form.authorityKind')}
+          icon={Building03Icon}
+        />
+      ),
+      cell: ({ row }) => (
+        <TaxAuthorityKindBadge
+          kind={row.original.authorityKind}
+          label={t(`form.authorityKindOptions.${row.original.authorityKind}`)}
+        />
+      ),
+      enableSorting: false,
+      size: 190,
+      meta: { skeletonKind: 'badge' },
     },
     {
       accessorKey: 'countryCode',

@@ -68,6 +68,11 @@ const quickLinks = [
     href: adminPaths.integrationInboundEvents,
   },
   { label: { en: 'Plans', fr: 'Forfaits' }, href: adminPaths.integrationPlans },
+  { label: { en: 'Routes', fr: 'Routes' }, href: adminPaths.integrationRoutes },
+  {
+    label: { en: 'Subscriptions', fr: 'Souscriptions' },
+    href: adminPaths.integrationSubscriptions,
+  },
 ] as const;
 
 export default async function AdminIntegrationsGuidePage({

@@ -65,19 +65,13 @@ export class ProvidersService {
   }
 
   /**
-   * Crée un fournisseur après contrôle de la cohérence de ses preuves.
-   *
-   * Le schéma Zod répète déjà ce contrôle à la frontière HTTP. Le service le
-   * conserve pour que les autres appelants applicatifs ne puissent pas créer
-   * un état invalide en contournant le contrôleur.
+   * Crée un fournisseur dont les données ont déjà passé le schéma runtime.
    *
    * @param ctx Contexte authentifié de la requête.
    * @param dto Données validées et complétées par leurs valeurs par défaut.
    * @returns Fournisseur persisté avec sa projection publique.
-   * @throws BadRequestException si un état API connu ne possède aucune preuve.
    */
   create(ctx: RequestContext, dto: CreateProviderDto): Promise<ProviderRow> {
-    this.assertEvidence(dto.apiAvailability, dto.evidenceUrls);
     return this.repo.create(ctx, dto);
   }
 

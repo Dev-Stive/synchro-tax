@@ -2,8 +2,8 @@
  * Rôle : Page d'inscription **org-scoped** (`/register/<slug>`). Charge
  * l'organisation via `GET /v1/organizations/marketplace/:slug/lookup`,
  * puis rend `<AuthSplitLayout variant="register" organization={org}
- * backHref="/login">` contenant `<RegisterFlow organization={org} />`
- * + `<OAuthFlow organization={org} />`.
+ * backHref="/login">` contenant `<RegisterFlow organization={org} />`,
+ * qui place OAuth après le titre et la description du formulaire.
  *
  * **Sources d'erreurs/notice** — mêmes que `/register` :
  *   - `?oauth_error=<code>` — code d'erreur OAuth.
@@ -51,7 +51,7 @@
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
  *   - `@/components/common/organization-not-found` (`OrganizationNotFound`)
- *   - `@/features/auth/flows/{register-flow,oauth-flow}`
+ *   - `@/features/auth/flows/register-flow`
  *   - `@workspace/contracts` (`PublicOrganizationLookup`)
  *
  * Migrations d'origine :
@@ -64,7 +64,6 @@ import type { Metadata } from 'next';
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { OrganizationNotFound } from '@/components/common/organization-not-found';
 import { RegisterFlow } from '@/features/auth/flows/register-flow';
-import { OAuthFlow } from '@/features/auth/flows/oauth-flow';
 import { getAuthOrganizationLookup } from '@/lib/auth/organization-lookup';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
@@ -139,14 +138,11 @@ export default async function OrgRegisterPage({ params, searchParams }: PageProp
       backendUnavailable={unavailable}
       backHref="/login"
     >
-      <div className="space-y-8">
-        <RegisterFlow organization={organization ?? undefined} organizationSlug={slug} />
-        <OAuthFlow
-          organization={organization ?? undefined}
-          organizationSlug={slug}
-          oauthError={oauth_error ?? null}
-        />
-      </div>
+      <RegisterFlow
+        organization={organization ?? undefined}
+        organizationSlug={slug}
+        oauthError={oauth_error ?? null}
+      />
     </AuthSplitLayout>
   );
 }

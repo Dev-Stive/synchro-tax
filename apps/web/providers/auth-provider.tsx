@@ -67,7 +67,8 @@
  *   - `features/auth/hooks/use-mfa-challenge.ts` — `setSession()` après succès
  *   - `features/auth/hooks/use-refresh.ts` — optionnel (le refresh
  *     prolonge le TTL, le contenu user/orgs ne change pas)
- *   - `features/auth/hooks/use-logout.ts` — `clearSession()` après succès
+ *   - `features/auth/flows/logout-redirect.tsx` — `clearSession()` après
+ *     l'arrivée sur l'écran de déconnexion
  *   - `features/organizations/flows/create-organization-flow.tsx` —
  *     met à jour immédiatement l'organisation active après sa création
  *   - Tout Client Component qui affiche le nom de l'utilisateur ou
@@ -119,12 +120,12 @@ export interface AuthContextValue {
    */
   setSession: (session: Session | null) => void;
   /**
-   * Réinitialise la session à `null` — appelé par `useLogout` après
-   * le succès du BFF.
+   * Réinitialise la session à `null` — appelé par l'écran `/logout` après
+   * que la navigation ait quitté le layout authentifié.
    *
-   * ⚠️ **Suivi de `router.push('/login')` + `router.refresh()`** —
-   *    sans navigation, la page courante reste affichée avec un
-   *    `useAuth().user` null → composants null-safe requis.
+   * ⚠️ **Nettoyage après navigation** — ne pas appeler avant d'avoir rejoint
+   *    `/logout`, sinon le layout courant peut afficher ses loaders pendant
+   *    que les données de session sont retirées.
    */
   clearSession: () => void;
 }
@@ -280,23 +281,9 @@ export function AuthProvider({ children, initialSession }: AuthProviderProps): R
  *   }
  *   ```
  *
- * @example Logout optimiste (dans un hook)
- *   ```tsx
- *   'use client';
- *   export function useLogout() {
- *     const { clearSession } = useAuth();
- *     const queryClient = useQueryClient();
- *     const router = useRouter();
- *     return useMutation({
- *       mutationFn: () => authApi.logout(),
- *       onSettled: () => {
- *         queryClient.clear();
- *         clearSession();
- *         router.push('/login');
- *       },
- *     });
- *   }
- *   ```
+ * @example Déconnexion
+ *   Le flow `LogoutRedirect` appelle `clearSession()` après avoir rejoint
+ *   `/logout`, afin de préserver l'affichage du layout pendant la navigation.
  */
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);

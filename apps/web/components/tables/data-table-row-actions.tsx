@@ -27,6 +27,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@workspace/ui/components/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@workspace/ui/components/tooltip';
 import { cn } from '@workspace/ui/lib/utils';
 import type { DataTableRowActionsProps, CustomRowAction } from './types';
 
@@ -97,22 +103,23 @@ function renderAction<TData>(action: CustomRowAction<TData>, row: TData): ReactN
 export function DataTableRowActions<TData>({ row, actions }: DataTableRowActionsProps<TData>) {
   const t = useTranslations('tables');
   const { onEdit, canEdit, onDelete, canDelete, onDuplicate, customActions = [] } = actions ?? {};
-  const mainActions: CustomRowAction<TData>[] = [...customActions];
+  const mainActions: CustomRowAction<TData>[] = [];
 
   if (onEdit && (canEdit?.(row) ?? true)) {
-    mainActions.unshift({
+    mainActions.push({
       label: t('edit'),
       icon: <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden />,
       onClick: onEdit,
     });
   }
   if (onDuplicate) {
-    mainActions.splice(onEdit ? 1 : 0, 0, {
+    mainActions.push({
       label: t('duplicate'),
       icon: <HugeiconsIcon icon={Copy01Icon} className="size-4" aria-hidden />,
       onClick: onDuplicate,
     });
   }
+  mainActions.push(...customActions);
 
   const deleteAction: CustomRowAction<TData> | undefined =
     onDelete && (canDelete?.(row) ?? true)
@@ -123,6 +130,12 @@ export function DataTableRowActions<TData>({ row, actions }: DataTableRowActions
           onClick: onDelete,
         }
       : undefined;
+  const allActions = deleteAction ? [...mainActions, deleteAction] : mainActions;
+  const inlineActions = allActions
+    .slice(0, 3)
+    .filter((action) => action.icon && !action.submenu?.length);
+  const inlineActionSet = new Set(inlineActions);
+  const overflowActions = allActions.filter((action) => !inlineActionSet.has(action));
   const trigger = (
     <Button
       type="button"
@@ -137,21 +150,44 @@ export function DataTableRowActions<TData>({ row, actions }: DataTableRowActions
   );
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent align="end" className="w-64 min-w-64 p-1">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t('rowActions')}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {mainActions.map((action) => renderAction(action, row))}
-          {deleteAction && (
-            <>
+    <div className="flex items-center justify-end gap-1">
+      {inlineActions.map((action) => (
+        <TooltipProvider key={action.label}>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={cn('size-8', action.className)}
+                  aria-label={action.label}
+                  disabled={action.disabled}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    action.onClick?.(row);
+                  }}
+                >
+                  {action.icon}
+                </Button>
+              }
+            />
+            <TooltipContent>{action.label}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ))}
+      {overflowActions.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={trigger} />
+          <DropdownMenuContent align="end" className="w-64 min-w-64 p-1">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t('rowActions')}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {renderAction(deleteAction, row)}
-            </>
-          )}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+              {overflowActions.map((action) => renderAction(action, row))}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
   );
 }

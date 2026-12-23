@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { EyeIcon, File02Icon, Flag02Icon } from '@hugeicons/core-free-icons';
+import { Building03Icon, EyeIcon, File02Icon, Flag02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -26,6 +26,7 @@ import { DataTableRowActions } from '@/components/tables/data-table-row-actions'
 import type { CursorState, CustomRowAction } from '@/components/tables/types';
 import { CountryCodeDisplay } from '@/components/tables/factory/country-display';
 import { useCountry } from '@/features/reference/hooks';
+import { TaxAuthorityKindBadge } from '@/features/reference/tax-authorities/kind-badge';
 import { useDebounce } from '@/hooks/use-debounce';
 import { orgPaths } from '@/lib/constants/routes';
 import { useRouter } from '@/i18n/navigation';
@@ -60,6 +61,7 @@ export function OrganizationRegimesTable({
   onQueryChange: (query: RegimesControllerListQuery) => void;
 }) {
   const t = useTranslations('tax.regimes');
+  const tAdmin = useTranslations('admin.tax.regimes');
   const locale = useLocale();
   const router = useRouter();
   const [searchValue, setSearchValue] = useState(query.q ?? '');
@@ -144,6 +146,25 @@ export function OrganizationRegimesTable({
         meta: { skeletonKind: 'text' },
       },
       {
+        accessorKey: 'authorityKind',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={tAdmin('form.authorityKind')}
+            icon={Building03Icon}
+          />
+        ),
+        cell: ({ row }) => (
+          <TaxAuthorityKindBadge
+            kind={row.original.authorityKind}
+            label={tAdmin(`form.authorityKindOptions.${row.original.authorityKind}`)}
+          />
+        ),
+        enableSorting: false,
+        size: 190,
+        meta: { skeletonKind: 'badge' },
+      },
+      {
         accessorKey: 'countryCode',
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('table.country')} icon={Flag02Icon} />
@@ -204,7 +225,7 @@ export function OrganizationRegimesTable({
         meta: { skeletonKind: 'actions' },
       },
     ],
-    [locale, organizationId, router, t],
+    [locale, organizationId, router, t, tAdmin],
   );
 
   const pageSize = query.limit ?? 50;

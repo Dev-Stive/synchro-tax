@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @module organizations/hooks/use-memberships
+ * @module organizations/hooks/use-organization-memberships
  * @description Hooks TanStack Query des adhésions organisationnelles.
  *
  * Couvre la liste, le détail, le changement de statut et la révocation.
@@ -26,10 +26,7 @@ import type {
 
 import * as organizationsApi from '@/features/organizations/api';
 import { organizationsKeys } from '@/lib/state/query-keys';
-import type {
-  OrganizationMutationCallbacks,
-  OrganizationQueryOptions,
-} from './use-organizations.js';
+import type { OrganizationMutationCallbacks, OrganizationQueryOptions } from './use-organizations';
 
 /** Charge une page d'adhésions org-scoped. */
 export function useOrganizationMemberships(

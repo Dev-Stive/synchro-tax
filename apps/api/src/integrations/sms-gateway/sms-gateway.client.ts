@@ -52,7 +52,7 @@
  *    `status()` (Twilio) ou chercher l'événement de delivery (AT).
  *
  * Dépend de :
- *   - `../integration-adapter.js` (types du contrat)
+ *   - `../adapter.js` (types du contrat)
  *   - `./sms-gateway.mapper.js` (toAfricasTalkingForm,
  *     toTwilioForm, type GucSmsPayload)
  *   - `@nestjs/common` (`Injectable`, `Logger`)
@@ -77,10 +77,9 @@ import {
   IntegrationTimeoutError,
   type CollectInput,
   type IntegrationAdapter,
-  type IntegrationCapability,
   type IntegrationResult,
   type StatusInput,
-} from '../integration-adapter.js';
+} from '../adapter.js';
 import {
   toAfricasTalkingForm,
   toTwilioForm,
@@ -279,10 +278,6 @@ export class AfricasTalkingAdapter implements IntegrationAdapter {
   ) {}
 
   readonly providerCode = 'africas_talking';
-
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'messaging.sms.send', mode: 'live' },
-  ];
 
   /**
    * Envoie un SMS via `POST /version1/messaging`.
@@ -538,10 +533,6 @@ export class TwilioAdapter implements IntegrationAdapter {
   ) {}
 
   readonly providerCode = 'twilio';
-
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'messaging.sms.send', mode: 'live' },
-  ];
 
   /**
    * Envoie un SMS via `POST /2010-04-01/Accounts/{Sid}/Messages.json`.
@@ -897,10 +888,6 @@ export class OrangeSmsAdapter implements IntegrationAdapter {
   private readonly logger = new Logger(OrangeSmsAdapter.name);
 
   readonly providerCode = 'orange_sms';
-
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'messaging.sms.send', mode: 'live' },
-  ];
 
   async collect(_input: CollectInput): Promise<IntegrationResult> {
     return {

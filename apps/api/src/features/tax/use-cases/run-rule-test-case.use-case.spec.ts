@@ -34,6 +34,7 @@ const testCase = {
   name: 'calcul standard',
   inputs: { base: '1000.00' },
   expected: { amount: '20' },
+  isErrorTest: false,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
 };
 const rule = {
@@ -41,11 +42,14 @@ const rule = {
   ruleSetId: testCase.ruleSetId,
   formula: { type: 'rate_on_base', base: 'base', rate_percent: '2' },
 };
-const ruleSet = { id: testCase.ruleSetId, version: 3 };
+const ruleSet = { id: testCase.ruleSetId, version: 3, countryCode: 'CM' };
 
 describe('RunRuleTestCaseUseCase', () => {
   const testCases = { findById: vi.fn() };
-  const rules = { findById: vi.fn() };
+  const rules = {
+    findById: vi.fn(),
+    getTaxEngineCalculatorContext: vi.fn().mockResolvedValue(undefined),
+  };
   const ruleSets = { findById: vi.fn() };
   const taxEngine = { runTestCases: vi.fn() };
   const useCase = new RunRuleTestCaseUseCase(
@@ -59,6 +63,7 @@ describe('RunRuleTestCaseUseCase', () => {
     vi.resetAllMocks();
     testCases.findById.mockResolvedValue(testCase);
     rules.findById.mockResolvedValue(rule);
+    rules.getTaxEngineCalculatorContext.mockResolvedValue(undefined);
     ruleSets.findById.mockResolvedValue(ruleSet);
     taxEngine.runTestCases.mockResolvedValue({
       ruleVersion: 3,
@@ -67,9 +72,12 @@ describe('RunRuleTestCaseUseCase', () => {
       results: [
         {
           name: testCase.name,
+          isErrorTest: false,
           passed: false,
           expectedAmount: '20.00',
           actualAmount: '19.99',
+          expectedError: null,
+          actualError: null,
           actualOutputs: { total_amount: '19.99' },
           explanation: [{ step: 'percentage', result: '19.99' }],
         },
@@ -84,9 +92,12 @@ describe('RunRuleTestCaseUseCase', () => {
       ruleSetId: ruleSet.id,
       ruleVersion: ruleSet.version,
       name: testCase.name,
+      isErrorTest: false,
       passed: false,
       expectedAmount: '20.00',
       actualAmount: '19.99',
+      expectedError: null,
+      actualError: null,
       actualOutputs: { total_amount: '19.99' },
       explanation: [{ step: 'percentage', result: '19.99' }],
     });
@@ -98,6 +109,7 @@ describe('RunRuleTestCaseUseCase', () => {
           {
             name: testCase.name,
             inputs: testCase.inputs,
+            isErrorTest: false,
             expected: {
               ...testCase.expected,
               amount: '20.00',
@@ -128,6 +140,7 @@ describe('RunRuleTestCaseUseCase', () => {
           {
             name: testCase.name,
             inputs: testCase.inputs,
+            isErrorTest: false,
             expected: {
               ...expected,
               amount: '81000.00',
@@ -136,6 +149,18 @@ describe('RunRuleTestCaseUseCase', () => {
           },
         ],
       },
+      ctx.correlationId,
+    );
+  });
+
+  it('passes a calculator context to the engine when the rule has one', async () => {
+    const calculator = { type: 'corporate_income_tax', rate_percent: '27.5' };
+    rules.getTaxEngineCalculatorContext.mockResolvedValue(calculator);
+
+    await useCase.execute(ctx, testCase.id);
+
+    expect(taxEngine.runTestCases).toHaveBeenCalledWith(
+      expect.objectContaining({ calculator }),
       ctx.correlationId,
     );
   });

@@ -402,8 +402,10 @@ export class VerificationChallengesRepository extends SqlRepository {
   }
 
   /**
-   * Remplace le challenge actif et insère sa demande de livraison chiffrée
-   * dans la même instruction SQL.
+   * Insère le challenge et sa demande de livraison chiffrée dans la même
+   * instruction SQL. Les challenges actifs ordinaires sont remplacés, mais
+   * les challenges `password_reset` restent valides jusqu'à leur expiration
+   * pour que les codes de courriels retardés puissent encore être utilisés.
    *
    * La chaîne de CTE garantit qu'une ligne d'outbox ne peut exister sans son
    * challenge. L'empreinte du code sert à la vérification ultérieure ; le code
@@ -428,6 +430,7 @@ export class VerificationChallengesRepository extends SqlRepository {
           WHERE user_id = $1
             AND purpose = $4::challenge_purpose
             AND consumed_at IS NULL
+            AND purpose <> 'password_reset'
           RETURNING id
        ),
        cleared AS (
@@ -526,6 +529,34 @@ export class VerificationChallengesRepository extends SqlRepository {
       [id],
     );
     return count > 0;
+  }
+
+  /**
+   * Consumes every still-active challenge for one user and purpose.
+   *
+   * Used after successful password-reset verification so all recently
+   * issued codes remain usable until one is accepted, then become invalid.
+   *
+   * @param ctx Tenant context for the user.
+   * @param userId Challenge owner.
+   * @param purpose Challenge purpose to consume.
+   * @returns Number of challenges consumed by this call.
+   */
+  async markAllActiveConsumedForPurpose(
+    ctx: TenantContext,
+    userId: string,
+    purpose: ChallengePurpose,
+  ): Promise<number> {
+    return this.execute(
+      ctx,
+      `UPDATE verification_challenges
+          SET consumed_at = now()
+        WHERE user_id = $1
+          AND purpose = $2::challenge_purpose
+          AND consumed_at IS NULL
+          AND expires_at > now()`,
+      [userId, purpose],
+    );
   }
 
   /**

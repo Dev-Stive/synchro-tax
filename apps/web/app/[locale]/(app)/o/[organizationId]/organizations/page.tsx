@@ -8,6 +8,9 @@ export default async function OrganizationsPage({
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
+  //if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
+  //return <DemoTeamAccessPage organizationId={organizationId} />;
+  // }
 
   const organizationsPath = `/o/${organizationId}/organizations`;
   const t = await getTranslations('navigation.sidebar');

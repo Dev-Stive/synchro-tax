@@ -17,6 +17,8 @@
  *
  * Migrations d'origine : 0004_accounting
  */
+import { DemoAccountingEntriesPage } from '@/components/accounting/demo-entries';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function ListPage({
   params,
@@ -31,6 +33,17 @@ export default async function ListPage({
   }>;
 }) {
   const [{ organizationId }, query] = await Promise.all([params, searchParams]);
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
+    return (
+      <DemoAccountingEntriesPage
+        organizationId={organizationId}
+        search={firstValue(query.search)}
+        kind={firstValue(query.kind) || 'all'}
+        document={firstValue(query.document) || 'all'}
+        status={firstValue(query.status) || 'all'}
+      />
+    );
+  }
 
   return (
     <main className="mx-auto max-w-6xl p-8">

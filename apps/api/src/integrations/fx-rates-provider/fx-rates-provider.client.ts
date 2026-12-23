@@ -44,7 +44,7 @@
  *    rejet est immédiat.
  *
  * Dépend de :
- *   - `../../integrations/integration-adapter.js` (types)
+ *   - `../../integrations/adapter.js` (types)
  *   - `./fx-rates-provider.mapper.js` (mapEcbXml, mapOpenExchangeJson,
  *     normalizeHttpStatus, extractIntegrationError)
  *   - `@nestjs/common` (Injectable, Logger)
@@ -69,10 +69,9 @@ import {
   IntegrationTimeoutError,
   type CollectInput,
   type IntegrationAdapter,
-  type IntegrationCapability,
   type IntegrationResult,
   type StatusInput,
-} from '../integration-adapter.js';
+} from '../adapter.js';
 import {
   extractIntegrationError,
   mapEcbXml,
@@ -203,10 +202,6 @@ export class EcbAdapter implements IntegrationAdapter {
 
   readonly providerCode = 'ecb';
 
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'fx.rates.fetch', mode: 'live' },
-  ];
-
   /**
    * Fetch + parse les taux ECB. Retourne `providerReference` =
    * JSON(FetchedRate[]), consommé par `SyncExchangeRatesUseCase`.
@@ -324,10 +319,6 @@ export class OpenExchangeAdapter implements IntegrationAdapter {
   ) {}
 
   readonly providerCode = 'openexchange';
-
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'fx.rates.fetch', mode: 'live' },
-  ];
 
   async collect(input: CollectInput): Promise<IntegrationResult> {
     const secretReference = input.context.connection.secretReference;
@@ -461,10 +452,6 @@ export class OpenExchangeAdapter implements IntegrationAdapter {
 @Injectable()
 export class BeacAdapter implements IntegrationAdapter {
   readonly providerCode = 'beac';
-
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'fx.rates.fetch', mode: 'live' },
-  ];
 
   async collect(_input: CollectInput): Promise<IntegrationResult> {
     return {

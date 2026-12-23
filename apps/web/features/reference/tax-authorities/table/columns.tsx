@@ -100,13 +100,11 @@ import {
   Calendar03Icon,
   CodeIcon,
   Flag02Icon,
-  Globe02Icon,
   InformationCircleIcon,
   PencilEdit01Icon,
-  Shield01Icon,
   Store01Icon,
 } from '@hugeicons/core-free-icons';
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
+import { HugeiconsIcon } from '@hugeicons/react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useLocale, useTranslations } from 'next-intl';
 import { z } from 'zod';
@@ -124,9 +122,11 @@ import {
   getTextInitials,
   ReferenceLink,
 } from '@/components/tables/factory';
-import { Badge } from '@workspace/ui/components/badge';
-
 import { useEnabledCountries } from '@/features/reference/hooks';
+import {
+  TAX_AUTHORITY_KIND_PRESENTATION,
+  TaxAuthorityKindBadge,
+} from '@/features/reference/tax-authorities/kind-badge';
 import { getLocalizedCountryName } from '@/lib/utils/country';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
 
@@ -148,26 +148,6 @@ import { CountryCodeDisplay } from '@/components/tables/factory/country-display'
  *
  * Les icônes sont définies localement pour chaque valeur de `kind`.
  */
-const KIND_ICONS: Record<TaxAuthorityKind, IconSvgElement> = {
-  tax: CalculatorIcon,
-  customs: Globe02Icon,
-  social_security: Shield01Icon,
-  treasury: Store01Icon,
-  other: InformationCircleIcon,
-};
-
-/**
- * Variant `Badge` par `kind` — différencie visuellement les 5 types
- * sans multiplier les classes Tailwind custom.
- */
-const KIND_VARIANTS: Record<TaxAuthorityKind, 'default' | 'secondary' | 'outline'> = {
-  tax: 'default',
-  customs: 'secondary',
-  social_security: 'secondary',
-  treasury: 'secondary',
-  other: 'outline',
-};
-
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT HOOK
 // ════════════════════════════════════════════════════════════════════════════
@@ -437,9 +417,9 @@ export function useTaxAuthorityColumns(
           accessorKey: 'kind',
           title: t('table.kind'),
           icon: CalculatorIcon,
-          getColor: (kind) => KIND_VARIANTS[kind],
+          getColor: (kind) => TAX_AUTHORITY_KIND_PRESENTATION[kind].variant,
           getLabel: (kind) => t(`kinds.${kind}`),
-          getIcon: (kind) => KIND_ICONS[kind],
+          getIcon: (kind) => TAX_AUTHORITY_KIND_PRESENTATION[kind].icon,
           enableSorting: true,
           size: 170,
         }),
@@ -553,14 +533,5 @@ export function useTaxAuthorityColumns(
  * divergence visuelle.
  */
 function KindBadge({ kind, label }: { kind: TaxAuthorityKind; label: string }) {
-  const icon = KIND_ICONS[kind];
-  const variant = KIND_VARIANTS[kind];
-  return (
-    <Badge variant={variant}>
-      <span className="inline-flex items-center gap-1">
-        <HugeiconsIcon icon={icon} className="size-3 shrink-0" aria-hidden />
-        <span className="truncate">{label}</span>
-      </span>
-    </Badge>
-  );
+  return <TaxAuthorityKindBadge kind={kind} label={label} />;
 }

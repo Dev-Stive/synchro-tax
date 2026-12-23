@@ -15,6 +15,8 @@ import { BankIcon } from '@hugeicons/core-free-icons';
 import { useTranslations } from 'next-intl';
 
 import { DataTable } from '@/components/tables/data-table';
+import { isTaxCalculatorCode } from '@/features/tax/calculators/presentation';
+import { isTaxRuleSetStatus } from '@/features/tax/rules/presentation';
 
 import { useTaxRuleColumns } from './columns';
 import type { TaxRulesTableProps } from './types';
@@ -50,23 +52,37 @@ export function TaxRulesTable({
   const columns = useTaxRuleColumns(ruleSetsById, obligationTypesById, countries, actions);
   const externalFilters = useMemo(
     () => ({
-      ruleSetId: query.ruleSetId ? [query.ruleSetId] : [],
+      countryCode: query.countryCode ? [query.countryCode] : [],
       obligationTypeId: query.obligationTypeId ? [query.obligationTypeId] : [],
+      calculatorCode: query.calculatorCode ? [query.calculatorCode] : [],
+      ruleSetStatus: query.ruleSetStatus ? [query.ruleSetStatus] : [],
     }),
-    [query.obligationTypeId, query.ruleSetId],
+    [query.calculatorCode, query.countryCode, query.obligationTypeId, query.ruleSetStatus],
   );
   const pageSize = query.limit ?? 25;
   const pageSizeOptions = PAGE_LIMIT_OPTIONS.includes(pageSize)
     ? PAGE_LIMIT_OPTIONS
     : [...PAGE_LIMIT_OPTIONS, pageSize].sort((left, right) => left - right);
-  const hasFilters = Boolean(query.q || query.ruleSetId || query.obligationTypeId);
+  const hasFilters = Boolean(
+    query.q ||
+    query.ruleSetId ||
+    query.obligationTypeId ||
+    query.countryCode ||
+    query.calculatorCode ||
+    query.ruleSetStatus,
+  );
 
   const handleFiltersChange = (filters: Record<string, string[]>) => {
+    const calculatorCode = filters.calculatorCode?.[0];
+    const ruleSetStatus = filters.ruleSetStatus?.[0];
     onQueryChange({
       ...query,
       cursor: undefined,
-      ruleSetId: filters.ruleSetId?.[0],
+      countryCode: filters.countryCode?.[0],
       obligationTypeId: filters.obligationTypeId?.[0],
+      calculatorCode:
+        calculatorCode && isTaxCalculatorCode(calculatorCode) ? calculatorCode : undefined,
+      ruleSetStatus: ruleSetStatus && isTaxRuleSetStatus(ruleSetStatus) ? ruleSetStatus : undefined,
     });
   };
 
@@ -78,6 +94,9 @@ export function TaxRulesTable({
       q: undefined,
       ruleSetId: undefined,
       obligationTypeId: undefined,
+      countryCode: undefined,
+      calculatorCode: undefined,
+      ruleSetStatus: undefined,
     });
   };
 
@@ -85,6 +104,7 @@ export function TaxRulesTable({
     <DataTable
       data={data}
       columns={columns}
+      tableContainerClassName="rounded-sm"
       emptyTitle={hasFilters ? t('table.emptySearchTitle') : t('table.emptyTitle')}
       emptyDescription={
         hasFilters ? t('table.emptySearchDescription') : t('table.emptyDescription')

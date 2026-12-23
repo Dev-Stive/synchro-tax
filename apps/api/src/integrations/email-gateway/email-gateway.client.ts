@@ -92,7 +92,7 @@
  *    (voir `integration_health`).
  *
  * Dépend de :
- *   - `../../integrations/integration-adapter.js` (types)
+ *   - `../../integrations/adapter.js` (types)
  *   - `./email-gateway.mapper.js` (toSendGridBody, toMailgunBody,
  *     serializeMailgunBody, parseMailgunSendResponse,
  *     normalizeHttpStatus, extractIntegrationError, EmailPayload,
@@ -127,10 +127,9 @@ import {
   IntegrationTimeoutError,
   type CollectInput,
   type IntegrationAdapter,
-  type IntegrationCapability,
   type IntegrationResult,
   type StatusInput,
-} from '../integration-adapter.js';
+} from '../adapter.js';
 import {
   extractIntegrationError,
   normalizeHttpStatus,
@@ -637,10 +636,6 @@ export class SendGridAdapter implements IntegrationAdapter {
 
   readonly providerCode = 'sendgrid';
 
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'messaging.email.send', mode: 'live' },
-  ];
-
   /**
    * Envoie un email via `POST /v3/mail/send`.
    *
@@ -857,10 +852,6 @@ export class ResendAdapter implements IntegrationAdapter {
 
   readonly providerCode = 'resend';
 
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'messaging.email.send', mode: 'live' },
-  ];
-
   async collect(_input: CollectInput): Promise<IntegrationResult> {
     return {
       status: 'rejected',
@@ -943,10 +934,6 @@ export class MailgunAdapter implements IntegrationAdapter {
   ) {}
 
   readonly providerCode = 'mailgun';
-
-  readonly capabilities: readonly IntegrationCapability[] = [
-    { code: 'messaging.email.send', mode: 'live' },
-  ];
 
   /**
    * Envoie un email via `POST /v3/{domain}/messages`.

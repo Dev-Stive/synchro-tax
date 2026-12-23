@@ -34,6 +34,7 @@ import type { ResourceDetailsProps } from '@/components/layout/resource-overlay'
 import { CountryCodeDisplay } from '@/components/tables/factory/country-display';
 import { ReferenceLink } from '@/components/tables/factory';
 import { useCountry } from '@/features/reference/hooks';
+import { TaxAuthorityKindBadge } from '@/features/reference/tax-authorities/kind-badge';
 import { useTaxRegime, useUpdateTaxRegime } from '@/features/tax/hooks';
 import type { Locale } from '@/i18n/routing';
 import { resourceOverlayPath } from '@/lib/constants/routes';
@@ -132,6 +133,12 @@ export function TaxRegimeDetails({ id, onEdit }: ResourceDetailsProps) {
         <dl className="grid gap-4">
           <DetailField label={t('table.code')} mono value={regime.code} />
           <DetailField label={t('table.label')} value={regime.label} />
+          <DetailField label={t('form.authorityKind')}>
+            <TaxAuthorityKindBadge
+              kind={regime.authorityKind}
+              label={t(`form.authorityKindOptions.${regime.authorityKind}`)}
+            />
+          </DetailField>
           <DetailField label={t('table.status')}>
             <BooleanBadge
               enabled={regime.isActive}

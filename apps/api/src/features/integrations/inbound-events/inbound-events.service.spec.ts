@@ -49,6 +49,7 @@ function createService() {
     findForConnection: vi.fn(),
     list: vi.fn(),
     listForConnection: vi.fn(),
+    connectionExists: vi.fn(),
   };
   const repository = { ...mocks } as unknown as InboundEventsRepository;
 
@@ -94,5 +95,17 @@ describe('InboundEventsService', () => {
       event.connectionId,
       event.id,
     );
+  });
+
+  /** Refuse les listes imbriquées si la connexion parent n’existe pas. */
+  it('renvoie 404 avant toute liste si la connexion est absente', async () => {
+    const { service, mocks } = createService();
+    const query = ListInboundEventsQuerySchema.parse({});
+    mocks.connectionExists.mockResolvedValue(false);
+
+    await expect(
+      service.listForConnection(context, event.connectionId, query),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(mocks.listForConnection).not.toHaveBeenCalled();
   });
 });

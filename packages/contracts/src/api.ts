@@ -2919,6 +2919,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/webhooks/payments/{providerCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recevoir un webhook de paiement
+         * @description Normalise l’événement selon le fournisseur, vérifie sa signature et interroge le statut distant avant toute transition de souscription.
+         */
+        post: operations["PaymentGatewayWebhookController_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integrations/capability-types": {
         parameters: {
             query?: never;
@@ -3497,26 +3517,6 @@ export interface paths {
          * @description Crée une charge au tarif figé côté serveur; la souscription reste pending jusqu’à la vérification d’un webhook signé et du statut distant.
          */
         post: operations["SubscriptionsController_startCheckout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/webhooks/payments/notchpay": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Recevoir un événement de paiement NotchPay
-         * @description Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
-         */
-        post: operations["NotchPaySubscriptionsWebhookController_handle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5710,13 +5710,13 @@ export interface paths {
          * Lister les règles fiscales
          * @description Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
          */
-        get: operations["PlatformRulesController_list"];
+        get: operations["RulesController_list"];
         put?: never;
         /**
          * Créer une règle fiscale
          * @description Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
          */
-        post: operations["PlatformRulesController_create"];
+        post: operations["RulesController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5731,21 +5731,21 @@ export interface paths {
             cookie?: never;
         };
         /** Consulter une règle fiscale */
-        get: operations["PlatformRulesController_findById"];
+        get: operations["RulesController_findById"];
         put?: never;
         post?: never;
         /**
          * Supprimer une règle de brouillon
          * @description La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
          */
-        delete: operations["PlatformRulesController_delete"];
+        delete: operations["RulesController_delete"];
         options?: never;
         head?: never;
         /**
          * Modifier une règle en brouillon
          * @description Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
          */
-        patch: operations["PlatformRulesController_update"];
+        patch: operations["RulesController_update"];
         trace?: never;
     };
     "/v1/platform/tax/rule-test-cases": {
@@ -6040,6 +6040,51 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/cnps-sector-risk-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister les secteurs et groupes de risque CNPS
+         * @description Retourne les secteurs CNPS du Cameroun uniquement lorsque le scope fiscal actif est CM.
+         */
+        get: operations["PlatformCnpsSectorRiskGroupsController_list"];
+        put?: never;
+        /**
+         * Créer un secteur CNPS
+         * @description Ajoute un secteur au Cameroun actif. Le code secteur est stable après création.
+         */
+        post: operations["PlatformCnpsSectorRiskGroupsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/tax/cnps-sector-risk-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprimer un secteur CNPS */
+        delete: operations["PlatformCnpsSectorRiskGroupsController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un secteur CNPS
+         * @description Met à jour le libellé, le groupe de risque et/ou le taux AT dans le scope CM actif.
+         */
+        patch: operations["PlatformCnpsSectorRiskGroupsController_update"];
         trace?: never;
     };
     "/v1/organizations/{organizationId}/declaration-cases": {
@@ -13325,6 +13370,24 @@ export interface components {
             isFixed: boolean;
         };
         ReferenceAssetResponseDto: Record<string, never>;
+        PaymentSubscriptionWebhookResponse: {
+            /**
+             * @description Vrai si le webhook a été authentifié et pris en charge.
+             * @example true
+             */
+            received: boolean;
+            /**
+             * @description Vrai si cet événement signé avait déjà été traité.
+             * @example false
+             */
+            duplicate: boolean;
+            /**
+             * @description État interne résultant du traitement idempotent.
+             * @example succeeded
+             * @enum {string}
+             */
+            status: "created" | "pending" | "succeeded" | "failed" | "expired" | "cancelled" | "refund_required" | "refunded";
+        };
         CapabilityTypeResponse: {
             /**
              * @description Code stable utilisé par les capacités et les routes.
@@ -14658,6 +14721,7 @@ export interface components {
             payerPhone?: string;
         };
         SubscriptionCheckoutResponse: {
+            /** @description Projection tenant de la souscription après préparation du paiement. */
             subscription: components["schemas"]["IntegrationSubscriptionResponse"];
             /**
              * Format: uuid
@@ -14671,24 +14735,6 @@ export interface components {
              * @example https://pay.notchpay.co/checkout/opaque-reference
              */
             checkoutUrl: string | null;
-        };
-        NotchPaySubscriptionWebhookResponse: {
-            /**
-             * @description Vrai si le webhook a été authentifié et pris en charge.
-             * @example true
-             */
-            received: boolean;
-            /**
-             * @description Vrai si cet événement signé avait déjà été traité.
-             * @example false
-             */
-            duplicate: boolean;
-            /**
-             * @description État interne résultant du traitement idempotent.
-             * @example succeeded
-             * @enum {string}
-             */
-            status: "created" | "pending" | "succeeded" | "failed" | "expired" | "cancelled" | "refund_required" | "refunded";
         };
         IntegrationHealthResponse: {
             /**
@@ -14807,20 +14853,20 @@ export interface components {
             /**
              * Format: uuid
              * @description Identifiant de la connexion d’intégration concernée.
-             * @example 1d2b04c7-8fa9-4be3-a2d5-0d8c88ea118a
+             * @example null
              */
-            connectionId: string;
+            connectionId: string | null;
             /**
              * @description Code stable de la connexion concernée.
-             * @example notchpay-production
+             * @example null
              */
-            connectionCode: string;
+            connectionCode: string | null;
             /**
              * @description Environnement de la connexion ayant traité l’échange.
-             * @example production
-             * @enum {string}
+             * @example null
+             * @enum {string|null}
              */
-            connectionEnvironment: "sandbox" | "production";
+            connectionEnvironment: "sandbox" | "production" | null;
             /**
              * Format: uuid
              * @description Identifiant du fournisseur parent, ou null.
@@ -17572,6 +17618,55 @@ export interface components {
             items: components["schemas"]["TaxCalculationEntryResponse"][];
             /** @description UUID de la dernière source de cette page, utilisable comme cursor; null si la page est terminale. */
             nextCursor?: Record<string, never> | null;
+        };
+        CnpsSectorRiskGroupResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @example CM */
+            countryCode: string;
+            /** @example commerce */
+            sectorCode: string;
+            /** @example Commerce de gros et de détail */
+            sectorLabel: string;
+            /** @enum {string} */
+            riskGroup: "A" | "B" | "C";
+            /**
+             * @example 0.0175
+             * @enum {string}
+             */
+            atRate: "0.0175" | "0.025" | "0.05";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ListCnpsSectorRiskGroupsResponse: {
+            items: components["schemas"]["CnpsSectorRiskGroupResponse"][];
+        };
+        CreateCnpsSectorRiskGroupRequest: {
+            /**
+             * @description Code stable en minuscules, sans espace ni accent.
+             * @example commerce
+             */
+            sectorCode: string;
+            /** @example Commerce de gros et de détail */
+            sectorLabel: string;
+            /**
+             * @example A
+             * @enum {string}
+             */
+            riskGroup: "A" | "B" | "C";
+            /**
+             * @example 0.0175
+             * @enum {string}
+             */
+            atRate: "0.0175" | "0.025" | "0.05";
+        };
+        UpdateCnpsSectorRiskGroupRequest: {
+            /** @example Commerce de gros et de détail */
+            sectorLabel?: string;
+            /** @enum {string} */
+            riskGroup?: "A" | "B" | "C";
+            /** @enum {string} */
+            atRate?: "0.0175" | "0.025" | "0.05";
         };
         FinancialAccountResponseDto: {
             /**
@@ -27171,6 +27266,62 @@ export interface operations {
             };
         };
     };
+    PaymentGatewayWebhookController_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Webhook authentifié et traité ou déjà dédupliqué. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSubscriptionWebhookResponse"];
+                };
+            };
+            /** @description Fournisseur ou événement invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Signature du fournisseur invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Charge correspondante introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vérification distante temporairement indisponible. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CapabilityTypesController_list: {
         parameters: {
             query?: {
@@ -29912,63 +30063,6 @@ export interface operations {
                 content?: never;
             };
             /** @description Accès de paiement indisponible. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    NotchPaySubscriptionsWebhookController_handle: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Signature HMAC-SHA256 hexadécimale du corps brut. */
-                "X-Notch-Signature": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Webhook authentifié et traité ou déjà dédupliqué. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotchPaySubscriptionWebhookResponse"];
-                };
-            };
-            /** @description Corps JSON ou événement invalide. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Signature HMAC invalide. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Charge correspondante introuvable. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Vérification distante temporairement indisponible. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -36708,7 +36802,7 @@ export interface operations {
             };
         };
     };
-    PlatformRulesController_list: {
+    RulesController_list: {
         parameters: {
             query?: {
                 limit?: number;
@@ -36762,7 +36856,7 @@ export interface operations {
             };
         };
     };
-    PlatformRulesController_create: {
+    RulesController_create: {
         parameters: {
             query?: never;
             header: {
@@ -36802,7 +36896,7 @@ export interface operations {
             };
         };
     };
-    PlatformRulesController_findById: {
+    RulesController_findById: {
         parameters: {
             query?: never;
             header?: never;
@@ -36837,7 +36931,7 @@ export interface operations {
             };
         };
     };
-    PlatformRulesController_delete: {
+    RulesController_delete: {
         parameters: {
             query?: never;
             header: {
@@ -36873,7 +36967,7 @@ export interface operations {
             };
         };
     };
-    PlatformRulesController_update: {
+    RulesController_update: {
         parameters: {
             query?: never;
             header: {
@@ -37810,6 +37904,186 @@ export interface operations {
                 content?: never;
             };
             /** @description Calcul ou pièce absent de l’organisation active. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCnpsSectorRiskGroupsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCnpsSectorRiskGroupsResponse"];
+                };
+            };
+            /** @description Le scope fiscal actif doit être CM. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session absente ou expirée. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle ou permission plateforme requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCnpsSectorRiskGroupsController_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Clé requise pour les mutations. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCnpsSectorRiskGroupRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CnpsSectorRiskGroupResponse"];
+                };
+            };
+            /** @description Scope CM ou corps invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle ou permission plateforme requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ce code existe déjà pour le Cameroun. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCnpsSectorRiskGroupsController_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant du secteur CNPS. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Secteur supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Scope CM ou identifiant invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle ou permission plateforme requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Secteur introuvable dans le scope actif. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlatformCnpsSectorRiskGroupsController_update: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Identifiant du secteur CNPS. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCnpsSectorRiskGroupRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CnpsSectorRiskGroupResponse"];
+                };
+            };
+            /** @description Scope CM, identifiant ou corps invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rôle ou permission plateforme requis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Secteur introuvable dans le scope actif. */
             404: {
                 headers: {
                     [name: string]: unknown;

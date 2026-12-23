@@ -58,7 +58,7 @@ export function TaxScopeSwitchProgress({
 
   return createPortal(
     <div
-      className="bg-background text-foreground z-10000 fixed inset-0 flex items-center justify-center overflow-y-auto p-4"
+      className="bg-background text-foreground fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto p-4"
       aria-busy="true"
       aria-live="polite"
       data-tax-scope-switch-progress

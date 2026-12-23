@@ -21,6 +21,8 @@ import { DataTable } from '@/components/tables/data-table';
 import type { CursorState, FacetedFilterConfig } from '@/components/tables/types';
 import { useTaxScope } from '@/features/tax/scope/hooks';
 import { getLocalizedCountryName } from '@/lib/utils/country';
+import { getAdminCountryCodeFromPathname } from '@/lib/constants/routes';
+import { usePathname } from '@/i18n/navigation';
 
 import { TAX_OBLIGATION_FREQUENCIES } from './types';
 import type { TaxObligationTypesTableProps, TaxObligationTypesTableQuery } from './types';
@@ -65,8 +67,11 @@ export function TaxObligationTypesTable({
 }: TaxObligationTypesTableProps): React.JSX.Element {
   const t = useTranslations('admin.tax.obligationTypes');
   const locale = useLocale();
+  const pathname = usePathname();
   const taxScope = useTaxScope({ enabled: scope === 'platform' });
-  const isCountryScoped = scope === 'platform' && Boolean(taxScope.data?.countryCode);
+  const isCountryScoped =
+    scope === 'platform' &&
+    Boolean(taxScope.data?.countryCode || getAdminCountryCodeFromPathname(pathname));
   const [searchValue, setSearchValue] = React.useState(query.q ?? '');
   const queryRef = React.useRef(query);
 

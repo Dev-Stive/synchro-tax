@@ -49,6 +49,7 @@ const TEMPLATE_TEXT_KEYS = {
   'password-reset-code': [
     'subject',
     'preheader',
+    'plainText',
     'title',
     'greeting',
     'bodyLine1',
@@ -297,7 +298,7 @@ export class AuthEmailService {
     this.appUrl = config
       .get('web.publicUrl', { infer: true })
       .replace(/\/+$/, '');
-    this.logoUrl = `${this.appUrl}/icons/logo-dark.png`;
+    this.logoUrl = `${this.appUrl}/icons/logo.png`;
   }
 
   async send(input: SendAuthEmailInput): Promise<boolean> {
@@ -354,11 +355,16 @@ export class AuthEmailService {
       ...templateTexts,
     };
     const subject = String(templateTexts.subject);
+    const text =
+      input.template === 'password-reset-code'
+        ? String(templateTexts.plainText)
+        : undefined;
     const result = await this.emailGateway.send({
       to: input.to,
       subject,
       templateCode: `auth/${input.template}`,
       vars,
+      ...(text ? { text } : {}),
     });
 
     if (result.status !== 'sent') {

@@ -199,13 +199,12 @@ export const AUTH_MAX_PASSWORD_LENGTH: number = 200;
 export const AUTH_PASSWORD_RESET_TOKEN_TTL_SECONDS = 600;
 
 /**
- * Cooldown minimum entre deux renvois de code OTP (secondes).
+ * Cooldown minimum entre deux renvois de code OTP de vérification (secondes).
  *
  * ⚠️ **Réplique de la règle backend** — les renvois de vérification
- *    retournent 429 si trop tôt ; le reset de mot de passe applique le
- *    même cooldown sans révéler l'état du compte. Le frontend pilote
- *    le countdown via `resendAvailableAt`. Les deux règles doivent
- *    rester alignées manuellement.
+ *    retournent 429 si trop tôt. Le parcours de reset conserve ce cooldown
+ *    pour la vérification signup; les codes `password_reset` utilisent plutôt
+ *    le rate limit par contact afin de permettre les renvois en cas de retard.
  *
  * ⚠️ **Pourquoi 60 s** — équilibre entre « l'utilisateur peut réessayer
  *    rapidement si le code n'est pas arrivé » et « protection contre le
@@ -2623,13 +2622,14 @@ export class PasswordResetRequestResponse {
   challengeExpiresAt!: string;
 
   /**
-   * Fin indicative du cooldown de renvoi, retournée uniformément pour éviter
-   * d'exposer si le compte ou le challenge existe.
+   * Date indicative du prochain renvoi. Les demandes de reset éligibles
+   * peuvent être répétées immédiatement; le rate limit par contact reste actif.
    */
   @ApiProperty({
     description:
-      'ISO 8601 — prochaine date indicative de renvoi (60 s après la demande), ' +
-      'retournée dans tous les cas pour préserver l’anti-énumération.',
+      'ISO 8601 — date indicative du prochain renvoi. Les codes password_reset ' +
+      'et les demandes non éligibles autorisent un renvoi immédiat; les challenges ' +
+      'signup conservent leur cooldown.',
     format: 'date-time',
     example: '2026-06-01T10:01:00.000Z',
   })
@@ -2661,11 +2661,12 @@ export class AuthVerificationLinkStatusResponse {
  *
  * ⚠️ **Les échéances pilotent l'interface** — `challengeExpiresAt`
  *    indique l'expiration du code et `resendAvailableAt` le prochain
- *    renvoi possible. Le backend reste l'autorité de validation.
+ *    renvoi possible. Pour `password_reset`, il est immédiat; le rate limit
+ *    par contact reste appliqué par le endpoint.
  */
 export class PasswordResetResendResponse {
   /**
-   * Toujours `true` — la réponse reste uniforme, y compris pendant le cooldown.
+   * Toujours `true` — la réponse reste uniforme, y compris lorsqu'aucun compte n'existe.
    */
   @ApiProperty({
     description: 'Toujours `true` (une erreur est levée sinon).',
@@ -2675,15 +2676,14 @@ export class PasswordResetResendResponse {
   ok!: true;
 
   /**
-   * ISO 8601 — timestamp d'affichage du cooldown (60 s après la
-   * requête). Le backend n'émet pas de nouveau code avant la fin du
-   * délai et garde la réponse identique dans tous les cas.
+   * ISO 8601 — timestamp à partir duquel l'interface autorise le renvoi.
+   * Le reset de mot de passe est immédiatement renvoyable; seul le parcours
+   * signup conserve un cooldown de 60 s.
    */
   @ApiProperty({
     description:
-      'ISO 8601 — timestamp de fin du cooldown (`AUTH_RESEND_COOLDOWN_SECONDS` = 60 s). Le ' +
-      'frontend pilote le countdown du bouton « Renvoyer » avec cette ' +
-      'valeur.',
+      'ISO 8601 — timestamp de disponibilité du renvoi. Pour password_reset, ' +
+      'le renvoi est immédiat; les limites par contact sont appliquées séparément.',
     format: 'date-time',
     example: '2026-06-01T10:01:00.000Z',
   })

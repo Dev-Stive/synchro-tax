@@ -69,16 +69,21 @@ import {
   PreviewRuleTestCaseRequest,
   PreviewRuleTestCaseResponse,
   PreviewRuleTestCaseSchema,
+  RunRuleTestCasesRequest,
   RunRuleTestCaseResponse,
+  RunRuleTestCasesResponse,
+  RunRuleTestCasesSchema,
   UpdateRuleTestCaseRequest,
   UpdateRuleTestCaseSchema,
   type CreateRuleTestCaseDto,
   type ListRuleTestCasesQuery,
   type PreviewRuleTestCaseDto,
+  type RunRuleTestCasesDto,
   type UpdateRuleTestCaseDto,
 } from './rule-test-cases.dto';
 import { RuleTestCasesService } from './rule-test-cases.service';
 import { RunRuleTestCaseUseCase } from '../use-cases/run-rule-test-case.use-case';
+import { RunRuleTestCasesUseCase } from '../use-cases/run-rule-test-cases.use-case';
 import { PreviewRuleTestCaseUseCase } from '../use-cases/preview-rule-test-case.use-case';
 
 /** Contrôleur plateforme des cas de test persistés des règles fiscales. */
@@ -91,11 +96,13 @@ export class PlatformRuleTestCasesController {
    * @param service Service de lecture et gestion du catalogue de scénarios.
    * @param runTestCase Workflow d'évaluation d'un scénario par tax-engine.
    * @param previewTestCase Workflow de calcul des attendus d'un brouillon.
+   * @param runTestCases Workflow groupé de validation des scénarios d'une règle.
    */
   constructor(
     private readonly service: RuleTestCasesService,
     private readonly runTestCase: RunRuleTestCaseUseCase,
     private readonly previewTestCase: PreviewRuleTestCaseUseCase,
+    private readonly runTestCases: RunRuleTestCasesUseCase,
   ) {}
 
   /** Recherche paginée des scénarios par règle, jeu et nom. */
@@ -161,6 +168,40 @@ export class PlatformRuleTestCasesController {
     input: PreviewRuleTestCaseDto,
   ): Promise<PreviewRuleTestCaseResponse> {
     return this.previewTestCase.execute(ctx, input);
+  }
+
+  /** Exécute en une requête moteur tous les scénarios d'une règle. */
+  @Post('run-all')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(TAX_ROUTE_PERMISSIONS.PLATFORM_VALIDATE_RULES)
+  @ApiOperation({
+    summary: 'Exécuter tous les scénarios d’une règle fiscale',
+    description:
+      'Charge la règle, son jeu de règles et tous ses scénarios, puis les ' +
+      'évalue ensemble dans tax-engine. Cette opération est en lecture seule ' +
+      'et retourne chaque résultat ainsi que le nombre de scénarios réussis.',
+  })
+  @ApiBody({ type: RunRuleTestCasesRequest })
+  @ApiResponse({ status: 200, type: RunRuleTestCasesResponse })
+  @ApiResponse({ status: 404, description: 'Règle ou jeu introuvable.' })
+  @ApiResponse({
+    status: 422,
+    description: 'Aucun scénario ou attendu invalide.',
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'Réponse de tax-engine incompatible.',
+  })
+  @ApiResponse({
+    status: 503,
+    description: 'Moteur fiscal temporairement indisponible.',
+  })
+  async runAll(
+    @CurrentContext() ctx: RequestContext,
+    @Body(new ZodValidationPipe(RunRuleTestCasesSchema))
+    input: RunRuleTestCasesDto,
+  ): Promise<RunRuleTestCasesResponse> {
+    return this.runTestCases.execute(ctx, input.ruleId);
   }
 
   /** Exécute une fois un scénario sauvegardé et compare le montant attendu. */

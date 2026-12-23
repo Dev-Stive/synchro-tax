@@ -1,25 +1,44 @@
-/**
- * Rôle : Page de création de `access_grants`. Monte le formulaire.
- *
- * Dépend de :
- *   - apps/web/features/organizations/access-grants/access-grants-form.tsx
- *
- * Ressources DB touchées : access_grants
- *
- * À implémenter :
- *   - export default function AccessGrantsNewPage()
- *
- * À respecter :
- *   - Le formulaire valide côté client pour l'UX, mais le serveur reste l'autorité finale.
- *
- * Migrations d'origine : 0003_organizations_access
- */
-/** Page création — squelette à compléter avec le formulaire réel. */
-export default function NewPage() {
+'use client';
+
+import * as React from 'react';
+import { useTranslations } from 'next-intl';
+
+import { PageContainer } from '@/components/layout/page-container';
+import { PageHeader } from '@/components/layout/page-header';
+import { OrganizationGrantForm } from '@/features/organizations/grants/form';
+import { useRouter } from '@/i18n/navigation';
+
+export default function NewOrganizationAccessGrantPage({
+  params,
+}: {
+  params: Promise<{ organizationId: string }>;
+}) {
+  const { organizationId } = React.use(params);
+  const router = useRouter();
+  const t = useTranslations('admin.organizationAudits.grants.form');
+  const listHref = `/o/${organizationId}/settings/access-grants`;
+
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-semibold">Nouveau — new</h1>
-      <p className="text-muted-foreground text-sm">Formulaire à implémenter.</p>
-    </main>
+    <PageContainer as="main" size="default">
+      <PageHeader
+        title={t('createTitle')}
+        description={t('createDescription')}
+        actions={
+          <button
+            type="button"
+            className="inline-flex h-10 items-center rounded-md border px-4 text-sm"
+            onClick={() => router.push(listHref)}
+          >
+            {t('cancel')}
+          </button>
+        }
+      />
+      <OrganizationGrantForm
+        mode="create"
+        parentId={organizationId}
+        onSuccess={() => router.push(listHref)}
+        onCancel={() => router.push(listHref)}
+      />
+    </PageContainer>
   );
 }

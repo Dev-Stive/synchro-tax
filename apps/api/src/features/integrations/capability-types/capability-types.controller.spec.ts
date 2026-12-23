@@ -6,19 +6,11 @@ import { PERMISSION_METADATA_KEY } from '../../../common/decorators/require-perm
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { CapabilityTypesController } from './capability-types.controller';
 
-function makeCtx(): RequestContext {
-  return {
-    userId: '22222222-2222-4222-8222-222222222222',
-    organizationId: null,
-    organizationIds: [],
-    permissions: new Set(['platform.manage_integrations']),
-    user: null,
-    sessionId: 'session-uuid',
-    membershipId: null,
-    correlationId: 'corr-uuid',
-    rateLimitPolicy: null,
-  };
-}
+const ctx = {
+  userId: 'platform-admin',
+  organizationIds: [],
+  organizationId: null,
+} as RequestContext;
 
 describe('CapabilityTypesController', () => {
   it('requires a platform role and the seeded permission on both endpoints', () => {
@@ -56,7 +48,6 @@ describe('CapabilityTypesController', () => {
     };
     const controller = new CapabilityTypesController(service as never);
     const query = { limit: 50 };
-    const ctx = makeCtx();
 
     await expect(controller.list(ctx, query)).resolves.toEqual({
       items: [],

@@ -8,6 +8,14 @@ import type { RuleSetResponse } from '@workspace/contracts';
 /** Périodicités prises en charge par le référentiel des obligations. */
 export const TAX_RULE_FREQUENCIES = ['monthly', 'quarterly', 'annual', 'one_off'] as const;
 
+/** Statuts du jeu de règles parent, également exposés dans les facettes. */
+export const TAX_RULE_SET_STATUSES = [
+  'draft',
+  'in_validation',
+  'validated',
+  'retired',
+] as const satisfies readonly RuleSetResponse['status'][];
+
 /** Classes cohérentes pour les statuts de jeux de règles dans toutes les vues. */
 export const TAX_RULE_SET_STATUS_CLASSES: Record<RuleSetResponse['status'], string> = {
   draft: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300',
@@ -15,6 +23,11 @@ export const TAX_RULE_SET_STATUS_CLASSES: Record<RuleSetResponse['status'], stri
   validated: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   retired: 'border-muted-foreground/20 bg-muted text-muted-foreground',
 };
+
+/** Type guard for values coming from the generic faceted-filter component. */
+export function isTaxRuleSetStatus(value: string): value is RuleSetResponse['status'] {
+  return TAX_RULE_SET_STATUSES.some((status) => status === value);
+}
 
 /** Résumé normalisé d’une règle d’échéance déclarative. */
 export interface TaxRuleDueDateSchedule {

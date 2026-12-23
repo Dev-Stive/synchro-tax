@@ -4,11 +4,10 @@
  * l'affichage de l'erreur `?oauth_error=` et `?oauth_provider=`
  * (retour du callback backend).
  *
- * **Contexte d'utilisation** — le flow est rendu par les pages login
- * et register (générique et org-scoped), EN DESSOUS du formulaire
- * email/password. Il ne remplace PAS le form — il le complète. Le
- * séparateur « ou continuer avec » du `<OAuthButtons>` crée la
- * cassure visuelle.
+ * **Contexte d'utilisation** — sur login, `LoginFlow` place ce flow
+ * dans l'en-tête après le titre et sa description, avant les champs.
+ * Sur register (générique et org-scoped), il précède le formulaire.
+ * Il ne remplace PAS le form — il le complète.
  *
  * **Traduction d'erreur** — le callback (`app/api/auth/callback/route.ts`)
  * redirige vers `/login?oauth_error=<code>&oauth_provider=<provider>`
@@ -24,7 +23,7 @@
  *      - `oauth_disabled`, `provider_unknown`, `device_limit_reached`.
  *    Chacun a sa clé i18n `auth.oauth.errors.*`.
  *
- * ⚠️ **Animation de la bannière d'erreur — même pattern que
+ * ⚠️ **Animation et fermeture de la bannière d'erreur** — même pattern que
  *    `login-form`** — la bannière `<FormAlert>` est wrappée dans un
  *    `<motion.div>` qui anime `height` + `marginBottom` + `opacity`
  *    + `y`. Contrairement aux forms dans des conteneurs `flex gap-X`,
@@ -155,9 +154,8 @@ export interface OAuthFlowProps {
   oauthProvider?: string | null;
 
   /**
-   * Classe CSS additionnelle sur le conteneur racine. Utile pour
-   * ajuster le margin-top quand le flow est rendu après un autre
-   * bloc (ex. `mt-8` après `LoginFlow`).
+   * Classe CSS additionnelle sur le conteneur racine, notamment pour
+   * l'espacement des pages d'inscription.
    */
   className?: string;
 }
@@ -291,7 +289,12 @@ export function OAuthFlow({
             }}
             className="overflow-hidden"
           >
-            <FormAlert alert={errorMessage} variant="error" onDismiss={onDismiss} />
+            <FormAlert
+              alert={errorMessage}
+              variant="error"
+              onDismiss={onDismiss}
+              autoDismissMs={8_000}
+            />
           </motion.div>
         )}
       </AnimatePresence>

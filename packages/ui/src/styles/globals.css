@@ -88,6 +88,12 @@
   content: '';
 }
 
+[data-slot='field'][data-variant='underline']:has([data-password-input])
+  [data-slot='field-control']::after {
+  bottom: auto;
+  top: 3rem;
+}
+
 [data-slot='field'][data-variant='underline'][data-invalid='true']
   [data-slot='field-control']::after {
   background-color: var(--destructive);

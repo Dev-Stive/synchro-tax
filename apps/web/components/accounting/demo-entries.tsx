@@ -15,12 +15,33 @@ import {
 import type { LucideIcon } from 'lucide-react';
 
 import { Link } from '@/i18n/navigation';
-import {
-  demoAccountingEntries,
-  formatAccountingMoney,
-  type DemoAccountingEntry,
-} from '@/features/accounting/accounting-entries/demo-data';
 import { orgPaths } from '@/lib/constants/routes';
+
+type DemoAccountingEntry = {
+  id: string;
+  number: string;
+  date: string;
+  kind: 'income' | 'expense';
+  description: string;
+  party: string | null;
+  category: string;
+  amount: number;
+  status: 'validated' | 'draft' | 'corrected' | 'cancelled';
+  hasSupportingDocument: boolean;
+  paymentMethod: 'cash' | 'bank_transfer' | 'mobile_money' | 'other';
+  financialAccount: string;
+  correction: string | null;
+  documents: {
+    id: string;
+    filename: string;
+    kind: 'receipt' | 'invoice_pdf' | 'supporting_document';
+    size: string;
+    uploadedAt: string;
+  }[];
+};
+
+const demoAccountingEntries: DemoAccountingEntry[] = [];
+const formatAccountingMoney = (amount: number) => `${amount} FCFA`;
 
 export function DemoAccountingEntriesPage({
   organizationId,

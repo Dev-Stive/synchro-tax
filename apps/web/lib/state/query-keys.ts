@@ -106,11 +106,8 @@ export interface ResourceKeys<T extends readonly string[]> {
  *   sessions.list({ limit: 20 }); // ['auth', 'sessions', 'list', { limit: 20 }]
  *   sessions.detail('abc');       // ['auth', 'sessions', 'detail', 'abc']
  */
-function resource<T extends readonly [string, ...string[]]>(
-  ...base: T
-): ResourceKeys<T> & { tuple: T } {
+function resource<T extends readonly [string, ...string[]]>(...base: T): ResourceKeys<T> {
   return {
-    tuple: base,
     all: () => base,
     list: (params = {}) => [...base, 'list', params] as const,
     detail: (id) => [...base, 'detail', id] as const,
@@ -278,8 +275,8 @@ export const accountingKeys = {
   /** Écritures comptables — org-scoped. */
   entries: {
     ...resource('accounting', 'entries'),
-    dashboard: (params: QueryParams = {}) =>
-      ['accounting', 'entries', 'dashboard', params] as const,
+    dashboard: (organizationId: string, params: QueryParams = {}) =>
+      ['accounting', 'entries', 'dashboard', organizationId, params] as const,
     duplicates: (params: QueryParams = {}) =>
       ['accounting', 'entries', 'duplicates', params] as const,
   },
@@ -428,25 +425,35 @@ export const documentsKeys = {
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
-// INTEGRATIONS — webhooks, clés API, connecteurs
+// INTEGRATIONS — ressources de plateforme et ressources du tenant actif
 // ════════════════════════════════════════════════════════════════════════════
 
-/** Clés pour **integrations** (webhooks, clés API, connecteurs). */
+/**
+ * Clés de cache des ressources Intégrations.
+ *
+ * Les données plateforme et celles de l'organisation sont sous des préfixes
+ * disjoints. Les clés des ressources tenant prennent l'identifiant actif
+ * uniquement pour isoler le cache : les endpoints organisationnels le
+ * dérivent de la session et ne reçoivent jamais cet identifiant.
+ *
+ * Les clés enfants conservent les identifiants de leurs parents, afin qu'une
+ * invalidation ne mélange pas deux fournisseurs ou deux connexions.
+ */
 export const integrationsKeys = {
   all: ['integrations'] as const,
   platform: {
-    providers: { ...resource('integrations', 'platform', 'providers') },
-    capabilityTypes: { ...resource('integrations', 'platform', 'capability-types') },
+    all: ['integrations', 'platform'] as const,
+    providers: resource('integrations', 'platform', 'providers'),
+    capabilityTypes: resource('integrations', 'platform', 'capability-types'),
     connections: {
       ...resource('integrations', 'platform', 'connections'),
-      forProvider: (providerId: string) => ({
-        ...resource('integrations', 'platform', 'providers', providerId, 'connections'),
-      }),
+      forProvider: (providerId: string) =>
+        resource('integrations', 'platform', 'providers', providerId, 'connections'),
     },
     capabilities: {
       ...resource('integrations', 'platform', 'capabilities'),
-      forConnection: (providerId: string, connectionId: string) => ({
-        ...resource(
+      forConnection: (providerId: string, connectionId: string) =>
+        resource(
           'integrations',
           'platform',
           'providers',
@@ -455,42 +462,36 @@ export const integrationsKeys = {
           connectionId,
           'capabilities',
         ),
-      }),
     },
     plans: {
       ...resource('integrations', 'platform', 'plans'),
-      forProvider: (providerId: string) => ({
-        ...resource('integrations', 'platform', 'providers', providerId, 'plans'),
-      }),
+      forProvider: (providerId: string) =>
+        resource('integrations', 'platform', 'providers', providerId, 'plans'),
     },
     health: {
       ...resource('integrations', 'platform', 'health'),
-      forCapability: (capabilityId: string) => ({
-        ...resource('integrations', 'platform', 'capabilities', capabilityId, 'health'),
-      }),
+      forCapability: (capabilityId: string) =>
+        ['integrations', 'platform', 'health', 'detail', capabilityId] as const,
     },
-    routes: { ...resource('integrations', 'platform', 'routes') },
+    routes: resource('integrations', 'platform', 'routes'),
     exchanges: {
       ...resource('integrations', 'platform', 'exchanges'),
-      forConnection: (connectionId: string) => ({
-        ...resource('integrations', 'platform', 'connections', connectionId, 'exchanges'),
-      }),
+      forConnection: (connectionId: string) =>
+        resource('integrations', 'platform', 'connections', connectionId, 'exchanges'),
     },
     inboundEvents: {
       ...resource('integrations', 'platform', 'inbound-events'),
-      forConnection: (connectionId: string) => ({
-        ...resource('integrations', 'platform', 'connections', connectionId, 'inbound-events'),
-      }),
+      forConnection: (connectionId: string) =>
+        resource('integrations', 'platform', 'connections', connectionId, 'inbound-events'),
     },
-    subscriptions: { ...resource('integrations', 'platform', 'subscriptions') },
+    subscriptions: resource('integrations', 'platform', 'subscriptions'),
   },
-  organization: (organizationId: string) => ({
-    routes: { ...resource('integrations', 'organization', organizationId, 'routes') },
-    subscriptions: { ...resource('integrations', 'organization', organizationId, 'subscriptions') },
-  }),
-  integrations: resource('integrations', 'integrations'),
-  webhooks: resource('integrations', 'webhooks'),
-  apiKeys: resource('integrations', 'api-keys'),
+  organization: (organizationId: string) =>
+    ({
+      all: ['integrations', 'organization', organizationId] as const,
+      routes: resource('integrations', 'organization', organizationId, 'routes'),
+      subscriptions: resource('integrations', 'organization', organizationId, 'subscriptions'),
+    }) as const,
 } as const;
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -793,6 +794,7 @@ export const taxKeys = {
   },
   ruleSets: resource('tax', 'rule-sets'),
   rules: resource('tax', 'rules'),
+  calculators: resource('tax', 'calculators'),
   ruleTestCases: {
     ...resource('tax', 'rule-test-cases'),
     preview: (ruleId: string, inputs: QueryParams) =>

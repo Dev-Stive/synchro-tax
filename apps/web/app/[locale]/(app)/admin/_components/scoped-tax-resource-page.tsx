@@ -5,7 +5,11 @@ import TaxRegimesPage from '../tax/regimes/page';
 import TaxRuleSetsPage from '../tax/rule-sets/page';
 import TaxRuleTestCasesPage from '../tax/rule-test-cases/page';
 import TaxRulesPage from '../tax/rules/page';
+import TaxCalculatorsPage from '../tax/calculators/page';
+import { CnpsSectorRiskGroupsPage } from '@/features/tax/cnps-sector-risk-groups/page';
 import { TaxScopeLanding } from '@/features/tax/scope/landing';
+import { TaxRuleTestCasesList } from '@/features/tax/rule-test-cases/list';
+import { RuleTestCasesRouteLayout } from '@/features/tax/rule-test-cases/route-layout';
 import { adminPaths, overlayPath } from '@/lib/constants/routes';
 
 const TAX_RESOURCE_PAGES = {
@@ -14,6 +18,7 @@ const TAX_RESOURCE_PAGES = {
   'rule-sets': TaxRuleSetsPage,
   'obligation-types': TaxObligationTypesPage,
   'rule-test-cases': TaxRuleTestCasesPage,
+  calculators: TaxCalculatorsPage,
 } as const;
 
 /**
@@ -33,7 +38,24 @@ export async function ScopedTaxResourcePage({
   if (resource.length === 0) return <TaxScopeLanding />;
 
   const [resourceName, id, ...extraSegments] = resource;
-  if (extraSegments.length > 0 || !resourceName) notFound();
+  if (!resourceName) notFound();
+  if (
+    resourceName === 'rules' &&
+    id &&
+    extraSegments.length === 1 &&
+    extraSegments[0] === 'test-cases'
+  ) {
+    return (
+      <RuleTestCasesRouteLayout countryCode={countryCode}>
+        <TaxRuleTestCasesList ruleId={id} showBackLink={false} />
+      </RuleTestCasesRouteLayout>
+    );
+  }
+  if (resourceName === 'cnps-sector-risk-groups') {
+    if (id || extraSegments.length > 0) notFound();
+    return <CnpsSectorRiskGroupsPage />;
+  }
+  if (extraSegments.length > 0) notFound();
 
   const ResourcePage = Object.entries(TAX_RESOURCE_PAGES).find(
     ([name]) => name === resourceName,

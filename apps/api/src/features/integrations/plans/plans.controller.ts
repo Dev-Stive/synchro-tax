@@ -251,13 +251,13 @@ export class PlansController {
   }
 
   /**
-   * Applique une mise à jour partielle non vide à un plan du fournisseur.
+   * Applies a non-empty partial update to a provider-owned plan.
    *
-   * @param ctx Contexte authentifié fourni par les guards.
-   * @param providerId UUID du fournisseur parent.
-   * @param planId UUID du plan à modifier.
-   * @param body Champs modifiables validés.
-   * @returns Projection du plan modifié.
+   * @param ctx Authenticated request context supplied by the guards.
+   * @param providerId UUID of the provider parent.
+   * @param planId UUID of the plan to update.
+   * @param body Validated mutable fields.
+   * @returns The updated plan projection.
    */
   @Patch('providers/:providerId/plans/:planId')
   @ApiOperation({
@@ -317,7 +317,7 @@ export class PlansController {
    * @param ctx Contexte authentifié fourni par les guards.
    * @param providerId UUID du fournisseur parent.
    * @param planId UUID du plan à supprimer.
-   * @returns Promesse résolue après suppression sans contenu.
+   * @returns Réponse sans contenu après suppression.
    */
   @Delete('providers/:providerId/plans/:planId')
   @HttpCode(HttpStatus.NO_CONTENT)

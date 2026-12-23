@@ -358,7 +358,7 @@ export function TaxAuthoritiesList(props: TaxAuthoritiesListProps): ReactElement
                   onChange={(event) => handleSearchChange(event.target.value)}
                   placeholder={t('table.searchPlaceholder')}
                   aria-label={t('filters.search')}
-                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pe-9 ps-8 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pl-8 pr-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
                 />
                 {searchValue ? (
                   <Button

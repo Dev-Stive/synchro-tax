@@ -10,7 +10,7 @@ import type {
   TaxCalculationSource,
   TaxCalculationRow,
   TaxCalculationsRepository,
-} from '../calculations/tax-calculations.repository';
+} from '../calculations/calculations.repository';
 import type { TaxEngineClient } from '../tax-engine.client';
 import { CalculateUseCase } from './calculate.use-case';
 
@@ -41,6 +41,7 @@ const source: TaxCalculationSource = {
   periodStart: '2026-01-01',
   periodEnd: '2026-01-31',
   formula: { type: 'rate_on_base', base: 'taxableAmount', rate_percent: '5' },
+  calculator: null,
   ruleVersion: 3,
   currency: 'XAF',
 };

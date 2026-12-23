@@ -1,3 +1,5 @@
+'use client';
+
 import type { ColumnDef } from '@tanstack/react-table';
 import { EyeIcon, Menu01Icon, Tag01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';

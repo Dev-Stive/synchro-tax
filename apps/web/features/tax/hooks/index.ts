@@ -63,11 +63,17 @@ import type {
   PlatformRegimesControllerListQuery,
   PlatformRegimesControllerListResponse,
   PlatformRegimesControllerUpdateBody,
-  PlatformRulesControllerCreateBody,
-  PlatformRulesControllerFindByIdResponse,
-  PlatformRulesControllerListQuery,
-  PlatformRulesControllerListResponse,
-  PlatformRulesControllerUpdateBody,
+  RulesControllerCreateBody,
+  RulesControllerFindByIdResponse,
+  RulesControllerListQuery,
+  RulesControllerListResponse,
+  RulesControllerUpdateBody,
+  PlatformTaxCalculatorsControllerFindByCodeResponse,
+  PlatformTaxCalculatorsControllerListQuery,
+  PlatformTaxCalculatorsControllerListResponse,
+  PlatformCnpsSectorRiskGroupsControllerCreateBody,
+  PlatformCnpsSectorRiskGroupsControllerListResponse,
+  PlatformCnpsSectorRiskGroupsControllerUpdateBody,
   PlatformRuleSetsControllerCreateBody,
   PlatformRuleSetsControllerFindByIdResponse,
   PlatformRuleSetsControllerListQuery,
@@ -211,6 +217,78 @@ export function useTaxObligationTypes(
     queryKey: taxKeys.obligationTypes.list({ ...query }),
     queryFn: () => taxApi.obligationTypes.listPlatform(query),
   });
+}
+
+/** Charge le catalogue technique des calculateurs fiscaux. */
+export function useTaxCalculators(
+  query: PlatformTaxCalculatorsControllerListQuery = {},
+  options: TaxPageOptions<PlatformTaxCalculatorsControllerListResponse> = {},
+): UseQueryResult<PlatformTaxCalculatorsControllerListResponse, Error> {
+  return useQuery({
+    ...options,
+    queryKey: taxKeys.calculators.list({ ...query }),
+    queryFn: () => taxApi.calculators.list(query),
+  });
+}
+
+/** Charge les détails d'un calculateur par son code stable. */
+export function useTaxCalculator(
+  code: string,
+  options: TaxDetailOptions<PlatformTaxCalculatorsControllerFindByCodeResponse> = {},
+): UseQueryResult<PlatformTaxCalculatorsControllerFindByCodeResponse, Error> {
+  return useQuery({
+    ...options,
+    queryKey: taxKeys.calculators.detail(code),
+    queryFn: () => taxApi.calculators.getByCode(code),
+    enabled: Boolean(code) && (options.enabled ?? true),
+  });
+}
+
+/** Préfixe de cache partagé par les listes et mutations du référentiel CNPS. */
+const CNPS_SECTOR_RISK_GROUPS_QUERY_KEY = ['tax', 'cnps-sector-risk-groups'] as const;
+
+/** Charge le référentiel CNPS lorsque la session est scoped sur le Cameroun. */
+export function useCnpsSectorRiskGroups(
+  countryCode: string,
+  options: TaxPageOptions<PlatformCnpsSectorRiskGroupsControllerListResponse> = {},
+): UseQueryResult<PlatformCnpsSectorRiskGroupsControllerListResponse, Error> {
+  return useQuery({
+    ...options,
+    queryKey: [...CNPS_SECTOR_RISK_GROUPS_QUERY_KEY, countryCode],
+    queryFn: () => taxApi.cnpsSectorRiskGroups.list(),
+    enabled: countryCode === 'CM' && (options.enabled ?? true),
+  });
+}
+
+/** Crée un secteur dans le référentiel CNPS camerounais. */
+export function useCreateCnpsSectorRiskGroup() {
+  return useTaxMutation(
+    ({ body, idempotencyKey }: TaxBodyMutation<PlatformCnpsSectorRiskGroupsControllerCreateBody>) =>
+      taxApi.cnpsSectorRiskGroups.create(body, { idempotencyKey }),
+    [CNPS_SECTOR_RISK_GROUPS_QUERY_KEY],
+  );
+}
+
+/** Modifie le libellé, le groupe ou le taux AT d'un secteur CNPS. */
+export function useUpdateCnpsSectorRiskGroup() {
+  return useTaxMutation(
+    ({
+      id,
+      body,
+      idempotencyKey,
+    }: TaxIdBodyMutation<PlatformCnpsSectorRiskGroupsControllerUpdateBody>) =>
+      taxApi.cnpsSectorRiskGroups.update(id, body, { idempotencyKey }),
+    [CNPS_SECTOR_RISK_GROUPS_QUERY_KEY],
+  );
+}
+
+/** Supprime un secteur CNPS du référentiel camerounais. */
+export function useDeleteCnpsSectorRiskGroup() {
+  return useTaxMutation(
+    ({ id, idempotencyKey }: TaxIdMutation) =>
+      taxApi.cnpsSectorRiskGroups.delete(id, { idempotencyKey }),
+    [CNPS_SECTOR_RISK_GROUPS_QUERY_KEY],
+  );
 }
 
 /**
@@ -625,9 +703,9 @@ export function useRetireTaxRuleSet() {
 
 /** Charge les règles plateforme selon le jeu, le type et le texte recherchés. */
 export function useTaxRules(
-  query: PlatformRulesControllerListQuery = {},
-  options: TaxPageOptions<PlatformRulesControllerListResponse> = {},
-): UseQueryResult<PlatformRulesControllerListResponse, Error> {
+  query: RulesControllerListQuery = {},
+  options: TaxPageOptions<RulesControllerListResponse> = {},
+): UseQueryResult<RulesControllerListResponse, Error> {
   return useQuery({
     ...options,
     queryKey: taxKeys.rules.list({ ...query }),
@@ -642,7 +720,7 @@ export function useTaxRules(
  * en conservant l’invalidation sous la même racine de cache.
  */
 export function useAllTaxRules(
-  query: Omit<PlatformRulesControllerListQuery, 'cursor' | 'limit'> = {},
+  query: Omit<RulesControllerListQuery, 'cursor' | 'limit'> = {},
   options: TaxQueryOptions<RuleResponse[]> = {},
 ): UseQueryResult<RuleResponse[], Error> {
   return useQuery({
@@ -666,8 +744,8 @@ export function useAllTaxRules(
 /** Charge la règle et ses expressions déclaratives par UUID. */
 export function useTaxRule(
   id: string,
-  options: TaxDetailOptions<PlatformRulesControllerFindByIdResponse> = {},
-): UseQueryResult<PlatformRulesControllerFindByIdResponse, Error> {
+  options: TaxDetailOptions<RulesControllerFindByIdResponse> = {},
+): UseQueryResult<RulesControllerFindByIdResponse, Error> {
   return useQuery({
     ...options,
     queryKey: taxKeys.rules.detail(id),
@@ -679,7 +757,7 @@ export function useTaxRule(
 /** Crée une règle dans un brouillon et rafraîchit les données de validation. */
 export function useCreateTaxRule() {
   return useTaxMutation(
-    ({ body, idempotencyKey }: TaxBodyMutation<PlatformRulesControllerCreateBody>) =>
+    ({ body, idempotencyKey }: TaxBodyMutation<RulesControllerCreateBody>) =>
       taxApi.rules.create(body, { idempotencyKey }),
     [taxKeys.rules.all(), taxKeys.ruleSets.all(), taxKeys.ruleTestCases.all()],
   );
@@ -688,7 +766,7 @@ export function useCreateTaxRule() {
 /** Modifie une règle déclarative dans son jeu parent éditable. */
 export function useUpdateTaxRule() {
   return useTaxMutation(
-    ({ id, body, idempotencyKey }: TaxIdBodyMutation<PlatformRulesControllerUpdateBody>) =>
+    ({ id, body, idempotencyKey }: TaxIdBodyMutation<RulesControllerUpdateBody>) =>
       taxApi.rules.update(id, body, { idempotencyKey }),
     [taxKeys.rules.all(), taxKeys.ruleSets.all(), taxKeys.ruleTestCases.all()],
   );
@@ -746,6 +824,13 @@ export function useRunTaxRuleTestCase() {
   return useMutation({
     mutationFn: ({ id, idempotencyKey }: TaxIdMutation) =>
       taxApi.ruleTestCases.runTest(id, { idempotencyKey }),
+  });
+}
+
+/** Exécute tous les scénarios d'une règle sans publier ni modifier le jeu. */
+export function useRunTaxRuleTestCases() {
+  return useMutation({
+    mutationFn: (ruleId: string) => taxApi.ruleTestCases.runAll({ ruleId }),
   });
 }
 

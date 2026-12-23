@@ -91,7 +91,9 @@ export class PasswordResetUseCase {
    *
    * La réponse reste uniforme pour les contacts inconnus. Le worker
    * livre le message indépendamment de la requête HTTP; les échéances exposées sont
-   * indicatives et ne révèlent pas si une ligne d'outbox a été créée.
+   * indicatives et ne révèlent pas si une ligne d'outbox a été créée. Chaque
+   * demande éligible de reset crée une livraison distincte; les codes
+   * précédents restent utilisables jusqu'à leur expiration.
    *
    * @param ctx Contexte tenant anonyme.
    * @param input Contact à vérifier (email ou téléphone).
@@ -186,19 +188,21 @@ export class PasswordResetUseCase {
       };
     }
 
-    const existing = await this.challenges.findActiveByPurpose(
-      userCtx,
-      user.id,
-      purpose,
-    );
+    // Keep an active password-reset challenge valid while creating a fresh
+    // delivery. Delivery can be delayed, so users must be able to use any
+    // recently received code until its own expiry.
+    const existing =
+      purpose === 'signup'
+        ? await this.challenges.findActiveByPurpose(userCtx, user.id, purpose)
+        : null;
     // A signup link sent before the reset request cannot resume password
     // recovery. Rotate that challenge so the replacement email carries the
-    // password-reset continuation; an already compatible challenge is reused.
+    // password-reset continuation; a compatible signup challenge is reused.
     if (
       existing &&
       existing.channel === channel &&
       existing.target === target &&
-      (purpose !== 'signup' || existing.nextAction === 'password-reset')
+      existing.nextAction === 'password-reset'
     ) {
       const linkWatchId = await this.linkWatch.issue(existing.id);
       return {
@@ -229,7 +233,11 @@ export class PasswordResetUseCase {
       ok: true,
       nextStep: purpose === 'signup' ? 'verify_contact' : 'reset_password',
       linkWatchId,
-      ...this.challengeDates(created.createdAt, created.expiresAt),
+      ...this.challengeDates(
+        created.createdAt,
+        created.expiresAt,
+        purpose === 'password_reset' ? 0 : AUTH_RESEND_COOLDOWN_SECONDS,
+      ),
     };
   }
 
@@ -357,6 +365,12 @@ export class PasswordResetUseCase {
       // Les autres cas (attempts_exceeded, wrong_purpose) sont relayés.
       throw err;
     }
+
+    await this.challenges.consumeAllActiveByPurpose(
+      userCtx,
+      user.id,
+      'password_reset',
+    );
 
     // ── 3. Émission du reset token ────────────────────────────────────
     const { token, expiresAt } = this.resetToken.generate(
@@ -508,14 +522,13 @@ export class PasswordResetUseCase {
    *   2. **Si user inconnu OU désactivé/anonymisé → retourne quand
    *      même 200** (anti-énumération STRICTE — cohérent avec
    *      `executeRequest`).
-   *   3. Cherche le challenge actif adapté à l'état du compte (`signup`
-   *      pour un compte en attente, `password_reset` pour un compte actif).
-   *      Aucun → un nouveau challenge est créé pour un compte éligible.
-   *   4. Vérifie le cooldown (`createdAt + 60s`) sans le révéler :
-   *      trop tôt → réponse 200 identique, aucun nouvel envoi.
-   *   5. Si le challenge est absent/expiré ou le cooldown terminé,
-   *      crée un NOUVEAU challenge (invalide l'ancien code) et envoie
-   *      le nouveau code par email/SMS si le compte est éligible.
+   *   3. Cherche un challenge actif `signup` uniquement pour appliquer son
+   *      cooldown. Les demandes de reset créent toujours une nouvelle
+   *      livraison, sans invalider les codes précédents encore actifs.
+   *   4. Pour `signup`, vérifie le cooldown (`createdAt + 60s`) sans le
+   *      révéler : trop tôt → réponse 200 identique, aucun nouvel envoi.
+   *   5. Crée un nouveau challenge et une livraison durable si le compte
+   *      est éligible et si la règle applicable autorise l'envoi.
    *   6. Retourne les mêmes champs et dates indicatives dans tous les cas.
    *
    * ⚠️ **Anti-énumération STRICTE** — contrairement à
@@ -527,10 +540,11 @@ export class PasswordResetUseCase {
    *
    *    C'est la même philosophie que `executeRequest` (étape 1).
    *
-   * ⚠️ **Cooldown silencieux** — aucun statut, détail ou timestamp
-   *    spécifique au compte n'est exposé. La réponse est toujours 200
-   *    avec un délai de renvoi calculé à partir de l'heure courante,
-   *    même si aucun message n'est envoyé.
+   * ⚠️ **Limitation de débit** — les endpoints limitent les demandes à
+   *    cinq par contact sur dix minutes. `password_reset` n'ajoute pas de
+   *    cooldown afin que l'utilisateur puisse demander un autre code si
+   *    la livraison précédente tarde; les codes actifs précédents restent
+   *    vérifiables jusqu'à leur expiration.
    *
    * ⚠️ **Consommation IMPLICITE de l'ancien challenge** —
    *    `challenges.createForDelivery()` remplace les challenges actifs du même
@@ -538,7 +552,7 @@ export class PasswordResetUseCase {
    *
    * @param ctx   Contexte tenant (anonyme — `userId = null`).
    * @param input `{ email? | phoneE164? }` (XOR).
-   * @returns Réponse uniforme avec dates du code et du cooldown.
+   * @returns Réponse uniforme avec dates du code et du prochain renvoi.
    *
    * @throws `BadRequestException` (400) :
    *   - XOR email/phone (validation Zod — ne devrait jamais arriver si
@@ -549,7 +563,6 @@ export class PasswordResetUseCase {
     ctx: TenantContext,
     input: PasswordResetResendBody,
   ): Promise<PasswordResetResendResponse> {
-    const cooldownMs = AUTH_RESEND_COOLDOWN_SECONDS * 1000;
     const now = Date.now();
     const fallbackDates = this.challengeDatesFromTime(now);
 
@@ -592,18 +605,18 @@ export class PasswordResetUseCase {
 
     const userCtx: TenantContext = { ...ctx, userId: user.id };
 
-    // ── 3. Challenge actif existant (pour cooldown) ───────────────────
-    const existing = await this.challenges.findActiveByPurpose(
-      userCtx,
-      user.id,
-      purpose,
-    );
+    // ── 3. Challenge signup actif (seul parcours avec cooldown) ───────
+    const existing =
+      purpose === 'signup'
+        ? await this.challenges.findActiveByPurpose(userCtx, user.id, purpose)
+        : null;
 
     if (
       existing &&
       existing.channel === channel &&
       existing.target === target
     ) {
+      const cooldownMs = AUTH_RESEND_COOLDOWN_SECONDS * 1000;
       const ageMs = now - existing.createdAt.getTime();
       if (ageMs < cooldownMs) {
         return {
@@ -631,7 +644,11 @@ export class PasswordResetUseCase {
     // ── 6. Réponse uniforme ───────────────────────────────────────────
     return {
       ok: true,
-      ...this.challengeDates(created.createdAt, created.expiresAt),
+      ...this.challengeDates(
+        created.createdAt,
+        created.expiresAt,
+        purpose === 'password_reset' ? 0 : AUTH_RESEND_COOLDOWN_SECONDS,
+      ),
     };
   }
 
@@ -660,11 +677,12 @@ export class PasswordResetUseCase {
    *
    * @param createdAt Création du challenge stockée en base.
    * @param expiresAt Expiration du challenge stockée en base.
-   * @returns Échéance du code et fin du cooldown, en ISO 8601.
+   * @returns Échéance du code et date de prochain renvoi, en ISO 8601.
    */
   private challengeDates(
     createdAt: Date,
     expiresAt: Date,
+    resendCooldownSeconds = AUTH_RESEND_COOLDOWN_SECONDS,
   ): Pick<
     PasswordResetRequestResult,
     'challengeExpiresAt' | 'resendAvailableAt'
@@ -672,7 +690,7 @@ export class PasswordResetUseCase {
     return {
       challengeExpiresAt: expiresAt.toISOString(),
       resendAvailableAt: new Date(
-        createdAt.getTime() + AUTH_RESEND_COOLDOWN_SECONDS * 1000,
+        createdAt.getTime() + resendCooldownSeconds * 1000,
       ).toISOString(),
     };
   }
@@ -695,9 +713,7 @@ export class PasswordResetUseCase {
       challengeExpiresAt: new Date(
         now + DEFAULT_CHALLENGE_TTL_SECONDS * 1000,
       ).toISOString(),
-      resendAvailableAt: new Date(
-        now + AUTH_RESEND_COOLDOWN_SECONDS * 1000,
-      ).toISOString(),
+      resendAvailableAt: new Date(now).toISOString(),
     };
   }
 }

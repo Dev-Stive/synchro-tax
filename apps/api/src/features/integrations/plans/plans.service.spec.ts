@@ -85,13 +85,15 @@ describe('PlansService', () => {
     expect(create).not.toHaveBeenCalled();
 
     providerExists.mockResolvedValue(true);
-    vi.spyOn(repository, 'currencyExists').mockResolvedValue(false);
+    const currencyExists = vi
+      .spyOn(repository, 'currencyExists')
+      .mockResolvedValue(false);
     await expect(
       service.create(context, plan.providerId, dto),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(create).not.toHaveBeenCalled();
 
-    vi.mocked(repository.currencyExists).mockResolvedValue(true);
+    currencyExists.mockResolvedValue(true);
     vi.spyOn(repository, 'capabilityCodesExist').mockResolvedValue(false);
     await expect(
       service.create(context, plan.providerId, dto),

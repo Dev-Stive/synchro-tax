@@ -10,10 +10,16 @@
  * @returns Vue de démonstration ou accueil fiscal avec accès aux types.
  */
 import { Link } from '@/i18n/navigation';
+import { DemoTaxOverview } from '@/components/tax/demo-tax-overview';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 import { orgPaths } from '@/lib/constants/routes';
 
 export default async function TaxPage({ params }: { params: Promise<{ organizationId: string }> }) {
   const { organizationId } = await params;
+
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
+    return <DemoTaxOverview organizationId={organizationId} />;
+  }
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6">

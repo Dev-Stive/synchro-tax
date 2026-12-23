@@ -43,6 +43,8 @@ export interface TaxRuleTestCasesTableProps {
   countries: CountryResponse[];
   /** Filtres facettés distants associés aux paramètres API. */
   facetedFilters: FacetedFilterConfig[];
+  /** Règle verrouillée lorsque le tableau est rendu dans une page imbriquée. */
+  fixedRuleId?: string;
   /** Texte contrôlé du champ de recherche. */
   searchValue: string;
   /** Indique une lecture distante en cours sans remplacer la page. */

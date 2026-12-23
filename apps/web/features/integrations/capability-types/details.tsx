@@ -1,6 +1,20 @@
 'use client';
 
-import { Cancel01Icon, Tag01Icon } from '@hugeicons/core-free-icons';
+/**
+ * Fiche en lecture seule du catalogue global de types de capacité.
+ *
+ * Le code transmis à l'overlay est la clé stable du référentiel. La fiche
+ * effectue sa propre lecture OpenAPI, présente la catégorie avec son icône
+ * sémantique et laisse les opérations de création/modification désactivées :
+ * ce catalogue est alimenté par l'administration plateforme et ses seeds.
+ *
+ * Les états de chargement, erreur et absence de ressource sont explicitement
+ * rendus. La fermeture est toujours fournie par le contrat `ResourceOverlay`.
+ *
+ * @module features/integrations/capability-types/details
+ */
+
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -16,6 +30,12 @@ import type { ResourceDetailsProps } from '@/components/layout/resource-overlay'
 import { useIntegrationCapabilityType } from '@/features/integrations/hooks';
 import { getCapabilityCategoryPresentation } from './presentation';
 
+/**
+ * Charge et présente la définition stable d'un type de capacité.
+ *
+ * @param props Identifiant-code et callback de fermeture du `ResourceOverlay`.
+ * @returns Fiche du référentiel, état de chargement ou erreur explicite.
+ */
 export function CapabilityTypeDetails({ id, onClose }: ResourceDetailsProps) {
   const t = useTranslations('integrations.capabilityTypes');
   const tablesT = useTranslations('tables');

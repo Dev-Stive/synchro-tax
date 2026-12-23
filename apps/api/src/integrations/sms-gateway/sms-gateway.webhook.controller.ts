@@ -103,7 +103,7 @@
  *   - `../../database/tenant-context.js` (`TenantContextRunner`,
  *     `TenantContext`)
  *   - `../../common/decorators/public.decorator.js` (`Public`)
- *   - `../adapter.js` (`INTEGRATION_ADAPTERS`,
+ *   - `../integration-adapter.js` (`INTEGRATION_ADAPTERS`,
  *     `IntegrationAdapter`)
  *   - `./sms-gateway.mapper.js` (`mapInboundEvent`,
  *     `NormalizedSmsEvent`)

@@ -193,7 +193,7 @@ export function ConfirmDialog({
       <AlertDialogContent
         overlayClassName="z-[10000] bg-black/35 backdrop-blur-md"
         className={cn(
-          'z-101000 wrap-anywhere w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-x-hidden',
+          'z-[101000] w-fit min-w-0 max-w-[calc(100vw-2rem)] overflow-x-hidden [overflow-wrap:anywhere]',
           isComfortable && 'gap-4 p-5 sm:max-w-md',
           className,
         )}

@@ -760,10 +760,3 @@ function IdentifierSchemeFormBody(
     </form>
   );
 }
-
-/**
- * Aide contextuelle propre aux schémas d’identifiant.
- *
- * @param props Libellé du champ et explication métier traduite.
- * @returns Bouton ouvrant une aide accessible.
- */

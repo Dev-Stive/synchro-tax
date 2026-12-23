@@ -36,7 +36,6 @@ import {
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { PlatformRoleGuard } from '../../../common/guards/platform-role.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
-import { INTEGRATIONS_PERMISSIONS } from '../integrations.permissions.js';
 import {
   CAPABILITY_CODE_REGEX,
   CapabilityCodeSchema,
@@ -67,7 +66,7 @@ export class CapabilityTypesController {
    * @returns Page de types et code de continuation éventuel.
    */
   @Get()
-  @RequirePermission(INTEGRATIONS_PERMISSIONS.PLATFORM_MANAGE)
+  @RequirePermission('platform.manage_integrations')
   @ApiOperation({
     summary: 'Lister les types de capacité',
     description:
@@ -101,7 +100,7 @@ export class CapabilityTypesController {
    * @throws NotFoundException si aucun code ne correspond.
    */
   @Get(':code')
-  @RequirePermission(INTEGRATIONS_PERMISSIONS.PLATFORM_MANAGE)
+  @RequirePermission('platform.manage_integrations')
   @ApiOperation({
     summary: 'Consulter un type de capacité',
     description:

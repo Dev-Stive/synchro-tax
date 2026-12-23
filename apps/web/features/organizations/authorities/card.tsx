@@ -6,7 +6,6 @@ import {
   Calendar03Icon,
   FileValidationIcon,
   FingerprintScanIcon,
-  Globe02Icon,
   Location01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -19,6 +18,7 @@ import { DateDisplay } from '@/components/common/date-display';
 import { StatusBadge } from '@/components/common/status-badge';
 import { TaxAuthorityLogo } from '@/components/common/tax-authority-logo';
 import type { Locale } from '@/i18n/routing';
+import { TaxAuthorityKindBadge } from '@/features/reference/tax-authorities/kind-badge';
 
 import type { OrganizationAuthorityRow } from './table/types';
 
@@ -67,10 +67,7 @@ export function OrganizationAuthorityCard({
       </header>
 
       <div className="border-border/60 pointer-events-none relative z-10 mx-3 my-1 flex flex-wrap gap-1.5 border-y py-2.5">
-        <Badge variant="outline" className="gap-1.5">
-          <HugeiconsIcon icon={Globe02Icon} className="size-3.5" aria-hidden />
-          {t(`kinds.${reference.kind}`)}
-        </Badge>
+        <TaxAuthorityKindBadge kind={reference.kind} label={t(`kinds.${reference.kind}`)} />
         <StatusBadge status={authority.status} />
         <Badge variant={authority.isPrimary ? 'default' : 'secondary'}>
           {authority.isPrimary ? t('primary') : t('secondary')}

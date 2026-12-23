@@ -1,9 +1,16 @@
+import { DemoLedgerPage } from '@/components/accounting/demo-ledger-page';
+import { DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
+
 export default async function LedgerPage({
   params,
 }: {
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
+
+  if (organizationId === DEMO_ORGANIZATION_ID) {
+    return <DemoLedgerPage organizationId={organizationId} />;
+  }
 
   return (
     <main className="mx-auto max-w-3xl space-y-3 p-6 md:p-8">

@@ -7,9 +7,8 @@
  * La portée plateforme utilise le catalogue complet et ses mutations
  * d’administration; la portée organisationnelle utilise exclusivement les
  * endpoints de types applicables à la session et reste en lecture seule.
- * Les deux vues partagent la recherche, la pagination curseur et le sélecteur
- * segmenté cartes/tableau. Les facettes de catalogue ne sont rendues que dans
- * la barre d’outils du tableau plateforme.
+ * Les deux vues partagent la recherche, les facettes et la pagination curseur.
+ * Le filtre pays est masqué dans une route déjà limitée à un pays.
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -28,6 +27,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
+import { usePathname } from '@/i18n/navigation';
 
 import type {
   ObligationTypesControllerListQuery,
@@ -48,8 +48,9 @@ import { DataTablePagination } from '@/components/tables/data-table-pagination';
 import type { FacetedFilterConfig } from '@/components/tables/types';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useEnabledCountries } from '@/features/reference/hooks';
-import { setOverlayTarget } from '@/lib/constants/routes';
+import { getAdminCountryCodeFromPathname, setOverlayTarget } from '@/lib/constants/routes';
 import { getLocalizedCountryName } from '@/lib/utils/country';
+import { useTaxScope } from '@/features/tax/scope/hooks';
 
 import {
   useDeleteTaxObligationType,
@@ -105,6 +106,11 @@ export function TaxObligationTypesList({
   const t = useTranslations('admin.tax.obligationTypes');
   const organizationT = useTranslations('tax.obligationTypes');
   const locale = useLocale();
+  const pathname = usePathname();
+  const taxScope = useTaxScope({ enabled: scope === 'platform' });
+  const isCountryScoped =
+    scope === 'platform' &&
+    Boolean(taxScope.data?.countryCode || getAdminCountryCodeFromPathname(pathname));
   const [query, setQuery] = useState<TaxObligationTypesTableQuery>(DEFAULT_QUERY);
   const [view, setView] = useState<CatalogueView>('cards');
   const [searchValue, setSearchValue] = useState('');
@@ -169,7 +175,7 @@ export function TaxObligationTypesList({
           { value: 'false', label: t('values.inactive'), icon: CheckmarkCircle02Icon },
         ],
       },
-      ...(countryOptions.length
+      ...(countryOptions.length && !isCountryScoped
         ? [
             {
               columnId: 'countryCode',
@@ -191,7 +197,7 @@ export function TaxObligationTypesList({
           ]
         : []),
     ];
-  }, [countryOptions, locale, scope, t]);
+  }, [countryOptions, isCountryScoped, locale, scope, t]);
 
   const resetCardPagination = useCallback(() => {
     setCardCursors([undefined]);
@@ -496,7 +502,7 @@ export function TaxObligationTypesList({
                   }}
                   placeholder={t('table.searchPlaceholder')}
                   aria-label={t('filters.search')}
-                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pe-9 ps-8 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pl-8 pr-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
                 />
                 {searchValue && (
                   <Button

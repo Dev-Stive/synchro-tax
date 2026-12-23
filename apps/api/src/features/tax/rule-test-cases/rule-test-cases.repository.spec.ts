@@ -26,6 +26,7 @@ describe('RuleTestCasesRepository', () => {
       name: 'Monthly test',
       inputs: {},
       expected: {},
+      isErrorTest: false,
       createdAt: new Date('2026-01-01T00:00:00.123Z'),
       cursorTimestamp: '2026-01-01 00:00:00.123456+00',
     };

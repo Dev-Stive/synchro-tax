@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @module organizations/hooks/use-invitations
+ * @module organizations/hooks/use-organization-invitations
  * @description Hooks TanStack Query des invitations organisationnelles.
  *
  * Couvre la liste, le détail, la création, la modification et la révocation.
@@ -28,10 +28,7 @@ import type {
 
 import * as organizationsApi from '@/features/organizations/api';
 import { organizationsKeys } from '@/lib/state/query-keys';
-import type {
-  OrganizationMutationCallbacks,
-  OrganizationQueryOptions,
-} from './use-organizations.js';
+import type { OrganizationMutationCallbacks, OrganizationQueryOptions } from './use-organizations';
 
 /** Liste les invitations de l'organisation. */
 export function useOrganizationInvitations(

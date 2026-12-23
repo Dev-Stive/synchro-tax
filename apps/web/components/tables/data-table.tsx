@@ -124,6 +124,7 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   className,
+  tableContainerClassName,
   enableRowSelection = true,
   enablePagination = true,
   enableToolbar = true,
@@ -422,7 +423,7 @@ export function DataTable<TData, TValue>({
       sensors={sensors}
       id={sortableId}
     >
-      <div className="rounded-xs overflow-hidden border">
+      <div className={cn('rounded-xs overflow-hidden border', tableContainerClassName)}>
         <Table>
           <TableHeader className="bg-muted sticky top-0 z-10">
             {table.getHeaderGroups().map((headerGroup) => (
@@ -457,7 +458,7 @@ export function DataTable<TData, TValue>({
       </div>
     </DndContext>
   ) : (
-    <div className="rounded-xs overflow-hidden border">
+    <div className={cn('rounded-xs overflow-hidden border', tableContainerClassName)}>
       <Table>
         <TableHeader className="bg-muted sticky top-0 z-10">
           {table.getHeaderGroups().map((headerGroup) => (

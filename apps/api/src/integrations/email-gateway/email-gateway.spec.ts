@@ -31,7 +31,7 @@
  *     MailgunAdapter)
  *   - `./email-gateway.mapper.js` (toSendGridBody, fromSendGridEvents,
  *     normalizeHttpStatus, extractIntegrationError)
- *   - `../adapter.js` (CollectInput, IntegrationContext)
+ *   - `../integration-adapter.js` (CollectInput, IntegrationContext)
  *   - `node:crypto` (`generateKeyPairSync`, `sign`, `createHmac`)
  *   - `vitest`
  *

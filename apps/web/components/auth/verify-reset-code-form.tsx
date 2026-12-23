@@ -20,8 +20,8 @@
  *      + description (« Code envoyé à {contact} »).
  *   3. **Bannière erreur** — animée (motion.div wrapper).
  *   4. **Row timer + resend** — countdown `MM:SS` à gauche (issu de
- *      `challengeExpiresAt`), bouton « Renvoyer » à droite (cooldown
- *      60s piloté par `resendAvailableAt`).
+ *      `challengeExpiresAt`), bouton « Renvoyer » à droite, bloqué
+ *      temporairement si le serveur renvoie un rate limit.
  *   5. **Input OTP** — 6 slots `h-12 w-12 rounded-md` (design
  *      `rounded-md` uniformisé), gap-2.
  *   6. **Aide code non reçu** — `<details>` repliable.
@@ -43,8 +43,9 @@
  *     `challengeExpiresAt`. Gris normal, `text-destructive` quand
  *     expiré, `text-amber-600` quand < 30s. `aria-live="polite"`.
  *   - **Bouton Renvoyer (droite)** — visible SEULEMENT si la prop
- *     `onResend` est fournie. Cooldown 60s piloté par
- *     `resendAvailableAt` (`useCountdown`). Spinner pendant
+ *     `onResend` est fournie. Le backend applique le rate limit par contact;
+ *     après une réponse 429, le flow transmet `resendRateLimitedUntil` et
+ *     le bouton affiche le décompte avant de redevenir actif. Spinner pendant
  *     `isResending`. Le flow PASSE TOUJOURS `onResend` (endpoint
  *     `POST /v1/auth/password-reset/resend-code`).
  *   - **État "expiré" — UI dédiée** — quand `challengeExpiresAt` est
@@ -226,11 +227,13 @@ export interface VerifyResetCodeFormProps {
   challengeExpiresAt?: string;
 
   /**
-   * ISO 8601 — timestamp avant lequel un renvoi est refusé
-   * (cooldown 60s). `undefined` → bouton Renvoyer immédiatement
-   * actif si `onResend` fourni.
+   * Échéance renvoyée par l'API pour maintenir les clients de flow
+   * compatibles; le formulaire de reset n'applique pas de cooldown local.
    */
   resendAvailableAt?: string;
+
+  /** Échéance d'attente renvoyée par le rate limit du service de reset. */
+  resendRateLimitedUntil?: string;
 
   /**
    * Message d'erreur backend (clé i18n `auth.errors.*` OU message
@@ -320,7 +323,7 @@ export function VerifyResetCodeForm({
   isPending = false,
   isResending = false,
   challengeExpiresAt,
-  resendAvailableAt,
+  resendRateLimitedUntil,
   error,
   onDismiss,
   resendHref = '/password/forgot',
@@ -350,10 +353,9 @@ export function VerifyResetCodeForm({
   const remainingSeconds = useCountdown({ targetIso: challengeExpiresAt });
   const isExpired = Boolean(challengeExpiresAt) && remainingSeconds === 0;
   const isUrgent = !isExpired && remainingSeconds > 0 && remainingSeconds <= 30;
+  const resendWaitSeconds = useCountdown({ targetIso: resendRateLimitedUntil });
 
-  // ── Cooldown du bouton Renvoyer (1 tick/s) ────────────────────────
-  const resendCooldown = useCountdown({ targetIso: resendAvailableAt });
-  const canResend = Boolean(onResend) && !isPending && !isResending && resendCooldown === 0;
+  const canResend = Boolean(onResend) && !isPending && !isResending && resendWaitSeconds === 0;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -501,8 +503,8 @@ export function VerifyResetCodeForm({
               <span>
                 {isResending
                   ? t('resend.sending')
-                  : resendCooldown > 0
-                    ? t('resend.cooldown', { seconds: resendCooldown })
+                  : resendWaitSeconds > 0
+                    ? t('resend.cooldown', { seconds: resendWaitSeconds })
                     : t('resend.button')}
               </span>
             </Button>

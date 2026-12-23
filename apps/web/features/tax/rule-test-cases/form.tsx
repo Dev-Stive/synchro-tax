@@ -35,6 +35,7 @@ import {
 } from '@workspace/ui/components/select';
 
 import { ErrorState } from '@/components/common/error-state';
+import { JsonValueEditorDialog } from '@/components/common/json-value-editor-dialog';
 import { TaxAuthorityLogo } from '@/components/common/tax-authority-logo';
 import type { JsonPreviewValue } from '@/components/common/json-value-preview';
 import { toJsonPreviewValue } from '@/components/common/json-value-preview';
@@ -43,6 +44,7 @@ import { LoadingState } from '@/components/layout/loading-state';
 import { Spinner } from '@/components/common/loading';
 import { FormHelpDialogText } from '@/components/form/form-help';
 import { ResourceFormField as FormField } from '@/components/form/form-field';
+import { BooleanSetting } from '@/components/form/boolean-setting';
 import { useDebounce } from '@/hooks/use-debounce';
 import type { ResourceFormProps } from '@/components/layout/resource-overlay';
 import { useEnabledCountries } from '@/features/reference/hooks';
@@ -64,7 +66,10 @@ import { TaxRuleTestCaseRunForm } from './run-form';
 import { TaxJsonKeyLabel, TaxJsonValuePreview } from '../tax-json-value-preview';
 
 type ValidationKey =
-  'form.validation.nameRequired' | 'form.validation.nameLimit' | 'form.validation.ruleRequired';
+  | 'form.validation.nameRequired'
+  | 'form.validation.nameLimit'
+  | 'form.validation.ruleRequired'
+  | 'form.validation.expectedError';
 
 type JsonObject = Record<string, JsonPreviewValue>;
 
@@ -85,9 +90,9 @@ type FormValues = Pick<z.input<FormSchema>, 'ruleId' | 'name'>;
 type FormFieldName = 'ruleId' | 'name';
 
 /** Valeurs affichées pour un nouveau scénario. */
-function getInitialValues(initial?: RuleTestCaseResponse): FormValues {
+function getInitialValues(initial?: RuleTestCaseResponse, parentRuleId?: string): FormValues {
   return {
-    ruleId: initial?.ruleId ?? '',
+    ruleId: initial?.ruleId ?? parentRuleId ?? '',
     name: initial?.name ?? '',
   };
 }
@@ -176,12 +181,18 @@ export function TaxRuleTestCaseForm(props: ResourceFormProps) {
  * @param props Mode, identifiant éventuel et callbacks de l’overlay.
  * @returns Formulaire contrôlé ou état contextualisé de chargement/erreur.
  */
-function TaxRuleTestCaseEditorForm({ mode, id, onSuccess, onCancel }: ResourceFormProps) {
+function TaxRuleTestCaseEditorForm({ mode, id, parentId, onSuccess, onCancel }: ResourceFormProps) {
   const t = useTranslations('admin.tax.ruleTestCases');
   const detail = useTaxRuleTestCase(id ?? '', { enabled: mode === 'edit' && Boolean(id) });
   const initial = detail.data;
   const parent = useTaxRuleSet(initial?.ruleSetId ?? '', {
     enabled: mode === 'edit' && Boolean(initial?.ruleSetId),
+  });
+  const parentRuleQuery = useTaxRule(parentId ?? '', {
+    enabled: mode === 'create' && Boolean(parentId),
+  });
+  const parentRuleSetQuery = useTaxRuleSet(parentRuleQuery.data?.ruleSetId ?? '', {
+    enabled: mode === 'create' && Boolean(parentRuleQuery.data?.ruleSetId),
   });
   const ruleSetsQuery = useAllTaxRuleSets({}, { enabled: mode === 'create' });
   const rulesQuery = useAllTaxRules({}, { enabled: mode === 'create' });
@@ -214,6 +225,42 @@ function TaxRuleTestCaseEditorForm({ mode, id, onSuccess, onCancel }: ResourceFo
         title={t('form.draftOnly')}
         onRetry={() => void parent.refetch()}
         isPending={parent.isFetching}
+        retryLabel={t('actions.retry')}
+      />
+    );
+  }
+  if (mode === 'create' && parentId && parentRuleQuery.isPending) {
+    return <LoadingState variant="centered" label={t('form.loadingRule')} />;
+  }
+  if (mode === 'create' && parentId && (parentRuleQuery.isError || !parentRuleQuery.data)) {
+    return (
+      <ErrorState
+        error={parentRuleQuery.error ?? t('values.ruleUnavailable')}
+        onRetry={() => void parentRuleQuery.refetch()}
+        isPending={parentRuleQuery.isFetching}
+        retryLabel={t('actions.retry')}
+      />
+    );
+  }
+  if (
+    mode === 'create' &&
+    parentId &&
+    parentRuleSetQuery.isPending &&
+    parentRuleQuery.data?.ruleSetId
+  ) {
+    return <LoadingState variant="centered" label={t('form.loadingParent')} />;
+  }
+  if (
+    mode === 'create' &&
+    parentId &&
+    (parentRuleSetQuery.isError || parentRuleSetQuery.data?.status !== 'draft')
+  ) {
+    return (
+      <ErrorState
+        error={parentRuleSetQuery.error ?? t('form.draftOnly')}
+        title={t('form.draftOnly')}
+        onRetry={() => void parentRuleSetQuery.refetch()}
+        isPending={parentRuleSetQuery.isFetching}
         retryLabel={t('actions.retry')}
       />
     );
@@ -279,9 +326,21 @@ function TaxRuleTestCaseEditorForm({ mode, id, onSuccess, onCancel }: ResourceFo
     <TaxRuleTestCaseFormBody
       key={mode === 'edit' ? initial?.id : 'create'}
       initial={mode === 'edit' ? initial : undefined}
+      parentRuleId={mode === 'create' ? parentId : undefined}
       ruleSet={mode === 'edit' ? parent.data : undefined}
-      ruleSets={mode === 'create' ? (ruleSetsQuery.data ?? []) : []}
-      rules={mode === 'create' ? (rulesQuery.data ?? []) : []}
+      ruleSets={
+        mode === 'create'
+          ? [
+              ...(ruleSetsQuery.data ?? []),
+              ...(parentRuleSetQuery.data ? [parentRuleSetQuery.data] : []),
+            ]
+          : []
+      }
+      rules={
+        mode === 'create'
+          ? [...(rulesQuery.data ?? []), ...(parentRuleQuery.data ? [parentRuleQuery.data] : [])]
+          : []
+      }
       obligationTypes={mode === 'create' ? (obligationTypesQuery.data ?? []) : []}
       countries={countriesQuery.data ?? []}
       onSuccess={onSuccess}
@@ -293,6 +352,8 @@ function TaxRuleTestCaseEditorForm({ mode, id, onSuccess, onCancel }: ResourceFo
 interface TaxRuleTestCaseFormBodyProps {
   /** Scénario initial lorsque le formulaire édite une entrée existante. */
   initial?: RuleTestCaseResponse;
+  /** Règle préassignée lors de la création depuis sa page de scénarios. */
+  parentRuleId?: string;
   /** Jeu parent vérifié en brouillon en mode édition. */
   ruleSet?: RuleSetResponse;
   /** Jeux pouvant contenir des règles modifiables. */
@@ -312,6 +373,7 @@ interface TaxRuleTestCaseFormBodyProps {
 /** Transforme les champs éditables en bodies strictement typés OpenAPI. */
 function TaxRuleTestCaseFormBody({
   initial,
+  parentRuleId,
   ruleSet,
   ruleSets,
   rules,
@@ -343,9 +405,13 @@ function TaxRuleTestCaseFormBody({
   );
   const create = useCreateTaxRuleTestCase();
   const update = useUpdateTaxRuleTestCase();
-  const [values, setValues] = useState<FormValues>(() => getInitialValues(initial));
+  const [values, setValues] = useState<FormValues>(() => getInitialValues(initial, parentRuleId));
   const [inputValues, setInputValues] = useState<JsonObject>(() =>
     getInitialJsonObject(initial?.inputs ?? {}),
+  );
+  const [isErrorTest, setIsErrorTest] = useState(initial?.isErrorTest ?? false);
+  const [expectedError, setExpectedError] = useState(
+    typeof initial?.expected.error === 'string' ? initial.expected.error : '',
   );
   const [inputsChanged, setInputsChanged] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FormFieldName, string>>>({});
@@ -360,10 +426,15 @@ function TaxRuleTestCaseFormBody({
     (selectedRule ? ruleSetsById.get(selectedRule.ruleSetId) : undefined) ?? ruleSet;
   const inputs = useMemo(
     () =>
-      selectedRule
-        ? getFormulaInputs(selectedRule.formula, selectedRuleSet?.countryCode, inputValues)
-        : inputValues,
-    [inputValues, selectedRule, selectedRuleSet?.countryCode],
+      isErrorTest
+        ? {
+            ...inputValues,
+            ...(selectedRuleSet?.countryCode ? { country_code: selectedRuleSet.countryCode } : {}),
+          }
+        : selectedRule
+          ? getFormulaInputs(selectedRule.formula, selectedRuleSet?.countryCode, inputValues)
+          : inputValues,
+    [inputValues, isErrorTest, selectedRule, selectedRuleSet?.countryCode],
   );
   const formulaInputKeys = useMemo(
     () => (selectedRule ? getTaxFormulaInputKeys(selectedRule.formula) : []),
@@ -376,22 +447,26 @@ function TaxRuleTestCaseFormBody({
   const debouncedPreviewInputs = useDebounce(previewInputs, 350);
   const previewInputsSettled =
     JSON.stringify(previewInputs) === JSON.stringify(debouncedPreviewInputs);
-  const previewRequired = !initial || inputsChanged;
+  const previewRequired = !isErrorTest && (!initial || inputsChanged);
   const previewInputsValid = hasValidFormulaInputs(formulaInputKeys, previewInputs);
   const preview = usePreviewTaxRuleTestCase(selectedRule?.id ?? '', debouncedPreviewInputs, {
     enabled: Boolean(selectedRule) && previewRequired && previewInputsValid && previewInputsSettled,
   });
   const expected = useMemo(
     () =>
-      initial && !inputsChanged
-        ? getInitialJsonObject(initial.expected)
-        : getInitialJsonObject(
-            previewInputsSettled && !preview.isFetching && !preview.isError
-              ? (preview.data?.expected ?? {})
-              : {},
-          ),
+      isErrorTest
+        ? { error: expectedError.trim() }
+        : initial && !inputsChanged
+          ? getInitialJsonObject(initial.expected)
+          : getInitialJsonObject(
+              previewInputsSettled && !preview.isFetching && !preview.isError
+                ? (preview.data?.expected ?? {})
+                : {},
+            ),
     [
       initial,
+      isErrorTest,
+      expectedError,
       inputsChanged,
       preview.data,
       preview.isError,
@@ -403,7 +478,10 @@ function TaxRuleTestCaseFormBody({
     !previewRequired ||
     (previewInputsSettled && !preview.isFetching && !preview.isError && Boolean(preview.data));
   const canSave =
-    !isSaving && previewReady && (!previewRequired || getExpectedTaxAmount(expected) !== null);
+    !isSaving &&
+    (isErrorTest
+      ? /^[A-Z][A-Z0-9_]{0,79}$/.test(expectedError.trim())
+      : previewReady && (!previewRequired || getExpectedTaxAmount(expected) !== null));
 
   if (initial && initialRuleQuery.isPending) {
     return <LoadingState variant="centered" label={t('form.loadingRule')} />;
@@ -435,6 +513,12 @@ function TaxRuleTestCaseFormBody({
     setFormError(null);
   };
 
+  const setErrorTest = (checked: boolean) => {
+    setIsErrorTest(checked);
+    setInputsChanged(true);
+    setFormError(null);
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const result = schema.safeParse(values);
@@ -447,7 +531,11 @@ function TaxRuleTestCaseFormBody({
       setFormError(new Error(t('form.previewRequired')));
       return;
     }
-    if (getExpectedTaxAmount(expected) === null) {
+    if (isErrorTest && !/^[A-Z][A-Z0-9_]{0,79}$/.test(expectedError.trim())) {
+      setFormError(new Error(t('form.validation.expectedError')));
+      return;
+    }
+    if (!isErrorTest && getExpectedTaxAmount(expected) === null) {
       setFormError(new Error(t('form.validation.expectedAmount')));
       return;
     }
@@ -459,9 +547,14 @@ function TaxRuleTestCaseFormBody({
         const body: PlatformRuleTestCasesControllerUpdateBody = {
           name: result.data.name,
         };
-        if (inputsChanged) {
-          body.inputs = previewInputs;
+        const errorTestChanged = (initial.isErrorTest ?? false) !== isErrorTest;
+        const errorCodeChanged = isErrorTest && initial.expected.error !== expectedError.trim();
+        if (inputsChanged || errorTestChanged || errorCodeChanged) {
+          if (inputsChanged || errorTestChanged) {
+            body.inputs = isErrorTest ? inputs : previewInputs;
+          }
           body.expected = expected;
+          body.isErrorTest = isErrorTest;
         }
         await update.mutateAsync({
           id: initial.id,
@@ -472,9 +565,9 @@ function TaxRuleTestCaseFormBody({
         const body: PlatformRuleTestCasesControllerCreateBody = {
           ruleId: result.data.ruleId,
           name: result.data.name,
-          inputs: previewInputs,
+          inputs: isErrorTest ? inputs : previewInputs,
           expected,
-          isErrorTest: false,
+          isErrorTest,
         };
         await create.mutateAsync({ body, idempotencyKey: crypto.randomUUID() });
       }
@@ -514,6 +607,7 @@ function TaxRuleTestCaseFormBody({
             <FormField
               id="ruleId"
               label={t('form.rule')}
+              description={t('form.help.rule')}
               required
               error={fieldErrors.ruleId}
               help={<FormHelpDialogText title={t('form.rule')} description={t('form.help.rule')} />}
@@ -612,6 +706,7 @@ function TaxRuleTestCaseFormBody({
         <FormField
           id="name"
           label={t('form.name')}
+          description={t('form.help.name')}
           required
           error={fieldErrors.name}
           help={<FormHelpDialogText title={t('form.name')} description={t('form.help.name')} />}
@@ -633,21 +728,97 @@ function TaxRuleTestCaseFormBody({
         <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
           {t('form.sections.inputs')}
         </h3>
-        <FormField
-          id="inputs"
-          label={t('form.inputs')}
-          help={<FormHelpDialogText title={t('form.inputs')} description={t('form.help.inputs')} />}
-          variant="underline"
-        >
-          <div className="space-y-4">
-            {selectedRule && (
-              <div className="grid gap-4 sm:grid-cols-2">
+        <BooleanSetting
+          id="rule-test-is-error"
+          label={t('form.errorTest')}
+          description={t('form.help.errorTest')}
+          checked={isErrorTest}
+          onCheckedChange={setErrorTest}
+          disabled={isSaving}
+          control="checkbox"
+        />
+        {isErrorTest && (
+          <FormField
+            id="expectedError"
+            label={t('form.expectedError')}
+            description={t('form.help.expectedError')}
+            required
+            error={
+              expectedError.trim() && !/^[A-Z][A-Z0-9_]{0,79}$/.test(expectedError.trim())
+                ? t('form.validation.expectedError')
+                : undefined
+            }
+            variant="underline"
+          >
+            <Input
+              id="expectedError"
+              value={expectedError}
+              maxLength={80}
+              onChange={(event) => {
+                setExpectedError(event.target.value.toUpperCase());
+                setFormError(null);
+              }}
+              disabled={isSaving}
+              className="h-11 font-mono"
+            />
+          </FormField>
+        )}
+        <div className="space-y-4">
+          <div className="flex items-center gap-1">
+            <h4 className="text-foreground text-sm font-medium">{t('form.inputs')}</h4>
+            <FormHelpDialogText title={t('form.inputs')} description={t('form.help.inputs')} />
+          </div>
+          <p className="text-muted-foreground text-sm">{t('form.help.inputs')}</p>
+          {selectedRule && (
+            <div className="space-y-5">
+              {isErrorTest && (
+                <FormField
+                  id="error-test-inputs"
+                  label={t('form.errorInputs')}
+                  description={t('form.help.errorInputs')}
+                  variant="underline"
+                >
+                  <JsonValueEditorDialog
+                    label={t('form.errorInputs')}
+                    value={inputs}
+                    onChange={(next) => {
+                      setInputValues(next);
+                      setInputsChanged(true);
+                    }}
+                    lockedKeys={selectedRuleSet?.countryCode ? ['country_code'] : []}
+                    disabled={isSaving}
+                    triggerLabel={t('form.editErrorInputs')}
+                  />
+                </FormField>
+              )}
+              <TaxJsonValuePreview
+                label={t('form.ruleFormula')}
+                value={toJsonPreviewValue(selectedRule.formula)}
+                valueTone="formula"
+                currencyCode={
+                  typeof selectedRule.formula.currency === 'string'
+                    ? selectedRule.formula.currency
+                    : selectedRuleSet
+                      ? countriesByCode[selectedRuleSet.countryCode]?.defaultCurrency
+                      : undefined
+                }
+                countries={countries}
+              />
+
+              <div className="space-y-4">
                 {selectedRuleSet?.countryCode && /^[A-Z]{2}$/.test(selectedRuleSet.countryCode) && (
                   <div className="space-y-2">
-                    <span className="text-foreground text-sm font-medium">
+                    <p
+                      id="formula-input-country-code-label"
+                      className="text-foreground text-sm font-medium"
+                    >
                       <TaxJsonKeyLabel name="country_code" />
-                    </span>
-                    <div className="border-input bg-background flex h-11 items-center gap-2 rounded-md border px-3">
+                    </p>
+                    <div
+                      role="group"
+                      aria-labelledby="formula-input-country-code-label"
+                      className="bg-muted/40 flex h-11 items-center gap-2 rounded-md px-3"
+                    >
                       <CountryLogo
                         countryCode={selectedRuleSet.countryCode}
                         logoUrl={countriesByCode[selectedRuleSet.countryCode]?.logoUrl}
@@ -655,76 +826,63 @@ function TaxRuleTestCaseFormBody({
                       />
                       <code className="font-mono text-sm">{selectedRuleSet.countryCode}</code>
                     </div>
+                    <p className="text-muted-foreground text-sm">{t('form.help.countryInput')}</p>
                   </div>
                 )}
-                {formulaInputKeys.map((key) => (
-                  <div key={key} className="space-y-2">
-                    <label
-                      htmlFor={`formula-input-${key}`}
-                      className="text-foreground text-sm font-medium"
+                {formulaInputKeys.map((key) => {
+                  const inputId = `formula-input-${key}`;
+                  return (
+                    <FormField
+                      key={key}
+                      id={inputId}
+                      description={t('form.help.numericInput')}
+                      variant="underline"
                     >
-                      <TaxJsonKeyLabel name={key} />
-                    </label>
-                    <Input
-                      id={`formula-input-${key}`}
-                      type="number"
-                      step="any"
-                      value={
-                        typeof inputs[key] === 'string' || typeof inputs[key] === 'number'
-                          ? String(inputs[key])
-                          : ''
-                      }
-                      onChange={(event) => setInputField(key, event.target.value)}
-                      disabled={isSaving}
-                      required
-                      className="h-11"
-                    />
-                  </div>
-                ))}
+                      <label htmlFor={inputId} className="text-foreground text-sm font-medium">
+                        <TaxJsonKeyLabel name={key} />
+                      </label>
+                      <Input
+                        id={inputId}
+                        type="number"
+                        step="any"
+                        value={
+                          typeof inputs[key] === 'string' || typeof inputs[key] === 'number'
+                            ? String(inputs[key])
+                            : ''
+                        }
+                        onChange={(event) => setInputField(key, event.target.value)}
+                        disabled={isSaving}
+                        required
+                        className="h-11"
+                      />
+                    </FormField>
+                  );
+                })}
               </div>
-            )}
-            {selectedRule && formulaInputKeys.length === 0 && (
-              <p className="text-muted-foreground text-sm">{t('form.noFormulaInputs')}</p>
-            )}
-            {!selectedRule && (
-              <p className="text-muted-foreground text-sm">{t('form.selectRuleFirst')}</p>
-            )}
-            {(selectedRule || Object.keys(inputs).length > 0) && (
-              <div className="grid gap-3 lg:grid-cols-2">
-                <TaxJsonValuePreview
-                  label={t('form.calculationResources')}
-                  value={inputs}
-                  valueTone="input"
-                  currencyCode={
-                    typeof selectedRule?.formula.currency === 'string'
-                      ? selectedRule.formula.currency
-                      : selectedRuleSet
-                        ? countriesByCode[selectedRuleSet.countryCode]?.defaultCurrency
-                        : undefined
-                  }
-                  countries={countries}
-                  className="h-full"
-                />
-                {selectedRule && (
-                  <TaxJsonValuePreview
-                    label={t('form.ruleFormula')}
-                    value={toJsonPreviewValue(selectedRule.formula)}
-                    valueTone="formula"
-                    currencyCode={
-                      typeof selectedRule.formula.currency === 'string'
-                        ? selectedRule.formula.currency
-                        : selectedRuleSet
-                          ? countriesByCode[selectedRuleSet.countryCode]?.defaultCurrency
-                          : undefined
-                    }
-                    countries={countries}
-                    className="h-full"
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        </FormField>
+            </div>
+          )}
+          {selectedRule && formulaInputKeys.length === 0 && (
+            <p className="text-muted-foreground text-sm">{t('form.noFormulaInputs')}</p>
+          )}
+          {!selectedRule && (
+            <p className="text-muted-foreground text-sm">{t('form.selectRuleFirst')}</p>
+          )}
+          {(selectedRule || Object.keys(inputs).length > 0) && (
+            <TaxJsonValuePreview
+              label={t('form.calculationResources')}
+              value={inputs}
+              valueTone="input"
+              currencyCode={
+                typeof selectedRule?.formula.currency === 'string'
+                  ? selectedRule.formula.currency
+                  : selectedRuleSet
+                    ? countriesByCode[selectedRuleSet.countryCode]?.defaultCurrency
+                    : undefined
+              }
+              countries={countries}
+            />
+          )}
+        </div>
       </section>
 
       <section className="space-y-4">
@@ -741,7 +899,9 @@ function TaxRuleTestCaseFormBody({
           variant="underline"
         >
           <div className="space-y-3">
-            <p className="text-muted-foreground text-sm">{t('form.expectedIsCalculated')}</p>
+            <p className="text-muted-foreground text-sm">
+              {isErrorTest ? t('form.expectedErrorDescription') : t('form.expectedIsCalculated')}
+            </p>
             {previewRequired &&
               previewInputsValid &&
               (!previewInputsSettled || preview.isFetching) && (

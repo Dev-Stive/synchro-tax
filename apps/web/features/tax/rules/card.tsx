@@ -8,7 +8,7 @@
  *
  * @module features/tax/rules/card
  */
-import { EyeIcon, File02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons';
+import { EyeIcon, File02Icon, PencilEdit01Icon, TestTubeIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
@@ -23,10 +23,12 @@ import { DateDisplay } from '@/components/common/date-display';
 import { TaxAuthorityLogo } from '@/components/common/tax-authority-logo';
 import { ReferenceLink } from '@/components/tables/factory';
 import { DataTableRowActions } from '@/components/tables/data-table-row-actions';
+import { Button } from '@workspace/ui/components/button';
 import { useTaxRuleSet } from '@/features/tax/hooks';
 import { resourceOverlayPath } from '@/lib/constants/routes';
 
 import { TaxRuleFormulaSummary } from './formula-summary';
+import { TaxRuleCalculatorParameters, TaxRuleCalculatorSummary } from '../calculators/rule-summary';
 import { TaxRuleApplicabilityBadges, TaxRuleScheduleBadge } from './rule-badges';
 import { TaxRuleSetReference } from './rule-set-reference';
 
@@ -36,6 +38,10 @@ export interface TaxRuleCardActions {
   onView: (id: string) => void;
   /** Ouvre l’édition lorsque le jeu parent est encore en brouillon. */
   onEdit: (id: string) => void;
+  /** Opens the dedicated list for this rule's persisted test cases. */
+  onTestCases: (id: string) => void;
+  /** Opens the progressive runner for every persisted scenario of the rule. */
+  onRunAll: (record: RuleResponse) => void;
   /** Demande confirmation avant suppression. */
   onDelete: (record: RuleResponse) => void;
   /** Désactive les commandes pendant une suppression en cours. */
@@ -57,9 +63,9 @@ export interface TaxRuleCardProps {
 }
 
 /**
- * Présente les références, tous les critères d’applicabilité, l’échéance et
- * le résumé de formule d’une règle dans une carte responsive. Les expressions
- * JSON complètes restent consultables dans la fiche détaillée.
+ * Présente les références, les critères d’applicabilité, l’échéance et la
+ * formule JSON complète dans une carte responsive, avec le même aperçu que
+ * la fiche détaillée.
  *
  * @param props DTO de règle, références et callbacks de gestion.
  * @returns Carte de consultation avec actions contextuelles.
@@ -74,6 +80,7 @@ export function TaxRuleCard({
   const t = useTranslations('admin.tax.rules');
   const ruleSetQuery = useTaxRuleSet(record.ruleSetId, { enabled: !ruleSet });
   const resolvedRuleSet = ruleSet ?? ruleSetQuery.data;
+  const ruleCountry = countries.find(({ code }) => code === resolvedRuleSet?.countryCode);
   const canManage = resolvedRuleSet?.status === 'draft';
 
   const customActions = actions
@@ -82,6 +89,16 @@ export function TaxRuleCard({
           label: t('actions.view'),
           icon: <HugeiconsIcon icon={EyeIcon} className="size-4" aria-hidden />,
           onClick: () => actions.onView(record.id),
+        },
+        {
+          label: t('actions.viewTestCases'),
+          icon: <HugeiconsIcon icon={TestTubeIcon} className="size-4" aria-hidden />,
+          onClick: () => actions.onTestCases(record.id),
+        },
+        {
+          label: t('actions.runAllTests'),
+          icon: <HugeiconsIcon icon={TestTubeIcon} className="size-4" aria-hidden />,
+          onClick: () => actions.onRunAll(record),
         },
         ...(canManage
           ? [
@@ -174,17 +191,60 @@ export function TaxRuleCard({
           </h3>
           <TaxRuleApplicabilityBadges applicability={record.applicability} countries={countries} />
         </section>
-        <section className="border-border/60 bg-muted/30 flex min-w-0 flex-col gap-1 rounded-sm border px-3 py-2.5">
-          <span className="text-muted-foreground text-xs font-medium">{t('table.formula')}</span>
-          <TaxRuleFormulaSummary formula={record.formula} />
+        <section className="border-border/60 bg-muted/30 pointer-events-auto relative z-20 flex min-w-0 flex-col gap-1 rounded-sm border px-3 py-2.5">
+          <TaxRuleFormulaSummary
+            formula={record.formula}
+            countries={countries}
+            currencyCode={ruleCountry?.defaultCurrency}
+          />
+        </section>
+        <section className="border-border/60 bg-muted/10 pointer-events-auto relative z-20 min-w-0 rounded-sm border p-3">
+          <h3 className="text-muted-foreground mb-1.5 text-[11px] font-semibold uppercase tracking-wide">
+            {t('table.calculator')}
+          </h3>
+          <TaxRuleCalculatorSummary calculator={record.calculator} />
+          <TaxRuleCalculatorParameters
+            calculator={record.calculator}
+            currencyCode={ruleCountry?.defaultCurrency}
+          />
         </section>
       </div>
 
-      <footer className="border-border/50 pointer-events-none relative z-10 flex min-w-0 items-center justify-between gap-3 border-t px-3 py-2.5">
+      <footer className="border-border/50 pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t px-3 py-2.5">
         <span className="text-muted-foreground min-w-0 truncate text-xs">
           <span className="font-medium">{t('table.createdAt')}: </span>
           <DateDisplay value={record.createdAt} variant="short" />
         </span>
+        {actions && (
+          <div className="pointer-events-auto relative z-20 flex flex-wrap items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="shrink-0 gap-2 rounded-sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                actions.onRunAll(record);
+              }}
+            >
+              <HugeiconsIcon icon={TestTubeIcon} className="size-4" aria-hidden />
+              {t('actions.runAllTests')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="shrink-0 gap-2 rounded-sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                actions.onTestCases(record.id);
+              }}
+            >
+              <HugeiconsIcon icon={File02Icon} className="size-4" aria-hidden />
+              {t('actions.viewTestCases')}
+            </Button>
+          </div>
+        )}
       </footer>
     </article>
   );

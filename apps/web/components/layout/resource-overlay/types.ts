@@ -174,10 +174,10 @@ export interface ResourceConfig {
     | 'admin.tax.rules.singular'
     | 'admin.tax.ruleTestCases.singular'
     | 'admin.tax.calculators.singular'
+    | 'admin.tax.cnpsSectorRiskGroups.singular'
     | 'admin.reference.accountingCategories.singular'
     | 'admin.reference.accountPlans.singular'
     | 'navigation.sidebar.referenceResources.ledgerAccounts.singular'
-    | 'navigation.sidebar.integrationCapabilityTypes'
     | 'marketplace.attributes.singular'
     | 'marketplace.categories.singular'
     | 'marketplace.productTypes.singular'
@@ -194,7 +194,17 @@ export interface ResourceConfig {
     | 'admin.organizationAudits.invitations.title'
     | 'admin.organizationAudits.fiscalYears.title'
     | 'admin.organizationAudits.verifications.title'
-    | 'admin.organizationAudits.grants.title';
+    | 'admin.organizationAudits.grants.title'
+    | 'integrations.providers.singular'
+    | 'integrations.connections.singular'
+    | 'integrations.capabilities.singular'
+    | 'integrations.capabilityTypes.singular'
+    | 'integrations.routes.singular'
+    | 'integrations.plans.singular'
+    | 'integrations.subscriptions.singular'
+    | 'integrations.health.singular'
+    | 'integrations.exchanges.singular'
+    | 'integrations.inboundEvents.singular';
 
   /**
    * Overrides de titre par mode. Optionnel — si absent, titre

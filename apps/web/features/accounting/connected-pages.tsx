@@ -17,7 +17,7 @@ import { DateDisplay } from '@/components/common/date-display';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { StatusBadge } from '@/components/common/status-badge';
 import { PERMISSION } from '@/lib/constants/permissions';
 import { hasPermission } from '@/lib/auth/permissions';
@@ -176,7 +176,7 @@ export function AccountingEntryDetailPage({ params }: RouteProps) {
   if (query.isPending)
     return (
       <PageContainer as="main" size="default">
-        <RouteLoadingState variant="centered" label="Chargement de l’écriture…" />
+        <LoadingState variant="centered" label="Chargement de l’écriture…" />
       </PageContainer>
     );
   if (query.isError || !query.data)
@@ -669,7 +669,7 @@ export function AccountingCategoryDetailPage({ params }: RouteProps) {
   if (query.isPending)
     return (
       <PageContainer as="main" size="default">
-        <RouteLoadingState variant="centered" label="Chargement de la catégorie…" />
+        <LoadingState variant="centered" label="Chargement de la catégorie…" />
       </PageContainer>
     );
   if (query.isError || !query.data)
@@ -920,7 +920,7 @@ export function AccountingPeriodDetailPage({ params }: RouteProps) {
   if (query.isPending)
     return (
       <PageContainer as="main" size="default">
-        <RouteLoadingState variant="centered" label="Chargement de la période…" />
+        <LoadingState variant="centered" label="Chargement de la période…" />
       </PageContainer>
     );
   if (query.isError || !query.data)
@@ -1132,7 +1132,7 @@ export function BusinessPartyDetailPage({ params }: RouteProps) {
   if (query.isPending)
     return (
       <PageContainer as="main" size="default">
-        <RouteLoadingState variant="centered" label="Chargement du tiers…" />
+        <LoadingState variant="centered" label="Chargement du tiers…" />
       </PageContainer>
     );
   if (query.isError || !query.data)

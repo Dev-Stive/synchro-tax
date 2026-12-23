@@ -87,6 +87,7 @@ describe('PasswordResetUseCase', () => {
       findActiveByPurpose: vi.fn(),
       verify: vi.fn(),
       consumeIfActive: vi.fn(),
+      consumeAllActiveByPurpose: vi.fn().mockResolvedValue(0),
     };
   }
   function makeSessions() {
@@ -152,7 +153,9 @@ describe('PasswordResetUseCase', () => {
     });
     expect(result.ok).toBe(true);
     expect(Date.parse(result.challengeExpiresAt)).toBeGreaterThan(Date.now());
-    expect(Date.parse(result.resendAvailableAt)).toBeGreaterThan(Date.now());
+    expect(Date.parse(result.resendAvailableAt)).toBeLessThanOrEqual(
+      Date.now(),
+    );
     expect(challenges.create).not.toHaveBeenCalled();
   });
 
@@ -174,7 +177,7 @@ describe('PasswordResetUseCase', () => {
       nextStep: 'reset_password',
       linkWatchId: 'tracked-watch-id',
       challengeExpiresAt: '2026-06-01T10:10:00.000Z',
-      resendAvailableAt: '2026-06-01T10:01:00.000Z',
+      resendAvailableAt: '2026-06-01T10:00:00.000Z',
     });
     expect(linkWatch.issue).toHaveBeenCalledWith('c1');
     expect(challenges.create).toHaveBeenCalledWith(
@@ -291,6 +294,38 @@ describe('PasswordResetUseCase', () => {
     });
   });
 
+  it('request : chaque demande de reset actif crée un nouveau code sans remplacer les anciens', async () => {
+    users.findByEmail.mockResolvedValue(makeUserRow());
+    challenges.findActiveByPurpose.mockResolvedValue({
+      id: 'recent-reset-challenge',
+      channel: 'email',
+      target: 'amina@example.cm',
+      purpose: 'password_reset',
+      createdAt: new Date(Date.now() - 10_000),
+      expiresAt: new Date(Date.now() + 590_000),
+    });
+    const createdAt = new Date();
+    challenges.createForDelivery.mockResolvedValue({
+      challengeId: 'new-reset-challenge',
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 600_000),
+    });
+
+    const result = await useCase.executeRequest(makeCtx(), {
+      email: 'amina@example.cm',
+    });
+
+    expect(challenges.findActiveByPurpose).not.toHaveBeenCalled();
+    expect(challenges.createForDelivery).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-uuid' }),
+      expect.objectContaining({ purpose: 'password_reset' }),
+    );
+    expect(result.linkWatchId).toBe('tracked-watch-id');
+    expect(Date.parse(result.resendAvailableAt)).toBeLessThanOrEqual(
+      Date.now(),
+    );
+  });
+
   it('request : remplace un challenge signup existant sans reprise reset dans son lien', async () => {
     users.findByEmail.mockResolvedValue(makeUserRow({ emailVerifiedAt: null }));
     challenges.findActiveByPurpose.mockResolvedValue({
@@ -373,6 +408,29 @@ describe('PasswordResetUseCase', () => {
     expect(resetToken.generate).not.toHaveBeenCalled();
   });
 
+  it('verify-code : invalide tous les anciens codes après une vérification réussie', async () => {
+    users.findByEmail.mockResolvedValue(makeUserRow());
+    challenges.verify.mockResolvedValue({
+      purpose: 'password_reset',
+      challengeId: 'matched-challenge',
+    });
+
+    await useCase.executeVerifyCode(makeCtx(), {
+      email: 'amina@example.cm',
+      code: '123456',
+    });
+
+    expect(challenges.consumeAllActiveByPurpose).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-uuid' }),
+      'user-uuid',
+      'password_reset',
+    );
+    expect(resetToken.generate).toHaveBeenCalledWith(
+      'user-uuid',
+      'matched-challenge',
+    );
+  });
+
   it('resend : contact inconnu → réponse générique sans challenge ni envoi', async () => {
     users.findByEmail.mockResolvedValue(null);
 
@@ -388,13 +446,16 @@ describe('PasswordResetUseCase', () => {
     expect(authEmail.send).not.toHaveBeenCalled();
   });
 
-  it('resend : cooldown actif → réponse générique sans nouvel envoi', async () => {
-    users.findByEmail.mockResolvedValue(makeUserRow());
+  it('resend : cooldown signup actif → réponse générique sans nouvel envoi', async () => {
+    users.findByEmail.mockResolvedValue(
+      makeUserRow({ emailVerifiedAt: null, passwordHash: null }),
+    );
     challenges.findActiveByPurpose.mockResolvedValue({
       createdAt: new Date(Date.now() - 10_000),
       expiresAt: new Date(Date.now() + 590_000),
       channel: 'email',
       target: 'amina@example.cm',
+      purpose: 'signup',
     });
 
     const result = await useCase.executeResend(makeCtx(), {
@@ -405,6 +466,41 @@ describe('PasswordResetUseCase', () => {
     expect(result.challengeExpiresAt).toEqual(expect.any(String));
     expect(challenges.create).not.toHaveBeenCalled();
     expect(authEmail.send).not.toHaveBeenCalled();
+  });
+
+  it('resend : chaque demande de reset actif crée une nouvelle livraison malgré le code récent', async () => {
+    users.findByEmail.mockResolvedValue(makeUserRow());
+    challenges.findActiveByPurpose.mockResolvedValue({
+      id: 'recent-reset-challenge',
+      createdAt: new Date(Date.now() - 10_000),
+      expiresAt: new Date(Date.now() + 590_000),
+      channel: 'email',
+      target: 'amina@example.cm',
+      purpose: 'password_reset',
+    });
+    const createdAt = new Date();
+    challenges.createForDelivery.mockResolvedValue({
+      challengeId: 'replacement-challenge',
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 600_000),
+    });
+
+    const result = await useCase.executeResend(makeCtx(), {
+      email: 'amina@example.cm',
+    });
+
+    expect(challenges.findActiveByPurpose).not.toHaveBeenCalled();
+    expect(challenges.createForDelivery).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-uuid' }),
+      expect.objectContaining({
+        purpose: 'password_reset',
+        channel: 'email',
+        target: 'amina@example.cm',
+      }),
+    );
+    expect(Date.parse(result.resendAvailableAt)).toBeLessThanOrEqual(
+      Date.now(),
+    );
   });
 
   it('resend : challenge absent ou expiré → crée et envoie un nouveau challenge', async () => {

@@ -319,6 +319,8 @@ export interface DataTableProps<TData, TValue>
   data: TData[];
   /** Classes CSS additionnelles */
   className?: string;
+  /** Classes CSS additionnelles sur le conteneur bordé du tableau. */
+  tableContainerClassName?: string;
   /** Activer la sélection des lignes */
   enableRowSelection?: boolean;
   /** État contrôlé des lignes sélectionnées. */

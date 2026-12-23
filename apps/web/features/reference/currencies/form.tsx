@@ -296,10 +296,3 @@ function CurrencyFormBody(props: CurrenciesFormProps & { initial?: CurrencyRespo
     </form>
   );
 }
-
-/**
- * Aide contextuelle de devise, affichée dans un panneau accessible.
- *
- * @param props Libellé du champ et explication propre à la devise.
- * @returns Bouton d’aide ouvrant un dialogue ou tiroir adapté à l’écran.
- */

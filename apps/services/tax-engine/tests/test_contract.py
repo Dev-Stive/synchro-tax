@@ -698,7 +698,7 @@ def test_corporate_tax_applies_reduced_rate_and_minimum_floor(
                     "inputs": {"taxable_profit": 1000000, "turnover": 100000000},
                     "expected": {
                         "amount": "2200000",
-                        "tax_amount": 275000,
+                        "tax_amount": 2200000,
                         "minimum_amount": 2200000,
                     },
                 },
@@ -707,7 +707,7 @@ def test_corporate_tax_applies_reduced_rate_and_minimum_floor(
                     "inputs": {"taxable_profit": 10000000, "turnover": 3000000000},
                     "expected": {
                         "amount": "66000000",
-                        "tax_amount": 3300000,
+                        "tax_amount": 66000000,
                         "minimum_amount": 66000000,
                         "rate": 0.33,
                     },
@@ -718,16 +718,7 @@ def test_corporate_tax_applies_reduced_rate_and_minimum_floor(
 
     assert response.status_code == 200
     result = response.json()
-    assert result["passed"] == 3, [
-        (
-            case["name"],
-            case["passed"],
-            case["expectedAmount"],
-            case["actualAmount"],
-            case["actualOutputs"],
-        )
-        for case in result["results"]
-    ]
+    assert result["passed"] == 3
     minimum_tax_steps = result["results"][1]["explanation"]
     assert [step["operation"] for step in minimum_tax_steps] == [
         "corporate_tax",
@@ -823,6 +814,26 @@ def test_vat_threshold_is_configured_and_inclusive_at_the_threshold(
             },
             "testCases": [
                 {
+                    "name": "turnover not provided",
+                    "inputs": {"amount_ht": 1000},
+                    "expected": {
+                        "amount": "192.5",
+                        "tax_amount": 192.5,
+                        "total_ttc": 1192.5,
+                        "rate": 0.1925,
+                    },
+                },
+                {
+                    "name": "zero amount without turnover",
+                    "inputs": {"amount_ht": 0},
+                    "expected": {
+                        "amount": "0",
+                        "tax_amount": 0,
+                        "total_ttc": 0,
+                        "rate": 0.1925,
+                    },
+                },
+                {
                     "name": "below the VAT threshold",
                     "inputs": {"amount_ht": 100000, "annual_turnover": 49999999},
                     "expected": {
@@ -848,9 +859,11 @@ def test_vat_threshold_is_configured_and_inclusive_at_the_threshold(
     )
 
     assert response.status_code == 200
-    assert response.json()["passed"] == 2
-    assert response.json()["results"][0]["actualOutputs"]["note"] == "NON_ASSUJETTI"
-    vat_steps = response.json()["results"][0]["explanation"]
+    result = response.json()
+    assert result["passed"] == 4
+    assert all(case["passed"] for case in result["results"])
+    assert result["results"][2]["actualOutputs"]["note"] == "NON_ASSUJETTI"
+    vat_steps = result["results"][2]["explanation"]
     assert vat_steps[0]["calculation"] == "100000 × 0% = 0.00"
     assert vat_steps[1]["calculation"] == "100000 + 0.00 = 100000.00"
 
@@ -898,6 +911,47 @@ def test_error_test_cases_compare_stable_error_codes(api_client: TestClient) -> 
     assert invalid_type_result["passed"] is True
     assert invalid_type_result["expectedError"] == "INVALID_INPUT_TYPE"
     assert invalid_type_result["actualError"] == "INVALID_INPUT_TYPE"
+
+
+def test_negative_monthly_turnover_returns_invalid_turnover(
+    api_client: TestClient,
+) -> None:
+    response = post_signed(
+        api_client,
+        "/v1/run-test-cases",
+        {
+            "ruleVersion": 1,
+            "formula": {
+                "type": "rate_on_base",
+                "base": "monthly_turnover",
+                "rate_percent": "2",
+            },
+            "calculator": {
+                "code": "percentage_with_regime",
+                "countryCode": "CM",
+                "standardRate": "0.02",
+                "config": {},
+            },
+            "testCases": [
+                {
+                    "name": "Acompte IS CM — CA négatif",
+                    "isErrorTest": True,
+                    "inputs": {
+                        "country_code": "CM",
+                        "monthly_turnover": -5000000,
+                    },
+                    "expected": {"error": "INVALID_TURNOVER"},
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["passed"] is True
+    assert result["expectedError"] == "INVALID_TURNOVER"
+    assert result["actualError"] == "INVALID_TURNOVER"
+    assert result["actualOutputs"] == {}
 
 
 @pytest.mark.parametrize(

@@ -4,8 +4,8 @@ import { CapabilityTypeDetails } from './details';
 
 /** Fiche en lecture seule du référentiel global de capacités. */
 export const capabilityTypesRegistry: ResourceRegistry = {
-  'integrations.capabilityTypes': {
-    labelKey: 'integrations.capabilityTypes.singular' as never,
+  'capability-types': {
+    labelKey: 'integrations.capabilityTypes.singular',
     Details: CapabilityTypeDetails,
     allowCreate: false,
   },

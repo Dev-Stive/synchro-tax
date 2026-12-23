@@ -25,11 +25,11 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
 
 import type {
-  PlatformRulesControllerListQuery,
+  RulesControllerListQuery,
   RuleResponse,
-  RuleSetResponse,
   TaxObligationTypeResponse,
 } from '@workspace/contracts';
 import { Button } from '@workspace/ui/components/button';
@@ -42,6 +42,11 @@ import { Skeleton } from '@/components/common/skeleton';
 import { DataTableFacetedFilter } from '@/components/tables/data-table-faceted-filter';
 import { DataTablePagination } from '@/components/tables/data-table-pagination';
 import type { FacetedFilterConfig } from '@/components/tables/types';
+import {
+  isTaxCalculatorCode,
+  TAX_CALCULATOR_CODES,
+  TAX_CALCULATOR_NAME_KEYS,
+} from '@/features/tax/calculators/presentation';
 import { LoadingState } from '@/components/layout/loading-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
@@ -54,12 +59,15 @@ import {
 } from '@/features/tax/hooks';
 import { setOverlayTarget } from '@/lib/constants/routes';
 import { getLocalizedCountryName } from '@/lib/utils/country';
+import { getTaxScopedResourcePath } from '@/features/tax/scope/routes';
+import { isTaxRuleSetStatus, TAX_RULE_SET_STATUSES } from './presentation';
 
 import { TaxRuleCard } from './card';
 import { TaxRulesTable } from './table/table';
+import { TaxRuleBulkTestOverlay } from '../rule-test-cases/bulk-run-dialog';
 
 /** Requête initiale et taille standard des pages. */
-const DEFAULT_QUERY: PlatformRulesControllerListQuery = { limit: 25 };
+const DEFAULT_QUERY: RulesControllerListQuery = { limit: 25 };
 /** Limites acceptées par le contrat API et la pagination partagée. */
 const PAGE_LIMIT_OPTIONS = [10, 25, 50, 100, 200];
 /** Délai commun des recherches distantes dans les deux présentations. */
@@ -77,13 +85,16 @@ type RulesView = 'cards' | 'table';
  */
 export function TaxRulesList(): ReactElement {
   const t = useTranslations('admin.tax.rules');
+  const tCalculator = useTranslations('admin.tax.calculators');
   const locale = useLocale();
-  const [query, setQuery] = useState<PlatformRulesControllerListQuery>(DEFAULT_QUERY);
+  const router = useRouter();
+  const [query, setQuery] = useState<RulesControllerListQuery>(DEFAULT_QUERY);
   const [view, setView] = useState<RulesView>('cards');
   const [searchValue, setSearchValue] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
   const [deleting, setDeleting] = useState<RuleResponse | null>(null);
+  const [runAllRule, setRunAllRule] = useState<RuleResponse | null>(null);
 
   const rules = useTaxRules(query, { placeholderData: keepPreviousData });
   const ruleSetsQuery = useAllTaxRuleSets({}, { placeholderData: keepPreviousData });
@@ -91,7 +102,7 @@ export function TaxRulesList(): ReactElement {
   const countriesQuery = useEnabledCountries();
   const remove = useDeleteTaxRule();
 
-  const records = rules.data?.items ?? [];
+  const records = useMemo(() => rules.data?.items ?? [], [rules.data?.items]);
   const nextCursor = rules.data?.nextCursor ?? null;
   const ruleSets = useMemo(() => ruleSetsQuery.data ?? [], [ruleSetsQuery.data]);
   const obligationTypes = useMemo(
@@ -118,25 +129,13 @@ export function TaxRulesList(): ReactElement {
     () => new Map(countries.map((country) => [country.code, country])),
     [countries],
   );
-  const authorityById = useMemo(
-    () =>
-      new Map(
-        obligationTypes.flatMap((obligationType) =>
-          obligationType.authority
-            ? [[obligationType.authority.id, obligationType.authority] as const]
-            : [],
-        ),
-      ),
-    [obligationTypes],
-  );
-
   const resetPagination = useCallback(() => {
     setPageIndex(0);
     setCursorHistory([undefined]);
   }, []);
 
   const updateQuery = useCallback(
-    (changes: Partial<PlatformRulesControllerListQuery>) => {
+    (changes: Partial<RulesControllerListQuery>) => {
       setQuery((current) => ({ ...current, ...changes, cursor: undefined }));
       resetPagination();
     },
@@ -188,36 +187,19 @@ export function TaxRulesList(): ReactElement {
   );
 
   const handlePageSizeChange = (limit: number) => updateQuery({ limit });
-  const handleTableQueryChange = (nextQuery: PlatformRulesControllerListQuery) => {
+  const handleTableQueryChange = (nextQuery: RulesControllerListQuery) => {
     updateQuery({
       q: nextQuery.q,
       ruleSetId: nextQuery.ruleSetId,
       obligationTypeId: nextQuery.obligationTypeId,
+      countryCode: nextQuery.countryCode,
+      calculatorCode: nextQuery.calculatorCode,
+      ruleSetStatus: nextQuery.ruleSetStatus,
       limit: nextQuery.limit,
     });
   };
 
   const filterOptions = useMemo<FacetedFilterConfig[]>(() => {
-    const ruleSetOptions = ruleSets.map((ruleSet: RuleSetResponse) => {
-      const country = countryByCode.get(ruleSet.countryCode);
-      const authority = ruleSet.authorityId ? authorityById.get(ruleSet.authorityId) : undefined;
-      const countryName = country
-        ? getLocalizedCountryName(
-            country.code,
-            locale,
-            locale.startsWith('fr') ? country.nameFr : country.nameEn,
-          )
-        : ruleSet.countryCode;
-      return {
-        value: ruleSet.id,
-        label: `${ruleSet.name} · ${ruleSet.code} v${ruleSet.version} · ${countryName}`,
-        icon: BankIcon,
-        imageUrl: authority?.logoUrl ?? country?.logoUrl ?? undefined,
-        fallbackImageUrls: [country?.logoUrl].filter((logoUrl): logoUrl is string =>
-          Boolean(logoUrl),
-        ),
-      };
-    });
     const obligationOptions = obligationTypes.map((obligationType) => {
       const country = obligationType.countryCode
         ? countryByCode.get(obligationType.countryCode)
@@ -241,14 +223,34 @@ export function TaxRulesList(): ReactElement {
         ),
       };
     });
+    const countryOptions = countries.map((country) => ({
+      value: country.code,
+      label: getLocalizedCountryName(
+        country.code,
+        locale,
+        locale.startsWith('fr') ? country.nameFr : country.nameEn,
+      ),
+      icon: BankIcon,
+      imageUrl: country.logoUrl ?? undefined,
+    }));
+    const calculatorOptions = TAX_CALCULATOR_CODES.map((code) => ({
+      value: code,
+      label: tCalculator(TAX_CALCULATOR_NAME_KEYS[code]),
+      icon: BankIcon,
+    }));
+    const statusOptions = TAX_RULE_SET_STATUSES.map((status) => ({
+      value: status,
+      label: t(`ruleSetStatuses.${status}`),
+      icon: File02Icon,
+    }));
 
     return [
       {
-        columnId: 'ruleSetId',
-        title: t('filters.ruleSet'),
+        columnId: 'countryCode',
+        title: t('filters.country'),
         singleSelect: true,
-        options: ruleSetOptions,
-        isLoading: ruleSetsQuery.isFetching,
+        options: countryOptions,
+        isLoading: countriesQuery.isFetching,
       },
       {
         columnId: 'obligationTypeId',
@@ -257,15 +259,27 @@ export function TaxRulesList(): ReactElement {
         options: obligationOptions,
         isLoading: obligationTypesQuery.isFetching,
       },
+      {
+        columnId: 'calculatorCode',
+        title: t('filters.calculator'),
+        singleSelect: true,
+        options: calculatorOptions,
+      },
+      {
+        columnId: 'ruleSetStatus',
+        title: t('filters.status'),
+        singleSelect: true,
+        options: statusOptions,
+      },
     ];
   }, [
     countryByCode,
-    authorityById,
     locale,
     obligationTypes,
     obligationTypesQuery.isFetching,
-    ruleSets,
-    ruleSetsQuery.isFetching,
+    countries,
+    countriesQuery.isFetching,
+    tCalculator,
     t,
   ]);
 
@@ -275,6 +289,16 @@ export function TaxRulesList(): ReactElement {
   const editRule = useCallback((id: string) => {
     setOverlayTarget({ mode: 'edit', id });
   }, []);
+  const openTestCases = useCallback(
+    (id: string) => {
+      const rule = records.find((candidate) => candidate.id === id);
+      const countryCode = rule ? ruleSetsById.get(rule.ruleSetId)?.countryCode : null;
+      router.push(
+        getTaxScopedResourcePath(countryCode ?? null, `rules/${encodeURIComponent(id)}/test-cases`),
+      );
+    },
+    [records, router, ruleSetsById],
+  );
   const createRule = useCallback(() => {
     setOverlayTarget({ mode: 'create' });
   }, []);
@@ -301,15 +325,38 @@ export function TaxRulesList(): ReactElement {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     searchTimeout.current = null;
     setSearchValue('');
-    updateQuery({ q: undefined, ruleSetId: undefined, obligationTypeId: undefined });
+    updateQuery({
+      q: undefined,
+      ruleSetId: undefined,
+      obligationTypeId: undefined,
+      countryCode: undefined,
+      calculatorCode: undefined,
+      ruleSetStatus: undefined,
+    });
   };
   const handleCardFacetChange = (columnId: string, values: string[]) => {
-    if (columnId === 'ruleSetId') updateQuery({ ruleSetId: values[0] });
+    if (columnId === 'countryCode') updateQuery({ countryCode: values[0] });
     if (columnId === 'obligationTypeId') updateQuery({ obligationTypeId: values[0] });
+    if (columnId === 'calculatorCode') {
+      const value = values[0];
+      updateQuery({
+        calculatorCode: value && isTaxCalculatorCode(value) ? value : undefined,
+      });
+    }
+    if (columnId === 'ruleSetStatus') {
+      const value = values[0];
+      updateQuery({ ruleSetStatus: value && isTaxRuleSetStatus(value) ? value : undefined });
+    }
   };
 
   const hasFilters = Boolean(
-    searchValue.trim() || query.q || query.ruleSetId || query.obligationTypeId,
+    searchValue.trim() ||
+    query.q ||
+    query.ruleSetId ||
+    query.obligationTypeId ||
+    query.countryCode ||
+    query.calculatorCode ||
+    query.ruleSetStatus,
   );
   const isRefreshing =
     rules.isFetching ||
@@ -347,7 +394,7 @@ export function TaxRulesList(): ReactElement {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="border-border flex items-center rounded-lg border"
+              className="border-border flex items-center rounded-sm border"
               role="group"
               aria-label={t('actions.viewMode')}
             >
@@ -467,7 +514,7 @@ export function TaxRulesList(): ReactElement {
                   onChange={(event) => handleSearchChange(event.target.value)}
                   placeholder={t('table.searchPlaceholder')}
                   aria-label={t('filters.search')}
-                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pe-9 ps-8 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pl-8 pr-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
                 />
                 {searchValue && (
                   <Button
@@ -475,7 +522,7 @@ export function TaxRulesList(): ReactElement {
                     variant="ghost"
                     size="icon"
                     aria-label={t('actions.clearSearch')}
-                    className="inset-e-0 absolute top-1 h-8 w-8 rounded-full"
+                    className="inset-e-0 absolute top-1 h-8 w-8 rounded-sm"
                     onClick={() => handleSearchChange('')}
                   >
                     <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden />
@@ -494,15 +541,7 @@ export function TaxRulesList(): ReactElement {
                   options={filter.options}
                   singleSelect
                   isLoading={filter.isLoading}
-                  selectedValues={
-                    filter.columnId === 'ruleSetId'
-                      ? query.ruleSetId
-                        ? [query.ruleSetId]
-                        : []
-                      : query.obligationTypeId
-                        ? [query.obligationTypeId]
-                        : []
-                  }
+                  selectedValues={getSelectedFilterValues(filter.columnId, query)}
                   onFacetChange={(values) => handleCardFacetChange(filter.columnId, values)}
                 />
               ))}
@@ -517,7 +556,7 @@ export function TaxRulesList(): ReactElement {
           {rules.isFetching && !rules.isError ? (
             <RuleCardsSkeleton label={t('page.loading')} />
           ) : records.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               {records.map((record) => (
                 <TaxRuleCard
                   key={record.id}
@@ -528,6 +567,8 @@ export function TaxRulesList(): ReactElement {
                   actions={{
                     onView: openDetails,
                     onEdit: editRule,
+                    onTestCases: openTestCases,
+                    onRunAll: setRunAllRule,
                     onDelete: requestDelete,
                     isPending: remove.isPending,
                   }}
@@ -546,18 +587,20 @@ export function TaxRulesList(): ReactElement {
             />
           )}
 
-          <DataTablePagination
-            paginationMode="cursor"
-            pageIndex={pageIndex}
-            pageSize={pageSize}
-            pageSizeOptions={pageSizeOptions}
-            hasNextPage={Boolean(nextCursor)}
-            paginationLoading={rules.isFetching}
-            pageSizeLabel={t('pagination.limit')}
-            pageLabel={t('pagination.page', { current: pageIndex + 1 })}
-            onPageChange={handlePageChange}
-            onPageSizeChange={handlePageSizeChange}
-          />
+          <div className="mt-6">
+            <DataTablePagination
+              paginationMode="cursor"
+              pageIndex={pageIndex}
+              pageSize={pageSize}
+              pageSizeOptions={pageSizeOptions}
+              hasNextPage={Boolean(nextCursor)}
+              paginationLoading={rules.isFetching}
+              pageSizeLabel={t('pagination.limit')}
+              pageLabel={t('pagination.page', { current: pageIndex + 1 })}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          </div>
         </>
       ) : (
         <TaxRulesTable
@@ -578,9 +621,20 @@ export function TaxRulesList(): ReactElement {
           actions={{
             onView: openDetails,
             onEdit: editRule,
+            onTestCases: openTestCases,
+            onRunAll: setRunAllRule,
             onDelete: requestDelete,
             isPending: remove.isPending,
           }}
+        />
+      )}
+
+      {runAllRule && (
+        <TaxRuleBulkTestOverlay
+          key={runAllRule.id}
+          ruleId={runAllRule.id}
+          ruleLabel={runAllRule.obligationLabel}
+          onClose={() => setRunAllRule(null)}
         />
       )}
 
@@ -623,11 +677,11 @@ export function TaxRulesList(): ReactElement {
  */
 function RuleCardsSkeleton({ label }: { label: string }): ReactElement {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label={label}>
-      {Array.from({ length: 3 }, (_, index) => (
+    <div className="grid gap-4 sm:grid-cols-2" role="status" aria-label={label}>
+      {Array.from({ length: 2 }, (_, index) => (
         <article
           key={index}
-          className="border-border/70 flex min-w-0 flex-col gap-4 rounded-xl border p-4"
+          className="border-border/70 flex min-w-0 flex-col gap-4 rounded-sm border p-4"
         >
           <div className="flex items-start gap-3">
             <Skeleton className="h-11 w-24 shrink-0 rounded-sm" />
@@ -637,8 +691,8 @@ function RuleCardsSkeleton({ label }: { label: string }): ReactElement {
             </div>
           </div>
           <div className="flex gap-2">
-            <Skeleton className="h-6 w-28 rounded-full" />
-            <Skeleton className="h-6 w-20 rounded-full" />
+            <Skeleton className="h-6 w-28 rounded-sm" />
+            <Skeleton className="h-6 w-20 rounded-sm" />
           </div>
           <div className="space-y-2">
             <Skeleton className="h-3 w-24" />
@@ -653,3 +707,14 @@ function RuleCardsSkeleton({ label }: { label: string }): ReactElement {
 }
 
 TaxRulesList.displayName = 'TaxRulesList';
+
+function getSelectedFilterValues(columnId: string, query: RulesControllerListQuery): string[] {
+  const values: Record<string, string | undefined> = {
+    countryCode: query.countryCode,
+    obligationTypeId: query.obligationTypeId,
+    calculatorCode: query.calculatorCode,
+    ruleSetStatus: query.ruleSetStatus,
+  };
+  const value = values[columnId];
+  return value ? [value] : [];
+}

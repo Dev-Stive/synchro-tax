@@ -235,9 +235,6 @@ export interface SiteLogoProps {
    */
   logoSrc?: string;
 
-  /** Logo alternatif pour le thème sombre; utilisé comme logo par défaut actuellement. */
-  darkLogoSrc?: string;
-
   /**
    * URL de l'icône carrée utilisée par les variantes `compact` et
    * `mark-only` (défaut `/icons/icon.png`).
@@ -354,7 +351,7 @@ const SQUARE_SIZE_CLASSES: Record<SiteLogoSize, string> = {
  */
 const WIDE_SIZE_CLASSES: Record<SiteLogoSize, string> = {
   sm: 'h-9 w-24',
-  md: 'h-10 w-32',
+  md: 'sm:h-10 sm:w-25 h-8 w-20',
   lg: 'h-18 w-48',
 };
 
@@ -568,7 +565,7 @@ export function SiteLogo({
           alt={resolvedAlt}
           fill
           sizes={imageSizes}
-          className={isDefault ? 'object-contain' : 'object-cover'}
+          className={isDefault ? 'object-cover' : 'object-cover'}
           unoptimized={unoptimized}
           onError={() => setImgError(true)}
           preload={priority}

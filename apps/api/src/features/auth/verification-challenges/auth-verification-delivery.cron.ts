@@ -34,6 +34,7 @@ type ClaimedDelivery = NonNullable<
 export class AuthVerificationDeliveryCron {
   private readonly logger = new Logger(AuthVerificationDeliveryCron.name);
   private nextClaimAttemptAt = 0;
+  private lastIdleLogAt = 0;
   private isRunning = false;
 
   /**
@@ -91,7 +92,14 @@ export class AuthVerificationDeliveryCron {
       }
 
       this.nextClaimAttemptAt = 0;
-      if (!delivery) return;
+      if (!delivery) {
+        const now = Date.now();
+        if (now - this.lastIdleLogAt >= 60_000) {
+          this.lastIdleLogAt = now;
+          this.logger.debug('Aucune livraison de code prête dans l’outbox');
+        }
+        return;
+      }
       try {
         await this.deliver(delivery);
       } catch (error) {
@@ -109,6 +117,12 @@ export class AuthVerificationDeliveryCron {
    * @param delivery Demande de livraison tenue par le bail courant.
    */
   private async deliver(delivery: ClaimedDelivery): Promise<void> {
+    this.logger.log(
+      `Livraison de code réclamée (delivery=${delivery.id}, ` +
+        `challenge=${delivery.challengeId}, purpose=${delivery.purpose}, ` +
+        `channel=${delivery.channel}, attempt=${delivery.attempts})`,
+    );
+
     let code: string;
     try {
       code = this.cipher.decrypt(delivery);

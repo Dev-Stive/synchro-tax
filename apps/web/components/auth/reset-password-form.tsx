@@ -417,7 +417,6 @@ export function ResetPasswordForm({
           disabled={isPending}
           required
           error={fieldErrors.newPassword}
-          showStrength
           showChecklist
         />
       </FormField>

@@ -2709,6 +2709,17 @@ export type ChangePasswordRequest = S['ChangePasswordRequest'];
 export type ChangePasswordResponse = S['ChangePasswordResponse'];
 /**
  * Propriétés :
+ * - `id` (obligatoire) : format: uuid; type: string
+ * - `countryCode` (obligatoire) : type: string
+ * - `sectorCode` (obligatoire) : type: string
+ * - `sectorLabel` (obligatoire) : type: string
+ * - `riskGroup` (obligatoire) : type: string; values: A, B, C
+ * - `atRate` (obligatoire) : type: string; values: 0.0175, 0.025, 0.05
+ * - `createdAt` (obligatoire) : format: date-time; type: string
+ */
+export type CnpsSectorRiskGroupResponse = S['CnpsSectorRiskGroupResponse'];
+/**
+ * Propriétés :
  * - `id` (obligatoire) : Identifiant UUID global de la connexion.; format: uuid; type: string
  * - `providerId` (obligatoire) : UUID du fournisseur parent, ou null.; format: uuid; type: string; nullable
  * - `code` (obligatoire) : Code stable utilisé par les adaptateurs.; type: string
@@ -2750,6 +2761,14 @@ export type CreateAccountPlanRequest = S['CreateAccountPlanRequest'];
  * - `breakerCooldownSeconds` (facultative) : Délai avant la prochaine sonde après ouverture du disjoncteur, en secondes.; type: number
  */
 export type CreateCapabilityRequest = S['CreateCapabilityRequest'];
+/**
+ * Propriétés :
+ * - `sectorCode` (obligatoire) : Code stable en minuscules, sans espace ni accent.; type: string
+ * - `sectorLabel` (obligatoire) : type: string
+ * - `riskGroup` (obligatoire) : type: string; values: A, B, C
+ * - `atRate` (obligatoire) : type: string; values: 0.0175, 0.025, 0.05
+ */
+export type CreateCnpsSectorRiskGroupRequest = S['CreateCnpsSectorRiskGroupRequest'];
 /**
  * Propriétés :
  * - `code` (obligatoire) : Code unique de la connexion, composé de minuscules, chiffres, tirets ou underscores.; type: string
@@ -2964,9 +2983,9 @@ export type DuplicateGroupResponse = S['DuplicateGroupResponse'];
 /**
  * Propriétés :
  * - `id` (obligatoire) : Identifiant bigint décimal de l’échange, transmis comme chaîne pour préserver sa précision.; format: int64; type: string
- * - `connectionId` (obligatoire) : Identifiant de la connexion d’intégration concernée.; format: uuid; type: string
- * - `connectionCode` (obligatoire) : Code stable de la connexion concernée.; type: string
- * - `connectionEnvironment` (obligatoire) : Environnement de la connexion ayant traité l’échange.; type: string; values: sandbox, production
+ * - `connectionId` (obligatoire) : Identifiant de la connexion d’intégration concernée.; format: uuid; type: string; nullable
+ * - `connectionCode` (obligatoire) : Code stable de la connexion concernée.; type: string; nullable
+ * - `connectionEnvironment` (obligatoire) : Environnement de la connexion ayant traité l’échange.; type: string; nullable; values: sandbox, production
  * - `providerId` (obligatoire) : Identifiant du fournisseur parent, ou null.; format: uuid; type: string; nullable
  * - `providerCode` (obligatoire) : Code stable du fournisseur parent, ou null.; type: string; nullable
  * - `direction` (obligatoire) : Indique si l’échange est sortant ou entrant.; type: string; values: outbound, inbound
@@ -3164,6 +3183,11 @@ export type ListCapabilitiesResponse = S['ListCapabilitiesResponse'];
 export type ListCapabilityTypesResponseDto = S['ListCapabilityTypesResponseDto'];
 /**
  * Propriétés :
+ * - `items` (obligatoire) : type: array
+ */
+export type ListCnpsSectorRiskGroupsResponse = S['ListCnpsSectorRiskGroupsResponse'];
+/**
+ * Propriétés :
  * - `items` (obligatoire) : Connexions de la page courante.; type: array
  * - `nextCursor` (obligatoire) : Curseur à transmettre au paramètre `cursor` pour lire la page suivante, ou null.; type: string; nullable
  */
@@ -3285,13 +3309,6 @@ export type ListRulesResponseDto = S['ListRulesResponseDto'];
 export type ListRuleTestCasesResponseDto = S['ListRuleTestCasesResponseDto'];
 /**
  * Propriétés :
- * - `received` (obligatoire) : Vrai si le webhook a été authentifié et pris en charge.; type: boolean
- * - `duplicate` (obligatoire) : Vrai si cet événement signé avait déjà été traité.; type: boolean
- * - `status` (obligatoire) : État interne résultant du traitement idempotent.; type: string; values: created, pending, succeeded, failed, expired, cancelled, refund_required, refunded
- */
-export type NotchPaySubscriptionWebhookResponse = S['NotchPaySubscriptionWebhookResponse'];
-/**
- * Propriétés :
  * - `accountPlan` (obligatoire) : Plan actuellement lié, ou null avant la sélection initiale.; type: object; nullable
  */
 export type OrganizationAccountPlanResponse = S['OrganizationAccountPlanResponse'];
@@ -3389,6 +3406,13 @@ export type OrganizationLedgerAccountsResponseDto = S['OrganizationLedgerAccount
  * - `email` (obligatoire) : Adresse e-mail à préremplir sur la page de connexion.; format: email; type: string
  */
 export type PasswordSetupTokenResponse = S['PasswordSetupTokenResponse'];
+/**
+ * Propriétés :
+ * - `received` (obligatoire) : Vrai si le webhook a été authentifié et pris en charge.; type: boolean
+ * - `duplicate` (obligatoire) : Vrai si cet événement signé avait déjà été traité.; type: boolean
+ * - `status` (obligatoire) : État interne résultant du traitement idempotent.; type: string; values: created, pending, succeeded, failed, expired, cancelled, refund_required, refunded
+ */
+export type PaymentSubscriptionWebhookResponse = S['PaymentSubscriptionWebhookResponse'];
 /**
  * Propriétés :
  * - `id` (obligatoire) : Identifiant UUID du plan.; format: uuid; type: string
@@ -3989,7 +4013,7 @@ export type SetProductTypeAttributeLinkRequest = S['SetProductTypeAttributeLinkR
 export type StartSubscriptionCheckoutDto = S['StartSubscriptionCheckoutDto'];
 /**
  * Propriétés :
- * - `subscription` (obligatoire)
+ * - `subscription` (obligatoire) : Projection tenant de la souscription après préparation du paiement.
  * - `chargeId` (obligatoire) : Identifiant de charge interne, sans identifiant de coffre.; format: uuid; type: string; nullable
  * - `checkoutUrl` (obligatoire) : URL HTTPS du paiement hébergé par le prestataire; null pour un plan sans frais.; format: uri; type: string; nullable
  */
@@ -4051,6 +4075,13 @@ export type UpdateAccountPlanRequest = S['UpdateAccountPlanRequest'];
  * - `breakerCooldownSeconds` (facultative) : Délai avant la prochaine sonde après ouverture du disjoncteur, en secondes.; type: number
  */
 export type UpdateCapabilityRequest = S['UpdateCapabilityRequest'];
+/**
+ * Propriétés :
+ * - `sectorLabel` (facultative) : type: string
+ * - `riskGroup` (facultative) : type: string; values: A, B, C
+ * - `atRate` (facultative) : type: string; values: 0.0175, 0.025, 0.05
+ */
+export type UpdateCnpsSectorRiskGroupRequest = S['UpdateCnpsSectorRiskGroupRequest'];
 /**
  * Propriétés :
  * - `code` (facultative) : Code unique de la connexion, composé de minuscules, chiffres, tirets ou underscores.; type: string
@@ -4304,6 +4335,8 @@ export type CatalogItemResponseKind = 'product' | 'service';
  * Statut cible. Les transitions sont validées par le service (`active` ↔ `locked`/`disabled`, pas de retour depuis `anonymized`).
  */
 export type ChangeUserStatusRequestStatus = 'active' | 'locked' | 'disabled';
+export type CnpsSectorRiskGroupResponseAtRate = '0.0175' | '0.025' | '0.05';
+export type CnpsSectorRiskGroupResponseRiskGroup = 'A' | 'B' | 'C';
 /**
  * Environnement cible de la connexion.
  */
@@ -4362,6 +4395,8 @@ export type CreateCapabilityRequestMode = 'live' | 'sandbox' | 'assisted' | 'dis
  * Nature : `product` (bien physique) ou `service`.
  */
 export type CreateCatalogItemRequestKind = 'product' | 'service';
+export type CreateCnpsSectorRiskGroupRequestAtRate = '0.0175' | '0.025' | '0.05';
+export type CreateCnpsSectorRiskGroupRequestRiskGroup = 'A' | 'B' | 'C';
 /**
  * Environnement cible de la connexion.
  */
@@ -4626,18 +4661,6 @@ export type MyOrganizationItemDtoKind = 'staff' | 'customer' | 'supplier';
  */
 export type MyOrganizationItemDtoOrganizationKind = 'individual' | 'legal_entity';
 /**
- * État interne résultant du traitement idempotent.
- */
-export type NotchPaySubscriptionWebhookResponseStatus =
-  | 'created'
-  | 'pending'
-  | 'succeeded'
-  | 'failed'
-  | 'expired'
-  | 'cancelled'
-  | 'refund_required'
-  | 'refunded';
-/**
  * Nom canonique du provider lié.
  */
 export type OAuthIdentityResponseProvider = 'google' | 'facebook' | 'apple';
@@ -4701,6 +4724,18 @@ export type ParseStatementImportResponseDtoDetectedFormat = 'csv' | 'xlsx' | 'pd
  * Étape suivante: `verify_contact` pour vérifier d’abord le contact, ou `reset_password` pour saisir directement le code de réinitialisation.
  */
 export type PasswordResetRequestResponseNextStep = 'verify_contact' | 'reset_password';
+/**
+ * État interne résultant du traitement idempotent.
+ */
+export type PaymentSubscriptionWebhookResponseStatus =
+  | 'created'
+  | 'pending'
+  | 'succeeded'
+  | 'failed'
+  | 'expired'
+  | 'cancelled'
+  | 'refund_required'
+  | 'refunded';
 /**
  * Portée de la permission. `organization` = ressource org-scoped, `platform` = outil plateforme. Immuable après création.
  */
@@ -4910,6 +4945,8 @@ export type UpdateAccountingCategoryRequestLedgerKind =
  * Nouveau mode d’exploitation; `live` exige une connexion production confirmée.
  */
 export type UpdateCapabilityRequestMode = 'live' | 'sandbox' | 'assisted' | 'disabled';
+export type UpdateCnpsSectorRiskGroupRequestAtRate = '0.0175' | '0.025' | '0.05';
+export type UpdateCnpsSectorRiskGroupRequestRiskGroup = 'A' | 'B' | 'C';
 /**
  * Environnement cible de la connexion.
  */
@@ -11085,42 +11122,6 @@ export type MyOrganizationsControllerListResponse =
   O['MyOrganizationsController_list']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
-// NotchPaySubscriptionsWebhookController
-// ─────────────────────────────────────────────────────────────
-// POST /v1/webhooks/payments/notchpay
-/**
- * En-têtes de requête de POST /v1/webhooks/payments/notchpay.
- *
- * Recevoir un événement de paiement NotchPay
- *
- * Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
- */
-export type NotchPaySubscriptionsWebhookControllerHandleHeader = NonNullable<
-  O['NotchPaySubscriptionsWebhookController_handle']['parameters']['header']
->;
-/**
- * Corps JSON de la requête de POST /v1/webhooks/payments/notchpay.
- *
- * Recevoir un événement de paiement NotchPay
- *
- * Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
- */
-export type NotchPaySubscriptionsWebhookControllerHandleBody = NonNullable<
-  O['NotchPaySubscriptionsWebhookController_handle']['requestBody']
->['content']['application/json'];
-/**
- * Réponse JSON HTTP 202 de POST /v1/webhooks/payments/notchpay.
- *
- * Recevoir un événement de paiement NotchPay
- *
- * Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.
- *
- * Webhook authentifié et traité ou déjà dédupliqué.
- */
-export type NotchPaySubscriptionsWebhookControllerHandleResponse =
-  O['NotchPaySubscriptionsWebhookController_handle']['responses']['202']['content']['application/json'];
-
-// ─────────────────────────────────────────────────────────────
 // NotificationPreferencesController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/me/notification-preferences
@@ -12649,6 +12650,42 @@ export type PaymentEventsControllerListPathParams = NonNullable<
 >;
 
 // ─────────────────────────────────────────────────────────────
+// PaymentGatewayWebhookController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/webhooks/payments/{providerCode}
+/**
+ * Paramètres de chemin de POST /v1/webhooks/payments/{providerCode}.
+ *
+ * Recevoir un webhook de paiement
+ *
+ * Normalise l’événement selon le fournisseur, vérifie sa signature et interroge le statut distant avant toute transition de souscription.
+ */
+export type PaymentGatewayWebhookControllerHandlePathParams = NonNullable<
+  O['PaymentGatewayWebhookController_handle']['parameters']['path']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/webhooks/payments/{providerCode}.
+ *
+ * Recevoir un webhook de paiement
+ *
+ * Normalise l’événement selon le fournisseur, vérifie sa signature et interroge le statut distant avant toute transition de souscription.
+ */
+export type PaymentGatewayWebhookControllerHandleBody = NonNullable<
+  O['PaymentGatewayWebhookController_handle']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 202 de POST /v1/webhooks/payments/{providerCode}.
+ *
+ * Recevoir un webhook de paiement
+ *
+ * Normalise l’événement selon le fournisseur, vérifie sa signature et interroge le statut distant avant toute transition de souscription.
+ *
+ * Webhook authentifié et traité ou déjà dédupliqué.
+ */
+export type PaymentGatewayWebhookControllerHandleResponse =
+  O['PaymentGatewayWebhookController_handle']['responses']['202']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
 // PaymentProvidersController
 // ─────────────────────────────────────────────────────────────
 // GET /v1/platform/payments/payment-providers/{id}
@@ -13342,6 +13379,110 @@ export type PlatformAccountPlansControllerValidateHeader = NonNullable<
  */
 export type PlatformAccountPlansControllerValidateResponse =
   O['PlatformAccountPlansController_validate']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// PlatformCnpsSectorRiskGroupsController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/tax/cnps-sector-risk-groups
+/**
+ * En-têtes de requête de POST /v1/platform/tax/cnps-sector-risk-groups.
+ *
+ * Créer un secteur CNPS
+ *
+ * Ajoute un secteur au Cameroun actif. Le code secteur est stable après création.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerCreateHeader = NonNullable<
+  O['PlatformCnpsSectorRiskGroupsController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/cnps-sector-risk-groups.
+ *
+ * Créer un secteur CNPS
+ *
+ * Ajoute un secteur au Cameroun actif. Le code secteur est stable après création.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerCreateBody = NonNullable<
+  O['PlatformCnpsSectorRiskGroupsController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/tax/cnps-sector-risk-groups.
+ *
+ * Créer un secteur CNPS
+ *
+ * Ajoute un secteur au Cameroun actif. Le code secteur est stable après création.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerCreateResponse =
+  O['PlatformCnpsSectorRiskGroupsController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/tax/cnps-sector-risk-groups/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/tax/cnps-sector-risk-groups/{id}.
+ *
+ * Supprimer un secteur CNPS
+ */
+export type PlatformCnpsSectorRiskGroupsControllerDeletePathParams = NonNullable<
+  O['PlatformCnpsSectorRiskGroupsController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/tax/cnps-sector-risk-groups/{id}.
+ *
+ * Supprimer un secteur CNPS
+ */
+export type PlatformCnpsSectorRiskGroupsControllerDeleteHeader = NonNullable<
+  O['PlatformCnpsSectorRiskGroupsController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/tax/cnps-sector-risk-groups
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/cnps-sector-risk-groups.
+ *
+ * Lister les secteurs et groupes de risque CNPS
+ *
+ * Retourne les secteurs CNPS du Cameroun uniquement lorsque le scope fiscal actif est CM.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerListResponse =
+  O['PlatformCnpsSectorRiskGroupsController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/tax/cnps-sector-risk-groups/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/tax/cnps-sector-risk-groups/{id}.
+ *
+ * Modifier un secteur CNPS
+ *
+ * Met à jour le libellé, le groupe de risque et/ou le taux AT dans le scope CM actif.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerUpdatePathParams = NonNullable<
+  O['PlatformCnpsSectorRiskGroupsController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/tax/cnps-sector-risk-groups/{id}.
+ *
+ * Modifier un secteur CNPS
+ *
+ * Met à jour le libellé, le groupe de risque et/ou le taux AT dans le scope CM actif.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerUpdateHeader = NonNullable<
+  O['PlatformCnpsSectorRiskGroupsController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/tax/cnps-sector-risk-groups/{id}.
+ *
+ * Modifier un secteur CNPS
+ *
+ * Met à jour le libellé, le groupe de risque et/ou le taux AT dans le scope CM actif.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerUpdateBody = NonNullable<
+  O['PlatformCnpsSectorRiskGroupsController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/cnps-sector-risk-groups/{id}.
+ *
+ * Modifier un secteur CNPS
+ *
+ * Met à jour le libellé, le groupe de risque et/ou le taux AT dans le scope CM actif.
+ */
+export type PlatformCnpsSectorRiskGroupsControllerUpdateResponse =
+  O['PlatformCnpsSectorRiskGroupsController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // PlatformIntegrationRoutesController
@@ -14846,141 +14987,6 @@ export type PlatformRoleAssignmentsControllerRevokeResponse =
   O['PlatformRoleAssignmentsController_revoke']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
-// PlatformRulesController
-// ─────────────────────────────────────────────────────────────
-// POST /v1/platform/tax/rules
-/**
- * En-têtes de requête de POST /v1/platform/tax/rules.
- *
- * Créer une règle fiscale
- *
- * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
- */
-export type PlatformRulesControllerCreateHeader = NonNullable<
-  O['PlatformRulesController_create']['parameters']['header']
->;
-/**
- * Corps JSON de la requête de POST /v1/platform/tax/rules.
- *
- * Créer une règle fiscale
- *
- * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
- */
-export type PlatformRulesControllerCreateBody = NonNullable<
-  O['PlatformRulesController_create']['requestBody']
->['content']['application/json'];
-/**
- * Réponse JSON HTTP 201 de POST /v1/platform/tax/rules.
- *
- * Créer une règle fiscale
- *
- * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
- */
-export type PlatformRulesControllerCreateResponse =
-  O['PlatformRulesController_create']['responses']['201']['content']['application/json'];
-
-// DELETE /v1/platform/tax/rules/{id}
-/**
- * Paramètres de chemin de DELETE /v1/platform/tax/rules/{id}.
- *
- * Supprimer une règle de brouillon
- *
- * La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
- */
-export type PlatformRulesControllerDeletePathParams = NonNullable<
-  O['PlatformRulesController_delete']['parameters']['path']
->;
-/**
- * En-têtes de requête de DELETE /v1/platform/tax/rules/{id}.
- *
- * Supprimer une règle de brouillon
- *
- * La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
- */
-export type PlatformRulesControllerDeleteHeader = NonNullable<
-  O['PlatformRulesController_delete']['parameters']['header']
->;
-
-// GET /v1/platform/tax/rules/{id}
-/**
- * Paramètres de chemin de GET /v1/platform/tax/rules/{id}.
- *
- * Consulter une règle fiscale
- */
-export type PlatformRulesControllerFindByIdPathParams = NonNullable<
-  O['PlatformRulesController_findById']['parameters']['path']
->;
-/**
- * Réponse JSON HTTP 200 de GET /v1/platform/tax/rules/{id}.
- *
- * Consulter une règle fiscale
- */
-export type PlatformRulesControllerFindByIdResponse =
-  O['PlatformRulesController_findById']['responses']['200']['content']['application/json'];
-
-// GET /v1/platform/tax/rules
-/**
- * Paramètres de requête de GET /v1/platform/tax/rules.
- *
- * Lister les règles fiscales
- *
- * Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
- */
-export type PlatformRulesControllerListQuery = NonNullable<
-  O['PlatformRulesController_list']['parameters']['query']
->;
-/**
- * Réponse JSON HTTP 200 de GET /v1/platform/tax/rules.
- *
- * Lister les règles fiscales
- *
- * Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
- */
-export type PlatformRulesControllerListResponse =
-  O['PlatformRulesController_list']['responses']['200']['content']['application/json'];
-
-// PATCH /v1/platform/tax/rules/{id}
-/**
- * Paramètres de chemin de PATCH /v1/platform/tax/rules/{id}.
- *
- * Modifier une règle en brouillon
- *
- * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
- */
-export type PlatformRulesControllerUpdatePathParams = NonNullable<
-  O['PlatformRulesController_update']['parameters']['path']
->;
-/**
- * En-têtes de requête de PATCH /v1/platform/tax/rules/{id}.
- *
- * Modifier une règle en brouillon
- *
- * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
- */
-export type PlatformRulesControllerUpdateHeader = NonNullable<
-  O['PlatformRulesController_update']['parameters']['header']
->;
-/**
- * Corps JSON de la requête de PATCH /v1/platform/tax/rules/{id}.
- *
- * Modifier une règle en brouillon
- *
- * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
- */
-export type PlatformRulesControllerUpdateBody = NonNullable<
-  O['PlatformRulesController_update']['requestBody']
->['content']['application/json'];
-/**
- * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/rules/{id}.
- *
- * Modifier une règle en brouillon
- *
- * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
- */
-export type PlatformRulesControllerUpdateResponse =
-  O['PlatformRulesController_update']['responses']['200']['content']['application/json'];
-
-// ─────────────────────────────────────────────────────────────
 // PlatformRuleSetsController
 // ─────────────────────────────────────────────────────────────
 // POST /v1/platform/tax/rule-sets
@@ -16465,6 +16471,141 @@ export type RolesControllerUpdateBody = NonNullable<
  */
 export type RolesControllerUpdateResponse =
   O['RolesController_update']['responses']['200']['content']['application/json'];
+
+// ─────────────────────────────────────────────────────────────
+// RulesController
+// ─────────────────────────────────────────────────────────────
+// POST /v1/platform/tax/rules
+/**
+ * En-têtes de requête de POST /v1/platform/tax/rules.
+ *
+ * Créer une règle fiscale
+ *
+ * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
+ */
+export type RulesControllerCreateHeader = NonNullable<
+  O['RulesController_create']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de POST /v1/platform/tax/rules.
+ *
+ * Créer une règle fiscale
+ *
+ * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
+ */
+export type RulesControllerCreateBody = NonNullable<
+  O['RulesController_create']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 201 de POST /v1/platform/tax/rules.
+ *
+ * Créer une règle fiscale
+ *
+ * Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.
+ */
+export type RulesControllerCreateResponse =
+  O['RulesController_create']['responses']['201']['content']['application/json'];
+
+// DELETE /v1/platform/tax/rules/{id}
+/**
+ * Paramètres de chemin de DELETE /v1/platform/tax/rules/{id}.
+ *
+ * Supprimer une règle de brouillon
+ *
+ * La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
+ */
+export type RulesControllerDeletePathParams = NonNullable<
+  O['RulesController_delete']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de DELETE /v1/platform/tax/rules/{id}.
+ *
+ * Supprimer une règle de brouillon
+ *
+ * La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.
+ */
+export type RulesControllerDeleteHeader = NonNullable<
+  O['RulesController_delete']['parameters']['header']
+>;
+
+// GET /v1/platform/tax/rules/{id}
+/**
+ * Paramètres de chemin de GET /v1/platform/tax/rules/{id}.
+ *
+ * Consulter une règle fiscale
+ */
+export type RulesControllerFindByIdPathParams = NonNullable<
+  O['RulesController_findById']['parameters']['path']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rules/{id}.
+ *
+ * Consulter une règle fiscale
+ */
+export type RulesControllerFindByIdResponse =
+  O['RulesController_findById']['responses']['200']['content']['application/json'];
+
+// GET /v1/platform/tax/rules
+/**
+ * Paramètres de requête de GET /v1/platform/tax/rules.
+ *
+ * Lister les règles fiscales
+ *
+ * Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
+ */
+export type RulesControllerListQuery = NonNullable<
+  O['RulesController_list']['parameters']['query']
+>;
+/**
+ * Réponse JSON HTTP 200 de GET /v1/platform/tax/rules.
+ *
+ * Lister les règles fiscales
+ *
+ * Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.
+ */
+export type RulesControllerListResponse =
+  O['RulesController_list']['responses']['200']['content']['application/json'];
+
+// PATCH /v1/platform/tax/rules/{id}
+/**
+ * Paramètres de chemin de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type RulesControllerUpdatePathParams = NonNullable<
+  O['RulesController_update']['parameters']['path']
+>;
+/**
+ * En-têtes de requête de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type RulesControllerUpdateHeader = NonNullable<
+  O['RulesController_update']['parameters']['header']
+>;
+/**
+ * Corps JSON de la requête de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type RulesControllerUpdateBody = NonNullable<
+  O['RulesController_update']['requestBody']
+>['content']['application/json'];
+/**
+ * Réponse JSON HTTP 200 de PATCH /v1/platform/tax/rules/{id}.
+ *
+ * Modifier une règle en brouillon
+ *
+ * Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.
+ */
+export type RulesControllerUpdateResponse =
+  O['RulesController_update']['responses']['200']['content']['application/json'];
 
 // ─────────────────────────────────────────────────────────────
 // SmsWebhookController

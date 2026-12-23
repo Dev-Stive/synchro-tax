@@ -17,11 +17,19 @@ const rule = {
   formula: { type: 'percentage', base: 'gross_salary', total_rate: '0.1' },
 };
 
-const ruleSet = { id: rule.ruleSetId, version: 4, status: 'draft' };
+const ruleSet = {
+  id: rule.ruleSetId,
+  version: 4,
+  status: 'draft',
+  countryCode: 'CM',
+};
 
 describe('PreviewRuleTestCaseUseCase', () => {
   const dependencies = {
-    rules: { findById: vi.fn() },
+    rules: {
+      findById: vi.fn(),
+      getTaxEngineCalculatorContext: vi.fn().mockResolvedValue(undefined),
+    },
     ruleSets: { findById: vi.fn() },
     taxEngine: { calculate: vi.fn() },
   };
@@ -35,6 +43,9 @@ describe('PreviewRuleTestCaseUseCase', () => {
       dependencies.taxEngine as unknown as TaxEngineClient,
     );
     dependencies.rules.findById.mockResolvedValue(rule);
+    dependencies.rules.getTaxEngineCalculatorContext.mockResolvedValue(
+      undefined,
+    );
     dependencies.ruleSets.findById.mockResolvedValue(ruleSet);
     dependencies.taxEngine.calculate.mockResolvedValue({
       amount: '100.00',

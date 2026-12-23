@@ -320,23 +320,23 @@ export function PlatformUsersTable(props: PlatformUsersTableProps): React.JSX.El
 
   const additionalFilters = (
     <div className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1 text-xs">
-        <span>{t('filters.createdAfter')}</span>
+      <label className="flex w-40 flex-col justify-end gap-1 text-xs">
+        <span className="min-h-4 leading-4">{t('filters.createdAfter')}</span>
         <Input
           type="date"
           value={query.createdAfter?.slice(0, 10) ?? ''}
           aria-label={t('filters.createdAfter')}
-          className="h-10 w-40"
+          className="h-10 w-full"
           onChange={(event) => emitQueryChange({ createdAfter: event.target.value || undefined })}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs">
-        <span>{t('filters.createdBefore')}</span>
+      <label className="flex w-40 flex-col justify-end gap-1 text-xs">
+        <span className="min-h-4 leading-4">{t('filters.createdBefore')}</span>
         <Input
           type="date"
           value={query.createdBefore?.slice(0, 10) ?? ''}
           aria-label={t('filters.createdBefore')}
-          className="h-10 w-40"
+          className="h-10 w-full"
           onChange={(event) => emitQueryChange({ createdBefore: event.target.value || undefined })}
         />
       </label>

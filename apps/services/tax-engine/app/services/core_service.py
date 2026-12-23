@@ -414,15 +414,13 @@ def _evaluate_calculator(
             if threshold is not None:
                 turnover_key = rules.get("annualTurnoverInput", "annual_turnover")
                 turnover = values.get(turnover_key)
-                if turnover is None:
-                    raise FormulaError(
-                        f"Required input {turnover_key!r} is missing.", "MISSING_INPUT"
-                    )
-                if turnover < 0:
+                if turnover is not None and turnover < 0:
                     raise FormulaError(
                         "Annual turnover cannot be negative.", "INVALID_TAXABLE_INCOME"
                     )
-                if turnover < _decimal(threshold, "VAT turnover threshold"):
+                if turnover is not None and turnover < _decimal(
+                    threshold, "VAT turnover threshold"
+                ):
                     note = "NON_ASSUJETTI"
 
         rate = Decimal(0) if note is not None else _formula_rate(formula)
@@ -653,11 +651,14 @@ def evaluate_formula(
                 )
             flags[key] = value
             continue
-        values[key] = _decimal(
+        parsed_value = _decimal(
             value,
             f"Input {key!r}",
             input_error_codes.get(key, "INVALID_INPUT_TYPE"),
         )
+        if key in {"monthly_turnover", "annual_turnover"} and parsed_value < 0:
+            raise FormulaError(f"Input {key!r} cannot be negative.", "INVALID_TURNOVER")
+        values[key] = parsed_value
     original_values = values.copy()
     steps: list[dict[str, str]] = []
     if (

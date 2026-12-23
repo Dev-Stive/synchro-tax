@@ -58,7 +58,7 @@ const organizationRoute: IntegrationRouteRow = {
 
 /** Crée un service associé à des méthodes de dépôt espionnables. */
 function createService() {
-  const repository = {
+  const mocks = {
     listPlatform: vi.fn(),
     findPlatformById: vi.fn(),
     createPlatform: vi.fn(),
@@ -69,25 +69,28 @@ function createService() {
     createOrganization: vi.fn(),
     updateOrganization: vi.fn(),
     deleteOrganization: vi.fn(),
+  };
+  const repository = {
+    ...mocks,
   } as unknown as IntegrationRoutesRepository;
 
   return {
     service: new IntegrationRoutesService(repository),
-    repository,
+    mocks,
   };
 }
 
 describe('IntegrationRoutesService', () => {
   /** Passe l’organisation de session au dépôt, sans sélecteur client. */
-  it('lie le tenant actif aux lectures organisationnelles', async () => {
-    const { service, repository } = createService();
+  it('lie l’organisation active aux lectures organisationnelles', async () => {
+    const { service, mocks } = createService();
     const page = { rows: [organizationRoute], nextCursor: null };
-    vi.mocked(repository.listOrganization).mockResolvedValue(page);
+    mocks.listOrganization.mockResolvedValue(page);
 
     await expect(
       service.listOrganization(organizationContext, { limit: 50 }),
     ).resolves.toEqual({ items: [organizationRoute], nextCursor: null });
-    expect(repository.listOrganization).toHaveBeenCalledWith(
+    expect(mocks.listOrganization).toHaveBeenCalledWith(
       organizationContext,
       organizationContext.organizationId,
       { limit: 50 },
@@ -96,7 +99,7 @@ describe('IntegrationRoutesService', () => {
 
   /** Interdit toute opération tenant lorsque le guard n’a pas établi la portée. */
   it('refuse les opérations organisationnelles sans contexte actif', async () => {
-    const { service, repository } = createService();
+    const { service, mocks } = createService();
     const contextWithoutOrganization = {
       ...organizationContext,
       organizationId: null,
@@ -105,12 +108,12 @@ describe('IntegrationRoutesService', () => {
     await expect(
       service.listOrganization(contextWithoutOrganization, { limit: 50 }),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(repository.listOrganization).not.toHaveBeenCalled();
+    expect(mocks.listOrganization).not.toHaveBeenCalled();
   });
 
   /** Empêche une route globale d’être enregistrée avec un code pays. */
   it('refuse une création plateforme dont la portée et le pays sont incohérents', async () => {
-    const { service, repository } = createService();
+    const { service, mocks } = createService();
     const dto = CreatePlatformIntegrationRouteSchema.parse({
       capabilityCode: organizationRoute.capabilityCode,
       priority: organizationRoute.priority,
@@ -124,15 +127,13 @@ describe('IntegrationRoutesService', () => {
         countryCode: 'CM',
       }),
     ).toThrow(BadRequestException);
-    expect(repository.createPlatform).not.toHaveBeenCalled();
+    expect(mocks.createPlatform).not.toHaveBeenCalled();
   });
 
   /** Fusionne le patch avec l’état existant avant de vérifier l’étape résultante. */
   it('refuse un patch qui supprime la capacité sans définir de repli', async () => {
-    const { service, repository } = createService();
-    vi.mocked(repository.findOrganizationById).mockResolvedValue(
-      organizationRoute,
-    );
+    const { service, mocks } = createService();
+    mocks.findOrganizationById.mockResolvedValue(organizationRoute);
     const dto = UpdateOrganizationIntegrationRouteSchema.parse({
       capabilityId: null,
     });
@@ -144,18 +145,18 @@ describe('IntegrationRoutesService', () => {
         dto,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(repository.updateOrganization).not.toHaveBeenCalled();
+    expect(mocks.updateOrganization).not.toHaveBeenCalled();
   });
 
   /** Empêche les mises à jour plateforme de changer l’état de portée invalide. */
   it('valide la portée plateforme résultante avant la mise à jour SQL', async () => {
-    const { service, repository } = createService();
+    const { service, mocks } = createService();
     const platformRoute = {
       ...organizationRoute,
       routeScope: 'country' as const,
       countryCode: 'CM',
     };
-    vi.mocked(repository.findPlatformById).mockResolvedValue(platformRoute);
+    mocks.findPlatformById.mockResolvedValue(platformRoute);
     const dto = UpdatePlatformIntegrationRouteSchema.parse({
       countryCode: null,
     });
@@ -163,13 +164,13 @@ describe('IntegrationRoutesService', () => {
     await expect(
       service.updatePlatform(platformContext, platformRoute.id, dto),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(repository.updatePlatform).not.toHaveBeenCalled();
+    expect(mocks.updatePlatform).not.toHaveBeenCalled();
   });
 
   /** Transforme une absence de ligne en 404 non révélateur. */
   it('renvoie 404 pour une route absente', async () => {
-    const { service, repository } = createService();
-    vi.mocked(repository.findPlatformById).mockResolvedValue(null);
+    const { service, mocks } = createService();
+    mocks.findPlatformById.mockResolvedValue(null);
 
     await expect(
       service.findPlatformById(platformContext, organizationRoute.id),
@@ -178,10 +179,8 @@ describe('IntegrationRoutesService', () => {
 
   /** Vérifie que le DTO de création tenant n’admet que ses champs fonctionnels. */
   it('construit une route organisationnelle avec propriété déterminée par le service', async () => {
-    const { service, repository } = createService();
-    vi.mocked(repository.createOrganization).mockResolvedValue(
-      organizationRoute,
-    );
+    const { service, mocks } = createService();
+    mocks.createOrganization.mockResolvedValue(organizationRoute);
     const dto = CreateOrganizationIntegrationRouteSchema.parse({
       capabilityCode: organizationRoute.capabilityCode,
       priority: organizationRoute.priority,
@@ -191,7 +190,7 @@ describe('IntegrationRoutesService', () => {
     await expect(
       service.createOrganization(organizationContext, dto),
     ).resolves.toBe(organizationRoute);
-    expect(repository.createOrganization).toHaveBeenCalledWith(
+    expect(mocks.createOrganization).toHaveBeenCalledWith(
       organizationContext,
       organizationContext.organizationId,
       dto,

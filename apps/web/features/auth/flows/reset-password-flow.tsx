@@ -95,6 +95,7 @@ import { clearChallengeSession, readChallengeSession } from '@/lib/auth/challeng
 import { toApiError } from '@/lib/api/errors';
 import { useRouter } from '@/i18n/navigation';
 import type { PublicOrganizationLookup } from '@workspace/contracts';
+import { toast } from '@workspace/ui/components/toast';
 
 // ════════════════════════════════════════════════════════════════════════════
 // COMPOSANT
@@ -176,6 +177,7 @@ export function ResetPasswordFlow({ organization }: ResetPasswordFlowProps) {
     organizationSlug,
     onSuccess: () => {
       setTransitionMessage(transitionsT('passwordUpdated'));
+      toast.add({ type: 'success', description: transitionsT('passwordUpdated') });
     },
     onError: (raw) => {
       const err = toApiError(raw);

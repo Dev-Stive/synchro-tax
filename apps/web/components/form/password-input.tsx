@@ -260,7 +260,7 @@ export function PasswordInput({
   const feedbackId = `${inputId}-feedback`;
 
   return (
-    <div className={cn('space-y-2', className)}>
+    <div data-password-input className={cn('space-y-2', className)}>
       <InputGroup
         className={cn(
           'border-input bg-background shadow-xs h-12 rounded-md px-1 transition-shadow',

@@ -42,7 +42,7 @@
  *   - `./sms-gateway.client.js` (3 adaptateurs)
  *   - `./sms-gateway.mapper.js` (fonctions pures)
  *   - `./sms-gateway.webhook.controller.js` (`isIpInATRanges`)
- *   - `../adapter.js` (`CollectInput`, `IntegrationContext`)
+ *   - `../integration-adapter.js` (`CollectInput`, `IntegrationContext`)
  *   - `node:crypto` (`createHmac`)
  *   - `vitest`
  *

@@ -5,6 +5,7 @@
     "cancel": "Cancel",
     "clearFilters": "Clear filters",
     "clearSearch": "Clear search",
+    "clearFilters": "Clear filters",
     "close": "Close",
     "columns": "Columns",
     "create": "Create",
@@ -51,190 +52,6 @@
     "validationError": "Validation error",
     "visibleColumns": "Visible columns",
     "yes": "Yes"
-  },
-  "integrations": {
-    "capabilities": {
-      "singular": "Capability",
-      "page": {
-        "eyebrow": "Administration · Integrations",
-        "title": "Configured capabilities",
-        "description": "Review capability modes, resilience limits, and activation across provider connections.",
-        "globalBadge": "Platform catalog",
-        "loading": "Loading capabilities…",
-        "loadingDescription": "Retrieving capability settings from the platform catalogue.",
-        "enabledCount": "{count, plural, one {# enabled} other {# enabled}}"
-      },
-      "actions": {
-        "create": "Add capability",
-        "edit": "Edit",
-        "save": "Save changes",
-        "saving": "Saving…",
-        "delete": "Delete",
-        "cancel": "Cancel",
-        "retry": "Retry",
-        "refresh": "Refresh",
-        "refreshing": "Refreshing…",
-        "previous": "Previous",
-        "next": "Next"
-      },
-      "table": {
-        "title": "Configured capability records",
-        "count": "{count, plural, one {# capability} other {# capabilities}}",
-        "pagination": "Capability pages",
-        "columns": {
-          "type": "Capability type",
-          "provider": "Provider",
-          "connection": "Connection",
-          "mode": "Mode",
-          "status": "Status",
-          "timeout": "Timeout",
-          "retries": "Retries",
-          "verifiedAt": "Last verified",
-          "actions": "Actions"
-        },
-        "globalProvider": "Global connection",
-        "notVerified": "Not verified",
-        "emptyTitle": "No configured capabilities",
-        "emptyDescription": "Capabilities configured for provider connections will appear here.",
-        "searchPlaceholder": "Search capability types…"
-      },
-      "modes": {
-        "live": "Live",
-        "sandbox": "Sandbox",
-        "assisted": "Assisted",
-        "disabled": "Disabled"
-      },
-      "status": {
-        "enabled": "Enabled",
-        "disabled": "Disabled",
-        "connectionEnabled": "Connection enabled",
-        "connectionDisabled": "Connection disabled",
-        "accessConfirmed": "Access confirmed",
-        "accessUnconfirmed": "Access unconfirmed"
-      },
-      "environments": {
-        "sandbox": "Sandbox environment",
-        "production": "Production environment"
-      },
-      "units": {
-        "milliseconds": "{value} ms",
-        "seconds": "{value} seconds"
-      },
-      "fields": {
-        "provider": "Provider",
-        "connection": "Connection",
-        "type": "Capability type",
-        "mode": "Execution mode",
-        "enabled": "Available to routing",
-        "timeout": "Timeout (milliseconds)",
-        "retries": "Maximum retries",
-        "breakerThreshold": "Circuit breaker threshold",
-        "breakerCooldown": "Circuit breaker cooldown"
-      },
-      "form": {
-        "createDescription": "Choose the provider connection and capability type, then configure its runtime behavior.",
-        "editDescription": "The connection and capability type are fixed; adjust only runtime settings.",
-        "loadingReferences": "Loading providers, connections, and capability types…",
-        "referencesLoadError": "Could not load capability references.",
-        "loadError": "Could not load this capability.",
-        "submitError": "Could not save this capability.",
-        "selectProvider": "Select a provider",
-        "selectConnection": "Select a connection",
-        "selectType": "Select a capability type",
-        "providerRequired": "Select a provider.",
-        "connectionRequired": "Select a connection.",
-        "typeRequired": "Select a capability type.",
-        "invalidMode": "Choose a valid execution mode.",
-        "invalidTimeout": "Timeout must be between 500 and 120000 milliseconds.",
-        "invalidRetries": "Retries must be an integer from 0 to 10.",
-        "invalidThreshold": "Threshold must be a positive integer.",
-        "invalidCooldown": "Cooldown must be a positive integer.",
-        "enabledRequiresMode": "An enabled capability cannot use the disabled mode.",
-        "enabledDescription": "When enabled, the routing engine can select this capability.",
-        "timeoutDescription": "Maximum duration of one provider request.",
-        "cooldownDescription": "Wait time before the circuit breaker probes the provider again.",
-        "sections": {
-          "relationships": "Capability relationships",
-          "relationshipsDescription": "Capabilities belong to a provider connection and a catalog type.",
-          "runtime": "Runtime",
-          "runtimeDescription": "Choose the operating mode and whether routing can use this capability.",
-          "resilience": "Resilience limits",
-          "resilienceDescription": "Set request timeout, retries, and circuit breaker behavior."
-        }
-      },
-      "detail": {
-        "loading": "Loading capability…",
-        "loadingDescription": "Retrieving capability configuration and relationships.",
-        "notFound": "Capability not found",
-        "globalProvider": "No provider (global connection)",
-        "notVerified": "No verification recorded",
-        "sections": {
-          "relationships": "Provider relationships",
-          "configuration": "Runtime configuration",
-          "relatedResources": "Related resources"
-        },
-        "fields": {
-          "connectionStatus": "Connection checks",
-          "lastVerified": "Last verified"
-        },
-        "actions": {
-          "health": "Capability health",
-          "exchanges": "Connection exchanges"
-        }
-      },
-      "confirm": {
-        "deleteTitle": "Delete this capability?",
-        "deleteDescription": "The configured capability “{code}” will be removed from its connection."
-      }
-    },
-    "capabilityTypes": {
-      "singular": "Capability type",
-      "page": {
-        "eyebrow": "Administration · Integrations",
-        "title": "Capability types",
-        "description": "Catalogue of operations that integration providers can expose.",
-        "count": "{count} types",
-        "loading": "Loading capability types…",
-        "loadingDescription": "Retrieving the platform catalogue."
-      },
-      "list": {
-        "title": "Capability catalogue",
-        "count": "{count} results"
-      },
-      "actions": {
-        "refresh": "Refresh",
-        "refreshing": "Refreshing…",
-        "retry": "Retry",
-        "view": "View details"
-      },
-      "detail": {
-        "loading": "Loading capability type…",
-        "loadingDescription": "Retrieving its definition.",
-        "notFound": "Capability type not found.",
-        "sections": {
-          "definition": "Definition"
-        },
-        "fields": {
-          "code": "Stable code",
-          "category": "Category",
-          "description": "Description"
-        }
-      },
-      "table": {
-        "columns": {
-          "code": "Code",
-          "category": "Category",
-          "description": "Description",
-          "actions": "Actions"
-        },
-        "filters": {
-          "category": "Category"
-        },
-        "searchPlaceholder": "Search by code or description…",
-        "emptyTitle": "No capability types",
-        "emptyDescription": "No items match the active filters."
-      }
-    }
   },
   "statuses": {
     "pending_verification": "Pending verification",
@@ -657,6 +474,8 @@
       "taxRuleTestCasesDescription": "Validate rules with repeatable test cases.",
       "taxCalculators": "Tax calculators",
       "taxCalculatorsDescription": "Browse the calculation engines available to tax rules.",
+      "taxCnpsSectorRiskGroups": "CNPS sectors",
+      "taxCnpsSectorRiskGroupsDescription": "Manage Cameroon CNPS sectors, risk groups, and rates.",
       "integrationProvidersDescription": "Review the external providers and systems on record.",
       "integrationCapabilityTypesDescription": "Define the capabilities supported by integrations.",
       "integrationConnectionsDescription": "Configure platform-wide connections under their provider.",
@@ -1020,8 +839,7 @@
       "sessions": "Sessions",
       "consents": "Consents",
       "toggleGroup": "Expand or collapse {title}"
-    },
-    "backToDashboardDescription": "Return to the administration dashboard."
+    }
   },
   "admin": {
     "dashboard": {
@@ -1084,7 +902,95 @@
         "resourceRegimes": "Tax regimes",
         "resourceRuleSets": "Rule sets",
         "resourceObligationTypes": "Obligation types",
+        "resourceCnpsSectorRiskGroups": "CNPS sectors and risk groups",
         "resourceRuleTestCases": "Validation scenarios"
+      },
+      "cnpsSectorRiskGroups": {
+        "singular": "CNPS sector",
+        "title": "CNPS sectors and risk groups",
+        "eyebrow": "Cameroon · CNPS",
+        "description": "Manage the sectors, occupational risk groups, and accident-at-work rates used by CNPS calculations.",
+        "scope": {
+          "loading": "Loading tax scope…",
+          "required": "Select Cameroon (CM) as the active tax country to manage CNPS sectors."
+        },
+        "list": {
+          "search": "Search sectors…",
+          "emptyTitle": "No CNPS sectors found",
+          "emptyDescription": "Add a sector to make it available to Cameroon CNPS calculations."
+        },
+        "table": {
+          "sectorCode": "Sector code",
+          "sectorLabel": "Sector",
+          "riskGroup": "Risk group",
+          "atRate": "Work-accident rate",
+          "createdAt": "Added",
+          "searchPlaceholder": "Search by sector or code…",
+          "emptyTitle": "No CNPS sectors found",
+          "emptyDescription": "Add a sector to make it available to Cameroon CNPS calculations.",
+          "emptySearchTitle": "No matching CNPS sectors",
+          "emptySearchDescription": "Try another search or risk group, or reset the filters.",
+          "actions": "Actions"
+        },
+        "riskGroups": {
+          "A": "A · Low risk",
+          "B": "B · Medium risk",
+          "C": "C · High risk"
+        },
+        "rates": {
+          "rate_0175": "1.75%",
+          "rate_025": "2.5%",
+          "rate_05": "5%"
+        },
+        "form": {
+          "createTitle": "Add a CNPS sector",
+          "editTitle": "Edit a CNPS sector",
+          "description": "Choose the sector's occupational risk group and accident-at-work rate.",
+          "sectorCode": "Sector code",
+          "codeDescription": "Use a stable lowercase identifier, such as commerce.",
+          "codeImmutable": "The sector code cannot be changed after creation.",
+          "sectorLabel": "Sector label",
+          "riskGroup": "Risk group",
+          "atRate": "Work-accident rate",
+          "loading": "Loading CNPS sector…",
+          "validation": {
+            "sectorCode": "Use 2–64 lowercase letters, digits, or underscores; start with a letter.",
+            "sectorLabel": "Enter a sector label of at most 160 characters."
+          }
+        },
+        "detail": {
+          "loading": "Loading CNPS sector…",
+          "notFound": "CNPS sector not found.",
+          "sections": {
+            "sector": "Sector details"
+          }
+        },
+        "pagination": {
+          "limit": "Sectors per page",
+          "page": "Page {current}"
+        },
+        "delete": {
+          "title": "Delete this CNPS sector?",
+          "description": "{sector} will no longer be available to CNPS calculations."
+        },
+        "actions": {
+          "create": "Add sector",
+          "edit": "Edit",
+          "save": "Save changes",
+          "cancel": "Cancel",
+          "delete": "Delete",
+          "retry": "Retry",
+          "saving": "Saving…",
+          "view": "View details"
+        },
+        "feedback": {
+          "created": "CNPS sector added.",
+          "updated": "CNPS sector updated.",
+          "deleted": "CNPS sector deleted."
+        },
+        "errors": {
+          "loadTitle": "Could not load CNPS sector data."
+        }
       },
       "ruleSets": {
         "singular": "rule set",
@@ -1682,8 +1588,7 @@
             "contributionTotal": "Total contribution: {total}",
             "contributionParts": "Employee: {employee} · Employer: {employer}",
             "monthlyCeiling": "Monthly ceiling",
-            "annualCeiling": "Annual ceiling",
-            "rate": "Rate: {rate}"
+            "annualCeiling": "Annual ceiling"
           },
           "explanation": {
             "operations": {
@@ -2470,6 +2375,14 @@
             "description": "Catalog, categories, and suggestions."
           },
           "integrations": {
+            "providers": { "singular": "Integration provider" },
+            "connections": { "singular": "Integration connection" },
+            "routes": { "singular": "Integration route" },
+            "plans": { "singular": "Integration plan" },
+            "subscriptions": { "singular": "Integration subscription" },
+            "health": { "singular": "Integration health" },
+            "exchanges": { "singular": "Integration exchange" },
+            "inboundEvents": { "singular": "Integration inbound event" },
             "title": "Integrations",
             "description": "Integration routing and subscriptions."
           },
@@ -5166,14 +5079,7 @@
           "viewOAuthIdentities": "OAuth identities",
           "edit": "Edit",
           "changeStatus": "Change status",
-          "anonymize": "Anonymize",
-          "pagination": {
-            "label": "Administration pagination",
-            "limit": "Results per page",
-            "previous": "Previous",
-            "next": "Next",
-            "page": "Page {current} of {total}"
-          }
+          "anonymize": "Anonymize"
         },
         "pagination": {
           "page": "Page {current}",
@@ -7088,8 +6994,7 @@
         "other": "Other administration"
       },
       "administrationIdentifierInvalid": "Check the number and the type you selected.",
-      "administrationRegimeDateInvalid": "Check the dates: the end date must be after the start date.",
-      "cancel": "Cancel"
+      "administrationRegimeDateInvalid": "Check the dates: the end date must be after the start date."
     }
   },
   "marketplace": {
@@ -7570,8 +7475,7 @@
       "filters": {
         "scope": "Product domain",
         "search": "Search",
-        "searchPlaceholder": "Search by name or code…",
-        "valueType": "Value type"
+        "searchPlaceholder": "Search by name or code…"
       },
       "list": {
         "title": "Attribute definitions",
@@ -7714,5 +7618,189 @@
     "audit": "Audit log",
     "platformSettings": "Platform settings",
     "accessDenied": "You do not have the required permissions to access this page."
+  },
+  "integrations": {
+    "providers": { "singular": "Integration provider" },
+    "connections": { "singular": "Integration connection" },
+    "routes": { "singular": "Integration route" },
+    "plans": { "singular": "Integration plan" },
+    "subscriptions": { "singular": "Integration subscription" },
+    "health": { "singular": "Integration health" },
+    "exchanges": { "singular": "Integration exchange" },
+    "inboundEvents": { "singular": "Integration inbound event" },
+    "capabilityTypes": {
+      "singular": "Capability type",
+      "page": {
+        "eyebrow": "Administration · Integrations",
+        "title": "Capability types",
+        "description": "Catalogue of operations that integration providers can expose.",
+        "count": "{count} types",
+        "loading": "Loading capability types…",
+        "loadingDescription": "Retrieving the platform catalogue."
+      },
+      "list": { "title": "Capability catalogue", "count": "{count} results" },
+      "actions": {
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "retry": "Retry",
+        "view": "View details"
+      },
+      "detail": {
+        "loading": "Loading capability type…",
+        "loadingDescription": "Retrieving its definition.",
+        "notFound": "Capability type not found.",
+        "sections": { "definition": "Definition" },
+        "fields": { "code": "Stable code", "category": "Category", "description": "Description" }
+      },
+      "table": {
+        "columns": {
+          "code": "Code",
+          "category": "Category",
+          "description": "Description",
+          "actions": "Actions"
+        },
+        "filters": { "category": "Category" },
+        "searchPlaceholder": "Search by code or description…",
+        "emptyTitle": "No capability types",
+        "emptyDescription": "No items match the active filters."
+      }
+    },
+    "capabilities": {
+      "singular": "Capability",
+      "page": {
+        "eyebrow": "Administration · Integrations",
+        "title": "Configured capabilities",
+        "description": "Review capability modes, resilience limits, and activation across provider connections.",
+        "globalBadge": "Platform catalog",
+        "loading": "Loading capabilities…",
+        "loadingDescription": "Retrieving capability settings from the platform catalogue.",
+        "enabledCount": "{count, plural, one {# enabled} other {# enabled}}"
+      },
+      "actions": {
+        "create": "Add capability",
+        "edit": "Edit",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "delete": "Delete",
+        "cancel": "Cancel",
+        "retry": "Retry",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "table": {
+        "title": "Configured capability records",
+        "count": "{count, plural, one {# capability} other {# capabilities}}",
+        "pagination": "Capability pages",
+        "columns": {
+          "type": "Capability type",
+          "provider": "Provider",
+          "connection": "Connection",
+          "mode": "Mode",
+          "status": "Status",
+          "timeout": "Timeout",
+          "retries": "Retries",
+          "verifiedAt": "Last verified",
+          "actions": "Actions"
+        },
+        "globalProvider": "Global connection",
+        "notVerified": "Not verified",
+        "emptyTitle": "No configured capabilities",
+        "emptyDescription": "Capabilities configured for provider connections will appear here.",
+        "searchPlaceholder": "Search capability types…"
+      },
+      "modes": {
+        "live": "Live",
+        "sandbox": "Sandbox",
+        "assisted": "Assisted",
+        "disabled": "Disabled"
+      },
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "connectionEnabled": "Connection enabled",
+        "connectionDisabled": "Connection disabled",
+        "accessConfirmed": "Access confirmed",
+        "accessUnconfirmed": "Access unconfirmed"
+      },
+      "environments": {
+        "sandbox": "Sandbox environment",
+        "production": "Production environment"
+      },
+      "units": {
+        "milliseconds": "{value} ms",
+        "seconds": "{value} seconds"
+      },
+      "fields": {
+        "provider": "Provider",
+        "connection": "Connection",
+        "type": "Capability type",
+        "mode": "Execution mode",
+        "enabled": "Available to routing",
+        "timeout": "Timeout (milliseconds)",
+        "retries": "Maximum retries",
+        "breakerThreshold": "Circuit breaker threshold",
+        "breakerCooldown": "Circuit breaker cooldown"
+      },
+      "form": {
+        "createDescription": "Choose the provider connection and capability type, then configure its runtime behavior.",
+        "editDescription": "The connection and capability type are fixed; adjust only runtime settings.",
+        "loadingReferences": "Loading providers, connections, and capability types…",
+        "referencesLoadError": "Could not load capability references.",
+        "loadError": "Could not load this capability.",
+        "submitError": "Could not save this capability.",
+        "selectProvider": "Select a provider",
+        "selectConnection": "Select a connection",
+        "selectType": "Select a capability type",
+        "providerRequired": "Select a provider.",
+        "connectionRequired": "Select a connection.",
+        "typeRequired": "Select a capability type.",
+        "invalidMode": "Choose a valid execution mode.",
+        "invalidTimeout": "Timeout must be between 500 and 120000 milliseconds.",
+        "invalidRetries": "Retries must be an integer from 0 to 10.",
+        "invalidThreshold": "Threshold must be a positive integer.",
+        "invalidCooldown": "Cooldown must be a positive integer.",
+        "enabledRequiresMode": "An enabled capability cannot use the disabled mode.",
+        "enabledDescription": "When enabled, the routing engine can select this capability.",
+        "timeoutDescription": "Maximum duration of one provider request.",
+        "cooldownDescription": "Wait time before the circuit breaker probes the provider again.",
+        "sections": {
+          "relationships": "Capability relationships",
+          "relationshipsDescription": "Capabilities belong to a provider connection and a catalog type.",
+          "runtime": "Runtime",
+          "runtimeDescription": "Choose the operating mode and whether routing can use this capability.",
+          "resilience": "Resilience limits",
+          "resilienceDescription": "Set request timeout, retries, and circuit breaker behavior."
+        }
+      },
+      "detail": {
+        "loading": "Loading capability…",
+        "loadingDescription": "Retrieving capability configuration and relationships.",
+        "notFound": "Capability not found",
+        "globalProvider": "No provider (global connection)",
+        "notVerified": "No verification recorded",
+        "sections": {
+          "relationships": "Provider relationships",
+          "configuration": "Runtime configuration",
+          "relatedResources": "Related resources"
+        },
+        "fields": {
+          "connectionStatus": "Connection checks",
+          "lastVerified": "Last verified",
+          "id": "Capability ID",
+          "providerId": "Provider ID",
+          "connectionId": "Connection ID"
+        },
+        "actions": {
+          "health": "Capability health",
+          "exchanges": "Connection exchanges"
+        }
+      },
+      "confirm": {
+        "deleteTitle": "Delete this capability?",
+        "deleteDescription": "The configured capability “{code}” will be removed from its connection."
+      }
+    }
   }
 }

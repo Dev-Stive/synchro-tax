@@ -1,8 +1,7 @@
 /**
  * Rôle : **Boutons OAuth login/register — présentation pure**. 3
- * providers (Google, Facebook, Apple) empilés en **colonne**, avec
- * un séparateur « ou continuer avec » au-dessus. Icônes chargées
- * depuis **devicon CDN** (aucun asset local à versionner).
+ * providers (Google, Facebook, Apple) présentés avec des icônes agrandies et
+ * de taille visuelle homogène, avec un séparateur « ou continuer avec ».
  *
  * **Composant purement présentationnel** — n'ouvre PAS la popup
  * OAuth, ne gère PAS de state, ne fait AUCUNE mutation. Le caller
@@ -11,42 +10,17 @@
  *
  * **3 providers — ordre stable** `[google, facebook, apple]` :
  *
- *   1. **Google** — Google Identity Platform (OIDC) — icône
- *      `google-original.svg` (multicolore).
- *   2. **Facebook** — Meta / Facebook Login (OAuth 2.0) — icône
- *      `facebook-original.svg` (bleu officiel).
- *   3. **Apple** — Apple Sign In (OIDC) — icône `apple-original.svg`
- *      (noir — `dark:invert` pour lisibilité en dark mode).
+ *    1. **Google** — Google Identity Platform (OIDC).
+ *    2. **Facebook** — Meta / Facebook Login (OAuth 2.0).
+ *    3. **Apple** — Apple Sign In (OIDC).
  *
- * ⚠️ **Devicon CDN — pas d'assets locaux** — les icônes sont
- *    chargées via `https://cdn.jsdelivr.net/gh/devicons/devicon/...`
- *    (cache CDN jsDelivr, ~1-2 KB par SVG). Ne PAS héberger ces SVG
- *    dans `/public` — la CDN est plus rapide ET reste à jour avec
- *    les chartes graphiques officielles.
+ * ⚠️ **Icônes compactes et accessibles** — chaque bouton affiche
+ *    uniquement l'icône locale du fournisseur. Son nom accessible et
+ *    son infobulle utilisent la traduction `providersLong`.
  *
- * ⚠️ **`rounded-md` uniformisé** — décision design : tous les
- *    boutons OAuth utilisent `h-12 rounded-md` (cohérent avec les
- *    inputs et le CTA submit des forms auth). Pas de `rounded-full`.
- *
- * ⚠️ **Layout responsive — colonne sur mobile, row sur desktop** :
- *      - **`< sm`** (mobile) → `flex-col` + label LONG
- *        (« Continuer avec Google ») + `justify-start`. Le label long
- *        ne rentre pas dans un bouton étroit, donc colonne pleine
- *        largeur = lisibilité maximale.
- *      - **`sm+`** (desktop) → `flex-row` + label COURT (« Google »)
- *        + `justify-center` + `flex-1`. Les 3 boutons se partagent
- *        la largeur en 3 colonnes égales (moins les `gap-2`).
- *
- *    Le swap de label est **CSS-only** (`sm:hidden` / `hidden sm:inline`)
- *    — pas de `useMediaQuery`, pas de flash SSR. Les deux `<span>`
- *    sont rendus côté serveur ; un seul est visible selon le breakpoint.
- *
- * ⚠️ **`Separator` — masqué par `bg-card`** — le séparateur
- *    horizontal est un `<Separator />` shadcn avec un `<span>`
- *    centré (`bg-card`) qui MASQUE la ligne derrière le texte
- *    « ou continuer avec ». Le caller doit être dans un contexte
- *    `bg-card` (card classique) sinon override via
- *    `separatorClassName`.
+ * ⚠️ **Séparateur transparent** — le libellé est placé sous les boutons,
+ *    au-dessus du formulaire. Les lignes latérales ne passent pas sous
+ *    le texte, dont le fond reste transparent.
  *
  * ⚠️ **`pendingProvider` — indicateur granular** — pendant qu'un
  *    provider OAuth est en cours, SEUL son bouton affiche un
@@ -54,15 +28,12 @@
  *    (l'utilisateur peut annuler et essayer un autre provider).
  *    Plus flexible qu'un `isPending` global qui gèlerait tout.
  *
- * ⚠️ **Icônes `aria-hidden="true"`** — les SVG devicon sont
- *    décoratifs (le label texte « Continuer avec X » suffit aux
- *    lecteurs d'écran). L'image porte `alt=""` +
- *    `aria-hidden="true"` — ne PAS dupliquer l'information.
+ * ⚠️ **Dernier fournisseur utilisé** — cette information reste dans
+ *    l'infobulle, sans ajouter de texte visible au bouton.
  *
  * Dépend de :
  *   - `@workspace/ui/components/button` (`Button`)
- *   - `@workspace/ui/components/badge` (`Badge`)
- *   - `@workspace/ui/components/separator` (`Separator`)
+ *   - `@workspace/ui/components/tooltip` (`Tooltip`)
  *   - `@hugeicons/core-free-icons` (`Loading03Icon`)
  *   - `@hugeicons/react` (`HugeiconsIcon`)
  *   - `next-intl` (`useTranslations`)
@@ -90,8 +61,12 @@ import { Loading03Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 
 import { Button } from '@workspace/ui/components/button';
-import { Badge } from '@workspace/ui/components/badge';
-import { Separator } from '@workspace/ui/components/separator';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@workspace/ui/components/tooltip';
 import { cn } from '@workspace/ui/lib/utils';
 import { OAuthProviderIcon, OAUTH_PROVIDER_ORDER } from './provider-icons';
 
@@ -165,9 +140,7 @@ export interface OAuthButtonsProps {
   className?: string;
 
   /**
-   * Classe CSS additionnelle sur le `<span>` « ou continuer avec »
-   * qui masque le séparateur. Override `bg-card` si le composant
-   * est rendu dans un contexte `bg-background` (card transparente).
+   * Classe CSS additionnelle sur le libellé du séparateur.
    */
   separatorClassName?: string;
 }
@@ -177,7 +150,7 @@ export interface OAuthButtonsProps {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Boutons OAuth — colonne de 3 providers + séparateur.
+ * Boutons OAuth — rangée de 3 boutons icon-only + séparateur.
  *
  * @example Login standard
  *   ```tsx
@@ -206,61 +179,64 @@ export function OAuthButtons({
 
   return (
     <div className={cn('space-y-4', className)}>
-      {/* Séparateur — « ou continuer avec » (masqué par bg-card) */}
-      <div className="relative">
-        <Separator className="bg-border" />
-        <span
-          className={cn(
-            'bg-background text-muted-foreground absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 px-2 text-[11px] font-medium uppercase tracking-wider',
-            separatorClassName,
-          )}
-        >
-          {t('orContinue')}
-        </span>
-      </div>
-
-      {/* Providers — colonne, bouton pleine largeur par provider */}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {/* Providers — boutons icon-only, également compacts sur mobile */}
+      <div className="flex items-center justify-center gap-2">
         {OAUTH_PROVIDER_ORDER.map((provider) => {
           const isPending = pendingProvider === provider;
           const isDisabled = disabled || isPending;
           const wasLastUsed = lastUsedProvider === provider;
 
           return (
-            <div key={provider} className="relative w-full sm:min-w-0 sm:flex-1">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onProviderClick?.(provider)}
-                disabled={isDisabled}
-                aria-busy={isPending}
-                className={cn(
-                  'border-border bg-background hover:bg-muted/50 h-12 w-full justify-start gap-3 rounded-md px-4 text-sm font-medium transition-colors',
-                  'sm:justify-center',
-                  'focus-visible:border-ring focus-visible:ring-ring/20 focus-visible:ring-2',
-                )}
-              >
-                {isPending ? (
-                  <HugeiconsIcon
-                    icon={Loading03Icon}
-                    className="text-muted-foreground size-5 shrink-0 motion-safe:animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <OAuthProviderIcon provider={provider} />
-                )}
-                <span className="sm:hidden">{t(`providersLong.${provider}`)}</span>
-                {/* Desktop (sm+) : label court */}
-                <span className="hidden truncate sm:inline">{t(`providers.${provider}`)}</span>
-              </Button>
-              {wasLastUsed && (
-                <Badge variant="secondary" className="absolute -top-2 right-2 z-10">
-                  {t('lastUsed')}
-                </Badge>
-              )}
-            </div>
+            <TooltipProvider key={provider}>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => onProviderClick?.(provider)}
+                      disabled={isDisabled}
+                      aria-label={t(`providersLong.${provider}`)}
+                      aria-busy={isPending}
+                      className={cn(
+                        'h-14 w-14 rounded-none border border-transparent bg-transparent p-0 shadow-none transition-colors hover:bg-transparent dark:bg-transparent dark:hover:bg-transparent',
+                        'focus-visible:ring-ring/20 focus-visible:ring-2',
+                      )}
+                    >
+                      {isPending ? (
+                        <HugeiconsIcon
+                          icon={Loading03Icon}
+                          className="text-muted-foreground size-7 motion-safe:animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <OAuthProviderIcon provider={provider} size={32} />
+                      )}
+                    </Button>
+                  }
+                />
+                <TooltipContent>
+                  {t(`providersLong.${provider}`)}
+                  {wasLastUsed && ` · ${t('lastUsed')}`}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           );
         })}
+      </div>
+
+      {/* Séparateur — invite à poursuivre avec le formulaire en dessous. */}
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="bg-border h-px flex-1" />
+        <span
+          className={cn(
+            'text-foreground bg-transparent text-[11px] font-semibold uppercase tracking-wider',
+            separatorClassName,
+          )}
+        >
+          {t('orContinue')}
+        </span>
+        <span aria-hidden="true" className="bg-border h-px flex-1" />
       </div>
     </div>
   );

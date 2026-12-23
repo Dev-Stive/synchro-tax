@@ -1,9 +1,9 @@
 /**
- * Service de consultation du journal append-only des échanges.
+ * Service d’accès contrôlé au journal append-only des échanges.
  *
  * Il convertit les absences en 404 et expose les pages retournées par le
- * dépôt. Les insertions du journal restent exclusivement sous la
- * responsabilité de `RouteExecutor`.
+ * dépôt. L’écriture interne est réservée aux appels serveur, notamment au
+ * `RouteExecutor`; aucune route HTTP ne permet d’injecter des lignes.
  */
 import { Injectable, NotFoundException } from '@nestjs/common';
 
@@ -16,11 +16,11 @@ import type {
 } from './exchanges.dto';
 import {
   ExchangesRepository,
-  type ExchangesPage,
   type CreateExchangeInput,
+  type ExchangesPage,
 } from './exchanges.repository';
 
-/** Service applicatif en lecture seule du journal des échanges. */
+/** Service applicatif du journal append-only des échanges. */
 @Injectable()
 export class ExchangesService {
   /**
@@ -30,7 +30,16 @@ export class ExchangesService {
    */
   constructor(private readonly repository: ExchangesRepository) {}
 
-  /** Enregistre un événement serveur dans le journal append-only. */
+  /**
+   * Ajoute un échange depuis un workflow serveur.
+   *
+   * Cette méthode n’est pas exposée par le contrôleur. L’appelant doit
+   * transmettre uniquement des métadonnées expurgées; le dépôt valide les
+   * champs et l’écriture reste append-only.
+   *
+   * @param input Données structurées de l’échange.
+   * @returns Identifiant bigint de la ligne créée.
+   */
   create(input: CreateExchangeInput): Promise<string> {
     return this.repository.create(input);
   }

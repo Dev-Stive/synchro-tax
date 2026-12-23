@@ -1,45 +1,18 @@
 /**
- * Rôle : Module NestJS de la feature `integrations`. Assemble en un seul
- * endroit :
+ * Module NestJS des intégrations.
  *
- *   1. **RouteExecutor** (Phase 3.5 — cross-cutting) : exécuteur de routes
- *      d'intégration, fourni et exporté pour être injecté par les workers
- *      et les use-cases des features consommatrices (payments, tax,
- *      notifications, reference).
+ * Il regroupe l’exécuteur de routage, les adaptateurs externes enregistrés
+ * et les ressources HTTP dont les contrats et les règles d’accès sont actifs :
+ * fournisseurs, types de capacité, connexions, capacités, plans, routes,
+ * santé, souscriptions et journaux en lecture seule.
  *
- *   2. **Adaptateurs d'intégration** (Phase 3.8) : NotchPay, MTN MoMo,
- *      Orange Money, DGI AToM, SMS, email, WhatsApp, FX rates. Chacun
- *      est fourni ici puis agrégé dans le token `INTEGRATION_ADAPTERS`
- *      que `RouteExecutor` injecte (`@Optional()` → tableau vide par défaut).
+ * Les souscriptions sont consultables par l’organisation active et par les
+ * administrateurs plateforme. Les commandes de paiement passent par la
+ * passerelle centralisée; seuls les protocoles vérifiés peuvent y être actifs.
  *
- *   3. **Ressources API** : seuls les endpoints dont les contrats,
- *      permissions et portées sont implémentés sont enregistrés. Le
- *      référentiel `integration_capability_types` est exposé en lecture seule;
- *      les autres ressources restent inactives jusqu'à leur implémentation.
- *
- * Dépend de :
- *   - `apps/api/src/integrations/route-executor.ts` (RouteExecutor)
- *   - `apps/api/src/integrations/integration-adapter.ts` (INTEGRATION_ADAPTERS, IntegrationAdapter)
- *   - `apps/api/src/integrations/{slug}/{slug}.client.ts` (8 adaptateurs — Phase 3.8)
- *   - `apps/api/src/database/database.module.ts` (@Global — Pool + TenantContextRunner)
- *   - `apps/api/src/common/common.module.ts` (@Global — guards, interceptors, i18n)
- *
- * ⚠️ **Activation progressive** :
- *   - Phase 3.5 (actuelle) : RouteExecutor uniquement. Le module démarre
- *     sans erreur, sans adaptateur, sans CRUD. `RouteExecutor.execute()`
- *     retournera `outcome='failed'` tant qu'aucun adaptateur n'est fourni.
- *   - Phase 3.6 : décommenter les providers CRUD (repositories, services,
- *     use-cases) au fur et à mesure que leurs squelettes sont implémentés.
- *   - Phase 3.8 : décommenter chaque adaptateur un par un, en même temps
- *     que : (a) l'import en haut, (b) le provider dans `providers`,
- *     (c) l'ajout dans la factory `INTEGRATION_ADAPTERS`.
- *
- * ⚠️ Ne PAS importer `DatabaseModule` ni `CommonModule` : ils sont
- * `@Global()` et injectables partout. Seul `ConfigModule` est importé
- * explicitement car les adaptateurs liront des variables de configuration
- * (URLs, timeouts) via `ConfigService`.
- *
- * ⚠️ NodeNext : tous les imports relatifs portent l'extension `.js`.
+ * Les ressources partagées utilisent les modules globaux de base de données
+ * et les guards communs. Les adaptateurs d’envoi, de messagerie et de taux
+ * de change sont fournis par leurs modules dédiés.
  */
 
 import { Module } from '@nestjs/common';
@@ -58,26 +31,18 @@ import {
   type IntegrationAdapter,
 } from '../../integrations/adapter.js';
 
-// ════════════════════════════════════════════════════════════════════════════
-// PHASE 3.8 — IMPORTS DES ADAPTATEURS
-// ════════════════════════════════════════════════════════════════════════════
-// Décommenter la ligne correspondante au fur et à mesure que chaque
-// adaptateur est implémenté. Le nom du fichier importé est
-// `{slug}.client.ts` (le `.module.ts` du même dossier fournit les
-// dépendances internes de l'adaptateur si nécessaire).
-//
-// import { NotchPayAdapter }          from '../../integrations/notchpay/notchpay.client.js';
-// import { MtnMomoAdapter }           from '../../integrations/mtn-momo-cm/mtn-momo-cm.client.js';
-// import { OrangeMoneyAdapter }       from '../../integrations/orange-money-webpay/orange-money-webpay.client.js';
-// import { CmDgiAtomAdapter }         from '../../integrations/cm-dgi-atom/cm-dgi-atom.client.js';
-// import { SmsGatewayAdapter }        from '../../integrations/sms-gateway/sms-gateway.client.js';
-// import { EmailGatewayAdapter }      from '../../integrations/email-gateway/email-gateway.client.js';
-// import { WhatsappGatewayAdapter }   from '../../integrations/whatsapp-gateway/whatsapp-gateway.client.js';
-
 // ── MODULE FX (fournit les 3 adaptateurs) ────────────────────────────
 import { FxRatesProviderModule } from '../../integrations/fx-rates-provider/fx-rates-provider.module.js';
 import { EmailGatewayModule } from '../../integrations/email-gateway/email-gateway.module.js';
 import { SmsGatewayModule } from '../../integrations/sms-gateway/sms-gateway.module.js';
+import { PaymentGatewayModule } from '../../integrations/payment-gateway/payment-gateway.module.js';
+import { PaymentGatewayService } from '../../integrations/payment-gateway/payment-gateway.service.js';
+import {
+  MtnMomoPaymentAdapter,
+  NotchPayAdapter,
+  OrangeMoneyPaymentAdapter,
+} from '../../integrations/payment-gateway/payment-gateway.client.js';
+import { PaymentGatewayWebhookController } from '../../integrations/payment-gateway/payment-gateway.webhook.controller.js';
 import { EmailWebhookController } from '../../integrations/email-gateway/email-gateway.webhook.controller.js';
 
 // ── ADAPTERS FX (pour le token + le type) ────────────────────────────
@@ -108,64 +73,55 @@ import { SmsGatewayService } from '../../integrations/sms-gateway/sms-gateway.se
 // ── FX SERVICE ───────────────────────────────────────────
 import { FxRatesProviderService } from '../../integrations/fx-rates-provider/fx-rates-provider.service.js';
 
-// Ressource de référence activée : lecture du catalogue de capacités.
+// Ressources plateforme activées : catalogue, fournisseurs, connexions, capacités et plans.
 import { CapabilityTypesController } from './capability-types/capability-types.controller.js';
 import { CapabilityTypesRepository } from './capability-types/capability-types.repository.js';
 import { CapabilityTypesService } from './capability-types/capability-types.service.js';
-
-// ════════════════════════════════════════════════════════════════════════════
-// PHASE 3.6 — Autres ressources (désactivées jusqu'à implémentation complète)
-// ════════════════════════════════════════════════════════════════════════════
-// ── Repositories + services (8 tables) ────────────────────────────────
-// import { IntegrationProvidersRepository } from './integration-providers/integration-providers.repository.js';
-// import { IntegrationProvidersService }    from './integration-providers/integration-providers.service.js';
-// import { IntegrationConnectionsRepository } from './integration-connections/integration-connections.repository.js';
-// import { IntegrationConnectionsService }    from './integration-connections/integration-connections.service.js';
-// import { IntegrationCapabilitiesRepository } from './integration-capabilities/integration-capabilities.repository.js';
-// import { IntegrationCapabilitiesService }    from './integration-capabilities/integration-capabilities.service.js';
-// import { IntegrationRoutesRepository } from './integration-routes/integration-routes.repository.js';
-// import { IntegrationRoutesService }    from './integration-routes/integration-routes.service.js';
-// import { IntegrationHealthRepository } from './integration-health/integration-health.repository.js';
-// import { IntegrationHealthService }    from './integration-health/integration-health.service.js';
-// import { IntegrationInboundEventsRepository } from './integration-inbound-events/integration-inbound-events.repository.js';
-// import { IntegrationInboundEventsService }    from './integration-inbound-events/integration-inbound-events.service.js';
-// import { IntegrationExchangesRepository } from './integration-exchanges/integration-exchanges.repository.js';
-// import { IntegrationExchangesService }    from './integration-exchanges/integration-exchanges.service.js';
-//
-// ── Controllers (8 tables) ────────────────────────────────────────────
-// import { IntegrationProvidersController }       from './integration-providers/integration-providers.controller.js';
-// import { IntegrationConnectionsController }     from './integration-connections/integration-connections.controller.js';
-// import { IntegrationCapabilitiesController }    from './integration-capabilities/integration-capabilities.controller.js';
-// import { IntegrationRoutesController }          from './integration-routes/integration-routes.controller.js';
-// import { IntegrationHealthController }          from './integration-health/integration-health.controller.js';
-// import { IntegrationInboundEventsController }   from './integration-inbound-events/integration-inbound-events.controller.js';
-// import { IntegrationExchangesController }       from './integration-exchanges/integration-exchanges.controller.js';
-//
-// ── Use cases ─────────────────────────────────────────────────────────
-// import { ConnectProviderUseCase }    from './use-cases/connect-provider.use-case.js';
-// import { ResolveRouteUseCase }       from './use-cases/resolve-route.use-case.js';
-// import { RecordResultUseCase }       from './use-cases/record-result.use-case.js';
-// import { HandleInboundEventUseCase } from './use-cases/handle-inbound-event.use-case.js';
-
+import { CapabilitiesController } from './capabilities/capabilities.controller.js';
+import { CapabilitiesRepository } from './capabilities/capabilities.repository.js';
+import { CapabilitiesService } from './capabilities/capabilities.service.js';
+import { ConnectionsController } from './connections/connections.controller.js';
+import { ConnectionsRepository } from './connections/connections.repository.js';
+import { ConnectionsService } from './connections/connections.service.js';
+import { PlansController } from './plans/plans.controller.js';
+import { PlansRepository } from './plans/plans.repository.js';
+import { PlansService } from './plans/plans.service.js';
+import { ProvidersController } from './providers/providers.controller.js';
+import { ProvidersRepository } from './providers/providers.repository.js';
+import { ProvidersService } from './providers/providers.service.js';
+import { IntegrationHealthController } from './health/health.controller.js';
+import { IntegrationHealthRepository } from './health/health.repository.js';
+import { IntegrationHealthService } from './health/health.service.js';
+import { ExchangesController } from './exchanges/exchanges.controller.js';
+import { ExchangesRepository } from './exchanges/exchanges.repository.js';
+import { ExchangesService } from './exchanges/exchanges.service.js';
+import { InboundEventsController } from './inbound-events/inbound-events.controller.js';
+import { InboundEventsRepository } from './inbound-events/inbound-events.repository.js';
+import { InboundEventsService } from './inbound-events/inbound-events.service.js';
+import {
+  OrganizationIntegrationRoutesController,
+  PlatformIntegrationRoutesController,
+} from './routes/routes.controller.js';
+import { IntegrationRoutesRepository } from './routes/routes.repository.js';
+import { IntegrationRoutesService } from './routes/routes.service.js';
+import { PlatformIntegrationSubscriptionsController } from './subscriptions/platform.controller.js';
+import { SubscriptionsController } from './subscriptions/subscriptions.controller.js';
+import { IntegrationSubscriptionsRepository } from './subscriptions/subscriptions.repository.js';
+import { IntegrationSubscriptionsService } from './subscriptions/subscriptions.service.js';
+import { IntegrationSubscriptionLifecycleRepository } from './subscriptions/subscriptions-lifecycle.repository.js';
+import { IntegrationSubscriptionLifecycleUseCase } from './subscriptions/subscriptions-lifecycle.use-case.js';
 /**
- * Module NestJS de la feature `integrations`.
+ * Assemble les contrôleurs, services, dépôts et adaptateurs de la feature
+ * Intégrations.
  *
- * **Activation progressive** : fournit `RouteExecutor`, les adaptateurs
- * serveur et les endpoints de lecture de `integration_capability_types`.
- * Les autres ressources d'administration ne sont pas encore enregistrées.
+ * Les ressources HTTP plateforme sont protégées par leur rôle et permission;
+ * les routes organisationnelles utilisent l’organisation authentifiée du
+ * contexte. Les états de santé et les journaux sont en lecture seule; le
+ * paiement de souscription exige une route plateforme explicitement active.
  *
- * **Exports** : `RouteExecutor` (injectable par les workers de la Phase 3.7
- * et les use-cases des features consommatrices).
- *
- * **Ordre de consommation** (qui injecte `RouteExecutor`) :
- *   - `PaymentsModule` → use-case `initiate-payment` (payment.collect),
- *     use-case `reconcile-pending` (payment.status)
- *   - `TaxModule` → use-case `submit-declaration` (tax.declaration.submit)
- *   - `ReferenceModule` → use-case `sync-exchange-rates` (fx.rates.fetch)
- *   - `NotificationsModule` → use-case `dispatch-notifications`
- *     (messaging.sms.send / email.send / whatsapp.send)
- *   - `WorkersModule` (Phase 3.7) → `payment-reconciler.worker`,
- *     `notification-dispatcher.worker`, `sync-exchange-rates.worker`
+ * Le module exporte `RouteExecutor` pour les workflows métier qui appellent
+ * les fournisseurs externes. Le cycle de vie des souscriptions est
+ * orchestré séparément et n’active l’accès qu’après confirmation serveur.
  */
 @Module({
   imports: [
@@ -174,24 +130,11 @@ import { CapabilityTypesService } from './capability-types/capability-types.serv
     // ══════════════════════════════════════════════════════════════════════
     ConfigModule,
 
-    // ══════════════════════════════════════════════════════════════════════
-    // PHASE 3.8 — Sous-modules d'adaptateurs (optionnel)
-    // ══════════════════════════════════════════════════════════════════════
-    // Si les `{slug}.module.ts` fournissent l'adaptateur + des dépendances
-    // internes (HTTP client, secret resolver, etc.), importer le module ici
-    // et RETIRER l'adaptateur correspondant de `providers` plus bas
-    // (sinon double enregistrement → erreur Nest).
-    //
-    // Pattern A (recommandé pour démarrer) : providers directs ci-dessous.
-    // Pattern B (si les modules apportent des deps) : imports ci-dessous.
-    //
-    // NotchPayModule,
-    // MtnMomoModule,
-    // OrangeMoneyWebpayModule,
-    // CmDgiAtomModule,
+    // Les adaptateurs de paiement, y compris les placeholders non vérifiés,
+    // sont fournis ensemble par la passerelle centralisée.
+    PaymentGatewayModule,
     SmsGatewayModule,
     EmailGatewayModule,
-    // WhatsappGatewayModule,
     FxRatesProviderModule,
   ],
 
@@ -201,19 +144,27 @@ import { CapabilityTypesService } from './capability-types/capability-types.serv
      * est fourni ici et sert à vérifier les signatures SendGrid/Mailgun.
      */
     EmailWebhookController,
+    PaymentGatewayWebhookController,
 
     // Référentiel global en lecture seule, conformément aux privilèges SQL.
     CapabilityTypesController,
 
-    // Les autres routes restent inactives tant que contrats, permissions et
-    // tests de portée ne sont pas implémentés.
-    // IntegrationProvidersController,
-    // IntegrationConnectionsController,
-    // IntegrationCapabilitiesController,
-    // IntegrationRoutesController,
-    // IntegrationHealthController,
-    // IntegrationInboundEventsController,
-    // IntegrationExchangesController,
+    // Ressources plateforme avec contrats, permissions et tests ciblés.
+    ProvidersController,
+    ConnectionsController,
+    CapabilitiesController,
+    PlansController,
+    PlatformIntegrationRoutesController,
+    OrganizationIntegrationRoutesController,
+    PlatformIntegrationSubscriptionsController,
+    SubscriptionsController,
+
+    // Santé calculée et exposée en lecture seule aux administrateurs plateforme.
+    IntegrationHealthController,
+
+    // Journaux append-only consultables uniquement par la plateforme.
+    ExchangesController,
+    InboundEventsController,
   ],
 
   providers: [
@@ -221,131 +172,55 @@ import { CapabilityTypesService } from './capability-types/capability-types.serv
     // PHASE 3.5 — CROSS-CUTTING (toujours actif)
     // ══════════════════════════════════════════════════════════════════════
     /**
-     * Exécuteur de routes d'intégration.
+     * Exécuteur central des routes d’intégration.
      *
-     * ⚠️ Toujours fourni, même sans adaptateur. Grâce à `@Optional()`
-     * sur `INTEGRATION_ADAPTERS`, `RouteExecutor` accepte un tableau
-     * vide et retournera `outcome='failed'` sur tout `execute()` tant
-     * qu'aucun adaptateur n'est enregistré — comportement correct
-     * pour la Phase 3.5.
+     * Le token facultatif `INTEGRATION_ADAPTERS` lui transmet les
+     * adaptateurs fournis par les modules actifs; un tableau vide reste
+     * accepté pour les environnements où aucun adaptateur n’est configuré.
      */
     RouteExecutor,
 
     CapabilityTypesRepository,
     CapabilityTypesService,
-
-    // ══════════════════════════════════════════════════════════════════════
-    // PHASE 3.6 — Autres repositories + services (non activés)
-    // ══════════════════════════════════════════════════════════════════════
-    // IntegrationProvidersRepository,
-    // IntegrationProvidersService,
-    // IntegrationConnectionsRepository,
-    // IntegrationConnectionsService,
-    // IntegrationCapabilitiesRepository,
-    // IntegrationCapabilitiesService,
-    // IntegrationRoutesRepository,
-    // IntegrationRoutesService,
-    // IntegrationHealthRepository,
-    // IntegrationHealthService,
-    // IntegrationInboundEventsRepository,
-    // IntegrationInboundEventsService,
-    // IntegrationExchangesRepository,
-    // IntegrationExchangesService,
-
-    // ══════════════════════════════════════════════════════════════════════
-    // PHASE 3.6 — Use cases (décommenter quand implémentés)
-    // ══════════════════════════════════════════════════════════════════════
-    //
-    // ConnectProviderUseCase,
-    // ResolveRouteUseCase,
-    // RecordResultUseCase,
-    // HandleInboundEventUseCase,
-
-    // ══════════════════════════════════════════════════════════════════════
-    // PHASE 3.8 — Adaptateurs concrets (Pattern A — fournis directement)
-    // ══════════════════════════════════════════════════════════════════════
-    // ⚠️ Un par un, quand le `.client.ts` est implémenté :
-    //   1. Décommenter l'import correspondant (top du fichier)
-    //   2. Décommenter la ligne ci-dessous
-    //   3. Ajouter l'adaptateur dans la factory INTEGRATION_ADAPTERS
-    //
-    // NotchPayAdapter,
-    // MtnMomoAdapter,
-    // OrangeMoneyAdapter,
-    // CmDgiAtomAdapter,
-    // SmsGatewayAdapter,
-    // EmailGatewayAdapter,
-    // WhatsappGatewayAdapter,
+    ProvidersRepository,
+    ProvidersService,
+    ConnectionsRepository,
+    ConnectionsService,
+    CapabilitiesRepository,
+    CapabilitiesService,
+    PlansRepository,
+    PlansService,
+    IntegrationHealthRepository,
+    IntegrationHealthService,
+    ExchangesRepository,
+    ExchangesService,
+    InboundEventsRepository,
+    InboundEventsService,
+    IntegrationRoutesRepository,
+    IntegrationRoutesService,
+    IntegrationSubscriptionsRepository,
+    IntegrationSubscriptionsService,
+    IntegrationSubscriptionLifecycleRepository,
+    IntegrationSubscriptionLifecycleUseCase,
+    PaymentGatewayService,
 
     // ══════════════════════════════════════════════════════════════════════
     // PHASE 3.8 — Agrégateur INTEGRATION_ADAPTERS
     // ══════════════════════════════════════════════════════════════════════
     /**
-     * Agrège tous les adaptateurs disponibles dans un tableau injecté
-     * dans `RouteExecutor.adapters`.
+     * Regroupe les adaptateurs de paiement, de taux de change, de messagerie
+     * électronique et de SMS en un seul tableau destiné à `RouteExecutor`.
      *
-     * ⚠️ **Ne décommenter QUE lorsque ≥ 1 adaptateur est fourni.**
-     *    Sans adaptateur, ce bloc est inutile (RouteExecutor utilise
-     *    son défaut `[]`).
-     *
-     * **Progression recommandée** :
-     *
-     * **Étape 1** — 1 adaptateur (NotchPay) :
-     * ```typescript
-     * {
-     *   provide: INTEGRATION_ADAPTERS,
-     *   useFactory: (notch: NotchPayAdapter): IntegrationAdapter[] => [notch],
-     *   inject: [NotchPayAdapter],
-     * },
-     * ```
-     *
-     * **Étape 2** — 2 adaptateurs (NotchPay + MTN MoMo) :
-     * ```typescript
-     * {
-     *   provide: INTEGRATION_ADAPTERS,
-     *   useFactory: (
-     *     notch: NotchPayAdapter,
-     *     mtn: MtnMomoAdapter,
-     *   ): IntegrationAdapter[] => [notch, mtn],
-     *   inject: [NotchPayAdapter, MtnMomoAdapter],
-     * },
-     * ```
-     *
-     * **Étape finale** — les 8 adaptateurs :
-     * ```typescript
-     * {
-     *   provide: INTEGRATION_ADAPTERS,
-     *   useFactory: (
-     *     notch: NotchPayAdapter,
-     *     mtn: MtnMomoAdapter,
-     *     orange: OrangeMoneyAdapter,
-     *     dgi: CmDgiAtomAdapter,
-     *     sms: SmsGatewayAdapter,
-     *     email: EmailGatewayAdapter,
-     *     whatsapp: WhatsappGatewayAdapter,
-     *     fx: FxRatesProviderAdapter,
-     *   ): IntegrationAdapter[] => [
-     *     notch, mtn, orange, dgi, sms, email, whatsapp, fx,
-     *   ],
-     *   inject: [
-     *     NotchPayAdapter,
-     *     MtnMomoAdapter,
-     *     OrangeMoneyAdapter,
-     *     CmDgiAtomAdapter,
-     *     SmsGatewayAdapter,
-     *     EmailGatewayAdapter,
-     *     WhatsappGatewayAdapter,
-     *     FxRatesProviderAdapter,
-     *   ],
-     * },
-     * ```
+     * Les paramètres d’injection et le tableau retourné doivent rester
+     * synchronisés; les adaptateurs de paiement proviennent tous du module
+     * `PaymentGatewayModule`.
      */
     {
       provide: INTEGRATION_ADAPTERS,
       useFactory: (
-        //     notch: NotchPayAdapter,
-        //     mtn: MtnMomoAdapter,
-        //     orange: OrangeMoneyAdapter,
+        notch: NotchPayAdapter,
+        mtn: MtnMomoPaymentAdapter,
+        orangeMoney: OrangeMoneyPaymentAdapter,
         //     dgi: CmDgiAtomAdapter,
         //     sms: SmsGatewayAdapter,
         //     whatsapp: WhatsappGatewayAdapter,
@@ -363,9 +238,9 @@ import { CapabilityTypesService } from './capability-types/capability-types.serv
         twilio: TwilioAdapter,
         orangeSms: OrangeSmsAdapter,
       ): IntegrationAdapter[] => [
-        //     notch,
-        //     mtn,
-        //     orange,
+        notch,
+        mtn,
+        orangeMoney,
         //     dgi,
         //     sms,
         //     whatsapp,
@@ -381,9 +256,9 @@ import { CapabilityTypesService } from './capability-types/capability-types.serv
         orangeSms,
       ],
       inject: [
-        //     NotchPayAdapter,
-        //     MtnMomoAdapter,
-        //     OrangeMoneyAdapter,
+        NotchPayAdapter,
+        MtnMomoPaymentAdapter,
+        OrangeMoneyPaymentAdapter,
         //     CmDgiAtomAdapter,
         //     SmsGatewayAdapter,
         //     WhatsappGatewayAdapter,
@@ -417,42 +292,13 @@ import { CapabilityTypesService } from './capability-types/capability-types.serv
     // ══════════════════════════════════════════════════════════════════════
 
     /**
-     * `RouteExecutor` est exporté pour que les modules consommateurs
-     * puissent l'injecter via `constructor(private readonly executor: RouteExecutor)`.
+     * Expose l’exécuteur central aux services métier et workers qui doivent
+     * résoudre une route puis appeler un adaptateur d’intégration.
      *
-     * **Consommateurs** :
-     * - **Phase 3.7 — Workers** (`WorkersModule` à créer) :
-     *   `payment-reconciler.cron.ts`, `notification-dispatcher.cron.ts`,
-     *   `sync-exchange-rates.cron.ts`.
-     * - **Phase 3.6 — Features métier** :
-     *   `PaymentsModule` (initiate-payment, reconcile-pending),
-     *   `TaxModule` (submit-declaration, check-declaration-status),
-     *   `ReferenceModule` (sync-exchange-rates),
-     *   `NotificationsModule` (dispatch-notifications),
-     *   `DeclarationsModule` (submit-declaration),
-     *   `InvoicingModule` (send-invoice).
-     *
-     * **Pattern d'injection côté use-case** :
-     * ```typescript
-     * @Injectable()
-     * export class InitiatePaymentUseCase {
-     *   constructor(private readonly executor: RouteExecutor) {}
-     *
-     *   async execute(ctx: TenantContext, input: InitiatePaymentInput) {
-     *     const result = await this.executor.execute({
-     *       capability: 'payment.collect',
-     *       organizationId: ctx.organizationId!,
-     *       countryCode: 'CM',
-     *       payload: { amount: input.amount, phone: input.phone },
-     *     });
-     *
-     *     if (result.outcome === 'failed') {
-     *       throw new BadRequestException('payment.provider_unavailable');
-     *     }
-     *     // ...
-     *   }
-     * }
-     * ```
+     * Les appelants choisissent une capacité fonctionnelle; le moteur
+     * applique les portées, l’état de santé, les priorités, les replis et
+     * les adaptateurs enregistrés. La configuration des connexions et des
+     * capacités reste administrée par les ressources HTTP dédiées.
      */
     RouteExecutor,
 

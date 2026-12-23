@@ -152,4 +152,19 @@ describe('InboundEventsRepository', () => {
     expect(sql).toContain('e.id = $2::bigint');
     expect(params).toEqual([inboundEvent.connectionId, inboundEvent.id]);
   });
+
+  /** Vérifie le parent sans consulter ni charger son contenu sensible. */
+  it('vérifie l’existence de la connexion avant la liste imbriquée', async () => {
+    const harness = createRepository([]);
+
+    await harness.repository.connectionExists(
+      context,
+      inboundEvent.connectionId,
+    );
+    const [sql, params] = harness.query.mock.calls[0];
+    expect(sql).toBe(
+      'SELECT id FROM integration_connections WHERE id = $1::uuid',
+    );
+    expect(params).toEqual([inboundEvent.connectionId]);
+  });
 });

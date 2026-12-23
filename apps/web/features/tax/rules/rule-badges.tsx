@@ -115,7 +115,7 @@ export function TaxRuleApplicabilityBadges({
       <Badge
         key={countryCode}
         variant="outline"
-        className="min-w-0 max-w-full gap-1.5 whitespace-normal"
+        className="min-w-0 max-w-full gap-1.5 whitespace-normal rounded-sm"
         title={`${t('applicability.country')}: ${countryName} (${countryCode})`}
       >
         <CountryLogo logoUrl={country?.logoUrl} className="size-4 shrink-0" />
@@ -139,8 +139,8 @@ export function TaxRuleApplicabilityBadges({
                 ? 'outline'
                 : 'secondary'
             }
-            className={`max-w-full whitespace-normal ${
-              tag.kind === 'transactionType' ? 'gap-1.5 rounded-sm' : ''
+            className={`max-w-full whitespace-normal rounded-sm ${
+              tag.kind === 'transactionType' ? 'gap-1.5' : ''
             } ${
               tag.kind === 'regime' ? 'break-all font-mono' : ''
             } ${tag.kind === 'custom' ? 'break-all text-start' : ''}`}

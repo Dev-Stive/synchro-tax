@@ -18,7 +18,7 @@
  * Ressources DB représentées : `tax_obligation_types`, `tax_authorities`.
  *
  * Migrations d'origine : `0005_tax_reference`, `0013_cemac_multicountry`,
- * `0047_tax_obligation_type_catalog`, `0049_update_obligations_type`.
+ * `0047_tax_obligation_type_catalog`.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {

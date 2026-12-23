@@ -187,15 +187,18 @@ export class CapabilitiesService {
     const current = await this.repo.findById(ctx, id, connectionId, providerId);
     if (!current) throw new NotFoundException('Capacité introuvable.');
 
-    const connection = await this.requireConnection(
-      ctx,
-      connectionId,
-      providerId,
-    );
     const mode = dto.mode ?? current.mode;
     const isEnabled = dto.isEnabled ?? current.isEnabled;
     if (dto.mode !== undefined || dto.isEnabled !== undefined) {
-      validateCapabilityState(connection, mode, isEnabled);
+      validateCapabilityState(
+        {
+          environment: current.connectionEnvironment,
+          isEnabled: current.connectionEnabled,
+          accessConfirmed: current.accessConfirmed,
+        },
+        mode,
+        isEnabled,
+      );
     }
 
     const updated = await this.repo.update(
@@ -334,7 +337,10 @@ export class CapabilitiesService {
  * @throws BadRequestException lorsque le mode exige une connexion incompatible.
  */
 function validateCapabilityState(
-  connection: CapabilityConnection,
+  connection: Pick<
+    CapabilityConnection,
+    'environment' | 'isEnabled' | 'accessConfirmed'
+  >,
   mode: CapabilityRecord['mode'],
   isEnabled: boolean,
 ): void {

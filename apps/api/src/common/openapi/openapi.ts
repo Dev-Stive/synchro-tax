@@ -217,6 +217,23 @@ const TAGS: Array<{ name: string; description: string }> = [
       '`platform.manage_integrations`. Référentiel immuable par l’API, ' +
       'maintenu par migrations et seeds; liste filtrable et détail par code.',
   },
+  {
+    name: 'integrations/subscriptions',
+    description:
+      'Consultation plateforme des souscriptions d’intégration. Liste et ' +
+      'détail protégés par le rôle plateforme et la permission ' +
+      '`platform.manage_integrations`; la liste peut être filtrée par ' +
+      'organisation. Aucune opération de cycle de vie ou référence de ' +
+      'facturation n’est exposée.',
+  },
+  {
+    name: 'integrations/organization/subscriptions',
+    description:
+      'Consultation en lecture seule des souscriptions de l’organisation ' +
+      'active, déterminée depuis le contexte authentifié. Aucun identifiant ' +
+      'd’organisation n’est accepté du client; la permission ' +
+      '`integrations.manage` est requise.',
+  },
 
   // ═══════════════════════════════════════════════════════════════════
   // AUTH SELF-SERVICE
@@ -660,6 +677,15 @@ const TAGS: Array<{ name: string; description: string }> = [
       '(séparation des pouvoirs — le comptable clôture, l’admin ouvre).',
   },
 
+  {
+    name: 'platform/tax/cnps-sector-risk-groups',
+    description:
+      'Administration des secteurs, groupes de risque et taux d’accident du ' +
+      'travail CNPS du Cameroun (`GET/POST /v1/platform/tax/' +
+      'cnps-sector-risk-groups`, `PATCH/DELETE /:id`). Requiert un rôle ' +
+      'plateforme actif, `platform.validate_rules` et un scope fiscal actif ' +
+      'sur le Cameroun. La RLS limite séparément les écritures à ce pays.',
+  },
   {
     name: 'platform/tax/obligation-types',
     description:
@@ -1268,7 +1294,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       'bearerApp',
     );
 
-  // Déclare les 43 tags dans l'ordre (détermine l'ordre d'affichage UI).
+  // Déclare les 73 tags dans l'ordre (détermine l'ordre d'affichage UI).
   for (const tag of TAGS) {
     builder.addTag(tag.name, tag.description);
   }

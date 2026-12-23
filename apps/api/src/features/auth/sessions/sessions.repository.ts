@@ -289,6 +289,10 @@ export class SessionsRepository extends SqlRepository {
    * Crée une nouvelle session. Appelée par `SessionsService.createForUser()`
    * après vérification des identifiants par le `LoginUseCase`.
    *
+   * Le périmètre fiscal de la session la plus récemment active est repris
+   * afin que les validateurs retrouvent leur dernier pays après reconnexion.
+   * Le trigger de base continue d'imposer le pays associé au rôle, le cas échéant.
+   *
    * ⚠️ `ctx.userId` DOIT être positionné au `input.userId` AVANT
    * l'appel — la RLS exige `user_sessions.user_id = app.user_id`.
    */
@@ -299,8 +303,17 @@ export class SessionsRepository extends SqlRepository {
     const row = await this.queryOne<SessionRow>(
       ctx,
       `INSERT INTO user_sessions
-         (user_id, token_hash, ip_address, user_agent, device_id, organization_id, expires_at)
-       VALUES ($1, $2, $3::inet, $4, $5, $6, $7)
+         (user_id, token_hash, ip_address, user_agent, device_id, organization_id, expires_at, tax_country_code)
+       VALUES (
+         $1, $2, $3::inet, $4, $5, $6, $7,
+         (
+           SELECT previous.tax_country_code
+             FROM user_sessions previous
+            WHERE previous.user_id = $1
+            ORDER BY previous.last_seen_at DESC, previous.created_at DESC
+            LIMIT 1
+         )
+       )
        RETURNING ${SELECT_COLUMNS}`,
       [
         input.userId,

@@ -30,6 +30,7 @@ export function TaxRuleTestCasesTable({
   ruleSetsById,
   countries,
   facetedFilters,
+  fixedRuleId,
   searchValue,
   isLoading = false,
   pageIndex,
@@ -43,22 +44,24 @@ export function TaxRuleTestCasesTable({
   const columns = useTaxRuleTestCaseColumns(rulesById, ruleSetsById, countries, actions);
   const externalFilters = useMemo(
     () => ({
-      ruleId: query.ruleId ? [query.ruleId] : [],
+      ruleId: !fixedRuleId && query.ruleId ? [query.ruleId] : [],
       ruleSetId: query.ruleSetId ? [query.ruleSetId] : [],
     }),
-    [query.ruleId, query.ruleSetId],
+    [fixedRuleId, query.ruleId, query.ruleSetId],
   );
   const pageSize = query.limit ?? 25;
   const pageSizeOptions = PAGE_LIMIT_OPTIONS.includes(pageSize)
     ? PAGE_LIMIT_OPTIONS
     : [...PAGE_LIMIT_OPTIONS, pageSize].sort((left, right) => left - right);
-  const hasFilters = Boolean(query.q || query.ruleId || query.ruleSetId);
+  const hasFilters = Boolean(
+    query.q || (query.ruleId && query.ruleId !== fixedRuleId) || query.ruleSetId,
+  );
 
   const handleFiltersChange = (filters: Record<string, string[]>) => {
     onQueryChange({
       ...query,
       cursor: undefined,
-      ruleId: filters.ruleId?.[0],
+      ruleId: fixedRuleId ?? filters.ruleId?.[0],
       ruleSetId: filters.ruleSetId?.[0],
     });
   };
@@ -69,7 +72,7 @@ export function TaxRuleTestCasesTable({
       ...query,
       cursor: undefined,
       q: undefined,
-      ruleId: undefined,
+      ruleId: fixedRuleId,
       ruleSetId: undefined,
     });
   };

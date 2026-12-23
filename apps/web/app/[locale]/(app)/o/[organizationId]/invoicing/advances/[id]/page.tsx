@@ -1,14 +1,14 @@
 /**
- * Rôle : Page détail de `payroll_runs`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
+ * Rôle : Page détail de `customer_advances`. Affiche la ligne, son historique (audit_timeline) et les actions autorisées selon les permissions.
  *
  * Dépend de :
- *   - apps/web/features/payroll/payroll-runs/api.ts
+ *   - apps/web/features/invoicing/customer-advances/api.ts
  *   - apps/web/components/common/audit-timeline.tsx
  *
- * Ressources DB touchées : payroll_runs
+ * Ressources DB touchées : customer_advances
  *
  * À implémenter :
- *   - export default async function PayrollRunsDetailPage({ params })
+ *   - export default async function CustomerAdvancesDetailPage({ params })
  *
  * À respecter :
  *   - Vérifier côté serveur que l'utilisateur a bien accès à cette ressource.
@@ -20,9 +20,12 @@
  * Page détail — squelette.
  * À compléter avec les sections réelles + audit timeline.
  */
-export default async function DetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DetailPage({
+  params,
+}: {
+  params: Promise<{ locale: string; organizationId?: string; id: string }>;
+}) {
   const { id } = await params;
-
   return (
     <main className="mx-auto max-w-4xl p-8">
       <h1 className="text-2xl font-semibold">Détail</h1>

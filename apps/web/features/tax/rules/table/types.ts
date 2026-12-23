@@ -8,8 +8,8 @@
  */
 import type {
   CountryResponse,
-  PlatformRulesControllerListQuery,
-  PlatformRulesControllerListResponse,
+  RulesControllerListQuery,
+  RulesControllerListResponse,
   RuleResponse,
   RuleSetResponse,
   TaxObligationTypeResponse,
@@ -23,10 +23,14 @@ export interface TaxRulesTableActions {
   onView: (id: string) => void;
   /** Ouvre l’édition d’une règle appartenant à un brouillon. */
   onEdit: (id: string) => void;
+  /** Ouvre la liste des scénarios de validation de la règle. */
+  onTestCases: (id: string) => void;
   /** Demande confirmation de suppression. */
   onDelete: (record: RuleResponse) => void;
   /** Désactive les commandes pendant une mutation. */
   isPending?: boolean;
+  /** Ouvre le dialogue d'exécution séquentielle des scénarios de la règle. */
+  onRunAll: (record: RuleResponse) => void;
 }
 
 /** Props de la table distante paginée par curseur. */
@@ -34,9 +38,9 @@ export interface TaxRulesTableProps {
   /** Règles de la page courante. */
   data: RuleResponse[];
   /** Filtres actuellement appliqués par l’API. */
-  query: PlatformRulesControllerListQuery;
+  query: RulesControllerListQuery;
   /** Curseur de continuation opaque renvoyé par le serveur. */
-  nextCursor: PlatformRulesControllerListResponse['nextCursor'];
+  nextCursor: RulesControllerListResponse['nextCursor'];
   /** Jeux déjà chargés pour résoudre les références de chaque ligne. */
   ruleSetsById: ReadonlyMap<string, RuleSetResponse>;
   /** Types chargés pour résoudre périodicité et logos sans requête par ligne. */
@@ -52,7 +56,7 @@ export interface TaxRulesTableProps {
   /** Index de la page curseur affichée, à partir de zéro. */
   pageIndex: number;
   /** Notifie la page des changements de filtre ou de limite. */
-  onQueryChange: (query: PlatformRulesControllerListQuery) => void;
+  onQueryChange: (query: RulesControllerListQuery) => void;
   /** Recherche textuelle partagée avec la vue cartes. */
   onSearchChange: (value: string) => void;
   /** Navigation avant/arrière dans l’historique de curseurs. */

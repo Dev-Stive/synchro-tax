@@ -794,6 +794,8 @@ export class AuthController {
 
   /**
    * Demande de reset — met en file un code à 6 chiffres si le compte existe.
+   * Chaque demande éligible crée une livraison distincte; les codes de reset
+   * précédemment créés restent valides jusqu'à leur expiration.
    *
    * **Anti-énumération stricte** : retourne la même réponse `{ ok: true }`
    * (200) pour les contacts inconnus et éligibles. Après cinq demandes
@@ -882,12 +884,13 @@ export class AuthController {
    *    sous-entendrait que le compte existe. Afficher « Si un compte
    *    existe… » (même message que l'étape 1).
    *
-   * ⚠️ **Cooldown 60 s silencieux** — si le délai n'est pas écoulé,
-   *    aucune nouvelle émission n'a lieu, mais la réponse reste
-   *    identique afin de ne pas révéler l'existence du compte.
+   * ⚠️ **Renvoi password_reset sans cooldown** — chaque demande éligible met
+   *    une nouvelle livraison en file et les codes précédents restent valides
+   *    jusqu'à leur expiration. Les demandes signup conservent leur cooldown.
    *
-   * ⚠️ **Ancien challenge invalidé** — le nouveau code mis en file pour
-   *    email/SMS remplace l'ancien.
+   * ⚠️ **Rotation selon le parcours** — un renvoi signup remplace son ancien
+   *    challenge; un renvoi password_reset conserve les challenges actifs
+   *    précédents afin que les codes de courriels retardés restent utilisables.
    */
   @Public()
   @Post('password-reset/resend-code')
@@ -898,17 +901,16 @@ export class AuthController {
       'Étape 1bis du flow password-reset. Redemande un nouveau code ' +
       'OTP pour vérifier un compte en attente ou réinitialiser le mot de passe d’un compte actif. ' +
       '**Anti-énumération stricte** : 200 même si le compte est ' +
-      'inconnu ou qu’aucun challenge actif n’existe. Le cooldown de ' +
-      '60 s est silencieux. Ancien challenge ' +
-      'invalidé — seul le nouveau code est valide.',
+      'inconnu ou qu’aucun challenge actif n’existe. Pour un reset actif, ' +
+      'chaque demande éligible met un nouveau code en file sans invalider ' +
+      'les codes récents; un compte en attente garde le cooldown signup.',
   })
   @ApiBody({ type: PasswordResetResendRequest })
   @ApiResponse({
     status: 200,
     type: PasswordResetResendResponse,
     description:
-      'Réponse uniforme avec les échéances indicatives du code et du cooldown. Une demande de livraison est enregistrée uniquement si le ' +
-      'compte est éligible et le cooldown écoulé. `resendAvailableAt` ' +
+      'Réponse uniforme avec les échéances indicatives du code et du prochain renvoi. Une demande de livraison est enregistrée pour chaque demande de reset éligible; le parcours signup conserve son cooldown. `resendAvailableAt` ' +
       '(ISO 8601) pilote le countdown ' +
       'du bouton « Renvoyer ».',
   })

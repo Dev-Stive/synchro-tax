@@ -39,6 +39,18 @@ export interface RuleSetSnapshotRule {
   obligationTypeId: string;
   applicability: Record<string, unknown>;
   formula: Record<string, unknown>;
+  calculator: {
+    code: string;
+    config: Record<string, unknown>;
+    standardRate: string | null;
+    minimumAmount: string | null;
+    minimumRate: string | null;
+    minimumBase: string | null;
+    atRate: string | null;
+    reducedRate: string | null;
+    reducedRateCondition: Record<string, unknown> | null;
+    exemptionRules: Record<string, unknown> | null;
+  } | null;
   dueDateRule: Record<string, unknown>;
 }
 
@@ -49,6 +61,7 @@ export interface RuleSetSnapshotTestCase {
   name: string;
   inputs: Record<string, unknown>;
   expected: Record<string, unknown>;
+  isErrorTest: boolean;
 }
 
 /** Photographie complète des données dont dépend la décision de publication. */

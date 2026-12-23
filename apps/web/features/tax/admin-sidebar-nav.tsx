@@ -24,6 +24,7 @@ import {
   FileVerifiedIcon,
   Globe02Icon,
   Layers01Icon,
+  Settings02Icon,
   TestTubeIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
@@ -37,20 +38,29 @@ import {
   TooltipTrigger,
 } from '@workspace/ui/components/tooltip';
 
+import { Skeleton } from '@/components/common/skeleton';
 import { useTaxScope } from '@/features/tax/scope/hooks';
 import { getTaxScopedResourcePath } from '@/features/tax/scope/routes';
 import { Link, usePathname } from '@/i18n/navigation';
 import { getAdminCountryCodeFromPathname } from '@/lib/constants/routes';
 
 type TaxResourceKey =
-  'taxRules' | 'taxRegimes' | 'taxRuleSets' | 'taxObligationTypes' | 'taxRuleTestCases';
+  | 'taxRules'
+  | 'taxRegimes'
+  | 'taxRuleSets'
+  | 'taxObligationTypes'
+  | 'taxRuleTestCases'
+  | 'taxCalculators'
+  | 'taxCnpsSectorRiskGroups';
 type TaxGroupKey = 'catalog' | 'validation';
 type TaxDescriptionKey =
   | 'taxRulesDescription'
   | 'taxRegimesDescription'
   | 'taxRuleSetsDescription'
   | 'taxObligationTypesDescription'
-  | 'taxRuleTestCasesDescription';
+  | 'taxRuleTestCasesDescription'
+  | 'taxCalculatorsDescription'
+  | 'taxCnpsSectorRiskGroupsDescription';
 
 interface TaxResource {
   /** Clé stable et clé de traduction du nom de la ressource. */
@@ -95,6 +105,20 @@ const TAX_RESOURCES: readonly TaxResource[] = [
     descriptionKey: 'taxObligationTypesDescription',
   },
   {
+    key: 'taxCalculators',
+    group: 'catalog',
+    icon: Settings02Icon,
+    path: 'calculators',
+    descriptionKey: 'taxCalculatorsDescription',
+  },
+  {
+    key: 'taxCnpsSectorRiskGroups',
+    group: 'catalog',
+    icon: Settings02Icon,
+    path: 'cnps-sector-risk-groups',
+    descriptionKey: 'taxCnpsSectorRiskGroupsDescription',
+  },
+  {
     key: 'taxRuleTestCases',
     group: 'validation',
     icon: TestTubeIcon,
@@ -121,10 +145,36 @@ export interface TaxSidebarNavProps {
 export function TaxSidebarNav({ onNavigate }: TaxSidebarNavProps): React.JSX.Element | null {
   const t = useTranslations('navigation.sidebar');
   const groupT = useTranslations('navigation.sidebar.taxGroups');
+  const commonT = useTranslations('common');
   const pathname = usePathname();
   const taxScope = useTaxScope();
   const countryCode =
     getAdminCountryCodeFromPathname(pathname) ?? taxScope.data?.countryCode ?? null;
+  const visibleResources = TAX_RESOURCES.filter(
+    (resource) => resource.path !== 'cnps-sector-risk-groups' || countryCode === 'CM',
+  );
+
+  if (taxScope.isPending && !taxScope.data) {
+    return (
+      <div
+        className="flex flex-col gap-1 px-2 py-2"
+        role="status"
+        aria-label={commonT('states.loading')}
+        aria-live="polite"
+      >
+        {visibleResources.map(({ key }) => (
+          <div key={key} className="flex min-h-12 items-start gap-2 px-2 py-2">
+            <Skeleton className="mt-0.5 size-4 shrink-0 rounded-sm" aria-hidden="true" />
+            <span className="min-w-0 flex-1 space-y-1">
+              <Skeleton className="h-3 w-2/3" aria-hidden="true" />
+              <Skeleton className="h-3 w-full opacity-60" aria-hidden="true" />
+            </span>
+          </div>
+        ))}
+        <span className="sr-only">{commonT('states.loading')}</span>
+      </div>
+    );
+  }
 
   if (taxScope.data?.roleCode !== 'rules_validator') return null;
 
@@ -136,8 +186,9 @@ export function TaxSidebarNav({ onNavigate }: TaxSidebarNavProps): React.JSX.Ele
             {groupT(group)}
           </h3>
           <SidebarMenu className="gap-1">
-            {TAX_RESOURCES.filter((resource) => resource.group === group).map(
-              ({ key, icon, path, descriptionKey }) => {
+            {visibleResources
+              .filter((resource) => resource.group === group)
+              .map(({ key, icon, path, descriptionKey }) => {
                 const title = t(key);
                 const description = t(descriptionKey);
                 const href = getTaxScopedResourcePath(countryCode, path);
@@ -181,8 +232,7 @@ export function TaxSidebarNav({ onNavigate }: TaxSidebarNavProps): React.JSX.Ele
                     </TooltipProvider>
                   </SidebarMenuItem>
                 );
-              },
-            )}
+              })}
           </SidebarMenu>
         </section>
       ))}

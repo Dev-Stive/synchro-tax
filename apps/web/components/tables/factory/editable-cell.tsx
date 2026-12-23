@@ -447,7 +447,7 @@ export function EditableCell<TData, TValue>({
           >
             <SelectTrigger
               className={cn(
-                'focus-visible:border-ring **:data-[slot=select-value]:line-clamp-none h-auto min-h-8 w-full min-w-0 rounded-none border-0 border-b-2 bg-transparent px-1 py-1 text-left shadow-none focus-visible:ring-0',
+                'focus-visible:border-ring h-auto min-h-8 w-full min-w-0 rounded-none border-0 border-b-2 bg-transparent px-1 py-1 text-left shadow-none focus-visible:ring-0 [&_[data-slot=select-value]]:line-clamp-none',
                 error && 'border-destructive',
               )}
               onClick={(event) => event.stopPropagation()}

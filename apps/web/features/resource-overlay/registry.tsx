@@ -8,6 +8,7 @@ import {
   foreignLedgerOrganizationAccountRegistry,
 } from '@/features/accounting/overlay/registry';
 import { authRegistry } from '@/features/auth/overlay/registry';
+import { integrationRegistry } from '@/features/integrations/registry';
 import { marketplaceAttributesRegistry } from '@/features/marketplace/overlay/registry';
 import { organizationsRegistry } from '@/features/organizations/overlay/registry';
 import { referenceRegistry } from '@/features/reference/overlay/registry';
@@ -27,6 +28,7 @@ export const foreignResourceRegistry: ResourceRegistry = {
   ...namespaceRegistry('ledger.platform', foreignLedgerAccountRegistry),
   ...namespaceRegistry('ledger.organization', foreignLedgerOrganizationAccountRegistry),
   ...namespaceRegistry('auth', authRegistry),
+  ...namespaceRegistry('integrations', integrationRegistry),
   ...namespaceRegistry('marketplace', marketplaceAttributesRegistry),
   ...namespaceRegistry('organizations', organizationsRegistry),
   ...namespaceRegistry('reference', referenceRegistry),

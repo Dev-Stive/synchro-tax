@@ -441,15 +441,31 @@ export class RuleSetsRepository extends SqlRepository {
       if (parent.status !== 'in_validation') return { kind: 'wrong_status' };
 
       const rulesResult = await q.query<RuleSetSnapshotRule>(
-        `SELECT id,
-                rule_set_id AS "ruleSetId",
-                obligation_type_id AS "obligationTypeId",
-                applicability,
-                formula,
-                due_date_rule AS "dueDateRule"
-           FROM tax_rules
-          WHERE rule_set_id = $1
-          ORDER BY id`,
+        `SELECT r.id,
+                r.rule_set_id AS "ruleSetId",
+                r.obligation_type_id AS "obligationTypeId",
+                r.applicability,
+                r.formula,
+                CASE
+                  WHEN c.id IS NULL THEN NULL
+                  ELSE jsonb_build_object(
+                    'code', c.code,
+                    'config', c.config,
+                    'standardRate', r.standard_rate::text,
+                    'minimumAmount', r.minimum_amount::text,
+                    'minimumRate', r.minimum_rate::text,
+                    'minimumBase', r.minimum_base,
+                    'atRate', r.at_rate::text,
+                    'reducedRate', r.reduced_rate::text,
+                    'reducedRateCondition', r.reduced_rate_condition,
+                    'exemptionRules', r.exemption_rules
+                  )
+                END AS calculator,
+                r.due_date_rule AS "dueDateRule"
+           FROM tax_rules r
+           LEFT JOIN tax_calculators c ON c.id = r.calculator_id
+          WHERE r.rule_set_id = $1
+          ORDER BY r.id`,
         [id],
       );
       const testCasesResult = await q.query<RuleSetSnapshotTestCase>(
@@ -457,7 +473,8 @@ export class RuleSetsRepository extends SqlRepository {
                 tc.rule_id AS "ruleId",
                 tc.name,
                 tc.inputs,
-                tc.expected
+                tc.expected,
+                tc.is_error_test AS "isErrorTest"
            FROM tax_rule_test_cases tc
            JOIN tax_rules r ON r.id = tc.rule_id
           WHERE r.rule_set_id = $1

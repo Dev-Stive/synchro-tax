@@ -27,6 +27,7 @@ import { StatusBadge } from '@/components/common/status-badge';
 import type { Locale } from '@/i18n/routing';
 
 import type { OrganizationAuthorityRow } from './types';
+import { TaxAuthorityKindBadge } from '@/features/reference/tax-authorities/kind-badge';
 
 /**
  * Construit les colonnes affichant les références imbriquées renvoyées par
@@ -80,7 +81,10 @@ export function useOrganizationAuthorityColumns(): ColumnDef<OrganizationAuthori
         <DataTableColumnHeader column={column} title={t('columns.kind')} icon={Globe02Icon} />
       ),
       cell: ({ row }) => (
-        <Badge variant="outline">{t(`kinds.${row.original.authority.kind}`)}</Badge>
+        <TaxAuthorityKindBadge
+          kind={row.original.authority.kind}
+          label={t(`kinds.${row.original.authority.kind}`)}
+        />
       ),
       enableSorting: false,
       size: 170,

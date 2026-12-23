@@ -8,7 +8,7 @@
  * qu’un filtre ou la taille de page change.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckmarkCircle02Icon, File02Icon, Flag02Icon } from '@hugeicons/core-free-icons';
+import { CheckmarkCircle02Icon, Flag02Icon } from '@hugeicons/core-free-icons';
 import { useLocale, useTranslations } from 'next-intl';
 
 import type {
@@ -20,7 +20,10 @@ import { DataTable } from '@/components/tables/data-table';
 import type { CursorState, FacetedFilterConfig } from '@/components/tables/types';
 import { useTaxScope } from '@/features/tax/scope/hooks';
 import { useDebounce } from '@/hooks/use-debounce';
+import { usePathname } from '@/i18n/navigation';
+import { getAdminCountryCodeFromPathname } from '@/lib/constants/routes';
 import { getLocalizedCountryName } from '@/lib/utils/country';
+import { TAX_AUTHORITY_KIND_PRESENTATION } from '@/features/reference/tax-authorities/kind-badge';
 
 import { useRegimeColumns } from './columns';
 import type { RegimesTableProps } from './types';
@@ -63,8 +66,11 @@ export function RegimesTable({
 }: RegimesTableProps) {
   const t = useTranslations('admin.tax.regimes');
   const locale = useLocale();
+  const pathname = usePathname();
   const taxScope = useTaxScope();
-  const isCountryScoped = Boolean(taxScope.data?.countryCode);
+  const isCountryScoped = Boolean(
+    taxScope.data?.countryCode || getAdminCountryCodeFromPathname(pathname),
+  );
   const [searchValue, setSearchValue] = useState(query.q ?? '');
   const debouncedSearch = useDebounce(searchValue, SEARCH_DEBOUNCE_MS);
   const queryRef = useRef(query);
@@ -177,12 +183,12 @@ export function RegimesTable({
 
     items.push({
       columnId: 'authorityKind',
-      title: t('form.authorityKind'),
+      title: t('filters.authorityKind'),
       singleSelect: true,
       options: AUTHORITY_KINDS.map((kind) => ({
         value: kind,
         label: t(`form.authorityKindOptions.${kind}`),
-        icon: File02Icon,
+        icon: TAX_AUTHORITY_KIND_PRESENTATION[kind].icon,
       })),
     });
 

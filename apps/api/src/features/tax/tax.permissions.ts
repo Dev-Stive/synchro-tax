@@ -8,7 +8,7 @@
  * | --- | --- | --- |
  * | `tax.read` | organisation | Lectures des types, régimes, affectations, obligations, calculs et justificatifs. |
  * | `tax.calculate` | organisation | Création d’un instantané de calcul fiscal. |
- * | `platform.validate_rules` | plateforme | Administration/validation des catalogues, règles, tests et vue globale des obligations. |
+ * | `platform.validate_rules` | plateforme | Administration/validation des catalogues, règles, tests, secteurs CNPS et vue globale des obligations. |
  * | `organization.update` | organisation | Déclaration d’une nouvelle affectation de régime par l’organisation. |
  *
  * Les règles de validation du catalogue global exigent cumulativement un
@@ -30,8 +30,8 @@
  * - `calculations` (POST) : `tax.calculate`;
  * - `regime-assignments` (POST) : `organization.update`;
  * - contrôleurs `platform` des types, régimes, jeux de règles, règles,
- *   scénarios de test et obligations : `platform.validate_rules` ainsi que
- *   le rôle plateforme.
+ *   scénarios de test, secteurs CNPS et obligations : `platform.validate_rules`
+ *   ainsi que le rôle plateforme.
  *
  * Les UseCases ne remplacent pas ces contrôles HTTP. Ils appliquent les
  * invariants métier et RLS après autorisation; ils ne reçoivent pas de

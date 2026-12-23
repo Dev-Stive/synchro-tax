@@ -100,11 +100,17 @@ describe('IntegrationHealthController', () => {
     const reflector = new Reflector();
     const listPermission = reflector.get(
       PERMISSION_METADATA_KEY,
-      IntegrationHealthController.prototype.list,
+      Object.getOwnPropertyDescriptor(
+        IntegrationHealthController.prototype,
+        'list',
+      )?.value,
     );
     const detailPermission = reflector.get(
       PERMISSION_METADATA_KEY,
-      IntegrationHealthController.prototype.findByCapabilityId,
+      Object.getOwnPropertyDescriptor(
+        IntegrationHealthController.prototype,
+        'findByCapabilityId',
+      )?.value,
     );
     const guards = Reflect.getMetadata(
       '__guards__',

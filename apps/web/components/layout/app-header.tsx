@@ -216,14 +216,21 @@ export function AppHeader({
           />
         )}
         {showSiteLogo && (
-          <SiteLogo
-            href={dashboardPaths.home}
-            variant="default"
-            size="sm"
-            logoSrc="/icons/logo.png"
-            darkLogoSrc="/icons/logo-dark.png"
-            className="shrink-0"
-          />
+          <>
+            <SiteLogo
+              href={dashboardPaths.home}
+              variant="mark-only"
+              size="sm"
+              className="shrink-0 sm:hidden"
+            />
+            <SiteLogo
+              href={dashboardPaths.home}
+              variant="default"
+              size="md"
+              logoSrc="/icons/logo.png"
+              className="hidden shrink-0 sm:inline-flex"
+            />
+          </>
         )}
         {showBreadcrumb && (
           <>

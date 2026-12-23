@@ -1,12 +1,23 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { CheckmarkCircle02Icon, RefreshIcon, Tag01Icon } from '@hugeicons/core-free-icons';
+/**
+ * Catalogue plateforme des types de capacité.
+ *
+ * Cette page est la vue liste du référentiel en lecture seule. La fiche
+ * s'ouvre dans `ResourceOverlay` depuis les actions ou le clic de ligne;
+ * aucun segment `[code]` n'est requis pour consulter un type.
+ *
+ * Le curseur est piloté localement pour permettre un retour à la page
+ * précédente sans inventer d'offset. Les erreurs de l'API restent visibles
+ * et la table ne simule jamais de résultat.
+ *
+ * @module app/admin/integrations/capability-types/page
+ */
+import { useState } from 'react';
+import { RefreshIcon, Tag01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
 
-import type { CapabilityTypesControllerListResponse } from '@workspace/contracts';
 import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
 
@@ -14,48 +25,32 @@ import { ErrorState } from '@/components/common/error-state';
 import { LoadingState } from '@/components/layout/loading-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { integrationApi } from '@/features/integrations/api';
 import { CapabilityTypesTable } from '@/features/integrations/capability-types/table/table';
-import { integrationsKeys } from '@/lib/state/query-keys';
+import { useIntegrationCapabilityTypes } from '@/features/integrations/hooks';
 import { setOverlayTarget } from '@/lib/constants/routes';
 
-type CapabilityType = CapabilityTypesControllerListResponse['items'][number];
+const PAGE_SIZE = 100;
 
-/**
- * Récupère toutes les pages du catalogue en lecture seule afin de permettre
- * le filtrage local par catégorie sur l'ensemble des types disponibles.
- */
-async function fetchAllCapabilityTypes(): Promise<CapabilityType[]> {
-  const items: CapabilityType[] = [];
-  let cursor: string | undefined;
-
-  do {
-    const page = await integrationApi.capabilityTypes.list({
-      limit: 100,
-      ...(cursor ? { cursor } : {}),
-    });
-    items.push(...page.items);
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor);
-
-  return items;
-}
-
-/** Page de consultation du référentiel global des types de capacité. */
+/** Affiche le catalogue, ses catégories et les fiches overlay des types. */
 export default function IntegrationCapabilityTypesPage() {
   const t = useTranslations('integrations.capabilityTypes');
+  const tablesT = useTranslations('tables');
+  const [cursor, setCursor] = useState<string | undefined>();
+  const [history, setHistory] = useState<Array<string | undefined>>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const query = useQuery({
-    queryKey: [...integrationsKeys.platform.capabilityTypes.list({ limit: 100 }), 'all'],
-    queryFn: fetchAllCapabilityTypes,
+  const query = useIntegrationCapabilityTypes({
+    limit: PAGE_SIZE,
+    ...(cursor ? { cursor } : {}),
   });
-  const items = useMemo(
-    () => [...(query.data ?? [])].sort((a, b) => a.code.localeCompare(b.code)),
-    [query.data],
-  );
-  const visibleCount = selectedCategory
-    ? items.filter((item) => item.category === selectedCategory).length
-    : items.length;
+  const items = query.data?.items ?? [];
+
+  const openDetails = (capabilityType: (typeof items)[number]) => {
+    setOverlayTarget({
+      mode: 'foreign-view',
+      resource: 'integrations.capability-types',
+      id: capabilityType.code,
+    });
+  };
 
   return (
     <PageContainer as="main" size="wide">
@@ -64,45 +59,31 @@ export default function IntegrationCapabilityTypesPage() {
         eyebrowIcon={Tag01Icon}
         title={t('page.title')}
         description={t('page.description')}
-        badges={[
-          ...(!query.isPending && !query.error
-            ? [
-                {
-                  label: t('page.count', { count: items.length }),
-                  icon: CheckmarkCircle02Icon,
-                },
-              ]
-            : []),
-        ]}
+        badges={query.data ? [{ label: t('page.count', { count: items.length }) }] : undefined}
         actions={
           <Button
             type="button"
             variant="outline"
             onClick={() => void query.refetch()}
             disabled={query.isFetching}
-            aria-label={t(query.isFetching ? 'actions.refreshing' : 'actions.refresh')}
-            className="h-10 w-10 justify-center p-0 sm:w-auto sm:gap-2 sm:px-4"
+            className="h-10 gap-2"
           >
             <HugeiconsIcon
               icon={RefreshIcon}
               className={query.isFetching ? 'size-4 animate-spin' : 'size-4'}
-              aria-hidden="true"
+              aria-hidden
             />
-            <span className="hidden sm:inline">
-              {t(query.isFetching ? 'actions.refreshing' : 'actions.refresh')}
-            </span>
+            {t(query.isFetching ? 'actions.refreshing' : 'actions.refresh')}
           </Button>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">{t('list.title')}</h2>
-        {!query.isPending && !query.error && (
-          <Badge variant="outline">{t('list.count', { count: visibleCount })}</Badge>
-        )}
+        {query.data && <Badge variant="outline">{t('list.count', { count: items.length })}</Badge>}
       </div>
 
-      {query.error ? (
+      {query.isError ? (
         <ErrorState
           error={query.error}
           onRetry={() => void query.refetch()}
@@ -121,24 +102,40 @@ export default function IntegrationCapabilityTypesPage() {
           data={items}
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
-          isLoading={query.isFetching}
-          actions={{
-            onViewDetails: (capabilityType) =>
-              setOverlayTarget({
-                mode: 'foreign-view',
-                resource: 'integrations.capabilityTypes',
-                id: capabilityType.code,
-              }),
-          }}
-          onRowClick={(capabilityType) =>
-            setOverlayTarget({
-              mode: 'foreign-view',
-              resource: 'integrations.capabilityTypes',
-              id: capabilityType.code,
-            })
-          }
+          actions={{ onViewDetails: openDetails }}
+          onRowClick={openDetails}
         />
       )}
+
+      <nav className="mt-4 flex items-center justify-between" aria-label={t('page.title')}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={history.length === 0 || query.isFetching}
+          onClick={() => {
+            if (!history.length) return;
+            setCursor(history[history.length - 1]);
+            setHistory((previous) => previous.slice(0, -1));
+            setSelectedCategory(null);
+          }}
+        >
+          {tablesT('previousPage')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!query.data?.nextCursor || query.isFetching}
+          onClick={() => {
+            const nextCursor = query.data?.nextCursor;
+            if (!nextCursor) return;
+            setHistory((previous) => [...previous, cursor]);
+            setCursor(nextCursor);
+            setSelectedCategory(null);
+          }}
+        >
+          {tablesT('nextPage')}
+        </Button>
+      </nav>
     </PageContainer>
   );
 }

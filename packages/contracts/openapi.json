@@ -7272,6 +7272,43 @@
         "tags": ["EmailWebhook"]
       }
     },
+    "/v1/webhooks/payments/{providerCode}": {
+      "post": {
+        "description": "Normalise l’événement selon le fournisseur, vérifie sa signature et interroge le statut distant avant toute transition de souscription.",
+        "operationId": "PaymentGatewayWebhookController_handle",
+        "parameters": [
+          { "name": "providerCode", "required": true, "in": "path", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Événement JSON du fournisseur. Sa structure est validée par le mapper associé et le corps brut n’est pas persisté.",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Webhook authentifié et traité ou déjà dédupliqué.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaymentSubscriptionWebhookResponse" }
+              }
+            }
+          },
+          "400": { "description": "Fournisseur ou événement invalide." },
+          "401": { "description": "Signature du fournisseur invalide." },
+          "404": { "description": "Charge correspondante introuvable." },
+          "503": { "description": "Vérification distante temporairement indisponible." }
+        },
+        "summary": "Recevoir un webhook de paiement",
+        "tags": ["webhooks/payments"]
+      }
+    },
     "/v1/integrations/capability-types": {
       "get": {
         "description": "Recherche le référentiel global, filtrable par catégorie et par texte. La pagination keyset suit `code ASC`; transmettre `nextCursor` comme `cursor` pour obtenir la page suivante.",
@@ -9641,49 +9678,6 @@
         "security": [{ "sessionCookie": [] }],
         "summary": "Démarrer le paiement d’une souscription",
         "tags": ["integrations/organization/subscriptions"]
-      }
-    },
-    "/v1/webhooks/payments/notchpay": {
-      "post": {
-        "description": "Vérifie la signature sur le corps brut, confirme le statut distant et applique la transition idempotente.",
-        "operationId": "NotchPaySubscriptionsWebhookController_handle",
-        "parameters": [
-          {
-            "name": "X-Notch-Signature",
-            "in": "header",
-            "description": "Signature HMAC-SHA256 hexadécimale du corps brut.",
-            "required": true,
-            "schema": { "type": "string" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "description": "Événement NotchPay; sa structure est validée à l’exécution et son contenu brut n’est pas persisté.",
-                "additionalProperties": true
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Webhook authentifié et traité ou déjà dédupliqué.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/NotchPaySubscriptionWebhookResponse" }
-              }
-            }
-          },
-          "400": { "description": "Corps JSON ou événement invalide." },
-          "401": { "description": "Signature HMAC invalide." },
-          "404": { "description": "Charge correspondante introuvable." },
-          "503": { "description": "Vérification distante temporairement indisponible." }
-        },
-        "summary": "Recevoir un événement de paiement NotchPay",
-        "tags": ["webhooks/payments"]
       }
     },
     "/v1/integrations/health": {
@@ -15483,7 +15477,7 @@
     "/v1/platform/tax/rules": {
       "get": {
         "description": "Recherche paginée des règles de toutes les versions. Les filtres `countryCode`, `ruleSetId`, `obligationTypeId`, `calculatorCode`, `ruleSetStatus` et `q` sont facultatifs.",
-        "operationId": "PlatformRulesController_list",
+        "operationId": "RulesController_list",
         "parameters": [
           {
             "required": false,
@@ -15572,7 +15566,7 @@
       },
       "post": {
         "description": "Ajoute une règle à un jeu encore en brouillon. Une seule règle par type d’obligation et par version est autorisée.",
-        "operationId": "PlatformRulesController_create",
+        "operationId": "RulesController_create",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -15605,7 +15599,7 @@
     },
     "/v1/platform/tax/rules/{id}": {
       "get": {
-        "operationId": "PlatformRulesController_findById",
+        "operationId": "RulesController_findById",
         "parameters": [
           {
             "name": "id",
@@ -15630,7 +15624,7 @@
       },
       "patch": {
         "description": "Les identifiants de règle, de jeu et de type d’obligation sont immuables. Toute modification est refusée dès que le jeu est soumis.",
-        "operationId": "PlatformRulesController_update",
+        "operationId": "RulesController_update",
         "parameters": [
           {
             "name": "id",
@@ -15668,7 +15662,7 @@
       },
       "delete": {
         "description": "La suppression est refusée pour un jeu soumis ou une règle déjà référencée par des obligations ou calculs historiques.",
-        "operationId": "PlatformRulesController_delete",
+        "operationId": "RulesController_delete",
         "parameters": [
           {
             "name": "id",
@@ -16436,6 +16430,138 @@
         "security": [{ "sessionCookie": [] }],
         "summary": "Consulter une pièce justificative de calcul",
         "tags": ["tax/calculation-entries"]
+      }
+    },
+    "/v1/platform/tax/cnps-sector-risk-groups": {
+      "get": {
+        "description": "Retourne les secteurs CNPS du Cameroun uniquement lorsque le scope fiscal actif est CM.",
+        "operationId": "PlatformCnpsSectorRiskGroupsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ListCnpsSectorRiskGroupsResponse" }
+              }
+            }
+          },
+          "400": { "description": "Le scope fiscal actif doit être CM." },
+          "401": { "description": "Session absente ou expirée." },
+          "403": { "description": "Rôle ou permission plateforme requis." }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Lister les secteurs et groupes de risque CNPS",
+        "tags": ["platform/tax/cnps-sector-risk-groups"]
+      },
+      "post": {
+        "description": "Ajoute un secteur au Cameroun actif. Le code secteur est stable après création.",
+        "operationId": "PlatformCnpsSectorRiskGroupsController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Clé requise pour les mutations.",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateCnpsSectorRiskGroupRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CnpsSectorRiskGroupResponse" }
+              }
+            }
+          },
+          "400": { "description": "Scope CM ou corps invalide." },
+          "403": { "description": "Rôle ou permission plateforme requis." },
+          "409": { "description": "Ce code existe déjà pour le Cameroun." }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Créer un secteur CNPS",
+        "tags": ["platform/tax/cnps-sector-risk-groups"]
+      }
+    },
+    "/v1/platform/tax/cnps-sector-risk-groups/{id}": {
+      "patch": {
+        "description": "Met à jour le libellé, le groupe de risque et/ou le taux AT dans le scope CM actif.",
+        "operationId": "PlatformCnpsSectorRiskGroupsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Identifiant du secteur CNPS.",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateCnpsSectorRiskGroupRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CnpsSectorRiskGroupResponse" }
+              }
+            }
+          },
+          "400": { "description": "Scope CM, identifiant ou corps invalide." },
+          "403": { "description": "Rôle ou permission plateforme requis." },
+          "404": { "description": "Secteur introuvable dans le scope actif." }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Modifier un secteur CNPS",
+        "tags": ["platform/tax/cnps-sector-risk-groups"]
+      },
+      "delete": {
+        "operationId": "PlatformCnpsSectorRiskGroupsController_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Identifiant du secteur CNPS.",
+            "schema": { "format": "uuid", "type": "string" }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Secteur supprimé." },
+          "400": { "description": "Scope CM ou identifiant invalide." },
+          "403": { "description": "Rôle ou permission plateforme requis." },
+          "404": { "description": "Secteur introuvable dans le scope actif." }
+        },
+        "security": [{ "sessionCookie": [] }],
+        "summary": "Supprimer un secteur CNPS",
+        "tags": ["platform/tax/cnps-sector-risk-groups"]
       }
     },
     "/v1/organizations/{organizationId}/declaration-cases": {
@@ -20241,6 +20367,10 @@
     {
       "name": "organizations/fiscal-years",
       "description": "Exercices fiscaux d’une organisation. Routes : `GET /v1/organizations/:organizationId/fiscal-years` (listing), `POST` (ouverture), `POST /:fiscalYearId/close` (clôture — permission `accounting.close_period` distincte de `organization.update`). Période `[from, to)` (fin exclusive, sémantique `daterange` PostgreSQL). **Pas de PATCH** — immuable après création (une correction passe par une écriture comptable tracée, pas par une modification de la ligne fiscale). **Chevauchement refusé** (contrainte EXCLUDE gist `fiscal_years_no_overlap` → 409). La clôture d’un exercice clôt implicitement toutes ses périodes comptables (contrainte OHADA) — opération terminale, non réversible. Ouverture = permission `organization.update`, clôture = `accounting.close_period` (séparation des pouvoirs — le comptable clôture, l’admin ouvre)."
+    },
+    {
+      "name": "platform/tax/cnps-sector-risk-groups",
+      "description": "Administration des secteurs, groupes de risque et taux d’accident du travail CNPS du Cameroun (`GET/POST /v1/platform/tax/cnps-sector-risk-groups`, `PATCH/DELETE /:id`). Requiert un rôle plateforme actif, `platform.validate_rules` et un scope fiscal actif sur le Cameroun. La RLS limite séparément les écritures à ce pays."
     },
     {
       "name": "platform/tax/obligation-types",
@@ -27639,6 +27769,37 @@
         "required": ["amount", "from", "to", "rate", "rateDate", "converted", "isFixed"]
       },
       "ReferenceAssetResponseDto": { "type": "object", "properties": {} },
+      "PaymentSubscriptionWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "description": "Vrai si le webhook a été authentifié et pris en charge.",
+            "example": true
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "Vrai si cet événement signé avait déjà été traité.",
+            "example": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "pending",
+              "succeeded",
+              "failed",
+              "expired",
+              "cancelled",
+              "refund_required",
+              "refunded"
+            ],
+            "description": "État interne résultant du traitement idempotent.",
+            "example": "succeeded"
+          }
+        },
+        "required": ["received", "duplicate", "status"]
+      },
       "CapabilityTypeResponse": {
         "type": "object",
         "properties": {
@@ -29505,7 +29666,10 @@
       "SubscriptionCheckoutResponse": {
         "type": "object",
         "properties": {
-          "subscription": { "$ref": "#/components/schemas/IntegrationSubscriptionResponse" },
+          "subscription": {
+            "description": "Projection tenant de la souscription après préparation du paiement.",
+            "allOf": [{ "$ref": "#/components/schemas/IntegrationSubscriptionResponse" }]
+          },
           "chargeId": {
             "type": "string",
             "format": "uuid",
@@ -29522,37 +29686,6 @@
           }
         },
         "required": ["subscription", "chargeId", "checkoutUrl"]
-      },
-      "NotchPaySubscriptionWebhookResponse": {
-        "type": "object",
-        "properties": {
-          "received": {
-            "type": "boolean",
-            "description": "Vrai si le webhook a été authentifié et pris en charge.",
-            "example": true
-          },
-          "duplicate": {
-            "type": "boolean",
-            "description": "Vrai si cet événement signé avait déjà été traité.",
-            "example": false
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "created",
-              "pending",
-              "succeeded",
-              "failed",
-              "expired",
-              "cancelled",
-              "refund_required",
-              "refunded"
-            ],
-            "description": "État interne résultant du traitement idempotent.",
-            "example": "succeeded"
-          }
-        },
-        "required": ["received", "duplicate", "status"]
       },
       "IntegrationHealthResponse": {
         "type": "object",
@@ -29710,19 +29843,22 @@
           "connectionId": {
             "type": "string",
             "format": "uuid",
+            "nullable": true,
             "description": "Identifiant de la connexion d’intégration concernée.",
-            "example": "1d2b04c7-8fa9-4be3-a2d5-0d8c88ea118a"
+            "example": null
           },
           "connectionCode": {
             "type": "string",
+            "nullable": true,
             "description": "Code stable de la connexion concernée.",
-            "example": "notchpay-production"
+            "example": null
           },
           "connectionEnvironment": {
             "type": "string",
             "enum": ["sandbox", "production"],
+            "nullable": true,
             "description": "Environnement de la connexion ayant traité l’échange.",
-            "example": "production"
+            "example": null
           },
           "providerId": {
             "type": "string",
@@ -33904,6 +34040,72 @@
           }
         },
         "required": ["items"]
+      },
+      "CnpsSectorRiskGroupResponse": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "countryCode": { "type": "string", "minLength": 2, "maxLength": 2, "example": "CM" },
+          "sectorCode": { "type": "string", "example": "commerce" },
+          "sectorLabel": { "type": "string", "example": "Commerce de gros et de détail" },
+          "riskGroup": { "type": "string", "enum": ["A", "B", "C"] },
+          "atRate": { "type": "string", "enum": ["0.0175", "0.025", "0.05"], "example": "0.0175" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "countryCode",
+          "sectorCode",
+          "sectorLabel",
+          "riskGroup",
+          "atRate",
+          "createdAt"
+        ]
+      },
+      "ListCnpsSectorRiskGroupsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CnpsSectorRiskGroupResponse" }
+          }
+        },
+        "required": ["items"]
+      },
+      "CreateCnpsSectorRiskGroupRequest": {
+        "type": "object",
+        "properties": {
+          "sectorCode": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "example": "commerce",
+            "description": "Code stable en minuscules, sans espace ni accent."
+          },
+          "sectorLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "example": "Commerce de gros et de détail"
+          },
+          "riskGroup": { "type": "string", "enum": ["A", "B", "C"], "example": "A" },
+          "atRate": { "type": "string", "enum": ["0.0175", "0.025", "0.05"], "example": "0.0175" }
+        },
+        "required": ["sectorCode", "sectorLabel", "riskGroup", "atRate"]
+      },
+      "UpdateCnpsSectorRiskGroupRequest": {
+        "type": "object",
+        "properties": {
+          "sectorLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "example": "Commerce de gros et de détail"
+          },
+          "riskGroup": { "type": "string", "enum": ["A", "B", "C"] },
+          "atRate": { "type": "string", "enum": ["0.0175", "0.025", "0.05"] }
+        }
       },
       "FinancialAccountResponseDto": {
         "type": "object",

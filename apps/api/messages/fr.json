@@ -59,6 +59,12 @@
       "title": "Service temporairement indisponible",
       "detail": "Le service est momentanément indisponible (maintenance ou surcharge). Réessayez dans quelques instants."
     },
+    "db": {
+      "unavailable": {
+        "title": "Base de données inaccessible",
+        "detail": "L’API n’arrive pas à joindre Supabase. Votre demande n’a peut-être pas été enregistrée. Vérifiez la connexion Internet, actualisez la page avant de réessayer et communiquez la référence de l’erreur au support si le problème persiste."
+      }
+    },
     "unknown-error": {
       "title": "Erreur inattendue",
       "detail": "Une erreur non identifiée s'est produite. L'incident a été enregistré. Réessayez, et si le problème persiste, contactez le support en précisant l'heure de l'erreur."
@@ -377,12 +383,12 @@
       },
       "templates": {
         "verify-code": {
-          "subject": "Vérifiez votre adresse email · GUC",
-          "preheader": "Votre code GUC : {code} — expire dans {minutes} minutes",
+          "subject": "Votre invitation partenaire GUC · Vérifiez votre adresse",
+          "preheader": "Confirmez votre adresse pour activer votre espace partenaire GUC.",
           "badgeVerify": "Confirmation",
           "title": "Vérifiez votre adresse email",
           "greeting": "Bonjour {firstName},",
-          "bodyLine1": "Pour confirmer votre adresse email et activer votre compte GUC, saisissez le code ci-dessous :",
+          "bodyLine1": "Vous avez été invité comme partenaire GUC. Saisissez ce code pour confirmer votre adresse. Vous pourrez ensuite définir votre mot de passe et accéder à votre espace partenaire.",
           "codeLabel": "Votre code de vérification",
           "expiresLabel": "Expire dans {minutes} minutes",
           "maxAttemptsLabel": "{count} tentatives maximum",
@@ -393,12 +399,13 @@
           "disclaimerBody": "Ignorez cet email. Ne partagez jamais ce code. GUC ne vous demandera jamais votre code par téléphone ou email."
         },
         "password-reset-code": {
-          "subject": "Réinitialisez votre mot de passe · GUC",
-          "preheader": "Votre code de réinitialisation GUC : {code} — expire dans {minutes} minutes",
+          "subject": "Votre code de sécurité GUC : {code}",
+          "preheader": "Votre code de vérification est {code}. Il expire dans {minutes} minutes.",
+          "plainText": "Votre code de vérification GUC est :\n{code}\n\nSaisissez ce code pour réinitialiser votre mot de passe. Il expire dans {minutes} minutes.\n\nSi vous n’avez pas demandé de réinitialisation, ignorez cet email. Votre mot de passe n’a pas été modifié.",
           "title": "Réinitialisation de votre mot de passe",
           "greeting": "Bonjour {firstName},",
           "bodyLine1": "Vous avez demandé à réinitialiser le mot de passe de votre compte GUC. Saisissez le code ci-dessous pour continuer.",
-          "codeLabel": "Votre code de réinitialisation",
+          "codeLabel": "Votre code de vérification",
           "expiresLabel": "Expire dans {minutes} minutes",
           "maxAttemptsLabel": "{count} tentatives maximum",
           "orLabel": "ou",

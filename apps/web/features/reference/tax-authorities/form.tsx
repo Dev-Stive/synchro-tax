@@ -510,10 +510,3 @@ function TaxAuthoritiesFormBody({
     </form>
   );
 }
-
-/**
- * Aide contextuelle propre aux champs d’une administration fiscale.
- *
- * @param props Libellé et description traduits du champ concerné.
- * @returns Bouton ouvrant une aide accessible en dialogue ou tiroir.
- */

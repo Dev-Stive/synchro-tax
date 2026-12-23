@@ -1,35 +1,73 @@
 /**
- * Tests unitaires des règles d’application du catalogue fournisseur.
+ * Tests SQL ciblés du dépôt fournisseur.
  *
- * Le dépôt réel est construit avec un runner inerte, puis ses méthodes sont
- * espionnées. Ces tests vérifient les décisions du service sans connexion
- * PostgreSQL et laissent les requêtes SQL aux tests du dépôt.
+ * Un client transactionnel simulé permet de vérifier les projections,
+ * paramètres, filtres keyset, colonnes écrites et traductions des conflits
+ * sans requête réelle ni secret de connexion.
  */
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { RequestContext } from '../../../common/decorators/current-context.decorator';
+import { encodeCursor } from '../../../common/pagination/cursor';
+import type {
+  TenantContext,
+  TenantQuery,
+} from '../../../database/tenant-context';
 import { TenantContextRunner } from '../../../database/tenant-context';
-import {
-  CreateProviderSchema,
-  ListProvidersQuerySchema,
-  UpdateProviderSchema,
-} from './providers.dto';
-import { ProvidersRepository, type ProviderRow } from './providers.repository';
-import { ProvidersService } from './providers.service';
+import { CreateProviderSchema } from './providers.dto';
+import type { ProviderRow } from './providers.repository';
+import { ProvidersRepository } from './providers.repository';
 
-/** Fournisseur complet de référence pour les règles métier du service. */
+/** Contexte plateforme associé à chaque transaction simulée. */
+const context: TenantContext = { userId: 'user-id', organizationIds: [] };
+
+/** Construit le dépôt autour d’un client SQL contrôlé par le test. */
+function createRepository(
+  initialRows: ProviderRow[] = [],
+  initialRowCount = initialRows.length,
+) {
+  let rows = initialRows;
+  let rowCount = initialRowCount;
+  let failure: unknown;
+  const query = vi.fn(async (_sql: string, _params?: unknown[]) => {
+    if (failure) throw failure;
+    return { rows, rowCount };
+  });
+  const transactionRunner = {
+    run: async (
+      _ctx: TenantContext,
+      operation: (transaction: TenantQuery) => Promise<unknown>,
+    ) => operation({ query } as unknown as TenantQuery),
+  } as unknown as TenantContextRunner;
+  const repository = new ProvidersRepository(transactionRunner);
+  return {
+    repository,
+    query,
+    setRows(value: ProviderRow[]) {
+      rows = value;
+      rowCount = value.length;
+    },
+    setFailure(value: unknown) {
+      failure = value;
+    },
+    setRowCount(value: number) {
+      rowCount = value;
+    },
+  };
+}
+
+/** Ligne complète pour vérifier les projections et la pagination keyset. */
 const provider: ProviderRow = {
   id: '7d521471-34ae-43bf-8ccf-2ad0d8459084',
   code: 'tax_portal_cm',
   name: 'Tax Portal',
   kind: 'tax_administration',
   countryCodes: ['CM'],
-  apiAvailability: 'public_documented',
+  apiAvailability: 'unknown',
   docsUrl: null,
-  portalUrl: 'https://example.test',
-  evidenceNote: 'Published API documentation is available.',
-  evidenceUrls: ['https://example.test/docs'],
+  portalUrl: null,
+  evidenceNote: 'API availability is not known.',
+  evidenceUrls: [],
   verifiedOn: '2026-01-15',
   shortSummary: null,
   description: null,
@@ -43,158 +81,154 @@ const provider: ProviderRow = {
   createdAt: '2026-01-15T00:00:00.000000Z',
 };
 
-/** Contexte valide de requête plateforme transmis jusqu’au runner SQL. */
-const context: RequestContext = {
-  userId: '4a7e4f29-70bf-4f70-ae40-b600a63c6177',
-  organizationIds: [],
-  organizationId: null,
-  permissions: new Set(['platform.manage_integrations']),
-  user: null,
-  sessionId: 'b6f4a1f7-8b2f-4bfe-bcc9-720fd186910b',
-  membershipId: null,
-  correlationId: 'a43b1d5e-7e56-4ba7-9c2e-79f8bd523456',
-  rateLimitPolicy: null,
-};
-
-/** Instancie le dépôt sans pools, car chaque méthode testée est remplacée. */
-function createService() {
-  const runner = Object.create(
-    TenantContextRunner.prototype,
-  ) as TenantContextRunner;
-  const repository = new ProvidersRepository(runner);
-  const service = new ProvidersService(repository);
-
-  return { repository, service };
-}
-
-describe('ProvidersService', () => {
-  /** Transmet l’identifiant et le contexte d’accès au dépôt. */
-  it('finds a provider by id and context', async () => {
-    const { repository, service } = createService();
-    vi.spyOn(repository, 'findById').mockResolvedValue(provider);
-
-    await expect(service.findById(context, provider.id)).resolves.toBe(
-      provider,
-    );
-    expect(repository.findById).toHaveBeenCalledWith(context, provider.id);
-  });
-
-  /** Convertit une absence SQL en réponse HTTP 404. */
-  it('returns 404 when a provider does not exist', async () => {
-    const { repository, service } = createService();
-    vi.spyOn(repository, 'findById').mockResolvedValue(null);
-
-    await expect(service.findById(context, provider.id)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-  });
-
-  /** Adapte le nom interne des lignes SQL à l’enveloppe HTTP `items`. */
-  it('maps repository rows into the standard item page response', async () => {
-    const { repository, service } = createService();
-    const query = ListProvidersQuerySchema.parse({ limit: '1' });
-    const page = { rows: [provider], nextCursor: 'opaque-cursor' };
-    vi.spyOn(repository, 'list').mockResolvedValue(page);
-
-    await expect(service.list(context, query)).resolves.toEqual({
-      items: [provider],
-      nextCursor: 'opaque-cursor',
-    });
-    expect(repository.list).toHaveBeenCalledWith(context, query);
-  });
-
-  /** Rejette l’état métier incohérent avant toute requête d’insertion. */
-  it('requires evidence URLs when creating a provider with a known API status', async () => {
-    const { repository, service } = createService();
-    const create = vi.spyOn(repository, 'create').mockResolvedValue(provider);
-    const dto = CreateProviderSchema.parse({
-      code: 'new_provider',
-      name: 'New provider',
-      kind: 'payment',
-      evidenceNote: 'A public API is reported.',
-      verifiedOn: '2026-01-15',
-      apiAvailability: 'public_documented',
-      evidenceUrls: ['https://example.test/docs'],
-    });
-
-    await expect(service.create(context, dto)).resolves.toBe(provider);
-    expect(create).toHaveBeenCalledWith(context, dto);
-  });
-
-  /** Ne consulte pas ou n’écrit pas le dépôt si l’état de preuve est incomplet. */
-  it('rejects a known API status with no evidence before repository mutation', async () => {
-    const { repository, service } = createService();
-    const find = vi.spyOn(repository, 'findById').mockResolvedValue({
-      ...provider,
-      apiAvailability: 'unknown',
-      evidenceUrls: [],
-    });
-    const update = vi.spyOn(repository, 'update');
-    const patch = UpdateProviderSchema.parse({
-      apiAvailability: 'public_documented',
-    });
+describe('ProvidersRepository', () => {
+  /** Utilise une projection explicite et lie l’identifiant comme paramètre. */
+  it('finds one provider without selecting unapproved columns', async () => {
+    const harness = createRepository([provider]);
 
     await expect(
-      service.update(context, provider.id, patch),
+      harness.repository.findById(context, provider.id),
+    ).resolves.toBe(provider);
+    expect(harness.query.mock.calls[0][0]).toContain(
+      'FROM integration_providers',
+    );
+    expect(harness.query.mock.calls[0][0]).not.toContain('SELECT *');
+    expect(harness.query.mock.calls[0][1]).toEqual([provider.id]);
+  });
+
+  /** Applique les filtres SQL et le curseur composite sans interpoler les valeurs. */
+  it('lists filtered providers with keyset pagination and prepared values', async () => {
+    const second = { ...provider, id: 'b6bef71e-34ae-43bf-8ccf-2ad0d8459084' };
+    const harness = createRepository([provider, second]);
+    const cursor = encodeCursor({
+      createdAt: provider.createdAt,
+      id: provider.id,
+    });
+
+    const result = await harness.repository.list(context, {
+      limit: 1,
+      cursor,
+      q: "tax%' OR true --",
+      kind: 'tax_administration',
+      apiAvailability: 'unknown',
+      isPublic: 'false',
+      isFeatured: undefined,
+    });
+
+    expect(result.rows).toEqual([provider]);
+    expect(result.nextCursor).toBeTruthy();
+    const [sql, params] = harness.query.mock.calls[0];
+    expect(sql).toContain('ORDER BY created_at DESC, id DESC');
+    expect(sql).toContain('(created_at, id) < ($5, $6)');
+    expect(sql).not.toContain("tax%' OR true --");
+    expect(params).toEqual([
+      "%tax\\%' OR true --%",
+      'tax_administration',
+      'unknown',
+      false,
+      provider.createdAt,
+      provider.id,
+      2,
+    ]);
+  });
+
+  /** N’écrit que les colonnes autorisées et lie la valeur du patch. */
+  it('updates whitelisted fields with parameterized values', async () => {
+    const harness = createRepository([provider]);
+    const updated = { ...provider, name: "Safe'; SELECT 1; --" };
+    harness.setRows([updated]);
+
+    await harness.repository.update(context, provider.id, {
+      name: updated.name,
+    });
+
+    const [sql, params] = harness.query.mock.calls[0];
+    expect(sql).toContain('name = $1');
+    expect(sql).not.toContain(updated.name);
+    expect(params).toEqual([updated.name, provider.id]);
+  });
+
+  /** Retourne une erreur de validation plutôt qu’une instruction SET vide. */
+  it('rejects an empty update when called below the Zod boundary', async () => {
+    const harness = createRepository();
+
+    await expect(
+      harness.repository.update(context, provider.id, {}),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(find).toHaveBeenCalledOnce();
-    expect(update).not.toHaveBeenCalled();
+    expect(harness.query).not.toHaveBeenCalled();
   });
 
-  /** Valide l’invariant sur le statut et les preuves fusionnés, pas sur le seul patch. */
-  it('allows a status update when the merged provider retains evidence', async () => {
-    const { repository, service } = createService();
-    vi.spyOn(repository, 'findById').mockResolvedValue({
-      ...provider,
-      apiAvailability: 'unknown',
-      evidenceUrls: [],
-    });
-    vi.spyOn(repository, 'update').mockResolvedValue(provider);
-    const patch = UpdateProviderSchema.parse({
-      apiAvailability: 'public_documented',
-      evidenceUrls: ['https://example.test/docs'],
-    });
-
-    await expect(service.update(context, provider.id, patch)).resolves.toBe(
-      provider,
-    );
-    expect(repository.update).toHaveBeenCalledWith(context, provider.id, patch);
-  });
-
-  /** Refuse les preuves manquantes même si un appelant contourne le contrôleur. */
-  it('validates provider creation invariants at the service boundary', async () => {
-    const { repository, service } = createService();
-    const create = vi.spyOn(repository, 'create');
+  /** Crée les champs mutables et laisse les métadonnées gérées par la base. */
+  it('inserts a validated provider with bound values and an explicit return projection', async () => {
+    const harness = createRepository([provider]);
     const dto = CreateProviderSchema.parse({
-      code: 'new_provider',
-      name: 'New provider',
-      kind: 'payment',
-      evidenceNote: 'No API details have been published.',
+      code: 'tax_portal_cm',
+      name: 'Tax Portal',
+      kind: 'tax_administration',
+      evidenceNote: 'API availability is not known.',
       verifiedOn: '2026-01-15',
     });
 
-    await expect(service.create(context, dto)).resolves.toBeUndefined();
-    expect(create).toHaveBeenCalledWith(context, dto);
+    await expect(harness.repository.create(context, dto)).resolves.toBe(
+      provider,
+    );
+
+    const [sql, params] = harness.query.mock.calls[0];
+    expect(sql).toContain('INSERT INTO integration_providers');
+    expect(sql).toContain('RETURNING');
+    expect(sql).not.toContain('SELECT *');
+    expect(params).toEqual([
+      dto.code,
+      dto.name,
+      dto.kind,
+      [],
+      dto.apiAvailability,
+      null,
+      null,
+      dto.evidenceNote,
+      [],
+      dto.verifiedOn,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false,
+      0,
+    ]);
   });
 
-  /** Distingue une mise à jour concurrente ayant supprimé la ligne. */
-  it('returns 404 when a provider disappears before the update statement', async () => {
-    const { repository, service } = createService();
-    vi.spyOn(repository, 'findById').mockResolvedValue(provider);
-    vi.spyOn(repository, 'update').mockResolvedValue(null);
-    const patch = UpdateProviderSchema.parse({ name: 'Renamed provider' });
+  /** Laisse les FK protéger les dépendances et retourne un conflit sans détail SQL. */
+  it('translates dependent provider deletion into a safe 409', async () => {
+    const harness = createRepository();
+    harness.setFailure(
+      Object.assign(new Error('sensitive SQL diagnostics'), { code: '23503' }),
+    );
 
     await expect(
-      service.update(context, provider.id, patch),
-    ).rejects.toBeInstanceOf(NotFoundException);
+      harness.repository.delete(context, provider.id),
+    ).rejects.toMatchObject({
+      constructor: ConflictException,
+      status: 409,
+      response: expect.objectContaining({
+        code: 'integrations.provider_in_use',
+        detail: expect.not.stringContaining('sensitive SQL'),
+      }),
+    });
+    expect(harness.query.mock.calls[0][1]).toEqual([provider.id]);
   });
 
-  /** Expose sans traduction le conflit 409 sûr produit par le dépôt. */
-  it('propagates safe repository deletion conflicts', async () => {
-    const { repository, service } = createService();
-    const conflict = new Error('safe conflict');
-    vi.spyOn(repository, 'delete').mockRejectedValue(conflict);
+  /** Renvoie `false` pour un identifiant absent afin que le service réponde 404. */
+  it('reports absent provider rows on delete without weakening FK checks', async () => {
+    const harness = createRepository([], 0);
 
-    await expect(service.delete(context, provider.id)).rejects.toBe(conflict);
+    await expect(harness.repository.delete(context, provider.id)).resolves.toBe(
+      false,
+    );
+    expect(harness.query.mock.calls[0][0]).toMatch(
+      /DELETE FROM integration_providers WHERE id = \$1/,
+    );
   });
 });

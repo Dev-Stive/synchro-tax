@@ -147,6 +147,25 @@ export class InboundEventsRepository extends SqlRepository {
   }
 
   /**
+   * Vérifie qu’une connexion existe avant de retourner son journal webhook.
+   *
+   * @param ctx Contexte authentifié transmis à la RLS.
+   * @param connectionId UUID de connexion issu du chemin validé.
+   * @returns `true` si la connexion parente est présente.
+   */
+  async connectionExists(
+    ctx: TenantContext,
+    connectionId: string,
+  ): Promise<boolean> {
+    const row = await this.queryOne<{ id: string }>(
+      ctx,
+      'SELECT id FROM integration_connections WHERE id = $1::uuid',
+      [connectionId],
+    );
+    return row !== null;
+  }
+
+  /**
    * Liste transversalement les événements avec filtres et pagination keyset.
    *
    * @param ctx Contexte authentifié transmis à la RLS.

@@ -59,6 +59,12 @@
       "title": "Servicio temporalmente no disponible",
       "detail": "El servicio está momentáneamente no disponible (mantenimiento o sobrecarga). Reintente en unos instantes."
     },
+    "db": {
+      "unavailable": {
+        "title": "Base de datos inaccesible",
+        "detail": "La API no puede conectarse a Supabase. Es posible que la solicitud no se haya guardado. Compruebe la conexión a Internet y actualice la página antes de volver a intentarlo."
+      }
+    },
     "unknown-error": {
       "title": "Error inesperado",
       "detail": "Se produjo un error no identificado. El incidente ha sido registrado. Reintente, y si el problema persiste, contacte al soporte indicando la hora del error."
@@ -213,12 +219,13 @@
           "disclaimerBody": "Puede ignorar este correo. Nunca comparta este código. GUC nunca le pedirá su código por teléfono ni por correo."
         },
         "password-reset-code": {
-          "subject": "Restablezca su contraseña · GUC",
-          "preheader": "Su código de restablecimiento GUC: {code} — vence en {minutes} minutos",
+          "subject": "Su código de seguridad de GUC: {code}",
+          "preheader": "Su código de verificación es {code}. Vence en {minutes} minutos.",
+          "plainText": "Su código de verificación de GUC es:\n{code}\n\nIntroduzca este código para restablecer su contraseña. Vence en {minutes} minutos.\n\nSi no solicitó restablecer su contraseña, ignore este correo. Su contraseña no ha cambiado.",
           "title": "Restablecimiento de contraseña",
           "greeting": "Hola, {firstName}:",
           "bodyLine1": "Ha solicitado restablecer la contraseña de su cuenta GUC. Introduzca el código siguiente para continuar.",
-          "codeLabel": "Su código de restablecimiento",
+          "codeLabel": "Su código de verificación",
           "expiresLabel": "Vence en {minutes} minutos",
           "maxAttemptsLabel": "Máximo {count} intentos",
           "orLabel": "o",

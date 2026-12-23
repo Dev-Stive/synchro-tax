@@ -1,7 +1,7 @@
 /**
  * Rôle : Contrat commun que **tout adaptateur d'intégration** doit
- * implémenter (NotchPay, MTN MoMo, Orange Money, DGI AToM, SMS, email,
- * WhatsApp, FX rates). Ce fichier ne contient **aucune implémentation**
+ * implémenter (passerelle de paiement, DGI AToM, SMS, email, WhatsApp,
+ * FX rates). Ce fichier ne contient **aucune implémentation**
  * concrète — uniquement les types, tokens et helpers partagés par
  * `RouteExecutor` et par les adaptateurs (Phase 3.8).
  *
@@ -40,12 +40,12 @@
  * Token d'injection de **tous les adaptateurs d'intégration** enregistrés
  * dans l'application.
  *
- * Fourni par `IntegrationsModule` (Phase 3.6/3.8) :
+ * fourni par `IntegrationsModule` (Phase 3.6/3.8) :
  * ```typescript
  * {
  *   provide: INTEGRATION_ADAPTERS,
  *   useFactory: (...adapters: IntegrationAdapter[]) => adapters,
- *   inject: [NotchPayAdapter, MtnMomoAdapter, /* … *\/],
+ *   inject: [NotchPayAdapter, MtnMomoPaymentAdapter, /* … *\/],
  * }
  * ```
  *
@@ -73,24 +73,6 @@ export const INTEGRATION_ADAPTERS = Symbol('INTEGRATION_ADAPTERS');
  * - `disabled`  : capacité désactivée — `RouteExecutor` l'ignore.
  */
 export type IntegrationMode = 'live' | 'sandbox' | 'assisted' | 'disabled';
-
-/**
- * Configuration d'exécution d'une capacité provenant de la base.
- *
- * Cette description n'est pas déclarée par les adaptateurs : la capacité
- * active d'une connexion est définie par `integration_capabilities`, puis
- * sélectionnée avec sa route et sa priorité par `RouteExecutor`.
- */
-export interface IntegrationCapability {
-  /**
-   * Code de la capacité (`<domain>.<action>`).
-   * DOIT exister dans `integration_capability_types` (migration 0015).
-   */
-  readonly code: string;
-
-  /** Mode enregistré pour cette connexion/capacité. */
-  readonly mode: IntegrationMode;
-}
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES — CONTEXTE D'EXÉCUTION
@@ -196,8 +178,8 @@ export interface IntegrationResult {
  * Contrat que tout adaptateur d'intégration doit implémenter.
  *
  * Un adaptateur est une classe `@Injectable()` fournie par un module
- * d'intégration (`NotchPayModule`, `MtnMomoModule`, etc.) et enregistrée
- * dans le tableau `INTEGRATION_ADAPTERS`.
+ * d'intégration (`PaymentGatewayModule`, `EmailGatewayModule`, etc.) et
+ * enregistrée dans le tableau `INTEGRATION_ADAPTERS`.
  *
  * @example
  * ```typescript
@@ -268,7 +250,16 @@ export interface IntegrationAdapter {
     secret: string,
   ): boolean;
 
-  /** Valide un webhook avec le secret résolu par l’adaptateur depuis Vault. */
+  /**
+   * Vérifie un webhook avec les secrets propres au fournisseur, résolus depuis
+   * la connexion du coffre. Cette extension est facultative pour les
+   * adaptateurs qui ne reçoivent pas de webhooks.
+   *
+   * @param payload Corps brut exact reçu.
+   * @param headers En-têtes HTTP reçus.
+   * @param context Connexion serveur et corrélation associées à l’événement.
+   * @returns Vrai seulement si la signature est valide.
+   */
   verifyWebhook?(
     payload: string | Buffer,
     headers: Readonly<Record<string, string | string[] | undefined>>,

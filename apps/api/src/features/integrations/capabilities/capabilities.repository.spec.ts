@@ -56,13 +56,9 @@ function createRepository(
   let rows: unknown[] = initialRows;
   let rowCount = initialRowCount;
   let failure: unknown;
-  let queryIndex = 0;
   const query = vi.fn(async (_sql: string, _params?: unknown[]) => {
     if (failure) throw failure;
-    const result = { rows, rowCount };
-    queryIndex += 1;
-    if (queryIndex > 1) queryIndex = 1;
-    return result;
+    return { rows, rowCount };
   });
   const runner = {
     run: async (
@@ -74,15 +70,8 @@ function createRepository(
   return {
     repository,
     query,
-    setRows(value: unknown[]) {
-      rows = value;
-      rowCount = value.length;
-    },
     setFailure(value: unknown) {
       failure = value;
-    },
-    setRowCount(value: number) {
-      rowCount = value;
     },
   };
 }
@@ -175,7 +164,6 @@ describe('CapabilitiesRepository', () => {
       mode: 'live',
       isEnabled: true,
     });
-    harness.setRows([{ id: capability.id }]);
     const selectRows = [capability];
     let call = 0;
     harness.query.mockImplementation(async (_sql, _params) => {
@@ -233,13 +221,13 @@ describe('CapabilitiesRepository', () => {
     ).resolves.toEqual(capability);
 
     const [sql, params] = harness.query.mock.calls[0];
-    expect(sql).toContain('timeout_ms = $1');
-    expect(sql).toContain('mode = $2::integration_mode');
+    expect(sql).toContain('mode = $1::integration_mode');
+    expect(sql).toContain('timeout_ms = $2');
     expect(sql).toContain('RETURNING cap.id');
     expect(sql).not.toContain('capability_code =');
     expect(params).toEqual([
-      15_000,
       'live',
+      15_000,
       capability.id,
       capability.connectionId,
       capability.providerId,

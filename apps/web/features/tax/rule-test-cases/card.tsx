@@ -139,17 +139,23 @@ export function TaxRuleTestCaseCard({
         </div>
       </header>
 
-      <div className="border-border/60 pointer-events-none relative z-10 mx-3 flex flex-wrap gap-1.5 border-y py-2.5">
-        <Badge variant={canManage ? 'secondary' : 'outline'} className="gap-1.5">
+      <div className="border-border/40 pointer-events-none relative z-10 mx-3 flex flex-wrap gap-1.5 border-y py-2.5">
+        <Badge
+          variant={canManage ? 'secondary' : 'outline'}
+          className="border-border/50 h-4 gap-1 px-1.5 py-0.5 text-[10px] sm:h-5 sm:gap-1.5 sm:px-2 sm:py-1 sm:text-xs"
+        >
           <HugeiconsIcon
             icon={canManage ? PencilEdit01Icon : File02Icon}
-            className="size-3.5"
+            className="size-3 sm:size-3.5"
             aria-hidden
           />
           {t(canManage ? 'values.draft' : 'values.readOnly')}
         </Badge>
-        <Badge variant="outline" className="gap-1.5">
-          <HugeiconsIcon icon={Settings02Icon} className="size-3.5" aria-hidden />
+        <Badge
+          variant="outline"
+          className="border-border/50 h-4 gap-1 px-1.5 py-0.5 text-[10px] sm:h-5 sm:gap-1.5 sm:px-2 sm:py-1 sm:text-xs"
+        >
+          <HugeiconsIcon icon={Settings02Icon} className="size-3 sm:size-3.5" aria-hidden />
           {t('values.inputCount', { count: Object.keys(record.inputs).length })}
         </Badge>
       </div>
@@ -180,12 +186,19 @@ export function TaxRuleTestCaseCard({
                 {Object.keys(record.inputs)
                   .slice(0, 4)
                   .map((key) => (
-                    <Badge key={key} variant="outline" className="max-w-full truncate">
+                    <Badge
+                      key={key}
+                      variant="outline"
+                      className="border-border/50 h-4 max-w-full truncate px-1.5 py-0.5 text-[10px] sm:h-5 sm:px-2 sm:py-1 sm:text-xs"
+                    >
                       <TaxJsonKeyLabel name={key} />
                     </Badge>
                   ))}
                 {Object.keys(record.inputs).length > 4 && (
-                  <Badge variant="secondary">
+                  <Badge
+                    variant="secondary"
+                    className="h-4 px-1.5 py-0.5 text-[10px] sm:h-5 sm:px-2 sm:py-1 sm:text-xs"
+                  >
                     {t('values.moreInputs', { count: Object.keys(record.inputs).length - 4 })}
                   </Badge>
                 )}

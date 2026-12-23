@@ -1,4 +1,4 @@
-import { IntegrationResourceByKey } from '@/features/integrations/integration-resource-page';
+import { IntegrationResourceByKey } from '@/features/integrations/resource-page';
 
 export default async function ProviderConnectionsPage({
   params,

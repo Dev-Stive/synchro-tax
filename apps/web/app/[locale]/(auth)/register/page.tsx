@@ -1,15 +1,13 @@
 /**
  * Rôle : Page d'inscription **générique** (`/register`). Server
- * Component — rend
- * `<AuthSplitLayout variant="register">` contenant `<RegisterFlow>` +
- * `<OAuthFlow>`.
+ * Component — rend `<AuthSplitLayout variant="register">` contenant
+ * `<RegisterFlow>`, qui place OAuth après le titre et la description du formulaire.
  *
  * **Sources d'erreurs initiales** :
  *
  *   - **`?oauth_error=<code>`** — code d'erreur du callback OAuth.
- *     Le callback (déclenché par `<OAuthFlow>` sur cette même page)
- *     redirige vers `/register?oauth_error=<code>` sur échec.
- *     Passé à `<OAuthFlow oauthError={code} />`.
+ *     Le callback redirige vers `/register?oauth_error=<code>` sur échec.
+ *     Le code est transmis au `RegisterFlow`, qui affiche l'erreur dans OAuth.
  *
  * **Metadata** — générée par `generateAuthMetadata({ locale, page:
  * 'register' })` :
@@ -30,9 +28,8 @@
  * ⚠️ **Session déjà active** — détectée côté client après le rendu
  *    par `AuthSessionGuard`; une panne backend ne bloque pas la page.
  *
- * ⚠️ **Layout — 2 flows empilés** — `<RegisterFlow>` (form) +
- *    `<OAuthFlow>` (boutons providers), séparés par `space-y-8`
- *    (le split n'a pas de gap natif entre children).
+ * ⚠️ **OAuth dans l'en-tête du formulaire** — le `RegisterFlow` orchestre
+ *    le formulaire et ses options OAuth, comme le fait `LoginFlow`.
  *
  * Dépend de :
  *   - `next/navigation` (`redirect`)
@@ -41,7 +38,7 @@
  *   - `@/lib/seo/auth-metadata` (`generateAuthMetadata`)
  *   - `@/i18n/routing` (`Locale`)
  *   - `@/components/auth/auth-split-layout` (`AuthSplitLayout`)
- *   - `@/features/auth/flows/{register-flow,oauth-flow}`
+ *   - `@/features/auth/flows/register-flow`
  *
  * Migrations d'origine :
  *   - `0002_identity` (users, user_sessions, user_consents)
@@ -52,7 +49,6 @@ import type { Metadata } from 'next';
 
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { RegisterFlow } from '@/features/auth/flows/register-flow';
-import { OAuthFlow } from '@/features/auth/flows/oauth-flow';
 import { generateAuthMetadata } from '@/lib/seo/auth-metadata';
 import type { Locale } from '@/i18n/routing';
 
@@ -101,10 +97,7 @@ export default async function RegisterPage({ searchParams }: PageProps) {
   // ── Rendu ─────────────────────────────────────────────────────────
   return (
     <AuthSplitLayout variant="register">
-      <div className="space-y-8">
-        <RegisterFlow />
-        <OAuthFlow oauthError={oauth_error ?? null} />
-      </div>
+      <RegisterFlow oauthError={oauth_error ?? null} />
     </AuthSplitLayout>
   );
 }

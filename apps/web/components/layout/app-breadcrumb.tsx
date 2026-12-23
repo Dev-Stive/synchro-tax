@@ -48,6 +48,17 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@workspace/ui/components/breadcrumb';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@workspace/ui/components/dropdown-menu';
+import { Button } from '@workspace/ui/components/button';
+import { MoreHorizontalCircle01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import { Link, usePathname } from '@/i18n/navigation';
 import { usePlatformUser } from '@/features/auth/hooks/platform/use-users';
 import { usePlatformOrganization } from '@/features/organizations/hooks/use-platform';
@@ -277,160 +288,224 @@ export function AppBreadcrumb({ variant = 'default', className }: AppBreadcrumbP
                   : isOpaqueId(lastRouteSegment)
                     ? visibleSegments.length - 1
                     : -1;
-  return (
-    <Breadcrumb className={cn(className)}>
-      <BreadcrumbList className="min-w-0 flex-nowrap gap-1.5 overflow-hidden">
-        {visibleSegments.map((segment, index) => {
-          const label =
-            pathname === dashboardPaths.newOrganization && index === 1
-              ? translateSegment('newOrganization', t)
-              : (isCountryDetailRoute || isScopedTaxCountryRoute || isAdminCountryHomeRoute) &&
-                  segment.toUpperCase() === countryCode
-                ? countryQuery.data
-                  ? getLocalizedCountryName(
-                      countryCode,
-                      locale,
-                      locale.startsWith('fr') ? countryQuery.data.nameFr : countryQuery.data.nameEn,
-                    )
-                  : countryQuery.isPending
-                    ? tCountries('detail.loadingName')
-                    : countryQuery.isError
-                      ? tCountries('detail.loadError')
-                      : tCountries('detail.notFound')
-                : segment === 'reference'
-                  ? t('sidebar.reference')
-                  : segment === 'access'
-                    ? t('sidebar.accessControl')
-                    : segment === 'tax-authorities'
-                      ? t('sidebar.taxAuthorities')
-                      : segment === 'tax-centres'
-                        ? t('sidebar.taxCentres')
-                        : segment === 'taxAuthorityName'
-                          ? (scopedTaxAuthority.data?.name ??
-                            (scopedTaxAuthority.isPending
-                              ? tTaxAuthoritySidebar('loading')
-                              : scopedTaxAuthority.isError
-                                ? tTaxAuthoritySidebar('error')
-                                : tTaxAuthoritySidebar('title')))
-                          : segment === 'countries'
-                            ? t('sidebar.countries')
-                            : segment === 'roles'
-                              ? tAccessResources('roles.title')
-                              : segment === 'permissions' && isScopedUserResourceRoute
-                                ? tUserSidebar('permissions')
-                                : segment === 'permissions'
-                                  ? tAccessResources('permissions.title')
-                                  : segment === 'grants'
-                                    ? tAccessResources('grants.title')
-                                    : segment === 'admin'
-                                      ? t('sidebar.sections.administration')
-                                      : segment === 'new'
-                                        ? t('new')
-                                        : segment === 'users' && isScopedUserResourceRoute
-                                          ? tUserSidebar('users')
-                                          : segment === 'organizations' && isScopedOrganizationRoute
-                                            ? t('sidebar.sections.organization')
-                                            : segment === 'organizationName' && scopedOrganizationId
-                                              ? (scopedOrganization.data?.legalName ??
-                                                (scopedOrganization.isPending
-                                                  ? tOrganizationAudit(
-                                                      'organizations.detail.loading',
-                                                    )
-                                                  : tOrganizationAudit(
-                                                      'organizations.detail.loadError',
-                                                    )))
-                                              : segment === 'userName' && scopedUserId
-                                                ? (scopedUser.data?.fullName ??
-                                                  tUserSidebar('loading'))
-                                                : segment === 'sessions' &&
-                                                    isScopedUserResourceRoute
-                                                  ? tUserSidebar('sessions')
-                                                  : segment === 'consents' &&
-                                                      isScopedUserResourceRoute
-                                                    ? tUserSidebar('consents')
-                                                    : segment === 'devices' &&
-                                                        isScopedUserResourceRoute
-                                                      ? tUserSidebar('devices')
-                                                      : segment === 'mfa-factors' &&
-                                                          isScopedUserResourceRoute
-                                                        ? tUserSidebar('mfaFactors')
-                                                        : segment === 'oauth-identities' &&
-                                                            isScopedUserResourceRoute
-                                                          ? tUserSidebar('oauthIdentities')
-                                                          : segment === 'session'
-                                                            ? tSession('title')
-                                                            : segment === 'taxCentreName'
-                                                              ? (scopedTaxCentre.data?.name ??
-                                                                (scopedTaxCentre.isPending
-                                                                  ? tTaxCentreDetail('loadingName')
-                                                                  : scopedTaxCentre.isError
-                                                                    ? tTaxCentreDetail('loadError')
-                                                                    : tTaxCentreDetail('notFound')))
-                                                              : translateSegment(segment, t);
-          const isCurrent = index === visibleSegments.length - 1;
-          const canNavigateToList =
-            index === listSegmentIndex ||
-            (isScopedUserResourceRoute && segment === 'userName') ||
-            (isScopedOrganizationRoute && segment === 'organizationName') ||
-            (isTaxAuthorityDetailRoute && segment === 'tax-authorities') ||
-            (isScopedTaxCentresRoute &&
-              (segment === 'tax-authorities' ||
-                segment === 'taxAuthorityName' ||
-                segment === 'tax-centres'));
-          const routePrefix = [...baseSegments, ...routeSegments.slice(0, index + 1)];
-          const href =
-            pathname === dashboardPaths.newOrganization
-              ? dashboardPaths.home
-              : isScopedOrganizationRoute && segment === 'organizations'
-                ? adminPaths.organizations
-                : scopedOrganizationId && segment === 'organizationName'
-                  ? overlayPath(adminPaths.organizations, {
-                      mode: 'view',
-                      id: scopedOrganizationId,
-                    })
-                  : isScopedUserResourceRoute && segment === 'users'
-                    ? adminPaths.users
-                    : isRolePermissionsRoute && segment === 'roles'
-                      ? adminPaths.roles
-                      : isScopedTaxCentresRoute && segment === 'tax-authorities'
-                        ? adminPaths.referenceTaxAuthorities
-                        : scopedTaxAuthorityId && segment === 'taxAuthorityName'
-                          ? adminPaths.referenceTaxAuthorities
-                          : scopedTaxAuthorityId && segment === 'tax-centres'
-                            ? adminPaths.referenceTaxCentresForAuthority(scopedTaxAuthorityId)
-                            : scopedUserId && segment === 'userName'
-                              ? overlayPath(adminPaths.users, { mode: 'view', id: scopedUserId })
-                              : scopedUserId && isAdminUserScopedResource(segment)
-                                ? adminPaths.userResourceForUser(scopedUserId, segment)
-                                : `/${routePrefix.join('/')}`;
 
-          return (
-            <Fragment key={`${segment}-${index}`}>
-              {index > 0 && <BreadcrumbSeparator className="text-muted-foreground shrink-0" />}
-              <BreadcrumbItem className="min-w-0 shrink">
-                {isCurrent && !canNavigateToList ? (
-                  <BreadcrumbPage
-                    className={cn(
-                      'max-w-full truncate font-medium',
-                      isCompact ? 'text-sm' : 'text-base',
-                    )}
+  const breadcrumbItems = visibleSegments.map((segment, index) => {
+    const label =
+      pathname === dashboardPaths.newOrganization && index === 1
+        ? translateSegment('newOrganization', t, routeSegments)
+        : (isCountryDetailRoute || isScopedTaxCountryRoute || isAdminCountryHomeRoute) &&
+            segment.toUpperCase() === countryCode
+          ? countryQuery.data
+            ? getLocalizedCountryName(
+                countryCode,
+                locale,
+                locale.startsWith('fr') ? countryQuery.data.nameFr : countryQuery.data.nameEn,
+              )
+            : countryQuery.isPending
+              ? tCountries('detail.loadingName')
+              : countryQuery.isError
+                ? tCountries('detail.loadError')
+                : tCountries('detail.notFound')
+          : segment === 'reference'
+            ? t('sidebar.reference')
+            : segment === 'access'
+              ? t('sidebar.accessControl')
+              : segment === 'tax-authorities'
+                ? t('sidebar.taxAuthorities')
+                : segment === 'tax-centres'
+                  ? t('sidebar.taxCentres')
+                  : segment === 'taxAuthorityName'
+                    ? (scopedTaxAuthority.data?.name ??
+                      (scopedTaxAuthority.isPending
+                        ? tTaxAuthoritySidebar('loading')
+                        : scopedTaxAuthority.isError
+                          ? tTaxAuthoritySidebar('error')
+                          : tTaxAuthoritySidebar('title')))
+                    : segment === 'countries'
+                      ? t('sidebar.countries')
+                      : segment === 'roles'
+                        ? tAccessResources('roles.title')
+                        : segment === 'permissions' && isScopedUserResourceRoute
+                          ? tUserSidebar('permissions')
+                          : segment === 'permissions'
+                            ? tAccessResources('permissions.title')
+                            : segment === 'grants'
+                              ? tAccessResources('grants.title')
+                              : segment === 'admin'
+                                ? t('sidebar.sections.administration')
+                                : segment === 'new'
+                                  ? t('new')
+                                  : segment === 'users' && isScopedUserResourceRoute
+                                    ? tUserSidebar('users')
+                                    : segment === 'organizations' && isScopedOrganizationRoute
+                                      ? t('sidebar.sections.organization')
+                                      : segment === 'organizationName' && scopedOrganizationId
+                                        ? (scopedOrganization.data?.legalName ??
+                                          (scopedOrganization.isPending
+                                            ? tOrganizationAudit('organizations.detail.loading')
+                                            : tOrganizationAudit('organizations.detail.loadError')))
+                                        : segment === 'userName' && scopedUserId
+                                          ? (scopedUser.data?.fullName ?? tUserSidebar('loading'))
+                                          : segment === 'sessions' && isScopedUserResourceRoute
+                                            ? tUserSidebar('sessions')
+                                            : segment === 'consents' && isScopedUserResourceRoute
+                                              ? tUserSidebar('consents')
+                                              : segment === 'devices' && isScopedUserResourceRoute
+                                                ? tUserSidebar('devices')
+                                                : segment === 'mfa-factors' &&
+                                                    isScopedUserResourceRoute
+                                                  ? tUserSidebar('mfaFactors')
+                                                  : segment === 'oauth-identities' &&
+                                                      isScopedUserResourceRoute
+                                                    ? tUserSidebar('oauthIdentities')
+                                                    : segment === 'session'
+                                                      ? tSession('title')
+                                                      : segment === 'taxCentreName'
+                                                        ? (scopedTaxCentre.data?.name ??
+                                                          (scopedTaxCentre.isPending
+                                                            ? tTaxCentreDetail('loadingName')
+                                                            : scopedTaxCentre.isError
+                                                              ? tTaxCentreDetail('loadError')
+                                                              : tTaxCentreDetail('notFound')))
+                                                        : translateSegment(
+                                                            segment,
+                                                            t,
+                                                            routeSegments,
+                                                          );
+    const canNavigateToList =
+      index === listSegmentIndex ||
+      (isScopedUserResourceRoute && segment === 'userName') ||
+      (isScopedOrganizationRoute && segment === 'organizationName') ||
+      (isTaxAuthorityDetailRoute && segment === 'tax-authorities') ||
+      (isScopedTaxCentresRoute &&
+        (segment === 'tax-authorities' ||
+          segment === 'taxAuthorityName' ||
+          segment === 'tax-centres'));
+    const routePrefix = [...baseSegments, ...routeSegments.slice(0, index + 1)];
+    const href =
+      pathname === dashboardPaths.newOrganization
+        ? dashboardPaths.home
+        : isScopedOrganizationRoute && segment === 'organizations'
+          ? adminPaths.organizations
+          : scopedOrganizationId && segment === 'organizationName'
+            ? overlayPath(adminPaths.organizations, {
+                mode: 'view',
+                id: scopedOrganizationId,
+              })
+            : isScopedUserResourceRoute && segment === 'users'
+              ? adminPaths.users
+              : isRolePermissionsRoute && segment === 'roles'
+                ? adminPaths.roles
+                : isScopedTaxCentresRoute && segment === 'tax-authorities'
+                  ? adminPaths.referenceTaxAuthorities
+                  : scopedTaxAuthorityId && segment === 'taxAuthorityName'
+                    ? adminPaths.referenceTaxAuthorities
+                    : scopedTaxAuthorityId && segment === 'tax-centres'
+                      ? adminPaths.referenceTaxCentresForAuthority(scopedTaxAuthorityId)
+                      : scopedUserId && segment === 'userName'
+                        ? overlayPath(adminPaths.users, { mode: 'view', id: scopedUserId })
+                        : scopedUserId && isAdminUserScopedResource(segment)
+                          ? adminPaths.userResourceForUser(scopedUserId, segment)
+                          : `/${routePrefix.join('/')}`;
+
+    return {
+      segment,
+      index,
+      label,
+      isCurrent: index === visibleSegments.length - 1,
+      canNavigateToList,
+      href,
+    };
+  });
+
+  const currentBreadcrumb = breadcrumbItems.at(-1)!;
+
+  return (
+    <Breadcrumb className={cn('min-w-0', className)}>
+      <div className="flex min-w-0 max-w-full items-center gap-1 md:hidden">
+        {breadcrumbItems.length > 1 && (
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('breadcrumbMore')}
+                    className="shrink-0"
                   >
-                    {label}
-                  </BreadcrumbPage>
-                ) : canNavigateToList ? (
-                  <BreadcrumbLink
-                    render={<Link href={href} />}
-                    className={cn('truncate', isCompact ? 'text-sm' : 'text-base')}
-                  >
-                    {label}
-                  </BreadcrumbLink>
-                ) : (
-                  <span className="text-muted-foreground truncate">{label}</span>
-                )}
-              </BreadcrumbItem>
-            </Fragment>
-          );
-        })}
+                    <HugeiconsIcon icon={MoreHorizontalCircle01Icon} aria-hidden />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="start" className="w-[min(20rem,calc(100vw-2rem))]">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t('breadcrumbMore')}</DropdownMenuLabel>
+                  {breadcrumbItems.slice(0, -1).map((item) =>
+                    item.canNavigateToList ? (
+                      <DropdownMenuItem
+                        key={`${item.segment}-${item.index}`}
+                        render={<Link href={item.href} />}
+                        className="max-w-full"
+                      >
+                        <span className="truncate">{item.label}</span>
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem
+                        key={`${item.segment}-${item.index}`}
+                        disabled
+                        className="max-w-full"
+                      >
+                        <span className="truncate">{item.label}</span>
+                      </DropdownMenuItem>
+                    ),
+                  )}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <BreadcrumbSeparator className="shrink-0" />
+          </>
+        )}
+        <BreadcrumbPage
+          className={cn(
+            'min-w-0 truncate font-medium',
+            'max-w-[calc(100vw-13rem)]',
+            isCompact ? 'text-sm' : 'text-base',
+          )}
+          title={currentBreadcrumb.label}
+        >
+          {currentBreadcrumb.label}
+        </BreadcrumbPage>
+      </div>
+      <BreadcrumbList className="hidden min-w-0 flex-nowrap gap-1.5 overflow-hidden md:flex">
+        {breadcrumbItems.map((item) => (
+          <Fragment key={`${item.segment}-${item.index}`}>
+            {item.index > 0 && <BreadcrumbSeparator className="text-muted-foreground shrink-0" />}
+            <BreadcrumbItem className="min-w-0 shrink">
+              {item.isCurrent && !item.canNavigateToList ? (
+                <BreadcrumbPage
+                  className={cn(
+                    'max-w-full truncate font-medium',
+                    isCompact ? 'text-sm' : 'text-base',
+                  )}
+                  title={item.label}
+                >
+                  {item.label}
+                </BreadcrumbPage>
+              ) : item.canNavigateToList ? (
+                <BreadcrumbLink
+                  render={<Link href={item.href} />}
+                  className={cn('truncate', isCompact ? 'text-sm' : 'text-base')}
+                >
+                  {item.label}
+                </BreadcrumbLink>
+              ) : (
+                <span className="text-muted-foreground truncate">{item.label}</span>
+              )}
+            </BreadcrumbItem>
+          </Fragment>
+        ))}
       </BreadcrumbList>
     </Breadcrumb>
   );
@@ -448,48 +523,85 @@ AppBreadcrumb.displayName = 'AppBreadcrumb';
  *
  * @internal
  */
-function translateSegment(segment: string, t: ReturnType<typeof useTranslations>): string {
-  const fallbacks: Record<string, string> = {
-    home: 'Accueil',
-    me: 'Mon espace',
-    admin: 'Administration',
-    platform: 'Plateforme',
-    dashboard: 'Tableau de bord',
-    invoices: 'Facturation',
-    profile: 'Mon profil',
-    sessions: 'Sessions',
-    devices: 'Appareils',
-    preferences: 'Préférences',
-    security: 'Sécurité',
-    organizations: 'Organisations',
-    marketplace: 'Marketplace',
-    audit: 'Audit',
-    settings: 'Paramètres',
-    members: 'Membres',
-    users: 'Utilisateurs',
-    user: 'Utilisateur',
-    session: 'Détail de session',
-    roles: 'Rôles',
-    permissions: 'Permissions',
-    support: 'Support',
-    about: 'À propos',
-    features: 'Fonctionnalités',
-    login: 'Connexion',
-    register: 'Inscription',
-    'password-reset': 'Réinitialiser le mot de passe',
-    verify: 'Vérification',
-    mfa: 'Double authentification',
-    newOrganization: 'Nouvelle organisation',
-    new: 'New',
-    edit: 'Modifier',
-    create: 'Créer',
+function translateSegment(
+  segment: string,
+  t: ReturnType<typeof useTranslations>,
+  routeSegments: string[],
+): string {
+  const aliases: Record<string, string> = {
+    'accounting-categories': 'sidebar.adminAccountingCategories',
+    'accounting-plans': 'sidebar.accountPlans',
+    'api-rate-limit-policies': 'sidebar.apiRateLimitPolicies',
+    'app-credentials': 'sidebar.appCredentials',
+    'app-listings': 'sidebar.appListings',
+    'app-plans': 'sidebar.appPlans',
+    'app-versions': 'sidebar.appVersions',
+    'audit-events': 'sidebar.auditEvents',
+    'extension-points': 'sidebar.extensionPoints',
+    'integration-capabilities': 'sidebar.integrationCapabilities',
+    'integration-capability-types': 'sidebar.integrationCapabilityTypes',
+    'integration-connections': 'sidebar.integrationConnections',
+    'integration-exchanges': 'sidebar.integrationExchanges',
+    'integration-health': 'sidebar.integrationHealth',
+    'integration-inbound-events': 'sidebar.integrationInboundEvents',
+    'integration-plans': 'sidebar.integrationPlans',
+    'integration-providers': 'sidebar.integrationProviders',
+    'integration-subscriptions': 'sidebar.integrationSubscriptions',
+    'ledger-accounts': 'sidebar.adminLedgerAccounts',
+    'marketplace-attributes': 'sidebar.adminMarketplaceAttributes',
+    'marketplace-categories': 'sidebar.adminMarketplaceCategories',
+    'marketplace-product-types': 'sidebar.adminMarketplaceProductTypes',
+    'marketplace-published': 'sidebar.adminMarketplacePublished',
+    'marketplace-suggestions': 'sidebar.adminMarketplaceSuggestions',
+    'message-templates': 'sidebar.messageTemplates',
+    'obligation-types': 'sidebar.taxObligationTypes',
+    'payment-providers': 'sidebar.paymentProviders',
+    'rate-limit-policies': 'sidebar.apiRateLimitPolicies',
+    'retention-policies': 'sidebar.retentionPolicies',
+    regimes: 'sidebar.taxRegimes',
+    'rule-sets': 'sidebar.taxRuleSets',
+    'rule-test-cases': 'sidebar.taxRuleTestCases',
+    'test-cases': 'sidebar.taxRuleTestCases',
+    calculators: 'sidebar.taxCalculators',
+    'tax-calculators': 'sidebar.taxCalculators',
+    rules: 'sidebar.taxRules',
+    'support-ticket-messages': 'sidebar.supportTicketMessages',
+    'support-tickets': 'sidebar.supportTickets',
+    'tax-obligation-types': 'sidebar.taxObligationTypes',
+    'tax-regimes': 'sidebar.taxRegimes',
+    'tax-rule-sets': 'sidebar.taxRuleSets',
+    'tax-rule-test-cases': 'sidebar.taxRuleTestCases',
+    'tax-rules': 'sidebar.taxRules',
+    'webhook-topics': 'sidebar.webhookTopics',
+    'app-platform': 'sidebar.sections.appPlatform',
+    me: 'sidebar.personalSpace',
+    'regime-assignments': 'regimeAssignments',
   };
+  const alias =
+    segment === 'plans'
+      ? routeSegments.includes('integrations')
+        ? 'sidebar.integrationPlans'
+        : routeSegments.includes('app-platform')
+          ? 'sidebar.appPlans'
+          : 'sidebar.accountPlans'
+      : aliases[segment];
+  const camelCaseSegment = segment.replace(/-([a-z0-9])/g, (_, character: string) =>
+    character.toUpperCase(),
+  );
+  const translation = t as unknown as ((key: string) => string) & {
+    has: (key: string) => boolean;
+  };
+  const candidates = [
+    alias,
+    `sidebar.${camelCaseSegment}`,
+    `sidebar.sections.${camelCaseSegment}`,
+    camelCaseSegment,
+    segment,
+  ].filter((key): key is string => key !== undefined);
 
-  try {
-    return (t as any).has(segment)
-      ? (t as any)(segment)
-      : (fallbacks[segment] ?? titleCase(segment));
-  } catch {
-    return fallbacks[segment] ?? titleCase(segment);
+  for (const key of candidates) {
+    if (translation.has(key)) return translation(key);
   }
+
+  return titleCase(segment);
 }

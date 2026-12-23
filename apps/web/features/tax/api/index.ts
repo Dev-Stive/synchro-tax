@@ -63,13 +63,21 @@ import type {
   PlatformRegimesControllerListResponse,
   PlatformRegimesControllerUpdateBody,
   PlatformRegimesControllerUpdateResponse,
-  PlatformRulesControllerCreateBody,
-  PlatformRulesControllerCreateResponse,
-  PlatformRulesControllerFindByIdResponse,
-  PlatformRulesControllerListQuery,
-  PlatformRulesControllerListResponse,
-  PlatformRulesControllerUpdateBody,
-  PlatformRulesControllerUpdateResponse,
+  RulesControllerCreateBody,
+  RulesControllerCreateResponse,
+  RulesControllerFindByIdResponse,
+  RulesControllerListQuery,
+  RulesControllerListResponse,
+  RulesControllerUpdateBody,
+  PlatformTaxCalculatorsControllerFindByCodeResponse,
+  PlatformTaxCalculatorsControllerListQuery,
+  PlatformTaxCalculatorsControllerListResponse,
+  PlatformCnpsSectorRiskGroupsControllerCreateBody,
+  PlatformCnpsSectorRiskGroupsControllerCreateResponse,
+  PlatformCnpsSectorRiskGroupsControllerListResponse,
+  PlatformCnpsSectorRiskGroupsControllerUpdateBody,
+  PlatformCnpsSectorRiskGroupsControllerUpdateResponse,
+  RulesControllerUpdateResponse,
   PlatformRuleSetsControllerCreateBody,
   PlatformRuleSetsControllerCreateResponse,
   PlatformRuleSetsControllerFindByIdResponse,
@@ -88,6 +96,8 @@ import type {
   PlatformRuleTestCasesControllerListResponse,
   PlatformRuleTestCasesControllerPreviewBody,
   PlatformRuleTestCasesControllerPreviewResponse,
+  PlatformRuleTestCasesControllerRunAllBody,
+  PlatformRuleTestCasesControllerRunAllResponse,
   PlatformRuleTestCasesControllerRunTestResponse,
   PlatformRuleTestCasesControllerUpdateBody,
   PlatformRuleTestCasesControllerUpdateResponse,
@@ -158,11 +168,20 @@ export const TAX_BACKEND = {
     collection: '/v1/platform/tax/rules',
     byId: (id: string) => `/v1/platform/tax/rules/${encodeURIComponent(id)}`,
   },
+  calculators: {
+    collection: '/v1/platform/tax/calculators',
+    byCode: (code: string) => `/v1/platform/tax/calculators/${encodeURIComponent(code)}`,
+  },
+  cnpsSectorRiskGroups: {
+    collection: '/v1/platform/tax/cnps-sector-risk-groups',
+    byId: (id: string) => `/v1/platform/tax/cnps-sector-risk-groups/${encodeURIComponent(id)}`,
+  },
   ruleTestCases: {
     collection: '/v1/platform/tax/rule-test-cases',
     byId: (id: string) => `/v1/platform/tax/rule-test-cases/${encodeURIComponent(id)}`,
     preview: '/v1/platform/tax/rule-test-cases/preview',
     runTest: (id: string) => `/v1/platform/tax/rule-test-cases/${encodeURIComponent(id)}/run`,
+    runAll: '/v1/platform/tax/rule-test-cases/run-all',
   },
   obligations: {
     organization: {
@@ -197,6 +216,9 @@ export interface TaxMutationOptions {
   /** Clé stable à réutiliser seulement lors de la reprise de la même commande. */
   idempotencyKey?: string;
 }
+
+/** Exécutions synchrones de scénarios : tolérance aux temps de réponse moteur longs. */
+const TAX_TEST_RUN_TIMEOUT_MS = 120_000;
 
 /**
  * Appels HTTP Tax groupés par ressource et par portée d'accès.
@@ -658,10 +680,8 @@ export const taxApi = {
      * @param query Filtres facultatifs du catalogue.
      * @returns Une page des règles correspondantes.
      */
-    list(
-      query: PlatformRulesControllerListQuery = {},
-    ): Promise<PlatformRulesControllerListResponse> {
-      return http.get<PlatformRulesControllerListResponse>(TAX_BACKEND.rules.collection, {
+    list(query: RulesControllerListQuery = {}): Promise<RulesControllerListResponse> {
+      return http.get<RulesControllerListResponse>(TAX_BACKEND.rules.collection, {
         query: { ...query },
       });
     },
@@ -672,8 +692,8 @@ export const taxApi = {
      * @param id UUID de la règle.
      * @returns La définition et la référence d'obligation associée.
      */
-    getById(id: string): Promise<PlatformRulesControllerFindByIdResponse> {
-      return http.get<PlatformRulesControllerFindByIdResponse>(TAX_BACKEND.rules.byId(id));
+    getById(id: string): Promise<RulesControllerFindByIdResponse> {
+      return http.get<RulesControllerFindByIdResponse>(TAX_BACKEND.rules.byId(id));
     },
 
     /**
@@ -684,14 +704,10 @@ export const taxApi = {
      * @returns La règle persistée.
      */
     create(
-      body: PlatformRulesControllerCreateBody,
+      body: RulesControllerCreateBody,
       options: TaxMutationOptions = {},
-    ): Promise<PlatformRulesControllerCreateResponse> {
-      return http.post<PlatformRulesControllerCreateResponse>(
-        TAX_BACKEND.rules.collection,
-        body,
-        options,
-      );
+    ): Promise<RulesControllerCreateResponse> {
+      return http.post<RulesControllerCreateResponse>(TAX_BACKEND.rules.collection, body, options);
     },
 
     /**
@@ -704,14 +720,10 @@ export const taxApi = {
      */
     update(
       id: string,
-      body: PlatformRulesControllerUpdateBody,
+      body: RulesControllerUpdateBody,
       options: TaxMutationOptions = {},
-    ): Promise<PlatformRulesControllerUpdateResponse> {
-      return http.patch<PlatformRulesControllerUpdateResponse>(
-        TAX_BACKEND.rules.byId(id),
-        body,
-        options,
-      );
+    ): Promise<RulesControllerUpdateResponse> {
+      return http.patch<RulesControllerUpdateResponse>(TAX_BACKEND.rules.byId(id), body, options);
     },
 
     /**
@@ -723,6 +735,66 @@ export const taxApi = {
      */
     delete(id: string, options: TaxMutationOptions = {}): Promise<void> {
       return http.delete<void>(TAX_BACKEND.rules.byId(id), options);
+    },
+  },
+
+  /** Catalogue technique en lecture seule des calculateurs fiscaux. */
+  calculators: {
+    /** Liste les calculateurs et leur usage, avec filtres documentés. */
+    list(
+      query: PlatformTaxCalculatorsControllerListQuery = {},
+    ): Promise<PlatformTaxCalculatorsControllerListResponse> {
+      return http.get<PlatformTaxCalculatorsControllerListResponse>(
+        TAX_BACKEND.calculators.collection,
+        { query: { ...query } },
+      );
+    },
+
+    /** Consulte la métadonnée complète d’un calculateur par code stable. */
+    getByCode(code: string): Promise<PlatformTaxCalculatorsControllerFindByCodeResponse> {
+      return http.get<PlatformTaxCalculatorsControllerFindByCodeResponse>(
+        TAX_BACKEND.calculators.byCode(code),
+      );
+    },
+  },
+
+  /** Référentiel CNPS du Cameroun, administré dans le scope fiscal CM. */
+  cnpsSectorRiskGroups: {
+    /** Liste les secteurs, groupes de risque et taux AT du scope actif. */
+    list(): Promise<PlatformCnpsSectorRiskGroupsControllerListResponse> {
+      return http.get<PlatformCnpsSectorRiskGroupsControllerListResponse>(
+        TAX_BACKEND.cnpsSectorRiskGroups.collection,
+      );
+    },
+
+    /** Ajoute un secteur au référentiel du Cameroun actif. */
+    create(
+      body: PlatformCnpsSectorRiskGroupsControllerCreateBody,
+      options: TaxMutationOptions = {},
+    ): Promise<PlatformCnpsSectorRiskGroupsControllerCreateResponse> {
+      return http.post<PlatformCnpsSectorRiskGroupsControllerCreateResponse>(
+        TAX_BACKEND.cnpsSectorRiskGroups.collection,
+        body,
+        options,
+      );
+    },
+
+    /** Modifie les champs autorisés d'un secteur. */
+    update(
+      id: string,
+      body: PlatformCnpsSectorRiskGroupsControllerUpdateBody,
+      options: TaxMutationOptions = {},
+    ): Promise<PlatformCnpsSectorRiskGroupsControllerUpdateResponse> {
+      return http.patch<PlatformCnpsSectorRiskGroupsControllerUpdateResponse>(
+        TAX_BACKEND.cnpsSectorRiskGroups.byId(id),
+        body,
+        options,
+      );
+    },
+
+    /** Supprime un secteur accessible dans le scope CM actif. */
+    delete(id: string, options: TaxMutationOptions = {}): Promise<void> {
+      return http.delete<void>(TAX_BACKEND.cnpsSectorRiskGroups.byId(id), options);
     },
   },
 
@@ -771,7 +843,23 @@ export const taxApi = {
       return http.post<PlatformRuleTestCasesControllerRunTestResponse>(
         TAX_BACKEND.ruleTestCases.runTest(id),
         undefined,
-        options,
+        { ...options, timeoutMs: TAX_TEST_RUN_TIMEOUT_MS },
+      );
+    },
+
+    /**
+     * Exécute ensemble tous les scénarios d'une règle sans les modifier.
+     *
+     * @param body UUID de la règle à valider.
+     * @returns Détail des résultats et compte des scénarios réussis.
+     */
+    runAll(
+      body: PlatformRuleTestCasesControllerRunAllBody,
+    ): Promise<PlatformRuleTestCasesControllerRunAllResponse> {
+      return http.post<PlatformRuleTestCasesControllerRunAllResponse>(
+        TAX_BACKEND.ruleTestCases.runAll,
+        body,
+        { timeoutMs: TAX_TEST_RUN_TIMEOUT_MS },
       );
     },
 

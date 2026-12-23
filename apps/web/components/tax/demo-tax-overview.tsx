@@ -11,13 +11,13 @@ import {
 } from 'lucide-react';
 
 import { Link } from '@/i18n/navigation';
-import { orgPaths } from '@/lib/constants/routes';
 import {
   demoObligations,
   formatDemoAmount,
-  DemoObligation,
   getObligationDisplayStatus,
-} from '@/features/tax/obligations/demo-data';
+  type DemoObligation,
+} from '@/features/tax/obligation-types/table/organization-obligations/demo-data';
+import { orgPaths } from '@/lib/constants/routes';
 
 const demoToday = '2026-11-18';
 
@@ -33,7 +33,7 @@ export function DemoTaxOverview({ organizationId }: { organizationId: string }) 
     .reduce((total, item) => total + (item.amount ?? 0), 0);
 
   return (
-    <main className="max-w-360 mx-auto w-full space-y-6 px-4 py-6 md:px-6 lg:py-8">
+    <main className="mx-auto w-full max-w-[1440px] space-y-6 px-4 py-6 md:px-6 lg:py-8">
       <div className="text-muted-foreground flex items-center gap-2 text-sm">
         <Link href={paths.dashboard} className="hover:text-foreground">
           Tableau de bord

@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 
-import { IntegrationResourcePage } from '@/features/integrations/integration-resource-page';
+import { IntegrationResourcePage } from '@/features/integrations/resource-page';
 
 export default async function OrganizationServiceSubscriptionsPage({
   params,

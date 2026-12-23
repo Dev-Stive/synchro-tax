@@ -1,33 +1,65 @@
-/**
- * Rôle : Page liste de `import_rows`. Affiche ResourceTable avec colonnes traduites, filtres, pagination curseur, états chargement/vide/erreur/accès refusé. Bouton 'Créer' si permission accordée.
- *
- * Dépend de :
- *   - apps/web/features/treasury/import-rows/columns.tsx
- *   - apps/web/features/treasury/import-rows/api.ts
- *
- * Ressources DB touchées : import_rows
- *
- * À implémenter :
- *   - export default async function ImportRowsListPage({ params, searchParams })
- *
- * À respecter :
- *   - Server Component — passe par features/{fk}/{k}/api.ts.
- *   - Toute vérification d'autorisation réelle est côté serveur.
- *   - PermissionGate côté client = UX uniquement, pas sécurité.
- *
- * Migrations d'origine : 0017_treasury_ledger
- */
-/** Page liste — squelette à compléter avec DataTable + filtres + pagination. */
-export default async function ListPage({
+import type {
+  ImportBatchesControllerListResponse,
+  ImportRowsControllerListResponse,
+} from '@workspace/contracts';
+import { TreasuryRecordList } from '@/features/treasury/read-views';
+import { serverHttp } from '@/lib/api/server';
+import { requireSession } from '@/lib/auth/session';
+import type { Locale } from '@/i18n/routing';
+import { notFound } from 'next/navigation';
+
+export default async function ImportRowsPage({
+  params,
   searchParams,
 }: {
-  searchParams: Promise<{ limit?: string; cursor?: string }>;
+  params: Promise<{ locale: string; organizationId: string }>;
+  searchParams: Promise<{ batchId?: string | string[] }>;
 }) {
-  await searchParams;
+  const { locale, organizationId } = await params;
+  const session = await requireSession(locale);
+  if (session.currentOrganizationId !== organizationId) notFound();
+  const search = await searchParams;
+  const batchId = Array.isArray(search.batchId) ? search.batchId[0] : search.batchId;
+
+  if (!batchId) {
+    const batches = await serverHttp.get<ImportBatchesControllerListResponse>(
+      '/v1/treasury/import-batches',
+      { locale: locale as Locale, query: { limit: 200 } },
+    );
+
+    return (
+      <TreasuryRecordList
+        title="Lots d’import"
+        description="Sélectionnez un lot pour consulter ses lignes et leur résultat de traitement."
+        records={batches.items.map((batch) => ({
+          id: batch.id,
+          title: `Lot ${batch.id}`,
+          description:
+            batch.errorSummary ??
+            `${batch.totalRows} lignes · ${batch.acceptedRows} acceptées · ${batch.rejectedRows} rejetées`,
+          status: batch.status,
+          href: `/o/${organizationId}/treasury/import-rows?batchId=${encodeURIComponent(batch.id)}`,
+        }))}
+      />
+    );
+  }
+
+  const rows = await serverHttp.get<ImportRowsControllerListResponse>('/v1/treasury/import-rows', {
+    locale: locale as Locale,
+    query: { batchId, limit: 200 },
+  });
+
   return (
-    <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold">import-rows</h1>
-      <p className="text-muted-foreground text-sm">Liste à implémenter.</p>
-    </main>
+    <TreasuryRecordList
+      title="Lignes d’import"
+      description={`Lignes du lot ${batchId} et résultat de traitement.`}
+      records={rows.items.map((row) => ({
+        id: row.id,
+        title: `Ligne ${row.rowNumber}`,
+        description: row.errorDetail ?? row.errorCode ?? JSON.stringify(row.raw),
+        status: row.status,
+        href: `/o/${organizationId}/treasury/import-rows/${row.id}`,
+      }))}
+    />
   );
 }

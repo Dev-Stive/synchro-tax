@@ -72,83 +72,6 @@ describe('SubscriptionsController', () => {
       limit: '20',
       status: 'active',
     });
-
-    /** Les commandes ne peuvent transmettre ni tenant ni montant fournis par le client. */
-    it('délègue la création et les mutations avec le contexte tenant', async () => {
-      const { organization, mocks } = createControllers();
-      const created = { id: 'be977535-5957-40ba-9f52-2b4d7f0a3ff3' };
-      const createInput = CreateIntegrationSubscriptionSchema.parse({
-        planId: '7c093ade-b4de-4e31-a8d2-73ed7c76dadd',
-      });
-      const updateInput = UpdateIntegrationSubscriptionSchema.parse({
-        planId: '7c093ade-b4de-4e31-a8d2-73ed7c76dadd',
-      });
-      mocks.createOrganization.mockResolvedValue(created);
-      mocks.updateOrganization.mockResolvedValue(created);
-      mocks.cancelOrganization.mockResolvedValue(created);
-
-      await expect(
-        organization.create(organizationContext, createInput),
-      ).resolves.toBe(created);
-      await expect(
-        organization.update(organizationContext, created.id, updateInput),
-      ).resolves.toBe(created);
-      await expect(
-        organization.cancel(organizationContext, created.id),
-      ).resolves.toBe(created);
-
-      expect(mocks.createOrganization).toHaveBeenCalledWith(
-        organizationContext,
-        createInput,
-      );
-      expect(mocks.updateOrganization).toHaveBeenCalledWith(
-        organizationContext,
-        created.id,
-        updateInput,
-      );
-      expect(mocks.cancelOrganization).toHaveBeenCalledWith(
-        organizationContext,
-        created.id,
-      );
-      expect(
-        CreateIntegrationSubscriptionSchema.safeParse({
-          planId: '7c093ade-b4de-4e31-a8d2-73ed7c76dadd',
-          organizationId,
-          amount: 1,
-        }).success,
-      ).toBe(false);
-    });
-
-    /** Checkout transmet la clé idempotente et les coordonnées validées au service. */
-    it('délègue le checkout tenant avec sa clé d’idempotence', async () => {
-      const { organization, mocks } = createControllers();
-      const id = 'be977535-5957-40ba-9f52-2b4d7f0a3ff3';
-      const input = StartSubscriptionCheckoutSchema.parse({
-        paymentMethod: 'mobile_money',
-        payerEmail: 'finance@example.cm',
-      });
-      const response = {
-        subscription: { id },
-        chargeId: 'charge-1',
-        checkoutUrl: 'https://pay.example/1',
-      };
-      mocks.startCheckoutOrganization.mockResolvedValue(response);
-
-      await expect(
-        organization.startCheckout(
-          organizationContext,
-          id,
-          'checkout-key-01',
-          input,
-        ),
-      ).resolves.toBe(response);
-      expect(mocks.startCheckoutOrganization).toHaveBeenCalledWith(
-        organizationContext,
-        id,
-        input,
-        'checkout-key-01',
-      );
-    });
     const page = { items: [], nextCursor: null };
     mocks.listOrganization.mockResolvedValue(page);
 
@@ -160,6 +83,83 @@ describe('SubscriptionsController', () => {
       query,
     );
     expect(query).not.toHaveProperty('organizationId');
+  });
+
+  /** Les commandes ne peuvent transmettre ni tenant ni montant fournis par le client. */
+  it('délègue la création et les mutations avec le contexte tenant', async () => {
+    const { organization, mocks } = createControllers();
+    const created = { id: 'be977535-5957-40ba-9f52-2b4d7f0a3ff3' };
+    const createInput = CreateIntegrationSubscriptionSchema.parse({
+      planId: '7c093ade-b4de-4e31-a8d2-73ed7c76dadd',
+    });
+    const updateInput = UpdateIntegrationSubscriptionSchema.parse({
+      planId: '7c093ade-b4de-4e31-a8d2-73ed7c76dadd',
+    });
+    mocks.createOrganization.mockResolvedValue(created);
+    mocks.updateOrganization.mockResolvedValue(created);
+    mocks.cancelOrganization.mockResolvedValue(created);
+
+    await expect(
+      organization.create(organizationContext, createInput),
+    ).resolves.toBe(created);
+    await expect(
+      organization.update(organizationContext, created.id, updateInput),
+    ).resolves.toBe(created);
+    await expect(
+      organization.cancel(organizationContext, created.id),
+    ).resolves.toBe(created);
+
+    expect(mocks.createOrganization).toHaveBeenCalledWith(
+      organizationContext,
+      createInput,
+    );
+    expect(mocks.updateOrganization).toHaveBeenCalledWith(
+      organizationContext,
+      created.id,
+      updateInput,
+    );
+    expect(mocks.cancelOrganization).toHaveBeenCalledWith(
+      organizationContext,
+      created.id,
+    );
+    expect(
+      CreateIntegrationSubscriptionSchema.safeParse({
+        planId: '7c093ade-b4de-4e31-a8d2-73ed7c76dadd',
+        organizationId,
+        amount: 1,
+      }).success,
+    ).toBe(false);
+  });
+
+  /** Checkout transmet la clé idempotente et les coordonnées validées au service. */
+  it('délègue le checkout tenant avec sa clé d’idempotence', async () => {
+    const { organization, mocks } = createControllers();
+    const id = 'be977535-5957-40ba-9f52-2b4d7f0a3ff3';
+    const input = StartSubscriptionCheckoutSchema.parse({
+      paymentMethod: 'mobile_money',
+      payerEmail: 'finance@example.cm',
+    });
+    const response = {
+      subscription: { id },
+      chargeId: 'charge-1',
+      checkoutUrl: 'https://pay.example/1',
+    };
+    mocks.startCheckoutOrganization.mockResolvedValue(response);
+
+    await expect(
+      organization.startCheckout(
+        organizationContext,
+        id,
+        'checkout-key-01',
+        input,
+      ),
+    ).resolves.toBe(response);
+    expect(mocks.startCheckoutOrganization).toHaveBeenCalledWith(
+      organizationContext,
+      id,
+      input,
+      'checkout-key-01',
+    );
   });
 
   /** Les routes tenant exigent la session, l’appartenance et la permission métier. */

@@ -1777,6 +1777,3 @@ export function LoadingState({
 }
 
 LoadingState.displayName = 'LoadingState';
-
-/** Alias historique utilisé par les états de chargement des routes. */
-export { LoadingState as RouteLoadingState };

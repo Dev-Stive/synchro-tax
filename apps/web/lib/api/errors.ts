@@ -140,6 +140,8 @@ export interface ProblemDetail {
   code?: string;
   /** Identifiant de corrélation pour relier aux logs serveur. */
   correlationId?: string;
+  /** Délai en secondes avant de pouvoir réessayer une requête limitée. */
+  retryAfterSeconds?: number;
   /** Erreurs par champ (validation Zod, CHECK violations). */
   errors?: ProblemFieldError[];
   /** Stack trace serveur — présent UNIQUEMENT en dev. Jamais en prod. */
@@ -537,17 +539,21 @@ export function getErrorMessage(
  */
 export type HttpErrorMessageKey =
   | 'requestNotProcessed'
+  | 'forbidden'
   | 'notFound'
   | 'conflict'
   | 'rateLimited'
   | 'serviceUnavailable'
+  | 'databaseUnavailable'
   | 'unexpectedError';
 
 export function getHttpErrorMessageKey(error: unknown): HttpErrorMessageKey | null {
   if (isApiError(error)) {
+    if (error.problem.code === 'db.unavailable') return 'databaseUnavailable';
     if ([400, 405, 408, 413, 415, 422].includes(error.status)) {
       return 'requestNotProcessed';
     }
+    if (error.status === 403) return 'forbidden';
     if (error.status === 404) return 'notFound';
     if (error.status === 409) return 'conflict';
     if (error.status === 429) return 'rateLimited';
@@ -770,6 +776,7 @@ export const ErrorCode = {
   // ── Auth — Login ──
   AUTH_INVALID_CREDENTIALS: 'auth.invalid_credentials',
   AUTH_PASSWORD_LOGIN_UNAVAILABLE: 'auth.password_login_unavailable',
+  AUTH_PASSWORD_RESET_RATE_LIMITED: 'auth.password_reset_rate_limited',
   AUTH_USER_DISABLED: 'auth.user_disabled',
   AUTH_USER_LOCKED: 'auth.user_locked',
   AUTH_USER_NOT_FOUND: 'auth.user_not_found',

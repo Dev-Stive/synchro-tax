@@ -13,6 +13,7 @@ import type { ResourceRegistry } from '@/components/layout/resource-overlay';
 
 import { TaxObligationTypesDetails } from '../obligation-types/details';
 import { TaxObligationTypesForm } from '../obligation-types/form';
+import { TaxCalculatorDetails } from '../calculators/details';
 import { TaxRegimeDetails } from '../regimes/details';
 import { TaxRegimeForm } from '../regimes/form';
 import { TaxRuleSetDetails } from '../rule-sets/details';
@@ -21,6 +22,8 @@ import { TaxRuleTestCaseDetails } from '../rule-test-cases/details';
 import { TaxRuleTestCaseForm } from '../rule-test-cases/form';
 import { TaxRuleDetails } from '../rules/details';
 import { TaxRuleForm } from '../rules/form';
+import { CnpsSectorRiskGroupDetails } from '../cnps-sector-risk-groups/details';
+import { CnpsSectorRiskGroupForm } from '../cnps-sector-risk-groups/form';
 
 /** Ressources Tax plateforme dont les détails et formulaires sont routés en overlay. */
 export const taxRegistry: ResourceRegistry = {
@@ -48,5 +51,15 @@ export const taxRegistry: ResourceRegistry = {
     labelKey: 'admin.tax.ruleTestCases.singular',
     Details: TaxRuleTestCaseDetails,
     Form: TaxRuleTestCaseForm,
+  },
+  calculators: {
+    labelKey: 'admin.tax.calculators.singular',
+    Details: TaxCalculatorDetails,
+    allowCreate: false,
+  },
+  'cnps-sector-risk-groups': {
+    labelKey: 'admin.tax.cnpsSectorRiskGroups.singular',
+    Details: CnpsSectorRiskGroupDetails,
+    Form: CnpsSectorRiskGroupForm,
   },
 };

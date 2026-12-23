@@ -53,6 +53,7 @@ const TaxEngineCalculatorContextSchema = z
     ]),
     config: z.record(z.string(), z.unknown()),
     countryCode: z.string().regex(/^[A-Z]{2}$/),
+    standardRate: z.union([z.string(), z.number().finite()]).nullable(),
     minimumAmount: z.union([z.string(), z.number().finite()]).nullable(),
     minimumRate: z.union([z.string(), z.number().finite()]).nullable(),
     minimumBase: z.string().nullable(),
@@ -67,6 +68,18 @@ const TaxEngineCalculatorContextSchema = z
         atRate: z.union([z.string(), z.number().finite()]),
       }),
     ),
+  })
+  .superRefine((calculator, context) => {
+    if (
+      ['corporate_tax', 'percentage_with_regime'].includes(calculator.code) &&
+      calculator.standardRate === null
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['standardRate'],
+        message: 'A standard rate is required for this calculator.',
+      });
+    }
   })
   .strict();
 

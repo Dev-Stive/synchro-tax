@@ -519,7 +519,11 @@ export function LoginFlow({
         const messageKey = getHttpErrorMessageKey(apiErr);
         setError(
           apiErrorsT(
-            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+            messageKey === 'databaseUnavailable'
+              ? 'databaseUnavailable'
+              : messageKey === 'serviceUnavailable'
+                ? 'serviceUnavailable'
+                : 'unexpectedError',
           ),
         );
       } else if (apiErr.status === 400) {
@@ -641,7 +645,11 @@ export function LoginFlow({
         const messageKey = getHttpErrorMessageKey(apiError);
         setError(
           apiErrorsT(
-            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+            messageKey === 'databaseUnavailable'
+              ? 'databaseUnavailable'
+              : messageKey === 'serviceUnavailable'
+                ? 'serviceUnavailable'
+                : 'unexpectedError',
           ),
         );
         return;
@@ -657,6 +665,7 @@ export function LoginFlow({
       setJoinError(onboardingT('joinFailure'));
     }
   }, [
+    apiErrorsT,
     joinOrganization,
     locale,
     onboardingT,
@@ -666,6 +675,8 @@ export function LoginFlow({
     setJoinError,
     setOnboarding,
     setSuccessStage,
+    setError,
+    setTransitionMessage,
     transitionsT,
   ]);
 
@@ -688,7 +699,11 @@ export function LoginFlow({
         const messageKey = getHttpErrorMessageKey(apiError);
         setError(
           apiErrorsT(
-            messageKey === 'serviceUnavailable' ? 'serviceUnavailable' : 'unexpectedError',
+            messageKey === 'databaseUnavailable'
+              ? 'databaseUnavailable'
+              : messageKey === 'serviceUnavailable'
+                ? 'serviceUnavailable'
+                : 'unexpectedError',
           ),
         );
         return;
@@ -698,13 +713,17 @@ export function LoginFlow({
       router.replace(homePath);
     },
     [
+      apiErrorsT,
       joinOrganization.isPending,
       locale,
       router,
       scopedLoginPath,
+      setAuthSuccessMode,
       setJoinError,
       setOnboarding,
       setSuccessStage,
+      setError,
+      setTransitionMessage,
       transitionsT,
     ],
   );

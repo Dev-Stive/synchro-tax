@@ -79,7 +79,7 @@ type IntegrationQueryOptions<TData> = Omit<UseQueryOptions<TData, Error>, 'query
  * @returns État de query et données OpenAPI éventuelles.
  */
 function useIntegrationQuery<TData>(
-  queryKey: readonly unknown[] | { tuple: readonly unknown[] },
+  queryKey: readonly unknown[],
   queryFn: () => Promise<TData>,
   options: IntegrationQueryOptions<TData>,
   requiredIds: readonly (string | null | undefined)[] = [],
@@ -89,7 +89,7 @@ function useIntegrationQuery<TData>(
   );
 
   return useQuery({
-    queryKey: 'tuple' in queryKey ? [...queryKey.tuple] : queryKey,
+    queryKey,
     queryFn,
     ...options,
     enabled: identifiersAvailable && (options.enabled ?? true),
@@ -129,8 +129,7 @@ function requireIntegrationId(identifier: string | null | undefined, name: strin
 function useIntegrationMutation<TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   invalidationKeys:
-    | readonly (readonly unknown[] | { tuple: readonly unknown[] })[]
-    | ((variables: TVariables) => readonly (readonly unknown[] | { tuple: readonly unknown[] })[]),
+    readonly (readonly unknown[])[] | ((variables: TVariables) => readonly (readonly unknown[])[]),
 ): UseMutationResult<TData, Error, TVariables> {
   const queryClient = useQueryClient();
 
@@ -140,11 +139,7 @@ function useIntegrationMutation<TData, TVariables>(
       const keys =
         typeof invalidationKeys === 'function' ? invalidationKeys(variables) : invalidationKeys;
 
-      await Promise.all(
-        keys.map((key) =>
-          queryClient.invalidateQueries({ queryKey: 'tuple' in key ? [...key.tuple] : key }),
-        ),
-      );
+      await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
   });
 }

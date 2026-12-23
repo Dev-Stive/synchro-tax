@@ -230,7 +230,8 @@ export interface UsePasswordResetResendOptions {
  *
  * ⚠️ **PAS de redirect** — l'utilisateur reste sur `/forgot-password`
  *    pour voir le message « Si un compte existe… ». Le composant peut
- *    afficher un timer « Renvoyer dans 60s » (rate limiting UX).
+ *    autoriser un nouveau renvoi immédiat si le compte est éligible; le
+ *    backend applique un rate limit par contact.
  *
  * @param options - `{ onSuccess?, onError? }`. Optionnel.
  * @returns `useMutation<PasswordResetRequestResponse, Error, PasswordResetRequest>`.
@@ -518,8 +519,8 @@ export function usePasswordResetConfirm(options: UsePasswordResetConfirmOptions 
  * **Différence avec `usePasswordResetVerifyCode`** :
  *   - `usePasswordResetVerifyCode` → valide un CODE, retourne un
  *     `resetToken`, redirect `/password/new`.
- *   - `usePasswordResetResend` → redemande un CODE, reste sur la page,
- *     met à jour le cooldown UI.
+ *   - `usePasswordResetResend` → demande un nouveau CODE, reste sur la
+ *     page et met à jour l'échéance du challenge.
  *
  * L'endpoint est implémenté par le backend.
  *
@@ -530,11 +531,10 @@ export function usePasswordResetConfirm(options: UsePasswordResetConfirmOptions 
  *    systématiquement. Le client ne peut PAS distinguer « compte
  *    existe + code envoyé » de « compte inconnu, rien envoyé ».
  *
- * ⚠️ **Cooldown 60 s silencieux** — le backend n'envoie pas de nouvel
- *    OTP avant la fin du délai et garde la réponse uniforme. Le hook
- *    NE gère PAS le timer (c'est le rôle du form via
- *    `useCountdown({ targetIso: resendAvailableAt })`). Le hook met
- *    juste à jour `resendAvailableAt` côté caller.
+ * ⚠️ **Renvoi immédiat avec rate limit** — un nouvel OTP de reset est
+ *    mis en file pour chaque demande éligible. Le backend limite les
+ *    demandes par contact; les anciens codes restent valides jusqu'à
+ *    leur expiration. Le hook met à jour les échéances côté caller.
  *
  * ⚠️ **`expiresAt` optionnel** — si le backend crée un NOUVEAU
  *    challenge avec une nouvelle TTL, il peut renvoyer `expiresAt`.

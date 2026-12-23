@@ -73,6 +73,7 @@ export class InboundEventsService {
     connectionId: string,
     query: ListConnectionInboundEventsQuery,
   ): Promise<ListInboundEventsResponse> {
+    await this.assertConnectionExists(ctx, connectionId);
     return toResponsePage(
       await this.repository.listForConnection(ctx, connectionId, query),
     );
@@ -99,6 +100,22 @@ export class InboundEventsService {
     );
     if (!record) throw new NotFoundException('Événement entrant introuvable.');
     return record;
+  }
+
+  /**
+   * Vérifie le parent avant de présenter une liste d’événements imbriquée.
+   *
+   * @param ctx Contexte authentifié transmis au dépôt.
+   * @param connectionId UUID de la connexion parente.
+   * @throws NotFoundException si la connexion est absente.
+   */
+  private async assertConnectionExists(
+    ctx: RequestContext,
+    connectionId: string,
+  ): Promise<void> {
+    if (!(await this.repository.connectionExists(ctx, connectionId))) {
+      throw new NotFoundException('Connexion introuvable.');
+    }
   }
 }
 

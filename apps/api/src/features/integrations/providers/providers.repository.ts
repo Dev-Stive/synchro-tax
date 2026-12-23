@@ -29,49 +29,49 @@ import type {
   UpdateProviderDto,
 } from './providers.dto';
 
-/** Fully mapped SQL projection of one integration-provider record. */
+/** Projection typée des colonnes SQL exposées pour un fournisseur. */
 export interface ProviderRow {
-  /** Primary provider UUID. */
+  /** UUID primaire du fournisseur. */
   id: string;
-  /** Stable provider code. */
+  /** Code stable référencé par les intégrations métier. */
   code: string;
-  /** Human-readable provider name. */
+  /** Nom lisible du fournisseur. */
   name: string;
-  /** Provider integration category. */
+  /** Famille fonctionnelle du fournisseur. */
   kind: IntegrationKind;
-  /** Supported ISO country codes. */
+  /** Codes ISO alpha-2 des pays couverts. */
   countryCodes: string[];
-  /** Evidence-based API availability category. */
+  /** Niveau de disponibilité API établi à partir de preuves. */
   apiAvailability: ApiAvailability;
-  /** Documentation URL. */
+  /** URL de documentation technique, ou null. */
   docsUrl: string | null;
-  /** Provider portal URL. */
+  /** URL du portail fournisseur, ou null. */
   portalUrl: string | null;
-  /** Rationale for the current API-availability assessment. */
+  /** Justification de l’évaluation de disponibilité API. */
   evidenceNote: string;
-  /** URLs supporting the current assessment. */
+  /** URLs qui étayent l’évaluation courante. */
   evidenceUrls: string[];
-  /** Date on which the evidence was last checked. */
+  /** Date de la dernière vérification des preuves. */
   verifiedOn: string;
-  /** Short catalogue description. */
+  /** Résumé court du catalogue, ou null. */
   shortSummary: string | null;
-  /** Long-form catalogue description. */
+  /** Description longue du fournisseur, ou null. */
   description: string | null;
-  /** Provider logo URL. */
+  /** URL du logo, ou null. */
   logoUrl: string | null;
-  /** Provider cover URL. */
+  /** URL de couverture, ou null. */
   coverUrl: string | null;
-  /** Contact email. */
+  /** Adresse de contact, ou null. */
   contactEmail: string | null;
-  /** Contact page URL. */
+  /** Page de contact, ou null. */
   contactUrl: string | null;
-  /** Public catalogue visibility. */
+  /** Visibilité dans le catalogue public. */
   isPublic: boolean;
-  /** Featured catalogue status. */
+  /** État de mise en avant dans le catalogue. */
   isFeatured: boolean;
-  /** Catalogue sort weight. */
+  /** Priorité de tri dans le catalogue. */
   sortOrder: number;
-  /** Creation timestamp used for display and cursor pagination. */
+  /** Horodatage UTC de création, utilisé par la pagination keyset. */
   createdAt: string;
 }
 
@@ -87,8 +87,10 @@ export interface ProviderPage {
 }
 
 /**
- * Explicit projection shared by SELECT and RETURNING statements. Keeping
- * this list local prevents schema growth from leaking into public responses.
+ * Projection commune aux clauses `SELECT` et `RETURNING`.
+ *
+ * L’énumération locale protège la réponse publique des nouvelles colonnes
+ * ajoutées au schéma et normalise les noms SQL vers le contrat camelCase.
  */
 const PROVIDER_COLUMNS = `
   id,
@@ -117,7 +119,7 @@ const PROVIDER_COLUMNS = `
   ) AS "createdAt"
 `;
 
-/** Maps public DTO property names to fixed, trusted database columns. */
+/** Associe chaque propriété modifiable à un identifiant SQL constant. */
 const UPDATE_COLUMNS: Record<keyof UpdateProviderDto, string> = {
   code: 'code',
   name: 'name',
@@ -141,29 +143,30 @@ const UPDATE_COLUMNS: Record<keyof UpdateProviderDto, string> = {
 };
 
 /**
- * Repository for provider reads and writes.
+ * Adaptateur de persistance des fournisseurs de portée plateforme.
  *
- * Providers are platform-scoped, but the normal transaction runner still
- * receives the authenticated request context to preserve audit/session
- * identity and the API's RLS-aware query conventions.
+ * Même si les lignes ne sont pas organisationnelles, chaque opération
+ * conserve le contexte authentifié et passe par le runner RLS normal : cela
+ * respecte la frontière d’accès SQL, les journaux globaux et les conventions
+ * transactionnelles de l’API.
  */
 @Injectable()
 export class ProvidersRepository extends SqlRepository {
   /**
-   * Constructs the repository with the API's shared transaction runner.
+   * Injecte le runner PostgreSQL transactionnel partagé par l’API.
    *
-   * @param runner PostgreSQL transaction runner shared by `DatabaseModule`.
+   * @param runner Runner RLS fourni par `DatabaseModule`.
    */
   constructor(runner: TenantContextRunner) {
     super(runner);
   }
 
   /**
-   * Finds one provider by its UUID.
+   * Recherche un fournisseur à partir de sa clé primaire.
    *
-   * @param ctx Authenticated platform request context.
-   * @param id Provider UUID.
-   * @returns The provider or `null` when it does not exist.
+   * @param ctx Contexte utilisateur utilisé par la transaction RLS.
+   * @param id UUID du fournisseur.
+   * @returns Ligne projetée ou null si l’identifiant n’existe pas.
    */
   async findById(ctx: TenantContext, id: string): Promise<ProviderRow | null> {
     return this.queryOne<ProviderRow>(
@@ -176,14 +179,17 @@ export class ProvidersRepository extends SqlRepository {
   }
 
   /**
-   * Returns a keyset-paginated provider list with optional searchable fields.
+   * Recherche une page de fournisseurs avec filtres et pagination keyset.
    *
-   * Results are ordered by `(created_at DESC, id DESC)`. One extra row is
-   * fetched to determine whether a continuation cursor should be returned.
+   * L’ordre `(created_at DESC, id DESC)` est total et stable. Une ligne
+   * supplémentaire est lue uniquement pour déterminer si un curseur de
+   * continuation doit être renvoyé. Toutes les valeurs provenant des filtres
+   * et du curseur restent des paramètres SQL; seuls les noms de colonnes
+   * issus de constantes sont intégrés à l’instruction.
    *
-   * @param ctx Authenticated platform request context.
-   * @param query Validated pagination and filter parameters.
-   * @returns Page rows and an opaque cursor for the following page.
+   * @param ctx Contexte utilisateur utilisé par la transaction RLS.
+   * @param query Paramètres de liste validés par `ListProvidersQuerySchema`.
+   * @returns Page de lignes et curseur opaque de la page suivante.
    */
   async list(
     ctx: TenantContext,
@@ -247,11 +253,15 @@ export class ProvidersRepository extends SqlRepository {
   }
 
   /**
-   * Inserts a validated provider and returns its explicit public projection.
+   * Insère un fournisseur et retourne les valeurs réellement persistées.
    *
-   * @param ctx Authenticated platform request context.
-   * @param dto Fully validated provider creation payload.
-   * @returns The provider row as stored by PostgreSQL.
+   * Les identifiants et horodatages générés restent gérés par PostgreSQL;
+   * aucune colonne interne ou calculée n’est acceptée depuis le DTO.
+   *
+   * @param ctx Contexte utilisateur utilisé par la transaction RLS.
+   * @param dto Charge utile de création validée et normalisée par Zod.
+   * @returns Projection explicite du fournisseur inséré.
+   * @throws Error si l’insertion ne retourne pas la ligne attendue.
    */
   async create(
     ctx: TenantContext,
@@ -297,12 +307,18 @@ export class ProvidersRepository extends SqlRepository {
   }
 
   /**
-   * Applies only the supplied, whitelisted mutable fields.
+   * Met à jour uniquement les propriétés mutables présentes dans le patch.
    *
-   * @param ctx Authenticated platform request context.
-   * @param id Provider UUID.
-   * @param dto Validated partial update.
-   * @returns Updated provider row, or `null` if it disappeared before update.
+   * La correspondance clé DTO/colonne SQL provient de `UPDATE_COLUMNS`;
+   * aucun identifiant de colonne n’est construit depuis une valeur client.
+   * Les valeurs nulles explicites sont conservées pour effacer une métadonnée
+   * nullable. Un DTO vide est refusé avant la génération du SQL.
+   *
+   * @param ctx Contexte utilisateur utilisé par la transaction RLS.
+   * @param id UUID du fournisseur à modifier.
+   * @param dto Patch partiel validé par le schéma runtime.
+   * @returns Projection mise à jour ou null si la ligne a disparu.
+   * @throws BadRequestException si aucun champ modifiable n’est présent.
    */
   async update(
     ctx: TenantContext,
@@ -349,17 +365,17 @@ export class ProvidersRepository extends SqlRepository {
   }
 
   /**
-   * Attempts a hard delete while preserving all database foreign-key rules.
+   * Supprime un fournisseur sans contourner ses clés étrangères.
    *
-   * The only translated SQL condition is a dependent-row FK violation;
-   * every other database error continues through the standard API error
-   * mapper. No PostgreSQL diagnostic or constraint name reaches the client.
+   * Seule une violation `23503` est traduite ici en conflit métier explicite.
+   * Les autres erreurs poursuivent le chemin central de traitement SQLSTATE.
+   * Aucun message de pilote ni nom de contrainte n’est renvoyé au client.
    *
-   * @param ctx Authenticated platform request context.
-   * @param id Provider UUID.
-   * @returns `true` when the provider was removed; otherwise `false`.
-   * @throws ConflictException when plans, connections, or subscriptions
-   *         still reference the provider.
+   * @param ctx Contexte utilisateur utilisé par la transaction RLS.
+   * @param id UUID du fournisseur à supprimer.
+   * @returns true si une ligne a été supprimée, false si elle était absente.
+   * @throws ConflictException si une ressource dépendante référence encore
+   *         le fournisseur.
    */
   async delete(ctx: TenantContext, id: string): Promise<boolean> {
     try {
@@ -387,14 +403,14 @@ export class ProvidersRepository extends SqlRepository {
 }
 
 /**
- * Vérifie qu’un nom de champ fourni correspond à une colonne SQL explicite.
+ * Vérifie qu’une propriété du DTO peut être utilisée dans une mise à jour.
  *
- * La liste est déterminée par `UPDATE_COLUMNS`, jamais par une valeur
- * utilisateur. Cette garde évite aussi de construire une instruction `SET`
- * vide si le dépôt est appelé sans passer par le schéma Zod.
+ * La liste de vérité est `UPDATE_COLUMNS`, définie dans le code. Cette garde
+ * empêche toute injection d’identifiant SQL et permet au dépôt de rester sûr
+ * même lorsqu’il est appelé sans traverser le schéma Zod du contrôleur.
  *
- * @param key Clé de propriété issue du DTO de mise à jour.
- * @returns `true` uniquement pour une propriété persistable déclarée.
+ * @param key Nom de propriété obtenu lors de l’énumération du patch.
+ * @returns true si cette propriété possède une colonne SQL déclarée.
  */
 function isUpdateProviderField(key: string): key is keyof UpdateProviderDto {
   return Object.hasOwn(UPDATE_COLUMNS, key);

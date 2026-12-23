@@ -15,6 +15,7 @@ class TaxCalculatorContext(StrictModel):
     code: str
     config: dict[str, Any] = Field(default_factory=dict)
     country_code: str | None = Field(default=None, alias="countryCode")
+    standard_rate: Any | None = Field(default=None, alias="standardRate")
     minimum_amount: Any | None = Field(default=None, alias="minimumAmount")
     minimum_rate: Any | None = Field(default=None, alias="minimumRate")
     minimum_base: str | None = Field(default=None, alias="minimumBase")

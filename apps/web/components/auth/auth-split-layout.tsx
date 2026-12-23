@@ -562,7 +562,7 @@ export function AuthSplitLayout({
          * ════════════════════════════════════════════════════════════ */}
         <div
           className={cn(
-            'flex flex-col p-0 px-4 sm:p-2',
+            'flex flex-col p-2 px-4',
             'min-h-0',
             // Col-span et order uniquement utiles en mode 3 colonnes
             hasCarousel && 'lg:col-span-1',
@@ -573,7 +573,7 @@ export function AuthSplitLayout({
           {(showVisibleLogo || showLocale || showTheme) && (
             <div className="flex items-center justify-between gap-2">
               {showVisibleLogo ? (
-                <SiteLogo variant="default" size="lg" href="/" unoptimized className="shrink-0" />
+                <SiteLogo variant="default" size="md" href="/" unoptimized className="shrink-0" />
               ) : (
                 <span aria-hidden />
               )}

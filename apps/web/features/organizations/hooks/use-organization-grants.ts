@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @module organizations/hooks/use-grants
+ * @module organizations/hooks/use-organization-grants
  * @description Hooks TanStack Query des grants d'accès organisationnels.
  *
  * Couvre la liste, le détail, la création et la révocation des grants.
@@ -26,10 +26,7 @@ import type {
 
 import * as organizationsApi from '@/features/organizations/api';
 import { organizationsKeys } from '@/lib/state/query-keys';
-import type {
-  OrganizationMutationCallbacks,
-  OrganizationQueryOptions,
-} from './use-organizations.js';
+import type { OrganizationMutationCallbacks, OrganizationQueryOptions } from './use-organizations';
 
 /** Liste les grants d'accès de l'organisation. */
 export function useOrganizationGrants(

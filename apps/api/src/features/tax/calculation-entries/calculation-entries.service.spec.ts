@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import type { TaxCalculationEntriesRepository } from './calculation-entries.repository';
-import type { TaxCalculationsRepository } from '../calculations/tax-calculations.repository';
+import type { TaxCalculationsRepository } from '../calculations/calculations.repository';
 import { TaxCalculationEntriesService } from './tax-calculation-entries.service';
 
 const ORGANIZATION_ID = '00000000-0000-4000-8000-000000000001';

@@ -1,3 +1,6 @@
+import { DemoDocumentsPage } from '@/components/documents/demo-documents';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
+
 type SearchParams = {
   q?: string | string[];
   kind?: string | string[];
@@ -12,6 +15,10 @@ export default async function DocumentsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const [{ organizationId }, query] = await Promise.all([params, searchParams]);
+
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
+    return <DemoDocumentsPage organizationId={organizationId} query={query} />;
+  }
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6">

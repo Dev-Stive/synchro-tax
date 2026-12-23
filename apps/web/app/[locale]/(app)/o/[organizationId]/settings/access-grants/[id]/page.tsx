@@ -9,7 +9,7 @@ import { DateDisplay } from '@/components/common/date-display';
 import { ErrorState } from '@/components/common/error-state';
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { StatusBadge } from '@/components/common/status-badge';
 import { useOrganizationGrant, useRevokeOrganizationGrant } from '@/features/organizations/hooks';
 import { Link } from '@/i18n/navigation';
@@ -24,6 +24,7 @@ export default function OrganizationAccessGrantDetailPage({
   const { organizationId, id } = React.use(params);
   const locale = useLocale() as Locale;
   const t = useTranslations('admin.organizationAudits.grants');
+  const formT = useTranslations('admin.organizationAudits.grants.form');
   const detailsT = useTranslations('admin.organizationAudits.resourceDetails');
   const query = useOrganizationGrant(organizationId, id);
   const revoke = useRevokeOrganizationGrant();
@@ -32,7 +33,7 @@ export default function OrganizationAccessGrantDetailPage({
   if (query.isPending) {
     return (
       <PageContainer as="main" size="default">
-        <RouteLoadingState variant="centered" label={detailsT('loading')} />
+        <LoadingState variant="centered" label={detailsT('loading')} />
       </PageContainer>
     );
   }
@@ -100,7 +101,7 @@ export default function OrganizationAccessGrantDetailPage({
             </Link>
             {grant.status === 'active' && (
               <Button type="button" variant="destructive" onClick={() => setConfirmOpen(true)}>
-                {t('form.revoke')}
+                {formT('revoke')}
               </Button>
             )}
           </div>
@@ -136,10 +137,10 @@ export default function OrganizationAccessGrantDetailPage({
           )
         }
         isPending={revoke.isPending}
-        title={t('form.revokeTitle')}
-        description={t('form.revokeDescription')}
-        confirmLabel={t('form.revoke')}
-        cancelLabel={t('form.cancel')}
+        title={formT('revokeTitle')}
+        description={formT('revokeDescription')}
+        confirmLabel={formT('revoke')}
+        cancelLabel={formT('cancel')}
         variant="destructive"
       >
         {revoke.isError && <ErrorState error={revoke.error} retryable={false} variant="compact" />}

@@ -17,8 +17,8 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import type {
-  PlatformRulesControllerCreateBody,
-  PlatformRulesControllerUpdateBody,
+  RulesControllerCreateBody,
+  RulesControllerUpdateBody,
   RuleResponse,
   RuleSetResponse,
   TaxObligationTypeResponse,
@@ -60,6 +60,7 @@ import { getTaxRuleDueDateDay } from './presentation';
 import { TaxRuleApplicabilityBadges } from './rule-badges';
 import { TaxRuleSetReference } from './rule-set-reference';
 import { TaxJsonValuePreview } from '../tax-json-value-preview';
+import { TaxCalculatorForm } from '../calculators/form';
 
 type ValidationKey =
   | 'form.validation.authorityRequired'
@@ -68,6 +69,62 @@ type ValidationKey =
   | 'form.validation.dueDateDay';
 
 const NO_AUTHORITY = 'none';
+const CALCULATOR_CODES = [
+  'progressive_standard',
+  'progressive_with_fixed',
+  'social_contribution',
+  'corporate_tax',
+  'vat_standard',
+  'percentage_with_regime',
+  'simple_percentage',
+] as const;
+const calculatorNumberSchema = z.union([
+  z.number().finite(),
+  z.string().regex(/^-?\d+(?:\.\d+)?$/),
+]);
+const calculatorInputSchema = z
+  .object({
+    code: z.enum(CALCULATOR_CODES),
+    standardRate: calculatorNumberSchema.nullable().optional(),
+    minimumAmount: calculatorNumberSchema.nullable().optional(),
+    minimumRate: calculatorNumberSchema.nullable().optional(),
+    minimumBase: z
+      .enum(['turnover', 'monthly_turnover', 'annual_turnover', 'taxable_profit'])
+      .nullable()
+      .optional(),
+    atRate: calculatorNumberSchema.nullable().optional(),
+    reducedRate: calculatorNumberSchema.nullable().optional(),
+    reducedRateCondition: z.record(z.string(), z.unknown()).nullable().optional(),
+    exemptionRules: z.record(z.string(), z.unknown()).nullable().optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    const hasStandardRate = value.standardRate != null;
+    const requiresStandardRate = ['corporate_tax', 'percentage_with_regime'].includes(value.code);
+    if (requiresStandardRate !== hasStandardRate) {
+      context.addIssue({
+        code: 'custom',
+        path: ['standardRate'],
+        message: requiresStandardRate
+          ? 'A standard rate is required for this calculator.'
+          : 'A standard rate is not supported by this calculator.',
+      });
+    }
+    if ((value.minimumRate == null) !== (value.minimumBase == null)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['minimumBase'],
+        message: 'minimumRate and minimumBase must be provided together.',
+      });
+    }
+    if ((value.reducedRate == null) !== (value.reducedRateCondition == null)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['reducedRateCondition'],
+        message: 'reducedRate and reducedRateCondition must be provided together.',
+      });
+    }
+  });
 
 /** Construit les validateurs du formulaire avec des messages localisés. */
 function createSchema(t: (key: ValidationKey) => string, requireAuthority: boolean) {
@@ -121,6 +178,34 @@ function getInitialJsonObject(value: unknown): Record<string, JsonPreviewValue> 
     throw new TypeError('Tax rule expression must be a JSON object.');
   }
   return parsed;
+}
+
+function getInitialCalculator(
+  calculator: RuleResponse['calculator'] | undefined,
+): Record<string, JsonPreviewValue> {
+  if (!calculator) return {};
+  const {
+    code,
+    standardRate,
+    minimumAmount,
+    minimumRate,
+    minimumBase,
+    atRate,
+    reducedRate,
+    reducedRateCondition,
+    exemptionRules,
+  } = calculator;
+  return getInitialJsonObject({
+    code,
+    ...(standardRate !== null ? { standardRate } : {}),
+    ...(minimumAmount !== null ? { minimumAmount } : {}),
+    ...(minimumRate !== null ? { minimumRate } : {}),
+    ...(minimumBase !== null ? { minimumBase } : {}),
+    ...(atRate !== null ? { atRate } : {}),
+    ...(reducedRate !== null ? { reducedRate } : {}),
+    ...(reducedRateCondition !== null ? { reducedRateCondition } : {}),
+    ...(exemptionRules !== null ? { exemptionRules } : {}),
+  });
 }
 
 /** Associe chaque erreur Zod à un champ de formulaire accessible. */
@@ -297,6 +382,9 @@ function TaxRuleFormBody({
   const [formula, setFormula] = useState<Record<string, JsonPreviewValue>>(() =>
     getInitialJsonObject(initial?.formula ?? {}),
   );
+  const [calculator, setCalculator] = useState<Record<string, JsonPreviewValue>>(() =>
+    getInitialCalculator(initial?.calculator),
+  );
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FormFieldName, string>>>({});
   const [formError, setFormError] = useState<Error | null>(null);
   const authorityById = useMemo(() => {
@@ -398,28 +486,41 @@ function TaxRuleFormBody({
       type: 'day_of_next_month',
       day: result.data.dueDateDay,
     };
+    const calculatorResult =
+      Object.keys(calculator).length > 0 ? calculatorInputSchema.safeParse(calculator) : undefined;
+    if (calculatorResult && !calculatorResult.success) {
+      setFormError(new Error(t('form.calculatorInvalid')));
+      return;
+    }
+    const calculatorPayload = calculatorResult?.success
+      ? calculatorResult.data
+      : initial?.calculator
+        ? null
+        : undefined;
     setFieldErrors({});
     setFormError(null);
 
     try {
       if (initial) {
-        const body: PlatformRulesControllerUpdateBody = {
+        const body: RulesControllerUpdateBody = {
           applicability,
           formula,
           dueDateRule,
         };
+        if (calculatorPayload !== undefined) body.calculator = calculatorPayload;
         await update.mutateAsync({
           id: initial.id,
           body,
           idempotencyKey: crypto.randomUUID(),
         });
       } else {
-        const body: PlatformRulesControllerCreateBody = {
+        const body: RulesControllerCreateBody = {
           ruleSetId: result.data.ruleSetId,
           obligationTypeId: result.data.obligationTypeId,
           applicability,
           formula,
           dueDateRule,
+          ...(calculatorPayload !== undefined ? { calculator: calculatorPayload } : {}),
         };
         await create.mutateAsync({ body, idempotencyKey: crypto.randomUUID() });
       }
@@ -815,6 +916,20 @@ function TaxRuleFormBody({
               />
             )}
           </div>
+        </FormField>
+        <FormField
+          id="calculator-code"
+          label={t('form.calculator')}
+          description={t('form.calculatorDescription')}
+          help={
+            <FormHelpDialogText
+              title={t('form.calculator')}
+              description={t('form.help.calculator')}
+            />
+          }
+          variant="underline"
+        >
+          <TaxCalculatorForm value={calculator} onChange={setCalculator} disabled={isPending} />
         </FormField>
         <FormField
           id="dueDateDay"

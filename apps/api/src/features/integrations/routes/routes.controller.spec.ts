@@ -62,7 +62,7 @@ const route: IntegrationRouteResponse = {
 
 /** Prépare les contrôleurs avec un service simulé. */
 function createControllers() {
-  const service = {
+  const mocks = {
     listPlatform: vi.fn(),
     findPlatformById: vi.fn(),
     createPlatform: vi.fn(),
@@ -73,40 +73,43 @@ function createControllers() {
     createOrganization: vi.fn(),
     updateOrganization: vi.fn(),
     deleteOrganization: vi.fn(),
+  };
+  const service = {
+    ...mocks,
   } as unknown as IntegrationRoutesService;
 
   return {
     platform: new PlatformIntegrationRoutesController(service),
     organization: new OrganizationIntegrationRoutesController(service),
-    service,
+    mocks,
   };
 }
 
 describe('PlatformIntegrationRoutesController', () => {
   /** Transmet le contexte et les filtres validés au service plateforme. */
   it('délègue la liste plateforme avec le contexte authentifié', async () => {
-    const { platform, service } = createControllers();
+    const { platform, mocks } = createControllers();
     const query = ListPlatformIntegrationRoutesQuerySchema.parse({
       limit: '25',
       routeScope: 'country',
       countryCode: 'CM',
     });
     const page = { items: [route], nextCursor: null };
-    vi.mocked(service.listPlatform).mockResolvedValue(page);
+    mocks.listPlatform.mockResolvedValue(page);
 
     await expect(platform.list(platformContext, query)).resolves.toBe(page);
-    expect(service.listPlatform).toHaveBeenCalledWith(platformContext, query);
+    expect(mocks.listPlatform).toHaveBeenCalledWith(platformContext, query);
   });
 
   /** Délègue le détail plateforme par UUID sans toucher au tenant. */
   it('délègue la lecture détaillée plateforme', async () => {
-    const { platform, service } = createControllers();
-    vi.mocked(service.findPlatformById).mockResolvedValue(route);
+    const { platform, mocks } = createControllers();
+    mocks.findPlatformById.mockResolvedValue(route);
 
     await expect(platform.findById(platformContext, route.id)).resolves.toBe(
       route,
     );
-    expect(service.findPlatformById).toHaveBeenCalledWith(
+    expect(mocks.findPlatformById).toHaveBeenCalledWith(
       platformContext,
       route.id,
     );
@@ -114,7 +117,7 @@ describe('PlatformIntegrationRoutesController', () => {
 
   /** Envoie au service le corps strictement validé de création plateforme. */
   it('délègue la création plateforme avec ses champs de portée explicites', async () => {
-    const { platform, service } = createControllers();
+    const { platform, mocks } = createControllers();
     const dto = CreatePlatformIntegrationRouteSchema.parse({
       capabilityCode: route.capabilityCode,
       priority: route.priority,
@@ -122,10 +125,10 @@ describe('PlatformIntegrationRoutesController', () => {
       routeScope: 'country',
       countryCode: 'CM',
     });
-    vi.mocked(service.createPlatform).mockResolvedValue(route);
+    mocks.createPlatform.mockResolvedValue(route);
 
     await expect(platform.create(platformContext, dto)).resolves.toBe(route);
-    expect(service.createPlatform).toHaveBeenCalledWith(platformContext, dto);
+    expect(mocks.createPlatform).toHaveBeenCalledWith(platformContext, dto);
   });
 
   /** Vérifie le rôle plateforme et la permission dédiée sur la classe. */
@@ -148,19 +151,19 @@ describe('PlatformIntegrationRoutesController', () => {
 
 describe('OrganizationIntegrationRoutesController', () => {
   /** Délègue la liste organisationnelle sans accepter d’identifiant client. */
-  it('délègue la liste à partir des filtres organisation stricts', async () => {
-    const { organization, service } = createControllers();
+  it('délègue la liste à partir des filtres stricts de l’organisation', async () => {
+    const { organization, mocks } = createControllers();
     const query = ListOrganizationIntegrationRoutesQuerySchema.parse({
       limit: '30',
       capabilityCode: route.capabilityCode,
     });
     const page = { items: [route], nextCursor: null };
-    vi.mocked(service.listOrganization).mockResolvedValue(page);
+    mocks.listOrganization.mockResolvedValue(page);
 
     await expect(organization.list(organizationContext, query)).resolves.toBe(
       page,
     );
-    expect(service.listOrganization).toHaveBeenCalledWith(
+    expect(mocks.listOrganization).toHaveBeenCalledWith(
       organizationContext,
       query,
     );
@@ -168,19 +171,19 @@ describe('OrganizationIntegrationRoutesController', () => {
   });
 
   /** Assigne l’organisation depuis le contexte, jamais depuis le corps. */
-  it('délègue la création tenant avec un DTO sans propriété client', async () => {
-    const { organization, service } = createControllers();
+  it('délègue la création organisationnelle sans propriété fournie par le client', async () => {
+    const { organization, mocks } = createControllers();
     const dto = CreateOrganizationIntegrationRouteSchema.parse({
       capabilityCode: route.capabilityCode,
       priority: route.priority,
       capabilityId: route.capabilityId,
     });
-    vi.mocked(service.createOrganization).mockResolvedValue(route);
+    mocks.createOrganization.mockResolvedValue(route);
 
     await expect(organization.create(organizationContext, dto)).resolves.toBe(
       route,
     );
-    expect(service.createOrganization).toHaveBeenCalledWith(
+    expect(mocks.createOrganization).toHaveBeenCalledWith(
       organizationContext,
       dto,
     );

@@ -199,8 +199,6 @@ export function AppShell({
   className,
 }: AppShellProps) {
   const { session } = useAuth();
-  const notificationsQuery = useNotificationsQuery(session?.user.id ?? null);
-  const notifications = notificationsQuery.data ?? [];
   const pathname = usePathname();
   const commonT = useTranslations('common');
   const mainScrollRef = useRef<HTMLDivElement>(null);
@@ -211,6 +209,12 @@ export function AppShell({
   const isMeRoute = pathname === mePaths.home || pathname.startsWith(`${mePaths.home}/`);
   const isAdminRoute = pathname === adminPaths.home || pathname.startsWith(`${adminPaths.home}/`);
   const isOrganizationRoute = /^\/o\/[^/]+/.test(pathname);
+  const notificationsQuery = useNotificationsQuery(
+    showHeader && (!isAdminRoute || Boolean(session?.platformPermissions.size))
+      ? (session?.user.id ?? null)
+      : null,
+  );
+  const notifications = notificationsQuery.data ?? [];
 
   if (isAdminRoute && !session?.platformPermissions.size) {
     return <>{children}</>;
@@ -221,19 +225,22 @@ export function AppShell({
     .slice(0, 4)
     .map((notification) => {
       const paths = notification.organization_id ? orgPaths(notification.organization_id) : null;
+      const relatedObjectId = notification.related_object_id;
       const href = !paths
         ? mePaths.notifications
-        : notification.related_object_type === 'organization_obligation'
-          ? `${paths.taxObligations}/${notification.related_object_id}`
-          : notification.related_object_type === 'declaration_case'
-            ? `${paths.declarationCases}/${notification.related_object_id}`
-            : notification.related_object_type === 'invoice'
-              ? paths.invoiceDetail(notification.related_object_id ?? '')
-              : notification.related_object_type === 'accounting_entry'
-                ? `${paths.accountingEntries}/${notification.related_object_id}`
-                : notification.related_object_type === 'document'
-                  ? `${paths.documents}/documents/${notification.related_object_id}`
-                  : paths.settings;
+        : !relatedObjectId
+          ? paths.settings
+          : notification.related_object_type === 'organization_obligation'
+            ? `${paths.taxObligations}/${relatedObjectId}`
+            : notification.related_object_type === 'declaration_case'
+              ? `${paths.declarationCases}/${relatedObjectId}`
+              : notification.related_object_type === 'invoice'
+                ? paths.invoiceDetail(relatedObjectId)
+                : notification.related_object_type === 'accounting_entry'
+                  ? `${paths.accountingEntries}/${relatedObjectId}`
+                  : notification.related_object_type === 'document'
+                    ? `${paths.documents}/documents/${relatedObjectId}`
+                    : paths.settings;
       const titles: Record<string, string> = {
         'tax.obligation_due': 'Echeance fiscale proche',
         'declaration.correction_requested': 'Correction demandee',
@@ -250,6 +257,7 @@ export function AppShell({
         'organization.verification_action_required': `${notification.params.name} - ${notification.params.detail}`,
         'documents.scan_completed': `Analyse terminee pour ${notification.params.name}`,
       };
+
       return {
         id: notification.id,
         title: titles[notification.type] ?? 'Nouvelle notification',

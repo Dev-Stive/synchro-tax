@@ -108,31 +108,34 @@ export class ExchangeResponse {
   })
   id!: string;
 
-  /** UUID de la connexion qui a participé à l’échange. */
+  /** UUID de la connexion qui a participé à l’échange, ou null sans connexion. */
   @ApiProperty({
     type: String,
     format: 'uuid',
+    nullable: true,
     description: 'Identifiant de la connexion d’intégration concernée.',
-    example: '1d2b04c7-8fa9-4be3-a2d5-0d8c88ea118a',
+    example: null,
   })
-  connectionId!: string;
+  connectionId!: string | null;
 
-  /** Code public de la connexion, jamais sa référence Vault. */
+  /** Code public de la connexion, ou null pour les événements sans connexion. */
   @ApiProperty({
     type: String,
+    nullable: true,
     description: 'Code stable de la connexion concernée.',
-    example: 'notchpay-production',
+    example: null,
   })
-  connectionCode!: string;
+  connectionCode!: string | null;
 
-  /** Environnement déclaré pour la connexion. */
+  /** Environnement déclaré pour la connexion, ou null sans connexion. */
   @ApiProperty({
     type: String,
     enum: ['sandbox', 'production'],
+    nullable: true,
     description: 'Environnement de la connexion ayant traité l’échange.',
-    example: 'production',
+    example: null,
   })
-  connectionEnvironment!: 'sandbox' | 'production';
+  connectionEnvironment!: 'sandbox' | 'production' | null;
 
   /** UUID du fournisseur parent, ou null si la connexion n’en référence pas. */
   @ApiProperty({

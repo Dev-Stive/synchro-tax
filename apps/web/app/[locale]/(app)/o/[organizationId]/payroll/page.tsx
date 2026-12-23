@@ -1,9 +1,16 @@
+import { DemoPayrollPage } from '@/components/payroll/demo-payroll-page';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
+
 export default async function PayrollPage({
   params,
 }: {
   params: Promise<{ organizationId: string }>;
 }) {
   const { organizationId } = await params;
+
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
+    return <DemoPayrollPage organizationId={organizationId} />;
+  }
 
   return (
     <main className="mx-auto max-w-3xl space-y-3 p-6 md:p-8">

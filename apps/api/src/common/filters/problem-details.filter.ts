@@ -75,6 +75,8 @@ export interface ProblemDetail {
   stack?: string;
   /** ⚠️ Signale que le 401 vient d'un MFA manquant — pas d'identifiants invalides. */
   requiresMfa?: boolean;
+  /** Délai en secondes avant de pouvoir réessayer une requête limitée. */
+  retryAfterSeconds?: number;
   /**
    * Challenge token HMAC signé — présent UNIQUEMENT quand
    * `code === 'auth.mfa_required'`. À transmettre tel quel à
@@ -251,6 +253,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const res = ctx.getResponse<Response>();
     const req = ctx.getRequest<Request>();
+
+    // A disconnected client (for example after its upload timeout) leaves
+    // Multer with `Request aborted`. There is no socket left to answer, and
+    // logging it as an internal 500 obscures real server failures.
+    if (req.aborted || res.destroyed) {
+      return;
+    }
 
     const correlationId = this.resolveCorrelationId(req);
     const instance = req.originalUrl || req.url;
@@ -500,7 +509,6 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         HttpStatus.SERVICE_UNAVAILABLE, // 503, pas 500
         'service-unavailable',
         'Service indisponible',
-        'Le service est momentanément indisponible. Réessayez plus tard.',
       );
       problem.code = 'db.unavailable';
       problem.instance = instance;

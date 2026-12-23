@@ -9,14 +9,15 @@
  *      Ce contexte améliore la navigation, mais ne prouve ni l'existence
  *      d'un compte ni celle d'un challenge.
  *   2. Rend `<VerifyResetCodeForm>` avec contact, countdown
- *      (`challengeExpiresAt`), cooldown resend (`resendAvailableAt`),
+ *      (`challengeExpiresAt`), disponibilité du resend (`resendAvailableAt`),
  *      et `onResend` (toujours passé).
  *   3. Sur submit → `verify.mutate({ email|phone, code })`.
  *   4. Sur succès → clear `password-reset-code`, store
  *      `password-reset-token`, redirect `/password/new`.
  *   5. Sur resend → `resend.mutate({ email|phone })`, met à jour
  *      `resendAvailableAt` en session.
- *   6. Sur erreur → `err.problem.detail` affiché dans le form.
+ *   6. Sur erreur → le détail est affiché; un 429 de rate limit affiche
+ *      un message localisé et désactive le renvoi jusqu'à `retryAfterSeconds`.
  *
  * Si le lien de reset est validé sur un autre appareil, l'écouteur reçoit
  * uniquement un événement booléen et demande un nouveau code pour ce poste.
@@ -50,7 +51,7 @@
  * ⚠️ **Erreurs relayées au form** — le flow ne redirige PAS sur
  *    `auth.challenge_invalid` (retry possible) ni sur
  *    `auth.challenge_attempts_exceeded` (le user doit pouvoir
- *    réessayer ou cliquer sur Renvoyer → cooldown). Seul l'absence
+ *    réessayer ou demander un nouveau code). Seul l'absence
  *    de session et de contact unique déclenche un redirect vers
  *    `/password/forgot`.
  *
@@ -136,6 +137,7 @@ export function VerifyResetCodeFlow({ organization }: VerifyResetCodeFlowProps) 
   const transitionsT = useTranslations('common.authTransitions');
   const commonT = useTranslations('common');
   const t = useTranslations('auth.verifyResetCode');
+  const forgotPasswordT = useTranslations('auth.forgotPassword');
 
   // ── URL params (pré-remplissage redirect, PAS fallback form) ──────
   //
@@ -151,6 +153,7 @@ export function VerifyResetCodeFlow({ organization }: VerifyResetCodeFlowProps) 
   const [isBooting, setIsBooting] = useState(true);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [linkValidated, setLinkValidated] = useState(false);
+  const [resendRateLimitedUntil, setResendRateLimitedUntil] = useState<string>();
 
   // ══════════════════════════════════════════════════════════════════════════
   // SESSION GUARD STRICT
@@ -265,11 +268,11 @@ export function VerifyResetCodeFlow({ organization }: VerifyResetCodeFlowProps) 
   });
 
   // ══════════════════════════════════════════════════════════════════════════
-  // HOOK — usePasswordResetResend (cooldown + renvoi de code)
+  // HOOK — usePasswordResetResend (renvoi de code)
   // ══════════════════════════════════════════════════════════════════════════
   const resend = usePasswordResetResend({
     onSuccess: (data) => {
-      // ── Met à jour le cooldown en session ────────────────────────
+      // ── Met à jour les échéances du nouveau challenge ────────────
       if (challenge) {
         const updated: PasswordResetCodeChallenge = {
           ...challenge,
@@ -280,10 +283,17 @@ export function VerifyResetCodeFlow({ organization }: VerifyResetCodeFlowProps) 
         storeChallengeSession(updated);
       }
       // ── Clear l'erreur précédente (le renvoi a réussi) ───────────
+      setResendRateLimitedUntil(undefined);
       setError(null);
     },
     onError: (raw) => {
       const err = toApiError(raw);
+      if (err.problem.code === ErrorCode.AUTH_PASSWORD_RESET_RATE_LIMITED) {
+        const retryAfterSeconds = Math.max(1, err.problem.retryAfterSeconds ?? 10 * 60);
+        setResendRateLimitedUntil(new Date(Date.now() + retryAfterSeconds * 1000).toISOString());
+        setError(forgotPasswordT('rateLimitedNotice'));
+        return;
+      }
       setError(err);
     },
   });
@@ -313,8 +323,8 @@ export function VerifyResetCodeFlow({ organization }: VerifyResetCodeFlowProps) 
 
   /**
    * Renvoyer — reset erreur, envoie `{ email|phone }` au hook resend.
-   * Sur succès, `resendAvailableAt` est mis à jour en session et
-   * repoussé de 60 s.
+   * Sur succès, `resendAvailableAt` est mis à jour en session. Le reset
+   * autorise un nouveau renvoi immédiat, dans la limite du rate limit.
    */
   const handleResend = useCallback(() => {
     if (!challenge) return;
@@ -384,6 +394,7 @@ export function VerifyResetCodeFlow({ organization }: VerifyResetCodeFlowProps) 
         isResending={resend.isPending}
         challengeExpiresAt={challenge.expiresAt}
         resendAvailableAt={challenge.resendAvailableAt}
+        resendRateLimitedUntil={resendRateLimitedUntil}
         error={error}
         onDismiss={() => setError(null)}
         resendHref={resendHref}

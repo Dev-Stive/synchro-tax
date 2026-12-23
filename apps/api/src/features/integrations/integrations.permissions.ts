@@ -14,6 +14,5 @@ export const INTEGRATIONS_PERMISSIONS = {
   ORGANIZATION_MANAGE: 'integrations.manage',
 } as const;
 
-/** Union des permissions d’intégration déjà déclarées dans le référentiel. */
 export type IntegrationsPermission =
   (typeof INTEGRATIONS_PERMISSIONS)[keyof typeof INTEGRATIONS_PERMISSIONS];

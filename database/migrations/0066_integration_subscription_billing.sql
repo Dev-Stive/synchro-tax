@@ -371,8 +371,8 @@ INSERT INTO integration_providers (
 )
 VALUES (
   'notchpay', 'Notch Pay', 'payment', ARRAY['CM']::char(2)[],
-  'public_documented', 'https://docs.notchpay.co/',
-  'Documentation API publique consultée; contrat marchand et accès de production requis.',
+  'reported_unconfirmed', 'https://docs.notchpay.co/',
+  'Documentation référencée mais contrat API actuel et accès marchand non vérifiés; confirmation explicite requise avant toute activation.',
   ARRAY['https://docs.notchpay.co/'], CURRENT_DATE,
   'Paiement en ligne via Notch Pay',
   'Connecteur de paiement plateforme; reste désactivé jusqu’à confirmation contractuelle et configuration des secrets.',

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @module organizations/hooks/use-fiscal-years
+ * @module organizations/hooks/use-organization-fiscal-years
  * @description Hooks TanStack Query des exercices fiscaux organisationnels.
  *
  * Fournit la liste, le détail, l'ouverture et la clôture des exercices.
@@ -27,10 +27,7 @@ import type {
 
 import * as organizationsApi from '@/features/organizations/api';
 import { organizationsKeys } from '@/lib/state/query-keys';
-import type {
-  OrganizationMutationCallbacks,
-  OrganizationQueryOptions,
-} from './use-organizations.js';
+import type { OrganizationMutationCallbacks, OrganizationQueryOptions } from './use-organizations';
 
 /** Liste les exercices fiscaux de l'organisation. */
 export function useOrganizationFiscalYears(

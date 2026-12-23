@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * Logos distants des fournisseurs OAuth et méthodes MFA.
+ * Logos locaux des fournisseurs OAuth et images des méthodes MFA.
  *
- * Les images sont servies par des chemins CDN explicitement autorisés dans
- * `next.config.ts`. Une icône Lucide reste visible si le chargement échoue.
+ * Les logos OAuth viennent des ressources de marque locales. Les images MFA
+ * restent servies par les CDN autorisés dans `next.config.ts`.
  */
 
 import { useState } from 'react';
@@ -14,7 +14,6 @@ import type { LucideIcon } from 'lucide-react';
 
 import type { MfaFactorResponseDtoKind, OAuthIdentityResponseProvider } from '@workspace/contracts';
 
-const DEVICON_CDN = 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons';
 const FONTAWESOME_CDN =
   'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/svgs/solid';
 
@@ -29,12 +28,9 @@ const OAUTH_PROVIDER_IMAGES: Record<
   OAuthIdentityResponseProvider,
   { src: string; className?: string }
 > = {
-  google: { src: `${DEVICON_CDN}/google/google-original.svg` },
-  facebook: { src: `${DEVICON_CDN}/facebook/facebook-original.svg` },
-  apple: {
-    src: `${DEVICON_CDN}/apple/apple-original.svg`,
-    className: 'dark:invert',
-  },
+  google: { src: '/icons/google.svg' },
+  facebook: { src: '/icons/facebook.png' },
+  apple: { src: '/icons/apple.svg', className: 'dark:invert' },
 };
 
 const MFA_FACTOR_IMAGES: Record<MfaFactorResponseDtoKind, { src: string; fallback: LucideIcon }> = {
@@ -45,11 +41,11 @@ const MFA_FACTOR_IMAGES: Record<MfaFactorResponseDtoKind, { src: string; fallbac
 };
 
 /**
- * Affiche le logo d'un fournisseur OAuth partagé par le formulaire et les
- * pages d'administration.
+ * Affiche le logo local d'un fournisseur OAuth partagé par les formulaires
+ * et les pages d'administration.
  *
  * @param props Fournisseur contractuel et taille d'affichage en pixels.
- * @returns Logo CDN décoratif avec icône accessible en solution de repli.
+ * @returns Logo local décoratif avec icône accessible en solution de repli.
  */
 export function OAuthProviderIcon({
   provider,
@@ -61,7 +57,7 @@ export function OAuthProviderIcon({
   const image = OAUTH_PROVIDER_IMAGES[provider];
 
   return (
-    <RemoteAuthMethodImage
+    <AuthMethodImage
       key={image.src}
       src={image.src}
       fallback={UserRound}
@@ -87,27 +83,27 @@ export function MfaFactorKindIcon({
 }) {
   const image = MFA_FACTOR_IMAGES[kind];
 
-  return (
-    <RemoteAuthMethodImage key={image.src} src={image.src} fallback={image.fallback} size={size} />
-  );
+  return <AuthMethodImage key={image.src} src={image.src} fallback={image.fallback} size={size} />;
 }
 
 /**
- * Rend une image distante avec un pictogramme de repli sous-jacent.
+ * Rend une image avec un pictogramme de repli sous-jacent.
  *
- * @param props URL distante, pictogramme de repli et dimensions du visuel.
+ * @param props Source de l'image, pictogramme de repli et dimensions du visuel.
  * @returns Image optimisée par Next.js ou pictogramme si elle ne se charge pas.
  */
-function RemoteAuthMethodImage({
+function AuthMethodImage({
   src,
   fallback: Fallback,
   size,
   imageClassName,
+  objectFit = 'contain',
 }: {
   src: string;
   fallback: LucideIcon;
   size: number;
   imageClassName?: string;
+  objectFit?: 'contain' | 'cover';
 }) {
   const [hasError, setHasError] = useState(false);
 
@@ -127,7 +123,7 @@ function RemoteAuthMethodImage({
           width={size}
           height={size}
           loading="lazy"
-          className={`size-full object-contain ${imageClassName ?? ''}`}
+          className={`size-full ${objectFit === 'cover' ? 'object-cover' : 'object-contain'} ${imageClassName ?? ''}`}
           onError={() => setHasError(true)}
         />
       )}

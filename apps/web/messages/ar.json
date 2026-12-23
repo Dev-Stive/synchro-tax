@@ -3,8 +3,9 @@
     "add": "إضافة",
     "booleanField": "القيمة",
     "cancel": "إلغاء",
-    "clearFilters": "مسح المرشحات",
+    "clearFilters": "مسح عوامل التصفية",
     "clearSearch": "مسح البحث",
+    "clearFilters": "مسح المرشحات",
     "close": "إغلاق",
     "columns": "الأعمدة",
     "create": "إنشاء",
@@ -50,190 +51,6 @@
     "validationError": "خطأ في التحقق من صحة البيانات",
     "visibleColumns": "الأعمدة الظاهرة",
     "yes": "نعم"
-  },
-  "integrations": {
-    "capabilities": {
-      "singular": "إمكانية",
-      "page": {
-        "eyebrow": "الإدارة · التكاملات",
-        "title": "الإمكانيات المهيأة",
-        "description": "راجع الأوضاع وحدود المرونة وحالة التفعيل للإمكانيات ضمن اتصالات المزوّدين.",
-        "globalBadge": "كتالوج المنصة",
-        "loading": "جارٍ تحميل الإمكانيات…",
-        "loadingDescription": "جارٍ استرداد إعدادات الإمكانيات من كتالوج المنصة.",
-        "enabledCount": "{count, plural, zero {لا توجد مفعّلة} one {إمكانية واحدة مفعّلة} two {إمكانيّتان مفعّلتان} few {# إمكانيات مفعّلة} many {# إمكانية مفعّلة} other {# إمكانية مفعّلة}}"
-      },
-      "actions": {
-        "create": "إضافة إمكانية",
-        "edit": "تعديل",
-        "save": "حفظ التغييرات",
-        "saving": "جارٍ الحفظ…",
-        "delete": "حذف",
-        "cancel": "إلغاء",
-        "retry": "إعادة المحاولة",
-        "refresh": "تحديث",
-        "refreshing": "جارٍ التحديث…",
-        "previous": "السابق",
-        "next": "التالي"
-      },
-      "table": {
-        "title": "الإمكانيات المهيأة",
-        "count": "{count, plural, zero {لا توجد إمكانيات} one {إمكانية واحدة} two {إمكانيّتان} few {# إمكانيات} many {# إمكانية} other {# إمكانية}}",
-        "pagination": "صفحات الإمكانيات",
-        "columns": {
-          "type": "نوع الإمكانية",
-          "provider": "المزوّد",
-          "connection": "الاتصال",
-          "mode": "الوضع",
-          "status": "الحالة",
-          "timeout": "المهلة",
-          "retries": "إعادة المحاولة",
-          "verifiedAt": "آخر تحقق",
-          "actions": "الإجراءات"
-        },
-        "globalProvider": "اتصال عام",
-        "notVerified": "لم يتم التحقق",
-        "emptyTitle": "لا توجد إمكانيات مهيأة",
-        "emptyDescription": "ستظهر هنا الإمكانيات المهيأة لاتصالات المزوّدين.",
-        "searchPlaceholder": "ابحث عن أنواع الإمكانيات…"
-      },
-      "modes": {
-        "live": "مباشر",
-        "sandbox": "اختبار",
-        "assisted": "بمساعدة",
-        "disabled": "معطّل"
-      },
-      "status": {
-        "enabled": "مفعّل",
-        "disabled": "معطّل",
-        "connectionEnabled": "الاتصال مفعّل",
-        "connectionDisabled": "الاتصال معطّل",
-        "accessConfirmed": "تم تأكيد الوصول",
-        "accessUnconfirmed": "لم يتم تأكيد الوصول"
-      },
-      "environments": {
-        "sandbox": "بيئة الاختبار",
-        "production": "بيئة الإنتاج"
-      },
-      "units": {
-        "milliseconds": "{value} مللي ثانية",
-        "seconds": "{value} ثانية"
-      },
-      "fields": {
-        "provider": "المزوّد",
-        "connection": "الاتصال",
-        "type": "نوع الإمكانية",
-        "mode": "وضع التنفيذ",
-        "enabled": "متاح للتوجيه",
-        "timeout": "المهلة (مللي ثانية)",
-        "retries": "الحد الأقصى للمحاولات",
-        "breakerThreshold": "حد قاطع الدائرة",
-        "breakerCooldown": "فترة تهدئة قاطع الدائرة"
-      },
-      "form": {
-        "createDescription": "اختر اتصال المزوّد ونوع الإمكانية، ثم اضبط سلوك التنفيذ.",
-        "editDescription": "الاتصال والنوع ثابتان؛ يمكنك تعديل إعدادات التنفيذ فقط.",
-        "loadingReferences": "جارٍ تحميل المزوّدين والاتصالات والأنواع…",
-        "referencesLoadError": "تعذّر تحميل مراجع الإمكانية.",
-        "loadError": "تعذّر تحميل هذه الإمكانية.",
-        "submitError": "تعذّر حفظ هذه الإمكانية.",
-        "selectProvider": "اختر مزوّداً",
-        "selectConnection": "اختر اتصالاً",
-        "selectType": "اختر نوع الإمكانية",
-        "providerRequired": "اختر مزوّداً.",
-        "connectionRequired": "اختر اتصالاً.",
-        "typeRequired": "اختر نوع الإمكانية.",
-        "invalidMode": "اختر وضع تنفيذ صالحاً.",
-        "invalidTimeout": "يجب أن تتراوح المهلة بين 500 و120000 مللي ثانية.",
-        "invalidRetries": "يجب أن يكون عدد المحاولات عدداً صحيحاً من 0 إلى 10.",
-        "invalidThreshold": "يجب أن يكون الحد عدداً صحيحاً موجباً.",
-        "invalidCooldown": "يجب أن تكون فترة التهدئة عدداً صحيحاً موجباً.",
-        "enabledRequiresMode": "لا يمكن تفعيل إمكانية في الوضع المعطّل.",
-        "enabledDescription": "عند التفعيل، يمكن لمحرك التوجيه اختيار هذه الإمكانية.",
-        "timeoutDescription": "المدة القصوى لطلب واحد إلى المزوّد.",
-        "cooldownDescription": "مدة الانتظار قبل اختبار المزوّد مجدداً.",
-        "sections": {
-          "relationships": "ارتباطات الإمكانية",
-          "relationshipsDescription": "ترتبط الإمكانية باتصال مزوّد ونوع من الكتالوج.",
-          "runtime": "التنفيذ",
-          "runtimeDescription": "اختر الوضع وإمكانية الاستخدام في التوجيه.",
-          "resilience": "حدود المرونة",
-          "resilienceDescription": "اضبط المهلة والمحاولات وسلوك قاطع الدائرة."
-        }
-      },
-      "detail": {
-        "loading": "جارٍ تحميل الإمكانية…",
-        "loadingDescription": "جارٍ جلب إعدادات الإمكانية وارتباطاتها.",
-        "notFound": "الإمكانية غير موجودة",
-        "globalProvider": "لا يوجد مزوّد (اتصال عام)",
-        "notVerified": "لم يُسجّل أي تحقق",
-        "sections": {
-          "relationships": "ارتباطات المزوّد",
-          "configuration": "إعدادات التنفيذ",
-          "relatedResources": "موارد ذات صلة"
-        },
-        "fields": {
-          "connectionStatus": "فحوصات الاتصال",
-          "lastVerified": "آخر تحقق"
-        },
-        "actions": {
-          "health": "حالة الإمكانية",
-          "exchanges": "تبادلات الاتصال"
-        }
-      },
-      "confirm": {
-        "deleteTitle": "هل تريد حذف هذه الإمكانية؟",
-        "deleteDescription": "ستُحذف الإمكانية «{code}» من اتصالها."
-      }
-    },
-    "capabilityTypes": {
-      "singular": "نوع الإمكانية",
-      "page": {
-        "eyebrow": "الإدارة · التكاملات",
-        "title": "أنواع الإمكانات",
-        "description": "كتالوج العمليات التي يمكن لمزوّدي التكامل تقديمها.",
-        "count": "{count} أنواع",
-        "loading": "جارٍ تحميل أنواع الإمكانات…",
-        "loadingDescription": "جارٍ استرجاع كتالوج المنصة."
-      },
-      "list": {
-        "title": "كتالوج الإمكانات",
-        "count": "{count} نتائج"
-      },
-      "actions": {
-        "refresh": "تحديث",
-        "refreshing": "جارٍ التحديث…",
-        "retry": "إعادة المحاولة",
-        "view": "عرض التفاصيل"
-      },
-      "detail": {
-        "loading": "جارٍ تحميل نوع الإمكانية…",
-        "loadingDescription": "جارٍ استرجاع تعريفه.",
-        "notFound": "نوع الإمكانية غير موجود.",
-        "sections": {
-          "definition": "التعريف"
-        },
-        "fields": {
-          "code": "الرمز الثابت",
-          "category": "الفئة",
-          "description": "الوصف"
-        }
-      },
-      "table": {
-        "columns": {
-          "code": "الرمز",
-          "category": "الفئة",
-          "description": "الوصف",
-          "actions": "الإجراءات"
-        },
-        "filters": {
-          "category": "الفئة"
-        },
-        "searchPlaceholder": "البحث بالرمز أو الوصف…",
-        "emptyTitle": "لا توجد أنواع إمكانات",
-        "emptyDescription": "لا توجد عناصر تطابق عوامل التصفية النشطة."
-      }
-    }
   },
   "statuses": {
     "pending_verification": "قيد التحقق",
@@ -2619,6 +2436,8 @@
       "taxObligationTypes": "أنواع الالتزامات الضريبية",
       "taxRuleTestCases": "حالات اختبار القواعد الضريبية",
       "taxCalculators": "آلات الحساب الضريبية",
+      "taxCnpsSectorRiskGroups": "قطاعات CNPS",
+      "taxCnpsSectorRiskGroupsDescription": "إدارة قطاعات ومجموعات المخاطر ومعدلات CNPS في الكاميرون.",
       "integrationProviders": "موفرو التكامل",
       "integrationCapabilityTypes": "أنواع قدرات التكامل",
       "integrationConnections": "اتصالات المنصة",
@@ -3073,7 +2892,95 @@
         "resourceRegimes": "الأنظمة الضريبية",
         "resourceRuleSets": "مجموعات القواعد",
         "resourceObligationTypes": "أنواع الالتزامات",
+        "resourceCnpsSectorRiskGroups": "قطاعات ومجموعات مخاطر CNPS",
         "resourceRuleTestCases": "سيناريوهات التحقق"
+      },
+      "cnpsSectorRiskGroups": {
+        "singular": "قطاع CNPS",
+        "title": "قطاعات ومجموعات مخاطر CNPS",
+        "eyebrow": "الكاميرون · CNPS",
+        "description": "إدارة القطاعات ومجموعات المخاطر المهنية ومعدلات حوادث العمل المستخدمة في حسابات CNPS.",
+        "scope": {
+          "loading": "جارٍ تحميل النطاق الضريبي…",
+          "required": "اختر الكاميرون (CM) كنطاق ضريبي نشط لإدارة قطاعات CNPS."
+        },
+        "list": {
+          "search": "ابحث عن القطاعات…",
+          "emptyTitle": "لم يتم العثور على قطاعات CNPS",
+          "emptyDescription": "أضف قطاعًا لإتاحته لحسابات CNPS في الكاميرون."
+        },
+        "table": {
+          "sectorCode": "رمز القطاع",
+          "sectorLabel": "القطاع",
+          "riskGroup": "مجموعة المخاطر",
+          "atRate": "معدل حوادث العمل",
+          "createdAt": "تاريخ الإضافة",
+          "searchPlaceholder": "ابحث بالقطاع أو الرمز…",
+          "emptyTitle": "لم يتم العثور على قطاعات CNPS",
+          "emptyDescription": "أضف قطاعًا لإتاحته لحسابات CNPS في الكاميرون.",
+          "emptySearchTitle": "لا توجد قطاعات CNPS مطابقة",
+          "emptySearchDescription": "جرّب بحثًا أو مجموعة مخاطر أخرى، أو أعد تعيين عوامل التصفية.",
+          "actions": "الإجراءات"
+        },
+        "riskGroups": {
+          "A": "A · مخاطر منخفضة",
+          "B": "B · مخاطر متوسطة",
+          "C": "C · مخاطر مرتفعة"
+        },
+        "rates": {
+          "rate_0175": "١٫٧٥٪",
+          "rate_025": "٢٫٥٪",
+          "rate_05": "٥٪"
+        },
+        "form": {
+          "createTitle": "إضافة قطاع CNPS",
+          "editTitle": "تعديل قطاع CNPS",
+          "description": "حدد مجموعة المخاطر المهنية ومعدل حوادث العمل للقطاع.",
+          "sectorCode": "رمز القطاع",
+          "codeDescription": "استخدم معرّفًا ثابتًا بأحرف صغيرة، مثل commerce.",
+          "codeImmutable": "لا يمكن تغيير رمز القطاع بعد إنشائه.",
+          "sectorLabel": "اسم القطاع",
+          "riskGroup": "مجموعة المخاطر",
+          "atRate": "معدل حوادث العمل",
+          "loading": "جارٍ تحميل قطاع CNPS…",
+          "validation": {
+            "sectorCode": "استخدم من حرفين إلى 64 حرفًا صغيرًا أو رقمًا أو شرطة سفلية، وابدأ بحرف.",
+            "sectorLabel": "أدخل اسم قطاع لا يتجاوز 160 حرفًا."
+          }
+        },
+        "detail": {
+          "loading": "جارٍ تحميل قطاع CNPS…",
+          "notFound": "قطاع CNPS غير موجود.",
+          "sections": {
+            "sector": "تفاصيل القطاع"
+          }
+        },
+        "pagination": {
+          "limit": "القطاعات في الصفحة",
+          "page": "الصفحة {current}"
+        },
+        "delete": {
+          "title": "هل تريد حذف قطاع CNPS هذا؟",
+          "description": "لن يعود {sector} متاحًا لحسابات CNPS."
+        },
+        "actions": {
+          "create": "إضافة قطاع",
+          "edit": "تعديل",
+          "save": "حفظ التغييرات",
+          "cancel": "إلغاء",
+          "delete": "حذف",
+          "retry": "إعادة المحاولة",
+          "saving": "جارٍ الحفظ…",
+          "view": "عرض التفاصيل"
+        },
+        "feedback": {
+          "created": "تمت إضافة قطاع CNPS.",
+          "updated": "تم تحديث قطاع CNPS.",
+          "deleted": "تم حذف قطاع CNPS."
+        },
+        "errors": {
+          "loadTitle": "تعذّر تحميل قطاعات CNPS."
+        }
       },
       "regimes": {
         "singular": "نظام إداري",
@@ -3797,6 +3704,7 @@
         "pagination": {
           "label": "صفحات الإدارات",
           "limit": "النتائج لكل صفحة",
+          "limit": "النتائج لكل صفحة",
           "previous": "السابق",
           "page": "الصفحة {current} من {total}",
           "next": "التالي"
@@ -3944,6 +3852,14 @@
             "description": "الكتالوج والفئات والاقتراحات."
           },
           "integrations": {
+            "providers": { "singular": "مزود تكامل" },
+            "connections": { "singular": "اتصال تكامل" },
+            "routes": { "singular": "مسار تكامل" },
+            "plans": { "singular": "خطة تكامل" },
+            "subscriptions": { "singular": "اشتراك تكامل" },
+            "health": { "singular": "حالة تكامل" },
+            "exchanges": { "singular": "تبادل تكامل" },
+            "inboundEvents": { "singular": "حدث وارد للتكامل" },
             "title": "التكاملات",
             "description": "مسارات التكامل والاشتراكات."
           },
@@ -6992,5 +6908,189 @@
     "audit": "سجل التدقيق",
     "platformSettings": "إعدادات المنصة",
     "accessDenied": "ليست لديك الأذونات اللازمة للوصول إلى هذه الصفحة."
+  },
+  "integrations": {
+    "capabilityTypes": {
+      "singular": "نوع الإمكانية",
+      "page": {
+        "eyebrow": "الإدارة · التكاملات",
+        "title": "أنواع الإمكانات",
+        "description": "كتالوج العمليات التي يمكن لمزوّدي التكامل تقديمها.",
+        "count": "{count} أنواع",
+        "loading": "جارٍ تحميل أنواع الإمكانات…",
+        "loadingDescription": "جارٍ استرجاع كتالوج المنصة."
+      },
+      "list": { "title": "كتالوج الإمكانات", "count": "{count} نتائج" },
+      "actions": {
+        "refresh": "تحديث",
+        "refreshing": "جارٍ التحديث…",
+        "retry": "إعادة المحاولة",
+        "view": "عرض التفاصيل"
+      },
+      "detail": {
+        "loading": "جارٍ تحميل نوع الإمكانية…",
+        "loadingDescription": "جارٍ استرجاع تعريفه.",
+        "notFound": "نوع الإمكانية غير موجود.",
+        "sections": { "definition": "التعريف" },
+        "fields": { "code": "الرمز الثابت", "category": "الفئة", "description": "الوصف" }
+      },
+      "table": {
+        "columns": {
+          "code": "الرمز",
+          "category": "الفئة",
+          "description": "الوصف",
+          "actions": "الإجراءات"
+        },
+        "filters": { "category": "الفئة" },
+        "searchPlaceholder": "البحث بالرمز أو الوصف…",
+        "emptyTitle": "لا توجد أنواع إمكانات",
+        "emptyDescription": "لا توجد عناصر تطابق عوامل التصفية النشطة."
+      }
+    },
+    "providers": { "singular": "مزود تكامل" },
+    "connections": { "singular": "اتصال تكامل" },
+    "routes": { "singular": "مسار تكامل" },
+    "plans": { "singular": "خطة تكامل" },
+    "subscriptions": { "singular": "اشتراك تكامل" },
+    "health": { "singular": "حالة تكامل" },
+    "exchanges": { "singular": "تبادل تكامل" },
+    "inboundEvents": { "singular": "حدث وارد للتكامل" },
+    "capabilities": {
+      "singular": "إمكانية",
+      "page": {
+        "eyebrow": "الإدارة · التكاملات",
+        "title": "الإمكانيات المهيأة",
+        "description": "راجع الأوضاع وحدود المرونة وحالة التفعيل للإمكانيات ضمن اتصالات المزوّدين.",
+        "globalBadge": "كتالوج المنصة",
+        "loading": "جارٍ تحميل الإمكانيات…",
+        "loadingDescription": "جارٍ استرداد إعدادات الإمكانيات من كتالوج المنصة.",
+        "enabledCount": "{count, plural, zero {لا توجد مفعّلة} one {إمكانية واحدة مفعّلة} two {إمكانيّتان مفعّلتان} few {# إمكانيات مفعّلة} many {# إمكانية مفعّلة} other {# إمكانية مفعّلة}}"
+      },
+      "actions": {
+        "create": "إضافة إمكانية",
+        "edit": "تعديل",
+        "save": "حفظ التغييرات",
+        "saving": "جارٍ الحفظ…",
+        "delete": "حذف",
+        "cancel": "إلغاء",
+        "retry": "إعادة المحاولة",
+        "refresh": "تحديث",
+        "refreshing": "جارٍ التحديث…",
+        "previous": "السابق",
+        "next": "التالي"
+      },
+      "table": {
+        "title": "الإمكانيات المهيأة",
+        "count": "{count, plural, zero {لا توجد إمكانيات} one {إمكانية واحدة} two {إمكانيّتان} few {# إمكانيات} many {# إمكانية} other {# إمكانية}}",
+        "pagination": "صفحات الإمكانيات",
+        "columns": {
+          "type": "نوع الإمكانية",
+          "provider": "المزوّد",
+          "connection": "الاتصال",
+          "mode": "الوضع",
+          "status": "الحالة",
+          "timeout": "المهلة",
+          "retries": "إعادة المحاولة",
+          "verifiedAt": "آخر تحقق",
+          "actions": "الإجراءات"
+        },
+        "globalProvider": "اتصال عام",
+        "notVerified": "لم يتم التحقق",
+        "emptyTitle": "لا توجد إمكانيات مهيأة",
+        "emptyDescription": "ستظهر هنا الإمكانيات المهيأة لاتصالات المزوّدين.",
+        "searchPlaceholder": "ابحث عن أنواع الإمكانيات…"
+      },
+      "modes": {
+        "live": "مباشر",
+        "sandbox": "اختبار",
+        "assisted": "بمساعدة",
+        "disabled": "معطّل"
+      },
+      "status": {
+        "enabled": "مفعّل",
+        "disabled": "معطّل",
+        "connectionEnabled": "الاتصال مفعّل",
+        "connectionDisabled": "الاتصال معطّل",
+        "accessConfirmed": "تم تأكيد الوصول",
+        "accessUnconfirmed": "لم يتم تأكيد الوصول"
+      },
+      "environments": {
+        "sandbox": "بيئة الاختبار",
+        "production": "بيئة الإنتاج"
+      },
+      "units": {
+        "milliseconds": "{value} مللي ثانية",
+        "seconds": "{value} ثانية"
+      },
+      "fields": {
+        "provider": "المزوّد",
+        "connection": "الاتصال",
+        "type": "نوع الإمكانية",
+        "mode": "وضع التنفيذ",
+        "enabled": "متاح للتوجيه",
+        "timeout": "المهلة (مللي ثانية)",
+        "retries": "الحد الأقصى للمحاولات",
+        "breakerThreshold": "حد قاطع الدائرة",
+        "breakerCooldown": "فترة تهدئة قاطع الدائرة"
+      },
+      "form": {
+        "createDescription": "اختر اتصال المزوّد ونوع الإمكانية، ثم اضبط سلوك التنفيذ.",
+        "editDescription": "الاتصال والنوع ثابتان؛ يمكنك تعديل إعدادات التنفيذ فقط.",
+        "loadingReferences": "جارٍ تحميل المزوّدين والاتصالات والأنواع…",
+        "referencesLoadError": "تعذّر تحميل مراجع الإمكانية.",
+        "loadError": "تعذّر تحميل هذه الإمكانية.",
+        "submitError": "تعذّر حفظ هذه الإمكانية.",
+        "selectProvider": "اختر مزوّداً",
+        "selectConnection": "اختر اتصالاً",
+        "selectType": "اختر نوع الإمكانية",
+        "providerRequired": "اختر مزوّداً.",
+        "connectionRequired": "اختر اتصالاً.",
+        "typeRequired": "اختر نوع الإمكانية.",
+        "invalidMode": "اختر وضع تنفيذ صالحاً.",
+        "invalidTimeout": "يجب أن تتراوح المهلة بين 500 و120000 مللي ثانية.",
+        "invalidRetries": "يجب أن يكون عدد المحاولات عدداً صحيحاً من 0 إلى 10.",
+        "invalidThreshold": "يجب أن يكون الحد عدداً صحيحاً موجباً.",
+        "invalidCooldown": "يجب أن تكون فترة التهدئة عدداً صحيحاً موجباً.",
+        "enabledRequiresMode": "لا يمكن تفعيل إمكانية في الوضع المعطّل.",
+        "enabledDescription": "عند التفعيل، يمكن لمحرك التوجيه اختيار هذه الإمكانية.",
+        "timeoutDescription": "المدة القصوى لطلب واحد إلى المزوّد.",
+        "cooldownDescription": "مدة الانتظار قبل اختبار المزوّد مجدداً.",
+        "sections": {
+          "relationships": "ارتباطات الإمكانية",
+          "relationshipsDescription": "ترتبط الإمكانية باتصال مزوّد ونوع من الكتالوج.",
+          "runtime": "التنفيذ",
+          "runtimeDescription": "اختر الوضع وإمكانية الاستخدام في التوجيه.",
+          "resilience": "حدود المرونة",
+          "resilienceDescription": "اضبط المهلة والمحاولات وسلوك قاطع الدائرة."
+        }
+      },
+      "detail": {
+        "loading": "جارٍ تحميل الإمكانية…",
+        "loadingDescription": "جارٍ جلب إعدادات الإمكانية وارتباطاتها.",
+        "notFound": "الإمكانية غير موجودة",
+        "globalProvider": "لا يوجد مزوّد (اتصال عام)",
+        "notVerified": "لم يُسجّل أي تحقق",
+        "sections": {
+          "relationships": "ارتباطات المزوّد",
+          "configuration": "إعدادات التنفيذ",
+          "relatedResources": "موارد ذات صلة"
+        },
+        "fields": {
+          "connectionStatus": "فحوصات الاتصال",
+          "lastVerified": "آخر تحقق",
+          "id": "معرّف الإمكانية",
+          "providerId": "معرّف المزوّد",
+          "connectionId": "معرّف الاتصال"
+        },
+        "actions": {
+          "health": "حالة الإمكانية",
+          "exchanges": "تبادلات الاتصال"
+        }
+      },
+      "confirm": {
+        "deleteTitle": "هل تريد حذف هذه الإمكانية؟",
+        "deleteDescription": "ستُحذف الإمكانية «{code}» من اتصالها."
+      }
+    }
   }
 }

@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
     optimizePackageImports: ['@hugeicons/core-free-icons'],
   },
-  allowedDevOrigins: ['192.168.1.43', '10.162.250.70'],
+  allowedDevOrigins: ['192.168.1.43', '10.162.250.70', '10.219.125.70'],
 
   async rewrites() {
     return [

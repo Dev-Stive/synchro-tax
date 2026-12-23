@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
 import { RunRuleTestCaseUseCase } from '../use-cases/run-rule-test-case.use-case';
 import { PreviewRuleTestCaseUseCase } from '../use-cases/preview-rule-test-case.use-case';
+import { RunRuleTestCasesUseCase } from '../use-cases/run-rule-test-cases.use-case';
 import { PlatformRuleTestCasesController } from './platform.controller';
 import { RuleTestCasesService } from './rule-test-cases.service';
 
@@ -31,11 +32,13 @@ describe('PlatformRuleTestCasesController', () => {
     delete: vi.fn(),
   };
   const runTestCase = { execute: vi.fn() };
+  const runTestCases = { execute: vi.fn() };
   const previewTestCase = { execute: vi.fn() };
   const controller = new PlatformRuleTestCasesController(
     service as unknown as RuleTestCasesService,
     runTestCase as unknown as RunRuleTestCaseUseCase,
     previewTestCase as unknown as PreviewRuleTestCaseUseCase,
+    runTestCases as unknown as RunRuleTestCasesUseCase,
   );
 
   beforeEach(() => vi.resetAllMocks());
@@ -61,6 +64,17 @@ describe('PlatformRuleTestCasesController', () => {
     expect(previewTestCase.execute).toHaveBeenCalledWith(ctx, input);
   });
 
+  it('delegates all rule scenarios to the batch execution use-case', async () => {
+    const input = {
+      ruleId: '00000000-0000-4000-8000-000000000010',
+    };
+    const result = { ruleId: input.ruleId, total: 2, passed: 2, results: [] };
+    runTestCases.execute.mockResolvedValue(result);
+
+    await expect(controller.runAll(ctx, input)).resolves.toBe(result);
+    expect(runTestCases.execute).toHaveBeenCalledWith(ctx, input.ruleId);
+  });
+
   it('passes validated test case filters and operator context to the service', async () => {
     const query = { ruleId: '00000000-0000-4000-8000-000000000010', limit: 10 };
     service.list.mockResolvedValue({ items: [], nextCursor: null });
@@ -76,6 +90,7 @@ describe('PlatformRuleTestCasesController', () => {
       name: 'montant positif',
       inputs: { income: '100.00' },
       expected: { amount: '2.00' },
+      isErrorTest: false,
     };
     service.create.mockResolvedValue({});
 

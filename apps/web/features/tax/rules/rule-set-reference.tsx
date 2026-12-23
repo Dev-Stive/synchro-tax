@@ -165,7 +165,7 @@ export function TaxRuleSetReference({
         </code>
         <Badge
           variant="outline"
-          className={`shrink-0 px-1.5 py-0 text-[10px] ${TAX_RULE_SET_STATUS_CLASSES[ruleSet.status]}`}
+          className={`shrink-0 rounded-sm px-1.5 py-0 text-[10px] ${TAX_RULE_SET_STATUS_CLASSES[ruleSet.status]}`}
         >
           {t(`ruleSetStatuses.${ruleSet.status}`)}
         </Badge>

@@ -2,33 +2,23 @@
  * Rôle : Hook `useMutation` pour **`POST /api/auth/logout`** — orchestre
  * le logout complet côté client :
  *
- *   1. **Appel réseau** — `authApi.logout()` (BFF `/api/auth/logout`
+ *   1. **Navigation vers `/logout`** — l'écran de transition orchestre le
+ *      nettoyage client après son montage, afin d'éviter de montrer les
+ *      loaders de l'espace authentifié pendant le changement de route.
+ *   2. **Appel réseau** — `authApi.logout()` (BFF `/api/auth/logout`
  *      → backend `/v1/auth/logout`, révoque la session serveur +
  *      efface le cookie via `Set-Cookie: maxAge=0`).
+ *   3. **Résultat de la révocation** — transmis en mémoire à usage unique,
+ *      sans état dans l'URL; une visite directe de `/logout` est redirigée.
  *
- *   2. **Cleanup local (onSettled — succès OU erreur)** :
- *      a. `queryClient.clear()` — vide TOUT le cache TanStack Query
- *         (profil, sessions, devices, factures, écritures, etc.).
- *         Sans ça, le prochain utilisateur verrait les données du
- *         précédent (fuite entre comptes).
- *      b. `clearSession()` — reset le contexte `AuthProvider`
- *         (`user: null`, `organizations: []`, `isAuthenticated: false`).
- *      c. `router.replace('/logout')` — démonte le layout `(app)` et
- *         affiche l'écran transitoire du layout `(auth)`.
- *      d. Le résultat est transmis en mémoire à usage unique, sans état
- *         dans l'URL; une visite directe de `/logout` est redirigée.
+ * ⚠️ **Nettoyage après navigation** — `/logout` vide le cache React Query
+ *    et le contexte d'authentification après son montage. Le layout
+ *    authentifié reste ainsi intact pendant la navigation vers cet écran.
  *
- * ⚠️ **`onSettled` (pas `onSuccess`)** — le cache client et l'état React
- *    sont toujours nettoyés. Si le backend ne confirme pas la révocation,
- *    le cookie peut encore être valide : la route `/logout` garde l'écran
- *    visible et propose une nouvelle tentative.
- *
- * ⚠️ **`queryClient.clear()` (pas `invalidateQueries`)** —
- *    `invalidateQueries` marque les queries comme "stale" et les
- *    refetch au prochain render. Mais après logout, on ne VEUT PAS
- *    refetch (401 sur toutes les requêtes protégées → cascade
- *    d'erreurs + flash). `clear()` supprime tout immédiatement
- *    (état vide = pas de fetch inutile).
+ * ⚠️ **`onSettled` (pas `onSuccess`)** — le résultat de la révocation est
+ *    publié en cas de succès comme d'erreur. Si le backend ne confirme pas
+ *    la révocation, `/logout` garde l'écran visible et propose une nouvelle
+ *    tentative.
  *
  * ⚠️ **Pas de `router.refresh()`** — cette méthode relancerait les fetches
  *    du segment courant. Le remplacement par `/logout` démonte le layout
@@ -40,22 +30,9 @@
  *    normal "user clicked logout"). Pour un logout forcé (admin
  *    kick, session compromise), passer `{ reason: 'admin_revoked' }`.
  *
- * ⚠️ **Pas d'invalidation de `authKeys.me()` ici** — `queryClient.clear()`
- *    vide déjà TOUT le cache, y compris `authKeys.me()`. Invalider
- *    en plus serait redondant (et déclencherait un refetch inutile
- *    si une `useQuery({ queryKey: authKeys.me() })` est montée
- *    pendant le logout).
- *
- * ⚠️ **Pas de `setSession(null)` — c'est `clearSession()`** — les
- *    deux méthodes de `AuthProvider` font la même chose
- *    (`setSessionState(null)`), mais `clearSession()` est l'API
- *    sémantique pour le logout. Un futur refactor pourrait ajouter
- *    du logging ou un broadcast dans `clearSession()`.
- *
- * ⚠️ **`AuthProvider` DOIT être monté** — `useAuth().clearSession`
- *    throw si le hook est appelé hors `<AuthProvider>`. Le logout
- *    étant réservé aux pages authentifiées, le provider est toujours
- *    présent. Cas d'erreur = bug de composition, pas un cas runtime.
+ * ⚠️ **`AuthProvider` DOIT être monté** — `useAuth().session` détermine
+ *    la destination de connexion de retour. Le provider est présent dans
+ *    les layouts authentifié et auth.
  *
  * ⚠️ **Type de retour** — l'objet `{ logout, logoutAsync, isPending,
  *    error }` :
@@ -67,11 +44,11 @@
  *        toast (rare — le logout force toujours la sortie).
  *
  * Dépend de :
- *   - `@tanstack/react-query` (`useMutation`, `useQueryClient`)
+ *   - `@tanstack/react-query` (`useMutation`)
  *   - `@/i18n/navigation` (`useRouter`)
  *   - `@workspace/contracts` (`LogoutRequest`, `LogoutResponse`)
  *   - `@/features/auth/api/api` (`authApi.logout`)
- *   - `@/providers/auth-provider` (`useAuth().clearSession`)
+ *   - `@/providers/auth-provider` (`useAuth().session`)
  *
  * Utilisé par :
  *   - `features/auth/flows/logout-flow.tsx` — bouton "Déconnexion"
@@ -85,7 +62,7 @@
 
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useRouter } from '@/i18n/navigation';
 
 import type { LogoutRequest, LogoutResponse } from '@workspace/contracts';
@@ -136,7 +113,7 @@ export interface UseLogoutResult {
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
- * Hook de logout — orchestre l'appel BFF + le cleanup client complet.
+ * Hook de logout — orchestre l'appel BFF et la navigation vers l'écran dédié.
  *
  * @returns `{ logout, logoutAsync, isPending, error }`.
  *
@@ -160,7 +137,7 @@ export interface UseLogoutResult {
  *     try {
  *       await logoutAsync({ reason: 'admin_revoked' });
  *     } catch {
- *       // onSettled a nettoyé le client; la route de reprise reste visible.
+ *       // L'écran /logout conserve l'état et propose une nouvelle tentative.
  *     }
  *   }
  *   ```
@@ -182,9 +159,8 @@ export interface UseLogoutResult {
  *   ```
  */
 export function useLogout(): UseLogoutResult {
-  const queryClient = useQueryClient();
   const router = useRouter();
-  const { clearSession, session } = useAuth();
+  const { session } = useAuth();
 
   const activeOrganization = session?.organizations.find(
     (organization) => organization.id === session.currentOrganizationId,
@@ -208,22 +184,14 @@ export function useLogout(): UseLogoutResult {
     onMutate: (variables) => {
       const target = variables?.returnTo ?? returnTo;
       publishLogoutTransition({ failed: false, pending: true, returnTo: target });
-      queryClient.clear();
-      clearSession();
       router.replace(authPaths.logout);
     },
 
-    // ⚠️ **`onSettled` = runs on success AND error** — le cache et l'état
-    //    client sont nettoyés dans les deux cas. Une erreur
-    //    réseau affiche une route de reprise puisque le cookie peut encore
-    //    être valide côté serveur.
+    // ⚠️ **`onSettled` = runs on success AND error** — une erreur réseau
+    //    affiche une route de reprise puisque le cookie peut encore être
+    //    valide côté serveur. Le nettoyage local est effectué par l'écran
+    //    `/logout` après son montage.
     onSettled: (_data, error) => {
-      // ── 1. Wipe TanStack Query — pas de fuite entre comptes ────────
-      //
-      // ⚠️ **`clear()` (pas `invalidateQueries`)** — on ne veut PAS
-      //    refetch après logout (401 sur toutes les requêtes
-      //    protégées → cascade d'erreurs + flash). `clear()` supprime
-      //    tout immédiatement (état vide = pas de fetch inutile).
       const logoutCouldNotBeConfirmed = Boolean(
         error && !(isApiError(error) && error.status === 401),
       );

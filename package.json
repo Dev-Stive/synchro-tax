@@ -84,6 +84,7 @@
     "contracts:update": "bash scripts/contracts.sh --no-fetch",
     "contracts:all": "bash scripts/contracts.sh",
     "contracts:check": "pnpm exec tsx packages/contracts/scripts/generate.ts --check",
+    "audit:routes": "node scripts/audit-route-connections.mjs",
     "// ═══ QUALITÉ / HOOKS ═══": "",
     "prepare": "husky",
     "precommit": "lint-staged",

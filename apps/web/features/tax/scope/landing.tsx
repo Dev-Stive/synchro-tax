@@ -19,6 +19,7 @@ const TAX_RESOURCES = [
   ['regimes', 'resourceRegimes'],
   ['rule-sets', 'resourceRuleSets'],
   ['obligation-types', 'resourceObligationTypes'],
+  ['cnps-sector-risk-groups', 'resourceCnpsSectorRiskGroups'],
   ['rule-test-cases', 'resourceRuleTestCases'],
 ] as const;
 
@@ -70,7 +71,9 @@ export function TaxScopeLanding(): React.JSX.Element {
         description={t('description')}
       />
       <nav aria-label={t('selector')} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {TAX_RESOURCES.map(([resource, label]) => (
+        {TAX_RESOURCES.filter(
+          ([resource]) => resource !== 'cnps-sector-risk-groups' || countryCode === 'CM',
+        ).map(([resource, label]) => (
           <Link
             key={resource}
             href={getTaxScopedResourcePath(countryCode, resource)}

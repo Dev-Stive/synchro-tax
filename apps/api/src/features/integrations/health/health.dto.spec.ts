@@ -1,5 +1,5 @@
 /**
- * Runtime and OpenAPI contract tests for the health read model.
+ * Tests des contrats Zod et OpenAPI du modèle de lecture de santé.
  */
 import 'reflect-metadata';
 

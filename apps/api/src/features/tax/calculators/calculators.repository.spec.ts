@@ -48,6 +48,7 @@ describe('TaxCalculatorsRepository', () => {
     expect(query.mock.calls[0]?.[1]).toContain(
       'ORDER BY created_at DESC, id DESC',
     );
+    expect(query.mock.calls[0]?.[2]).toEqual([2]);
   });
 
   it('applies filters before the keyset cursor and returns no next cursor at the end', async () => {
@@ -78,6 +79,13 @@ describe('TaxCalculatorsRepository', () => {
 
     expect(query.mock.calls[0]?.[1]).toContain('WHERE c.kind = $1');
     expect(query.mock.calls[0]?.[1]).toContain('(created_at, id) < ($2, $3)');
+    expect(query.mock.calls[0]?.[1]).toContain('LIMIT $4');
+    expect(query.mock.calls[0]?.[2]).toEqual([
+      'percentage',
+      row.cursorTimestamp,
+      row.id,
+      2,
+    ]);
     expect(page.nextCursor).toBeNull();
   });
 });

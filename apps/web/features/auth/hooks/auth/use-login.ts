@@ -11,10 +11,11 @@
  *           dans la réponse HTTP — invisible au JS).
  *        b. `setQueryData(authKeys.me(), data.user)` — cache profil
  *           chaud (aucun refetch).
- *        c. Navigation vers `/dashboard`; le layout authentifié charge la
- *           session et le route gate choisit ensuite l'espace plateforme,
- *           fiscal ou organisationnel approprié.
- *        d. La timeline de succès reste visible 1,2 s avant cette navigation.
+ *        c. Résolution de la destination authentifiée via le BFF, puis
+ *           navigation directe vers cette destination (ou vers l'offre MFA
+ *           facultative si elle est activée).
+ *        d. La timeline de succès reste visible pendant la résolution et
+ *           jusqu'au démarrage de la navigation.
  *
  *   2. **Compte sans accès au portail org-scoped** (`needsOnboarding`) :
  *        - le login a posé la session contextualisée par l'organisation ;
@@ -55,8 +56,8 @@
  *
  * ⚠️ **Navigation sans hydratation client bloquante** — le profil est
  *    déjà dans la réponse login. Le layout authentifié charge la session
- *    faisant autorité, et le dashboard initialise sa query depuis cette
- *    session. `router.push()` déclenche ce rendu serveur ; un
+ *    faisant autorité, et la route cible initialise ses données depuis
+ *    cette session. `router.push()` déclenche ce rendu serveur ; un
  *    `router.refresh()` juste après redemanderait les mêmes données.
  *
  * ⚠️ **Agrégation `permissions` = UNION sur toutes les orgs** —
@@ -147,6 +148,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 
 import type {
@@ -156,6 +158,7 @@ import type {
 } from '@workspace/contracts';
 
 import { authApi } from '@/features/auth/api/api';
+import { fetchAuthenticatedHomePath } from '@/features/auth/api/session-home';
 import { mfaFactorsApi } from '@/features/auth/mfa-factors/api';
 import { waitForAuthSuccessRedirect } from '@/lib/auth/auth-success-transition';
 import { ErrorCode, getErrorCode, getErrorMessage, isApiError, toApiError } from '@/lib/api/errors';
@@ -420,7 +423,7 @@ function readPendingFields(problem: unknown): {
  *   ```tsx
  *   login.mutate({ email, password, orgSlug: 'acme-cm' });
  *   // → POST /api/auth/login/acme-cm
- *   // → 200 → redirect /dashboard
+ *   // → 200 → redirect to the authenticated home
  *   // → 401 mfa_required → redirect /mfa?token=...
  *   // → 403 pending_verification → redirect /verify?email=...&org=acme-cm&from=login
  *   ```
@@ -455,6 +458,7 @@ export function useLogin(options: UseLoginOptions = {}) {
   // `push()` déclenche le rendu RSC de destination, qui lit le cookie
   // posé par le BFF et hydrate le provider avec la session serveur.
   const router = useRouter();
+  const locale = useLocale();
 
   // ── QueryClient TanStack (accès au cache) ──────────────────────────
   //
@@ -518,8 +522,8 @@ export function useLogin(options: UseLoginOptions = {}) {
         return;
       }
 
-      // L'offre MFA est optionnelle; le dashboard authentifié est une entrée
-      // commune dont le route gate résout ensuite la destination précise.
+      // L'offre MFA est optionnelle; la destination authentifiée est résolue
+      // avant navigation pour éviter de monter un dashboard intermédiaire.
       const mfaEnrollmentPromise = options.offerMfaEnrollmentAfterLogin
         ? mfaFactorsApi
             .list()
@@ -539,14 +543,25 @@ export function useLogin(options: UseLoginOptions = {}) {
         : Promise.resolve(false);
 
       const canOfferMfaEnrollment = await mfaEnrollmentPromise;
-      const nextRoute = canOfferMfaEnrollment
-        ? '/me/security/mfa?optional=1&returnTo=' + encodeURIComponent(dashboardPaths.home)
-        : dashboardPaths.home;
+      let nextRoute: string;
+      if (canOfferMfaEnrollment) {
+        nextRoute =
+          '/me/security/mfa?optional=1&returnTo=' + encodeURIComponent(dashboardPaths.home);
+      } else {
+        try {
+          nextRoute = (await fetchAuthenticatedHomePath(locale)) ?? dashboardPaths.home;
+        } catch (error) {
+          console.error('Unable to resolve the authenticated home after login.', error);
+          clearPendingLoginMethod();
+          options.onError?.(toApiError(error));
+          return;
+        }
+      }
 
       options.onRedirectDelayStarted?.();
       await waitForAuthSuccessRedirect();
 
-      // La navigation RSC démarre le chargement de session du layout.
+      // La page de préparation reste affichée pendant la résolution de la route.
       router.push(nextRoute);
     },
 

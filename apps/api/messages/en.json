@@ -59,6 +59,12 @@
       "title": "Service temporarily unavailable",
       "detail": "The service is momentarily unavailable (maintenance or overload). Please retry in a moment."
     },
+    "db": {
+      "unavailable": {
+        "title": "Database connection unavailable",
+        "detail": "The API cannot reach Supabase. Your request may not have been saved. Check the internet connection and refresh the page before retrying. Share the error reference with support if the problem continues."
+      }
+    },
     "unknown-error": {
       "title": "Unexpected error",
       "detail": "An unidentified error occurred. The incident has been logged. Retry, and if the problem persists, contact support with the time of the error."
@@ -393,12 +399,13 @@
           "disclaimerBody": "You can ignore this email. Never share this code. GUC will never ask you for your code by phone or email."
         },
         "password-reset-code": {
-          "subject": "Reset your password · GUC",
-          "preheader": "Your GUC reset code: {code} — expires in {minutes} minutes",
+          "subject": "Your GUC security code: {code}",
+          "preheader": "Your verification code is {code}. It expires in {minutes} minutes.",
+          "plainText": "Your GUC verification code is:\n{code}\n\nEnter this code to reset your password. It expires in {minutes} minutes.\n\nIf you did not request a password reset, you can ignore this email. Your password has not been changed.",
           "title": "Reset your password",
           "greeting": "Hello {firstName},",
           "bodyLine1": "You requested a password reset for your GUC account. Enter the code below to continue.",
-          "codeLabel": "Your reset code",
+          "codeLabel": "Your verification code",
           "expiresLabel": "Expires in {minutes} minutes",
           "maxAttemptsLabel": "{count} attempts maximum",
           "orLabel": "or",

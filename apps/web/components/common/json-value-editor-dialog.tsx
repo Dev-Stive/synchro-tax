@@ -110,7 +110,7 @@ export function JsonValueEditorDialog({
       )}
       <DialogContent
         overlayClassName="hidden"
-        className="z-101 grid max-h-[min(90dvh,52rem)] w-[calc(100%-1rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className="z-[101] grid max-h-[min(90dvh,52rem)] w-[calc(100%-1rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         <DialogHeader className="border-border/60 border-b px-5 py-4 pr-12">
           <DialogTitle className="text-lg font-semibold">{t('dialogTitle', { label })}</DialogTitle>
@@ -156,7 +156,7 @@ function JsonValueEditorBackdrop({ onDismiss }: { onDismiss: () => void }) {
     <div
       data-slot="json-value-editor-backdrop"
       aria-hidden="true"
-      className="z-100 fixed inset-0 bg-black/35 backdrop-blur-md"
+      className="fixed inset-0 z-[100] bg-black/35 backdrop-blur-md"
       onPointerDown={handlePointerDown}
     />
   );

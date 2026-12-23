@@ -52,7 +52,11 @@ export function useSetTaxScope(): UseMutationResult<
     mutationFn: (body) => taxScopeApi.set(body),
     onSuccess: async (scope) => {
       queryClient.setQueryData(meKeys.taxScope(), scope);
-      await queryClient.invalidateQueries({ queryKey: taxKeys.all });
+      try {
+        await queryClient.invalidateQueries({ queryKey: taxKeys.all });
+      } catch (error) {
+        console.error('Tax scope was saved, but related tax data could not be refreshed.', error);
+      }
     },
   });
 }

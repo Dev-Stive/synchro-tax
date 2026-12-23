@@ -33,7 +33,7 @@ describe('RulesRepository', () => {
       exemptionRules: null,
     };
 
-    const context = await repository.getTaxEngineCalculatorContext(
+    const engineContext = await repository.getTaxEngineCalculatorContext(
       context,
       {
         id: 'rule-id',
@@ -50,8 +50,54 @@ describe('RulesRepository', () => {
       'CM',
     );
 
-    expect(context?.standardRate).toBe('0.33');
+    expect(engineContext?.standardRate).toBe('0.33');
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it('loads Cameroon CNPS sector risk groups into the tax-engine context', async () => {
+    const { repository, query } = createHarness();
+    query.mockResolvedValue([
+      { sectorCode: 'agriculture', riskGroup: 'A', atRate: '0.0175' },
+      { sectorCode: 'commerce', riskGroup: 'A', atRate: '0.0175' },
+    ]);
+
+    const engineContext = await repository.getTaxEngineCalculatorContext(
+      context,
+      {
+        id: 'rule-id',
+        ruleSetId: 'rule-set-id',
+        obligationTypeId: 'obligation-type-id',
+        obligationCode: 'social_security',
+        obligationLabel: 'Social security',
+        applicability: {},
+        formula: { type: 'composite_social' },
+        calculator: {
+          code: 'social_contribution',
+          config: {},
+          standardRate: null,
+          minimumAmount: null,
+          minimumRate: null,
+          minimumBase: null,
+          atRate: null,
+          reducedRate: null,
+          reducedRateCondition: null,
+          exemptionRules: null,
+        },
+        dueDateRule: {},
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      },
+      'CM',
+    );
+
+    expect(engineContext?.sectorRiskGroups).toEqual({
+      agriculture: { riskGroup: 'A', atRate: '0.0175' },
+      commerce: { riskGroup: 'A', atRate: '0.0175' },
+    });
+    expect(query).toHaveBeenCalledWith(
+      context,
+      expect.stringContaining('FROM cnps_sector_risk_groups'),
+      ['CM'],
+    );
   });
 
   it('returns all 36 rules over two pages with a precise cursor', async () => {

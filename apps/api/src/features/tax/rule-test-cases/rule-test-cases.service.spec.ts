@@ -33,6 +33,7 @@ const testCase: RuleTestCaseRow = {
   name: 'montant positif',
   inputs: { income: '100.00' },
   expected: { amount: '2.00' },
+  isErrorTest: false,
   createdAt: new Date('2025-01-01T00:00:00.000Z'),
 };
 
@@ -87,6 +88,7 @@ describe('RuleTestCasesService', () => {
         name: testCase.name,
         inputs: testCase.inputs,
         expected: testCase.expected,
+        isErrorTest: false,
       }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(repository.create).not.toHaveBeenCalled();

@@ -23,12 +23,15 @@ import {
 } from '@nestjs/common';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
-import { TaxEngineClient } from '../tax-engine.client';
 import { RuleSetsRepository } from '../rule-sets/rule-sets.repository';
 import { RulesRepository } from '../rules/rules.repository';
-import { RuleTestCasesRepository } from '../rule-test-cases/rule-test-cases.repository';
+import {
+  RuleTestCasesRepository,
+  type RuleTestCaseRow,
+} from '../rule-test-cases/rule-test-cases.repository';
 import type { RunRuleTestCaseResponse } from '../rule-test-cases/rule-test-cases.dto';
 import { getExpectedTaxAmountEntry } from '../rule-test-cases/expected-tax-amount';
+import { TaxEngineClient } from '../tax-engine.client';
 
 /** Orchestrateur d'un seul test de scénario sans mutation de catalogue. */
 @Injectable()
@@ -62,16 +65,56 @@ export class RunRuleTestCaseUseCase {
     testCaseId: string,
   ): Promise<RunRuleTestCaseResponse> {
     const testCase = await this.testCases.findById(ctx, testCaseId);
-    if (!testCase) throw this.notFound('Scénario introuvable.');
+    if (!testCase) throw this.notFound('Scénario de test introuvable.');
 
     const rule = await this.rules.findById(ctx, testCase.ruleId);
-    if (!rule || rule.ruleSetId !== testCase.ruleSetId) {
-      throw this.notFound('Règle du scénario introuvable.');
+    if (!rule) throw this.notFound('Règle fiscale introuvable.');
+
+    const ruleSet = await this.ruleSets.findById(ctx, rule.ruleSetId);
+    if (!ruleSet) throw this.notFound('Jeu de règles introuvable.');
+
+    const calculator = await this.rules.getTaxEngineCalculatorContext(
+      ctx,
+      rule,
+      ruleSet.countryCode,
+    );
+    const result = await this.taxEngine.runTestCases(
+      {
+        ruleVersion: ruleSet.version,
+        formula: rule.formula,
+        ...(calculator ? { calculator } : {}),
+        testCases: [this.toEngineTestCase(testCase)],
+      },
+      ctx.correlationId,
+    );
+
+    if (result.results.length !== 1) {
+      throw new BadGatewayException({
+        type: 'https://guc.cm/errors/tax-engine-result-count-mismatch',
+        title: 'Résultat de test incomplet',
+        detail: 'Le moteur n’a pas retourné le résultat du scénario demandé.',
+        code: 'tax_engine.result_count_mismatch',
+      });
     }
+    const caseResult = result.results[0];
+    return {
+      testCaseId: testCase.id,
+      ruleId: rule.id,
+      ruleSetId: ruleSet.id,
+      ruleVersion: result.ruleVersion,
+      name: caseResult.name,
+      isErrorTest: testCase.isErrorTest,
+      passed: caseResult.passed,
+      expectedAmount: caseResult.expectedAmount ?? null,
+      actualAmount: caseResult.actualAmount ?? null,
+      expectedError: caseResult.expectedError ?? null,
+      actualError: caseResult.actualError ?? null,
+      actualOutputs: caseResult.actualOutputs,
+      explanation: caseResult.explanation,
+    };
+  }
 
-    const ruleSet = await this.ruleSets.findById(ctx, testCase.ruleSetId);
-    if (!ruleSet) throw this.notFound('Jeu de règles du scénario introuvable.');
-
+  private toEngineTestCase(testCase: RuleTestCaseRow) {
     const expectedAmount = testCase.isErrorTest
       ? null
       : getExpectedTaxAmountEntry(testCase.expected);
@@ -80,8 +123,7 @@ export class RunRuleTestCaseUseCase {
         type: 'https://guc.cm/errors/tax-rule-test-case-expected-amount-invalid',
         title: 'Montant attendu invalide',
         status: 422,
-        detail:
-          'Le scénario doit contenir un montant décimal sous tax_amount, total_amount, amount, total_ttc, employee_amount, employer_amount ou acompte.',
+        detail: `Le scénario « ${testCase.name} » doit définir un montant décimal attendu.`,
         code: 'tax_rule_test_cases.expected_amount_invalid',
       });
     }
@@ -94,64 +136,20 @@ export class RunRuleTestCaseUseCase {
         type: 'https://guc.cm/errors/tax-rule-test-case-expected-error-invalid',
         title: 'Code d’erreur attendu invalide',
         status: 422,
-        detail:
-          'Un scénario d’erreur doit définir un code d’erreur attendu valide.',
+        detail: `Le scénario « ${testCase.name} » doit définir un code d’erreur attendu valide.`,
         code: 'tax_rule_test_cases.expected_error_invalid',
       });
     }
-
     const expected = { ...testCase.expected };
     if (expectedAmount) {
       expected.amount = expectedAmount.amount;
       expected._primaryAmountKey = expectedAmount.key;
     }
-    const calculator = await this.rules.getTaxEngineCalculatorContext(
-      ctx,
-      rule,
-      ruleSet.countryCode,
-    );
-
-    const result = await this.taxEngine.runTestCases(
-      {
-        ruleVersion: ruleSet.version,
-        formula: rule.formula,
-        ...(calculator ? { calculator } : {}),
-        testCases: [
-          {
-            name: testCase.name,
-            inputs: testCase.inputs,
-            isErrorTest: testCase.isErrorTest,
-            expected,
-          },
-        ],
-      },
-      ctx.correlationId,
-    );
-    const caseResult = result.results[0];
-    if (!caseResult) {
-      throw new BadGatewayException({
-        type: 'https://guc.cm/errors/tax-engine-result-missing',
-        title: 'Résultat de test manquant',
-        detail:
-          'Le moteur n’a retourné aucun résultat pour le scénario demandé.',
-        code: 'tax_engine.result_missing',
-      });
-    }
-
     return {
-      testCaseId: testCase.id,
-      ruleId: rule.id,
-      ruleSetId: ruleSet.id,
-      ruleVersion: result.ruleVersion,
-      name: caseResult.name,
-      passed: caseResult.passed,
-      expectedAmount: caseResult.expectedAmount ?? null,
-      actualAmount: caseResult.actualAmount ?? null,
-      expectedError: caseResult.expectedError ?? null,
-      actualError: caseResult.actualError ?? null,
+      name: testCase.name,
+      inputs: testCase.inputs,
       isErrorTest: testCase.isErrorTest,
-      actualOutputs: caseResult.actualOutputs,
-      explanation: caseResult.explanation,
+      expected,
     };
   }
 

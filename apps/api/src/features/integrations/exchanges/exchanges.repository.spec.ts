@@ -53,18 +53,70 @@ function createRepository(initialRows: ExchangeRecord[] = []) {
       _ctx: TenantContext,
       operation: (transaction: TenantQuery) => Promise<unknown>,
     ) => operation({ query } as unknown as TenantQuery),
+    runAsSystem: async (
+      operation: (transaction: TenantQuery) => Promise<unknown>,
+    ) => operation({ query } as unknown as TenantQuery),
   } as unknown as TenantContextRunner;
 
   return {
     repository: new ExchangesRepository(runner),
     query,
-    setRows(nextRows: ExchangeRecord[]) {
+    setRows(nextRows: unknown[]) {
       rows = nextRows;
     },
   };
 }
 
 describe('ExchangesRepository', () => {
+  /** Persiste aussi le fallback sans connexion via la ressource append-only. */
+  it('crée un échange normalisé avec son contexte métier et ses métadonnées expurgées', async () => {
+    const harness = createRepository();
+    harness.setRows([{ id: '1843' }]);
+
+    await expect(
+      harness.repository.create({
+        connectionId: null,
+        direction: 'outbound',
+        operation: 'payment.collect',
+        correlationId: 'a43b1d5e-7e56-4ba7-9c2e-79f8bd523456',
+        relatedObject: {
+          type: 'integration_subscription_charge',
+          id: '469e5527-99b3-4fea-88a0-368a83d00d80',
+        },
+        requestMeta: { capability: 'payment.collect', route_step: 2 },
+        responseMeta: { fallback_kind: 'queue' },
+        httpStatus: null,
+        errorCode: null,
+        durationMs: 0,
+        capabilityCode: 'payment.collect',
+        routeStep: 2,
+        attemptNo: 1,
+        fallbackReason: 'all_routes_failed',
+      }),
+    ).resolves.toBe('1843');
+
+    const [sql, params] = harness.query.mock.calls[0];
+    expect(sql).toContain('INSERT INTO integration_exchanges');
+    expect(sql).toContain('RETURNING id::text AS id');
+    expect(params).toEqual([
+      null,
+      'outbound',
+      'payment.collect',
+      exchange.correlationId,
+      'integration_subscription_charge',
+      exchange.relatedObjectId,
+      JSON.stringify({ capability: 'payment.collect', route_step: 2 }),
+      JSON.stringify({ fallback_kind: 'queue' }),
+      null,
+      null,
+      0,
+      'payment.collect',
+      2,
+      1,
+      'all_routes_failed',
+    ]);
+  });
+
   /** Borne la page et lie tous les filtres SQL comme paramètres. */
   it('construit une page keyset avec filtres paramétrés et colonnes explicites', async () => {
     const second = { ...exchange, id: '1841' };
@@ -160,5 +212,17 @@ describe('ExchangesRepository', () => {
     expect(sql).toContain('e.connection_id = $1::uuid');
     expect(sql).toContain('e.id = $2::bigint');
     expect(params).toEqual([exchange.connectionId, exchange.id]);
+  });
+
+  /** Vérifie le parent dans la même politique RLS que le journal. */
+  it('vérifie l’existence de la connexion par une projection explicite', async () => {
+    const harness = createRepository([{ ...exchange }]);
+
+    await harness.repository.connectionExists(context, exchange.connectionId);
+    const [sql, params] = harness.query.mock.calls[0];
+    expect(sql).toBe(
+      'SELECT id FROM integration_connections WHERE id = $1::uuid',
+    );
+    expect(params).toEqual([exchange.connectionId]);
   });
 });

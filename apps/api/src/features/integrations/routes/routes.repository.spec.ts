@@ -5,6 +5,7 @@
  * PostgreSQL réelle.
  */
 import {
+  BadRequestException,
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -76,7 +77,7 @@ function createRepository(initialRows: IntegrationRouteRow[] = []) {
 
 describe('IntegrationRoutesRepository', () => {
   /** Limite toute lecture organisationnelle au tenant choisi côté serveur. */
-  it('lie le tenant actif dans les filtres de lecture organisationnelle', async () => {
+  it('lie l’organisation active dans les filtres de lecture organisationnelle', async () => {
     const harness = createRepository([route]);
     const query = ListOrganizationIntegrationRoutesQuerySchema.parse({
       capabilityCode: route.capabilityCode,
@@ -117,7 +118,7 @@ describe('IntegrationRoutesRepository', () => {
       limit: '1',
     });
 
-    await harness.repository.listPlatform(context, query);
+    const page = await harness.repository.listPlatform(context, query);
     const [sql, params] = harness.query.mock.calls[0];
     expect(sql).toContain("route_scope IN ('platform', 'country')");
     expect(sql).toContain('route_scope = $1');
@@ -127,6 +128,25 @@ describe('IntegrationRoutesRepository', () => {
     expect(sql).toContain('ORDER BY id DESC');
     expect(sql).not.toContain('SELECT *');
     expect(params).toEqual(['country', 'CM', false, route.id, 2]);
+    expect(page.rows).toHaveLength(1);
+    expect(page.nextCursor).toBe(
+      Buffer.from(JSON.stringify({ id: platformRoute.id }), 'utf8').toString(
+        'base64url',
+      ),
+    );
+  });
+
+  /** Rejette un curseur mal formé avant toute exécution SQL. */
+  it('refuse un curseur invalide sans interroger la base', async () => {
+    const harness = createRepository();
+    const query = ListPlatformIntegrationRoutesQuerySchema.parse({
+      cursor: 'curseur-invalide',
+    });
+
+    await expect(
+      harness.repository.listPlatform(context, query),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(harness.query).not.toHaveBeenCalled();
   });
 
   /** Insère les routes organisationnelles avec la propriété serveur, pas le corps client. */
@@ -155,7 +175,7 @@ describe('IntegrationRoutesRepository', () => {
   });
 
   /** Conserve des paramètres séparés pour les valeurs, le tenant et l’identifiant. */
-  it('modifie uniquement la route tenant ciblée avec des valeurs liées', async () => {
+  it('modifie uniquement la route organisationnelle ciblée avec des valeurs liées', async () => {
     const updated = { ...route, priority: 15 };
     const harness = createRepository([updated]);
     const dto = UpdateOrganizationIntegrationRouteSchema.parse({
@@ -206,5 +226,19 @@ describe('IntegrationRoutesRepository', () => {
     await expect(
       invalidReference.repository.createPlatform(context, createDto),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  /** Traduit une clé étrangère bloquante en conflit explicite et sûr. */
+  it('refuse une suppression référencée avec un conflit explicite', async () => {
+    const harness = createRepository();
+    harness.setFailure({ code: '23503', message: 'détail SQL privé' });
+
+    await expect(
+      harness.repository.deletePlatform(context, route.id),
+    ).rejects.toMatchObject({
+      response: {
+        type: 'https://guc.cm/errors/integration-route-in-use',
+      },
+    });
   });
 });

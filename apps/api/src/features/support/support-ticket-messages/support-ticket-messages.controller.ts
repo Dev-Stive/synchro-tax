@@ -42,6 +42,10 @@ import { SupportTicketMessagesService } from './support-ticket-messages.service'
 import { SessionGuard } from '../../../common/guards/session.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { OrganizationGuard } from '../../../common/guards/organization.guard';
+import {
+  CurrentContext,
+  RequestContext,
+} from '../../../common/decorators/current-context.decorator';
 
 /**
  * Contrôleur HTTP de `support_ticket_messages`.
@@ -52,18 +56,4 @@ import { OrganizationGuard } from '../../../common/guards/organization.guard';
 @UseGuards(SessionGuard, OrganizationGuard, PermissionsGuard)
 export class SupportTicketMessagesController {
   constructor(private readonly svc: SupportTicketMessagesService) {}
-
-  /** Liste paginée. */
-  @Get()
-  @ApiOperation({ summary: 'Liste' })
-  async list(@Query('limit') limit?: string) {
-    return this.svc.list({} as never, Number(limit) || 50);
-  }
-
-  /** Détail par ID. */
-  @Get(':id')
-  @ApiOperation({ summary: 'Détail' })
-  async get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.findById({} as never, id);
-  }
 }

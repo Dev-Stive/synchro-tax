@@ -18,6 +18,7 @@ import {
   File02Icon,
   PencilEdit01Icon,
   Settings02Icon,
+  TestTubeIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -36,7 +37,6 @@ import type { CustomRowAction } from '@/components/tables/types';
 import { useTaxRuleSet } from '@/features/tax/hooks';
 
 import { getTaxRuleDueDateDay } from '../presentation';
-import { TaxRuleFormulaSummary } from '../formula-summary';
 import { TaxRuleApplicabilityBadges, TaxRuleScheduleBadge } from '../rule-badges';
 import { TaxRuleSetReference } from '../rule-set-reference';
 import type { TaxRulesTableActions } from './types';
@@ -157,17 +157,6 @@ export function useTaxRuleColumns(
       meta: { skeletonKind: 'badge' },
     },
     {
-      id: 'formula',
-      accessorFn: (record) => JSON.stringify(record.formula),
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('table.formula')} icon={Settings02Icon} />
-      ),
-      cell: ({ row }) => <TaxRuleFormulaSummary formula={row.original.formula} />,
-      enableSorting: false,
-      size: 400,
-      meta: { skeletonKind: 'text' },
-    },
-    {
       accessorKey: 'createdAt',
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('table.createdAt')} icon={Calendar03Icon} />
@@ -225,6 +214,16 @@ function TaxRuleRowActions({
       onClick: () => actions.onView(record.id),
     },
   ];
+  customActions.push({
+    label: t('actions.viewTestCases'),
+    icon: <HugeiconsIcon icon={TestTubeIcon} className="size-4" aria-hidden />,
+    onClick: () => actions.onTestCases(record.id),
+  });
+  customActions.push({
+    label: t('actions.runAllTests'),
+    icon: <HugeiconsIcon icon={TestTubeIcon} className="size-4" aria-hidden />,
+    onClick: () => actions.onRunAll(record),
+  });
   if (canManage) {
     customActions.push({
       label: t('actions.edit'),

@@ -376,7 +376,7 @@ export function OrganizationDashboard({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t('searchPlaceholder')}
-              className="border-border focus-visible:border-primary h-9 min-w-0 rounded-none border-0 border-b bg-transparent pl-9 shadow-none focus-visible:ring-0 sm:h-11"
+              className="pl-9"
               aria-label={t('searchPlaceholder')}
             />
           </div>

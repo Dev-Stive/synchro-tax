@@ -22,7 +22,15 @@ import { SUPPORTED_CURRENCIES } from '@/lib/constants/config';
 import { getLocalizedCountryName } from '@/lib/utils/country';
 
 const KEY_TRANSLATIONS = {
+  step: 'keys.step',
+  operation: 'keys.operation',
+  description: 'keys.description',
+  formula: 'keys.formula',
+  calculation: 'keys.calculation',
+  value: 'keys.value',
   country_code: 'keys.country_code',
+  sector: 'keys.sector',
+  risk_group: 'keys.risk_group',
   transaction_type: 'keys.transaction_type',
   tax_type: 'keys.tax_type',
   regimeCodes: 'keys.regimeCodes',
@@ -38,10 +46,55 @@ const KEY_TRANSLATIONS = {
   rate_percent: 'keys.rate_percent',
   fixed: 'keys.fixed',
   total_rate: 'keys.total_rate',
+  standard_rate: 'keys.standard_rate',
+  standardRate: 'keys.standard_rate',
   employee_rate: 'keys.employee_rate',
   employer_rate: 'keys.employer_rate',
+  pension_employee_rate: 'keys.pension_employee_rate',
+  pension_employer_rate: 'keys.pension_employer_rate',
+  at_rate: 'keys.at_rate',
+  at_rate_used: 'keys.at_rate_used',
+  atRateUsed: 'keys.at_rate_used',
+  'at rate used': 'keys.at_rate_used',
+  atRate: 'keys.at_rate',
+  at_rate_source: 'keys.at_rate_source',
+  at_no_ceiling: 'keys.at_no_ceiling',
+  pf_rates: 'keys.pf_rates',
+  pf_rate_used: 'keys.pf_rate_used',
+  pfRateUsed: 'keys.pf_rate_used',
+  'pf rate used': 'keys.pf_rate_used',
+  general: 'keys.general',
+  agricole: 'keys.agricole',
+  enseignement_prive: 'keys.enseignement_prive',
+  round_input_to: 'keys.round_input_to',
+  rounding_rule: 'keys.rounding_rule',
+  minimum_amount: 'keys.minimum_amount',
+  minimumAmount: 'keys.minimum_amount',
+  minimum_rate: 'keys.minimum_rate',
+  minimumRate: 'keys.minimum_rate',
+  minimum_base: 'keys.minimum_base',
+  minimumBase: 'keys.minimum_base',
+  reduced_rate: 'keys.reduced_rate',
+  reducedRate: 'keys.reduced_rate',
+  reduced_rate_condition: 'keys.reduced_rate_condition',
+  reducedRateCondition: 'keys.reduced_rate_condition',
+  exemption_rules: 'keys.exemption_rules',
+  exemptionRules: 'keys.exemption_rules',
+  annualTurnoverInput: 'keys.annualTurnoverInput',
+  annualTurnoverThreshold: 'keys.annualTurnoverThreshold',
   ceiling_monthly: 'keys.ceiling_monthly',
   ceiling_annual: 'keys.ceiling_annual',
+  capped_salary: 'keys.capped_salary',
+  family_benefit_rate: 'keys.family_benefit_rate',
+  selected_rate: 'keys.selected_rate',
+  configured_minimum_amount: 'keys.configured_minimum_amount',
+  bracket_lower: 'keys.bracket_lower',
+  bracket_upper: 'keys.bracket_upper',
+  bracket_rate: 'keys.bracket_rate',
+  bracket_fixed_amount: 'keys.bracket_fixed_amount',
+  sum_of_bracket_amounts: 'keys.sum_of_bracket_amounts',
+  formula_result: 'keys.formula_result',
+  progressive_scale: 'keys.progressive_scale',
   note: 'keys.note',
   demonstration: 'keys.demonstration',
   month: 'keys.month',
@@ -75,6 +128,33 @@ const ENUM_TRANSLATIONS = {
     percentage: 'values.types.percentage',
     rate: 'values.types.rate',
     rate_on_base: 'values.types.rate_on_base',
+    composite_social: 'values.types.composite_social',
+  },
+  at_rate_source: {
+    sector_lookup: 'values.atRateSources.sectorLookup',
+  },
+  minimum_base: {
+    turnover: 'values.minimumBases.turnover',
+    monthly_turnover: 'keys.monthly_turnover',
+    annual_turnover: 'values.minimumBases.annualTurnover',
+    taxable_profit: 'keys.taxable_profit',
+  },
+  minimumBase: {
+    turnover: 'values.minimumBases.turnover',
+    monthly_turnover: 'keys.monthly_turnover',
+    annual_turnover: 'values.minimumBases.annualTurnover',
+    taxable_profit: 'keys.taxable_profit',
+  },
+  annualTurnoverInput: {
+    annual_turnover: 'values.minimumBases.annualTurnover',
+  },
+  note: {
+    EXONEREE: 'values.notes.exempt',
+    EXPORTATION: 'values.notes.export',
+    NON_ASSUJETTI: 'values.notes.notRegistered',
+  },
+  rounding_rule: {
+    floor_to_thousand: 'values.roundingRules.floorToThousand',
   },
   period: {
     monthly: 'values.periods.monthly',
@@ -113,6 +193,41 @@ const ENUM_TRANSLATIONS = {
   },
 } as const;
 
+const EXPLANATION_OPERATION_TRANSLATIONS = {
+  percentage_with_regime: 'explanation.operations.percentage_with_regime',
+  corporate_tax: 'explanation.operations.corporate_tax',
+  minimum_tax: 'explanation.operations.minimum_tax',
+  tax_due: 'explanation.operations.tax_due',
+  vat_standard: 'explanation.operations.vat_standard',
+  vat_total: 'explanation.operations.vat_total',
+  employee_pension: 'explanation.operations.employee_pension',
+  employer_pension: 'explanation.operations.employer_pension',
+  family_benefits: 'explanation.operations.family_benefits',
+  work_accidents: 'explanation.operations.work_accidents',
+  employee_amount: 'explanation.operations.employee_amount',
+  employer_amount: 'explanation.operations.employer_amount',
+  total_amount: 'explanation.operations.total_amount',
+  percentage: 'explanation.operations.percentage',
+  progressive_bracket: 'explanation.operations.progressive_bracket',
+  progressive: 'explanation.operations.progressive',
+  rate: 'explanation.operations.rate',
+  add: 'explanation.operations.add',
+  subtract: 'explanation.operations.subtract',
+  multiply: 'explanation.operations.multiply',
+  divide: 'explanation.operations.divide',
+  min: 'explanation.operations.min',
+  max: 'explanation.operations.max',
+  round: 'explanation.operations.round',
+  input_rounding: 'explanation.operations.input_rounding',
+  result: 'explanation.operations.result',
+} as const;
+
+function isExplanationOperation(
+  value: string,
+): value is keyof typeof EXPLANATION_OPERATION_TRANSLATIONS {
+  return Object.hasOwn(EXPLANATION_OPERATION_TRANSLATIONS, value);
+}
+
 const CURRENCY_TRANSLATIONS = {
   XAF: 'values.currencies.XAF',
   XOF: 'values.currencies.XOF',
@@ -126,6 +241,23 @@ const PERCENTAGE_KEYS = new Set([
   'total_rate',
   'employee_rate',
   'employer_rate',
+  'pension_employee_rate',
+  'pension_employer_rate',
+  'at_rate',
+  'at_rate_used',
+  'atRateUsed',
+  'at rate used',
+  'atRate',
+  'pf_rate_used',
+  'pfRateUsed',
+  'pf rate used',
+  'minimum_rate',
+  'minimumRate',
+  'reduced_rate',
+  'reducedRate',
+  'general',
+  'agricole',
+  'enseignement_prive',
   'effective_rate',
 ]);
 
@@ -151,6 +283,10 @@ const AMOUNT_KEYS = new Set([
   'employee_amount',
   'employer_amount',
   'acompte',
+  'minimum_amount',
+  'minimumAmount',
+  'annualTurnoverThreshold',
+  'round_input_to',
 ]);
 
 /** Props partagés par les aperçus fiscaux en lecture seule. */
@@ -165,7 +301,7 @@ export interface TaxJsonValuePreviewProps {
   countries?: CountryResponse[];
   /** Classes additionnelles du cadre d’aperçu. */
   className?: string;
-  /** Masque l’action de copie lorsque l’aperçu sert uniquement de résumé. */
+  /** Affiche explicitement l’action de copie, masquée par défaut. */
   showCopyButton?: boolean;
   /** Teinte sémantique des valeurs pour distinguer entrées et résultats. */
   valueTone?: 'actual' | 'expected' | 'formula' | 'input';
@@ -249,6 +385,13 @@ export function TaxJsonValuePreview({
     if (key === null) return null;
 
     if (typeof scalar === 'string') {
+      if (key === 'operation' && isExplanationOperation(scalar)) {
+        return <span className="text-sm">{t(EXPLANATION_OPERATION_TRANSLATIONS[scalar])}</span>;
+      }
+      if (key === 'description') {
+        const localizedDescription = localizeExplanationDescription(scalar, t);
+        if (localizedDescription) return <span className="text-sm">{localizedDescription}</span>;
+      }
       if (key === 'currency') {
         const translationKey = CURRENCY_TRANSLATIONS[scalar as keyof typeof CURRENCY_TRANSLATIONS];
         return (
@@ -318,10 +461,74 @@ export function TaxJsonValuePreview({
       value={value}
       className={className}
       showCopyButton={showCopyButton}
+      showRawKeys={false}
       resolveKeyLabel={resolveKeyLabel}
       renderScalarValue={renderScalarValue}
     />
   );
+}
+
+function localizeExplanationDescription(
+  description: string,
+  t: ReturnType<typeof useTranslations<'admin.tax.rules.json'>>,
+): string | null {
+  const localizeBase = (key: string) => {
+    const translationKey = KEY_TRANSLATIONS[key as keyof typeof KEY_TRANSLATIONS];
+    return translationKey
+      ? t(translationKey)
+      : key.replaceAll('_', ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+  };
+  let match = description.match(/^Apply the contribution rate to input (.+)\.$/);
+  if (match)
+    return t('explanation.descriptions.contributionRate', { base: localizeBase(match[1]!) });
+
+  match = description.match(/^Apply the total contribution rate to input (.+)\.$/);
+  if (match)
+    return t('explanation.descriptions.totalContributionRate', { base: localizeBase(match[1]!) });
+
+  match = description.match(/^Apply bracket (\d+) to input (.+)\.$/);
+  if (match)
+    return t('explanation.descriptions.progressiveBracket', {
+      index: Number(match[1]),
+      base: localizeBase(match[2]!),
+    });
+
+  match = description.match(/^Apply the progressive scale to input (.+)\.$/);
+  if (match) return t('explanation.descriptions.progressive', { base: localizeBase(match[1]!) });
+
+  match = description.match(/^Apply ([\d.]+)% to input (.+)\.$/);
+  if (match)
+    return t('explanation.descriptions.rate', {
+      rate: match[1]!,
+      base: localizeBase(match[2]!),
+    });
+
+  match = description.match(
+    /^Apply (add|subtract|multiply|divide|min|max) to (\d+) operand\(s\)\.$/,
+  );
+  if (match) {
+    const operationLabels = {
+      add: t('explanation.operations.add'),
+      subtract: t('explanation.operations.subtract'),
+      multiply: t('explanation.operations.multiply'),
+      divide: t('explanation.operations.divide'),
+      min: t('explanation.operations.min'),
+      max: t('explanation.operations.max'),
+    };
+    return t('explanation.descriptions.arithmetic', {
+      operation: operationLabels[match[1] as keyof typeof operationLabels],
+      count: Number(match[2]),
+    });
+  }
+
+  match = description.match(/^Round to (\d+) decimal place\(s\), half up\.$/);
+  if (match) return t('explanation.descriptions.round', { places: Number(match[1]) });
+
+  if (description === 'Round the final amount to two decimal places, half up.') {
+    return t('explanation.descriptions.roundFinal');
+  }
+
+  return null;
 }
 
 function renderNumericValue(

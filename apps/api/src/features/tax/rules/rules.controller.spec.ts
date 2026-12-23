@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RequestContext } from '../../../common/decorators/current-context.decorator';
-import { PlatformRulesController } from './platform.controller';
+import { RulesController } from './rules.controller';
 import { RulesService } from './rules.service';
 
 const ctx = {
@@ -20,7 +20,7 @@ const ctx = {
   rateLimitPolicy: null,
 } satisfies RequestContext;
 
-describe('PlatformRulesController', () => {
+describe('RulesController', () => {
   const service = {
     list: vi.fn(),
     findById: vi.fn(),
@@ -28,9 +28,7 @@ describe('PlatformRulesController', () => {
     update: vi.fn(),
     delete: vi.fn(),
   };
-  const controller = new PlatformRulesController(
-    service as unknown as RulesService,
-  );
+  const controller = new RulesController(service as unknown as RulesService);
 
   beforeEach(() => vi.resetAllMocks());
 

@@ -395,34 +395,16 @@ function isHttpsUrl(value: string): boolean {
  */
 @Injectable()
 export class MtnMomoPaymentAdapter implements IntegrationAdapter {
-  /** Code catalogue utilisé pour résoudre les routes MTN MoMo. */
   readonly providerCode = 'mtn_momo_cm';
 
-  /**
-   * Refuse l’encaissement jusqu’à validation de l’API officielle et de l’accès marchand.
-   *
-   * @param input Payload et contexte résolus par `RouteExecutor`.
-   * @returns Rejet explicite sans requête réseau.
-   */
   async collect(input: CollectInput): Promise<IntegrationResult> {
     return unverifiedProviderResult(this.providerCode, input.context);
   }
 
-  /**
-   * Refuse la consultation tant que le protocole de statut n’est pas confirmé.
-   *
-   * @param input Référence et contexte de la transaction.
-   * @returns Rejet explicite sans requête réseau.
-   */
   async status(input: StatusInput): Promise<IntegrationResult> {
     return unverifiedProviderResult(this.providerCode, input.context);
   }
 
-  /**
-   * Aucun webhook MTN n’est accepté avant validation de son protocole de signature.
-   *
-   * @returns Toujours `false` tant que la vérification n’est pas implémentée.
-   */
   verifySignature(): boolean {
     return false;
   }
@@ -437,34 +419,16 @@ export class MtnMomoPaymentAdapter implements IntegrationAdapter {
  */
 @Injectable()
 export class OrangeMoneyPaymentAdapter implements IntegrationAdapter {
-  /** Code catalogue utilisé pour résoudre les routes Orange Money. */
   readonly providerCode = 'orange_money_cm';
 
-  /**
-   * Refuse l’encaissement jusqu’à validation de l’API officielle et de l’accès marchand.
-   *
-   * @param input Payload et contexte résolus par `RouteExecutor`.
-   * @returns Rejet explicite sans requête réseau.
-   */
   async collect(input: CollectInput): Promise<IntegrationResult> {
     return unverifiedProviderResult(this.providerCode, input.context);
   }
 
-  /**
-   * Refuse la consultation tant que le protocole de statut n’est pas confirmé.
-   *
-   * @param input Référence et contexte de la transaction.
-   * @returns Rejet explicite sans requête réseau.
-   */
   async status(input: StatusInput): Promise<IntegrationResult> {
     return unverifiedProviderResult(this.providerCode, input.context);
   }
 
-  /**
-   * Aucun webhook Orange Money n’est accepté avant validation de son protocole.
-   *
-   * @returns Toujours `false` tant que la vérification n’est pas implémentée.
-   */
   verifySignature(): boolean {
     return false;
   }

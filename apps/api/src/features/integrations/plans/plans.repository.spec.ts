@@ -75,6 +75,18 @@ describe('PlansRepository', () => {
     expect(params).toEqual([plan.providerId, plan.id]);
   });
 
+  it('checks included capability references with a prepared array parameter', async () => {
+    const harness = createRepository([{ code: 'payment.collect' } as PlanRow]);
+
+    await expect(
+      harness.repository.capabilityCodesExist(context, ['payment.collect']),
+    ).resolves.toBe(true);
+    const [sql, params] = harness.query.mock.calls[0];
+    expect(sql).toContain('FROM integration_capability_types');
+    expect(sql).toContain('code = ANY($1::text[])');
+    expect(params).toEqual([['payment.collect']]);
+  });
+
   it('filters by provider and uses the created-at/ID keyset with prepared values', async () => {
     const next = { ...plan, id: 'f145b72a-08e1-4de5-964d-313be5b57ac0' };
     const harness = createRepository([plan, next]);

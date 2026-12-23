@@ -29,7 +29,7 @@ import type {
   TaxCalculationEntryResponse,
 } from './calculation-entries.dto';
 import { TaxCalculationEntriesRepository } from './calculation-entries.repository';
-import { TaxCalculationsRepository } from '../calculations/tax-calculations.repository';
+import { TaxCalculationsRepository } from '../calculations/calculations.repository';
 
 /** Service de lecture des preuves attachées à des calculs immuables. */
 @Injectable()

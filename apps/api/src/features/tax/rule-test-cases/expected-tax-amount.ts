@@ -15,6 +15,7 @@ export const EXPECTED_TAX_AMOUNT_KEYS = [
   'employee_amount',
   'employer_amount',
   'acompte',
+  'minimum_amount',
 ] as const;
 
 /** Toutes les sorties calculées qu'un scénario peut vérifier explicitement. */
@@ -22,6 +23,9 @@ export const EXPECTED_TAX_RESULT_KEYS = [
   ...EXPECTED_TAX_AMOUNT_KEYS,
   'rate',
   'effective_rate',
+  'at_rate_used',
+  'pf_rate_used',
+  'note',
 ] as const;
 
 const DECIMAL_AMOUNT = /^-?\d+(?:\.\d+)?$/;

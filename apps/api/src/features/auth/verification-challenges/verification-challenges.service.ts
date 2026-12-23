@@ -28,8 +28,10 @@
  *   - **Le code en clair n'est jamais stocké en base** : le challenge conserve
  *     son HMAC-SHA256 (`code_hash`) et l'outbox conserve uniquement son
  *     chiffrement AES-GCM.
- *   - **Un seul challenge actif par (user, purpose)** — `create()` et
- *     `createForDelivery()` suppriment l'ancien avant d'insérer.
+ *   - **Rotation des challenges** — `create()` et `createForDelivery()`
+ *     remplacent les challenges actifs de même purpose, sauf pour
+ *     `password_reset` avec livraison durable : ces codes coexistent jusqu'à
+ *     leur expiration pour couvrir les retards de livraison.
  *   - **Vérification multi-challenges** : le code est testé contre TOUS
  *     les challenges actifs de l'utilisateur, car plusieurs purposes
  *     peuvent coexister (ex. signup + sensitive_action). Le premier qui
@@ -184,7 +186,8 @@ export class VerificationChallengesService {
 
   /**
    * Creates a verification challenge and its encrypted delivery request
-   * atomically, without returning the plaintext code to the caller.
+   * atomically, without returning the plaintext code to the caller. For
+   * password-reset requests, previous active challenges are kept valid.
    *
    * The challenge, encrypted code, and delivery intent are committed
    * atomically. A worker sends the message outside the originating
@@ -219,7 +222,9 @@ export class VerificationChallengesService {
     );
 
     this.logger.log(
-      `Challenge et demande de livraison créés (user=${input.userId}, purpose=${input.purpose}, channel=${input.channel}, id=${row.id})`,
+      `Challenge créé; livraison mise en file, en attente du worker ` +
+        `(user=${input.userId}, purpose=${input.purpose}, ` +
+        `channel=${input.channel}, challenge=${row.id})`,
     );
 
     return {
@@ -374,10 +379,9 @@ export class VerificationChallengesService {
    *    challenge. Ne consomme PAS le challenge (contrairement à
    *    `verify`).
    *
-   * ⚠️ **Un seul challenge actif par (user, purpose)** — la règle est
-   *    garantie par `create()` qui supprime l'ancien. Si 2 challenges
-   *    existaient par erreur (race, bug), on retourne le premier
-   *    trouvé (le comportement reste correct car `create()` nettoie).
+   * Plusieurs challenges `password_reset` peuvent rester actifs jusqu'à
+   * leur expiration; cette méthode retourne toujours le plus récent. La
+   * vérification de code, elle, cherche parmi tous les challenges actifs.
    *
    * @param ctx     Contexte tenant.
    * @param userId  UUID de l'utilisateur cible.
@@ -493,6 +497,22 @@ export class VerificationChallengesService {
     purpose: ChallengePurpose,
   ): Promise<boolean> {
     return this.repo.markConsumedForPurpose(ctx, userId, challengeId, purpose);
+  }
+
+  /**
+   * Invalidates every remaining active challenge for a user and purpose.
+   *
+   * @param ctx Tenant context for the user.
+   * @param userId Challenge owner.
+   * @param purpose Challenge purpose to consume.
+   * @returns Number of challenges consumed.
+   */
+  async consumeAllActiveByPurpose(
+    ctx: TenantContext,
+    userId: string,
+    purpose: ChallengePurpose,
+  ): Promise<number> {
+    return this.repo.markAllActiveConsumedForPurpose(ctx, userId, purpose);
   }
 
   // ══════════════════════════════════════════════════════════════════════════

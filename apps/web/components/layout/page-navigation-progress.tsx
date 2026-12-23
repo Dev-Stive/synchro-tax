@@ -100,7 +100,7 @@ export function PageNavigationProgress() {
   return (
     <div
       aria-hidden="true"
-      className="z-100 bg-primary/10 pointer-events-none fixed inset-x-0 top-0 h-0.5"
+      className="z-100 bg-primary/10 pointer-events-none fixed inset-x-0 top-0 h-1"
     >
       <div
         className="bg-primary h-full transition-[width] duration-200 ease-out motion-reduce:transition-none"

@@ -17,6 +17,8 @@
  *
  * Migrations d'origine : 0017_treasury_ledger
  */
+import { DemoFinancialAccountsPage } from '@/components/treasury/demo-treasury';
+import { isDemoDataEnabled, DEMO_ORGANIZATION_ID } from '@/lib/demo/demo-mode';
 
 export default async function ListPage({
   params,
@@ -27,6 +29,9 @@ export default async function ListPage({
 }) {
   await searchParams;
   const { organizationId } = await params;
+  if (isDemoDataEnabled() && organizationId === DEMO_ORGANIZATION_ID) {
+    return <DemoFinancialAccountsPage organizationId={organizationId} />;
+  }
 
   return (
     <main className="mx-auto max-w-6xl p-8">

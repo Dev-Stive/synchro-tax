@@ -9,6 +9,8 @@
  *      un panneau de confirmation. Si le contact n'est pas vérifié,
  *      le bouton ouvre `/verify` et conserve l'intention de reset ;
  *      sinon, il ouvre `/password/reset`.
+ *      Un lien d'inscription reste visible sans condition pour ne pas
+ *      révéler si l'adresse saisie correspond à un compte.
  *
  * Le panneau et son message restent génériques : ils ne confirment ni
  * l'existence du compte ni l'acceptation d'un message par le fournisseur.
@@ -90,7 +92,8 @@ import {
 } from '@/lib/auth/challenge';
 import { ErrorCode, toApiError } from '@/lib/api/errors';
 import { FormActions } from '@/components/form/form-actions';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
+import { authPaths } from '@/lib/constants/routes';
 import type { PublicOrganizationLookup } from '@workspace/contracts';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -256,6 +259,7 @@ function ForgotPasswordFlowInner({ organization }: ForgotPasswordFlowProps) {
   );
 
   const [error, setError] = useState<FormAlertValue>(null);
+  const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
   const [lastSubmitted, setLastSubmitted] = useState<PasswordResetRequest | null>(() => {
     if (resumeAfterVerification) {
       if (initialEmail) return { email: initialEmail };
@@ -308,6 +312,13 @@ function ForgotPasswordFlowInner({ organization }: ForgotPasswordFlowProps) {
     },
     onError: (err) => {
       const apiErr = toApiError(err);
+      if (apiErr.problem.code === ErrorCode.AUTH_PASSWORD_RESET_RATE_LIMITED) {
+        const retryAfterSeconds = Math.max(1, apiErr.problem.retryAfterSeconds ?? 10 * 60);
+        setRateLimitedUntil(Date.now() + retryAfterSeconds * 1000);
+        setError(t('rateLimitedNotice'));
+        return;
+      }
+
       setError(
         apiErr.problem.code === ErrorCode.AUTH_PASSWORD_LOGIN_UNAVAILABLE
           ? errorsT('passwordResetUnavailable')
@@ -429,6 +440,17 @@ function ForgotPasswordFlowInner({ organization }: ForgotPasswordFlowProps) {
                 {t('sent.changeContact')}
               </button>
             </p>
+            <p className="text-muted-foreground text-center text-sm">
+              {t('registerPrompt')}{' '}
+              <Link
+                href={
+                  organization ? authPaths.registerByOrg(organization.slug) : authPaths.register
+                }
+                className="text-primary font-medium underline-offset-4 transition-colors hover:underline"
+              >
+                {t('registerLink')}
+              </Link>
+            </p>
           </FormActions>
         </form>
       </div>
@@ -445,6 +467,7 @@ function ForgotPasswordFlowInner({ organization }: ForgotPasswordFlowProps) {
       onSubmit={handleSubmit}
       isPending={request.isPending}
       error={error}
+      rateLimitedUntil={rateLimitedUntil}
       onDismiss={() => setError(null)}
       initialEmail={initialEmail}
       initialPhoneE164={initialPhoneE164}

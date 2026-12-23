@@ -12,7 +12,7 @@ export function TaxAuthorityLogo({ className, ...props }: TaxAuthorityLogoProps)
     <ResolvedLogo
       {...props}
       className={cn(className, 'border-border/60 rounded-sm border bg-white p-1')}
-      fit="contain"
+      fit="cover"
     />
   );
 }

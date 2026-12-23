@@ -5,7 +5,7 @@ import { BookOpen, CircleAlert } from 'lucide-react';
 
 import { PageContainer } from '@/components/layout/page-container';
 import { PageHeader } from '@/components/layout/page-header';
-import { RouteLoadingState } from '@/components/layout/loading-state';
+import { LoadingState } from '@/components/layout/loading-state';
 import { ErrorState } from '@/components/common/error-state';
 import { useAccountingEntriesDashboard } from '@/features/accounting/hooks';
 import { Link } from '@/i18n/navigation';
@@ -28,7 +28,7 @@ export function LedgerOverviewPage({ params }: RouteProps) {
   const today = localDate(new Date());
   const [periodFrom, setPeriodFrom] = React.useState(`${new Date().getFullYear()}-01-01`);
   const [periodTo, setPeriodTo] = React.useState(today);
-  const query = useAccountingEntriesDashboard({ periodFrom, periodTo });
+  const query = useAccountingEntriesDashboard(organizationId, { periodFrom, periodTo });
 
   return (
     <PageContainer as="main" size="wide">
@@ -72,7 +72,7 @@ export function LedgerOverviewPage({ params }: RouteProps) {
       </section>
 
       {query.isPending ? (
-        <RouteLoadingState variant="centered" label="Chargement de la balance…" />
+        <LoadingState variant="centered" label="Chargement de la balance…" />
       ) : null}
       {query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} variant="inline" />

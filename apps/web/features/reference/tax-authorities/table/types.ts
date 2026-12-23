@@ -227,9 +227,3 @@ export interface TaxAuthoritiesTableProps {
   emptyMessage?: string;
   skeletonRows?: number;
 }
-
-/**
- * State de pagination keyset (ré-exporté pour clarté des consommateurs
- * qui veulent typer un `useState<CursorState>` en local).
- */
-export type { CursorState };

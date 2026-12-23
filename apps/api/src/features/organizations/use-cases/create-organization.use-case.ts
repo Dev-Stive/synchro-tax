@@ -197,6 +197,20 @@ export class CreateOrganizationUseCase {
       ...ctx,
       organizationIds: [organizationId],
     };
+    const authorities =
+      input.authorities ??
+      (input.taxAuthorityId
+        ? [
+            {
+              authorityId: input.taxAuthorityId,
+              centreId: input.taxCentreId ?? null,
+              isPrimary: true,
+              registeredAt: null,
+              identifiers: [],
+              regimes: [],
+            },
+          ]
+        : []);
 
     const org = await this.orgs.create(creationCtx, {
       id: organizationId,
@@ -224,7 +238,7 @@ export class CreateOrganizationUseCase {
       fiscalYearStartMonth:
         input.fiscalYearStartMonth ?? DEFAULT_FISCAL_YEAR_START_MONTH,
       requireDeclarationReview: input.requireDeclarationReview ?? false,
-      authorities: input.authorities ?? [],
+      authorities,
     });
 
     this.logger.log(

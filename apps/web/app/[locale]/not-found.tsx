@@ -10,8 +10,8 @@
  *      immédiat.
  *   3. **Deux CTAs** — « Retour à l'accueil » (primary) + « Contacter
  *      le support » (outline).
- *   4. **Contenu centré** — conserve les actions accessibles sans
- *      ajouter de hauteur de footer à la vue 404.
+ *   4. **Footer compact** — cohérence avec `loading.tsx` et
+ *      `error.tsx`.
  *
  * **Animations framer-motion** :
  *   - **Illustration** : `scale-in` spring (`stiffness: 200, damping: 18`).
@@ -43,6 +43,7 @@
  *   - `@hugeicons/react` + `@hugeicons/core-free-icons`
  *     (`Home01Icon`, `LifeBuoyIcon`)
  *   - `@/i18n/navigation` (`Link`)
+ *   - `@/components/layout/compact-footer` (`CompactFooter`)
  *   - `@workspace/ui/lib/utils` (`cn`)
  *
  * Utilisé par : Next.js automatiquement (App Router `notFound()`).
@@ -142,9 +143,9 @@ export default function LocaleNotFound({ homeHref = '/' }: LocaleNotFoundProps) 
               alt=""
               width={400}
               height={320}
-              fetchPriority="high"
+              priority
               draggable={false}
-              className="h-auto max-h-48 w-full max-w-[16rem] select-none object-contain sm:max-h-56 sm:max-w-[18rem]"
+              className="h-auto max-h-56 w-full max-w-[18rem] select-none object-contain"
             />
           </motion.div>
 

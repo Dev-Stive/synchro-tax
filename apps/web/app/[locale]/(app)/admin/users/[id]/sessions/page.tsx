@@ -28,7 +28,7 @@
  *   - `@/components/common/error-state` (`ErrorState`)
  *   - `@/components/layout/page-container` (`PageContainer`)
  *   - `@/components/layout/page-header` (`PageHeader`, `PageHeaderValue`)
- *   - `@/components/layout/route-loading-state` (`LoadingState`)
+ *   - `@/components/layout/loading-state` (`LoadingState`)
  *   - `@/features/auth/hooks/platform/use-users` (`usePlatformUser` , `useUserSessions)
  *   - `@/features/auth/sessions/table/table` (`AdminUserSessionsTable`)
  *   - `@/features/auth/users/user-picker` (`UserPicker`)

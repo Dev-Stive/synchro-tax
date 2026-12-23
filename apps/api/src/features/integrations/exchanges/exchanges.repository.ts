@@ -27,11 +27,11 @@ export interface ExchangeRecord {
   /** Identifiant bigint décimal conservé sous forme de chaîne. */
   id: string;
   /** UUID de la connexion à l’origine ou à la destination de l’échange. */
-  connectionId: string;
-  /** Code public de la connexion. */
-  connectionCode: string;
-  /** Environnement déclaré pour la connexion. */
-  connectionEnvironment: 'sandbox' | 'production';
+  connectionId: string | null;
+  /** Code public de la connexion, ou null pour un événement de routage sans connexion. */
+  connectionCode: string | null;
+  /** Environnement déclaré pour la connexion, ou null sans connexion. */
+  connectionEnvironment: 'sandbox' | 'production' | null;
   /** UUID du fournisseur parent, ou null. */
   providerId: string | null;
   /** Code public du fournisseur parent, ou null. */
@@ -131,7 +131,7 @@ const EXCHANGE_COLUMNS = `
 /** Jointures communes vers les données publiques des parents. */
 const EXCHANGE_FROM = `
   FROM integration_exchanges e
-  JOIN integration_connections c ON c.id = e.connection_id
+  LEFT JOIN integration_connections c ON c.id = e.connection_id
   LEFT JOIN integration_providers p ON p.id = c.provider_id
 `;
 

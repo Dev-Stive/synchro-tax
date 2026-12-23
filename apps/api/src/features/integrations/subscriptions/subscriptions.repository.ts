@@ -1,10 +1,10 @@
 /**
- * Dépôt SQL en lecture seule des souscriptions d’intégration.
+ * Dépôt SQL des souscriptions d’intégration.
  *
  * Les lectures organisationnelles imposent le propriétaire à partir du
  * contexte de session; les lectures plateforme utilisent une politique RLS
- * dédiée. Les projections sont explicites et omettent les références de
- * facturation.
+ * dédiée. Les projections sont explicites et s’appuient sur les snapshots
+ * tarifaires persistés, sans exposer de secret ni de référence Vault.
  */
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -72,7 +72,7 @@ export interface IntegrationSubscriptionPage {
   nextCursor: string | null;
 }
 
-/** Projection SQL publique; `billing_reference` et les colonnes internes sont exclues. */
+/** Projection SQL publique; secrets, références Vault et métadonnées internes sont exclues. */
 const SUBSCRIPTION_COLUMNS = `
   s.id,
   s.organization_id AS "organizationId",
@@ -82,9 +82,9 @@ const SUBSCRIPTION_COLUMNS = `
   pl.id AS "planId",
   pl.code AS "planCode",
   pl.name AS "planName",
-  pl.price_amount::text AS "priceAmount",
-  pl.price_currency AS "priceCurrency",
-  pl.billing_interval AS "billingInterval",
+  s.price_amount_snapshot::text AS "priceAmount",
+  s.price_currency_snapshot AS "priceCurrency",
+  s.billing_interval_snapshot AS "billingInterval",
   pl.included_capabilities AS "includedCapabilities",
   s.status,
   to_char(s.subscribed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "subscribedAt",

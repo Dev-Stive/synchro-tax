@@ -511,11 +511,11 @@ function OrganizationCard({
       <button
         {...buttonProps}
         className={cn(
-          'focus-visible:ring-ring bg-background border-border/45 hover:bg-muted/20 group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-sm border text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2',
+          'focus-visible:ring-ring bg-background border-border/45 hover:bg-muted/20 group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-lg border text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2',
           isBusy && 'cursor-wait opacity-60',
         )}
       >
-        <div className="bg-muted relative h-20 overflow-hidden">
+        <div className="bg-muted relative h-16 overflow-hidden">
           {organization.coverUrl && (
             <Image
               src={organization.coverUrl}
@@ -595,7 +595,7 @@ function OrganizationCard({
     <button
       {...buttonProps}
       className={cn(
-        'focus-visible:ring-ring hover:bg-muted/20 group flex w-full min-w-0 items-start gap-3 rounded-sm px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 sm:items-center sm:gap-4 sm:px-3',
+        'focus-visible:ring-ring hover:bg-muted/20 group flex w-full min-w-0 items-start gap-3 rounded-lg px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 sm:items-center sm:gap-4 sm:px-3',
         isBusy && 'cursor-wait opacity-60',
       )}
     >
@@ -794,7 +794,7 @@ function OrganizationMark({
   verifiedLabel: string;
   unverifiedLabel: string;
 }) {
-  const imageSize = compact ? 44 : 44;
+  const imageSize = compact ? 36 : 44;
   const verified = verificationStatus === 'verified';
   const verificationLabel = verified ? verifiedLabel : unverifiedLabel;
 
@@ -802,7 +802,7 @@ function OrganizationMark({
     <span
       className={cn(
         'bg-muted/70 text-primary relative isolate flex shrink-0 items-center justify-center overflow-visible rounded-full',
-        'size-20',
+        compact ? 'size-9' : 'size-11',
       )}
     >
       <span className="bg-muted/70 flex size-full items-center justify-center overflow-hidden rounded-full">
@@ -835,7 +835,7 @@ function OrganizationMark({
           <StatusBadge
             status={verified ? 'verified' : 'unverified'}
             showIcon={false}
-            className="gap-0! p-0! size-5 justify-center [&>span]:sr-only"
+            className="size-5 justify-center !gap-0 !p-0 [&>span]:sr-only"
           />
           <HugeiconsIcon
             icon={verified ? CheckmarkBadge01Icon : Alert02Icon}

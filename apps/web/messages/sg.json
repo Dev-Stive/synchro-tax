@@ -5,6 +5,7 @@
     "cancel": "Cancel",
     "clearFilters": "Clear filters",
     "clearSearch": "Clear search",
+    "clearFilters": "Clear filters",
     "close": "Close",
     "columns": "Columns",
     "create": "Create",
@@ -546,6 +547,11 @@
     "clientSpaces": "Client spaces",
     "searchSwitcher": "Search a workspace…",
     "allOrganizations": "All organizations",
+    "organizationKinds": {
+      "individual": "Individual",
+      "legal_entity": "Legal entity"
+    },
+    "createBusinessOrganization": "Create a business organization",
     "createOrganization": "Create an organization",
     "title": "Organizations",
     "loadingOrganization": "Loading {organization}’s workspace…",
@@ -1009,10 +1015,19 @@
     "conflict": "This action cannot be completed in the current state.",
     "rateLimited": "Too many requests. Please wait before trying again.",
     "serviceUnavailable": "The service is temporarily unavailable. Please try again later.",
+    "databaseUnavailable": "The database is temporarily unavailable. Please try again in a few moments.",
     "unexpectedError": "An error occurred. Please try again in a few moments.",
     "technicalDetails": "Technical details for support",
     "correlationHint": "Share this reference with support so they can find the server logs.",
-    "stackTrace": "Error stack (development only)"
+    "stackTrace": "Error stack (development only)",
+    "forbidden": "Access denied.",
+    "forbiddenDescription": "You do not have permission to access this resource.",
+    "platformRoleRequiredDescription": "An active platform role is required to view this page.",
+    "platformForbiddenDescription": "Your active platform role does not grant access to this page.",
+    "backToWorkspace": "Back to your workspace.",
+    "backToOrganization": "Back to the organization.",
+    "backToAdmin": "Back to administration.",
+    "databaseUnavailableDescription": "Data services are temporarily unavailable. Please try again later."
   },
   "auth": {
     "sessionRecovery": {
@@ -1119,6 +1134,7 @@
             "permissions": "{count, plural, =0 {Aucun rôle attribué} one {1 rôle attribué} other {# rôles attribués}}",
             "devices": "{count, plural, =0 {Aucun appareil actif} one {1 appareil actif} other {# appareils actifs}}",
             "consents": "{count, plural, =0 {Aucun consentement} one {1 consentement} other {# consentements}}",
+            "consentTypes": "{count, plural, =0 {Aucun type de consentement} one {1 type de consentement} other {# types de consentement}}",
             "mfaFactors": "{count, plural, =0 {Aucun facteur actif} one {1 facteur actif} other {# facteurs actifs}}",
             "oauthIdentities": "{count, plural, =0 {Aucune identité liée} one {1 identité liée} other {# identités liées}}"
           }
@@ -1587,6 +1603,7 @@
         "description": "État courant et historique append-only des consentements de ce compte.",
         "loadingUser": "Compte utilisateur",
         "count": "{count, plural, one {# type de consentement} other {# types de consentement}}",
+        "acceptedCount": "{count, plural, =0 {Aucune acceptation à jour} one {# acceptation à jour} other {# acceptations à jour}}",
         "currentVersion": "Version actuellement requise : {version}",
         "latestAcceptedVersion": "Dernière version acceptée",
         "latestAcceptedAt": "Dernière date d’acceptation",
@@ -1799,6 +1816,10 @@
       "backToLoginPrompt": "Remembered it?",
       "backToLogin": "Back to sign-in",
       "securityNotice": "If an account matches, you'll receive a code. We never confirm whether an account exists.",
+      "rateLimitedCountdown": "You can try again in {minutes}:{seconds}.",
+      "rateLimitedNotice": "Too many requests. Wait before trying again.",
+      "registerPrompt": "Don't have an account yet?",
+      "registerLink": "Create an account",
       "sent": {
         "eyebrow": "Request received",
         "title": "Check your contact",
@@ -2018,7 +2039,7 @@
       }
     },
     "oauth": {
-      "orContinue": "or continue with",
+      "orContinue": "or",
       "providers": {
         "google": "Google",
         "facebook": "Facebook",
@@ -2142,6 +2163,11 @@
       "alreadyAccount": "Already have an account?",
       "signIn": "Sign in",
       "securityNotice": "Your data is encrypted and will never be shared without consent.",
+      "uncertain": {
+        "title": "Your account may have been created",
+        "description": "We could not confirm that the verification message was sent. Verify your contact to complete registration.",
+        "action": "Continue to verification"
+      },
       "portalConfirmation": {
         "title": "Create your access to {organization}'s portal?",
         "description": "Your GUC account will be created and linked to this organization's customer portal.",
@@ -2329,6 +2355,22 @@
     "new": "New",
     "newOrganization": "New organization",
     "mobileMenu": "Menu",
+    "breadcrumbMore": "Show parent pages",
+    "create": "Create",
+    "edit": "Edit",
+    "details": "Details",
+    "view": "View",
+    "platform": "Platform",
+    "audit": "Audit",
+    "user": "User",
+    "login": "Sign in",
+    "passwordReset": "Reset password",
+    "verify": "Verification",
+    "mfa": "Multi-factor authentication",
+    "authorities": "Authorities",
+    "fiscalYears": "Fiscal years",
+    "invitations": "Invitations",
+    "regimeAssignments": "Regime history",
     "commandMenu": {
       "triggerPlaceholder": "Search a page…",
       "triggerAriaLabel": "Open the command menu (Ctrl+K or Cmd+K)",
@@ -2396,6 +2438,9 @@
       "taxRuleSets": "Tax rule sets",
       "taxObligationTypes": "Tax obligation types",
       "taxRuleTestCases": "Tax rule test cases",
+      "taxCalculators": "Tax calculators",
+      "taxCnpsSectorRiskGroups": "CNPS sectors",
+      "taxCnpsSectorRiskGroupsDescription": "Manage Cameroon CNPS sectors, risk groups, and rates.",
       "integrationProviders": "Integration providers",
       "integrationCapabilityTypes": "Integration capability types",
       "integrationConnections": "Platform connections",
@@ -2820,6 +2865,7 @@
         "saving": "Changing scope…",
         "loadError": "Unable to load the tax scope.",
         "changeError": "Unable to change the tax scope.",
+        "navigationError": "The scope changed, but the page could not be opened. Refresh to continue.",
         "countriesError": "Unable to load enabled countries.",
         "retry": "Retry",
         "titleGlobal": "Supranational tax administration",
@@ -2849,7 +2895,95 @@
         "resourceRegimes": "Tax regimes",
         "resourceRuleSets": "Rule sets",
         "resourceObligationTypes": "Obligation types",
+        "resourceCnpsSectorRiskGroups": "CNPS sectors and risk groups",
         "resourceRuleTestCases": "Validation scenarios"
+      },
+      "cnpsSectorRiskGroups": {
+        "singular": "CNPS sector",
+        "title": "CNPS sectors and risk groups",
+        "eyebrow": "Cameroon · CNPS",
+        "description": "Manage the sectors, occupational risk groups, and accident-at-work rates used by CNPS calculations.",
+        "scope": {
+          "loading": "Loading tax scope…",
+          "required": "Select Cameroon (CM) as the active tax country to manage CNPS sectors."
+        },
+        "list": {
+          "search": "Search sectors…",
+          "emptyTitle": "No CNPS sectors found",
+          "emptyDescription": "Add a sector to make it available to Cameroon CNPS calculations."
+        },
+        "table": {
+          "sectorCode": "Sector code",
+          "sectorLabel": "Sector",
+          "riskGroup": "Risk group",
+          "atRate": "Work-accident rate",
+          "createdAt": "Added",
+          "searchPlaceholder": "Search by sector or code…",
+          "emptyTitle": "No CNPS sectors found",
+          "emptyDescription": "Add a sector to make it available to Cameroon CNPS calculations.",
+          "emptySearchTitle": "No matching CNPS sectors",
+          "emptySearchDescription": "Try another search or risk group, or reset the filters.",
+          "actions": "Actions"
+        },
+        "riskGroups": {
+          "A": "A · Low risk",
+          "B": "B · Medium risk",
+          "C": "C · High risk"
+        },
+        "rates": {
+          "rate_0175": "1.75%",
+          "rate_025": "2.5%",
+          "rate_05": "5%"
+        },
+        "form": {
+          "createTitle": "Add a CNPS sector",
+          "editTitle": "Edit a CNPS sector",
+          "description": "Choose the sector's occupational risk group and accident-at-work rate.",
+          "sectorCode": "Sector code",
+          "codeDescription": "Use a stable lowercase identifier, such as commerce.",
+          "codeImmutable": "The sector code cannot be changed after creation.",
+          "sectorLabel": "Sector label",
+          "riskGroup": "Risk group",
+          "atRate": "Work-accident rate",
+          "loading": "Loading CNPS sector…",
+          "validation": {
+            "sectorCode": "Use 2–64 lowercase letters, digits, or underscores; start with a letter.",
+            "sectorLabel": "Enter a sector label of at most 160 characters."
+          }
+        },
+        "detail": {
+          "loading": "Loading CNPS sector…",
+          "notFound": "CNPS sector not found.",
+          "sections": {
+            "sector": "Sector details"
+          }
+        },
+        "pagination": {
+          "limit": "Sectors per page",
+          "page": "Page {current}"
+        },
+        "delete": {
+          "title": "Delete this CNPS sector?",
+          "description": "{sector} will no longer be available to CNPS calculations."
+        },
+        "actions": {
+          "create": "Add sector",
+          "edit": "Edit",
+          "save": "Save changes",
+          "cancel": "Cancel",
+          "delete": "Delete",
+          "retry": "Retry",
+          "saving": "Saving…",
+          "view": "View details"
+        },
+        "feedback": {
+          "created": "CNPS sector added.",
+          "updated": "CNPS sector updated.",
+          "deleted": "CNPS sector deleted."
+        },
+        "errors": {
+          "loadTitle": "Could not load CNPS sector data."
+        }
       },
       "regimes": {
         "singular": "administrative regime",
@@ -2894,6 +3028,7 @@
         },
         "filters": {
           "country": "Jurisdiction",
+          "authorityKind": "Administration type",
           "status": "Availability"
         },
         "values": {
@@ -2909,7 +3044,7 @@
           "countriesError": "Countries could not be loaded.",
           "loadingCountries": "Loading countries…",
           "selectCountry": "Select a country",
-          "authorityKind": "Applicable administration type",
+          "authorityKind": "Administration type",
           "authorityKindOptions": {
             "tax": "Tax",
             "customs": "Customs",
@@ -2994,6 +3129,8 @@
           "refresh": "Refresh",
           "refreshing": "Refreshing…",
           "view": "View details",
+          "viewTestCases": "View test cases",
+          "runAllTests": "Run all scenarios",
           "edit": "Edit draft rule",
           "delete": "Delete rule",
           "close": "Close details",
@@ -3002,6 +3139,41 @@
           "cardsView": "Cards",
           "tableView": "Table",
           "viewMode": "View mode"
+        },
+        "bulkRun": {
+          "title": "Test scenarios — {rule}",
+          "description": "Review the scenarios before starting. They will run one at a time without changing the rule.",
+          "loading": "Loading all scenarios…",
+          "loadError": "Could not load this rule's scenarios.",
+          "paginationError": "Scenario pagination returned a repeated cursor.",
+          "noScenarios": "No scenarios are saved for this rule.",
+          "start": "Run {count} tests",
+          "running": "Tests are running…",
+          "cancel": "Cancel",
+          "progressLabel": "Test progress",
+          "progress": "{completed} of {total} complete",
+          "summary": "{passed} passed · {failed} failed · {total} total",
+          "errorScenario": "Expected-error scenario",
+          "ruleFormula": "Shared rule formula",
+          "formulaLoading": "Loading the rule formula…",
+          "details": "Inputs, expectations, and results",
+          "inputs": "Scenario inputs",
+          "expected": "Expected result",
+          "expectedAmount": "Expected amount",
+          "actualAmount": "Actual amount",
+          "expectedError": "Expected error",
+          "actualError": "Actual error",
+          "actualOutputs": "Exact engine outputs",
+          "explanation": "Calculation details",
+          "noExplanation": "The engine provided no details.",
+          "executionErrorFallback": "The scenario could not be executed.",
+          "status": {
+            "pending": "Waiting",
+            "running": "Running",
+            "passed": "Passed",
+            "failed": "Failed",
+            "error": "Execution error"
+          }
         },
         "table": {
           "obligationType": "Obligation type",
@@ -3014,6 +3186,7 @@
           "status": "Rule-set status",
           "applicability": "Applicability",
           "formula": "Calculation formula",
+          "calculator": "Calculator and parameters",
           "dueDate": "Filing deadline",
           "createdAt": "Created",
           "actions": "Actions",
@@ -3026,7 +3199,10 @@
         "filters": {
           "search": "Search",
           "ruleSet": "Rule set",
-          "obligationType": "Obligation type"
+          "obligationType": "Obligation type",
+          "country": "Country",
+          "calculator": "Calculator",
+          "status": "Validation status"
         },
         "values": {
           "notSpecified": "Not specified",
@@ -3078,7 +3254,15 @@
         },
         "json": {
           "keys": {
+            "step": "Step",
+            "operation": "Operation",
+            "description": "Description",
+            "formula": "Formula",
+            "calculation": "Calculation",
+            "value": "Value",
             "country_code": "Country",
+            "sector": "Business sector",
+            "risk_group": "Risk group",
             "transaction_type": "Transaction type",
             "tax_type": "Tax category",
             "regimeCodes": "Tax regimes",
@@ -3094,10 +3278,43 @@
             "rate_percent": "Rate",
             "fixed": "Fixed amount",
             "total_rate": "Total rate",
+            "standard_rate": "Standard rate",
             "employee_rate": "Employee rate",
             "employer_rate": "Employer rate",
+            "pension_employee_rate": "Employee pension rate",
+            "pension_employer_rate": "Employer pension rate",
+            "at_rate": "Occupational accident rate",
+            "at_rate_used": "Applied occupational accident rate",
+            "at_rate_source": "Occupational accident rate source",
+            "at_no_ceiling": "No ceiling on occupational accident rate",
+            "pf_rates": "Family benefit rates",
+            "pf_rate_used": "Applied family benefit rate",
+            "general": "General rate",
+            "agricole": "Agricultural rate",
+            "enseignement_prive": "Private education rate",
+            "round_input_to": "Input rounding unit",
+            "rounding_rule": "Rounding rule",
+            "minimum_amount": "Minimum amount",
+            "minimum_rate": "Minimum rate",
+            "minimum_base": "Minimum calculation base",
+            "reduced_rate": "Reduced rate",
+            "reduced_rate_condition": "Reduced rate condition",
+            "exemption_rules": "Exemption rules",
+            "annualTurnoverInput": "Annual turnover input",
+            "annualTurnoverThreshold": "Annual turnover threshold",
             "ceiling_monthly": "Monthly ceiling",
             "ceiling_annual": "Annual ceiling",
+            "capped_salary": "Capped salary",
+            "family_benefit_rate": "Family benefit rate",
+            "selected_rate": "Selected rate",
+            "configured_minimum_amount": "Configured minimum amount",
+            "bracket_lower": "Bracket lower bound",
+            "bracket_upper": "Bracket upper bound",
+            "bracket_rate": "Bracket rate",
+            "bracket_fixed_amount": "Bracket fixed amount",
+            "sum_of_bracket_amounts": "Sum of bracket amounts",
+            "formula_result": "Formula result",
+            "progressive_scale": "Progressive scale",
             "note": "Note",
             "demonstration": "Demonstration",
             "month": "Month",
@@ -3129,7 +3346,8 @@
               "progressive": "Progressive scale",
               "percentage": "Percentage rate",
               "rate": "Rate",
-              "rate_on_base": "Rate applied to the base"
+              "rate_on_base": "Rate applied to the base",
+              "composite_social": "Composite social contribution"
             },
             "periods": {
               "monthly": "Monthly",
@@ -3145,6 +3363,21 @@
             },
             "taxTypes": {
               "patente": "Business tax"
+            },
+            "atRateSources": {
+              "sectorLookup": "Sector-based lookup"
+            },
+            "minimumBases": {
+              "turnover": "Turnover",
+              "annualTurnover": "Annual turnover"
+            },
+            "roundingRules": {
+              "floorToThousand": "Round down to the nearest thousand"
+            },
+            "notes": {
+              "exempt": "Exempt",
+              "export": "Export",
+              "notRegistered": "Not registered for VAT"
             },
             "currencies": {
               "XAF": "Central African CFA franc (BEAC)",
@@ -3170,6 +3403,84 @@
             "contributionParts": "Employee: {employee} · Employer: {employer}",
             "monthlyCeiling": "Monthly ceiling",
             "annualCeiling": "Annual ceiling"
+          },
+          "explanation": {
+            "operations": {
+              "percentage_with_regime": "Regime rate",
+              "corporate_tax": "Corporate tax",
+              "minimum_tax": "Minimum tax",
+              "tax_due": "Tax due",
+              "vat_standard": "VAT calculation",
+              "vat_total": "Total including VAT",
+              "employee_pension": "Employee pension",
+              "employer_pension": "Employer pension",
+              "family_benefits": "Family benefits",
+              "work_accidents": "Work accidents",
+              "employee_amount": "Employee contribution",
+              "employer_amount": "Employer contribution",
+              "total_amount": "Total amount",
+              "percentage": "Percentage",
+              "progressive_bracket": "Progressive bracket",
+              "progressive": "Progressive scale",
+              "rate": "Rate",
+              "add": "Addition",
+              "subtract": "Subtraction",
+              "multiply": "Multiplication",
+              "divide": "Division",
+              "min": "Minimum",
+              "max": "Maximum",
+              "round": "Rounding",
+              "input_rounding": "Base rounding",
+              "result": "Final result"
+            },
+            "descriptions": {
+              "percentage_with_regime": "Apply the rate selected for the tax regime to the taxable amount.",
+              "corporate_tax": "Calculate tax on taxable profit using the selected rate.",
+              "minimum_tax": "Calculate the applicable minimum tax.",
+              "tax_due": "Select the greater of the calculated tax and minimum tax.",
+              "vat_standard": "Calculate VAT using the applicable rate after checking exemptions.",
+              "vat_total": "Add VAT to the pre-tax amount.",
+              "employee_pension": "Apply the employee pension rate to the capped salary.",
+              "employer_pension": "Apply the employer pension rate to the capped salary.",
+              "family_benefits": "Apply the family benefit rate to the capped salary.",
+              "work_accidents": "Apply the work accident rate to the full salary.",
+              "employee_amount": "Calculate the employee contribution on the calculation base.",
+              "employer_amount": "Add the employer contributions.",
+              "total_amount": "Add the employee and employer contributions.",
+              "percentage": "Apply the total rate to the calculation base.",
+              "progressive_bracket": "Calculate the taxable slice for this bracket.",
+              "progressiveStep": "Add the amounts calculated for the applied brackets.",
+              "rateStep": "Apply the configured rate to the calculation base.",
+              "add": "Add the displayed values.",
+              "subtract": "Subtract the displayed values.",
+              "multiply": "Multiply the displayed values.",
+              "divide": "Divide the displayed values.",
+              "min": "Select the smallest displayed value.",
+              "max": "Select the largest displayed value.",
+              "roundStep": "Round the value to the specified number of decimal places.",
+              "input_rounding": "Apply the configured rounding rule to the input base.",
+              "result": "Round the final amount to two decimal places using half-up rounding.",
+              "contributionRate": "Apply the contribution rate to the {base} input.",
+              "totalContributionRate": "Apply the total contribution rate to the {base} input.",
+              "progressiveBracket": "Apply bracket {index} to the {base} input.",
+              "progressive": "Apply the progressive scale to the {base} input.",
+              "rate": "Apply {rate}% to the {base} input.",
+              "arithmetic": "Apply {operation} to {count, plural, one {# operand} other {# operands}}.",
+              "round": "Round to {places, plural, one {# decimal place} other {# decimal places}}, using half-up rounding.",
+              "roundFinal": "Round the final amount to two decimal places, using half-up rounding."
+            },
+            "formulaFunctions": {
+              "floor": "floor",
+              "max": "maximum",
+              "min": "minimum",
+              "progressive_scale": "progressive scale",
+              "round": "round",
+              "sum": "sum"
+            },
+            "stepLabel": "Step {step}",
+            "formula": "Formula",
+            "substitution": "Substituted values",
+            "unknownOperation": "Calculation step"
           }
         },
         "form": {
@@ -3207,19 +3518,24 @@
           "obligationType": "Obligation type",
           "applicability": "Applicability conditions",
           "formula": "Calculation formula",
+          "calculator": "Tax calculator",
+          "calculatorDescription": "Business parameters used by the engine in addition to the formula.",
+          "editCalculator": "Edit calculator",
+          "calculatorInvalid": "Check the calculator type, parameters, and associated conditions.",
           "editApplicability": "Edit conditions",
           "editFormula": "Edit formula",
           "countryFromRuleSet": "The jurisdiction is defined by the selected rule set ({country}) and cannot be changed here.",
           "selectedRuleSet": "Selected rule set: {name} · {country}",
           "selectedObligationType": "Selected obligation: {name} · {code}",
           "dueDateDay": "Day of the following month",
-          "dueDateDescription": "Supported rule: day_of_next_month, from day 1 through day 28.",
+          "dueDateDescription": "Supported deadline: from day 1 to 28 of the following month.",
           "help": {
             "authority": "Choose the administration first. Only draft rule sets and obligation types attached to this same administration are then offered.",
             "ruleSet": "Rules can only be added to a draft set. Its authority and country determine the jurisdiction.",
             "obligationType": "Choose an obligation type attached to the same administration.",
             "applicability": "The country is fixed by the selected rule set. Add transaction types, tax types, regimes, or other supported conditions as nested JSON values.",
             "formula": "Build a JSON object interpreted by the tax engine. This is declarative data only; do not enter JavaScript, expressions, or executable code.",
+            "calculator": "The calculator applies built-in rules (minimum tax, VAT, social contributions, or tax regime). Leave the object empty if the formula is sufficient. Complementary rates and conditions must be defined together.",
             "dueDateDay": "The supported deadline is a day from 1 to 28 in the month following the obligation period."
           },
           "validation": {
@@ -3236,12 +3552,14 @@
           "notFound": "This tax rule could not be found.",
           "obligationFrequency": "Obligation frequency",
           "applicabilityExpression": "Applicability expression",
+          "testCasesDescription": "Review and manage the scenarios that validate this rule before publishing its rule set.",
           "sections": {
             "identity": "Rule identity and references",
             "jurisdiction": "Jurisdiction and authority",
             "periodicity": "Obligation periodicity",
             "applicability": "Applicability conditions",
-            "calculation": "Calculation formula and deadline"
+            "calculation": "Calculation formula and deadline",
+            "testCases": "Validation scenarios"
           }
         },
         "confirmations": {
@@ -3253,6 +3571,118 @@
         "pagination": {
           "limit": "Rules per page",
           "page": "Page {current}"
+        }
+      },
+      "calculators": {
+        "singular": "tax calculator",
+        "page": {
+          "eyebrow": "Tax reference",
+          "title": "Tax calculators",
+          "description": "Browse the calculation engines available to versioned tax rules.",
+          "count": "{count} calculator(s)"
+        },
+        "actions": {
+          "view": "View calculator",
+          "retry": "Retry",
+          "cardsView": "Cards",
+          "tableView": "Table",
+          "refresh": "Refresh",
+          "refreshing": "Refreshing…",
+          "clearFilters": "Clear filters"
+        },
+        "list": {
+          "loading": "Loading calculators…",
+          "search": "Search calculators…",
+          "allKinds": "All calculator types",
+          "rulesCount": "Used by {count} rule(s)",
+          "emptyTitle": "No calculators found",
+          "emptyDescription": "Try another search or calculator type.",
+          "emptySearchTitle": "No matching calculators",
+          "emptySearchDescription": "Adjust the search or filters and try again.",
+          "exceptionCount": "{count, plural, one {# exception} other {# exceptions}}"
+        },
+        "table": {
+          "code": "Code",
+          "name": "Name",
+          "kind": "Calculator type",
+          "rulesCount": "Rules using calculator",
+          "createdAt": "Added",
+          "actions": "Actions",
+          "description": "Description"
+        },
+        "pagination": {
+          "limit": "Rows per page",
+          "page": "Page {current}"
+        },
+        "kinds": {
+          "progressive": "Progressive",
+          "percentage": "Percentage",
+          "composite": "Composite",
+          "threshold": "Threshold",
+          "special": "Special"
+        },
+        "values": {
+          "notSpecified": "Not specified",
+          "minimumBase": {
+            "turnover": "Turnover",
+            "monthly_turnover": "Monthly turnover",
+            "annual_turnover": "Annual turnover",
+            "taxable_profit": "Taxable profit"
+          }
+        },
+        "detail": {
+          "loading": "Loading calculator…",
+          "notFound": "Calculator could not be loaded.",
+          "sections": {
+            "metadata": "Catalog metadata",
+            "configuration": "Engine configuration",
+            "parameters": "Rule-specific parameters"
+          }
+        },
+        "form": {
+          "calculator": "Calculation engine",
+          "selectCalculator": "Select a calculator",
+          "selectValue": "Select a base",
+          "fields": {
+            "standardRate": "Standard rate",
+            "minimumAmount": "Minimum tax amount",
+            "minimumRate": "Minimum tax rate",
+            "minimumBase": "Minimum tax base",
+            "atRate": "Accident-at-work contribution rate",
+            "reducedRate": "Reduced rate",
+            "reducedRateCondition": "Reduced-rate conditions",
+            "exemptionRules": "Exemption rules"
+          }
+        },
+        "catalog": {
+          "corporate_tax": {
+            "name": "Corporate income tax",
+            "description": "Uses the standard rate by default, applies a reduced rate when its condition matches, and enforces the minimum-tax floor."
+          },
+          "percentage_with_regime": {
+            "name": "Percentage by tax regime",
+            "description": "Uses the standard rate by default and applies the reduced rate when its condition matches."
+          },
+          "progressive_standard": {
+            "name": "Progressive income tax",
+            "description": "Applies progressive tax brackets to the taxable income."
+          },
+          "progressive_with_fixed": {
+            "name": "Progressive tax with fixed amount",
+            "description": "Calculates progressive brackets and adds a fixed amount."
+          },
+          "simple_percentage": {
+            "name": "Simple percentage",
+            "description": "Applies a single percentage rate to the declared base."
+          },
+          "social_contribution": {
+            "name": "Social contributions",
+            "description": "Calculates employee and employer social contributions, including ceilings."
+          },
+          "vat_standard": {
+            "name": "Standard VAT",
+            "description": "Calculates value-added tax with configurable exemption rules."
+          }
         }
       }
     },
@@ -3272,6 +3702,7 @@
         "noSearchResultsDescription": "Try another administration name, centre, identifier, or regime.",
         "searchPlaceholder": "Search an administration, centre, identifier, or regime",
         "clearSearch": "Clear search",
+        "clearFilters": "Clear filters",
         "viewLabel": "Display mode",
         "pagination": {
           "label": "Administration pagination",
@@ -3423,6 +3854,14 @@
             "description": "Catalog, categories, and suggestions."
           },
           "integrations": {
+            "providers": { "singular": "Integration provider" },
+            "connections": { "singular": "Integration connection" },
+            "routes": { "singular": "Integration route" },
+            "plans": { "singular": "Integration plan" },
+            "subscriptions": { "singular": "Integration subscription" },
+            "health": { "singular": "Integration health" },
+            "exchanges": { "singular": "Integration exchange" },
+            "inboundEvents": { "singular": "Integration inbound event" },
             "title": "Integrations",
             "description": "Integration routing and subscriptions."
           },
@@ -3991,6 +4430,9 @@
           "loading": "Loading grant options…",
           "editUnavailable": "Grant editing is not available.",
           "organizationUnavailable": "The organization context is missing.",
+          "revoke": "Revoke access",
+          "revokeTitle": "Revoke this access grant?",
+          "revokeDescription": "The member will lose the access granted by this role.",
           "membershipsLoadError": "Active memberships could not be loaded.",
           "rolesLoadError": "Organization roles could not be loaded.",
           "membership": "Membership ID",
@@ -6468,5 +6910,189 @@
     "audit": "Audit log",
     "platformSettings": "Platform settings",
     "accessDenied": "You do not have the required permissions to access this page."
+  },
+  "integrations": {
+    "capabilityTypes": {
+      "singular": "Capability type",
+      "page": {
+        "eyebrow": "Administration · Integrations",
+        "title": "Capability types",
+        "description": "Catalogue of operations that integration providers can expose.",
+        "count": "{count} types",
+        "loading": "Loading capability types…",
+        "loadingDescription": "Retrieving the platform catalogue."
+      },
+      "list": { "title": "Capability catalogue", "count": "{count} results" },
+      "actions": {
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "retry": "Retry",
+        "view": "View details"
+      },
+      "detail": {
+        "loading": "Loading capability type…",
+        "loadingDescription": "Retrieving its definition.",
+        "notFound": "Capability type not found.",
+        "sections": { "definition": "Definition" },
+        "fields": { "code": "Stable code", "category": "Category", "description": "Description" }
+      },
+      "table": {
+        "columns": {
+          "code": "Code",
+          "category": "Category",
+          "description": "Description",
+          "actions": "Actions"
+        },
+        "filters": { "category": "Category" },
+        "searchPlaceholder": "Search by code or description…",
+        "emptyTitle": "No capability types",
+        "emptyDescription": "No items match the active filters."
+      }
+    },
+    "providers": { "singular": "Integration provider" },
+    "connections": { "singular": "Integration connection" },
+    "routes": { "singular": "Integration route" },
+    "plans": { "singular": "Integration plan" },
+    "subscriptions": { "singular": "Integration subscription" },
+    "health": { "singular": "Integration health" },
+    "exchanges": { "singular": "Integration exchange" },
+    "inboundEvents": { "singular": "Integration inbound event" },
+    "capabilities": {
+      "singular": "Capability",
+      "page": {
+        "eyebrow": "Administration · Integrations",
+        "title": "Configured capabilities",
+        "description": "Review capability modes, resilience limits, and activation across provider connections.",
+        "globalBadge": "Platform catalogue",
+        "loading": "Loading capabilities…",
+        "loadingDescription": "Retrieving capability settings from the platform catalogue.",
+        "enabledCount": "{count, plural, one {# enabled} other {# enabled}}"
+      },
+      "actions": {
+        "create": "Add capability",
+        "edit": "Edit",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "delete": "Delete",
+        "cancel": "Cancel",
+        "retry": "Retry",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing…",
+        "previous": "Previous",
+        "next": "Next"
+      },
+      "table": {
+        "title": "Configured capability records",
+        "count": "{count, plural, one {# capability} other {# capabilities}}",
+        "pagination": "Capability pages",
+        "columns": {
+          "type": "Capability type",
+          "provider": "Provider",
+          "connection": "Connection",
+          "mode": "Mode",
+          "status": "Status",
+          "timeout": "Timeout",
+          "retries": "Retries",
+          "verifiedAt": "Last verified",
+          "actions": "Actions"
+        },
+        "globalProvider": "Global connection",
+        "notVerified": "Not verified",
+        "emptyTitle": "No configured capabilities",
+        "emptyDescription": "Capabilities configured for provider connections will appear here.",
+        "searchPlaceholder": "Search capability types…"
+      },
+      "modes": {
+        "live": "Live",
+        "sandbox": "Sandbox",
+        "assisted": "Assisted",
+        "disabled": "Disabled"
+      },
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "connectionEnabled": "Connection enabled",
+        "connectionDisabled": "Connection disabled",
+        "accessConfirmed": "Access confirmed",
+        "accessUnconfirmed": "Access unconfirmed"
+      },
+      "environments": {
+        "sandbox": "Sandbox environment",
+        "production": "Production environment"
+      },
+      "units": {
+        "milliseconds": "{value} ms",
+        "seconds": "{value} seconds"
+      },
+      "fields": {
+        "provider": "Provider",
+        "connection": "Connection",
+        "type": "Capability type",
+        "mode": "Execution mode",
+        "enabled": "Available to routing",
+        "timeout": "Timeout (milliseconds)",
+        "retries": "Maximum retries",
+        "breakerThreshold": "Circuit breaker threshold",
+        "breakerCooldown": "Circuit breaker cooldown"
+      },
+      "form": {
+        "createDescription": "Choose the provider connection and capability type, then configure its runtime behavior.",
+        "editDescription": "The connection and capability type are fixed; adjust only runtime settings.",
+        "loadingReferences": "Loading providers, connections, and capability types…",
+        "referencesLoadError": "Could not load capability references.",
+        "loadError": "Could not load this capability.",
+        "submitError": "Could not save this capability.",
+        "selectProvider": "Select a provider",
+        "selectConnection": "Select a connection",
+        "selectType": "Select a capability type",
+        "providerRequired": "Select a provider.",
+        "connectionRequired": "Select a connection.",
+        "typeRequired": "Select a capability type.",
+        "invalidMode": "Choose a valid execution mode.",
+        "invalidTimeout": "Timeout must be between 500 and 120000 milliseconds.",
+        "invalidRetries": "Retries must be an integer from 0 to 10.",
+        "invalidThreshold": "Threshold must be a positive integer.",
+        "invalidCooldown": "Cooldown must be a positive integer.",
+        "enabledRequiresMode": "An enabled capability cannot use the disabled mode.",
+        "enabledDescription": "When enabled, the routing engine can select this capability.",
+        "timeoutDescription": "Maximum duration of one provider request.",
+        "cooldownDescription": "Wait time before the circuit breaker probes the provider again.",
+        "sections": {
+          "relationships": "Capability relationships",
+          "relationshipsDescription": "Capabilities belong to a provider connection and a catalog type.",
+          "runtime": "Runtime",
+          "runtimeDescription": "Choose the operating mode and whether routing can use this capability.",
+          "resilience": "Resilience limits",
+          "resilienceDescription": "Set request timeout, retries, and circuit breaker behavior."
+        }
+      },
+      "detail": {
+        "loading": "Loading capability…",
+        "loadingDescription": "Retrieving capability configuration and relationships.",
+        "notFound": "Capability not found",
+        "globalProvider": "No provider (global connection)",
+        "notVerified": "No verification recorded",
+        "sections": {
+          "relationships": "Provider relationships",
+          "configuration": "Runtime configuration",
+          "relatedResources": "Related resources"
+        },
+        "fields": {
+          "connectionStatus": "Connection checks",
+          "lastVerified": "Last verified",
+          "id": "Capability ID",
+          "providerId": "Provider ID",
+          "connectionId": "Connection ID"
+        },
+        "actions": {
+          "health": "Capability health",
+          "exchanges": "Connection exchanges"
+        }
+      },
+      "confirm": {
+        "deleteTitle": "Delete this capability?",
+        "deleteDescription": "The configured capability “{code}” will be removed from its connection."
+      }
+    }
   }
 }

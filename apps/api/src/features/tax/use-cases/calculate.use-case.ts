@@ -43,8 +43,8 @@ import {
   TaxCalculationsRepository,
   type CalculationEntrySource,
   type TaxCalculationRow,
-} from '../calculations/tax-calculations.repository';
-import type { CalculateTaxDto } from '../calculations/tax-calculations.dto';
+} from '../calculations/calculations.repository';
+import type { CalculateTaxDto } from '../calculations/calculations.dto';
 
 /**
  * Entrée publique validée par `CalculateTaxSchema` dans le contrôleur.
@@ -162,6 +162,7 @@ export class CalculateUseCase {
         ruleVersion: source.ruleVersion,
         formula: source.formula,
         inputs: input.inputs,
+        ...(source.calculator ? { calculator: source.calculator } : {}),
       },
       ctx.correlationId,
       idempotencyKey,

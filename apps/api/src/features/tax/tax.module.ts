@@ -29,9 +29,15 @@ import { AccountingModule } from '../accounting/accounting.module';
 import { TaxCalculationEntriesController } from './calculation-entries/calculation-entries.controller';
 import { TaxCalculationEntriesRepository } from './calculation-entries/calculation-entries.repository';
 import { TaxCalculationEntriesService } from './calculation-entries/tax-calculation-entries.service';
-import { TaxCalculationsController } from './calculations/tax-calculations.controller';
-import { TaxCalculationsRepository } from './calculations/tax-calculations.repository';
-import { TaxCalculationsService } from './calculations/tax-calculations.service';
+import { PlatformCnpsSectorRiskGroupsController } from './cnps-sector-risk-groups/platform.controller';
+import { CnpsSectorRiskGroupsRepository } from './cnps-sector-risk-groups/cnps-sector-risk-groups.repository';
+import { CnpsSectorRiskGroupsService } from './cnps-sector-risk-groups/cnps-sector-risk-groups.service';
+import { PlatformTaxCalculatorsController } from './calculators/platform.controller';
+import { TaxCalculatorsRepository } from './calculators/calculators.repository';
+import { TaxCalculatorsService } from './calculators/calculators.service';
+import { TaxCalculationsController } from './calculations/calculations.controller';
+import { TaxCalculationsRepository } from './calculations/calculations.repository';
+import { TaxCalculationsService } from './calculations/calculations.service';
 import { ObligationsController } from './obligations/obligations.controller';
 import { OrganizationObligationsRepository } from './obligations/obligations.repository';
 import { OrganizationObligationsService } from './obligations/obligations.service';
@@ -47,7 +53,7 @@ import { RegimesController } from './regimes/regimes.controller';
 import { TaxRegimesRepository } from './regimes/regimes.repository';
 import { TaxRegimesService } from './regimes/regimes.service';
 import { PlatformRegimesController } from './regimes/platform.controller';
-import { PlatformRulesController } from './rules/platform.controller';
+import { RulesController } from './rules/rules.controller';
 import { RulesRepository } from './rules/rules.repository';
 import { RulesService } from './rules/rules.service';
 import { PlatformRuleSetsController } from './rule-sets/platform.controller';
@@ -61,6 +67,7 @@ import { CalculateUseCase } from './use-cases/calculate.use-case';
 import { GenerateObligationsUseCase } from './use-cases/generate-obligations.use-case';
 import { PublishRuleSetUseCase } from './use-cases/publish-rule-set.use-case';
 import { RunRuleTestCaseUseCase } from './use-cases/run-rule-test-case.use-case';
+import { RunRuleTestCasesUseCase } from './use-cases/run-rule-test-cases.use-case';
 import { PreviewRuleTestCaseUseCase } from './use-cases/preview-rule-test-case.use-case';
 import { PlatformTaxScopeController } from './tax-scope/tax-scope.controller';
 import { PlatformTaxScopeRepository } from './tax-scope/tax-scope.repository';
@@ -76,6 +83,8 @@ import { SetPlatformTaxScopeUseCase } from './tax-scope/set-tax-scope.use-case';
   providers: [
     TaxObligationTypesRepository,
     TaxObligationTypesService,
+    TaxCalculatorsRepository,
+    TaxCalculatorsService,
     TaxRegimesRepository,
     TaxRegimesService,
     OrganizationRegimeAssignmentsRepository,
@@ -92,9 +101,12 @@ import { SetPlatformTaxScopeUseCase } from './tax-scope/set-tax-scope.use-case';
     TaxCalculationsService,
     TaxCalculationEntriesRepository,
     TaxCalculationEntriesService,
+    CnpsSectorRiskGroupsRepository,
+    CnpsSectorRiskGroupsService,
     TaxEngineClient,
     PublishRuleSetUseCase,
     RunRuleTestCaseUseCase,
+    RunRuleTestCasesUseCase,
     PreviewRuleTestCaseUseCase,
     GenerateObligationsUseCase,
     CalculateUseCase,
@@ -103,18 +115,20 @@ import { SetPlatformTaxScopeUseCase } from './tax-scope/set-tax-scope.use-case';
   ],
   controllers: [
     PlatformObligationTypesController,
+    PlatformTaxCalculatorsController,
     ObligationTypesController,
     PlatformRegimesController,
     RegimesController,
     RegimeAssignmentsController,
     PlatformRuleSetsController,
-    PlatformRulesController,
+    RulesController,
     PlatformRuleTestCasesController,
     ObligationsController,
     PlatformOrganizationObligationsController,
     PlatformTaxScopeController,
     TaxCalculationsController,
     TaxCalculationEntriesController,
+    PlatformCnpsSectorRiskGroupsController,
   ],
   exports: [GenerateObligationsUseCase],
 })

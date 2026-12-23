@@ -72,15 +72,24 @@ export class PreviewRuleTestCaseUseCase {
       });
     }
 
+    const calculator = await this.rules.getTaxEngineCalculatorContext(
+      ctx,
+      rule,
+      ruleSet.countryCode,
+    );
     const result = await this.taxEngine.calculate(
       {
         ruleVersion: ruleSet.version,
         formula: rule.formula,
         inputs: input.inputs,
+        ...(calculator ? { calculator } : {}),
       },
       ctx.correlationId,
     );
-    const outputKeys = this.getPreviewOutputKeys(rule.formula);
+    const outputKeys = this.getPreviewOutputKeys(
+      rule.formula,
+      rule.calculator?.code,
+    );
     const expected = Object.fromEntries(
       outputKeys.flatMap((key) => {
         const value = result.outputs[key];
@@ -108,7 +117,27 @@ export class PreviewRuleTestCaseUseCase {
 
   private getPreviewOutputKeys(
     formula: Record<string, unknown>,
+    calculatorCode: string | undefined,
   ): readonly string[] {
+    if (calculatorCode === 'social_contribution') {
+      return [
+        'total_amount',
+        'employee_amount',
+        'employer_amount',
+        'at_rate_used',
+        'pf_rate_used',
+        'rate',
+      ];
+    }
+    if (calculatorCode === 'corporate_tax') {
+      return ['tax_amount', 'minimum_amount', 'rate'];
+    }
+    if (calculatorCode === 'vat_standard') {
+      return ['tax_amount', 'total_ttc', 'rate', 'note'];
+    }
+    if (calculatorCode === 'percentage_with_regime') {
+      return ['acompte', 'rate'];
+    }
     if (formula.type === 'percentage') {
       if (formula.base === 'monthly_turnover') {
         return ['acompte', 'rate'];

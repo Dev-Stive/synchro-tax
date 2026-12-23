@@ -20,7 +20,7 @@
  * Migrations d'origine : `0005_tax_reference`, `0010_guards_views`,
  * `0013_cemac_multicountry`, `0047_tax_obligation_type_catalog`.
  */
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import {
   buildCursorClause,
@@ -32,27 +32,9 @@ import type {
   TenantContext,
   TenantQuery,
 } from '../../../database/tenant-context';
-import type {
-  CreateRuleDto,
-  ListRulesQuery,
-  TaxRuleCalculatorInput,
-  UpdateRuleDto,
-} from './rules.dto';
+import type { CreateRuleDto, ListRulesQuery, UpdateRuleDto } from './rules.dto';
+import type { RuleCalculatorResponse } from './rules.dto';
 import type { TaxEngineCalculatorContext } from '../tax-engine.client';
-
-/** Calculateur et exceptions persistés sur une règle. */
-export interface RuleCalculatorRow {
-  code: TaxRuleCalculatorInput['code'];
-  config: Record<string, unknown>;
-  standardRate: string | null;
-  minimumAmount: string | null;
-  minimumRate: string | null;
-  minimumBase: string | null;
-  atRate: string | null;
-  reducedRate: string | null;
-  reducedRateCondition: Record<string, unknown> | null;
-  exemptionRules: Record<string, unknown> | null;
-}
 
 /** Projection camelCase d'une règle, complétée par sa référence d'obligation. */
 export interface RuleRow {
@@ -63,14 +45,14 @@ export interface RuleRow {
   obligationLabel: string;
   applicability: Record<string, unknown>;
   formula: Record<string, unknown>;
-  calculator: RuleCalculatorRow | null;
+  calculator: RuleCalculatorResponse | null;
   dueDateRule: Record<string, unknown>;
   createdAt: Date;
   cursorTimestamp?: string;
 }
 
 /** Colonnes explicitement sélectionnées pour les lectures publiques. */
-const SELECT_COLUMNS = `
+const PUBLIC_SELECT_COLUMNS = `
   r.id,
   r.rule_set_id AS "ruleSetId",
   r.obligation_type_id AS "obligationTypeId",
@@ -79,10 +61,39 @@ const SELECT_COLUMNS = `
   r.applicability,
   r.formula,
   CASE
-    WHEN c.id IS NULL THEN NULL
-    ELSE jsonb_build_object(
-      'code', c.code,
-      'config', c.config,
+    WHEN c.id IS NOT NULL THEN jsonb_build_object(
+    'code', CASE
+      WHEN c.id IS NOT NULL THEN c.code
+      WHEN r.formula->>'type' = 'composite_social' THEN 'social_contribution'
+      WHEN r.formula->>'type' = 'composite' AND r.minimum_base IS NOT NULL THEN 'progressive_with_fixed'
+      WHEN r.formula->>'type' = 'composite' THEN 'progressive_standard'
+      ELSE NULL
+    END,
+    'config', c.config,
+    'standardRate', r.standard_rate::text,
+    'minimumAmount', r.minimum_amount::text,
+    'minimumRate', r.minimum_rate::text,
+    'minimumBase', r.minimum_base,
+    'atRate', r.at_rate::text,
+    'reducedRate', r.reduced_rate::text,
+    'reducedRateCondition', r.reduced_rate_condition,
+    'exemptionRules', r.exemption_rules
+    )
+    WHEN r.formula->>'type' = 'composite_social' THEN jsonb_build_object(
+      'code', 'social_contribution',
+      'config', jsonb_build_object(),
+      'standardRate', NULL,
+      'minimumAmount', r.minimum_amount::text,
+      'minimumRate', r.minimum_rate::text,
+      'minimumBase', r.minimum_base,
+      'atRate', r.at_rate::text,
+      'reducedRate', r.reduced_rate::text,
+      'reducedRateCondition', r.reduced_rate_condition,
+      'exemptionRules', r.exemption_rules
+    )
+    WHEN r.formula->>'type' = 'composite' AND r.minimum_base IS NOT NULL THEN jsonb_build_object(
+      'code', 'progressive_with_fixed',
+      'config', jsonb_build_object(),
       'standardRate', r.standard_rate::text,
       'minimumAmount', r.minimum_amount::text,
       'minimumRate', r.minimum_rate::text,
@@ -92,39 +103,47 @@ const SELECT_COLUMNS = `
       'reducedRateCondition', r.reduced_rate_condition,
       'exemptionRules', r.exemption_rules
     )
+    WHEN r.formula->>'type' = 'composite' THEN jsonb_build_object(
+      'code', 'progressive_standard',
+      'config', jsonb_build_object(),
+      'standardRate', r.standard_rate::text,
+      'minimumAmount', r.minimum_amount::text,
+      'minimumRate', r.minimum_rate::text,
+      'minimumBase', r.minimum_base,
+      'atRate', r.at_rate::text,
+      'reducedRate', r.reduced_rate::text,
+      'reducedRateCondition', r.reduced_rate_condition,
+      'exemptionRules', r.exemption_rules
+    )
+    ELSE NULL
   END AS calculator,
   r.due_date_rule AS "dueDateRule",
   r.created_at AS "createdAt",
   r.created_at::text AS "cursorTimestamp"`;
 
-/**
- * Resolves the stored calculator first, then recovers only legacy formula
- * types whose calculator mapping is deterministic.
- */
-const CALCULATOR_JOIN = `
-  LEFT JOIN tax_calculators c
-    ON c.id = r.calculator_id
-    OR (
-      r.calculator_id IS NULL
-      AND c.code = CASE
-        WHEN r.formula->>'type' = 'composite_social' THEN 'social_contribution'
-        WHEN r.formula->>'type' = 'progressive'
-          AND EXISTS (
-            SELECT 1
-              FROM jsonb_array_elements(
-                CASE
-                  WHEN jsonb_typeof(r.formula->'brackets') = 'array'
-                    THEN r.formula->'brackets'
-                  ELSE '[]'::jsonb
-                END
-              ) AS bracket(item)
-             WHERE item ? 'fixed'
-          )
-          THEN 'progressive_with_fixed'
-        WHEN r.formula->>'type' = 'progressive' THEN 'progressive_standard'
-        ELSE NULL
-      END
-    )`;
+const ENGINE_SELECT_COLUMNS = `
+  r.id,
+  r.rule_set_id AS "ruleSetId",
+  r.obligation_type_id AS "obligationTypeId",
+  ot.code AS "obligationCode",
+  ot.label AS "obligationLabel",
+  r.applicability,
+  r.formula,
+  CASE WHEN c.id IS NULL THEN NULL ELSE jsonb_build_object(
+    'code', c.code,
+    'config', c.config,
+    'standardRate', r.standard_rate::text,
+    'minimumAmount', r.minimum_amount::text,
+    'minimumRate', r.minimum_rate::text,
+    'minimumBase', r.minimum_base,
+    'atRate', r.at_rate::text,
+    'reducedRate', r.reduced_rate::text,
+    'reducedRateCondition', r.reduced_rate_condition,
+    'exemptionRules', r.exemption_rules
+  ) END AS calculator,
+  r.due_date_rule AS "dueDateRule",
+  r.created_at AS "createdAt",
+  r.created_at::text AS "cursorTimestamp"`;
 
 /** Dépôt des règles et des lectures destinées au workflow de publication. */
 @Injectable()
@@ -146,10 +165,10 @@ export class RulesRepository extends SqlRepository {
   async findById(ctx: TenantContext, id: string): Promise<RuleRow | null> {
     return this.queryOne<RuleRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS}
+      `SELECT ${PUBLIC_SELECT_COLUMNS}
          FROM tax_rules r
          JOIN tax_obligation_types ot ON ot.id = r.obligation_type_id
-         ${CALCULATOR_JOIN}
+         LEFT JOIN tax_calculators c ON c.id = r.calculator_id
         WHERE r.id = $1`,
       [id],
     );
@@ -210,11 +229,11 @@ export class RulesRepository extends SqlRepository {
     params.push(query.limit + 1);
     const rows = await this.query<RuleRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS}
+      `SELECT ${PUBLIC_SELECT_COLUMNS}
          FROM tax_rules r
-         JOIN tax_rule_sets rs ON rs.id = r.rule_set_id
          JOIN tax_obligation_types ot ON ot.id = r.obligation_type_id
-         ${CALCULATOR_JOIN}
+         JOIN tax_rule_sets rs ON rs.id = r.rule_set_id
+         LEFT JOIN tax_calculators c ON c.id = r.calculator_id
          ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
         ORDER BY r.created_at DESC, r.id DESC
         LIMIT $${params.length}`,
@@ -250,16 +269,11 @@ export class RulesRepository extends SqlRepository {
     return this.withTenant(ctx, async (q) => {
       const parent = await this.lockDraftRuleSet(q, input.ruleSetId);
       if (!parent) return null;
-      const calculatorId = input.calculator
-        ? await this.findCalculatorId(q, input.calculator.code)
-        : null;
 
       const inserted = await q.query<{ id: string }>(
         `INSERT INTO tax_rules
-           (rule_set_id, obligation_type_id, applicability, formula, due_date_rule,
-              calculator_id, standard_rate, minimum_amount, minimum_rate, minimum_base, at_rate,
-            reduced_rate, reduced_rate_condition, exemption_rules)
-           VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb)
+           (rule_set_id, obligation_type_id, applicability, formula, due_date_rule)
+         VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb)
          RETURNING id`,
         [
           input.ruleSetId,
@@ -267,19 +281,6 @@ export class RulesRepository extends SqlRepository {
           JSON.stringify(input.applicability),
           JSON.stringify(input.formula),
           JSON.stringify(input.dueDateRule),
-          calculatorId,
-          input.calculator?.standardRate ?? null,
-          input.calculator?.minimumAmount ?? null,
-          input.calculator?.minimumRate ?? null,
-          input.calculator?.minimumBase ?? null,
-          input.calculator?.atRate ?? null,
-          input.calculator?.reducedRate ?? null,
-          input.calculator?.reducedRateCondition
-            ? JSON.stringify(input.calculator.reducedRateCondition)
-            : null,
-          input.calculator?.exemptionRules
-            ? JSON.stringify(input.calculator.exemptionRules)
-            : null,
         ],
       );
       const id = inserted.rows[0]?.id;
@@ -317,14 +318,6 @@ export class RulesRepository extends SqlRepository {
       if (input.formula !== undefined) addJson('formula', input.formula);
       if (input.dueDateRule !== undefined) {
         addJson('due_date_rule', input.dueDateRule);
-      }
-      if (input.calculator !== undefined) {
-        await this.addCalculatorUpdate(
-          q,
-          assignments,
-          params,
-          input.calculator,
-        );
       }
       params.push(id);
       const updated = await q.query<{ id: string }>(
@@ -370,7 +363,7 @@ export class RulesRepository extends SqlRepository {
   ): Promise<RuleRow[]> {
     return this.query<RuleRow>(
       ctx,
-      `SELECT ${SELECT_COLUMNS}
+      `SELECT ${ENGINE_SELECT_COLUMNS}
          FROM tax_rules r
          JOIN tax_obligation_types ot ON ot.id = r.obligation_type_id
          LEFT JOIN tax_calculators c ON c.id = r.calculator_id
@@ -378,6 +371,65 @@ export class RulesRepository extends SqlRepository {
         ORDER BY r.id`,
       [ruleSetId],
     );
+  }
+
+  /**
+   * Construit le contexte strict accepté par tax-engine à partir de la
+   * configuration persistée d'une règle.
+   *
+   * @param ctx Contexte d'authentification et de corrélation.
+   * @param rule Règle chargée depuis PostgreSQL.
+   * @param countryCode Pays du jeu de règles.
+   * @returns Contexte moteur strict, ou `null` si aucun calculateur n'est associé.
+   */
+  async getTaxEngineCalculatorContext(
+    ctx: TenantContext,
+    rule: RuleRow,
+    countryCode: string,
+  ): Promise<TaxEngineCalculatorContext | null> {
+    if (!rule.calculator) return null;
+
+    const sectorRiskGroups: TaxEngineCalculatorContext['sectorRiskGroups'] = {};
+    if (
+      rule.calculator.code === 'social_contribution' &&
+      countryCode === 'CM'
+    ) {
+      const sectors = await this.query<{
+        sectorCode: string;
+        riskGroup: 'A' | 'B' | 'C';
+        atRate: string;
+      }>(
+        ctx,
+        `SELECT sector_code AS "sectorCode",
+                risk_group AS "riskGroup",
+                at_rate::text AS "atRate"
+           FROM cnps_sector_risk_groups
+          WHERE country_code = $1
+          ORDER BY sector_code`,
+        [countryCode],
+      );
+      for (const sector of sectors) {
+        sectorRiskGroups[sector.sectorCode] = {
+          riskGroup: sector.riskGroup,
+          atRate: sector.atRate,
+        };
+      }
+    }
+
+    return {
+      code: rule.calculator.code,
+      config: rule.calculator.config,
+      countryCode,
+      standardRate: rule.calculator.standardRate,
+      minimumAmount: rule.calculator.minimumAmount,
+      minimumRate: rule.calculator.minimumRate,
+      minimumBase: rule.calculator.minimumBase,
+      atRate: rule.calculator.atRate,
+      reducedRate: rule.calculator.reducedRate,
+      reducedRateCondition: rule.calculator.reducedRateCondition,
+      exemptionRules: rule.calculator.exemptionRules,
+      sectorRiskGroups,
+    };
   }
 
   /** Verrouille le parent et retourne vrai uniquement pour un brouillon. */
@@ -411,135 +463,13 @@ export class RulesRepository extends SqlRepository {
     id: string,
   ): Promise<RuleRow | null> {
     const result = await q.query<RuleRow>(
-      `SELECT ${SELECT_COLUMNS}
+      `SELECT ${ENGINE_SELECT_COLUMNS}
          FROM tax_rules r
          JOIN tax_obligation_types ot ON ot.id = r.obligation_type_id
-         ${CALCULATOR_JOIN}
+         LEFT JOIN tax_calculators c ON c.id = r.calculator_id
         WHERE r.id = $1`,
       [id],
     );
     return result.rows[0] ?? null;
-  }
-
-  /**
-   * Builds the exact calculator payload expected by tax-engine and loads the
-   * CNPS sector table only for the Cameroon social-contribution rule.
-   *
-   * @param ctx Authenticated database context.
-   * @param rule Rule projection containing persisted calculator settings.
-   * @param countryCode Country of the containing rule set.
-   * @returns `undefined` for legacy rules without a calculator assignment.
-   */
-  async getTaxEngineCalculatorContext(
-    ctx: TenantContext,
-    rule: RuleRow,
-    countryCode: string,
-  ): Promise<TaxEngineCalculatorContext | undefined> {
-    if (!rule.calculator) return undefined;
-    const sectorRiskGroups: TaxEngineCalculatorContext['sectorRiskGroups'] = {};
-    if (
-      rule.calculator.code === 'social_contribution' &&
-      countryCode === 'CM'
-    ) {
-      const sectors = await this.query<{
-        sectorCode: string;
-        riskGroup: 'A' | 'B' | 'C';
-        atRate: string;
-      }>(
-        ctx,
-        `SELECT sector_code AS "sectorCode",
-                risk_group AS "riskGroup",
-                at_rate::text AS "atRate"
-           FROM cnps_sector_risk_groups
-          WHERE country_code = $1
-          ORDER BY sector_code`,
-        [countryCode],
-      );
-      for (const sector of sectors) {
-        sectorRiskGroups[sector.sectorCode] = {
-          riskGroup: sector.riskGroup,
-          atRate: sector.atRate,
-        };
-      }
-    }
-
-    return {
-      ...rule.calculator,
-      countryCode,
-      sectorRiskGroups,
-    };
-  }
-
-  private async findCalculatorId(
-    q: TenantQuery,
-    code: string,
-  ): Promise<string> {
-    const result = await q.query<{ id: string }>(
-      'SELECT id FROM tax_calculators WHERE code = $1',
-      [code],
-    );
-    const id = result.rows[0]?.id;
-    if (!id) {
-      throw new InternalServerErrorException(
-        `Tax calculator ${code} is not configured in the database.`,
-      );
-    }
-    return id;
-  }
-
-  private async addCalculatorUpdate(
-    q: TenantQuery,
-    assignments: string[],
-    params: unknown[],
-    calculator: TaxRuleCalculatorInput | null,
-  ): Promise<void> {
-    const addParam = (value: unknown): string => {
-      params.push(value);
-      return `$${params.length}`;
-    };
-    if (calculator === null) {
-      assignments.push(
-        'calculator_id = NULL',
-        'standard_rate = NULL',
-        'minimum_amount = NULL',
-        'minimum_rate = NULL',
-        'minimum_base = NULL',
-        'at_rate = NULL',
-        'reduced_rate = NULL',
-        'reduced_rate_condition = NULL',
-        'exemption_rules = NULL',
-      );
-      return;
-    }
-    const calculatorId = await this.findCalculatorId(q, calculator.code);
-    assignments.push(`calculator_id = ${addParam(calculatorId)}`);
-    assignments.push(
-      `standard_rate = ${addParam(calculator.standardRate ?? null)}`,
-    );
-    assignments.push(
-      `minimum_amount = ${addParam(calculator.minimumAmount ?? null)}`,
-    );
-    assignments.push(
-      `minimum_rate = ${addParam(calculator.minimumRate ?? null)}`,
-    );
-    assignments.push(
-      `minimum_base = ${addParam(calculator.minimumBase ?? null)}`,
-    );
-    assignments.push(`at_rate = ${addParam(calculator.atRate ?? null)}`);
-    assignments.push(
-      `reduced_rate = ${addParam(calculator.reducedRate ?? null)}`,
-    );
-    const reducedCondition = calculator.reducedRateCondition;
-    assignments.push(
-      `reduced_rate_condition = ${addParam(
-        reducedCondition ? JSON.stringify(reducedCondition) : null,
-      )}::jsonb`,
-    );
-    const exemptionRules = calculator.exemptionRules;
-    assignments.push(
-      `exemption_rules = ${addParam(
-        exemptionRules ? JSON.stringify(exemptionRules) : null,
-      )}::jsonb`,
-    );
   }
 }

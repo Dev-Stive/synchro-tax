@@ -47,6 +47,9 @@
  *    `<motion.div>` laisserait un trou de `2rem` (le `gap`) — le
  *    formulaire sauterait de 32 px vers le haut.
  *
+ * ⚠️ **Fermeture de l'erreur** — l'alerte peut être fermée avec son
+ *    bouton ou disparaît automatiquement après 8 secondes.
+ *
  * ⚠️ **Sections avec séparateurs visuels** — pattern repris du
  *    register-form du collègue (`border-t border-border pt-6`
  *    entre sections). Adapté aux tokens Tailwind, sans hex
@@ -108,7 +111,7 @@
 
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { CheckmarkCircle02Icon, UserIcon } from '@hugeicons/core-free-icons';
@@ -198,6 +201,12 @@ export interface RegisterFormProps {
   organizationSlug?: string;
 
   /**
+   * Contenu affiché après le titre et sa description, avant les champs.
+   * Le flow d'inscription y insère les options OAuth.
+   */
+  headerAfterDescription?: ReactNode;
+
+  /**
    * Callback de soumission — reçoit `{ fullName, email, phoneE164,
    * password, acceptedConsents }`. Le flow ajoute `locale` + `orgSlug`
    * (si `organization` fourni) et transmet à `useRegister.mutate()`.
@@ -276,6 +285,7 @@ export interface RegisterFormProps {
 export function RegisterForm({
   organization,
   organizationSlug,
+  headerAfterDescription,
   onSubmit,
   isPending = false,
   error,
@@ -404,6 +414,7 @@ export function RegisterForm({
                     {organization.loginHeroText}
                   </p>
                 )}
+                {headerAfterDescription}
               </div>
             </div>
           </>
@@ -414,6 +425,7 @@ export function RegisterForm({
             </p>
             <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
             <p className="text-muted-foreground max-w-sm text-sm">{t('description')}</p>
+            {headerAfterDescription}
           </>
         )}
       </header>
@@ -444,6 +456,7 @@ export function RegisterForm({
               alert={activeAlert.alert}
               variant={activeAlert.variant}
               onDismiss={activeAlert.onDismiss}
+              autoDismissMs={8_000}
             />
           </motion.div>
         )}

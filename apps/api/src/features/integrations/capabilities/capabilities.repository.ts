@@ -134,7 +134,7 @@ const CAPABILITY_COLUMNS = `
   cap.breaker_cooldown_seconds AS "breakerCooldownSeconds",
   to_char(
     cap.last_verified_at AT TIME ZONE 'UTC',
-    'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'
+    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
   ) AS "lastVerifiedAt"
 `;
 

@@ -49,11 +49,11 @@ CREATE TABLE integration_connections (
   access_confirmed boolean NOT NULL DEFAULT false,
   evidence_reference text,
   owner_contact text,
-  organization_id uuid REFERENCES organizations (id);
+  organization_id uuid REFERENCES organizations (id),
   provider_id uuid REFERENCES integration_providers (id),
   country_code char(2) REFERENCES countries (code),
   secret_rotated_at timestamptz,
-  secret_expires_at timestamptz;
+  secret_expires_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT integration_connections_production_needs_proof CHECK (

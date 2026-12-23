@@ -98,6 +98,7 @@ import { useMfaChallenge } from '@/features/auth/hooks/auth/use-mfa-challenge';
 import { clearChallengeSession, readChallengeSession } from '@/lib/auth/challenge';
 import type { AuthSuccessStage } from '@/lib/auth/auth-success-transition';
 import { useRouter } from '@/i18n/navigation';
+import { getHttpErrorMessageKey } from '@/lib/api/errors';
 
 // ════════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -163,6 +164,7 @@ export function MfaChallengeFlow({
   const setAuthSuccessMode = useAuthSplitLayoutSuccessMode();
   const transitionsT = useTranslations('common.authTransitions');
   const commonT = useTranslations('common');
+  const apiErrorsT = useTranslations('apiErrors');
 
   // ── State ────────────────────────────────────────────────────────
   //
@@ -234,6 +236,20 @@ export function MfaChallengeFlow({
       setAuthSuccessMode(false);
       setSuccessStage(null);
       setError(apiError);
+    },
+    onError: (apiError) => {
+      setAuthSuccessMode(false);
+      setSuccessStage(null);
+      const messageKey = getHttpErrorMessageKey(apiError);
+      setError(
+        apiErrorsT(
+          messageKey === 'databaseUnavailable'
+            ? 'databaseUnavailable'
+            : messageKey === 'serviceUnavailable'
+              ? 'serviceUnavailable'
+              : 'unexpectedError',
+        ),
+      );
     },
   });
 

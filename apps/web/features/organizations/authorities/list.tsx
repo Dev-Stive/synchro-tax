@@ -12,11 +12,9 @@ import { useMemo, useState } from 'react';
 import {
   Cancel01Icon,
   CheckmarkCircle02Icon,
-  Globe02Icon,
   GridViewIcon,
   Search01Icon,
   TableIcon,
-  Building03Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTranslations } from 'next-intl';
@@ -26,6 +24,7 @@ import { Input } from '@workspace/ui/components/input';
 import { Skeleton } from '@workspace/ui/components/skeleton';
 import { DataTablePagination } from '@/components/tables/data-table-pagination';
 import { DataTableFacetedFilter } from '@/components/tables/data-table-faceted-filter';
+import { TAX_AUTHORITY_KIND_PRESENTATION } from '@/features/reference/tax-authorities/kind-badge';
 
 import { OrganizationAuthoritiesTable } from './table/table';
 import type {
@@ -137,11 +136,27 @@ export function OrganizationAuthoritiesList({
       title: t('columns.kind'),
       singleSelect: true,
       options: [
-        { value: 'tax', label: t('kinds.tax'), icon: Globe02Icon },
-        { value: 'customs', label: t('kinds.customs'), icon: Globe02Icon },
-        { value: 'social_security', label: t('kinds.social_security'), icon: Globe02Icon },
-        { value: 'treasury', label: t('kinds.treasury'), icon: Building03Icon },
-        { value: 'other', label: t('kinds.other'), icon: Building03Icon },
+        { value: 'tax', label: t('kinds.tax'), icon: TAX_AUTHORITY_KIND_PRESENTATION.tax.icon },
+        {
+          value: 'customs',
+          label: t('kinds.customs'),
+          icon: TAX_AUTHORITY_KIND_PRESENTATION.customs.icon,
+        },
+        {
+          value: 'social_security',
+          label: t('kinds.social_security'),
+          icon: TAX_AUTHORITY_KIND_PRESENTATION.social_security.icon,
+        },
+        {
+          value: 'treasury',
+          label: t('kinds.treasury'),
+          icon: TAX_AUTHORITY_KIND_PRESENTATION.treasury.icon,
+        },
+        {
+          value: 'other',
+          label: t('kinds.other'),
+          icon: TAX_AUTHORITY_KIND_PRESENTATION.other.icon,
+        },
       ],
     },
     {
@@ -174,7 +189,7 @@ export function OrganizationAuthoritiesList({
                 }}
                 placeholder={t('searchPlaceholder')}
                 aria-label={t('searchPlaceholder')}
-                className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pe-9 ps-8 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pl-8 pr-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
               />
               {search && (
                 <Button
@@ -270,7 +285,7 @@ export function OrganizationAuthoritiesList({
           searchValue={search}
           searchPlaceholder={t('searchPlaceholder')}
           onSearchChange={(value) => {
-            setInternalSearch(value);
+            handleSearchChange(value);
             setPageIndex(0);
           }}
           extraActions={<AuthorityViewToggle view={view} onChange={setView} />}

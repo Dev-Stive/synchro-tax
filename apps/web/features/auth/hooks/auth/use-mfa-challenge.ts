@@ -262,7 +262,7 @@ export function useMfaChallenge(options: UseMfaChallengeOptions = {}) {
       queryClient.removeQueries({ queryKey: authKeys.me() });
       queryClient.removeQueries({ queryKey: meKeys.organizations() });
 
-      let homePath: string = publicPaths.home;
+      let homePath: string;
       try {
         homePath = (await fetchAuthenticatedHomePath(locale)) ?? publicPaths.home;
       } catch (error) {

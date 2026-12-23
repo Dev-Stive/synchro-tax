@@ -248,6 +248,7 @@ export class UpdatePlanRequest {
   })
   description?: string | null;
 
+  /** Nouveau montant décimal exact exprimé sous forme de chaîne. */
   @ApiPropertyOptional({
     type: String,
     pattern: '^(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?$',

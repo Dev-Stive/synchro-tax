@@ -30,6 +30,7 @@ const rule: RuleRow = {
   obligationLabel: 'TVA mensuelle',
   applicability: {},
   formula: { type: 'rate_on_base', base: 'income', rate_percent: '2' },
+  calculator: null,
   dueDateRule: { type: 'day_of_next_month', day: 15 },
   createdAt: new Date('2025-01-01T00:00:00.000Z'),
 };
@@ -81,7 +82,7 @@ describe('RulesService', () => {
         obligationTypeId: rule.obligationTypeId,
         applicability: {},
         formula: rule.formula,
-        dueDateRule: rule.dueDateRule,
+        dueDateRule: { type: 'day_of_next_month', day: 15 },
       }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(repository.create).not.toHaveBeenCalled();

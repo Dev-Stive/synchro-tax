@@ -80,10 +80,12 @@ interface JsonValuePreviewBaseProps {
   label: string;
   /** Classes additionnelles appliquées au conteneur. */
   className?: string;
-  /** Affiche ou masque l’action copier pour les aperçus purement décoratifs. */
+  /** Affiche l’action copier uniquement lorsque l’aperçu le demande explicitement. */
   showCopyButton?: boolean;
   /** Libellés de clés localisés pour l’affichage en lecture seule. */
   resolveKeyLabel?: JsonValuePreviewKeyResolver;
+  /** Affiche ou masque le nom JSON d’origine sous son libellé traduit. */
+  showRawKeys?: boolean;
   /** Rendu métier optionnel des valeurs scalaires en lecture seule. */
   renderScalarValue?: JsonValuePreviewScalarRenderer;
 }
@@ -117,7 +119,7 @@ export type JsonValuePreviewProps =
  * ```
  */
 export function JsonValuePreview(props: JsonValuePreviewProps) {
-  const { value, label, className, showCopyButton = true } = props;
+  const { value, label, className, showCopyButton = false, showRawKeys = true } = props;
   const t = useTranslations('common.jsonValuePreview');
   const serializedValue = JSON.stringify(value, null, 2);
 
@@ -166,6 +168,7 @@ export function JsonValuePreview(props: JsonValuePreviewProps) {
           onChange={editable ? props.onChange : undefined}
           path={[]}
           resolveKeyLabel={props.resolveKeyLabel}
+          showRawKeys={showRawKeys}
           renderScalarValue={props.renderScalarValue}
         />
       </div>
@@ -199,6 +202,7 @@ function JsonValueNode({
   onChange,
   path,
   resolveKeyLabel,
+  showRawKeys,
   renderScalarValue,
 }: {
   value: JsonPreviewValue;
@@ -207,6 +211,7 @@ function JsonValueNode({
   onChange?: (value: JsonPreviewValue) => void;
   path: readonly string[];
   resolveKeyLabel?: JsonValuePreviewKeyResolver;
+  showRawKeys: boolean;
   renderScalarValue?: JsonValuePreviewScalarRenderer;
 }) {
   const t = useTranslations('common.jsonValuePreview');
@@ -276,6 +281,7 @@ function JsonValueNode({
         onChange={onChange}
         path={path}
         resolveKeyLabel={resolveKeyLabel}
+        showRawKeys={showRawKeys}
         renderScalarValue={renderScalarValue}
       />
     );
@@ -287,8 +293,8 @@ function JsonValueNode({
   }
 
   return (
-    <div className="overflow-hidden">
-      <table className="w-full border-collapse text-sm">
+    <div className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
+      <table className="w-full min-w-[32rem] border-collapse text-sm">
         <tbody>
           {entries.map(([key, childValue]) => {
             const keyPath = [...path, key];
@@ -300,7 +306,7 @@ function JsonValueNode({
                   className="bg-muted/40 w-1/3 min-w-28 border-e px-3 py-2 text-start align-top font-medium"
                 >
                   <span className="wrap-break-word block text-xs">{displayedKey}</span>
-                  {displayedKey !== key && (
+                  {showRawKeys && displayedKey !== key && (
                     <code className="text-muted-foreground mt-1 block break-all font-mono text-[10px]">
                       {key}
                     </code>
@@ -313,6 +319,7 @@ function JsonValueNode({
                     editable={editable}
                     path={keyPath}
                     resolveKeyLabel={resolveKeyLabel}
+                    showRawKeys={showRawKeys}
                     renderScalarValue={renderScalarValue}
                     onChange={
                       onChange ? (nextValue) => onChange({ ...value, [key]: nextValue }) : undefined
@@ -335,6 +342,7 @@ function JsonArrayNode({
   onChange,
   path,
   resolveKeyLabel,
+  showRawKeys,
   renderScalarValue,
 }: {
   value: JsonPreviewValue[];
@@ -343,6 +351,7 @@ function JsonArrayNode({
   onChange?: (value: JsonPreviewValue) => void;
   path: readonly string[];
   resolveKeyLabel?: JsonValuePreviewKeyResolver;
+  showRawKeys: boolean;
   renderScalarValue?: JsonValuePreviewScalarRenderer;
 }) {
   const t = useTranslations('common.jsonValuePreview');
@@ -368,6 +377,7 @@ function JsonArrayNode({
                   editable={editable}
                   path={[...path, String(index)]}
                   resolveKeyLabel={resolveKeyLabel}
+                  showRawKeys={showRawKeys}
                   renderScalarValue={renderScalarValue}
                   onChange={
                     onChange

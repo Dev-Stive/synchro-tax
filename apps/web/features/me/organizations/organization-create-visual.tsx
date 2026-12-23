@@ -13,8 +13,8 @@
  * **Accessibilité** — carrousel nommé, images décoratives masquées des
  * lecteurs d'écran, et boutons de sélection exposés comme onglets.
  *
- * **Données** — images illustratives distantes; les titres et textes
- * proviennent de `organizations.onboarding.features.*`.
+ * **Données** — illustrations locales; les titres et textes proviennent
+ * de `organizations.onboarding.features.*`.
  *
  * Dépend de :
  *   - `next/image` (`Image`)
@@ -39,18 +39,15 @@ import { cn } from '@workspace/ui/lib/utils';
 const CREATE_VISUALS = [
   {
     id: 'fiscal',
-    image:
-      'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1400&q=85',
+    image: '/illustrations/afr.png',
   },
   {
     id: 'accounting',
-    image:
-      'https://images.unsplash.com/photo-1523726491678-bf852e717f6a?auto=format&fit=crop&w=1400&q=85',
+    image: '/illustrations/reference-landing.png',
   },
   {
     id: 'marketplace',
-    image:
-      'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1400&q=85',
+    image: '/illustrations/achat.png',
   },
 ] as const;
 
@@ -108,7 +105,6 @@ export function OrganizationCreateVisual({ className }: OrganizationCreateVisual
             src={activeVisual.image}
             alt=""
             fill
-            unoptimized
             preload={activeIndex === 0}
             sizes="(max-width: 1280px) 40vw, 520px"
             className="object-cover"

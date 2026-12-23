@@ -192,6 +192,7 @@ describe('CapabilitiesService', () => {
       ...record,
       mode: 'disabled',
       isEnabled: false,
+      connectionEnabled: false,
     });
     const update = vi.spyOn(repository, 'update');
     const patch = UpdateCapabilitySchema.parse({

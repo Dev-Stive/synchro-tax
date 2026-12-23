@@ -53,8 +53,9 @@ import { useIsMobile } from '@/hooks/use-media-query';
 import { getErrorMessage, toApiError } from '@/lib/api/errors';
 
 import { taxApi } from '../api';
-import { useRunTaxRuleTestCase } from '../hooks';
+import { useRunTaxRuleTestCase, useTaxRule } from '../hooks';
 import { TaxJsonValuePreview } from '../tax-json-value-preview';
+import { TaxExplanationPreview } from '../tax-explanation-preview';
 
 /** Résultat d'un scénario pendant ou après l'exécution groupée. */
 type TestCaseRunOutcome =
@@ -93,6 +94,7 @@ export function TaxRuleBulkTestOverlay({
   const [isRunning, setIsRunning] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const runTestCase = useRunTaxRuleTestCase();
+  const ruleQuery = useTaxRule(ruleId);
   const casesQuery = useQuery({
     queryKey: ['tax', 'rule-test-cases', 'bulk-run', ruleId],
     queryFn: () => loadAllRuleTestCases(ruleId, t('bulkRun.paginationError')),
@@ -233,6 +235,33 @@ export function TaxRuleBulkTestOverlay({
   );
   const body = (
     <div className="min-h-0 flex-1 overflow-y-auto">
+      <details className="border-border bg-card/40 mx-5 mt-5 rounded-sm border p-3">
+        <summary className="cursor-pointer text-sm font-semibold">
+          {t('bulkRun.ruleFormula')}
+        </summary>
+        <div className="mt-3">
+          {ruleQuery.isPending ? (
+            <div className="text-muted-foreground flex items-center gap-2 text-sm" aria-busy="true">
+              <Spinner className="size-4" />
+              {t('bulkRun.formulaLoading')}
+            </div>
+          ) : ruleQuery.isError ? (
+            <ErrorState
+              error={ruleQuery.error}
+              retryable={false}
+              variant="inline"
+              className="max-w-none"
+            />
+          ) : ruleQuery.data ? (
+            <TaxJsonValuePreview
+              label={t('bulkRun.ruleFormula')}
+              value={toJsonPreviewValue(ruleQuery.data.formula)}
+              showCopyButton={false}
+            />
+          ) : null}
+        </div>
+      </details>
+
       {casesQuery.isPending ? (
         <div
           className="text-muted-foreground flex min-h-[65dvh] flex-col items-center justify-center gap-4 p-6 text-center"
@@ -507,10 +536,9 @@ function BulkTestCaseRow({
                   showCopyButton={false}
                 />
                 {result.explanation.length ? (
-                  <TaxJsonValuePreview
+                  <TaxExplanationPreview
                     label={t('bulkRun.explanation')}
-                    value={toJsonPreviewValue(result.explanation)}
-                    showCopyButton={false}
+                    steps={result.explanation}
                   />
                 ) : (
                   <p className="text-muted-foreground text-xs">{t('bulkRun.noExplanation')}</p>

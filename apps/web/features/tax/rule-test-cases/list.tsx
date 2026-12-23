@@ -14,12 +14,14 @@ import type { ReactElement } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import {
   Add01Icon,
+  ArrowLeft01Icon,
   Cancel01Icon,
   File02Icon,
   Image01Icon,
   Menu01Icon,
   RefreshIcon,
   Search01Icon,
+  TestTubeIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -47,14 +49,20 @@ import { useEnabledCountries } from '@/features/reference/hooks';
 import {
   useDeleteTaxRuleTestCase,
   useTaxRuleSets,
+  useTaxRule,
+  useTaxRuleSet,
   useTaxRules,
   useTaxRuleTestCases,
 } from '@/features/tax/hooks';
 import { setOverlayTarget } from '@/lib/constants/routes';
+import { resourceOverlayPath } from '@/lib/constants/routes';
 import { getLocalizedCountryName } from '@/lib/utils/country';
+import { Link, useRouter } from '@/i18n/navigation';
+import { getTaxScopedResourcePath } from '@/features/tax/scope/routes';
 
 import { TaxRuleTestCaseCard } from './card';
 import { TaxRuleTestCasesTable } from './table/table';
+import { TaxRuleBulkTestOverlay } from './bulk-run-dialog';
 
 /** Requête initiale et taille standard des pages. */
 const DEFAULT_QUERY: PlatformRuleTestCasesControllerListQuery = { limit: 25 };
@@ -71,26 +79,67 @@ type TestCasesView = 'cards' | 'table';
  *
  * @returns Page Tax avec chargement initial centré et états actualisés locaux.
  */
-export function TaxRuleTestCasesList(): ReactElement {
+export function TaxRuleTestCasesList({
+  ruleId,
+  showBackLink = true,
+}: {
+  ruleId?: string;
+  showBackLink?: boolean;
+}): ReactElement {
   const t = useTranslations('admin.tax.ruleTestCases');
+  const rulesT = useTranslations('admin.tax.rules');
   const locale = useLocale();
-  const [query, setQuery] = useState<PlatformRuleTestCasesControllerListQuery>(DEFAULT_QUERY);
+  const router = useRouter();
+  const [query, setQuery] = useState<PlatformRuleTestCasesControllerListQuery>(() =>
+    ruleId ? { ...DEFAULT_QUERY, ruleId } : DEFAULT_QUERY,
+  );
   const [view, setView] = useState<TestCasesView>('cards');
   const [searchValue, setSearchValue] = useState('');
   const [pageIndex, setPageIndex] = useState(0);
   const [cursorHistory, setCursorHistory] = useState<Array<string | undefined>>([undefined]);
   const [deleting, setDeleting] = useState<RuleTestCaseResponse | null>(null);
+  const [runAllRuleId, setRunAllRuleId] = useState<string | null>(null);
 
   const testCasesQuery = useTaxRuleTestCases(query, { placeholderData: keepPreviousData });
-  const rulesQuery = useTaxRules({ limit: 200 }, { placeholderData: keepPreviousData });
-  const ruleSetsQuery = useTaxRuleSets({ limit: 200 }, { placeholderData: keepPreviousData });
+  const rulesQuery = useTaxRules(
+    { limit: 200 },
+    { placeholderData: keepPreviousData, enabled: !ruleId },
+  );
+  const ruleSetsQuery = useTaxRuleSets(
+    { limit: 200 },
+    { placeholderData: keepPreviousData, enabled: !ruleId },
+  );
+  const selectedRuleQuery = useTaxRule(ruleId ?? '', { enabled: Boolean(ruleId) });
+  const selectedRuleSetQuery = useTaxRuleSet(selectedRuleQuery.data?.ruleSetId ?? '', {
+    enabled: Boolean(selectedRuleQuery.data?.ruleSetId),
+  });
   const countriesQuery = useEnabledCountries();
   const remove = useDeleteTaxRuleTestCase();
 
   const records = testCasesQuery.data?.items ?? [];
   const nextCursor = testCasesQuery.data?.nextCursor ?? null;
-  const rules = useMemo(() => rulesQuery.data?.items ?? [], [rulesQuery.data?.items]);
-  const ruleSets = useMemo(() => ruleSetsQuery.data?.items ?? [], [ruleSetsQuery.data?.items]);
+  const rules = useMemo(
+    () =>
+      ruleId
+        ? selectedRuleQuery.data
+          ? [selectedRuleQuery.data]
+          : []
+        : (rulesQuery.data?.items ?? []),
+    [ruleId, rulesQuery.data?.items, selectedRuleQuery.data],
+  );
+  const scopedRunAllRuleId = ruleId ?? query.ruleId;
+  const scopedRunAllRule = scopedRunAllRuleId
+    ? rules.find((rule) => rule.id === scopedRunAllRuleId)
+    : undefined;
+  const ruleSets = useMemo(
+    () =>
+      ruleId
+        ? selectedRuleSetQuery.data
+          ? [selectedRuleSetQuery.data]
+          : []
+        : (ruleSetsQuery.data?.items ?? []),
+    [ruleId, ruleSetsQuery.data?.items, selectedRuleSetQuery.data],
+  );
   const countries = useMemo(() => countriesQuery.data ?? [], [countriesQuery.data]);
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rulesById = useMemo(() => new Map(rules.map((rule) => [rule.id, rule])), [rules]);
@@ -110,10 +159,15 @@ export function TaxRuleTestCasesList(): ReactElement {
 
   const updateQuery = useCallback(
     (changes: Partial<PlatformRuleTestCasesControllerListQuery>) => {
-      setQuery((current) => ({ ...current, ...changes, cursor: undefined }));
+      setQuery((current) => ({
+        ...current,
+        ...changes,
+        ...(ruleId ? { ruleId } : {}),
+        cursor: undefined,
+      }));
       resetPagination();
     },
-    [resetPagination],
+    [resetPagination, ruleId],
   );
 
   const handleSearchChange = useCallback(
@@ -209,12 +263,16 @@ export function TaxRuleTestCasesList(): ReactElement {
     });
 
     return [
-      {
-        columnId: 'ruleId',
-        title: t('filters.rule'),
-        singleSelect: true,
-        options: ruleOptions,
-      },
+      ...(ruleId
+        ? []
+        : [
+            {
+              columnId: 'ruleId',
+              title: t('filters.rule'),
+              singleSelect: true,
+              options: ruleOptions,
+            },
+          ]),
       {
         columnId: 'ruleSetId',
         title: t('filters.ruleSet'),
@@ -222,15 +280,51 @@ export function TaxRuleTestCasesList(): ReactElement {
         options: ruleSetOptions,
       },
     ];
-  }, [countryByCode, locale, ruleSets, ruleSetsById, rules, t]);
+  }, [countryByCode, locale, ruleId, ruleSets, ruleSetsById, rules, t]);
 
-  const openDetails = useCallback((id: string) => setOverlayTarget({ mode: 'view', id }), []);
-  const editTestCase = useCallback((id: string) => setOverlayTarget({ mode: 'edit', id }), []);
-  const testTestCase = useCallback(
-    (id: string) => setOverlayTarget({ mode: 'edit', id, formView: 'test' }),
-    [],
+  const openDetails = useCallback(
+    (id: string) => {
+      if (ruleId) {
+        router.push(resourceOverlayPath('tax.rule-test-cases', { mode: 'view', id }, ruleId));
+      } else {
+        setOverlayTarget({ mode: 'view', id });
+      }
+    },
+    [router, ruleId],
   );
-  const createTestCase = useCallback(() => setOverlayTarget({ mode: 'create' }), []);
+  const editTestCase = useCallback(
+    (id: string) => {
+      if (ruleId) {
+        router.push(resourceOverlayPath('tax.rule-test-cases', { mode: 'edit', id }, ruleId));
+      } else {
+        setOverlayTarget({ mode: 'edit', id });
+      }
+    },
+    [router, ruleId],
+  );
+  const testTestCase = useCallback(
+    (id: string) => {
+      if (ruleId) {
+        router.push(
+          resourceOverlayPath(
+            'tax.rule-test-cases',
+            { mode: 'edit', id, formView: 'test' },
+            ruleId,
+          ),
+        );
+      } else {
+        setOverlayTarget({ mode: 'edit', id, formView: 'test' });
+      }
+    },
+    [router, ruleId],
+  );
+  const createTestCase = useCallback(() => {
+    if (ruleId) {
+      router.push(resourceOverlayPath('tax.rule-test-cases', { mode: 'create', parentId: ruleId }));
+    } else {
+      setOverlayTarget({ mode: 'create' });
+    }
+  }, [router, ruleId]);
 
   const requestDelete = useCallback(
     (record: RuleTestCaseResponse) => {
@@ -254,26 +348,35 @@ export function TaxRuleTestCasesList(): ReactElement {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     searchTimeout.current = null;
     setSearchValue('');
-    updateQuery({ q: undefined, ruleId: undefined, ruleSetId: undefined });
+    updateQuery({ q: undefined, ruleId: ruleId ?? undefined, ruleSetId: undefined });
   };
 
   const handleCardFacetChange = (columnId: string, values: string[]) => {
-    if (columnId === 'ruleId') updateQuery({ ruleId: values[0] });
+    if (columnId === 'ruleId' && !ruleId) updateQuery({ ruleId: values[0] });
     if (columnId === 'ruleSetId') updateQuery({ ruleSetId: values[0] });
   };
 
-  const hasFilters = Boolean(searchValue.trim() || query.q || query.ruleId || query.ruleSetId);
+  const hasFilters = Boolean(
+    searchValue.trim() || query.q || (!ruleId && query.ruleId) || query.ruleSetId,
+  );
   const isRefreshing =
     testCasesQuery.isFetching ||
     rulesQuery.isFetching ||
     ruleSetsQuery.isFetching ||
+    selectedRuleQuery.isFetching ||
+    selectedRuleSetQuery.isFetching ||
     countriesQuery.isFetching;
   const pageSize = query.limit ?? 25;
   const pageSizeOptions = PAGE_LIMIT_OPTIONS.includes(pageSize)
     ? PAGE_LIMIT_OPTIONS
     : [...PAGE_LIMIT_OPTIONS, pageSize].sort((left, right) => left - right);
 
-  if (testCasesQuery.isPending && !testCasesQuery.data) {
+  if (
+    (testCasesQuery.isPending && !testCasesQuery.data) ||
+    (ruleId &&
+      (selectedRuleQuery.isPending ||
+        (Boolean(selectedRuleQuery.data?.ruleSetId) && selectedRuleSetQuery.isPending)))
+  ) {
     return (
       <PageContainer as="main" size="wide" className="flex min-h-full flex-col">
         <LoadingState
@@ -288,10 +391,18 @@ export function TaxRuleTestCasesList(): ReactElement {
   return (
     <PageContainer as="main" size="wide">
       <PageHeader
-        title={t('page.title')}
+        title={
+          ruleId && selectedRuleQuery.data
+            ? t('page.ruleTitle', { rule: selectedRuleQuery.data.obligationLabel })
+            : t('page.title')
+        }
         eyebrow={t('page.eyebrow')}
         eyebrowIcon={File02Icon}
-        description={t('page.description')}
+        description={
+          ruleId && selectedRuleQuery.data
+            ? t('page.ruleDescription', { rule: selectedRuleQuery.data.obligationLabel })
+            : t('page.description')
+        }
         className="mb-6"
         badges={
           testCasesQuery.data
@@ -300,6 +411,35 @@ export function TaxRuleTestCasesList(): ReactElement {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {scopedRunAllRuleId && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 gap-2 rounded-sm"
+                onClick={() => setRunAllRuleId(scopedRunAllRuleId)}
+              >
+                <HugeiconsIcon icon={TestTubeIcon} className="size-4" aria-hidden />
+                {rulesT('actions.runAllTests')}
+              </Button>
+            )}
+            {ruleId && showBackLink && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 gap-2"
+                render={
+                  <Link
+                    href={getTaxScopedResourcePath(
+                      selectedRuleSetQuery.data?.countryCode ?? null,
+                      'rules',
+                    )}
+                  />
+                }
+              >
+                <HugeiconsIcon icon={ArrowLeft01Icon} className="size-4" aria-hidden />
+                {t('actions.backToRules')}
+              </Button>
+            )}
             <div
               className="border-border flex items-center rounded-lg border"
               role="group"
@@ -345,10 +485,12 @@ export function TaxRuleTestCasesList(): ReactElement {
               />
               {isRefreshing ? t('actions.refreshing') : t('actions.refresh')}
             </Button>
-            <Button type="button" className="h-10 gap-2" onClick={createTestCase}>
-              <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
-              {t('actions.create')}
-            </Button>
+            {(!ruleId || selectedRuleSetQuery.data?.status === 'draft') && (
+              <Button type="button" className="h-10 gap-2" onClick={createTestCase}>
+                <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
+                {t('actions.create')}
+              </Button>
+            )}
           </div>
         }
       />
@@ -359,6 +501,17 @@ export function TaxRuleTestCasesList(): ReactElement {
           title={t('page.loadError')}
           onRetry={() => void testCasesQuery.refetch()}
           isPending={testCasesQuery.isFetching}
+          retryLabel={t('actions.retry')}
+          variant="inline"
+          className="mb-5 max-w-none"
+        />
+      )}
+      {selectedRuleQuery.isError && (
+        <ErrorState
+          error={selectedRuleQuery.error}
+          title={t('page.rulesError')}
+          onRetry={() => void selectedRuleQuery.refetch()}
+          isPending={selectedRuleQuery.isFetching}
           retryLabel={t('actions.retry')}
           variant="inline"
           className="mb-5 max-w-none"
@@ -416,7 +569,7 @@ export function TaxRuleTestCasesList(): ReactElement {
                   onChange={(event) => handleSearchChange(event.target.value)}
                   placeholder={t('table.searchPlaceholder')}
                   aria-label={t('filters.search')}
-                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pe-9 ps-8 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                  className="border-input focus-visible:border-primary h-10 w-full rounded-none border-x-0 border-b border-t-0 bg-transparent pl-8 pr-9 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
                 />
                 {searchValue && (
                   <Button
@@ -495,12 +648,12 @@ export function TaxRuleTestCasesList(): ReactElement {
                   <Button type="button" variant="outline" onClick={clearFilters}>
                     {t('actions.clearFilters')}
                   </Button>
-                ) : (
+                ) : !ruleId || selectedRuleSetQuery.data?.status === 'draft' ? (
                   <Button type="button" className="gap-2" onClick={createTestCase}>
                     <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden />
                     {t('actions.create')}
                   </Button>
-                )
+                ) : undefined
               }
             />
           )}
@@ -536,6 +689,7 @@ export function TaxRuleTestCasesList(): ReactElement {
           onSearchChange={handleSearchChange}
           onPageChange={handlePageChange}
           onPageSizeChange={(limit) => updateQuery({ limit })}
+          fixedRuleId={ruleId}
           actions={{
             onView: openDetails,
             onTest: testTestCase,
@@ -543,6 +697,15 @@ export function TaxRuleTestCasesList(): ReactElement {
             onDelete: requestDelete,
             isPending: remove.isPending,
           }}
+        />
+      )}
+
+      {runAllRuleId && (
+        <TaxRuleBulkTestOverlay
+          key={runAllRuleId}
+          ruleId={runAllRuleId}
+          ruleLabel={scopedRunAllRule?.obligationLabel ?? runAllRuleId}
+          onClose={() => setRunAllRuleId(null)}
         />
       )}
 

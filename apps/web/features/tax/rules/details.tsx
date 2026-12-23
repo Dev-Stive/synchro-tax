@@ -10,7 +10,13 @@
  * @module features/tax/rules/details
  */
 import { useMemo, useState } from 'react';
-import { BankIcon, Delete02Icon, File02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons';
+import {
+  BankIcon,
+  Delete02Icon,
+  File02Icon,
+  PencilEdit01Icon,
+  TestTubeIcon,
+} from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -39,8 +45,11 @@ import {
 import { PERMISSION } from '@/lib/constants/permissions';
 import { resourceOverlayPath } from '@/lib/constants/routes';
 import { useAuth } from '@/providers/auth-provider';
+import { Link } from '@/i18n/navigation';
+import { getTaxScopedResourcePath } from '@/features/tax/scope/routes';
 
 import { TaxJsonValuePreview } from '../tax-json-value-preview';
+import { TaxRuleCalculatorParameters, TaxRuleCalculatorSummary } from '../calculators/rule-summary';
 import { TaxRuleApplicabilityBadges, TaxRuleScheduleBadge } from './rule-badges';
 import { TaxRuleSetReference } from './rule-set-reference';
 
@@ -293,6 +302,15 @@ export function TaxRuleDetails({ id, onClose, onEdit }: ResourceDetailsProps) {
               countries={countryQuery.data ? [countryQuery.data] : []}
             />
           </DetailField>
+          <DetailField label={t('table.calculator')}>
+            <div className="space-y-4">
+              <TaxRuleCalculatorSummary calculator={record.calculator} />
+              <TaxRuleCalculatorParameters
+                calculator={record.calculator}
+                currencyCode={countryQuery.data?.defaultCurrency}
+              />
+            </div>
+          </DetailField>
           <DetailField label={t('table.dueDate')}>
             <TaxJsonValuePreview
               label={t('table.dueDate')}
@@ -303,37 +321,57 @@ export function TaxRuleDetails({ id, onClose, onEdit }: ResourceDetailsProps) {
         </div>
       </DetailFieldSet>
 
-      <Can session={permissionSession} permission={PERMISSION.PLATFORM_VALIDATE_RULES}>
-        {canManage && (
-          <DetailActionBar className="flex-col-reverse sm:flex-row">
-            {onEdit && (
+      <DetailActionBar className="flex-col-reverse sm:flex-row">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 w-full gap-2 sm:w-auto"
+          render={
+            <Link
+              href={getTaxScopedResourcePath(
+                ruleSetQuery.data?.countryCode ?? null,
+                `rules/${encodeURIComponent(record.id)}/test-cases`,
+              )}
+            />
+          }
+        >
+          <HugeiconsIcon icon={TestTubeIcon} className="size-4" aria-hidden />
+          {t('actions.viewTestCases')}
+        </Button>
+        <Can session={permissionSession} permission={PERMISSION.PLATFORM_VALIDATE_RULES}>
+          {canManage && (
+            <>
+              {onEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onEdit()}
+                  disabled={remove.isPending}
+                  className="h-10 w-full gap-2 sm:w-auto"
+                >
+                  <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden />
+                  {t('actions.edit')}
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => onEdit()}
+                variant="destructive"
+                onClick={() => {
+                  remove.reset();
+                  setDeleteError(null);
+                  setConfirmDelete(true);
+                }}
                 disabled={remove.isPending}
                 className="h-10 w-full gap-2 sm:w-auto"
               >
-                <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" aria-hidden />
-                {t('actions.edit')}
+                <HugeiconsIcon icon={Delete02Icon} className="size-4" aria-hidden />
+                {t('actions.delete')}
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                remove.reset();
-                setDeleteError(null);
-                setConfirmDelete(true);
-              }}
-              disabled={remove.isPending}
-              className="h-10 w-full gap-2 sm:w-auto"
-            >
-              <HugeiconsIcon icon={Delete02Icon} className="size-4" aria-hidden />
-              {t('actions.delete')}
-            </Button>
-          </DetailActionBar>
-        )}
+            </>
+          )}
+        </Can>
+      </DetailActionBar>
+      <Can session={permissionSession} permission={PERMISSION.PLATFORM_VALIDATE_RULES}>
         <ConfirmDialog
           open={confirmDelete}
           onOpenChange={(open) => {

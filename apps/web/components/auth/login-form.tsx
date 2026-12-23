@@ -6,9 +6,9 @@
  * **Layout — blocs verticaux** (`gap-8` entre eux) :
  *
  *   1. **Header LEFT-ALIGNED** (`text-left`, pas centré) — eyebrow
- *      uppercase + titre `text-3xl` + description. Affiche
- *      `signingInto + displayName` si `organization`, sinon
- *      `eyebrow + title + description` génériques.
+ *      uppercase + titre `text-3xl` + description + slot OAuth avant
+ *      les champs. Affiche `signingInto + displayName` si
+ *      `organization`, sinon l'en-tête générique.
  *   2. **Switch canal** (Email ⇄ Téléphone) animé `framer-motion`,
  *      suivi d'un hint localisé sur les identifiants utilisés à
  *      l'inscription.
@@ -186,8 +186,6 @@ export interface LoginFormValues {
  * Props du `<LoginForm>`.
  */
 export interface LoginFormProps {
-  /** Contenu optionnel placé dans l’en-tête après la description. */
-  headerAfterDescription?: ReactNode;
   /**
    * Organisation cible — `PublicOrganizationLookup` du backend
    * (`GET /v1/organizations/marketplace/:slug/lookup`). Si fourni :
@@ -199,6 +197,13 @@ export interface LoginFormProps {
 
   /** Slug conservé lorsque le lookup public de l'organisation est indisponible. */
   organizationSlug?: string;
+
+  /**
+   * Contenu de l'en-tête affiché après le titre et son texte
+   * d'accompagnement, avant les champs. Le flow de connexion y insère
+   * les options OAuth.
+   */
+  headerAfterDescription?: ReactNode;
 
   /**
    * Callback de soumission (déclenché par `<form onSubmit>`).
@@ -216,6 +221,7 @@ export interface LoginFormProps {
    * Message d'erreur (bannière inline au-dessus du switch) OU code
    * backend. `auth.invalid_credentials` est traduit via
    * `auth.errors.*` selon le canal actif. `null` = pas d'erreur.
+   * L'alerte peut être fermée manuellement ou se masque après 8 s.
    */
   error?: FormAlertValue;
 
@@ -267,7 +273,7 @@ export interface LoginFormProps {
    */
   defaultPhoneE164?: string | null;
 
-  /** Callback qui efface l'erreur affichée. */
+  /** Callback qui efface l'erreur affichée, y compris après son délai de 8 s. */
   onDismiss?: () => void;
 
   /**
@@ -548,6 +554,7 @@ export function LoginForm({
                     {organization.legalName} — {location}
                   </p>
                 )}
+                {headerAfterDescription}
               </div>
             </div>
           </>
@@ -585,6 +592,7 @@ export function LoginForm({
               alert={activeAlert.alert}
               variant={activeAlert.variant}
               onDismiss={activeAlert.onDismiss}
+              autoDismissMs={activeAlert.variant === 'error' ? 8_000 : 0}
             />
           </motion.div>
         )}
