@@ -1,0 +1,12 @@
+{
+  "build": {
+    "env": {
+      "ENABLE_EXPERIMENTAL_COREPACK": "1"
+    }
+  },
+  "framework": "nextjs",
+  "installCommand": "corepack enable && pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm turbo build --filter=web",
+  "rootDirectory": "apps/web",
+  "outputDirectory": ".next"
+}
