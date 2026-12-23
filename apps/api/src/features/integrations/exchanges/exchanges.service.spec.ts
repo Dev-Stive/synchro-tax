@@ -94,7 +94,7 @@ describe('ExchangesService', () => {
     mocks.findForConnection.mockResolvedValue(exchange);
 
     await expect(
-      service.findForConnection(context, exchange.connectionId, exchange.id),
+      service.findForConnection(context, exchange.connectionId!, exchange.id),
     ).resolves.toBe(exchange);
     expect(mocks.findForConnection).toHaveBeenCalledWith(
       context,
@@ -110,7 +110,7 @@ describe('ExchangesService', () => {
     mocks.connectionExists.mockResolvedValue(false);
 
     await expect(
-      service.listForConnection(context, exchange.connectionId, query),
+      service.listForConnection(context, exchange.connectionId!, query),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(mocks.listForConnection).not.toHaveBeenCalled();
   });

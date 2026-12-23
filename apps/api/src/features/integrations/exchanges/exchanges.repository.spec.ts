@@ -205,7 +205,7 @@ describe('ExchangesRepository', () => {
 
     await harness.repository.findForConnection(
       context,
-      exchange.connectionId,
+      exchange.connectionId!,
       exchange.id,
     );
     const [sql, params] = harness.query.mock.calls[0];
@@ -218,7 +218,7 @@ describe('ExchangesRepository', () => {
   it('vérifie l’existence de la connexion par une projection explicite', async () => {
     const harness = createRepository([{ ...exchange }]);
 
-    await harness.repository.connectionExists(context, exchange.connectionId);
+    await harness.repository.connectionExists(context, exchange.connectionId!);
     const [sql, params] = harness.query.mock.calls[0];
     expect(sql).toBe(
       'SELECT id FROM integration_connections WHERE id = $1::uuid',

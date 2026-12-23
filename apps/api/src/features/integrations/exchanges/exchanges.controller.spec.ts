@@ -90,7 +90,7 @@ describe('ExchangesController', () => {
     mocks.listForConnection.mockResolvedValue(page);
 
     await expect(
-      controller.listForConnection(context, exchange.connectionId, query),
+      controller.listForConnection(context, exchange.connectionId!, query),
     ).resolves.toBe(page);
     expect(mocks.listForConnection).toHaveBeenCalledWith(
       context,
