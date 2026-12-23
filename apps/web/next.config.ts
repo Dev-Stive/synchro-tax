@@ -40,6 +40,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        source: '/v1/:path*',
+        destination: `${env.API_INTERNAL_URL}/v1/:path*`,
+      },
+      {
         source: '/api/reference/countries',
         destination: REFERENCE_COUNTRIES_SOURCE,
       },

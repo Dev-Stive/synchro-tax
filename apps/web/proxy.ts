@@ -213,6 +213,8 @@ export function proxy(request: NextRequest): NextResponse {
  * Matcher Next.js — exclusions :
  *   - `api` : routes API Next.js (BFF, auth callback, etc.) — ne doivent
  *     pas passer par le proxy de locale.
+ *   - `v1` : proxy API Next.js vers le backend — doit conserver les
+ *     headers/cookies de la requête browser sans négociation de locale.
  *   - `trpc` : (futur) routes tRPC.
  *   - `_next` : assets compilés Next.js.
  *   - `_vercel` : internals Vercel.
@@ -226,5 +228,5 @@ export function proxy(request: NextRequest): NextResponse {
  *    `[locale]/(auth)/login/[slug]/page.tsx` avec `slug='acm-enterprise'`.
  */
 export const config = {
-  matcher: '/((?!api|trpc|_next|_vercel|.*\\..*).*)',
+  matcher: '/((?!api|trpc|v1|_next|_vercel|.*\\..*).*)',
 };

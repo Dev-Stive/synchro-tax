@@ -121,8 +121,15 @@ export const APP = {
  *       Mais c'est du bruit — utiliser directement `API.url` côté client.
  */
 export const API = {
-  /** URL publique (navigateur → API). Utilisable partout. */
-  url: env.NEXT_PUBLIC_API_URL,
+  /**
+   * URL publique (navigateur → proxy Next.js same-origin).
+   *
+   * Côté navigateur, on utilise `window.location.origin` pour rester
+   * compatible avec chaque domaine Vercel/custom. `/v1/*` est réécrit
+   * vers `API_INTERNAL_URL` afin que le cookie `guc_session` soit
+   * transmis au backend.
+   */
+  url: typeof window === 'undefined' ? env.NEXT_PUBLIC_API_URL : window.location.origin,
   /**
    * URL interne (serveur → API, réseau Docker). **Serveur uniquement.**
    * Fallback sur `env.NEXT_PUBLIC_API_URL` si `API_INTERNAL_URL` absent

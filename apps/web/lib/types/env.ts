@@ -98,9 +98,9 @@ const EnvSchema = z
     /**
      * URL publique de l'API NestJS.
      *
-     * Utilisée pour tous les appels `fetch` **côté navigateur** (CORS activé
-     * côté API via `CORS_ORIGINS`). Également utilisée par les routes BFF
-     * en développement (pas de réseau Docker interne).
+     * Utilisée pour les appels serveur/fallback. Côté navigateur,
+     * `API.url` utilise `window.location.origin` afin d'envoyer les
+     * requêtes `/v1/*` au proxy Next.js same-origin.
      *
      * Valeurs typiques :
      *   - Dev  : `http://localhost:3001`
@@ -126,9 +126,9 @@ const EnvSchema = z
     /**
      * URL interne de l'API (réseau Docker, SSR, BFF).
      *
-     * Utilisée UNIQUEMENT par les routes BFF `/app/api/*` et les Server
-     * Components qui appellent l'API directement (sans passer par le
-     * navigateur). Bénéficie du DNS interne Docker (pas de sortie TLS).
+     * Utilisée par les routes BFF `/app/api/*`, les Server Components
+     * et la rewrite Next.js `/v1/*`. Bénéficie du DNS interne Docker
+     * (pas de sortie TLS).
      *
      * Valeurs typiques :
      *   - Dev  : vide → fallback sur `NEXT_PUBLIC_API_URL`

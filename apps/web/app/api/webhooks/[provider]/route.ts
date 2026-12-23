@@ -24,7 +24,8 @@ export async function POST(
   { params }: { params: Promise<{ provider: string }> },
 ) {
   const { provider } = await params;
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  const apiUrl =
+    process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
   const body = await req.text();
   const res = await fetch(`${apiUrl}/v1/webhooks/${provider}`, {
     method: 'POST',
