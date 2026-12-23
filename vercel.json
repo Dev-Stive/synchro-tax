@@ -6,7 +6,5 @@
   },
   "framework": "nextjs",
   "installCommand": "corepack enable && pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm turbo build --filter=web",
-  "rootDirectory": "apps/web",
-  "outputDirectory": ".next"
+  "buildCommand": "pnpm turbo build --filter=web"
 }
