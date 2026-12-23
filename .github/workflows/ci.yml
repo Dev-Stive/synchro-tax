@@ -11,6 +11,7 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       HUSKY: 0
     steps:
@@ -35,4 +36,41 @@ jobs:
         run: pnpm contracts:check
 
       - name: Run quality checks
-        run: pnpm ci
+        run: pnpm run ci
+
+  python:
+    name: Python services
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [tax-engine, document-intelligence, reconciliation, pdf-renderer]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/services/${{ matrix.service }}/uv.lock
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install locked dependencies
+        working-directory: apps/services/${{ matrix.service }}
+        run: uv sync --locked --all-groups
+
+      - name: Lint
+        working-directory: apps/services/${{ matrix.service }}
+        run: uv run --locked ruff check .
+
+      - name: Test
+        working-directory: apps/services/${{ matrix.service }}
+        env:
+          SERVICE_HMAC_SECRET: ci-test-service-hmac-secret-not-for-production-1234
+        run: uv run --locked pytest -q

@@ -15,6 +15,7 @@
     "start:debug": "nodemon --watch src --watch nest-cli.json --watch tsconfig.json --ext ts,json --delay 1s --signal SIGTERM --exec \"nest start --debug --env-file .env\"",
     "start:prod": "node dist/main",
     "lint": "oxlint --type-aware src/ test/",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

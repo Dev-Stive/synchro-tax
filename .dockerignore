@@ -1,0 +1,16 @@
+.git
+.github
+.sandbox
+.copilot
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.turbo
+**/.venv
+**/.cache
+**/.pytest_cache
+**/__pycache__
+**/.env*
+!**/.env.example
+**/*.log
