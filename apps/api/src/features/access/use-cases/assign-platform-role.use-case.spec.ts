@@ -528,6 +528,7 @@ describe('AssignPlatformRoleUseCase', () => {
         userId: TARGET_USER_ID,
         roleId: ROLE_PLATFORM_ADMIN_ID,
         reason: 'Support technique — astreinte semaine 12',
+        taxScopeCountryCode: null,
         grantedBy: ADMIN_USER_ID,
         grantedAt: '2026-01-15T08:00:00.000Z',
         revokedAt: null,
